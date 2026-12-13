@@ -116,7 +116,7 @@ Filing a call SHALL NOT send any message, email or webhook to the caller, and th
 - **THEN** the call is assigned to nobody and that agent has no notification for any of the forty messages
 
 ### Requirement: A new call can post one message in the team's Slack channel
-When the installation's setting `INCLAMO_CALL_SLACK_ACCOUNTS` names the account and the account's Slack integration is on with a channel chosen, a call filed for the first time SHALL post one message in that channel: how the call came in, the inbox, the duration, the outcome in words, the caller's name when the call gave one, the AI agent's record, and a link to the conversation. A call filed again SHALL post nothing. Without the setting for the account, or without the Slack integration on with a channel, nothing SHALL be posted, and filing SHALL work as it does without this requirement. The message SHALL NOT hold a phone number, an email address, a turn of the call or the recording link: in the record and the name, every run of seven or more digits that is not a date SHALL read `[number removed]` and every email address `[email removed]`. The helpdesk SHALL NOT follow the message: a reply to it in Slack SHALL NOT be added to the conversation. A message Slack does not take SHALL NOT be tried again, and the call SHALL stay filed.
+When the installation's setting `INCLAMO_CALL_SLACK_ACCOUNTS` names the account and the account's Slack integration is on with a channel chosen, a call filed for the first time SHALL post one message in that channel: how the call came in, the inbox, the duration, the outcome in words, the caller's name when the call gave one, the AI agent's record, and a link to the conversation. A call filed again SHALL post nothing. Without the setting for the account, or without the Slack integration on with a channel, nothing SHALL be posted, and filing SHALL work as it does without this requirement. The message SHALL NOT hold a phone number, an email address, a turn of the call or a link the call carries, the recording link included: in the record and the name, every link SHALL read `[link removed]`, every email address `[email removed]`, and every run of seven or more digits that is not a date `[number removed]`. The helpdesk SHALL NOT follow the message: a reply to it in Slack SHALL NOT be added to the conversation. A message Slack does not take SHALL NOT be tried again, and the call SHALL stay filed.
 
 #### Scenario: A new call posts one message
 - **WHEN** the setting names the account, its Slack integration posts in #support, and the AI service files a new 3 minute 12 second inbound call from "Anna" with a request for the team
@@ -135,8 +135,8 @@ When the installation's setting `INCLAMO_CALL_SLACK_ACCOUNTS` names the account 
 - **THEN** the call is filed and nothing is posted in Slack
 
 #### Scenario: No number and no turns in the message
-- **WHEN** the AI service files a call from +1 555 010 0001 whose record names that number and anna@example.com
-- **THEN** the message reads `[number removed]` and `[email removed]` in their place, and holds none of the call's turns and not the recording link
+- **WHEN** the AI service files a call from +1 555 010 0001 whose record names that number and anna@example.com and ends with a link to the call's transcript and recording
+- **THEN** the message reads `[number removed]`, `[email removed]` and `[link removed]` in their place, and holds none of the call's turns and not the recording link
 
 #### Scenario: A reply in Slack stays in Slack
 - **WHEN** a teammate replies to the call's message in Slack

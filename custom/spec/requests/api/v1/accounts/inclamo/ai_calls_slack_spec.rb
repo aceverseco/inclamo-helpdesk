@@ -47,7 +47,8 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       turns: turns,
       record: "Request for the team · Inbound call · +1 555 010 0001 · 3 min 12 s\n\n" \
               'Summary: a part is missing from order 1042. Call back on +15550100001 or (555) 010-0001, ' \
-              'or write to anna@example.com.'
+              "or write to anna@example.com.\n\n" \
+              'Call card (transcript and recording): https://builder.example.com/?call=c-17'
     }.merge(overrides)
   end
 
@@ -187,12 +188,12 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
   describe 'what the message holds' do
     before { slack_on }
 
-    it 'holds no phone number, no email address, no turn and no recording link' do
+    it 'holds no phone number, no email address, no turn and no link to the recording or the transcript' do
       turned_on_for(account) { file }
 
       text = posted.first['text']
       ['+15550100001', '+1 555 010 0001', '555 010 0001', '(555) 010-0001', '0100001', '+15550100100', '050 123 45 67',
-       'anna@example.com', 'https://ai.example.com/calls/c-17'].each { |part| expect(text).not_to include(part) }
+       'anna@example.com', 'https://ai.example.com/calls/c-17', 'builder.example.com', '?call='].each { |part| expect(text).not_to include(part) }
       turns.each { |turn| expect(text).not_to include(turn[:text]) }
     end
 
@@ -206,6 +207,8 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
         "Request for the team · Inbound call · [number removed] · 3 min 12 s\n" \
         "\n" \
         'Summary: a part is missing from order 1042. Call back on [number removed] or [number removed], or write to [email removed].' \
+        "\n\n" \
+        'Call card (transcript and recording): [link removed]' \
         "\n\n" \
         "<https://desk.example.com/app/accounts/#{account.id}/conversations/#{filed.display_id}|Open the conversation>"
       )

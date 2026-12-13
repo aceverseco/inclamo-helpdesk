@@ -3,7 +3,7 @@
 require 'rails_helper'
 
 RSpec.describe Inclamo::Ai::Calls::SlackThread do
-  describe 'numbers and email addresses' do
+  describe 'numbers, email addresses and links' do
     def scrub(text)
       described_class.scrub(text)
     end
@@ -17,6 +17,21 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
 
     it 'removes an email address' do
       expect(scrub('write to anna.k+shop@mail.example.com.')).to eq('write to [email removed].')
+    end
+
+    it 'removes a link however it is written, and keeps the punctuation after it' do
+      {
+        'Call card (transcript and recording): https://builder.example.com/?call=c-17' => 'Call card (transcript and recording): [link removed]',
+        'listen at http://rec.example.com/c-17.mp3.' => 'listen at [link removed].',
+        '(see www.example.com/calls)' => '(see [link removed])',
+        'open builder.example.com/?call=c-17 now' => 'open [link removed] now',
+        'see <https://example.com|this>' => 'see <[link removed]',
+        'https://example.com/?to=anna@example.com' => '[link removed]'
+      }.each { |text, scrubbed| expect(scrub(text)).to eq(scrubbed) }
+    end
+
+    it 'keeps a bare domain, such as the name of a site' do
+      expect(scrub('Website voice call · inclamo.com')).to eq('Website voice call · inclamo.com')
     end
 
     it 'keeps short numbers, dates and times' do
@@ -74,11 +89,20 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
 
     it 'escapes what the call carries, so it cannot mention a channel or make a link' do
       contact.update!(name: 'Ann <!here>')
-      record('<!channel> see <https://example.com|this> & that')
+      record('<!channel> see <https://example.com|this> & that <#C0SUPPORT>')
 
       expect(text).to include('Name: Ann &lt;!here&gt;')
-      expect(text).to include('&lt;!channel&gt; see &lt;https://example.com|this&gt; &amp; that')
+      expect(text).to include('&lt;!channel&gt; see &lt;[link removed] &amp; that &lt;#C0SUPPORT&gt;')
       expect(text).not_to include('<!')
+      expect(text).not_to include('https://example.com')
+    end
+
+    it 'posts the record without the link to the call\'s transcript and recording' do
+      record("Website voice call · inclamo.com\n\nSummary: a demo was booked.\n\n" \
+             'Call card (transcript and recording): https://builder.example.com/?call=c-17')
+
+      expect(text).to include("Summary: a demo was booked.\n\nCall card (transcript and recording): [link removed]")
+      expect(text).not_to include('builder.example.com')
     end
 
     it 'takes the first private note of the AI agent as the record, not a note of the team' do

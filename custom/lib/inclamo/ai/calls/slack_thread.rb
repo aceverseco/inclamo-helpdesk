@@ -21,14 +21,16 @@ module Inclamo
       # team's messages in the helpdesk are not posted there.
       #
       # The message never holds a phone number, an email address, the turns
-      # or the recording link: the record and the name are posted with every
-      # run of seven or more digits and every email address removed
-      # (docs/ai-connector-calls.md, "Slack").
+      # or a link the call carries: the record and the name are posted with
+      # every link, every email address and every run of seven or more digits
+      # removed (docs/ai-connector-calls.md, "Slack"). A record may end with a
+      # link to the call's transcript and recording, which Slack would show.
       module SlackThread
         SETTING = 'INCLAMO_CALL_SLACK_ACCOUNTS'
         SUMMARY_LIMIT = 3_000
         NUMBER_PLACEHOLDER = '[number removed]'
         EMAIL_PLACEHOLDER = '[email removed]'
+        LINK_PLACEHOLDER = '[link removed]'
         # Seven or more digits, with a + or a bracket before them and up to
         # three spaces, dots, dashes, slashes or brackets between them: a phone
         # number however it is written. Not across a line break.
@@ -36,6 +38,14 @@ module Inclamo
         # A date, with the hour after it, is not a number to remove.
         DATE = %r{\A(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./-](\d{1,2})[./-](?:\d{4}|\d{2}))(?:[ \u00A0]\d{1,2})?\z}
         EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/
+        # What Slack shows as a link: an address with a scheme, one from www.,
+        # or a host with a path. A bare domain, such as a site's name, stays.
+        LINK = %r{\b[a-z][a-z0-9+.-]*://\S+|\bwww\.\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}/\S*}i
+        # An email address or a link, whichever starts first: an address inside
+        # a link goes with the link, and a link-like host after an @ with the address.
+        EMAIL_OR_LINK = /(?<email>#{EMAIL.source})|(?<link>#{LINK.source})/i
+        # Punctuation after a link ends the sentence, not the link.
+        TRAILING = /[.,;:!?)\]]+\z/
         WORD = /\A[a-z0-9_]{1,50}\z/
         # The names a contact gets when the call did not give one (ContactRule).
         NAMELESS = %w[unknown_caller website_visitor].freeze
@@ -143,14 +153,15 @@ module Inclamo
         end
 
         # The contact's name, unless it is the name of a caller without one or
-        # holds nothing but a number or an email.
+        # holds nothing but a number, an email or a link.
         def caller_name(contact)
           name = contact&.name.to_s.strip
           return if name.empty?
           return if NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
 
           name = scrub(name)
-          name unless name.gsub(NUMBER_PLACEHOLDER, '').gsub(EMAIL_PLACEHOLDER, '').strip.empty?
+          rest = [NUMBER_PLACEHOLDER, EMAIL_PLACEHOLDER, LINK_PLACEHOLDER].reduce(name) { |left, placeholder| left.gsub(placeholder, '') }
+          name unless rest.strip.empty?
         end
 
         # The record of the call: the first private note of the AI agent.
@@ -169,10 +180,15 @@ module Inclamo
           "<#{base}/app/accounts/#{conversation.account_id}/conversations/#{conversation.display_id}|#{say('open')}>"
         end
 
-        # Every email address, then every run of seven or more digits that is
-        # not a date.
+        # Every link and every email address, then every run of seven or more
+        # digits that is not a date.
         def scrub(text)
-          text.to_s.gsub(EMAIL, EMAIL_PLACEHOLDER).gsub(NUMBER) { |run| date?(run) ? run : NUMBER_PLACEHOLDER }
+          without_links = text.to_s.gsub(EMAIL_OR_LINK) do |found|
+            next EMAIL_PLACEHOLDER if Regexp.last_match[:email]
+
+            "#{LINK_PLACEHOLDER}#{found[TRAILING]}"
+          end
+          without_links.gsub(NUMBER) { |run| date?(run) ? run : NUMBER_PLACEHOLDER }
         end
 
         def date?(run)

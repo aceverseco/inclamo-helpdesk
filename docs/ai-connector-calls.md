@@ -179,11 +179,14 @@ Open the conversation
   `FRONTEND_URL`, the conversation's number.
 
 Never in the message: the caller's number, the shop's line, an email address,
-the turns or the recording link. In the record and the name, every run of
+the turns, the recording link or any other link the call carries. In the
+record and the name, every link (`https://…`, `www.…` or a host with a path,
+such as a link to the call's transcript and recording at the end of a record)
+reads `[link removed]`, every email address `[email removed]`, and every run of
 seven or more digits that is not a date (with or without `+`, spaces, dots,
-dashes, slashes or brackets between them) reads `[number removed]`, and every
-email address `[email removed]`. A long order or tracking number is removed
-too; the conversation keeps it.
+dashes, slashes or brackets between them) `[number removed]`. A bare domain,
+such as a site's name, stays. A long order or tracking number is removed too;
+the conversation keeps it.
 
 The helpdesk does not follow the message. The conversation gets no Slack
 thread (its `identifier` stays empty), so a reply to the message in Slack is
