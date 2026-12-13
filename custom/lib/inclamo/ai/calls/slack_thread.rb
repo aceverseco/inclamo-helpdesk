@@ -49,6 +49,10 @@ module Inclamo
         WORD = /\A[a-z0-9_]{1,50}\z/
         # The names a contact gets when the call did not give one (ContactRule).
         NAMELESS = %w[unknown_caller website_visitor].freeze
+        # How a call finds its contact when the filing makes the contact, with
+        # the call's own name (ContactRule). A contact found by its number or
+        # email keeps the name it had, which is not a name the call gave.
+        NEW_CONTACT = %w[created anonymous ambiguous].freeze
 
         module_function
 
@@ -112,7 +116,7 @@ module Inclamo
         # call carries can mention a channel or make a link.
         def text(conversation)
           lines = [headline(conversation)]
-          name = caller_name(conversation.contact)
+          name = caller_name(conversation)
           lines << "#{say('name')}: #{escape(name)}" if name
           summary = summary_of(conversation)
           lines.push('', escape(summary)) if summary
@@ -152,10 +156,14 @@ module Inclamo
           parts[first, 2].select { |(_unit, count)| count.positive? }.map { |(unit, count)| say("duration.#{unit}", count: count) }.join(' ')
         end
 
-        # The contact's name, unless it is the name of a caller without one or
-        # holds nothing but a number, an email or a link.
-        def caller_name(contact)
-          name = contact&.name.to_s.strip
+        # The name the call gave: the name of the contact this filing made,
+        # unless it is the name of a caller without one or holds nothing but
+        # a number, an email or a link.
+        def caller_name(conversation)
+          found_by = Inclamo::CallConversation.where(account_id: conversation.account_id, conversation_id: conversation.id).pick(:matched_by)
+          return unless NEW_CONTACT.include?(found_by)
+
+          name = conversation.contact&.name.to_s.strip
           return if name.empty?
           return if NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
 

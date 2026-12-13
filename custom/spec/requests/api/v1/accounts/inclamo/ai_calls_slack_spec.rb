@@ -214,6 +214,26 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       )
     end
 
+    it 'leaves out the name of a contact the call was found on by its number, which the call did not give' do
+      create(:contact, account: account, name: 'Anna Kowalska', phone_number: '+15550100001')
+
+      turned_on_for(account) { file(caller: { phone: '+15550100001', name: 'Anna' }) }
+
+      expect(response.parsed_body['matched_by']).to eq('phone')
+      expect(posted.first['text']).not_to include('Name:')
+      expect(posted.first['text']).not_to include('Kowalska')
+    end
+
+    it 'leaves out the name of a contact the call was found on by its email, such as the name Chatwoot made from the address' do
+      create(:contact, account: account, name: 'anna.kowalska', email: 'anna.kowalska@example.com')
+
+      turned_on_for(account) { file(caller: { phone: '+15550100009', email: 'anna.kowalska@example.com' }) }
+
+      expect(response.parsed_body['matched_by']).to eq('email')
+      expect(posted.first['text']).not_to include('Name:')
+      expect(posted.first['text']).not_to include('kowalska')
+    end
+
     it 'leaves out the name of a caller who gave none' do
       turned_on_for(account) { file(entry: 'web', line: nil, caller: {}) }
 

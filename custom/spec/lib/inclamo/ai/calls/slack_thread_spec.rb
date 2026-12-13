@@ -77,6 +77,11 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
     let(:contact) { create(:contact, account: account, name: 'Anna') }
     let(:attributes) { { 'inclamo_call_entry' => 'outbound', 'inclamo_call_duration' => 75, 'inclamo_call_outcome' => 'callback' } }
     let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact, custom_attributes: attributes) }
+    # The call's key, as a filing that made the contact leaves it.
+    let!(:key) do
+      Inclamo::CallConversation.create!(account_id: account.id, call_id: 'c-17', conversation_id: conversation.id, contact_id: contact.id,
+                                        matched_by: 'created', created_at: Time.current)
+    end
 
     def record(content)
       create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
@@ -123,7 +128,7 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
     end
 
     it 'shows an outcome it has no words for as it is' do
-      attributes['inclamo_call_outcome'] = 'voicemail_left'
+      conversation.update!(custom_attributes: attributes.merge('inclamo_call_outcome' => 'voicemail_left'))
       record('Voicemail left.')
 
       expect(text.lines.first).to eq("*Call the agent made* · Phone · 1 min 15 s · voicemail_left\n")
@@ -135,6 +140,19 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
       ['+380 50 123 45 67', 'anna@example.com', 'Unknown caller', 'Website visitor'].each do |name|
         contact.update_columns(name: name) # rubocop:disable Rails/SkipsModelValidations
         expect(described_class.text(conversation.reload)).not_to include('Name:')
+      end
+    end
+
+    it 'shows the name of a contact the filing made, and not the name of a contact it found by number or email' do
+      record('Resolved.')
+
+      %w[created anonymous ambiguous].each do |found_by|
+        key.update!(matched_by: found_by)
+        expect(described_class.text(conversation)).to include('Name: Anna')
+      end
+      %w[phone email].each do |found_by|
+        key.update!(matched_by: found_by)
+        expect(described_class.text(conversation)).not_to include('Name:')
       end
     end
 

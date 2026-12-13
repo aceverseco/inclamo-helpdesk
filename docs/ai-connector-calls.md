@@ -172,8 +172,10 @@ Open the conversation
 
 - the first line: how the call came in, the inbox, the duration and the
   outcome in words (a word the helpdesk does not know is shown as it is);
-- the caller's name, when the call gave one (not "Unknown caller" or
-  "Website visitor");
+- the caller's name, when the call gave one and the contact is new (not
+  "Unknown caller" or "Website visitor"). A call found on a contact by its
+  number or email shows no name: the contact keeps the name it had, which the
+  call did not give;
 - the record, cut at 3,000 characters;
 - a link to the conversation in the helpdesk (`FRONTEND_URL`); without
   `FRONTEND_URL`, the conversation's number.
