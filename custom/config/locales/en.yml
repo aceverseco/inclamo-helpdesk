@@ -210,6 +210,7 @@ en:
     ai_connection:
       bot_name: AI agent
       bot_description: Answers shoppers first and hands conversations over to the team. Managed on the AI agent page.
+      calls_only_bot_description: Files finished calls in the Phone inbox. Connected by the operator for calls only.
       errors:
         forbidden: Only an administrator can manage the AI agent.
         encryption_not_configured: Encryption must be configured on this installation before the AI agent can be connected.

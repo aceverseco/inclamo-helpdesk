@@ -34,8 +34,13 @@ const connected = computed(() => !!page.value?.connected);
 const connection = computed(() => page.value?.connection || {});
 const inboxes = computed(() => page.value?.inboxes || []);
 const connectedInboxes = computed(() => inboxes.value.filter(inbox => inbox.connected));
-// The store app, for a connection it made; else the person who pasted the code.
-const connectedBy = computed(() => (connection.value.connected_via === 'app' ? t('SETTINGS.AI_AGENT.BY_APP') : connection.value.connected_by || ''));
+// The store app or the installation's operator, for a connection either made;
+// else the person who pasted the code.
+const connectedBy = computed(() => {
+  if (connection.value.connected_via === 'app') return t('SETTINGS.AI_AGENT.BY_APP');
+  if (connection.value.connected_via === 'operator') return t('SETTINGS.AI_AGENT.BY_OPERATOR');
+  return connection.value.connected_by || '';
+});
 const canConnect = computed(() => page.value?.encryption_configured && form.code.trim() !== '' && form.inboxIds.length > 0 && !busy.value);
 const changed = computed(() => {
   const current = connectedInboxes.value.map(inbox => inbox.id);

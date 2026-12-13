@@ -439,6 +439,7 @@
       "CALLS_ONLY": "No inbox. Finished calls are filed in the Phone inbox.",
       "CONNECTED_BY": "Connected by",
       "BY_APP": "The store app",
+      "BY_OPERATOR": "The installation's operator",
       "LAST_REPLY": "Last reply of the agent",
       "NO_REPLY_YET": "No reply yet",
       "LAST_ERROR": "Last failed delivery",

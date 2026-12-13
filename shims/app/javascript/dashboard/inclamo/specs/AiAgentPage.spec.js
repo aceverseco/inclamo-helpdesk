@@ -218,6 +218,18 @@ describe('AiAgentPage with a connection', () => {
     expect(find(wrapper, 'inclamo-ai-disconnect').exists()).toBe(true);
   });
 
+  it('says the installation\'s operator made a connection for calls only', async () => {
+    const data = connected({ connected_via: 'operator', connected_by: null, inbox_ids: [] });
+    data.inboxes = inboxes;
+    const wrapper = await mountPage(data);
+
+    const by = find(wrapper, 'inclamo-ai-connected-by');
+    expect(by.attributes('data-via')).toBe('operator');
+    expect(by.text()).toBe("The installation's operator");
+    expect(find(wrapper, 'inclamo-ai-calls-only').exists()).toBe(true);
+    expect(find(wrapper, 'inclamo-ai-disconnect').exists()).toBe(true);
+  });
+
   it('says a connection without an inbox takes calls only', async () => {
     const data = connected({ connected_via: 'app', connected_by: null, inbox_ids: [] });
     data.inboxes = inboxes;

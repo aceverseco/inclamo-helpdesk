@@ -62,6 +62,14 @@ const FILES = {
 // Scenarios that cannot run against the installation the tests drive, each
 // with where it is covered instead.
 const ELSEWHERE = {
+  'ai-agent-connection › The operator connects an account without a store for calls only › The operator connects an account for calls only':
+    'needs a shell on the installation the tests drive, which the tests do not have; covered by custom/spec/lib/inclamo/ai/calls_only_spec.rb ("connects an account without a store for calls only: a Phone inbox, a bot without an address and no inbox of the agent", "says where the bot\'s token is shown and never prints the token or the secret", "shows the connection on the AI agent page as made by the operator, for calls only") and, for the page, shims/app/javascript/dashboard/inclamo/specs/AiAgentPage.spec.js ("says the installation\'s operator made a connection for calls only")',
+  'ai-agent-connection › The operator connects an account without a store for calls only › A call is filed after the operator\'s connection':
+    'needs a connection the operator made from a shell on the installation, which the tests do not have; covered by custom/spec/lib/inclamo/ai/calls_only_spec.rb ("lets the service file a call into the Phone inbox with the bot\'s token")',
+  "ai-agent-connection › The operator connects an account without a store for calls only › The operator's connection takes no inbox":
+    'needs a connection the operator made from a shell on the installation, which the tests do not have; covered by custom/spec/lib/inclamo/ai/calls_only_spec.rb ("cannot be given an inbox on the AI agent page, so no chat waits for a bot that is sent nothing")',
+  "ai-agent-connection › The operator connects an account without a store for calls only › The operator's command refuses a connected account":
+    'needs a shell on the installation the tests drive, which the tests do not have; covered by custom/spec/lib/inclamo/ai/calls_only_spec.rb ("refuses an account that is already connected and changes nothing")',
   'agent-inbox-selection › A change is never left half done › The helpdesk fails after the AI service accepted':
     'needs the helpdesk to fail inside its own transaction after the AI service accepted, which nothing the tests drive can cause; covered by custom/spec/lib/inclamo/ai/change_inboxes_spec.rb ("keeps the earlier inboxes, asks the AI service to take the earlier list back and says the change was not completed") and custom/spec/requests/api/v1/accounts/inclamo/ai_connection_inboxes_spec.rb ("answers 500 when the change was not completed, and the next read says so")',
   "app-provisioned-account › A new administrator can set a password of their own › The link's time has passed":

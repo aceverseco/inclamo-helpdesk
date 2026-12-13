@@ -71,6 +71,11 @@ module Inclamo
         wanted = InboxChoice.inboxes!(@account, chosen, phone_inbox_id: record.phone_inbox_id, allow_empty: true, own_bot_id: bot.id)
         return record if wanted.map(&:id).sort == current.sort
 
+        # A connection the operator made for calls only (CallsOnly) has no AI
+        # service to tell, and its bot no address: an inbox given to it would
+        # keep its conversations Pending for nobody.
+        raise Error::ChangeUnsupported, 'the connection has no AI service to tell' if record.connection_id.blank?
+
         tell(record, bot, wanted.map(&:id))
         apply(record, bot, current, wanted)
         record

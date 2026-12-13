@@ -167,6 +167,43 @@ shortly after the first is normal.
 The bot, its token, its secret, the webhook address and `connection_id` are
 the same before and after a change.
 
+### 1.5 Calls only, connected by the operator
+
+For the installation's operator, not for an AI service. An account that
+neither door serves (no store for the store app to connect, and no AI service
+that issues connection codes, as when the account's own service only files
+finished calls, `ai-connector-calls.md`) is connected for calls only from a
+shell on the installation:
+
+```sh
+bundle exec rake 'inclamo:ai:connect_calls_only[ACCOUNT_ID,https://calls.example.com]'
+```
+
+The second value names the service that files the calls. It is kept with the
+connection and never called. The command makes what a connection without
+inboxes has: the agent bot "AI agent", the **Phone** inbox (the one of an
+earlier connection, when it is still there), the labels of §6 and the
+attributes of a call. It asks no AI service anything. It prints the account,
+the Phone inbox and the bot, and **not the bot's token**: an administrator of
+the account finds the token in **Settings → Bots → "AI agent" → Edit** and
+gives it to the service, which files calls with it
+(`POST /api/v1/accounts/{account_id}/inclamo/calls`).
+
+It refuses, and makes nothing, when the installation has no encryption keys,
+the account does not exist, is suspended or is connected already, or the
+address is not HTTPS.
+
+Such a connection differs from the others in three ways:
+
+- the bot has no webhook address, so the helpdesk sends it no event (§2);
+- its inboxes cannot be changed on the AI agent page: the page says so, and
+  no inbox is given to a bot that hears nothing;
+- disconnecting it (§1.3) removes the bot and its token at once, as always,
+  and the page says the AI service could not be told: there is none to tell.
+
+To give the account a real AI agent later, disconnect and connect again with a
+code: the Phone inbox and its calls stay.
+
 ## 2. Events
 
 ### 2.1 Delivery
