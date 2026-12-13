@@ -265,6 +265,22 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       expect(filed.reload.identifier).to eq(first_ts)
     end
 
+    it 'keeps the mark when the thread cannot be kept after Slack took the message, so the message is not posted twice' do
+      allow(Conversation).to receive(:where).and_call_original
+      allow(Conversation).to receive(:where).with(hash_including(identifier: [nil, ''])).and_raise(ActiveRecord::ConnectionTimeoutError)
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      turned_on_for(account) do
+        file
+        Inclamo::CallSlackThreadJob.perform_now(filed.id)
+      end
+
+      expect(posted.size).to eq(1)
+      expect(posted_marks).to eq(1)
+      expect(filed.reload.identifier).to be_nil
+      expect(Rails.logger).to have_received(:warn).with(/posted to Slack, but its thread was not kept: ActiveRecord::ConnectionTimeoutError\z/)
+    end
+
     it 'adds a reply in the thread to the call\'s conversation, as a private note when it starts with note:' do
       create(:user, account: account, email: 'agent@example.com')
       turned_on_for(account) { file }

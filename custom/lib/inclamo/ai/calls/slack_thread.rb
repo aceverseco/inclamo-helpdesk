@@ -120,12 +120,7 @@ module Inclamo
 
         def send_message(integration, conversation, key)
           thread = Conversation.where(id: conversation.id).pick(:identifier).presence
-          options = { channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false }
-          options[:thread_ts] = thread if thread
-          answer = Slack::Web::Client.new(token: integration.access_token).chat_postMessage(**options)
-          follow(conversation, answer['ts']) unless thread
-          Rails.logger.info("[inclamo] call conversation #{conversation.id}: posted to Slack")
-          true
+          answer = deliver(integration, conversation, thread)
         rescue StandardError => e
           # The class only: Slack's answer may repeat the message.
           release(key)
@@ -133,6 +128,17 @@ module Inclamo
 
           Rails.logger.warn("[inclamo] call conversation #{conversation.id}: not posted to Slack: #{e.class.name}")
           false
+        else
+          # Slack took the message: the mark stays whatever happens next.
+          follow(conversation, answer['ts']) unless thread
+          Rails.logger.info("[inclamo] call conversation #{conversation.id}: posted to Slack")
+          true
+        end
+
+        def deliver(integration, conversation, thread)
+          options = { channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false }
+          options[:thread_ts] = thread if thread
+          Slack::Web::Client.new(token: integration.access_token).chat_postMessage(**options)
         end
 
         # Only these answers say that Slack posted nothing, so only they let
@@ -152,10 +158,15 @@ module Inclamo
         # The message opens the conversation's thread, as Chatwoot's first
         # message of a chat does (send_on_slack_service.rb,
         # update_reference_id). Only an empty identifier is set.
+        # A thread that cannot be kept leaves the message in Slack as it is.
         def follow(conversation, thread_ts)
           return if thread_ts.blank?
 
-          Conversation.where(id: conversation.id, identifier: [nil, '']).update_all(identifier: thread_ts.to_s) # rubocop:disable Rails/SkipsModelValidations
+          unthreaded = Conversation.where(id: conversation.id, identifier: [nil, ''])
+          unthreaded.update_all(identifier: thread_ts.to_s) # rubocop:disable Rails/SkipsModelValidations
+        rescue StandardError => e
+          Rails.logger.warn("[inclamo] call conversation #{conversation.id}: posted to Slack, " \
+                            "but its thread was not kept: #{e.class.name}")
         end
 
         # Only an empty mark lets one job through.
