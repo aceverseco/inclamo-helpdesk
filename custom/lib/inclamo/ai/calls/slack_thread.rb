@@ -152,10 +152,10 @@ module Inclamo
         # The message opens the conversation's thread, as Chatwoot's first
         # message of a chat does (send_on_slack_service.rb,
         # update_reference_id). Only an empty identifier is set.
-        def follow(conversation, ts)
-          return if ts.blank?
+        def follow(conversation, thread_ts)
+          return if thread_ts.blank?
 
-          Conversation.where(id: conversation.id, identifier: [nil, '']).update_all(identifier: ts.to_s) # rubocop:disable Rails/SkipsModelValidations
+          Conversation.where(id: conversation.id, identifier: [nil, '']).update_all(identifier: thread_ts.to_s) # rubocop:disable Rails/SkipsModelValidations
         end
 
         # Only an empty mark lets one job through.
@@ -217,16 +217,23 @@ module Inclamo
         # unless it is the name of a caller without one or holds nothing but
         # a number, an email or a link.
         def caller_name(conversation, known = [])
-          found_by = Inclamo::CallConversation.where(account_id: conversation.account_id, conversation_id: conversation.id).pick(:matched_by)
-          return unless NEW_CONTACT.include?(found_by)
+          return unless NEW_CONTACT.include?(found_by(conversation))
 
           name = conversation.contact&.name.to_s.strip
-          return if name.empty?
-          return if NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
+          return if name.empty? || nameless?(name)
 
           name = scrub(name, known)
           rest = [NUMBER_PLACEHOLDER, EMAIL_PLACEHOLDER, LINK_PLACEHOLDER].reduce(name) { |left, placeholder| left.gsub(placeholder, '') }
           name unless rest.strip.empty?
+        end
+
+        # How the call found its contact, from the call's key.
+        def found_by(conversation)
+          Inclamo::CallConversation.where(account_id: conversation.account_id, conversation_id: conversation.id).pick(:matched_by)
+        end
+
+        def nameless?(name)
+          NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
         end
 
         # The record of the call: the first private note of the AI agent.
@@ -274,13 +281,14 @@ module Inclamo
 
         def date?(run)
           match = DATE.match(run)
-          return false unless match
-          return false if match[:hour] && match[:hour].to_i > 23
-          return match[:iso_month].to_i.between?(1, 12) && match[:iso_day].to_i.between?(1, 31) if match[:iso_year]
+          return false unless match && (match[:hour].nil? || match[:hour].to_i <= 23)
+          return day_and_month?(match[:iso_day], match[:iso_month]) if match[:iso_year]
 
-          first = match[:first].to_i
-          second = match[:second].to_i
-          (first.between?(1, 31) && second.between?(1, 12)) || (first.between?(1, 12) && second.between?(1, 31))
+          day_and_month?(match[:first], match[:second]) || day_and_month?(match[:second], match[:first])
+        end
+
+        def day_and_month?(day, month)
+          day.to_i.between?(1, 31) && month.to_i.between?(1, 12)
         end
 
         def escape(text)

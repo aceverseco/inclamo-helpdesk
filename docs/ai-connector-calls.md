@@ -223,6 +223,8 @@ helpdesk holds Chatwoot's lock on the conversation's Slack messages, so a
 message Chatwoot posts for the call at that moment goes into the call's
 thread, not into a second one.
 
+### When Slack does not take the message
+
 A message Slack does not take (the channel is archived, the app is not in it,
 the token was revoked, or Slack failed in a way that may have posted it) is
 not tried again: the call is filed either way, and the worker's log reads

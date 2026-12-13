@@ -145,7 +145,9 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
   describe 'Slack\'s rate limit' do
     before { slack_on }
 
-    let(:limited) { { status: 429, headers: { 'Retry-After' => '7' }, body: '' } }
+    def limited
+      { status: 429, headers: { 'Retry-After' => '7' }, body: '' }
+    end
 
     it 'tries the message again after the wait Slack names, and posts it once' do
       answers << limited
