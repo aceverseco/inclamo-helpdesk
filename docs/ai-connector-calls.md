@@ -185,10 +185,12 @@ the turns, the recording link or any other link the call carries. In the
 record and the name, every link (`https://…`, `www.…` or a host with a path,
 such as a link to the call's transcript and recording at the end of a record)
 reads `[link removed]`, every email address `[email removed]`, and every run of
-seven or more digits that is not a date (with or without `+`, spaces, dots,
-dashes, slashes or brackets between them) `[number removed]`. A bare domain,
-such as a site's name, stays. A long order or tracking number is removed too;
-the conversation keeps it.
+seven or more digits (with or without `+`, and with spaces of any width,
+dashes of any length, dots, slashes or brackets between them) `[number
+removed]`, unless it is a date of this century or the last, with or without
+the hour, and does not end with the last seven digits of the caller's number
+or the shop's line. A bare domain, such as a site's name, stays. A long order
+or tracking number is removed too; the conversation keeps it.
 
 ### The call's thread
 

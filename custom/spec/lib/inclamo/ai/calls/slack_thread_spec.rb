@@ -15,6 +15,30 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
       ].each { |number| expect(scrub("call #{number} today")).to eq('call [number removed] today') }
     end
 
+    it 'removes a phone number written with dashes of any length and spaces of any width' do
+      [
+        "050\u2013123\u201345\u201367", "050 \u2014 123 \u2014 45 \u2014 67", "+380\u202F50\u202F123\u202F45\u202F67",
+        "+380\u200950\u2009123\u200945\u200967", "+380\u00A050\u00A0123\u00A045\u00A067", "(050)\u2012123\u2212\u20114567"
+      ].each { |number| expect(scrub("call #{number} today")).to eq('call [number removed] today') }
+    end
+
+    it 'removes a number that is not a date of this century or the last, or whose hour is not an hour' do
+      ['5-12-3456', '1-23-4567', '3456-12-01', '1-23-45 67', '07.11.26 31'].each do |number|
+        expect(scrub("call #{number}")).to eq('call [number removed]')
+      end
+    end
+
+    it 'keeps a date written with any dash, and with an hour after it' do
+      text = "on 07\u201311\u20132026, 2026\u201311\u201307 14:03, 07.11.26 14:03, 1999-12-31"
+
+      expect(scrub(text)).to eq(text)
+    end
+
+    it 'removes a number of the call even when it is written like a date' do
+      expect(described_class.scrub('call back on 12.05.2026', ['2052026'])).to eq('call back on [number removed]')
+      expect(described_class.scrub('call back on 12.05.2026', ['1234567'])).to eq('call back on 12.05.2026')
+    end
+
     it 'removes an email address' do
       expect(scrub('write to anna.k+shop@mail.example.com.')).to eq('write to [email removed].')
     end
@@ -154,6 +178,14 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
         key.update!(matched_by: found_by)
         expect(described_class.text(conversation)).not_to include('Name:')
       end
+    end
+
+    it 'takes the caller\'s number and the shop\'s line from the call, to remove them however they are written' do
+      conversation.update!(custom_attributes: attributes.merge('inclamo_call_caller' => '+15512052026', 'inclamo_call_line' => '+15550100100'))
+      record('Callback on 12.05.2026, the line 0100100 rang twice.')
+
+      expect(described_class.known_numbers(conversation)).to eq(%w[2052026 0100100])
+      expect(text).to include('Callback on [number removed], the line [number removed] rang twice.')
     end
 
     it 'removes a number from a name' do

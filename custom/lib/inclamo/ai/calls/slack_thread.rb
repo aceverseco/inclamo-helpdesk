@@ -45,11 +45,19 @@ module Inclamo
         EMAIL_PLACEHOLDER = '[email removed]'
         LINK_PLACEHOLDER = '[link removed]'
         # Seven or more digits, with a + or a bracket before them and up to
-        # three spaces, dots, dashes, slashes or brackets between them: a phone
-        # number however it is written. Not across a line break.
-        NUMBER = %r{[+(]?(?<!\d)\d(?:[ \t\u00A0./()-]{0,3}\d){6,}(?!\d)}
-        # A date, with the hour after it, is not a number to remove.
-        DATE = %r{\A(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./-](\d{1,2})[./-](?:\d{4}|\d{2}))(?:[ \u00A0]\d{1,2})?\z}
+        # three spaces (of any width), tabs, dashes (of any length, or the
+        # minus sign), dots, slashes or brackets between them: a phone number
+        # however it is written. Not across a line break.
+        NUMBER = %r{[+(]?(?<!\d)\d(?:[\p{Zs}\t\p{Pd}\u2212./()]{0,3}\d){6,}(?!\d)}
+        # A date of this century or the last, with the hour after it, is not a
+        # number to remove: the year first, or the day and the month in either
+        # order with the year after them.
+        DATE = %r{
+          \A(?:
+            (?<iso_year>(?:19|20)\d{2})[\p{Pd}\u2212](?<iso_month>\d{1,2})[\p{Pd}\u2212](?<iso_day>\d{1,2})
+            |(?<first>\d{1,2})[./\p{Pd}\u2212](?<second>\d{1,2})[./\p{Pd}\u2212](?:(?:19|20)\d{2}|\d{2})
+          )(?:\p{Zs}(?<hour>\d{1,2}))?\z
+        }x
         EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/
         # What Slack shows as a link: an address with a scheme, one from www.,
         # or a host with a path. A bare domain, such as a site's name, stays.
@@ -140,10 +148,11 @@ module Inclamo
         # The message, in Slack's mrkdwn. Every value is escaped, so nothing a
         # call carries can mention a channel or make a link.
         def text(conversation)
+          known = known_numbers(conversation)
           lines = [headline(conversation)]
-          name = caller_name(conversation)
+          name = caller_name(conversation, known)
           lines << "#{say('name')}: #{escape(name)}" if name
-          summary = summary_of(conversation)
+          summary = summary_of(conversation, known)
           lines.push('', escape(summary)) if summary
           lines.push('', link(conversation))
           lines.join("\n")
@@ -184,7 +193,7 @@ module Inclamo
         # The name the call gave: the name of the contact this filing made,
         # unless it is the name of a caller without one or holds nothing but
         # a number, an email or a link.
-        def caller_name(conversation)
+        def caller_name(conversation, known = [])
           found_by = Inclamo::CallConversation.where(account_id: conversation.account_id, conversation_id: conversation.id).pick(:matched_by)
           return unless NEW_CONTACT.include?(found_by)
 
@@ -192,15 +201,15 @@ module Inclamo
           return if name.empty?
           return if NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
 
-          name = scrub(name)
+          name = scrub(name, known)
           rest = [NUMBER_PLACEHOLDER, EMAIL_PLACEHOLDER, LINK_PLACEHOLDER].reduce(name) { |left, placeholder| left.gsub(placeholder, '') }
           name unless rest.strip.empty?
         end
 
         # The record of the call: the first private note of the AI agent.
-        def summary_of(conversation)
+        def summary_of(conversation, known = [])
           note = conversation.messages.where(private: true, sender_type: 'AgentBot').order(:created_at, :id).first
-          summary = scrub(note&.content.to_s).strip
+          summary = scrub(note&.content.to_s, known).strip
           return if summary.empty?
 
           summary.length > SUMMARY_LIMIT ? "#{summary[0, SUMMARY_LIMIT - 1]}…" : summary
@@ -213,24 +222,41 @@ module Inclamo
           "<#{base}/app/accounts/#{conversation.account_id}/conversations/#{conversation.display_id}|#{say('open')}>"
         end
 
+        # The last seven digits of the call's own numbers, the caller's and
+        # the shop's line (the call's attributes): a run of digits that ends
+        # with them is removed even when it reads as a date.
+        def known_numbers(conversation)
+          attributes = conversation.custom_attributes || {}
+          attributes.values_at('inclamo_call_caller', 'inclamo_call_line').filter_map do |number|
+            digits = number.to_s.gsub(/\D/, '')
+            digits[-7..] if digits.length >= 7
+          end
+        end
+
         # Every link and every email address, then every run of seven or more
-        # digits that is not a date.
-        def scrub(text)
+        # digits that is not a date, or that ends with a number of the call.
+        def scrub(text, known = [])
           without_links = text.to_s.gsub(EMAIL_OR_LINK) do |found|
             next EMAIL_PLACEHOLDER if Regexp.last_match[:email]
 
             "#{LINK_PLACEHOLDER}#{found[TRAILING]}"
           end
-          without_links.gsub(NUMBER) { |run| date?(run) ? run : NUMBER_PLACEHOLDER }
+          without_links.gsub(NUMBER) { |run| keep?(run, known) ? run : NUMBER_PLACEHOLDER }
+        end
+
+        def keep?(run, known)
+          digits = run.gsub(/\D/, '')
+          date?(run) && known.none? { |tail| digits.end_with?(tail) }
         end
 
         def date?(run)
           match = DATE.match(run)
           return false unless match
-          return match[2].to_i.between?(1, 12) && match[3].to_i.between?(1, 31) if match[1]
+          return false if match[:hour] && match[:hour].to_i > 23
+          return match[:iso_month].to_i.between?(1, 12) && match[:iso_day].to_i.between?(1, 31) if match[:iso_year]
 
-          first = match[4].to_i
-          second = match[5].to_i
+          first = match[:first].to_i
+          second = match[:second].to_i
           (first.between?(1, 31) && second.between?(1, 12)) || (first.between?(1, 12) && second.between?(1, 31))
         end
 
