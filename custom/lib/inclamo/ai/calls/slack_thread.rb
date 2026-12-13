@@ -40,6 +40,13 @@ module Inclamo
         # (send_on_slack_service.rb, perform), so the record, numbers and all,
         # does not follow the message into the thread.
         RECORD_MARK = 'inclamo-call-record'
+        # Slack took nothing because of its rate limit (HTTP 429, or the error
+        # `ratelimited`): the job tries the message again after the wait Slack
+        # names, at least a second and at most MAX_WAIT, or DEFAULT_WAIT when
+        # Slack names none.
+        Later = Data.define(:seconds)
+        MAX_WAIT = 300
+        DEFAULT_WAIT = 30
         SUMMARY_LIMIT = 3_000
         NUMBER_PLACEHOLDER = '[number removed]'
         EMAIL_PLACEHOLDER = '[email removed]'
@@ -99,9 +106,9 @@ module Inclamo
           Rails.logger.warn("[inclamo] call conversation #{conversation.id}: no Slack message queued: #{e.class.name}")
         end
 
-        # Posts the message once. Answers whether Slack took it. The setting
-        # and the integration are read again: either may have changed since
-        # the call was filed.
+        # Posts the message once. Answers whether Slack took it, or Later when
+        # Slack limited the rate. The setting and the integration are read
+        # again: either may have changed since the call was filed.
         def post(conversation)
           account = conversation.account
           integration = enabled?(account) && hook(account)
@@ -122,8 +129,24 @@ module Inclamo
         rescue StandardError => e
           # The class only: Slack's answer may repeat the message.
           release(key)
+          return later(conversation, e) if limited?(e)
+
           Rails.logger.warn("[inclamo] call conversation #{conversation.id}: not posted to Slack: #{e.class.name}")
           false
+        end
+
+        # Only these answers say that Slack posted nothing, so only they let
+        # the message be tried again: after a timeout or another error the
+        # message may be in the channel already.
+        def limited?(error)
+          error.is_a?(Slack::Web::Api::Errors::TooManyRequestsError) || error.is_a?(Slack::Web::Api::Errors::Ratelimited)
+        end
+
+        def later(conversation, error)
+          named = error.respond_to?(:retry_after) ? error.retry_after : error.try(:response)&.headers&.[]('retry-after').to_i
+          wait = named.to_i.positive? ? named.to_i.clamp(1, MAX_WAIT) : DEFAULT_WAIT
+          Rails.logger.warn("[inclamo] call conversation #{conversation.id}: not posted to Slack yet: #{error.class.name}, to be tried in #{wait} s")
+          Later.new(seconds: wait)
         end
 
         # The message opens the conversation's thread, as Chatwoot's first

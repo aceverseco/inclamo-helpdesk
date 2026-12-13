@@ -18,6 +18,8 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
   # message, in the thread the body names, unless a refusal is set.
   let(:posted) { [] }
   let(:refusal) { {} }
+  # Whole answers Slack gives first, one per message, before it takes any.
+  let(:answers) { [] }
   let(:first_ts) { '1765600000.000100' }
   let(:slack_user) { { id: 'U0TEAM', profile: { email: 'agent@example.com', display_name: 'Team' }, real_name: 'Team', name: 'team' } }
 
@@ -39,6 +41,9 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       json = request.headers['Content-Type'].to_s.include?('json')
       body = (json ? JSON.parse(request.body) : Rack::Utils.parse_query(request.body)).transform_values(&:to_s)
       posted << body
+      queued = answers.shift
+      next queued if queued
+
       ts = format('1765600000.%06d', posted.size * 100)
       answer = refusal.presence || { ok: true, channel: channel, ts: ts, message: { ts: ts, thread_ts: body['thread_ts'].presence }.compact }
       { status: 200, body: answer.to_json, headers: { 'Content-Type' => 'application/json' } }
@@ -134,6 +139,60 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       expect(posted_marks).to eq(0)
       expect(Rails.logger).to have_received(:warn).with(/\A\[inclamo\] call conversation \d+: not posted to Slack: Slack::Web::Api::Errors::\w+\z/)
       expect(Integrations::Hook.last).to be_enabled
+    end
+  end
+
+  describe 'Slack\'s rate limit' do
+    before { slack_on }
+
+    let(:limited) { { status: 429, headers: { 'Retry-After' => '7' }, body: '' } }
+
+    it 'tries the message again after the wait Slack names, and posts it once' do
+      answers << limited
+
+      turned_on_for(account) do
+        post path, params: call, headers: bot_headers, as: :json
+        freeze_time do
+          Inclamo::CallSlackThreadJob.perform_now(filed.id)
+          expect(Inclamo::CallSlackThreadJob).to have_been_enqueued.with(filed.id, 1).at(7.seconds.from_now)
+        end
+        expect(posted_marks).to eq(0)
+        perform_enqueued_jobs
+      end
+
+      expect(posted.size).to eq(2)
+      expect(posted_marks).to eq(1)
+      expect(filed.reload.identifier).to eq('1765600000.000200')
+    end
+
+    it 'takes Slack\'s ratelimited error as its rate limit too' do
+      answers << { status: 200, body: { ok: false, error: 'ratelimited' }.to_json, headers: { 'Content-Type' => 'application/json' } }
+
+      turned_on_for(account) { file }
+
+      expect(posted.size).to eq(2)
+      expect(posted_marks).to eq(1)
+    end
+
+    it 'gives up after five more tries, and keeps the call filed' do
+      6.times { answers << limited }
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      turned_on_for(account) { file }
+
+      expect(response).to have_http_status(:created)
+      expect(posted.size).to eq(6)
+      expect(posted_marks).to eq(0)
+      expect(Rails.logger).to have_received(:warn).with(/\A\[inclamo\] call conversation \d+: not posted to Slack after 6 tries\z/)
+    end
+
+    it 'does not try again after an error that may come after the message was posted' do
+      answers << { status: 200, body: { ok: false, error: 'internal_error' }.to_json, headers: { 'Content-Type' => 'application/json' } }
+
+      turned_on_for(account) { file }
+
+      expect(posted.size).to eq(1)
+      expect(posted_marks).to eq(0)
     end
   end
 

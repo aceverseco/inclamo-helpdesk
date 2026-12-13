@@ -224,10 +224,14 @@ message Chatwoot posts for the call at that moment goes into the call's
 thread, not into a second one.
 
 A message Slack does not take (the channel is archived, the app is not in it,
-the token was revoked) is not tried again: the call is filed either way, and
-the worker's log reads `call conversation <id>: not posted to Slack: <error
-class>`, without any part of the call. Chatwoot turns the integration off on
-such an error the next time it posts a chat.
+the token was revoked, or Slack failed in a way that may have posted it) is
+not tried again: the call is filed either way, and the worker's log reads
+`call conversation <id>: not posted to Slack: <error class>`, without any part
+of the call. Chatwoot turns the integration off on such an error the next time
+it posts a chat. The one exception is Slack's rate limit (HTTP 429, or the
+error `ratelimited`), which says nothing was posted: the message is tried
+again after the wait Slack names (at most 5 minutes, 30 seconds when it names
+none), up to five more times, and the log reads `not posted to Slack yet`.
 
 ## Testing against this contract
 
