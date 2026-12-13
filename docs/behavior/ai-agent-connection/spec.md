@@ -155,7 +155,7 @@ Disconnecting SHALL ask for confirmation and then: hand every pending conversati
 
 ### Requirement: The operator connects an account without a store for calls only
 
-The installation's operator SHALL be able to connect an account for calls only from a shell on the installation, with `inclamo:ai:connect_calls_only[account_id,service_url]`, without a connection code and without a store. The account SHALL then have the agent bot, the "Phone" inbox, the agent's labels and the attributes of a call; the bot SHALL be attached to no inbox and have no address, and no AI service SHALL be asked anything. The command SHALL NOT print the bot's token; it SHALL say where an administrator of the account finds it. The "AI agent" page SHALL show the connection as made by the installation's operator, for calls only. Its inboxes SHALL NOT be changed on the page. Disconnecting it SHALL work as for any connection, and the page SHALL say that no AI service was told. A connected, suspended or unknown account, an address other than HTTPS, or an installation without encryption keys SHALL be refused, and nothing SHALL be made.
+The installation's operator SHALL be able to connect an account for calls only from a shell on the installation, with `inclamo:ai:connect_calls_only[account_id,service_url]`, without a connection code and without a store. The account SHALL then have the agent bot, the "Phone" inbox, the agent's labels and the attributes of a call; the bot SHALL be attached to no inbox and have no address, and no AI service SHALL be asked anything. The command SHALL NOT print the bot's token; it SHALL say where an administrator of the account finds it. The "AI agent" page SHALL show the connection as made by the installation's operator, for calls only. Its inboxes SHALL NOT be changed: the page SHALL offer no choice of inboxes for it and SHALL say that they cannot be changed there and that calls are no longer filed after a disconnection, and a change sent to the API SHALL be refused. Disconnecting it SHALL work as for any connection, and the page SHALL say that no AI service was told. A connected, suspended or unknown account, an address other than HTTPS, or an installation without encryption keys SHALL be refused, and nothing SHALL be made.
 
 #### Scenario: The operator connects an account for calls only
 
@@ -169,8 +169,8 @@ The installation's operator SHALL be able to connect an account for calls only f
 
 #### Scenario: The operator's connection takes no inbox
 
-- **WHEN** an administrator picks the website inbox for the operator's connection on the "AI agent" page and saves
-- **THEN** the page says the inboxes of this connection cannot be changed, and the website inbox stays with the team
+- **WHEN** an administrator opens the "AI agent" page of the operator's connection
+- **THEN** the page offers no inbox choice and says the inboxes of this connection cannot be changed, and a change sent to the API is refused, so the website inbox stays with the team
 
 #### Scenario: The operator's command refuses a connected account
 

@@ -230,6 +230,21 @@ describe('AiAgentPage with a connection', () => {
     expect(find(wrapper, 'inclamo-ai-disconnect').exists()).toBe(true);
   });
 
+  it("offers no inbox choice for the operator's connection, and says its inboxes cannot be changed", async () => {
+    const data = connected({ connected_via: 'operator', connected_by: null, inbox_ids: [] });
+    data.inboxes = inboxes;
+    const wrapper = await mountPage(data);
+
+    expect(find(wrapper, 'inclamo-ai-change').exists()).toBe(false);
+    expect(find(wrapper, 'inclamo-ai-inbox-3').exists()).toBe(false);
+    expect(find(wrapper, 'inclamo-ai-save').exists()).toBe(false);
+    const fixed = find(wrapper, 'inclamo-ai-operator-fixed');
+    expect(fixed.text()).toContain('cannot be changed here');
+    expect(fixed.text()).toContain('calls are no longer filed in the Phone inbox until the operator connects the account again');
+    expect(wrapper.text()).not.toContain('Disconnect and connect again');
+    expect(find(wrapper, 'inclamo-ai-disconnect').exists()).toBe(true);
+  });
+
   it('says a connection without an inbox takes calls only', async () => {
     const data = connected({ connected_via: 'app', connected_by: null, inbox_ids: [] });
     data.inboxes = inboxes;

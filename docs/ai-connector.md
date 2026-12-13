@@ -196,10 +196,14 @@ address is not HTTPS.
 Such a connection differs from the others in three ways:
 
 - the bot has no webhook address, so the helpdesk sends it no event (§2);
-- its inboxes cannot be changed on the AI agent page: the page says so, and
-  no inbox is given to a bot that hears nothing;
+- its inboxes cannot be changed: the AI agent page offers no inbox choice for
+  it and says why, and a change sent to the API is refused
+  (`change_unsupported`), so no inbox is given to a bot that hears nothing;
 - disconnecting it (§1.3) removes the bot and its token at once, as always,
   and the page says the AI service could not be told: there is none to tell.
+  Calls filed with that token are refused from then on (`401`), until the
+  operator runs the command again and the service gets the new bot's token;
+  the page says so before anyone disconnects.
 
 To give the account a real AI agent later, disconnect and connect again with a
 code: the Phone inbox and its calls stay.
