@@ -101,7 +101,7 @@ The conversation sidebar SHALL show a call card, its "Call" section, on conversa
 - **THEN** the sidebar shows no call card
 
 ### Requirement: Filing a call reaches nobody outside and wakes no agent
-Filing a call SHALL NOT send any message, email or webhook to the caller, and the agent bot SHALL NOT receive an event for the messages a filing writes. A teammate SHALL NOT be notified of the turns of a filed call, and filing SHALL NOT assign the call to anyone.
+Filing a call SHALL NOT send any message, email or webhook to the caller, and the agent bot SHALL NOT receive an event for the messages a filing writes. A teammate SHALL NOT be notified of the turns of a filed call, and filing SHALL NOT assign the call to anyone. The one message a filing may post in the team's own Slack channel (next requirement) goes to the team, not to the caller.
 
 #### Scenario: The agent's turns stay records
 - **WHEN** a call with outgoing agent turns is filed for a contact who has an email
@@ -114,6 +114,33 @@ Filing a call SHALL NOT send any message, email or webhook to the caller, and th
 #### Scenario: No notification for each turn
 - **WHEN** a call with forty turns, needing the team, is filed while an agent of the Phone inbox is online
 - **THEN** the call is assigned to nobody and that agent has no notification for any of the forty messages
+
+### Requirement: A new call can post one message in the team's Slack channel
+When the installation's setting `INCLAMO_CALL_SLACK_ACCOUNTS` names the account and the account's Slack integration is on with a channel chosen, a call filed for the first time SHALL post one message in that channel: how the call came in, the inbox, the duration, the outcome in words, the caller's name when the call gave one, the AI agent's record, and a link to the conversation. A call filed again SHALL post nothing. Without the setting for the account, or without the Slack integration on with a channel, nothing SHALL be posted, and filing SHALL work as it does without this requirement. The message SHALL NOT hold a phone number, an email address, a turn of the call or the recording link: in the record and the name, every run of seven or more digits that is not a date SHALL read `[number removed]` and every email address `[email removed]`. The helpdesk SHALL NOT follow the message: a reply to it in Slack SHALL NOT be added to the conversation. A message Slack does not take SHALL NOT be tried again, and the call SHALL stay filed.
+
+#### Scenario: A new call posts one message
+- **WHEN** the setting names the account, its Slack integration posts in #support, and the AI service files a new 3 minute 12 second inbound call from "Anna" with a request for the team
+- **THEN** #support has one message reading "Call to the shop's number · Phone · 3 min 12 s · Request for the team", "Name: Anna", the record and a link that opens the call's conversation
+
+#### Scenario: The same call filed again posts nothing
+- **WHEN** the AI service files call `c-17` a second time after a timeout on its side
+- **THEN** #support still has one message for `c-17`
+
+#### Scenario: Without the setting nothing is posted
+- **WHEN** the setting does not name the account and the AI service files a call
+- **THEN** the call is filed and nothing is posted in Slack
+
+#### Scenario: Without the Slack integration nothing is posted
+- **WHEN** the setting names the account, but the account's Slack integration is off or has no channel chosen, and the AI service files a call
+- **THEN** the call is filed and nothing is posted in Slack
+
+#### Scenario: No number and no turns in the message
+- **WHEN** the AI service files a call from +1 555 010 0001 whose record names that number and anna@example.com
+- **THEN** the message reads `[number removed]` and `[email removed]` in their place, and holds none of the call's turns and not the recording link
+
+#### Scenario: A reply in Slack stays in Slack
+- **WHEN** a teammate replies to the call's message in Slack
+- **THEN** the call's conversation has no new message
 
 ### Requirement: No payment card number is stored
 Before a turn, a record or a caller's name is stored, every run of 13 to 19 digits, with or without spaces or dashes between them, that passes the Luhn check SHALL be replaced with `[card number removed]`.

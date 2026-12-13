@@ -1,0 +1,197 @@
+# frozen_string_literal: true
+
+module Inclamo
+  module Ai
+    module Calls
+      # One message in the account's Slack channel for each call filed for the
+      # first time, so the team sees calls where it already sees the website's
+      # chats. Chatwoot's Slack integration posts nothing for a call: the turns
+      # are written without callbacks (FileCall), and the record, the one
+      # message with an event, is an outgoing note, which Chatwoot does not
+      # post while the conversation has no Slack thread
+      # (lib/integrations/slack/send_on_slack_service.rb, invalid_message?).
+      #
+      # Off unless INCLAMO_CALL_SLACK_ACCOUNTS names the account (account ids,
+      # separated by commas) and the account's Slack integration is on with a
+      # channel chosen. The message goes to that channel with the
+      # integration's own token, as Chatwoot's messages do.
+      #
+      # The helpdesk does not follow the message: the conversation's
+      # `identifier` stays empty, so a reply in Slack stays in Slack and the
+      # team's messages in the helpdesk are not posted there.
+      #
+      # The message never holds a phone number, an email address, the turns
+      # or the recording link: the record and the name are posted with every
+      # run of seven or more digits and every email address removed
+      # (docs/ai-connector-calls.md, "Slack").
+      module SlackThread
+        SETTING = 'INCLAMO_CALL_SLACK_ACCOUNTS'
+        SUMMARY_LIMIT = 3_000
+        NUMBER_PLACEHOLDER = '[number removed]'
+        EMAIL_PLACEHOLDER = '[email removed]'
+        # Seven or more digits, with a + or a bracket before them and up to
+        # three spaces, dots, dashes, slashes or brackets between them: a phone
+        # number however it is written. Not across a line break.
+        NUMBER = %r{[+(]?(?<!\d)\d(?:[ \t ./()-]{0,3}\d){6,}(?!\d)}
+        # A date, with the hour after it, is not a number to remove.
+        DATE = %r{\A(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./-](\d{1,2})[./-](?:\d{4}|\d{2}))(?:[  ]\d{1,2})?\z}
+        EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/
+        WORD = /\A[a-z0-9_]{1,50}\z/
+        # The names a contact gets when the call did not give one (ContactRule).
+        NAMELESS = %w[unknown_caller website_visitor].freeze
+
+        module_function
+
+        def enabled?(account)
+          ENV.fetch(SETTING, '').split(',').map(&:strip).include?(account.id.to_s)
+        end
+
+        # The account's Slack integration, when it is on with a channel chosen.
+        # It is an account hook, one per account (config/integration/apps.yml).
+        def hook(account)
+          found = account.hooks.enabled.find_by(app_id: 'slack')
+          found if found && found.reference_id.present? && found.access_token.present?
+        end
+
+        # Queues the message of a call just filed. Never raises: the call is
+        # filed whatever happens here.
+        def announce(conversation)
+          account = conversation.account
+          return unless enabled?(account) && hook(account)
+
+          Inclamo::CallSlackThreadJob.perform_later(conversation.id)
+        rescue StandardError => e
+          Rails.logger.warn("[inclamo] call conversation #{conversation.id}: no Slack message queued: #{e.class.name}")
+        end
+
+        # Posts the message once. Answers whether Slack took it. The setting
+        # and the integration are read again: either may have changed since
+        # the call was filed.
+        def post(conversation)
+          account = conversation.account
+          integration = enabled?(account) && hook(account)
+          key = Inclamo::CallConversation.find_by(account_id: account.id, conversation_id: conversation.id)
+          return false unless integration && key && claim(key)
+
+          send_message(integration, conversation, key)
+        end
+
+        def send_message(integration, conversation, key)
+          Slack::Web::Client.new(token: integration.access_token)
+                            .chat_postMessage(channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false)
+          Rails.logger.info("[inclamo] call conversation #{conversation.id}: posted to Slack")
+          true
+        rescue StandardError => e
+          # The class only: Slack's answer may repeat the message.
+          release(key)
+          Rails.logger.warn("[inclamo] call conversation #{conversation.id}: not posted to Slack: #{e.class.name}")
+          false
+        end
+
+        # Only an empty mark lets one job through.
+        def claim(key)
+          Inclamo::CallConversation.where(id: key.id, slack_posted_at: nil).update_all(slack_posted_at: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
+        end
+
+        def release(key)
+          Inclamo::CallConversation.where(id: key.id).update_all(slack_posted_at: nil) # rubocop:disable Rails/SkipsModelValidations
+        end
+
+        # The message, in Slack's mrkdwn. Every value is escaped, so nothing a
+        # call carries can mention a channel or make a link.
+        def text(conversation)
+          lines = [headline(conversation)]
+          name = caller_name(conversation.contact)
+          lines << "#{say('name')}: #{escape(name)}" if name
+          summary = summary_of(conversation)
+          lines.push('', escape(summary)) if summary
+          lines.push('', link(conversation))
+          lines.join("\n")
+        end
+
+        def headline(conversation)
+          attributes = conversation.custom_attributes || {}
+          entry = words('entries', attributes['inclamo_call_entry'])
+          [
+            entry && "*#{escape(scrub(entry))}*",
+            escape(scrub(conversation.inbox.name.to_s)),
+            duration(attributes['inclamo_call_duration']),
+            words('outcomes', attributes['inclamo_call_outcome'])&.then { |outcome| escape(scrub(outcome)) }
+          ].compact.reject(&:empty?).join(' · ')
+        end
+
+        # The words the call card uses; a value the helpdesk has no words for
+        # is shown as it is.
+        def words(group, value)
+          value = value.to_s
+          return if value.empty?
+          return value unless WORD.match?(value)
+
+          say("#{group}.#{value}", default: value)
+        end
+
+        # Two units at most, as the call card shows it: "3 min 12 s".
+        def duration(value)
+          seconds = Integer(value.to_s, 10, exception: false)
+          return if seconds.nil? || seconds.negative?
+          return say('duration.seconds', count: 0) if seconds.zero?
+
+          parts = [['days', seconds / 86_400], ['hours', (seconds % 86_400) / 3_600], ['minutes', (seconds % 3_600) / 60], ['seconds', seconds % 60]]
+          first = parts.index { |(_unit, count)| count.positive? }
+          parts[first, 2].select { |(_unit, count)| count.positive? }.map { |(unit, count)| say("duration.#{unit}", count: count) }.join(' ')
+        end
+
+        # The contact's name, unless it is the name of a caller without one or
+        # holds nothing but a number or an email.
+        def caller_name(contact)
+          name = contact&.name.to_s.strip
+          return if name.empty?
+          return if NAMELESS.any? { |key| name == I18n.t("inclamo.ai_calls.#{key}", locale: :en) || name == I18n.t("inclamo.ai_calls.#{key}") }
+
+          name = scrub(name)
+          name unless name.gsub(NUMBER_PLACEHOLDER, '').gsub(EMAIL_PLACEHOLDER, '').strip.empty?
+        end
+
+        # The record of the call: the first private note of the AI agent.
+        def summary_of(conversation)
+          note = conversation.messages.where(private: true, sender_type: 'AgentBot').order(:created_at, :id).first
+          summary = scrub(note&.content.to_s).strip
+          return if summary.empty?
+
+          summary.length > SUMMARY_LIMIT ? "#{summary[0, SUMMARY_LIMIT - 1]}…" : summary
+        end
+
+        def link(conversation)
+          base = ENV.fetch('FRONTEND_URL', '').to_s.strip.chomp('/')
+          return say('conversation', number: conversation.display_id) if base.empty?
+
+          "<#{base}/app/accounts/#{conversation.account_id}/conversations/#{conversation.display_id}|#{say('open')}>"
+        end
+
+        # Every email address, then every run of seven or more digits that is
+        # not a date.
+        def scrub(text)
+          text.to_s.gsub(EMAIL, EMAIL_PLACEHOLDER).gsub(NUMBER) { |run| date?(run) ? run : NUMBER_PLACEHOLDER }
+        end
+
+        def date?(run)
+          match = DATE.match(run)
+          return false unless match
+          return match[2].to_i.between?(1, 12) && match[3].to_i.between?(1, 31) if match[1]
+
+          first = match[4].to_i
+          second = match[5].to_i
+          (first.between?(1, 31) && second.between?(1, 12)) || (first.between?(1, 12) && second.between?(1, 31))
+        end
+
+        def escape(text)
+          text.to_s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+        end
+
+        def say(key, **options)
+          I18n.t("inclamo.ai_calls.slack.#{key}", locale: :en, **options)
+        end
+      end
+    end
+  end
+end

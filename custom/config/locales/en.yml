@@ -233,6 +233,30 @@ en:
         invalid_call: A field of the call breaks its rule. Do not send the same body again.
         invalid_label: Labels of a call start with inclamo_ and hold only lower case letters, digits and _.
         too_large: The call is too large. File it again in the short form.
+      # The message of a filed call in the account's Slack channel
+      # (Inclamo::Ai::Calls::SlackThread), with the call card's words.
+      slack:
+        name: Name
+        open: Open the conversation
+        conversation: "Conversation %{number} in the helpdesk"
+        duration:
+          days: "%{count} d"
+          hours: "%{count} h"
+          minutes: "%{count} min"
+          seconds: "%{count} s"
+        entries:
+          inbound: Call to the shop's number
+          outbound: Call the agent made
+          web: Call from the storefront button
+        outcomes:
+          resolved: Resolved by the agent
+          request: Request for the team
+          callback: Callback requested
+          parts_request: Parts request
+          transferred: Transferred to a person
+          transfer_not_answered: Transfer not answered
+          no_conversation: No conversation
+          failed: The agent failed
     ai_agent:
       errors:
         unauthorized: Only the connected AI agent can make this call.

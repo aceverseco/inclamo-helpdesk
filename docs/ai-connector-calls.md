@@ -138,6 +138,64 @@ The same fields are the conversation's custom attributes `inclamo_call_entry`,
 connected (with the first call, for an account connected earlier), so
 conversation filters and automation rules can use them.
 
+## Slack
+
+Off by default. When it is on for an account, each call filed for the first
+time (answered `201`, not `200`) posts **one message** in the channel of the
+account's Slack integration, so the team sees calls in the channel where
+Chatwoot already posts the website's chats. Chatwoot's own integration posts
+nothing for a call: the turns are records, and the record is a note.
+
+It is on for an account when both hold:
+
+1. The environment of the helpdesk's web and worker processes has
+   `INCLAMO_CALL_SLACK_ACCOUNTS` with the account's id: ids separated by
+   commas, for example `INCLAMO_CALL_SLACK_ACCOUNTS=1,7`. Empty or unset, it
+   is off for every account.
+2. The account's Slack integration (**Settings → Integrations → Slack**) is
+   connected and a channel is chosen. The integration needs Chatwoot's Slack
+   app on the installation (`SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`). The
+   message goes with the integration's own token, as Chatwoot's messages do.
+
+The message, in English:
+
+```
+*Call to the shop's number* · Phone · 3 min 12 s · Request for the team
+Name: Anna
+
+Request for the team · Inbound call · [number removed] · 3 min 12 s · Inclamo AI agent
+
+Summary: …
+
+Open the conversation
+```
+
+- the first line: how the call came in, the inbox, the duration and the
+  outcome in words (a word the helpdesk does not know is shown as it is);
+- the caller's name, when the call gave one (not "Unknown caller" or
+  "Website visitor");
+- the record, cut at 3,000 characters;
+- a link to the conversation in the helpdesk (`FRONTEND_URL`); without
+  `FRONTEND_URL`, the conversation's number.
+
+Never in the message: the caller's number, the shop's line, an email address,
+the turns or the recording link. In the record and the name, every run of
+seven or more digits that is not a date (with or without `+`, spaces, dots,
+dashes, slashes or brackets between them) reads `[number removed]`, and every
+email address `[email removed]`. A long order or tracking number is removed
+too; the conversation keeps it.
+
+The helpdesk does not follow the message. The conversation gets no Slack
+thread (its `identifier` stays empty), so a reply to the message in Slack is
+not added to the conversation, and the team's messages in the helpdesk are not
+posted to Slack. To act on a call, open the link.
+
+A message Slack does not take (the channel is archived, the app is not in it,
+the token was revoked) is not tried again: the call is filed either way, and
+the worker's log reads `call conversation <id>: not posted to Slack: <error
+class>`, without any part of the call. Chatwoot turns the integration off on
+such an error the next time it posts a chat.
+
 ## Testing against this contract
 
 `e2e/tests/call-conversations.spec.mjs` files the invented calls of

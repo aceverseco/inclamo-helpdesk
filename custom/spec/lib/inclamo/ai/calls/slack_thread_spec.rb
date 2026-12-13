@@ -1,0 +1,133 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe Inclamo::Ai::Calls::SlackThread do
+  describe 'numbers and email addresses' do
+    def scrub(text)
+      described_class.scrub(text)
+    end
+
+    it 'removes a phone number however it is written' do
+      [
+        '+15550100001', '+1 555 010 0001', '555 010 0001', '(555) 010-0001', '555.010.0001',
+        '+380 (50) 123-45-67', '050 123 45 67', '0501234567', '123-45-67', '+44 20 7946 0018'
+      ].each { |number| expect(scrub("call #{number} today")).to eq('call [number removed] today') }
+    end
+
+    it 'removes an email address' do
+      expect(scrub('write to anna.k+shop@mail.example.com.')).to eq('write to [email removed].')
+    end
+
+    it 'keeps short numbers, dates and times' do
+      text = 'order 1042 of 2026-11-07, paid 07.11.2026 14:03, 12/11/2026, 3 min 12 s, 2 parts, code 123456'
+
+      expect(scrub(text)).to eq(text)
+    end
+
+    it 'removes a run of digits that only looks like a date' do
+      expect(scrub('12-34-5678')).to eq('[number removed]')
+    end
+
+    it 'does not join numbers across a line break or a comma' do
+      expect(scrub("order 1042\n2026 arrived, 1043, 1044")).to eq("order 1042\n2026 arrived, 1043, 1044")
+    end
+  end
+
+  describe 'durations' do
+    it 'shows two units at most, as the call card does' do
+      expect([0, 45, 60, 192, 3_600, 3_725, 90_061].map { |seconds| described_class.duration(seconds) })
+        .to eq(['0 s', '45 s', '1 min', '3 min 12 s', '1 h', '1 h 2 min', '1 d 1 h'])
+    end
+
+    it 'shows nothing for a duration that is not a number' do
+      expect([nil, '', 'long', -1].map { |value| described_class.duration(value) }).to all(be_nil)
+    end
+  end
+
+  describe 'the setting' do
+    it 'names accounts by id, separated by commas' do
+      account = create(:account)
+
+      with_modified_env(INCLAMO_CALL_SLACK_ACCOUNTS: " 1, #{account.id} ") { expect(described_class.enabled?(account)).to be(true) }
+      with_modified_env(INCLAMO_CALL_SLACK_ACCOUNTS: "#{account.id}0") { expect(described_class.enabled?(account)).to be(false) }
+      with_modified_env(INCLAMO_CALL_SLACK_ACCOUNTS: nil) { expect(described_class.enabled?(account)).to be(false) }
+    end
+  end
+
+  describe 'the text' do
+    let(:account) { create(:account) }
+    let(:bot) { create(:agent_bot, account: account) }
+    let(:inbox) { create(:channel_api, account: account, webhook_url: nil).inbox.tap { |phone| phone.update!(name: 'Phone') } }
+    let(:contact) { create(:contact, account: account, name: 'Anna') }
+    let(:attributes) { { 'inclamo_call_entry' => 'outbound', 'inclamo_call_duration' => 75, 'inclamo_call_outcome' => 'callback' } }
+    let(:conversation) { create(:conversation, account: account, inbox: inbox, contact: contact, custom_attributes: attributes) }
+
+    def record(content)
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                       sender: bot, content: content)
+    end
+
+    def text
+      with_modified_env(FRONTEND_URL: 'https://desk.example.com/') { described_class.text(conversation) }
+    end
+
+    it 'escapes what the call carries, so it cannot mention a channel or make a link' do
+      contact.update!(name: 'Ann <!here>')
+      record('<!channel> see <https://example.com|this> & that')
+
+      expect(text).to include('Name: Ann &lt;!here&gt;')
+      expect(text).to include('&lt;!channel&gt; see &lt;https://example.com|this&gt; &amp; that')
+      expect(text).not_to include('<!')
+    end
+
+    it 'takes the first private note of the AI agent as the record, not a note of the team' do
+      record('Callback requested. Summary: the caller wants a callback.')
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, private: true,
+                       sender: create(:user, account: account), content: 'A note of the team')
+
+      expect(text).to include('Summary: the caller wants a callback.')
+      expect(text).not_to include('A note of the team')
+    end
+
+    it 'cuts a long record' do
+      record('a' * 5_000)
+
+      summary = text.split("\n")[3]
+      expect(summary.length).to eq(described_class::SUMMARY_LIMIT)
+      expect(summary).to end_with('…')
+    end
+
+    it 'shows an outcome it has no words for as it is' do
+      attributes['inclamo_call_outcome'] = 'voicemail_left'
+      record('Voicemail left.')
+
+      expect(text.lines.first).to eq("*Call the agent made* · Phone · 1 min 15 s · voicemail_left\n")
+    end
+
+    it 'leaves out a name that is a number, an email address or the name of a caller who gave none' do
+      record('Resolved.')
+
+      ['+380 50 123 45 67', 'anna@example.com', 'Unknown caller', 'Website visitor'].each do |name|
+        contact.update_columns(name: name) # rubocop:disable Rails/SkipsModelValidations
+        expect(described_class.text(conversation.reload)).not_to include('Name:')
+      end
+    end
+
+    it 'removes a number from a name' do
+      contact.update!(name: 'Anna 0501234567')
+      record('Resolved.')
+
+      expect(text).to include('Name: Anna [number removed]')
+    end
+
+    it 'links to the conversation, or names it without the helpdesk\'s address' do
+      record('Resolved.')
+
+      expect(text).to end_with("<https://desk.example.com/app/accounts/#{account.id}/conversations/#{conversation.display_id}|Open the conversation>")
+      with_modified_env(FRONTEND_URL: nil) do
+        expect(described_class.text(conversation)).to end_with("Conversation #{conversation.display_id} in the helpdesk")
+      end
+    end
+  end
+end

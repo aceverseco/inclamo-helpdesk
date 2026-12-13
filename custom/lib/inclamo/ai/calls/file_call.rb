@@ -31,7 +31,18 @@ module Inclamo
           @inbox = connection.phone_inbox
         end
 
+        # A call filed now, not one found from an earlier filing, may post one
+        # message in the account's Slack channel (SlackThread), queued after
+        # the transaction, so a filing that fails queues nothing.
         def call
+          result = earlier_or_filed
+          SlackThread.announce(result.conversation) unless result.found
+          result
+        end
+
+        private
+
+        def earlier_or_filed
           attempts = 0
           begin
             earlier || file
@@ -47,8 +58,6 @@ module Inclamo
             raise
           end
         end
-
-        private
 
         def earlier
           key = Inclamo::CallConversation.find_by(account_id: @account.id, call_id: @filing.call_id)

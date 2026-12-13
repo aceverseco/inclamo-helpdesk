@@ -104,6 +104,18 @@ const ELSEWHERE = {
     'needs two database transactions at the same instant; covered by custom/spec/lib/inclamo/ai/protected_reply_ordering_spec.rb on two connections',
   "call-conversations › The call lands on the caller's contact › Two contacts share the number":
     "Chatwoot's API refuses a second contact with a number another holds, so the tests cannot make two; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_spec.rb on rows written past that check",
+  "call-conversations › A new call can post one message in the team's Slack channel › A new call posts one message":
+    'the test installation has no Slack workspace, and the tests may not post in a real one; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb against Slack\'s API answered in the spec ("posts one message in the channel of the account\'s Slack integration", "holds the entry, the inbox, the duration, the outcome, the name, the record and the link")',
+  "call-conversations › A new call can post one message in the team's Slack channel › The same call filed again posts nothing":
+    'the test installation has no Slack workspace to count the messages in; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb ("posts nothing for the same call filed again", "posts once when the job runs twice")',
+  "call-conversations › A new call can post one message in the team's Slack channel › Without the setting nothing is posted":
+    'the test installation has no Slack workspace in which to see that nothing came; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb ("posts nothing and queues nothing without the setting", "posts nothing when the setting names other accounts only"); that the call is still filed is the end-to-end test "A resolved inbound call"',
+  "call-conversations › A new call can post one message in the team's Slack channel › Without the Slack integration nothing is posted":
+    'the test installation has no Slack workspace, so its Slack integration cannot be connected; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb ("posts nothing without a Slack integration, with the integration off, or without a channel")',
+  "call-conversations › A new call can post one message in the team's Slack channel › No number and no turns in the message":
+    'the test installation has no Slack workspace to read the message in; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb ("holds no phone number, no email address, no turn and no recording link") and custom/spec/lib/inclamo/ai/calls/slack_thread_spec.rb ("removes a phone number however it is written")',
+  "call-conversations › A new call can post one message in the team's Slack channel › A reply in Slack stays in Slack":
+    'the test installation has no Slack workspace to reply in; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_calls_slack_spec.rb, which hands Chatwoot\'s Slack event handler a reply in the message\'s thread ("adds nothing to the conversation when someone replies to the message in Slack")',
   'meta-page-connection › Page connection requests Instagram messaging permissions › First-time client connects a Page with a linked Instagram account':
     'the permission set requested is covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js; receiving and answering Instagram direct messages needs a real Meta login, which the tests cannot perform; no automated test covers it, and it is checked by hand on a live instance before release',
   'meta-page-connection › Page connection requests Instagram messaging permissions › Connection from the onboarding form':
