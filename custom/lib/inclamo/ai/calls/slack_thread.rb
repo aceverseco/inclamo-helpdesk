@@ -47,6 +47,12 @@ module Inclamo
         Later = Data.define(:seconds)
         MAX_WAIT = 300
         DEFAULT_WAIT = 30
+        # How long the client waits for Slack, in seconds: to connect, then
+        # for its answer. Shorter together than the job's hold on Chatwoot's
+        # lock (CallSlackThreadJob::LOCK_TTL). A later answer is an error like
+        # any other: the message may be posted, so it is not tried again.
+        OPEN_TIMEOUT = 5
+        TIMEOUT = 10
         SUMMARY_LIMIT = 3_000
         NUMBER_PLACEHOLDER = '[number removed]'
         EMAIL_PLACEHOLDER = '[email removed]'
@@ -138,7 +144,8 @@ module Inclamo
         def deliver(integration, conversation, thread)
           options = { channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false }
           options[:thread_ts] = thread if thread
-          Slack::Web::Client.new(token: integration.access_token).chat_postMessage(**options)
+          client = Slack::Web::Client.new(token: integration.access_token, open_timeout: OPEN_TIMEOUT, timeout: TIMEOUT)
+          client.chat_postMessage(**options)
         end
 
         # Only these answers say that Slack posted nothing, so only they let

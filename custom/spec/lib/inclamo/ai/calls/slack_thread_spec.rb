@@ -94,6 +94,23 @@ RSpec.describe Inclamo::Ai::Calls::SlackThread do
     end
   end
 
+  describe 'the Slack client' do
+    it 'stops waiting for Slack before the job\'s lock on the conversation\'s Slack messages runs out' do
+      client = nil
+      allow(Slack::Web::Client).to receive(:new).and_wrap_original do |original, **options|
+        client = original.call(**options)
+      end
+      allow(described_class).to receive(:text).and_return('A call')
+      stub_request(:post, 'https://slack.com/api/chat.postMessage')
+        .to_return(status: 200, body: { ok: true, ts: '1765600000.000100' }.to_json, headers: { 'Content-Type' => 'application/json' })
+      hook = instance_double(Integrations::Hook, reference_id: 'C0SUPPORT', access_token: 'test')
+
+      described_class.deliver(hook, instance_double(Conversation), nil)
+
+      expect(client).to have_attributes(open_timeout: 5, timeout: 10)
+    end
+  end
+
   describe 'the text' do
     let(:account) { create(:account) }
     let(:bot) { create(:agent_bot, account: account) }

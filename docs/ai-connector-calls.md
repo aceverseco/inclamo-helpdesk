@@ -218,16 +218,25 @@ never hands anything to the AI agent or from it.
 
 When the conversation already has a thread (Chatwoot posted a message of the
 call first, such as the assignment of an automation rule), the call's message
-goes into that thread and the thread stays. While the message is posted, the
-helpdesk holds Chatwoot's lock on the conversation's Slack messages, so a
-message Chatwoot posts for the call at that moment goes into the call's
-thread, not into a second one.
+goes into that thread and the thread stays.
+
+While the helpdesk posts the call's message, it holds Chatwoot's lock on the
+conversation's Slack messages for up to 20 seconds, longer than it waits for
+Slack (5 seconds to connect, 10 for the answer), so a message Chatwoot posts
+for the call then waits and goes into the call's thread. Chatwoot holds that
+lock for at most one second while it posts a message of its own, and the
+helpdesk tries the call's message again three seconds after finding the lock
+held. So if Slack answers Chatwoot more slowly than that at the moment the
+call's message is posted, the conversation can still get a second top-level
+message: the conversation then keeps Chatwoot's thread, and a reply under the
+call's message stays in Slack. One thread per conversation holds as far as
+Chatwoot's lock allows.
 
 ### When Slack does not take the message
 
 A message Slack does not take (the channel is archived, the app is not in it,
-the token was revoked, or Slack failed in a way that may have posted it) is
-not tried again: the call is filed either way, and the worker's log reads
+the token was revoked, Slack did not connect within 5 seconds or answer within
+10, or Slack failed in a way that may have posted it) is not tried again: the call is filed either way, and the worker's log reads
 `call conversation <id>: not posted to Slack: <error class>`, without any part
 of the call. Chatwoot turns the integration off on such an error the next time
 it posts a chat. The one exception is Slack's rate limit (HTTP 429, or the

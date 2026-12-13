@@ -253,7 +253,11 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
         lock = format(Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: filed.id, reference_id: channel)
         Redis::LockManager.new.lock(lock)
 
-        Inclamo::CallSlackThreadJob.perform_now(filed.id)
+        freeze_time do
+          Inclamo::CallSlackThreadJob.perform_now(filed.id)
+          # Later than Chatwoot's lock of one second lasts, so its thread is usually set by then.
+          expect(Inclamo::CallSlackThreadJob).to have_been_enqueued.with(filed.id).at(a_value >= 3.seconds.from_now)
+        end
         expect(posted).to be_empty
         expect(Inclamo::CallSlackThreadJob).to have_been_enqueued.with(filed.id).twice
 
@@ -262,6 +266,23 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       end
 
       expect(posted.size).to eq(1)
+      expect(filed.reload.identifier).to eq(first_ts)
+    end
+
+    it 'holds the lock for longer than Slack may take to answer, so a message Chatwoot posts meanwhile waits for the thread' do
+      held = nil
+      turned_on_for(account) do
+        post path, params: call, headers: bot_headers, as: :json
+        lock = format(Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: filed.id, reference_id: channel)
+        stub_request(:post, slack_url).to_return do
+          held = Redis::Alfred.ttl(lock)
+          { status: 200, body: { ok: true, channel: channel, ts: first_ts }.to_json, headers: { 'Content-Type' => 'application/json' } }
+        end
+        perform_enqueued_jobs
+      end
+
+      # Slack may take 5 seconds to connect and 10 to answer.
+      expect(held).to be > 15
       expect(filed.reload.identifier).to eq(first_ts)
     end
 

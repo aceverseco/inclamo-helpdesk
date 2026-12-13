@@ -10,12 +10,20 @@
 # wait Slack names, up to TRIES more times.
 #
 # It holds Chatwoot's lock on the conversation's Slack messages
-# (SendOnSlackJob) while it posts and sets the conversation's thread, so a
-# message Chatwoot posts for the same conversation at that moment waits and
-# then goes into the call's thread instead of opening a second one.
+# (SendOnSlackJob) while it posts and sets the conversation's thread, for up
+# to LOCK_TTL, longer than the client waits for Slack (SlackThread::TIMEOUT),
+# so a message Chatwoot posts for the same conversation then waits and goes
+# into the call's thread. Chatwoot holds that lock for at most one second
+# while it posts (Redis::LockManager::LOCK_TIMEOUT): the job tries again
+# LOCK_WAIT after finding the lock held, when Chatwoot has usually set the
+# thread, but when Slack answers Chatwoot more slowly than that, the
+# conversation can still get a second top-level message.
 class Inclamo::CallSlackThreadJob < MutexApplicationJob
+  LOCK_TTL = 20.seconds
+  LOCK_WAIT = 3.seconds
+
   queue_as :medium
-  retry_on LockAcquisitionError, wait: 1.second, attempts: 8
+  retry_on LockAcquisitionError, wait: LOCK_WAIT, attempts: 8
 
   TRIES = 5
 
@@ -27,7 +35,8 @@ class Inclamo::CallSlackThreadJob < MutexApplicationJob
     return unless hook
 
     result = nil
-    with_lock(format(::Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: conversation.id, reference_id: hook.reference_id)) do
+    lock = format(::Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: conversation.id, reference_id: hook.reference_id)
+    with_lock(lock, LOCK_TTL) do
       result = Inclamo::Ai::Calls::SlackThread.post(conversation)
     end
     try_again(conversation_id, tries, result)
