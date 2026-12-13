@@ -90,7 +90,8 @@ module Inclamo
 
         # Only an empty mark lets one job through.
         def claim(key)
-          Inclamo::CallConversation.where(id: key.id, slack_posted_at: nil).update_all(slack_posted_at: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
+          unmarked = Inclamo::CallConversation.where(id: key.id, slack_posted_at: nil)
+          unmarked.update_all(slack_posted_at: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
         end
 
         def release(key)
