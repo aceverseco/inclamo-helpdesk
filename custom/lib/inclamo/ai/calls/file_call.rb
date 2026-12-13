@@ -176,6 +176,10 @@ module Inclamo
             account_id: @account.id, inbox_id: @inbox.id, message_type: :outgoing, content_type: :text, private: true,
             content: @filing.record, sender: @bot, created_at: at, updated_at: at
           )
+          # With the Slack message on, the record reaches Slack only in it,
+          # numbers removed; the mark keeps Chatwoot from posting the note
+          # whole once the conversation has the message's thread.
+          note.external_source_id_slack = SlackThread::RECORD_MARK if SlackThread.enabled?(@account)
           # Without validations: Chatwoot's guard against message loops counts the
           # conversation's messages of the last minute (app/models/message.rb,
           # prevent_message_flooding), which the turns of a call just ended are.

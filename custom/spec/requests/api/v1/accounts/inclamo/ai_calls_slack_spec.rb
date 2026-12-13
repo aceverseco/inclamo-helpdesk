@@ -14,9 +14,12 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
   let(:path) { "/api/v1/accounts/#{account.id}/inclamo/calls" }
   let(:channel) { 'C0SUPPORT' }
   let(:slack_url) { 'https://slack.com/api/chat.postMessage' }
-  # The bodies Slack received, one per message.
+  # The bodies Slack received, one per message. Slack takes each as a new
+  # message, in the thread the body names, unless a refusal is set.
   let(:posted) { [] }
-  let(:slack_answer) { { ok: true, channel: 'C0SUPPORT', ts: '1765600000.000100' } }
+  let(:refusal) { {} }
+  let(:first_ts) { '1765600000.000100' }
+  let(:slack_user) { { id: 'U0TEAM', profile: { email: 'agent@example.com', display_name: 'Team' }, real_name: 'Team', name: 'team' } }
 
   let(:turns) do
     [
@@ -30,11 +33,18 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
   before do
     Inclamo::Ai::Labels.ensure_fixed!(account)
     stub_request(:any, /ai\.example\.com/)
+    # A new contact with an email asks Gravatar for an avatar.
+    stub_request(:get, /gravatar\.com/).to_return(status: 404)
     stub_request(:post, slack_url).to_return do |request|
       json = request.headers['Content-Type'].to_s.include?('json')
-      posted << (json ? JSON.parse(request.body) : Rack::Utils.parse_query(request.body)).transform_values(&:to_s)
-      { status: 200, body: slack_answer.to_json, headers: { 'Content-Type' => 'application/json' } }
+      body = (json ? JSON.parse(request.body) : Rack::Utils.parse_query(request.body)).transform_values(&:to_s)
+      posted << body
+      ts = format('1765600000.%06d', posted.size * 100)
+      answer = refusal.presence || { ok: true, channel: channel, ts: ts, message: { ts: ts, thread_ts: body['thread_ts'].presence }.compact }
+      { status: 200, body: answer.to_json, headers: { 'Content-Type' => 'application/json' } }
     end
+    stub_request(:post, 'https://slack.com/api/users.info')
+      .to_return(status: 200, body: { ok: true, user: slack_user }.to_json, headers: { 'Content-Type' => 'application/json' })
   end
 
   def call(overrides = {})
@@ -113,20 +123,8 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       expect(posted.size).to eq(2)
     end
 
-    it 'adds nothing to the conversation when someone replies to the message in Slack' do
-      turned_on_for(account) { file }
-      conversation = filed
-      before = conversation.messages.count
-      event = message_event.except(:files).merge(channel: channel, thread_ts: slack_answer[:ts], text: 'note: I will call back')
-
-      Integrations::Slack::IncomingMessageBuilder.new(slack_message_stub.merge(event: event)).perform
-
-      expect(conversation.reload.identifier).to be_nil
-      expect(conversation.messages.count).to eq(before)
-    end
-
     it 'keeps the call filed when Slack refuses the message, and logs the error\'s class only' do
-      slack_answer.replace(ok: false, error: 'channel_not_found')
+      refusal.replace(ok: false, error: 'channel_not_found')
       allow(Rails.logger).to receive(:warn).and_call_original
 
       turned_on_for(account) { file }
@@ -136,6 +134,114 @@ RSpec.describe 'Inclamo AI agent: the Slack message of a filed call', type: :req
       expect(posted_marks).to eq(0)
       expect(Rails.logger).to have_received(:warn).with(/\A\[inclamo\] call conversation \d+: not posted to Slack: Slack::Web::Api::Errors::\w+\z/)
       expect(Integrations::Hook.last).to be_enabled
+    end
+  end
+
+  describe 'the call\'s thread' do
+    before { slack_on }
+
+    def reply(text)
+      event = message_event.except(:files).merge(user: slack_user[:id], channel: channel, thread_ts: first_ts, text: text, ts: '1765600009.000100')
+      # The email job stays queued, so a spec sees whether it was queued.
+      perform_enqueued_jobs(except: ConversationReplyEmailJob) do
+        Integrations::Slack::IncomingMessageBuilder.new(slack_message_stub.merge(event: event)).perform
+      end
+    end
+
+    it 'makes the message the thread of the call\'s conversation, where Chatwoot posts the conversation\'s later messages' do
+      turned_on_for(account) do
+        file
+        perform_enqueued_jobs do
+          filed.messages.create!(account: account, inbox: filed.inbox, message_type: :activity, content: 'Conversation was reopened')
+        end
+      end
+
+      expect(filed.identifier).to eq(first_ts)
+      expect(posted.size).to eq(2)
+      expect(posted.first).not_to have_key('thread_ts')
+      expect(posted.last['thread_ts']).to eq(first_ts)
+      expect(posted.last['text']).to include('Conversation was reopened')
+    end
+
+    it 'never lets Chatwoot post the record in the thread, numbers and all' do
+      turned_on_for(account) do
+        file
+        record_note = filed.messages.find_by!(private: true, sender_type: 'AgentBot')
+        SendOnSlackJob.perform_now(record_note, Integrations::Hook.last)
+      end
+
+      expect(posted.size).to eq(1)
+      expect(posted.map { |body| body['text'] }.join).not_to include('+15550100001')
+    end
+
+    it 'goes into the thread Chatwoot opened for the conversation first, and keeps that thread' do
+      turned_on_for(account) do
+        post path, params: call, headers: bot_headers, as: :json
+        filed.update_columns(identifier: '1765500000.000100') # rubocop:disable Rails/SkipsModelValidations
+        perform_enqueued_jobs
+      end
+
+      expect(posted.size).to eq(1)
+      expect(posted.first['thread_ts']).to eq('1765500000.000100')
+      expect(filed.reload.identifier).to eq('1765500000.000100')
+    end
+
+    it 'waits while Chatwoot posts a message of the same conversation, then posts once' do
+      turned_on_for(account) do
+        post path, params: call, headers: bot_headers, as: :json
+        lock = format(Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: filed.id, reference_id: channel)
+        Redis::LockManager.new.lock(lock)
+
+        Inclamo::CallSlackThreadJob.perform_now(filed.id)
+        expect(posted).to be_empty
+        expect(Inclamo::CallSlackThreadJob).to have_been_enqueued.with(filed.id).twice
+
+        Redis::LockManager.new.unlock(lock)
+        perform_enqueued_jobs
+      end
+
+      expect(posted.size).to eq(1)
+      expect(filed.reload.identifier).to eq(first_ts)
+    end
+
+    it 'adds a reply in the thread to the call\'s conversation, as a private note when it starts with note:' do
+      create(:user, account: account, email: 'agent@example.com')
+      turned_on_for(account) { file }
+
+      reply('note: I will call back at 3')
+
+      note = filed.messages.reorder(:id).last
+      expect(note).to have_attributes(private: true, message_type: 'outgoing', content: 'note: I will call back at 3')
+      expect(note.sender.email).to eq('agent@example.com')
+      expect(posted.size).to eq(1)
+    end
+
+    it 'keeps a reply that is not a note in the conversation, and sends the caller nothing' do
+      turned_on_for(account) { file(caller: { phone: '+15550100001', email: 'anna@example.com', name: 'Anna' }) }
+
+      expect { reply('I will call back at 3') }.not_to have_enqueued_job(ConversationReplyEmailJob)
+
+      answer = filed.messages.reorder(:id).last
+      expect(answer).to have_attributes(private: false, message_type: 'outgoing', content: 'I will call back at 3')
+      expect(posted.size).to eq(1)
+    end
+
+    it 'emails such a reply to a caller with an email only where the account has email continuity on API inboxes' do
+      account.enable_features!('email_continuity_on_api_channel')
+      turned_on_for(account) { file(caller: { phone: '+15550100001', email: 'anna@example.com', name: 'Anna' }) }
+
+      expect { reply('I will call back at 3') }.to have_enqueued_job(ConversationReplyEmailJob)
+    end
+
+    it 'keeps the call resolved and away from the AI agent after a reply in the thread' do
+      create(:user, account: account, email: 'agent@example.com')
+      turned_on_for(account) { file }
+
+      reply('I will call back at 3')
+
+      expect(record.reload.covers?(filed.inbox_id)).to be(false)
+      expect(filed.reload.status).to eq('resolved')
+      expect(filed.messages.reorder(:id).last.sender.email).to eq('agent@example.com')
     end
   end
 

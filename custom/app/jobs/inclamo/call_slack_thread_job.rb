@@ -6,13 +6,24 @@
 # take is written to the log by its error's class and not tried again: the
 # call is in the helpdesk either way, and a second try after an answer that
 # was lost could post the message twice.
-class Inclamo::CallSlackThreadJob < ApplicationJob
+#
+# It holds Chatwoot's lock on the conversation's Slack messages
+# (SendOnSlackJob) while it posts and sets the conversation's thread, so a
+# message Chatwoot posts for the same conversation at that moment waits and
+# then goes into the call's thread instead of opening a second one.
+class Inclamo::CallSlackThreadJob < MutexApplicationJob
   queue_as :medium
+  retry_on LockAcquisitionError, wait: 1.second, attempts: 8
 
   def perform(conversation_id)
     conversation = Conversation.find_by(id: conversation_id)
     return unless conversation
 
-    Inclamo::Ai::Calls::SlackThread.post(conversation)
+    hook = Inclamo::Ai::Calls::SlackThread.hook(conversation.account)
+    return unless hook
+
+    with_lock(format(::Redis::Alfred::SLACK_MESSAGE_MUTEX, conversation_id: conversation.id, reference_id: hook.reference_id)) do
+      Inclamo::Ai::Calls::SlackThread.post(conversation)
+    end
   end
 end

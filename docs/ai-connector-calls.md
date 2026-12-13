@@ -190,10 +190,36 @@ dashes, slashes or brackets between them) `[number removed]`. A bare domain,
 such as a site's name, stays. A long order or tracking number is removed too;
 the conversation keeps it.
 
-The helpdesk does not follow the message. The conversation gets no Slack
-thread (its `identifier` stays empty), so a reply to the message in Slack is
-not added to the conversation, and the team's messages in the helpdesk are not
-posted to Slack. To act on a call, open the link.
+### The call's thread
+
+The message is the call's Slack thread, as the first message of a website
+chat is the chat's: one thread per conversation. From then on Chatwoot's
+integration treats the call as it treats a chat:
+
+- the conversation's later messages are posted in the thread: a status
+  change, an assignment, a label, a note of the team (`private: …`) and a
+  reply of the team. Neither the turns nor the record are ever posted there:
+  the turns are written without events, and the record's note carries a Slack
+  mark when the call is filed, so Chatwoot leaves it alone;
+- a reply in the thread is added to the call's conversation, by the teammate
+  whose email matches the Slack user, or under the Slack user's name. A reply
+  that starts with `note:` or `private:` becomes a private note. Any other
+  reply is a reply of the team in the Phone inbox, which has no channel: it
+  reaches nobody, unless the account has the feature
+  `email_continuity_on_api_channel` (off by default), with which Chatwoot
+  emails it to a caller whose contact has an email;
+- with the integration's **Slack thread behaviour** set to **Alerts only**, a
+  reply in the thread stays in Slack, as it does for chats.
+
+The Phone inbox is not one the AI agent answers in, so a reply in the thread
+never hands anything to the AI agent or from it.
+
+When the conversation already has a thread (Chatwoot posted a message of the
+call first, such as the assignment of an automation rule), the call's message
+goes into that thread and the thread stays. While the message is posted, the
+helpdesk holds Chatwoot's lock on the conversation's Slack messages, so a
+message Chatwoot posts for the call at that moment goes into the call's
+thread, not into a second one.
 
 A message Slack does not take (the channel is archived, the app is not in it,
 the token was revoked) is not tried again: the call is filed either way, and

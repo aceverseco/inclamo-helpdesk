@@ -16,9 +16,17 @@ module Inclamo
       # channel chosen. The message goes to that channel with the
       # integration's own token, as Chatwoot's messages do.
       #
-      # The helpdesk does not follow the message: the conversation's
-      # `identifier` stays empty, so a reply in Slack stays in Slack and the
-      # team's messages in the helpdesk are not posted there.
+      # The message opens the conversation's Slack thread, as the first
+      # message of a chat does: its `ts` becomes the conversation's
+      # `identifier`, unless the conversation has a thread already, in which
+      # case the message goes into that thread. Chatwoot then posts the
+      # conversation's later messages (a status change, an assignment, a note
+      # of the team) in that thread, and adds a reply there to the
+      # conversation as Chatwoot does for a chat: as a private note when it
+      # starts with "note:", and nothing at all when the integration is set to
+      # "Alerts only" (Integrations::Slack::SendOnSlackService,
+      # IncomingMessageBuilder). The record is posted only here: its note is
+      # marked at filing (RECORD_MARK), so Chatwoot never posts it whole.
       #
       # The message never holds a phone number, an email address, the turns
       # or a link the call carries: the record and the name are posted with
@@ -27,6 +35,11 @@ module Inclamo
       # link to the call's transcript and recording, which Slack would show.
       module SlackThread
         SETTING = 'INCLAMO_CALL_SLACK_ACCOUNTS'
+        # The Slack mark of the record's note, set when the call is filed with
+        # the message on: Chatwoot posts no message that carries a Slack mark
+        # (send_on_slack_service.rb, perform), so the record, numbers and all,
+        # does not follow the message into the thread.
+        RECORD_MARK = 'inclamo-call-record'
         SUMMARY_LIMIT = 3_000
         NUMBER_PLACEHOLDER = '[number removed]'
         EMAIL_PLACEHOLDER = '[email removed]'
@@ -91,8 +104,11 @@ module Inclamo
         end
 
         def send_message(integration, conversation, key)
-          Slack::Web::Client.new(token: integration.access_token)
-                            .chat_postMessage(channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false)
+          thread = Conversation.where(id: conversation.id).pick(:identifier).presence
+          options = { channel: integration.reference_id, text: text(conversation), unfurl_links: false, unfurl_media: false }
+          options[:thread_ts] = thread if thread
+          answer = Slack::Web::Client.new(token: integration.access_token).chat_postMessage(**options)
+          follow(conversation, answer['ts']) unless thread
           Rails.logger.info("[inclamo] call conversation #{conversation.id}: posted to Slack")
           true
         rescue StandardError => e
@@ -100,6 +116,15 @@ module Inclamo
           release(key)
           Rails.logger.warn("[inclamo] call conversation #{conversation.id}: not posted to Slack: #{e.class.name}")
           false
+        end
+
+        # The message opens the conversation's thread, as Chatwoot's first
+        # message of a chat does (send_on_slack_service.rb,
+        # update_reference_id). Only an empty identifier is set.
+        def follow(conversation, ts)
+          return if ts.blank?
+
+          Conversation.where(id: conversation.id, identifier: [nil, '']).update_all(identifier: ts.to_s) # rubocop:disable Rails/SkipsModelValidations
         end
 
         # Only an empty mark lets one job through.
