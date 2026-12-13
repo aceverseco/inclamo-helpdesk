@@ -32,9 +32,9 @@ module Inclamo
         # Seven or more digits, with a + or a bracket before them and up to
         # three spaces, dots, dashes, slashes or brackets between them: a phone
         # number however it is written. Not across a line break.
-        NUMBER = %r{[+(]?(?<!\d)\d(?:[ \t ./()-]{0,3}\d){6,}(?!\d)}
+        NUMBER = %r{[+(]?(?<!\d)\d(?:[ \t\u00A0./()-]{0,3}\d){6,}(?!\d)}
         # A date, with the hour after it, is not a number to remove.
-        DATE = %r{\A(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./-](\d{1,2})[./-](?:\d{4}|\d{2}))(?:[  ]\d{1,2})?\z}
+        DATE = %r{\A(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./-](\d{1,2})[./-](?:\d{4}|\d{2}))(?:[ \u00A0]\d{1,2})?\z}
         EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/
         WORD = /\A[a-z0-9_]{1,50}\z/
         # The names a contact gets when the call did not give one (ContactRule).
