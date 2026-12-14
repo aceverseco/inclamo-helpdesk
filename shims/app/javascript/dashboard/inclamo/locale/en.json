@@ -439,6 +439,7 @@
       "CALLS_ONLY": "No inbox. Finished calls are filed in the Phone inbox.",
       "CONNECTED_BY": "Connected by",
       "BY_APP": "The store app",
+      "BY_OPERATOR": "The installation's operator",
       "LAST_REPLY": "Last reply of the agent",
       "NO_REPLY_YET": "No reply yet",
       "LAST_ERROR": "Last failed delivery",
@@ -446,6 +447,7 @@
       "FAILED_AT": "{kind}, {time}",
       "CONNECTED_AT": "Connected",
       "WHERE": "Conversations the agent is handling are under Pending in the conversation list. They move to Open when the agent hands them over or someone on your team replies or takes them.",
+      "OPERATOR_FIXED": "The installation's operator connected this account for calls only: the agent answers in no inbox, and this cannot be changed here. After a disconnection, calls are no longer filed in the Phone inbox until the operator connects the account again.",
       "CHANGE": {
         "TITLE": "Inboxes the agent answers in",
         "HINT": "Tick an inbox to let the agent answer new conversations there; untick it to give that inbox back to your team. Conversations already open in an added inbox stay with your team. Finished calls are filed in the Phone inbox whatever you choose.",

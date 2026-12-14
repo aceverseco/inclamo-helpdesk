@@ -9,8 +9,10 @@ class Inclamo::AiConnection < ApplicationRecord
   STATES = %w[connected failing disconnected].freeze
   ACTIVE_STATES = %w[connected failing].freeze
   # The door the connection came through: an administrator with a code on the
-  # "AI agent" page, or the store app (capability app-agent-auto-connection).
-  VIAS = %w[page app].freeze
+  # "AI agent" page, the store app (capability app-agent-auto-connection), or
+  # the installation's operator from a shell, for calls only
+  # (Inclamo::Ai::CallsOnly).
+  VIAS = %w[page app operator].freeze
   # Why the last change of the agent's inboxes was not completed
   # (capability agent-inbox-selection; Inclamo::Ai::ChangeInboxes).
   INBOX_CHANGE_ERRORS = %w[not_applied not_applied_service_not_told storefront_not_added].freeze

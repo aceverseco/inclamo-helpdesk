@@ -138,6 +138,112 @@ The same fields are the conversation's custom attributes `inclamo_call_entry`,
 connected (with the first call, for an account connected earlier), so
 conversation filters and automation rules can use them.
 
+## Slack
+
+Off by default. When it is on for an account, each call filed for the first
+time (answered `201`, not `200`) posts **one message** in the channel of the
+account's Slack integration, so the team sees calls in the channel where
+Chatwoot already posts the website's chats. Chatwoot's own integration posts
+nothing for a call: the turns are records, and the record is a note.
+
+It is on for an account when both hold:
+
+1. The environment of the helpdesk's web and worker processes has
+   `INCLAMO_CALL_SLACK_ACCOUNTS` with the account's id: ids separated by
+   commas, for example `INCLAMO_CALL_SLACK_ACCOUNTS=1,7`. Empty or unset, it
+   is off for every account.
+2. The account's Slack integration (**Settings → Integrations → Slack**) is
+   connected and a channel is chosen. The integration needs Chatwoot's Slack
+   app on the installation (`SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`). The
+   message goes with the integration's own token, as Chatwoot's messages do.
+
+The message, in English:
+
+```
+*Call to the shop's number* · Phone · 3 min 12 s · Request for the team
+Name: Anna
+
+Request for the team · Inbound call · [number removed] · 3 min 12 s · Inclamo AI agent
+
+Summary: …
+
+Open the conversation
+```
+
+- the first line: how the call came in, the inbox, the duration and the
+  outcome in words (a word the helpdesk does not know is shown as it is);
+- the caller's name, when the call gave one and the contact is new (not
+  "Unknown caller" or "Website visitor"). A call found on a contact by its
+  number or email shows no name: the contact keeps the name it had, which the
+  call did not give;
+- the record, cut at 3,000 characters;
+- a link to the conversation in the helpdesk (`FRONTEND_URL`); without
+  `FRONTEND_URL`, the conversation's number.
+
+Never in the message: the caller's number, the shop's line, an email address,
+the turns, the recording link or any other link the call carries. In the
+record and the name, every link (`https://…`, `www.…` or a host with a path,
+such as a link to the call's transcript and recording at the end of a record)
+reads `[link removed]`, every email address `[email removed]`, and every run of
+seven or more digits (with or without `+`, and with spaces of any width,
+dashes of any length, dots, slashes or brackets between them) `[number
+removed]`, unless it is a date of this century or the last, with or without
+the hour, and does not end with the last seven digits of the caller's number
+or the shop's line. A bare domain, such as a site's name, stays. A long order
+or tracking number is removed too; the conversation keeps it.
+
+### The call's thread
+
+The message is the call's Slack thread, as the first message of a website
+chat is the chat's: one thread per conversation. From then on Chatwoot's
+integration treats the call as it treats a chat:
+
+- the conversation's later messages are posted in the thread: a status
+  change, an assignment, a label, a note of the team (`private: …`) and a
+  reply of the team. Neither the turns nor the record are ever posted there:
+  the turns are written without events, and the record's note carries a Slack
+  mark when the call is filed, so Chatwoot leaves it alone;
+- a reply in the thread is added to the call's conversation, by the teammate
+  whose email matches the Slack user, or under the Slack user's name. A reply
+  that starts with `note:` or `private:` becomes a private note. Any other
+  reply is a reply of the team in the Phone inbox, which has no channel: it
+  reaches nobody, unless the account has the feature
+  `email_continuity_on_api_channel` (off by default), with which Chatwoot
+  emails it to a caller whose contact has an email;
+- with the integration's **Slack thread behaviour** set to **Alerts only**, a
+  reply in the thread stays in Slack, as it does for chats.
+
+The Phone inbox is not one the AI agent answers in, so a reply in the thread
+never hands anything to the AI agent or from it.
+
+When the conversation already has a thread (Chatwoot posted a message of the
+call first, such as the assignment of an automation rule), the call's message
+goes into that thread and the thread stays.
+
+While the helpdesk posts the call's message, it holds Chatwoot's lock on the
+conversation's Slack messages for up to 20 seconds, longer than it waits for
+Slack (5 seconds to connect, 10 for the answer), so a message Chatwoot posts
+for the call then waits and goes into the call's thread. Chatwoot holds that
+lock for at most one second while it posts a message of its own, and the
+helpdesk tries the call's message again three seconds after finding the lock
+held. So if Slack answers Chatwoot more slowly than that at the moment the
+call's message is posted, the conversation can still get a second top-level
+message: the conversation then keeps Chatwoot's thread, and a reply under the
+call's message stays in Slack. One thread per conversation holds as far as
+Chatwoot's lock allows.
+
+### When Slack does not take the message
+
+A message Slack does not take (the channel is archived, the app is not in it,
+the token was revoked, Slack did not connect within 5 seconds or answer within
+10, or Slack failed in a way that may have posted it) is not tried again: the call is filed either way, and the worker's log reads
+`call conversation <id>: not posted to Slack: <error class>`, without any part
+of the call. Chatwoot turns the integration off on such an error the next time
+it posts a chat. The one exception is Slack's rate limit (HTTP 429, or the
+error `ratelimited`), which says nothing was posted: the message is tried
+again after the wait Slack names (at most 5 minutes, 30 seconds when it names
+none), up to five more times, and the log reads `not posted to Slack yet`.
+
 ## Testing against this contract
 
 `e2e/tests/call-conversations.spec.mjs` files the invented calls of

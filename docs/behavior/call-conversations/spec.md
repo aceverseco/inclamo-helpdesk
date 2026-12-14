@@ -101,7 +101,7 @@ The conversation sidebar SHALL show a call card, its "Call" section, on conversa
 - **THEN** the sidebar shows no call card
 
 ### Requirement: Filing a call reaches nobody outside and wakes no agent
-Filing a call SHALL NOT send any message, email or webhook to the caller, and the agent bot SHALL NOT receive an event for the messages a filing writes. A teammate SHALL NOT be notified of the turns of a filed call, and filing SHALL NOT assign the call to anyone.
+Filing a call SHALL NOT send any message, email or webhook to the caller, and the agent bot SHALL NOT receive an event for the messages a filing writes. A teammate SHALL NOT be notified of the turns of a filed call, and filing SHALL NOT assign the call to anyone. The one message a filing may post in the team's own Slack channel (next requirement) goes to the team, not to the caller.
 
 #### Scenario: The agent's turns stay records
 - **WHEN** a call with outgoing agent turns is filed for a contact who has an email
@@ -114,6 +114,37 @@ Filing a call SHALL NOT send any message, email or webhook to the caller, and th
 #### Scenario: No notification for each turn
 - **WHEN** a call with forty turns, needing the team, is filed while an agent of the Phone inbox is online
 - **THEN** the call is assigned to nobody and that agent has no notification for any of the forty messages
+
+### Requirement: A new call can post one message in the team's Slack channel
+When the installation's setting `INCLAMO_CALL_SLACK_ACCOUNTS` names the account and the account's Slack integration is on with a channel chosen, a call filed for the first time SHALL post one message in that channel: how the call came in, the inbox, the duration, the outcome in words, the caller's name when the call gave one and made a new contact (not the name of a contact found by its number or email), the AI agent's record, and a link to the conversation. A call filed again SHALL post nothing. Without the setting for the account, or without the Slack integration on with a channel, nothing SHALL be posted, and filing SHALL work as it does without this requirement. The message SHALL NOT hold a phone number, an email address, a turn of the call or a link the call carries, the recording link included: in the record and the name, every link SHALL read `[link removed]`, every email address `[email removed]`, and every run of seven or more digits `[number removed]`, however its digits are spaced or dashed, unless it is a date that does not end with the caller's number or the shop's line. The message SHALL be the conversation's Slack thread, one per conversation, as a chat's first message is: the conversation's later messages SHALL be posted in it, and a reply in it SHALL be added to the conversation as Chatwoot adds a reply in a chat's thread (a private note when it starts with `note:`). The turns and the record SHALL NOT be posted in the thread. When the conversation already has a Slack thread, the message SHALL go into it. While the message is posted, a message Chatwoot posts for the same conversation SHALL wait and then go into the call's thread; a message Chatwoot is posting when the call's message is due, and that Slack answers slowly, may still open a second thread. A message Slack does not take SHALL NOT be tried again, unless Slack answered that it limits the rate, when it SHALL be tried again after the wait Slack names, up to five more times; the call SHALL stay filed either way.
+
+#### Scenario: A new call posts one message
+- **WHEN** the setting names the account, its Slack integration posts in #support, and the AI service files a new 3 minute 12 second inbound call from "Anna" with a request for the team
+- **THEN** #support has one message reading "Call to the shop's number · Phone · 3 min 12 s · Request for the team", "Name: Anna", the record and a link that opens the call's conversation
+
+#### Scenario: The same call filed again posts nothing
+- **WHEN** the AI service files call `c-17` a second time after a timeout on its side
+- **THEN** #support still has one message for `c-17`
+
+#### Scenario: Without the setting nothing is posted
+- **WHEN** the setting does not name the account and the AI service files a call
+- **THEN** the call is filed and nothing is posted in Slack
+
+#### Scenario: Without the Slack integration nothing is posted
+- **WHEN** the setting names the account, but the account's Slack integration is off or has no channel chosen, and the AI service files a call
+- **THEN** the call is filed and nothing is posted in Slack
+
+#### Scenario: No number and no turns in the message
+- **WHEN** the AI service files a call from +1 555 010 0001 whose record names that number and anna@example.com and ends with a link to the call's transcript and recording
+- **THEN** the message reads `[number removed]`, `[email removed]` and `[link removed]` in their place, and holds none of the call's turns and not the recording link
+
+#### Scenario: Later changes of the call go to its thread
+- **WHEN** a teammate reopens the call's conversation after its message was posted
+- **THEN** Chatwoot posts the change in the call's thread, and #support has no second message for the call
+
+#### Scenario: A note in the call's thread is added to the call
+- **WHEN** a teammate replies "note: I will call back at 3" in the call's thread
+- **THEN** the call's conversation has that private note from the teammate, the call stays resolved, and nothing reaches the caller
 
 ### Requirement: No payment card number is stored
 Before a turn, a record or a caller's name is stored, every run of 13 to 19 digits, with or without spaces or dashes between them, that passes the Luhn check SHALL be replaced with `[card number removed]`.

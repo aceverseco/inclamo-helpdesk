@@ -124,13 +124,18 @@ module Inclamo
         InboxChoice.inboxes!(@account, chosen, phone_inbox_id: record.phone_inbox_id, allow_empty: @allow_no_inboxes)
       end
 
-      # [inbox, made_now]
       def phone_inbox(record)
-        existing = record.phone_inbox_id && @account.inboxes.find_by(id: record.phone_inbox_id, channel_type: 'Channel::Api')
+        self.class.phone_inbox(@account, record)
+      end
+
+      # The connection's Phone inbox from an earlier connection, or a new
+      # one: [inbox, made_now]. The operator's door (CallsOnly) takes it too.
+      def self.phone_inbox(account, record)
+        existing = record.phone_inbox_id && account.inboxes.find_by(id: record.phone_inbox_id, channel_type: 'Channel::Api')
         return [existing, false] if existing
 
         inbox = ActiveRecord::Base.transaction do
-          @account.inboxes.create!(name: PHONE_INBOX_NAME, channel: Channel::Api.create!(account: @account))
+          account.inboxes.create!(name: PHONE_INBOX_NAME, channel: Channel::Api.create!(account: account))
         end
         [inbox, true]
       end

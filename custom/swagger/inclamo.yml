@@ -5123,7 +5123,7 @@ components:
             connected_by: {type: ['string', 'null']}
             connected_via:
               type: string
-              enum: [page, app]
+              enum: [page, app, operator]
             last_delivered_at: {type: ['string', 'null'], format: date-time}
             last_failed_at: {type: ['string', 'null'], format: date-time}
             last_error: {type: ['string', 'null']}

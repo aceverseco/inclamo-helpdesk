@@ -5,7 +5,10 @@
 // it takes calls only), who connected it (a person, or the store app), the
 // state, the agent's last reply and the last failed delivery, lets the
 // inboxes be changed without disconnecting (capability agent-inbox-selection)
-// and offers to disconnect. It never shows a conversation's content.
+// and offers to disconnect. A connection the installation's operator made is
+// for calls only and its inboxes cannot be changed (the API refuses them), so
+// the page says so instead of offering a choice. It never shows a
+// conversation's content.
 import { ref, reactive, computed, onMounted } from 'vue';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
@@ -34,8 +37,13 @@ const connected = computed(() => !!page.value?.connected);
 const connection = computed(() => page.value?.connection || {});
 const inboxes = computed(() => page.value?.inboxes || []);
 const connectedInboxes = computed(() => inboxes.value.filter(inbox => inbox.connected));
-// The store app, for a connection it made; else the person who pasted the code.
-const connectedBy = computed(() => (connection.value.connected_via === 'app' ? t('SETTINGS.AI_AGENT.BY_APP') : connection.value.connected_by || ''));
+// The store app or the installation's operator, for a connection either made;
+// else the person who pasted the code.
+const connectedBy = computed(() => {
+  if (connection.value.connected_via === 'app') return t('SETTINGS.AI_AGENT.BY_APP');
+  if (connection.value.connected_via === 'operator') return t('SETTINGS.AI_AGENT.BY_OPERATOR');
+  return connection.value.connected_by || '';
+});
 const canConnect = computed(() => page.value?.encryption_configured && form.code.trim() !== '' && form.inboxIds.length > 0 && !busy.value);
 const changed = computed(() => {
   const current = connectedInboxes.value.map(inbox => inbox.id);
@@ -187,7 +195,7 @@ onMounted(load);
             <dd>{{ dateTime(connection.connected_at) }}</dd>
           </dl>
           <p class="text-n-slate-11">{{ t('SETTINGS.AI_AGENT.WHERE') }}</p>
-          <div class="flex flex-col gap-2" data-testid="inclamo-ai-change">
+          <div v-if="connection.connected_via !== 'operator'" class="flex flex-col gap-2" data-testid="inclamo-ai-change">
             <AiInboxChoice v-model="chosen" :inboxes="inboxes" :legend="t('SETTINGS.AI_AGENT.CHANGE.TITLE')" :disabled="busy" />
             <p class="text-n-slate-11">{{ t('SETTINGS.AI_AGENT.CHANGE.HINT') }}</p>
             <p v-if="saved" class="text-n-teal-11" data-testid="inclamo-ai-saved">{{ t('SETTINGS.AI_AGENT.CHANGE.SAVED') }}</p>
@@ -197,6 +205,7 @@ onMounted(load);
               </button>
             </div>
           </div>
+          <p v-else class="text-n-slate-11" data-testid="inclamo-ai-operator-fixed">{{ t('SETTINGS.AI_AGENT.OPERATOR_FIXED') }}</p>
           <div>
             <button type="button" class="rounded-lg border border-n-ruby-7 px-3 py-1.5 font-medium text-n-ruby-11 disabled:opacity-50" :disabled="busy" data-testid="inclamo-ai-disconnect" @click="confirmDialog.open()">
               {{ t('SETTINGS.AI_AGENT.DISCONNECT') }}

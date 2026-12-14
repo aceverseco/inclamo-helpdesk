@@ -31,7 +31,18 @@ module Inclamo
           @inbox = connection.phone_inbox
         end
 
+        # A call filed now, not one found from an earlier filing, may post one
+        # message in the account's Slack channel (SlackThread), queued after
+        # the transaction, so a filing that fails queues nothing.
         def call
+          result = earlier_or_filed
+          SlackThread.announce(result.conversation) unless result.found
+          result
+        end
+
+        private
+
+        def earlier_or_filed
           attempts = 0
           begin
             earlier || file
@@ -47,8 +58,6 @@ module Inclamo
             raise
           end
         end
-
-        private
 
         def earlier
           key = Inclamo::CallConversation.find_by(account_id: @account.id, call_id: @filing.call_id)
@@ -167,6 +176,10 @@ module Inclamo
             account_id: @account.id, inbox_id: @inbox.id, message_type: :outgoing, content_type: :text, private: true,
             content: @filing.record, sender: @bot, created_at: at, updated_at: at
           )
+          # With the Slack message on, the record reaches Slack only in it,
+          # numbers removed; the mark keeps Chatwoot from posting the note
+          # whole once the conversation has the message's thread.
+          note.external_source_id_slack = SlackThread::RECORD_MARK if SlackThread.enabled?(@account)
           # Without validations: Chatwoot's guard against message loops counts the
           # conversation's messages of the last minute (app/models/message.rb,
           # prevent_message_flooding), which the turns of a call just ended are.
