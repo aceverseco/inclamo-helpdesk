@@ -487,7 +487,7 @@ test.describe('The key is a secret', () => {
     const records = (await shop.api.get(`/inclamo/shopify/conversations/${shop.conversation.id}/actions`)).body.actions;
     expect(records.length).toBeGreaterThan(0);
 
-    expect((await storeApp.removal(benchDomain)).body).toEqual({ contract: 1, state: 'suspended' });
+    expect((await storeApp.removal(benchDomain)).body).toEqual({ contract: 2, state: 'suspended' });
 
     // The app is installed again: its request restores the account, and the
     // helpdesk asks for a new key, the one it held being gone.

@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Chatwoot's own ways of adding a user to an account (Api::V1::Accounts::
+# AgentsController: one invitation, and the bulk invitation of onboarding)
+# under the limit the store app gave the account (Inclamo::UserLimit).
+RSpec.describe 'Inviting users under the account\'s user limit', type: :request do
+  let(:account) { create(:account, limits: { 'agents' => 5 }) }
+  let!(:admin) { create(:user, account: account, role: :administrator) }
+  let(:plan_text) { I18n.t('inclamo.user_limit.reached_plan', count: 5, locale: :en) }
+
+  def invite(email)
+    post "/api/v1/accounts/#{account.id}/agents", params: { email: email, name: 'New Person', role: 'agent' },
+                                                  headers: admin.create_new_auth_token, as: :json
+    response
+  end
+
+  def invite_many(emails)
+    post "/api/v1/accounts/#{account.id}/agents/bulk_create", params: { emails: emails }, headers: admin.create_new_auth_token, as: :json
+    response
+  end
+
+  def add_agents(count)
+    count.times { create(:user, account: account, role: :agent) }
+  end
+
+  it 'lets in the fifth user and refuses the sixth with the plan\'s text' do
+    add_agents(3)
+
+    expect { invite('fifth@example.test') }.to change(AccountUser, :count).by(1)
+    expect(response).to have_http_status(:success)
+
+    expect { invite('sixth@example.test') }.not_to change(AccountUser, :count)
+    expect(response).to have_http_status(:payment_required)
+    expect(response.parsed_body['error']).to eq(plan_text)
+    expect(response.parsed_body['error']).not_to include('purchase more licenses')
+    expect(User.from_email('sixth@example.test')).to be_nil
+  end
+
+  it 'counts administrators and invited agents alike' do
+    create(:user, account: account, role: :administrator)
+    add_agents(3)
+
+    invite('sixth@example.test')
+    expect(response).to have_http_status(:payment_required)
+    expect(account.account_users.count).to eq(5)
+  end
+
+  it 'does not count the agent bots' do
+    add_agents(3)
+    inbox = create(:inbox, account: account)
+    3.times { AgentBotInbox.create!(inbox: inbox, agent_bot: create(:agent_bot, account: account), account: account) }
+
+    invite('fifth@example.test')
+    expect(response).to have_http_status(:success)
+    expect(account.account_users.count).to eq(5)
+  end
+
+  it 'removes nobody from an account that already has more users, and lets no one else in' do
+    add_agents(6)
+
+    expect { invite('eighth@example.test') }.not_to change(AccountUser, :count)
+    expect(response).to have_http_status(:payment_required)
+    expect(account.account_users.count).to eq(7)
+  end
+
+  it 'refuses a bulk invitation that would pass the limit, and adds nobody from it' do
+    add_agents(2)
+
+    expect { invite_many(%w[a@example.test b@example.test c@example.test]) }.not_to change(AccountUser, :count)
+    expect(response).to have_http_status(:payment_required)
+    expect(response.parsed_body['error']).to eq(plan_text)
+
+    expect { invite_many(%w[a@example.test b@example.test]) }.to change(AccountUser, :count).by(2)
+    expect(response).to have_http_status(:success)
+  end
+
+  it 'tells the limit in the account\'s language' do
+    account.update!(locale: 'uk')
+    add_agents(4)
+
+    invite('sixth@example.test')
+    expect(response).to have_http_status(:payment_required)
+    expect(response.parsed_body['error']).to eq(I18n.t('inclamo.user_limit.reached_plan', count: 5, locale: :uk))
+    expect(response.parsed_body['error']).to include('Inclamo')
+  end
+
+  context 'with an account the store app gave no limit' do
+    let(:account) { create(:account) }
+
+    it 'adds users as before' do
+      add_agents(6)
+
+      expect { invite('eighth@example.test') }.to change(AccountUser, :count).by(1)
+      expect(response).to have_http_status(:success)
+      expect(account.usage_limits[:agents]).to eq(ChatwootApp.max_limit)
+    end
+  end
+
+  it 'answers the installation\'s refusal without a plan when the account has no limit of its own' do
+    expect(Inclamo::UserLimit.refusal_text(create(:account))).to eq(I18n.t('inclamo.user_limit.reached'))
+    expect(Inclamo::UserLimit.refusal_text(nil)).to eq(I18n.t('inclamo.user_limit.reached'))
+    expect(Inclamo::UserLimit.refusal_text(account)).to eq(plan_text)
+  end
+
+  it 'reads only a whole positive number as the account\'s limit' do
+    expect(Inclamo::UserLimit.of(account)).to eq(5)
+    [{ 'agents' => '5' }, { 'agents' => 0 }, { 'agents' => nil }, {}].each do |limits|
+      account.update!(limits: limits)
+      expect(Inclamo::UserLimit.of(account)).to be_nil
+      expect(account.usage_limits[:agents]).to eq(ChatwootApp.max_limit)
+    end
+  end
+end

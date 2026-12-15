@@ -24,7 +24,7 @@ class Inclamo::Provisioning::StoresController < ActionController::API
     body = account_body(result.row, result.account).merge(outcome: result.outcome, admin_is_member: result.admin_is_member)
     body[:password_setup_url] = result.password_setup_url if result.password_setup_url
     render json: body, status: result.outcome == 'created' ? :created : :ok
-  rescue Inclamo::Provisioning::Payload::Invalid => e
+  rescue Inclamo::Provisioning::Payload::Invalid, Inclamo::Provisioning::Provision::Refused => e
     record('refused')
     render json: { error: e.code, message: e.message }, status: :unprocessable_entity
   end

@@ -15,7 +15,7 @@ module Inclamo
 
       def initialize(raw_body)
         body = parse(raw_body)
-        invalid!('contract_unsupported', "contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!('contract_unsupported', "contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
 
         @storefront_url = origin(body['storefront_url']) unless body['storefront_url'].nil?
       end

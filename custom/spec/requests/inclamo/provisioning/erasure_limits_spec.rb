@@ -46,9 +46,9 @@ RSpec.describe 'App store erasure: limits', type: :request do
 
   it 'answers a request over one store\'s limit with the time to try again, and schedules nothing for it' do
     suspended_store(headers: outside)
-    ask_erasure(headers: outside, body: { contract: 2 })
+    ask_erasure(headers: outside, body: { contract: 3 })
     expect(response).to have_http_status(:unprocessable_entity)
-    ask_erasure(headers: outside, body: { contract: 2 })
+    ask_erasure(headers: outside, body: { contract: 3 })
     expect(response).to have_http_status(:unprocessable_entity)
 
     ask_erasure(headers: outside)
@@ -65,7 +65,7 @@ RSpec.describe 'App store erasure: limits', type: :request do
   it 'answers requests over the installation\'s limit, whichever store they name' do
     4.times do |number|
       ask_erasure(store(number), headers: outside)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
     end
 
     ask_erasure(store(5), headers: outside)

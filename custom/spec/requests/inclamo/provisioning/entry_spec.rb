@@ -41,7 +41,7 @@ RSpec.describe 'App admin entry: the request', type: :request do
     end
 
     it 'refuses a contract version it does not speak, and a body that is not a JSON object' do
-      [{ contract: 2, staff: { email: 'alex@example.test', email_verified: true } }, { staff: {} }, '[1]', 'not json', ''].each do |body|
+      [{ contract: 3, staff: { email: 'alex@example.test', email_verified: true } }, { staff: {} }, '[1]', 'not json', ''].each do |body|
         ask_entry(body: body)
         expect_refused(:unprocessable_entity, 'contract_unsupported')
       end
@@ -60,7 +60,7 @@ RSpec.describe 'App admin entry: the request', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body.keys).to contain_exactly('contract', 'entry_url', 'expires_in')
-      expect(response.parsed_body).to include('contract' => 1, 'expires_in' => 60)
+      expect(response.parsed_body).to include('contract' => 2, 'expires_in' => 60)
     end
 
     it 'gives an agent of the store\'s account an address' do

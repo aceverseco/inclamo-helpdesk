@@ -14,7 +14,8 @@ RSpec.describe Inclamo::Provisioning::Provision do
 
   def payload(email)
     instance_double(Inclamo::Provisioning::Payload, shop_domain: domain, shop_name: 'Concurrent Store', locale: 'en', timezone: nil,
-                                                    admin_email: email, admin_name: 'Concurrent Person', store_access_url: nil)
+                                                    admin_email: email, admin_name: 'Concurrent Person', store_access_url: nil,
+                                                    user_limit_given?: false, user_limit: nil)
   end
 
   after do

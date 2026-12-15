@@ -90,7 +90,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
 
       expect(response).to have_http_status(:ok)
       expect(response.headers['X-Inclamo-Provisioning']).to eq('1')
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 2,
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 2,
                                          'delete_after' => '2026-12-04T10:00:00Z')
       expect(shopper_request).to have_attributes(
         state: 'waiting', account_id: account.id, received_at: now, delete_after: now + 14.days, email: 'pat@example.com',
@@ -125,7 +125,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
       travel 3.days
       expect { ask_shopper_erasure }.not_to change(Inclamo::ErasureRequest, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 2,
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 2,
                                          'delete_after' => '2026-12-04T10:00:00Z')
       expect(Conversation.where(inbox_id: data_requests_inbox(account).id).count).to eq(1)
       expect(first.reload.delete_after).to eq(now + 14.days)
@@ -145,7 +145,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
 
       ask_shopper_erasure
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'held', 'held_at' => '2026-11-20T10:00:00Z')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'held', 'held_at' => '2026-11-20T10:00:00Z')
       expect(response.body).not_to include('payment dispute')
       expect(response.body).not_to include('Alex')
     end
@@ -157,7 +157,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
       perform_enqueued_jobs { Inclamo::Erasure::ShopperActions.delete!(first, store_administrator) }
 
       ask_shopper_erasure
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'done', 'done_at' => '2026-11-21T10:00:00Z', 'done_by' => 'team')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'done', 'done_at' => '2026-11-21T10:00:00Z', 'done_by' => 'team')
       expect(Inclamo::ErasureRequest.shoppers.count).to eq(1)
 
       shopper_contact(account, conversations: 1)
@@ -171,7 +171,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
       expect { ask_shopper_erasure(shopper: { email: 'nobody@example.com', phone: '+15550009999' }) }
         .to not_change(Conversation, :count).and not_change(Inclamo::ErasureRequest, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none', 'contacts' => 0)
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none', 'contacts' => 0)
       expect(Inclamo::DataRequestInbox.count).to eq(0)
       expect(events_of.last).to eq('shopper_none')
     end
@@ -192,7 +192,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
     it 'answers a store without an account as a shopper nothing is held of' do
       ask_shopper_erasure('never-installed.myshopify.com')
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none', 'contacts' => 0)
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none', 'contacts' => 0)
     end
 
     it 'makes a ticket in a suspended account too' do
@@ -211,7 +211,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
         expect(response).to have_http_status(:unprocessable_entity)
         expect(response.parsed_body['error']).to eq('shopper_missing')
       end
-      ['{"contract":2,"shopper":{"email":"pat@example.com"}}', 'not json', '[]'].each do |body|
+      ['{"contract":3,"shopper":{"email":"pat@example.com"}}', 'not json', '[]'].each do |body|
         ask_shopper_erasure(body: body)
         expect(response).to have_http_status(:unprocessable_entity)
         expect(response.parsed_body['error']).to eq('contract_unsupported')
@@ -233,7 +233,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
         .to not_change(Contact.where(id: shopper.id), :count).and not_change(Message.where(sender: shopper), :count)
         .and not_change(shopper.conversations, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 3, 'account_state' => 'active')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 3, 'account_state' => 'active')
       %w[Pat pat@example.com 5556251199 Springfield Example\ Street /contacts/].each do |text|
         expect(response.body).not_to include(text)
       end
@@ -252,7 +252,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
 
       expect { ask_data_request }.not_to change(Inclamo::ErasureRequest, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 3, 'account_state' => 'suspended')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'waiting', 'contacts' => 1, 'conversations' => 3, 'account_state' => 'suspended')
       expect(events_of.last).to eq('data_request_found')
     end
 
@@ -263,13 +263,13 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
 
       ask_data_request
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'done', 'contacts' => 0, 'conversations' => 0, 'account_state' => 'active')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'done', 'contacts' => 0, 'conversations' => 0, 'account_state' => 'active')
     end
 
     it 'answers that nothing is held for an unknown shopper, and makes no ticket' do
       expect { ask_data_request(shopper: { email: 'nobody@example.com' }) }.not_to change(Conversation, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none', 'contacts' => 0, 'conversations' => 0)
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none', 'contacts' => 0, 'conversations' => 0)
       expect(events_of.last).to eq('data_request_none')
     end
   end
@@ -289,7 +289,7 @@ RSpec.describe 'App store erasure: requests about one shopper', type: :request d
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to eq(
-        'contract' => 1, 'erasures' => { 'waiting' => 1, 'held' => 1, 'overdue' => 0 },
+        'contract' => 2, 'erasures' => { 'waiting' => 1, 'held' => 1, 'overdue' => 0 },
         'data_requests' => { 'waiting' => 1, 'overdue' => 1 }, 'account_state' => 'active'
       )
       %w[one@ two@ three@ 555000 payment Alex].each { |text| expect(response.body).not_to include(text) }

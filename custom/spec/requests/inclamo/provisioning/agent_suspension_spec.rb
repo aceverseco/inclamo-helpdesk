@@ -27,7 +27,7 @@ RSpec.describe 'App agent connection: suspension and restoration', type: :reques
     remove_app
 
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+    expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
     expect(account.reload).to be_suspended
     expect(agent_bots_of(account)).to be_empty
     expect(AccessToken.find_by(token: token)).to be_nil
@@ -72,7 +72,7 @@ RSpec.describe 'App agent connection: suspension and restoration', type: :reques
 
     remove_app
 
-    expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+    expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
     expect(removal).to have_been_requested.once
   end
 end

@@ -56,7 +56,7 @@ RSpec.describe 'App store erasure: limits of the requests about one shopper', ty
 
   it 'answers requests over the installation\'s limit, whichever store they name' do
     6.times { |number| ask_shopper_erasure("store-#{number}.myshopify.com", headers: outside) }
-    expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none', 'contacts' => 0)
+    expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none', 'contacts' => 0)
 
     ask_data_request('store-7.myshopify.com', headers: outside)
     expect_limited

@@ -15,7 +15,7 @@ RSpec.describe 'App provisioning: what the store has', type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body).to eq(
-      'contract' => 1, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
+      'contract' => 2, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
       'state' => 'active', 'created_at' => account.created_at.utc.iso8601
     )
     expect(response.body).not_to match(/alex|Alex|user|conversation|contact|outcome|password/i)

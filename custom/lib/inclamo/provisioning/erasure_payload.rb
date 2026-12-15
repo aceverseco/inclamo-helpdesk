@@ -9,7 +9,7 @@ module Inclamo
       def initialize(raw_body)
         body = JSON.parse(raw_body.to_s)
         invalid!('the body is not a JSON object') unless body.is_a?(Hash)
-        invalid!("contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!("contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
       rescue JSON::ParserError
         invalid!('the body is not a JSON object')
       end
