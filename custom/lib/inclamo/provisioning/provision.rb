@@ -91,9 +91,10 @@ module Inclamo
       # becomes an administrator next to whoever was there. A person who is not
       # a user of the account yet takes a place under its user limit: when the
       # account has none left, the request is refused as `user_limit_reached`
-      # and the account stays suspended, as it was. Nobody is removed to make
-      # room; a user of the account, or the store on a plan with room, can
-      # restore it. The account is locked as Chatwoot's own check of a new user
+      # and the account stays suspended, as it was, with any erasure still
+      # scheduled. Nobody is removed to make room; a user of the account, or
+      # the store on a plan with room, can restore it and so withdraw the
+      # erasure. The account is locked as Chatwoot's own check of a new user
       # locks it (AgentBuilder), so the two never fill the last place twice.
       def restore(row, account)
         account.lock!

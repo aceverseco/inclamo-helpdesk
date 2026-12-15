@@ -2,9 +2,11 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/provisioning_requests')
+require Rails.root.join('custom/spec/support/erasure_requests')
 
 RSpec.describe 'App provisioning: the account\'s user limit', type: :request do
   include_context 'with app provisioning'
+  include ErasureRequests
 
   def put_store(domain = ProvisioningRequests::STORE, admin: {}, **top)
     provision(domain, body: provisioning_body(domain, admin: admin, contract: 2, **top))
@@ -119,6 +121,27 @@ RSpec.describe 'App provisioning: the account\'s user limit', type: :request do
       expect(provisioned.reload.state).to eq('suspended')
       expect(User.from_email('sam@example.test')).to be_nil
       expect(Inclamo::ProvisioningEvent.order(:id).last.outcome).to eq('refused')
+    end
+
+    # The refusal changes nothing, so an erasure the app asked for while the
+    # store was gone still runs on its date unless a user of the account, or
+    # the store on a plan with room, restores the account before then.
+    it 'leaves a scheduled erasure in place when it refuses a new person, and a user of the account withdraws it' do
+      add_agents(account, 4)
+      remove_app
+      ask_erasure
+      erase_after = provisioned.reload.erase_after
+      expect(erase_after).to be_present
+
+      put_store(userLimit: 5, admin: { email: 'sam@example.test' })
+      expect(response.parsed_body).to include('error' => 'user_limit_reached')
+      expect(provisioned.reload).to have_attributes(state: 'suspended', erase_after: erase_after)
+      expect(store_record.state).to eq('scheduled')
+
+      put_store(userLimit: 5)
+      expect(response.parsed_body).to include('outcome' => 'restored')
+      expect(provisioned.reload).to have_attributes(state: 'active', erase_after: nil)
+      expect(store_record.state).to eq('cancelled')
     end
 
     it 'applies the stored limit to an app that states none, of either version' do

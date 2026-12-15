@@ -148,7 +148,7 @@ On the app's signed notice that a store removed the app, the helpdesk SHALL susp
 
 ### Requirement: Installing again restores the same account
 
-A valid provisioning request for a store whose account is suspended SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before. A person who is not a user of the account SHALL take a place under the account's user limit: when the account has as many users as that limit allows, the request SHALL be refused with a reason that says so, the account SHALL stay suspended, and nobody SHALL be added to it or removed from it.
+A valid provisioning request for a store whose account is suspended SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before. A person who is not a user of the account SHALL take a place under the account's user limit: when the account has as many users as that limit allows, the request SHALL be refused with a reason that says so, the account SHALL stay suspended, an erasure already scheduled for it SHALL stay scheduled, and nobody SHALL be added to it or removed from it.
 
 #### Scenario: The store installs the app again
 
@@ -163,7 +163,7 @@ A valid provisioning request for a store whose account is suspended SHALL make t
 #### Scenario: A new person installs again into a full account
 
 - **WHEN** the app sends a valid request for a store whose suspended account has as many users as its limit allows, naming a staff member who is not one of them
-- **THEN** the request is refused with a reason that says the account has no place left, the account stays suspended, and one of its users can still restore it with the same users as before
+- **THEN** the request is refused with a reason that says the account has no place left, the account stays suspended with any erasure already scheduled for it, and one of its users can still restore it with the same users as before, which withdraws the erasure
 
 ### Requirement: The app sets how many users an account may have
 

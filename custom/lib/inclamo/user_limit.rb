@@ -22,15 +22,23 @@ module Inclamo
 
     # The account's limit, or nil when it has none.
     def of(account)
-      value = (account.limits || {})[KEY]
+      value = limits_of(account)[KEY]
       value if value.is_a?(Integer) && value.positive?
     end
 
     # Keeps `limit` as the account's limit; nil removes it.
     def write!(account, limit)
-      limits = (account.limits || {}).except(KEY)
+      limits = limits_of(account).except(KEY)
       limits[KEY] = limit if limit
       account.update!(limits: limits) unless limits == account.limits
+    end
+
+    # The account's `limits`, read as empty when the column holds no object
+    # (nil, or a value set by hand that is not one), so a malformed value
+    # gives no limit and the next write replaces it.
+    def limits_of(account)
+      limits = account.limits
+      limits.is_a?(Hash) ? limits : {}
     end
 
     # Whether one more user fits, as Chatwoot's own check counts.
@@ -51,8 +59,9 @@ module Inclamo
     # limit exceeded. Please purchase more licenses", which its pages show as
     # is. Prepended to AgentBuilder::LimitExceededError
     # (custom/config/overlay.rb), so every refusal carries ours instead.
+    # Exception#message, #inspect and interpolation all read #to_s.
     module RefusalText
-      def message
+      def to_s
         UserLimit.refusal_text(Current.account)
       end
     end

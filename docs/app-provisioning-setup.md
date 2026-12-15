@@ -450,8 +450,11 @@ Chatwoot's "Account limit exceeded. Please purchase more licenses". Nobody is
 removed when the limit is lower than the number of users the account already
 has; only new invitations are refused. A store that installs the app again,
 named by a person who is not a user of its full account, is refused as
-`user_limit_reached` and its account stays suspended; one of its users, or the
-store on a plan with room, restores it.
+`user_limit_reached` and nothing changes: the account stays suspended, and an
+erasure the app asked for while the store was gone stays scheduled and runs on
+its date. One of the account's users, or the store on a plan with room,
+restores the account and withdraws the erasure, as long as it is before that
+date.
 
 The operator's own ways in are not limited: the super admin console and
 Chatwoot's platform API add users to any account. To see or change an
@@ -462,7 +465,14 @@ bundle exec rails runner 'p Account.find(42).limits'
 bundle exec rails runner 'a = Account.find(42); Inclamo::UserLimit.write!(a, 10)'
 ```
 
-The store's next request that states a limit replaces one set by hand.
+The store's next request that states a limit replaces one set by hand. A
+`limits` value that is not a JSON object reads as no limit.
+
+The helpdesk answers with contract version 2 and takes requests of version 1
+and 2. Its own store key request states version 1, which version 2 leaves
+unchanged and which an app of either version takes. Deploy the helpdesk
+before the app: an app of version 2 is refused as `contract_unsupported` by a
+helpdesk that takes only version 1.
 
 ## A staff member's entry from the app
 
