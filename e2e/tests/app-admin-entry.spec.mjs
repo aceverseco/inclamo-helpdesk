@@ -55,7 +55,7 @@ async function stores() {
 async function addressFor(domain, email) {
   const answer = await storeApp.entry(domain, { staff: { email } });
   expect([answer.status, answer.provisioning]).toEqual([200, '1']);
-  expect(answer.body).toEqual({ contract: 1, entry_url: expect.stringMatching(ENTRY_URL), expires_in: 60 });
+  expect(answer.body).toEqual({ contract: 2, entry_url: expect.stringMatching(ENTRY_URL), expires_in: 60 });
   return answer.body.entry_url;
 }
 

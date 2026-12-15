@@ -204,7 +204,7 @@ module Inclamo
       end
 
       def grant(answer)
-        raise unreadable unless answer['contract'].nil? || answer['contract'] == Provisioning::CONTRACT
+        raise unreadable unless answer['contract'].nil? || Provisioning::CONTRACTS.include?(answer['contract'])
 
         token = answer['access_token']
         scopes = answer['scopes']

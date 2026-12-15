@@ -72,6 +72,9 @@ Rails.application.config.to_prepare do
   SuperAdmin::Devise::SessionsController.prepend(Inclamo::Authentication::SuperAdminSession)
   Message.include(Inclamo::Support::NativeEvents)
   Conversation.include(Inclamo::Support::NativeEvents)
+  # A new user over the account's limit is refused with the plan's text in
+  # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
+  AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
 end
 
 # Order steps in macros (see Inclamo::Shopify::MacroSteps). Chatwoot's hook

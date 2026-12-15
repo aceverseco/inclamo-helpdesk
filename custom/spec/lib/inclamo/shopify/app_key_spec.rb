@@ -27,19 +27,21 @@ RSpec.describe Inclamo::Shopify::AppKey do
         path = URI.parse(request.uri.to_s).path
         signed = Inclamo::Provisioning::Signature.sign(StoreKeyStubs::SECRET, timestamp: request.headers['X-Inclamo-Timestamp'], method: 'POST',
                                                                               request_id: request.headers['X-Inclamo-Request-Id'], path: path, body: request.body)
-        path == "/helpdesk/stores/#{StoreKeyStubs::STORE}/store-key" && body == { 'contract' => 1, 'account_id' => account.id, 'scopes' => described_class.scopes } &&
+        path == "/helpdesk/stores/#{StoreKeyStubs::STORE}/store-key" && body == { 'contract' => 2, 'account_id' => account.id, 'scopes' => described_class.scopes } &&
           request.headers['X-Inclamo-Signature'] == signed && request.headers['X-Inclamo-Request-Id'].match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/)
       end).to have_been_made.once
     end
 
+    # The contract's worked example, stating the version this installation
+    # speaks (2); its version-1 text signs to sha256=b72c74f4...0d0b3.
     it 'reproduces the worked example of the contract' do
       with_modified_env INCLAMO_APP_PROVISIONING_SECRET: 'test-secret-not-for-production-0123456789abcdef', INCLAMO_APP_URL: 'https://app.example.com/helpdesk' do
         example_row = Inclamo::ProvisionedAccount.new(shop_domain: 'example-store.myshopify.com', state: 'active')
-        body = '{"contract":1,"account_id":42,"scopes":["read_customers","read_orders","read_products","write_orders","write_draft_orders",' \
+        body = '{"contract":2,"account_id":42,"scopes":["read_customers","read_orders","read_products","write_orders","write_draft_orders",' \
                '"write_customers","write_order_edits","write_discounts","read_locations","read_merchant_managed_fulfillment_orders"]}'
         stub = stub_request(:post, 'https://app.example.com/helpdesk/stores/example-store.myshopify.com/store-key')
                .with(body: body, headers: { 'X-Inclamo-Timestamp' => '1794000000', 'X-Inclamo-Request-Id' => '4e7c2a90-6d1b-4f38-a5c2-9b1e8d3f6a07',
-                                            'X-Inclamo-Signature' => 'sha256=b72c74f4156702aae0f7fa409326c14f19840cea15544d3d757b27fcae70d0b3' })
+                                            'X-Inclamo-Signature' => 'sha256=0c3a9904b6e4ca768903e3968819e35f3c1d84e5751825e2b1d40b390d975f77' })
                .to_return(status: 200, body: key_answer(domain: 'example-store.myshopify.com').to_json)
 
         described_class.call(row: example_row, account_id: 42, scopes: StoreKeyStubs::TEN, timestamp: 1_794_000_000,
@@ -120,7 +122,7 @@ RSpec.describe Inclamo::Shopify::AppKey do
 
     it 'refuses an answer without scopes, without a key or without a time' do
       [key_answer.except(:scopes), key_answer.except(:access_token), key_answer.except(:expires_at), key_answer(expires_at: 1.hour.from_now).merge(expires_at: 'soon'),
-       key_answer.merge(contract: 2)].each do |answer|
+       key_answer.merge(contract: 3)].each do |answer|
         stub_store_key(answer)
         expect { ask }.to raise_error(Inclamo::Shopify::Error::StoreDataUnavailable) { |error| expect(error.code).to eq('unreadable') }
       end

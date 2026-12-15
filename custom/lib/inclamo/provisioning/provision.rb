@@ -8,7 +8,9 @@ module Inclamo
     # the store's key requests, when the request gives one, is kept on the
     # store's row in each case. A store whose account was erased, or is being
     # erased, gets a new and empty one (docs/app-store-erasure.md §3.4), and
-    # restoring an account withdraws its scheduled erasure.
+    # restoring an account withdraws its scheduled erasure. The account's user
+    # limit (Inclamo::UserLimit) is the one the request states, when it states
+    # one, in each case.
     class Provision
       # `admin_is_member`: whether the named person is a user of the account
       # once the request is done. `erasure_cancelled`: a scheduled erasure of
@@ -16,6 +18,17 @@ module Inclamo
       Result = Struct.new(:row, :account, :outcome, :admin_is_member, :password_setup_url, :erasure_cancelled, keyword_init: true)
 
       ATTEMPTS = 3
+
+      # A request the contract refuses after its body was read: answered `422`
+      # with `code`, and nothing is created or changed.
+      class Refused < StandardError
+        attr_reader :code
+
+        def initialize(code, message)
+          @code = code
+          super(message)
+        end
+      end
 
       def initialize(payload)
         @payload = payload
@@ -47,6 +60,7 @@ module Inclamo
           row = ProvisionedAccount.create!(shop_domain: @payload.shop_domain, state: 'active', store_access_url: @payload.store_access_url)
           user, created = administrator
           account = build_account(user)
+          keep_user_limit(account)
           row.update!(account: account)
           StorefrontChat.create!(row, account)
           Result.new(row: row, account: account, outcome: 'created', admin_is_member: true,
@@ -66,6 +80,7 @@ module Inclamo
       # never signed in gets a new link, since the answer that carried the
       # first one may have been lost; the new one replaces it.
       def existed(row, account)
+        keep_user_limit(account)
         user = User.from_email(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member,
@@ -73,8 +88,17 @@ module Inclamo
       end
 
       # The people of the earlier install may be gone, so the person named now
-      # becomes an administrator next to whoever was there.
+      # becomes an administrator next to whoever was there. A person who is not
+      # a user of the account yet takes a place under its user limit: when the
+      # account has none left, the request is refused as `user_limit_reached`
+      # and the account stays suspended, as it was. Nobody is removed to make
+      # room; a user of the account, or the store on a plan with room, can
+      # restore it. The account is locked as Chatwoot's own check of a new user
+      # locks it (AgentBuilder), so the two never fill the last place twice.
       def restore(row, account)
+        account.lock!
+        keep_user_limit(account)
+        ensure_room_for_admin!(account)
         account.update!(status: :active)
         cancelled = Erasure.cancel!(row)
         row.update!(state: 'active')
@@ -91,10 +115,24 @@ module Inclamo
       def recreate(row)
         user, created = administrator
         account = build_account(user)
+        keep_user_limit(account)
         row.update!(account: account, state: 'active', erase_after: nil, erased_at: nil)
         StorefrontChat.create!(row, account)
         Result.new(row: row, account: account, outcome: 'created', admin_is_member: true,
                    password_setup_url: (password_link(user) if created))
+      end
+
+      # The limit the request states, when it states one; null removes it.
+      def keep_user_limit(account)
+        UserLimit.write!(account, @payload.user_limit) if @payload.user_limit_given?
+      end
+
+      def ensure_room_for_admin!(account)
+        user = User.from_email(@payload.admin_email)
+        return if user && AccountUser.exists?(account_id: account.id, user_id: user.id)
+        return if UserLimit.room?(account)
+
+        raise Refused.new('user_limit_reached', 'the account has as many users as its limit allows and the named person is not one of them')
       end
 
       # No session was ever given to them: the login page counts its sign-ins

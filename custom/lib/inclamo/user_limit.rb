@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+module Inclamo
+  # How many users an account may have (capability app-provisioned-account,
+  # "The app sets how many users an account may have"). The store app sends
+  # the limit of the store's plan as `userLimit` in the store's `PUT`; the
+  # helpdesk keeps it in the account's `limits` under `agents`, which
+  # Chatwoot's own check of a new user reads through Account#usage_limits
+  # (Custom::Account; AgentBuilder#can_add_agent? and the bulk invitation of
+  # Api::V1::Accounts::AgentsController). An account without it has no limit
+  # of its own.
+  #
+  # Every user of the account counts, administrators and agents alike; agent
+  # bots are not users and do not count. An account that already has more
+  # users than its limit keeps every one of them: only adding another is
+  # refused, until users are removed or the limit is raised.
+  module UserLimit
+    KEY = 'agents'
+    RANGE = (1..1000)
+
+    module_function
+
+    # The account's limit, or nil when it has none.
+    def of(account)
+      value = (account.limits || {})[KEY]
+      value if value.is_a?(Integer) && value.positive?
+    end
+
+    # Keeps `limit` as the account's limit; nil removes it.
+    def write!(account, limit)
+      limits = (account.limits || {}).except(KEY)
+      limits[KEY] = limit if limit
+      account.update!(limits: limits) unless limits == account.limits
+    end
+
+    # Whether one more user fits, as Chatwoot's own check counts.
+    def room?(account)
+      account.usage_limits[:agents] > account.account_users.count
+    end
+
+    # What a person who tried to add a user is told, in the account's
+    # language: the plan's limit and the way to more users.
+    def refusal_text(account)
+      limit = of(account) if account
+      return I18n.t('inclamo.user_limit.reached_plan', count: limit) if limit
+
+      I18n.t('inclamo.user_limit.reached')
+    end
+
+    # Chatwoot refuses a new user over the limit with its own text, "Account
+    # limit exceeded. Please purchase more licenses", which its pages show as
+    # is. Prepended to AgentBuilder::LimitExceededError
+    # (custom/config/overlay.rb), so every refusal carries ours instead.
+    module RefusalText
+      def message
+        UserLimit.refusal_text(Current.account)
+      end
+    end
+  end
+end

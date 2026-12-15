@@ -9,7 +9,13 @@ module Inclamo
   # The whole of it exists only where the operator set the shared secret. An
   # installation without it draws no route and answers as any unknown address.
   module Provisioning
-    CONTRACT = 1
+    # The contracts' version this installation answers with and states in
+    # its own requests to the app. Version 2 adds `userLimit` to the store's
+    # `PUT` (Inclamo::UserLimit). A request of version 1 is still taken, so an
+    # app that has not moved to version 2 keeps working; it leaves an
+    # account's user limit as it is. Any other version is `contract_unsupported`.
+    CONTRACT = 2
+    CONTRACTS = [1, 2].freeze
     SHOP_DOMAIN = /\A[a-z0-9][a-z0-9-]*\.myshopify\.com\z/
     SECRET_BYTES = 32
     PATH_PREFIX = '/inclamo/provisioning/'

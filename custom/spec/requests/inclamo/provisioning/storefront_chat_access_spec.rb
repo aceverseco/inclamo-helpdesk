@@ -121,7 +121,7 @@ RSpec.describe 'App storefront chat: the provisioning channel\'s rules', type: :
     it 'marks every answer of both addresses as provisioning\'s' do
       ask_chat_status
       expect([response.status, response.headers['X-Inclamo-Provisioning']]).to eq([404, '1'])
-      ask_for_chat(body: { contract: 2 })
+      ask_for_chat(body: { contract: 3 })
       expect([response.status, response.headers['X-Inclamo-Provisioning']]).to eq([422, '1'])
       ask_for_chat(secret: other_secret)
       expect([response.status, response.headers['X-Inclamo-Provisioning']]).to eq([401, '1'])

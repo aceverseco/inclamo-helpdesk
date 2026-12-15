@@ -17,7 +17,7 @@ module Inclamo
 
       def initialize(raw_body)
         body = parse(raw_body)
-        invalid!('contract_unsupported', "contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!('contract_unsupported', "contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
 
         shopper = body['shopper'].is_a?(Hash) ? body['shopper'] : {}
         @email = text(shopper['email'])

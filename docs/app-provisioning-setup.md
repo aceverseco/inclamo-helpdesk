@@ -432,6 +432,38 @@ to undo a link.
 The task works whether or not the secret is set, so accounts can be linked
 before provisioning is turned on.
 
+## Users per account
+
+The app states with the store's request how many users the store's account
+may have: `userLimit`, a whole number from 1 to 1000, or `null` for no limit
+(contract version 2; an app of version 1 states none and leaves the limit as
+it is). The helpdesk keeps it in the account's `limits` column under `agents`,
+the key Chatwoot's own check of a new user reads, when the account is
+created and on every later request that states it. A value outside the range
+is refused as `user_limit_invalid` and changes nothing.
+
+Every user of the account counts, administrators and agents alike; agent bots
+do not. While the account has as many users as its limit, an invitation
+(one at a time or several at once at onboarding) is refused with `402` and a
+text that names the limit and points to a paid plan in the app, in place of
+Chatwoot's "Account limit exceeded. Please purchase more licenses". Nobody is
+removed when the limit is lower than the number of users the account already
+has; only new invitations are refused. A store that installs the app again,
+named by a person who is not a user of its full account, is refused as
+`user_limit_reached` and its account stays suspended; one of its users, or the
+store on a plan with room, restores it.
+
+The operator's own ways in are not limited: the super admin console and
+Chatwoot's platform API add users to any account. To see or change an
+account's limit by hand:
+
+```sh
+bundle exec rails runner 'p Account.find(42).limits'
+bundle exec rails runner 'a = Account.find(42); Inclamo::UserLimit.write!(a, 10)'
+```
+
+The store's next request that states a limit replaces one set by hand.
+
 ## A staff member's entry from the app
 
 The store app asks `POST .../stores/{shop_domain}/entry` with the email of the

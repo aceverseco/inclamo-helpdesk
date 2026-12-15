@@ -148,7 +148,7 @@ On the app's signed notice that a store removed the app, the helpdesk SHALL susp
 
 ### Requirement: Installing again restores the same account
 
-A valid provisioning request for a store whose account is suspended SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before.
+A valid provisioning request for a store whose account is suspended SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before. A person who is not a user of the account SHALL take a place under the account's user limit: when the account has as many users as that limit allows, the request SHALL be refused with a reason that says so, the account SHALL stay suspended, and nobody SHALL be added to it or removed from it.
 
 #### Scenario: The store installs the app again
 
@@ -159,6 +159,35 @@ A valid provisioning request for a store whose account is suspended SHALL make t
 
 - **WHEN** the app sends a valid request for a store with a suspended account, naming a staff member who was never its user
 - **THEN** the account is active again and that staff member is one of its administrators, next to the earlier ones
+
+#### Scenario: A new person installs again into a full account
+
+- **WHEN** the app sends a valid request for a store whose suspended account has as many users as its limit allows, naming a staff member who is not one of them
+- **THEN** the request is refused with a reason that says the account has no place left, the account stays suspended, and one of its users can still restore it with the same users as before
+
+### Requirement: The app sets how many users an account may have
+
+The app MAY state in its request how many users the store's account may have, a whole number from 1 to 1000, or that it may have any number. The helpdesk SHALL keep the limit each request states, from the account's creation on, SHALL keep the limit the account has when a request states none, and SHALL refuse a request whose limit is anything else, changing nothing. Every user of the account SHALL count towards its limit, administrators and agents alike; agent bots SHALL NOT count. While the account has as many users as its limit allows, an invitation of another person SHALL be refused with a text that names the limit and the way to more users, and nobody SHALL be added. The helpdesk SHALL NOT remove a user to bring an account under its limit.
+
+#### Scenario: A store on a plan of five users
+
+- **WHEN** the app's request for a new store states a limit of five users, and the account's administrator invites four people and then a fifth
+- **THEN** the four become users of the account, the fifth invitation is refused with a text that names the plan's five users and a paid plan, and the account has five users
+
+#### Scenario: The store moves to a plan without a limit
+
+- **WHEN** the app sends the request again for that store, stating that the account may have any number of users, and the administrator invites another person
+- **THEN** that person becomes a user of the account
+
+#### Scenario: An account has more users than its new limit
+
+- **WHEN** the app states a limit of five users for a store whose account has seven
+- **THEN** all seven are still users of the account, and an invitation of an eighth person is refused
+
+#### Scenario: A limit that does not read
+
+- **WHEN** the app's request states a limit of zero users for a store whose account has a limit of five
+- **THEN** the request is refused with a reason, and the account's limit is still five
 
 ### Requirement: The app can ask what a store has
 

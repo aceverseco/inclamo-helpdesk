@@ -83,7 +83,7 @@ RSpec.describe 'App provisioning: the request body', type: :request do
   end
 
   it 'refuses a contract it does not speak' do
-    [2, '1', nil].each do |version|
+    [3, '1', nil].each do |version|
       provision(body: provisioning_body(contract: version))
       expect_refused('contract_unsupported')
     end
