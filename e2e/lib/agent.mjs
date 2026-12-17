@@ -58,6 +58,12 @@ export const standIn = {
   inboxSwitch: setting => control('POST', 'inboxes', setting || {}),
   // The changes of the inboxes the stand-in was asked for, of one account.
   inboxChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'inbox_change' && entry.account_id === accountId),
+  // How a request for a voice session is answered from now on
+  // (docs/ai-connector.md §1.5): { mode: 'capped' | 'unknown' | 'no_agent',
+  // retry_after }; null gives sessions again.
+  voiceSwitch: setting => control('POST', 'voice', setting || {}),
+  // The requests for a voice session the stand-in received, of one inbox.
+  voiceSessions: async inboxId => (await standIn.log()).filter(entry => entry.kind === 'voice_session' && entry.inbox_id === inboxId),
   // A reply with the credentials the stand-in holds, even after a disconnection:
   // through Chatwoot's message call, or the protected reply with `protected`.
   reply: (conversationId, { content, protected: isProtected = false, accountId } = {}) =>

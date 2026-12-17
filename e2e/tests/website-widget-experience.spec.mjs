@@ -1,13 +1,15 @@
 // What a visitor of the merchant's site gets from the configured website
 // widget: launcher, suggested intents, the native conversation rules, help
-// links, page visibility, language, small screens and native transport. The
-// tests use a website inbox of their own and a Help Center of the test account.
+// links, page visibility, language, small screens, native transport and voice.
+// The tests use a website inbox of their own and a Help Center of the test
+// account.
 import { test, expect } from '@playwright/test';
 import { signIn, apiAs, users } from '../lib/helpdesk.mjs';
 import {
   websiteInbox, widgetConfig, publish, published, baseline, starter, counts, messagesOf, visitor,
-  conversationCreated, countCreates, openEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
+  conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
 } from '../lib/website.mjs';
+import { standIn, againstAiService } from '../lib/agent.mjs';
 
 test.use(storeBrowser);
 
@@ -441,4 +443,197 @@ test('Visitor returns to the site', async ({ browser }) => {
   await expect(shopper.widget.getByText('Please help me track my order.', { exact: true })).toBeVisible();
   expect(seen.creates).toBe(1);
   await shopper.close();
+});
+
+// --- Voice from the home screen ------------------------------------------------
+// The test installation offers voice to every account. The AI agent of the
+// test account answers in two inboxes of these tests: one whose website is the
+// address the store page is served from, and one of another site. A third,
+// on the same address, is not the agent's. The AI service is the stand-in
+// agent: it answers a session with a media address of its own that serves no
+// media, so a test sees the widget ask for the session and try to join it, and
+// then tell the visitor voice is not available.
+
+const SESSIONS = '/api/v1/widget/inclamo/voice_sessions';
+const UNAVAILABLE = 'Voice is not available now. You can still write to us in the chat.';
+const NOT_ANSWERED = 'The AI agent does not answer in this website, so visitors do not see the button. Choose this website on the AI agent page.';
+const voice = {};
+
+// The inboxes of the voice tests, in the AI agent's list until the file ends;
+// the list is given back as it was found.
+async function voiceReady() {
+  test.skip(againstAiService, 'only the stand-in agent answers a request for a voice session');
+  if (voice.restore) return;
+  voice.inbox = await websiteInbox(admin, 'E2E Widget Voice', { website_url: helpdeskUrl() });
+  voice.elsewhere = await websiteInbox(admin, 'E2E Widget Voice Elsewhere');
+  voice.unanswered = await websiteInbox(admin, 'E2E Widget Voice Unanswered', { website_url: helpdeskUrl() });
+  const wanted = [voice.inbox.id, voice.elsewhere.id];
+  const current = (await admin.get('/inclamo/ai/connection')).body;
+  if (current.connected) {
+    const before = current.connection.inbox_ids;
+    const answer = await admin.patch('/inclamo/ai/connection', { inbox_ids: [...new Set([...before, ...wanted])] });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    voice.restore = () => admin.patch('/inclamo/ai/connection', { inbox_ids: before });
+  } else {
+    const answer = await admin.post('/inclamo/ai/connection', { connection_code: await standIn.code(), inbox_ids: wanted });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+    voice.restore = () => admin.delete('/inclamo/ai/connection');
+  }
+}
+
+test.afterAll(async () => {
+  await standIn.voiceSwitch(null).catch(() => {});
+  if (voice.restore) await voice.restore();
+});
+
+const voiceSetting = (target, on = true) => published(admin, target.id, value => {
+  baseline()(value);
+  value.settings.voice = on;
+});
+
+// A visitor on the store page, with what the page fetched for voice (the
+// voice part and the session) and the addresses of the websockets it opened.
+async function voiceVisitor(browser, target, options = {}) {
+  const fetched = [];
+  const sockets = [];
+  const shopper = await visitor(browser, target, {
+    ...options,
+    beforeLoad: page => {
+      page.on('request', request => {
+        const url = request.url();
+        if (/VoicePanel|livekit/i.test(url) || new URL(url).pathname === SESSIONS) fetched.push(url);
+      });
+      page.on('websocket', socket => sockets.push(socket.url()));
+    },
+  });
+  await shopper.launcher.click();
+  await toHome(shopper);
+  return {
+    ...shopper,
+    fetched,
+    sockets,
+    talk: shopper.widget.getByRole('button', { name: 'Talk to us', exact: true }),
+    said: shopper.widget.locator('.inclamo-voice-panel').getByRole('alert'),
+  };
+}
+
+// Presses "Talk to us"; answers the helpdesk's answer to the widget.
+async function press(shopper) {
+  const answered = shopper.page.waitForResponse(response => new URL(response.url()).pathname === SESSIONS && response.request().method() === 'POST');
+  await shopper.talk.click();
+  return answered;
+}
+
+test('Visitor talks to the agent by voice', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  const before = (await standIn.voiceSessions(voice.inbox.id)).length;
+  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'Europe/Kyiv' });
+  await expect(shopper.talk).toBeVisible();
+  // Nothing of voice before the press, the voice part included.
+  expect(shopper.fetched).toEqual([]);
+
+  const answer = await press(shopper);
+  expect(answer.status()).toBe(201);
+  const session = await answer.json();
+  expect(Object.keys(session).sort()).toEqual(['participant_token', 'room', 'server_url']);
+  expect(shopper.fetched.some(url => /VoicePanel|livekit/i.test(url))).toBe(true);
+  const asked = await standIn.voiceSessions(voice.inbox.id);
+  expect(asked).toHaveLength(before + 1);
+  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'Europe/Kyiv', ip_given: true });
+  // The widget joins the session's media server, which serves no media here.
+  await expect.poll(() => shopper.sockets.some(url => url.startsWith(session.server_url))).toBe(true);
+  await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
+  await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+  await shopper.close();
+});
+
+test('Voice is not offered', async ({ browser }) => {
+  await voiceReady();
+  // The switch off where the AI agent answers, and on where it does not.
+  for (const [target, on] of [[voice.inbox, false], [voice.unanswered, true]]) {
+    await voiceSetting(target, on);
+    const shopper = await voiceVisitor(browser, target);
+    await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+    await expect(shopper.talk).toHaveCount(0);
+    expect(shopper.fetched).toEqual([]);
+    await shopper.close();
+  }
+});
+
+test('Visitor presses on another website', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.elsewhere);
+  const before = (await standIn.voiceSessions(voice.elsewhere.id)).length;
+  // The store page is served from the helpdesk's address, not the inbox's site.
+  const shopper = await voiceVisitor(browser, voice.elsewhere);
+  const answer = await press(shopper);
+  expect(answer.status()).toBe(403);
+  expect((await answer.json()).error).toBe('foreign_site');
+  await expect(shopper.said).toHaveText(UNAVAILABLE);
+  expect(await standIn.voiceSessions(voice.elsewhere.id)).toHaveLength(before);
+  await shopper.close();
+});
+
+test('Too many calls', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  await standIn.voiceSwitch({ mode: 'capped', retry_after: 90 });
+  try {
+    const shopper = await voiceVisitor(browser, voice.inbox);
+    const answer = await press(shopper);
+    expect(answer.status()).toBe(429);
+    expect(answer.headers()['retry-after']).toBe('90');
+    await expect(shopper.said).toHaveText('Too many calls right now. Try again in 90 s.');
+    expect(shopper.fetched.filter(url => !/VoicePanel|livekit/i.test(url))).toHaveLength(1);
+    expect(shopper.sockets.filter(url => !url.includes('/cable'))).toEqual([]);
+    await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+    await shopper.close();
+  } finally {
+    await standIn.voiceSwitch(null);
+  }
+});
+
+test('The AI service has no voice', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  await standIn.voiceSwitch({ mode: 'unknown' });
+  try {
+    const shopper = await voiceVisitor(browser, voice.inbox);
+    const answer = await press(shopper);
+    expect(answer.status()).toBe(503);
+    expect((await answer.json()).error).toBe('voice_unavailable');
+    await expect(shopper.said).toHaveText(UNAVAILABLE);
+    // The chat still works.
+    await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
+    await expect(shopper.widget.locator('#chat-input')).toBeVisible();
+    await shopper.close();
+  } finally {
+    await standIn.voiceSwitch(null);
+  }
+});
+
+test('Administrator turns voice on', async ({ page, browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox, false);
+  await signIn(page, users.admin);
+  await openEditor(page, account, voice.inbox.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const control = page.getByRole('checkbox', { name: 'Show the “Talk to us” button' });
+  await expect(control).not.toBeChecked();
+  await expect(page.getByText(NOT_ANSWERED)).toHaveCount(0);
+  await control.check();
+  await saveEditor(page);
+  expect((await widgetConfig(admin, voice.inbox.id)).settings.voice).toBe(true);
+
+  const shopper = await voiceVisitor(browser, voice.inbox);
+  await expect(shopper.talk).toBeVisible();
+  expect(shopper.fetched).toEqual([]);
+  await shopper.close();
+
+  // Where the AI agent does not answer, the editor says why no button shows.
+  await openEditor(page, account, voice.unanswered.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Show the “Talk to us” button' })).toBeVisible();
+  await expect(page.getByText(NOT_ANSWERED)).toBeVisible();
 });
