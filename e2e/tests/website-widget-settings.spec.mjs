@@ -138,7 +138,7 @@ test('Public configuration is inspected', async ({ page, browser }) => {
   const extension = JSON.parse(channel).inclamoWidget;
 
   expect(Object.keys(extension).sort()).toEqual(
-    ['icon', 'language_mode', 'launcher_title', 'links', 'locale', 'offset_x', 'offset_y', 'position', 'starters', 'theme', 'type', 'visibility'].sort()
+    ['icon', 'language_mode', 'launcher_title', 'links', 'locale', 'offset_x', 'offset_y', 'position', 'starters', 'theme', 'type', 'visibility', 'voice'].sort()
   );
   expect(extension.starters.map(entry => entry.label)).toEqual(['Where is my order?', 'Start a return']);
   // No identity-validation secret, staff credentials, draft or administration data.
