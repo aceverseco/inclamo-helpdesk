@@ -2,7 +2,7 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
-import { selectStarter } from './starters';
+import { PERSONA_ATTRIBUTE, personaOf, selectStarter } from './starters';
 import { useWidgetWords } from './i18n';
 
 const store = useStore();
@@ -23,8 +23,10 @@ const usable = (list, fields) =>
       entry.enabled === true &&
       fields.every(field => typeof entry[field] === 'string' && entry[field])
   );
+// At most three, as the helpdesk serves them; the editor's preview shows its
+// draft the same way.
 const starters = computed(() =>
-  usable(config.value.starters, ['id', 'label', 'message'])
+  usable(config.value.starters, ['id', 'label', 'message']).slice(0, 3)
 );
 const links = computed(() =>
   usable(config.value.links, ['id', 'label', 'url'])
@@ -69,8 +71,12 @@ async function start(entry) {
     await router.push({ name: 'messages' });
     return;
   }
+  // A starter's persona opens a new conversation only: the conversation is
+  // created with it as an attribute, which the AI service reads on the first
+  // message. A conversation that exists gets nothing.
+  const persona = personaOf(entry);
   if (!existing.id && window.chatwootWebChannel.preChatFormEnabled) {
-    selectStarter(entry.message);
+    selectStarter(entry.message, persona);
     await router.push({ name: 'prechat-form' });
     return;
   }
@@ -82,6 +88,9 @@ async function start(entry) {
         })
       : await store.dispatch('conversation/createConversation', {
           message: entry.message,
+          ...(persona && {
+            customAttributes: { [PERSONA_ATTRIBUTE]: persona },
+          }),
         });
     if (sent === false) {
       error.value = true;

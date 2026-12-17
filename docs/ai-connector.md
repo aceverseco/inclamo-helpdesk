@@ -223,6 +223,80 @@ What the AI service has to do:
 - Keep the visitor's address and zone out of its logs. The helpdesk's own
   lines about a session name the inbox, the account and the outcome only.
 
+### 1.6 Personas
+
+An addition to contract 1 (§9). An AI service that does not implement it
+keeps working: the **AI agent** page then says the agent does not support
+personas, and the website widget's starters offer no persona.
+
+An agent may answer in several personas, each a role with its own manner and
+tools, and move the conversation between them. The AI service holds them and
+decides which exist; on the **AI agent** page an administrator only switches
+them on and off. Each time the page is opened, and when the website widget's
+editor offers personas for its starters, the helpdesk reads them:
+
+```
+GET {service_url}/connections/{connection_id}/personas
+Authorization: Bearer {the bot's access token}
+```
+
+```json
+{
+  "contract": 1,
+  "agents": [
+    {
+      "agent_id": "agent-chat-1",
+      "channel": "chat",
+      "personas": [
+        { "slug": "order_status", "name": "Order status", "description": "Finds an order and says where it is.",
+          "enabled": true, "starts": true, "switchable": true },
+        { "slug": "handoff", "name": "Handoff", "description": "",
+          "enabled": true, "starts": false, "switchable": false }
+      ]
+    }
+  ]
+}
+```
+
+`channel` is `chat` or `voice`. `starts` marks the persona the conversation
+opens in. `switchable` is false where the AI service will refuse a switch (the
+handoff persona, the last persona on besides it); the page shows such a switch
+locked. `description` is one line, empty when there is none; a missing `name`
+is shown as the slug. A slug matches `^[a-z][a-z0-9_]{0,63}$`; a persona
+of another shape is left out. The helpdesk reads at most 20 agents of 50
+personas each and keeps nothing of the answer.
+
+A switch is saved at once:
+
+```
+PUT {service_url}/connections/{connection_id}/personas
+Authorization: Bearer {the bot's access token}
+Content-Type: application/json
+
+{ "contract": 1, "agent_id": "agent-chat-1", "enabled": { "order_status": false } }
+```
+
+The personas `enabled` names take the given state; the others keep theirs.
+The answer is the agent after the change, the same shape as one entry of
+`agents`, without a wrapper.
+
+Like the calls of §1.2 to §1.5, both go through Chatwoot's SSRF filter and do
+not follow a redirect.
+
+| Answer | Meaning |
+| --- | --- |
+| `200` with the body above | read, or changed: the page shows the answer |
+| `404`, `405` or `501` | the AI service has no such call: the page says the agent does not support personas |
+| another `4xx { "error": "…", "message": "…" }` | refused (a locked persona, the last one on, an unknown agent or persona): `message` is shown to the administrator, nothing changes |
+| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
+
+The website widget's starters may name a persona of the chat agent
+(`docs/website-widget.md`). The widget then sets the conversation attribute
+`inclamo_persona` to its slug when it creates the conversation, before the
+starter's message (§2.3). The visitor's browser sets it, so the AI service
+checks it: a persona that is off, gone or of another shape opens the
+conversation as any other. Read it on the conversation's first turn only.
+
 ## 2. Events
 
 ### 2.1 Delivery
@@ -287,6 +361,13 @@ display id every call takes), `inbox_id`, `status`, `priority`, `labels`,
 `custom_attributes`, `meta.sender` (the contact), `meta.assignee`,
 `meta.assignee_type`, `meta.team`, and **only its last message**: read the
 history through §5.1.
+
+`custom_attributes.inclamo_persona`: the slug of the chat agent's persona the
+conversation was opened in from a website widget's starter (§1.6). The
+widget sets it when it creates the conversation, so the event of the first
+message carries it; it is absent otherwise. The visitor's browser sets it:
+check its shape and that the persona is on, and read it on the first turn
+only.
 
 ## 3. Files
 
@@ -483,6 +564,15 @@ it, and can be switched to refuse the change, to stay silent and to answer
 `404` as a service without the call; the scenarios are in
 `e2e/tests/agent-inbox-selection.spec.mjs`.
 
+For §1.6 the stand-in lists the same invented chat and voice agents for every
+connection and switches their personas as an AI service would: the handoff
+persona and the last persona on besides it stay on, and the voice agent's
+cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
+be switched to refuse a change or to answer `404` as a service without the
+calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
+starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
+service both skip what only the stand-in's personas can show.
+
 The tests assert what the helpdesk shows and stores, never the agent's words.
 The same file runs against the AI service:
 
@@ -515,7 +605,10 @@ through `POST …/messages`, without its protection. Changing the inboxes
 (§1.4) is another: an AI service without that call answers it `404`, and the
 administrator changes the inboxes by disconnecting and connecting again. A
 voice session (§1.5) is a third: an AI service without it answers `404`, and
-the website widget says voice is not available.
+the website widget says voice is not available. Personas (§1.6) are a fourth:
+an AI service without their calls answers `404`, the AI agent page says the
+agent does not support personas, and the conversation attribute
+`inclamo_persona` (§2.3) is one it may ignore.
 
 ## 10. Event examples
 

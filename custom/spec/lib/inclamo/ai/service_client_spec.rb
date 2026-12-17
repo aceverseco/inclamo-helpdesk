@@ -229,4 +229,79 @@ RSpec.describe Inclamo::Ai::ServiceClient do
       expect(a_request(:post, 'https://elsewhere.example.com/voice-sessions')).not_to have_been_made
     end
   end
+
+  # The merchant's personas; docs/ai-connector.md §1.6.
+  describe '#personas and #change_personas' do
+    let(:url) { "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/personas" }
+    let(:place) { { service_url: "#{AiServiceStubs::AI_SERVICE_URL}/", connection_id: 'conn-1', token: 'bot-token' } }
+    let(:persona) { { slug: 'order_status', name: 'Order status', description: 'Where an order is.', enabled: true, starts: false, switchable: true } }
+    let(:agent) { { agent_id: 'auto_parts_chat_m42', channel: 'chat', personas: [persona] } }
+
+    def answer(method, status, body)
+      stub_request(method, url).to_return(status: status, body: body.is_a?(String) ? body : body.to_json, headers: AiServiceStubs::AI_JSON_HEADERS)
+    end
+
+    def change(enabled = { 'order_status' => false })
+      client.change_personas(**place, agent_id: 'auto_parts_chat_m42', enabled: enabled)
+    end
+
+    it "reads the agents with the bot's token and passes on only what reads" do
+      stub = answer(:get, 200, contract: 1, agents: [
+                      agent.merge(extra: 'kept out',
+                                  personas: [persona.merge(task: 'never read'), persona.merge(slug: 'Bad Slug'), persona.merge(enabled: 'yes'),
+                                             persona.merge(slug: 'handoff', name: ' ', description: nil)]),
+                      agent.merge(channel: 'sms'), agent.except(:agent_id), 'not an agent'
+                    ])
+      listed = persona.transform_keys(&:to_s)
+
+      expect(client.personas(**place)).to eq([{ 'agent_id' => 'auto_parts_chat_m42', 'channel' => 'chat',
+                                                'personas' => [listed, listed.merge('slug' => 'handoff', 'name' => 'handoff', 'description' => '')] }])
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token' })).to have_been_requested
+    end
+
+    it "puts the agent and the personas whose state it sets with the bot's token, and reads the agent after the change" do
+      stub = answer(:put, 200, agent.merge(personas: [persona.merge(enabled: false)]))
+
+      expect(change['personas'].first).to include('slug' => 'order_status', 'enabled' => false)
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token', 'Content-Type' => 'application/json' },
+                       body: { contract: 1, agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } }.to_json)).to have_been_requested
+    end
+
+    it 'takes 404, 405 and 501 as an AI service without the calls' do
+      [404, 405, 501].each do |status|
+        answer(:get, status, { error: 'not_found' })
+        answer(:put, status, { error: 'not_found' })
+
+        expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+        expect { change }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+      end
+    end
+
+    it "turns another 4xx into a refusal with the AI service's message, or its own words without one" do
+      answer(:put, 422, { error: 'persona_locked', message: 'The handoff persona cannot be switched off.' })
+      expect { change('handoff' => false) }.to raise_error(Inclamo::Ai::Error::Refused, 'The handoff persona cannot be switched off.') { |error|
+        expect(error.service_error).to eq('persona_locked')
+      }
+
+      answer(:get, 401, '<html>')
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::Refused,
+                                                         I18n.t('inclamo.ai_connection.errors.refused_personas_without_message'))
+    end
+
+    it 'takes a 200 without agents, another status, a timeout and a redirect as no answer' do
+      [[200, { contract: 1 }], [200, '<html>'], [500, {}], [204, '']].each do |status, body|
+        answer(:get, status, body)
+        expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      [[200, { agent_id: 'auto_parts_chat_m42' }], [503, {}]].each do |status, body|
+        answer(:put, status, body)
+        expect { change }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      stub_request(:get, url).to_timeout
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      stub_request(:get, url).to_return(status: 307, headers: { 'Location' => 'https://elsewhere.example.com/personas' })
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      expect(a_request(:get, 'https://elsewhere.example.com/personas')).not_to have_been_made
+    end
+  end
 end

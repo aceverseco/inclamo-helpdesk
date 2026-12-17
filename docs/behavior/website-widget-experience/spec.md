@@ -18,7 +18,7 @@ Administrators SHALL be able to choose a supplied launcher icon or upload a vali
 
 ### Requirement: Ordered suggested intents
 
-Administrators SHALL be able to add, edit, enable, disable, remove and reorder up to six enabled suggested-intent buttons with stable identities, labels up to 60 characters and plain-text starter messages up to 500 characters. Visitors SHALL see only enabled entries in the saved order. These buttons SHALL request assistance through ordinary messages and SHALL NOT imply completion of a business operation.
+Administrators SHALL be able to add, edit, enable, disable, remove and reorder up to three enabled suggested-intent buttons with stable identities, labels up to 60 characters and plain-text starter messages up to 500 characters. Visitors SHALL see only enabled entries in the saved order. Settings saved earlier with more enabled entries SHALL keep working: visitors see the first three enabled in the saved order, and the editor asks to switch the rest off before the next save. These buttons SHALL request assistance through ordinary messages and SHALL NOT imply completion of a business operation.
 
 #### Scenario: Visitor chooses an intent
 
@@ -29,6 +29,35 @@ Administrators SHALL be able to add, edit, enable, disable, remove and reorder u
 
 - **WHEN** a website inbox has no enabled suggested intents
 - **THEN** its home screen retains the standard option to start a conversation without an empty intent section
+
+#### Scenario: A fourth intent is enabled
+
+- **WHEN** an administrator with three enabled intents tries to enable a fourth
+- **THEN** the editor offers no way to enable it or to add one, the helpdesk refuses a fourth enabled intent sent to it, and visitors see the three
+
+### Requirement: A starter opens the conversation in a persona of the AI agent
+
+While the account's AI agent answers in the inbox, the editor SHALL offer for each suggested intent the AI chat agent's personas that are on, other than the handoff persona, read from the AI service (`docs/ai-connector.md` §1.6), and "The agent decides" for none. A saved persona that is later switched off SHALL be shown as switched off. Only the persona's shape SHALL be checked on save, without a call to the AI service. When a visitor's intent with a persona creates the conversation, directly or after the pre-chat form, the widget SHALL set the conversation attribute `inclamo_persona` to the persona's slug with the conversation, so that the AI service gets it with the first message. In an existing conversation the widget SHALL set nothing.
+
+#### Scenario: Administrator gives an intent a persona
+
+- **WHEN** an administrator of an inbox the AI agent answers in chooses a persona for an intent and saves
+- **THEN** the editor offers the chat agent's personas that are on and not the handoff persona, and the saved settings and the website's configuration carry the persona of that intent
+
+#### Scenario: Visitor chooses an intent with a persona
+
+- **WHEN** a visitor with no conversation selects an intent with a persona
+- **THEN** the conversation is created with the attribute `inclamo_persona` set to it, and the AI service gets the first message with the attribute
+
+#### Scenario: Intent with a persona behind the pre-chat form
+
+- **WHEN** a new visitor selects an intent with a persona while required pre-chat fields are enabled, and submits the form
+- **THEN** the conversation the form creates carries the attribute `inclamo_persona` set to the intent's persona
+
+#### Scenario: The intent's persona is switched off
+
+- **WHEN** the persona of a saved intent is switched off on the "AI agent" page and the administrator opens the editor
+- **THEN** the intent still names the persona, marked as switched off, and the persona is not offered for the other intents
 
 ### Requirement: Starters preserve native conversation rules
 

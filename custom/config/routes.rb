@@ -139,6 +139,9 @@ namespace :api, defaults: { format: 'json' } do
           end
           namespace :ai do
             resource :connection, only: [:show, :create, :update, :destroy], controller: '/api/v1/accounts/inclamo/ai_connections'
+            # The merchant's personas, read and switched through the AI service (docs/ai-connector.md §1.6).
+            get 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#show'
+            put 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#update'
             scope 'conversations/:conversation_id', controller: '/api/v1/accounts/inclamo/ai_conversations' do
               get 'messages', action: :messages
               post 'reply', action: :reply
