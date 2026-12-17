@@ -4,8 +4,9 @@ module Inclamo
   module Ai
     # The calls the helpdesk makes to the AI service: registering a
     # connection, removing it (design D3, D4; docs/ai-connector.md §1),
-    # changing its inboxes (capability agent-inbox-selection, §1.4) and asking
-    # for a voice session for a website visitor (§1.5).
+    # changing its inboxes (capability agent-inbox-selection, §1.4), asking
+    # for a voice session for a website visitor (§1.5) and reading and
+    # switching the merchant's personas (capability agent-personas, §1.6).
     #
     # All go through Chatwoot's SSRF filter the way SafeFetch sends a webhook
     # (lib/safe_fetch/fetcher.rb): private and internal addresses are refused
@@ -24,6 +25,14 @@ module Inclamo
       MAX_RETRY_AFTER = 3600
       # The answers of an AI service that has no such call.
       UNKNOWN_CALL = [404, 405, 501].freeze
+      # A persona's slug, as the AI service writes it; the longest agent id
+      # and persona text read, and how many agents and personas are kept.
+      PERSONA_SLUG = /\A[a-z][a-z0-9_]{0,63}\z/
+      MAX_AGENT_ID = 128
+      MAX_PERSONA_TEXT = 500
+      MAX_AGENTS = 20
+      MAX_PERSONAS = 50
+      CHANNELS = %w[chat voice].freeze
 
       # How host names are resolved; replaced in specs.
       def self.resolver
@@ -82,7 +91,75 @@ module Inclamo
         raise Error::VoiceUnavailable.new("the AI service answered #{status}", reason: voice_refusal(status, response))
       end
 
+      # GET {service_url}/connections/{id}/personas with the bot's token: the
+      # merchant's agents, each with its personas. A 200 without a list of
+      # agents is no answer; an agent or a persona that does not read is left
+      # out. Other answers as #change_personas.
+      def personas(service_url:, connection_id:, token:, time_limit: TIME_LIMIT)
+        response = request(:get, "#{connection_url(service_url, connection_id)}/personas", token: token, time_limit: time_limit)
+        status = response.code.to_i
+        return agents_from(response) if status == 200
+
+        raise persona_failure(status, response)
+      end
+
+      # PUT {service_url}/connections/{id}/personas with the bot's token, the
+      # agent and the personas whose state it sets: the agent as the change
+      # leaves it. 404, 405 and 501 say the AI service has no such call;
+      # another 4xx is a refusal with the AI service's message; anything else,
+      # or nothing in time, is no answer.
+      def change_personas(service_url:, connection_id:, token:, agent_id:, enabled:, time_limit: TIME_LIMIT)
+        body = { contract: CONTRACT, agent_id: agent_id, enabled: enabled }.to_json
+        response = request(:put, "#{connection_url(service_url, connection_id)}/personas", token: token, body: body, time_limit: time_limit)
+        status = response.code.to_i
+        if status == 200
+          agent = agent_from(parse(response))
+          return agent if agent
+
+          raise Error::NotAnswered, 'the AI service answered 200 without the agent'
+        end
+        raise persona_failure(status, response)
+      end
+
       private
+
+      def persona_failure(status, response)
+        return Error::PersonasUnsupported.new("the AI service answered #{status}") if UNKNOWN_CALL.include?(status)
+        return refusal_from(response, 'refused_personas_without_message') if (400..499).cover?(status)
+
+        Error::NotAnswered.new("the AI service answered #{status}")
+      end
+
+      def agents_from(response)
+        agents = parse(response)['agents']
+        raise Error::NotAnswered, 'the AI service answered 200 without agents' unless agents.is_a?(Array)
+
+        agents.first(MAX_AGENTS).filter_map { |agent| agent_from(agent) }
+      end
+
+      # An agent as the helpdesk passes it on: its id, opaque, its channel and
+      # its personas; nil when it does not read.
+      def agent_from(value)
+        return unless value.is_a?(Hash)
+
+        agent_id, channel, personas = value.values_at('agent_id', 'channel', 'personas')
+        return unless text?(agent_id, MAX_AGENT_ID) && CHANNELS.include?(channel) && personas.is_a?(Array)
+
+        { 'agent_id' => agent_id, 'channel' => channel, 'personas' => personas.first(MAX_PERSONAS).filter_map { |persona| persona_from(persona) } }
+      end
+
+      # A persona without a name is shown by its slug, one without a
+      # description with none.
+      def persona_from(value)
+        return unless value.is_a?(Hash) && value['slug'].is_a?(String) && value['slug'].match?(PERSONA_SLUG)
+
+        flags = value.values_at('enabled', 'starts', 'switchable')
+        return unless flags.all? { |flag| [true, false].include?(flag) }
+
+        name = value['name'].is_a?(String) && value['name'].strip.present? ? value['name'].strip.first(MAX_PERSONA_TEXT) : value['slug']
+        description = value['description'].is_a?(String) ? value['description'].strip.first(MAX_PERSONA_TEXT) : ''
+        { 'slug' => value['slug'], 'name' => name, 'description' => description, 'enabled' => flags[0], 'starts' => flags[1], 'switchable' => flags[2] }
+      end
 
       def voice_session_from(response)
         data = parse(response)
