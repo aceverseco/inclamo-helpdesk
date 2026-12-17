@@ -492,6 +492,34 @@
         "forbidden": "Only an administrator can manage the AI agent.",
         "change_unsupported": "This AI service cannot change inboxes. Disconnect and connect again to choose other inboxes.",
         "not_applied": "The change was not completed, and the inboxes are as they were. Save again."
+      },
+      "PERSONAS": {
+        "TITLE": "Personas",
+        "INTRO": "The agent works as several personas, each with its own topics. Switch a persona off and its topics go to your team. The agent takes a change within three minutes.",
+        "LOADING": "Loading the personas…",
+        "RETRY": "Try again",
+        "UNSUPPORTED": "This AI agent does not support personas.",
+        "NONE": "The AI service lists no agent for this store yet.",
+        "CHANNEL": {
+          "chat": "Chat agent",
+          "voice": "Voice agent"
+        },
+        "STARTS": "Opens conversations",
+        "ON": "On",
+        "OFF": "Off",
+        "SAVING": "Saving…",
+        "LOCKED": {
+          "handoff": "Always on: the topics of the personas you switch off go to it.",
+          "last": "Stays on: at least one persona besides the handoff must answer.",
+          "agent": "This agent cannot hand topics over, so its personas stay on."
+        },
+        "ERRORS": {
+          "not_answered": "The AI service did not answer. Try again in a moment.",
+          "not_connected": "The AI agent is not connected. Reload the page.",
+          "personas_unsupported": "This AI agent does not support personas.",
+          "invalid_personas": "The change could not be read. Reload the page and try again.",
+          "forbidden": "Only an administrator can manage the AI agent."
+        }
       }
     },
     "TEAM_QUEUES": {

@@ -4,7 +4,8 @@
 // and the inboxes the agent answers in. With one it shows the inboxes (or that
 // it takes calls only), who connected it (a person, or the store app), the
 // state, the agent's last reply and the last failed delivery, lets the
-// inboxes be changed without disconnecting (capability agent-inbox-selection)
+// inboxes be changed without disconnecting (capability agent-inbox-selection),
+// lists the agent's personas with their switches (capability agent-personas)
 // and offers to disconnect. It never shows a conversation's content.
 import { ref, reactive, computed, onMounted } from 'vue';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
@@ -13,6 +14,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import InclamoAPI from '../api';
 import AiPolicyEditor from './AiPolicyEditor.vue';
 import AiInboxChoice from './AiInboxChoice.vue';
+import AiPersonas from './AiPersonas.vue';
 import { t, has } from '../i18n';
 import { dateTime } from '../format';
 
@@ -197,6 +199,7 @@ onMounted(load);
               </button>
             </div>
           </div>
+          <AiPersonas />
           <div>
             <button type="button" class="rounded-lg border border-n-ruby-7 px-3 py-1.5 font-medium text-n-ruby-11 disabled:opacity-50" :disabled="busy" data-testid="inclamo-ai-disconnect" @click="confirmDialog.open()">
               {{ t('SETTINGS.AI_AGENT.DISCONNECT') }}
