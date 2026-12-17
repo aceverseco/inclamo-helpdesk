@@ -42,9 +42,12 @@ router.beforeEach(to => {
   }
   return true;
 });
+// English for a text the widget's language lacks, as in the public widget,
+// whose dictionary starts in English (the overlay's voice words included).
 const i18n = createI18n({
   legacy: false,
   locale: window.chatwootWebChannel.locale || 'en',
+  fallbackLocale: 'en',
   messages,
 });
 const nativeDispatch = store.dispatch.bind(store);

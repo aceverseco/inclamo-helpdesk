@@ -1,18 +1,38 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createI18n } from 'vue-i18n';
 import VoicePanel from '../VoicePanel.vue';
 import { pageOrigin } from '../voiceSession';
+
+// The widget's dictionary as the widget starts it, in English, here without
+// Chatwoot's texts: the panel adds its own words.
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: {},
+  missingWarn: false,
+  fallbackWarn: false,
+});
+config.global.plugins = [i18n];
+const AI_LINE = "You're talking to an AI agent.";
 
 // A fake media room in place of the LiveKit client: it records the order of
 // the calls and fails where a test asks it to.
 const fake = vi.hoisted(() => {
-  const state = { calls: [], rooms: [], connect: null, microphone: null };
+  const state = {
+    calls: [],
+    rooms: [],
+    connect: null,
+    microphone: null,
+    beforeMicrophone: null,
+  };
   class Room {
     constructor() {
       this.handlers = {};
       this.remoteParticipants = new Map();
       this.localParticipant = {
         setMicrophoneEnabled: async on => {
+          state.beforeMicrophone?.();
           state.calls.push(['microphone', on]);
           if (state.microphone) throw state.microphone;
         },
@@ -39,7 +59,7 @@ const fake = vi.hoisted(() => {
       this.handlers.Disconnected?.();
     }
   }
-  return { state, Room, post: vi.fn(), locale: { value: 'en' } };
+  return { state, Room, post: vi.fn() };
 });
 vi.mock('livekit-client', () => ({
   Room: fake.Room,
@@ -47,7 +67,6 @@ vi.mock('livekit-client', () => ({
   Track: { Kind: { Audio: 'audio' } },
 }));
 vi.mock('widget/helpers/axios', () => ({ API: { post: fake.post } }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: fake.locale }) }));
 
 const session = {
   server_url: 'wss://media.example.test',
@@ -63,7 +82,8 @@ beforeEach(() => {
   fake.state.rooms = [];
   fake.state.connect = null;
   fake.state.microphone = null;
-  fake.locale.value = 'en';
+  fake.state.beforeMicrophone = null;
+  i18n.global.locale.value = 'en';
   fake.post.mockReset();
   fake.post.mockImplementation(async (...args) => {
     fake.state.calls.push(['session', ...args]);
@@ -100,6 +120,21 @@ describe('Voice panel of the widget', () => {
     expect(fake.state.calls[2]).toEqual(['microphone', true]);
     expect(text(wrapper)).toContain('Listening…');
     expect(wrapper.find('button').text()).toBe('End call');
+  });
+
+  it('says the visitor is talking to an AI agent before the microphone is asked for', async () => {
+    let wrapper;
+    let shownAtMicrophone = '';
+    fake.state.beforeMicrophone = () => {
+      shownAtMicrophone = text(wrapper);
+    };
+    wrapper = mount(VoicePanel);
+    expect(wrapper.find('.inclamo-voice-ai').text()).toBe(AI_LINE);
+    await flushPromises();
+
+    expect(fake.state.calls.map(call => call[0])).toContain('microphone');
+    expect(shownAtMicrophone).toContain(AI_LINE);
+    expect(text(wrapper)).toContain(AI_LINE);
   });
 
   it('says the microphone is blocked when the browser refuses it, and leaves the call', async () => {
@@ -193,7 +228,14 @@ describe('Voice panel of the widget', () => {
   });
 
   it('speaks Ukrainian in a Ukrainian widget', async () => {
-    fake.locale.value = 'uk';
+    i18n.global.locale.value = 'uk';
+    const live = mount(VoicePanel);
+    expect(live.find('.inclamo-voice-ai').text()).toBe(
+      'Ви розмовляєте з ШІ-агентом.'
+    );
+    await flushPromises();
+    live.unmount();
+
     fake.post.mockRejectedValue(refusal(429, { retry_after: 30 }));
     const wrapper = mount(VoicePanel);
     await flushPromises();
@@ -202,6 +244,15 @@ describe('Voice panel of the widget', () => {
       'Забагато дзвінків зараз. Спробуйте ще раз через 30 с.'
     );
     expect(wrapper.find('button').text()).toBe('Закрити');
+  });
+
+  it('speaks English in a widget whose language has no voice words', async () => {
+    i18n.global.locale.value = 'de';
+    const wrapper = mount(VoicePanel);
+    expect(text(wrapper)).toContain('Connecting…');
+    expect(text(wrapper)).toContain(AI_LINE);
+    await flushPromises();
+    expect(wrapper.find('button').text()).toBe('End call');
   });
 });
 
