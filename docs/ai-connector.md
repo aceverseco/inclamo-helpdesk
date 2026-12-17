@@ -554,6 +554,15 @@ it, and can be switched to refuse the change, to stay silent and to answer
 `404` as a service without the call; the scenarios are in
 `e2e/tests/agent-inbox-selection.spec.mjs`.
 
+For §1.6 the stand-in lists the same invented chat and voice agents for every
+connection and switches their personas as an AI service would: the handoff
+persona and the last persona on besides it stay on, and the voice agent's
+cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
+be switched to refuse a change or to answer `404` as a service without the
+calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
+starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
+service both skip what only the stand-in's personas can show.
+
 The tests assert what the helpdesk shows and stores, never the agent's words.
 The same file runs against the AI service:
 

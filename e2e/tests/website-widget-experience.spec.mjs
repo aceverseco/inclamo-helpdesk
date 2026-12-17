@@ -1,10 +1,11 @@
 // What a visitor of the merchant's site gets from the configured website
 // widget: launcher, suggested intents, the native conversation rules, help
-// links, page visibility, language, small screens, native transport and voice.
+// links, page visibility, language, small screens, native transport, voice and
+// the persona a starter opens the conversation in.
 // The tests use a website inbox of their own and a Help Center of the test
 // account.
 import { test, expect } from '@playwright/test';
-import { signIn, apiAs, users } from '../lib/helpdesk.mjs';
+import { signIn, apiAs, users, eventually } from '../lib/helpdesk.mjs';
 import {
   websiteInbox, widgetConfig, publish, published, baseline, starter, counts, messagesOf, visitor,
   conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
@@ -151,6 +152,33 @@ test('No intents are configured', async ({ browser }) => {
   await shopper.open();
   await expect(shopper.widget.getByRole('button', { name: 'Start Conversation', exact: true })).toBeVisible();
   await expect(shopper.widget.locator('.inclamo-home-actions')).toHaveCount(0);
+  await shopper.close();
+});
+
+test('A fourth intent is enabled', async ({ page, browser }) => {
+  const exchange = starter('exchange', 'Exchange an item', 'I would like to exchange an item.');
+  await published(admin, inbox.id, baseline({ starters: [order, returns, exchange, hidden] }));
+
+  // The helpdesk refuses a fourth enabled intent sent to it.
+  const refused = await publish(admin, inbox.id, value => {
+    value.settings.starters[3].enabled = true;
+  });
+  expect([refused.status, refused.body?.error]).toEqual([422, 'Enable at most three starters']);
+
+  // The editor offers no way to enable it or to add one.
+  await signIn(page, users.admin);
+  await openEditor(page, account, inbox.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const entries = page.locator('article.widget-entry').filter({ has: page.getByLabel('Message to send') });
+  await expect(entries.nth(3).getByRole('checkbox', { name: 'Enabled' })).toBeDisabled();
+  await expect(entries.nth(2).getByRole('checkbox', { name: 'Enabled' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Add button', exact: true })).toBeDisabled();
+
+  const shopper = await visitor(browser, inbox);
+  await shopper.open();
+  const buttons = await shopper.widget.locator('.inclamo-home-actions button').allInnerTexts();
+  expect(buttons.slice(0, 3).map(text => text.trim())).toEqual(['Where is my order?', 'Start a return', 'Exchange an item']);
+  await expect(shopper.widget.getByRole('button', { name: /Hidden starter/ })).toHaveCount(0);
   await shopper.close();
 });
 
@@ -636,4 +664,99 @@ test('Administrator turns voice on', async ({ page, browser }) => {
   await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Show the “Talk to us” button' })).toBeVisible();
   await expect(page.getByText(NOT_ANSWERED)).toBeVisible();
+});
+
+// --- A starter's persona ---------------------------------------------------------
+// The intents of these tests name a persona of the stand-in agent's chat agent
+// (docs/ai-connector.md §1.6: Order status, Returns and Handoff, all on at the
+// start of each test). They use the first inbox of the voice tests, which the
+// AI agent answers in.
+
+async function agentInbox() {
+  test.skip(againstAiService, "the tests know only the stand-in agent's personas");
+  await voiceReady();
+  await standIn.resetPersonas();
+  return voice.inbox;
+}
+const withPersona = (entry, persona) => ({ ...entry, persona });
+const intentEntries = page => page.locator('article.widget-entry').filter({ has: page.getByLabel('Message to send') });
+const PERSONA = 'Persona that answers first';
+
+test('Administrator gives an intent a persona', async ({ page }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [order, returns] }));
+  await signIn(page, users.admin);
+  await openEditor(page, account, target.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const choice = intentEntries(page).nth(1).getByLabel(PERSONA);
+  await expect(choice.locator('option')).toHaveText(['The agent decides', 'Order status', 'Returns']);
+  await choice.selectOption('returns');
+  await saveEditor(page);
+
+  const saved = await widgetConfig(admin, target.id);
+  expect(saved.settings.starters.map(entry => entry.persona ?? null)).toEqual([null, 'returns']);
+  expect(saved.public.starters.map(entry => entry.persona ?? null)).toEqual([null, 'returns']);
+});
+
+test('Visitor chooses an intent with a persona', async ({ browser }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  const shopper = await visitor(browser, target);
+  await shopper.open();
+  const created = conversationCreated(shopper.page);
+  await shopper.widget.getByRole('button', { name: /Start a return/ }).click();
+  const conversation = await (await created).json();
+  expect(conversation.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+  await expect(shopper.widget.getByText('I would like help with a return.', { exact: true })).toBeVisible();
+
+  // The team's conversation carries it, and the AI service got it with the first message.
+  expect((await admin.get(`/conversations/${conversation.id}`)).body.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+  const first = await eventually(
+    () => standIn.deliveries(conversation.id, entry => entry.event === 'message_created' && entry.message_type === 'incoming'),
+    list => list.length > 0
+  );
+  expect(first[0].persona).toBe('returns');
+  await shopper.close();
+});
+
+test('Intent with a persona behind the pre-chat form', async ({ browser }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  await admin.patch(`/inboxes/${target.id}`, { channel: preChat });
+  try {
+    const shopper = await visitor(browser, target);
+    await shopper.open();
+    await shopper.widget.getByRole('button', { name: /Start a return/ }).click();
+    await expect(shopper.widget.locator('textarea')).toHaveValue('I would like help with a return.');
+    await shopper.widget.getByLabel('Email address', { exact: false }).fill(`persona-${Date.now()}@example.test`);
+    const created = conversationCreated(shopper.page);
+    await shopper.widget.getByRole('button', { name: 'Start Conversation', exact: true }).click();
+    const conversation = await (await created).json();
+    expect(conversation.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+    expect((await admin.get(`/conversations/${conversation.id}`)).body.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+    await shopper.close();
+  } finally {
+    await admin.patch(`/inboxes/${target.id}`, { channel: { pre_chat_form_enabled: false } });
+  }
+});
+
+test("The intent's persona is switched off", async ({ page }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  const chat = (await admin.get('/inclamo/ai/connection/personas')).body.agents.find(agent => agent.channel === 'chat');
+  const off = await admin.put('/inclamo/ai/connection/personas', { agent_id: chat.agent_id, enabled: { returns: false } });
+  expect(off.status, JSON.stringify(off.body)).toBe(200);
+  try {
+    await signIn(page, users.admin);
+    await openEditor(page, account, target.id);
+    await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+    const entries = intentEntries(page);
+    const kept = entries.nth(0).getByLabel(PERSONA);
+    await expect(kept).toHaveValue('returns');
+    await expect(kept.locator('option:checked')).toHaveText('Returns (switched off)');
+    await expect(entries.nth(0)).toContainText('A persona that is switched off or gone does not answer first');
+    await expect(entries.nth(1).getByLabel(PERSONA).locator('option')).toHaveText(['The agent decides', 'Order status']);
+  } finally {
+    await standIn.resetPersonas();
+  }
 });

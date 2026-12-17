@@ -367,6 +367,74 @@ test("gives a voice session for an inbox of the connection, with the bot's token
   assert.ok(!JSON.stringify(log).includes('203.0.113.7'), 'the log keeps the visitor address');
 });
 
+test("lists and switches the personas of the connection's agents by the AI service's rules, with the bot's token", async () => {
+  const { connection_id: id } = await connect();
+  const auth = (bearerToken = token) => ({ Authorization: `Bearer ${bearerToken}` });
+  const read = async (bearerToken = token) => {
+    const response = await fetch(`${agentUrl}/connections/${id}/personas`, { headers: auth(bearerToken) });
+    return { status: response.status, body: await json(response) };
+  };
+  const change = async (agentId, enabled) => {
+    const response = await fetch(`${agentUrl}/connections/${id}/personas`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ contract: 1, agent_id: agentId, enabled }),
+    });
+    return { status: response.status, body: await json(response) };
+  };
+  const state = (agent, slug) => agent.personas.find(persona => persona.slug === slug);
+
+  const listed = await read();
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.contract, 1);
+  const [chat, voice] = listed.body.agents;
+  assert.deepEqual([chat.channel, voice.channel], ['chat', 'voice']);
+  assert.deepEqual(state(chat, 'order_status'), { slug: 'order_status', name: 'Order status', description: 'Finds an order and says where it is.', enabled: true, starts: true, switchable: true });
+  assert.deepEqual([state(chat, 'handoff').switchable, state(voice, 'parts_finder').switchable], [false, false]);
+  assert.equal((await read('another-token')).status, 401);
+
+  const off = await change(chat.agent_id, { order_status: false });
+  assert.equal(off.status, 200);
+  assert.deepEqual([off.body.agent_id, state(off.body, 'order_status').enabled, state(off.body, 'returns').starts, state(off.body, 'returns').switchable], [chat.agent_id, false, true, false]);
+  const refusals = [
+    await change(chat.agent_id, { returns: false }),
+    await change(chat.agent_id, { handoff: false }),
+    await change(voice.agent_id, { parts_finder: false }),
+    await change(chat.agent_id, { nothing: true }),
+    await change('another-agent', { returns: true }),
+  ];
+  assert.deepEqual(refusals.map(answer => [answer.status, answer.body.error]), [
+    [422, 'no_persona_left'], [422, 'persona_locked'], [422, 'persona_locked'], [422, 'unknown_persona'], [422, 'unknown_agent'],
+  ]);
+  assert.ok(refusals.every(answer => typeof answer.body.message === 'string' && answer.body.message));
+  assert.equal((await change(chat.agent_id, {})).status, 400);
+
+  await post('/__e2e/personas', { mode: 'refuse', message: 'Not now.' });
+  const refused = await change(chat.agent_id, { order_status: true });
+  await post('/__e2e/personas', { mode: 'unknown' });
+  const unknown = [await read(), await change(chat.agent_id, { order_status: true })];
+  await post('/__e2e/personas', { reset: true });
+  const after = await read();
+
+  assert.deepEqual([refused.status, refused.body.message], [422, 'Not now.']);
+  assert.deepEqual(unknown.map(answer => answer.status), [404, 404]);
+  assert.equal(state(after.body.agents[0], 'order_status').enabled, true);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'persona_change' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => entry.outcome), ['accepted', 'refused', 'refused', 'refused', 'refused', 'refused', 'refused', 'unknown']);
+  assert.deepEqual(log[0].enabled, { order_status: false });
+});
+
+test('logs the persona a delivery opens the conversation in', async () => {
+  const { connection_id: id } = await connect();
+  const raw = JSON.stringify(event({ id: 931, conversation: { id: 93, inbox_id: 3, status: 'pending', custom_attributes: { inclamo_persona: 'returns' } } }));
+  const plain = JSON.stringify(event({ id: 932, conversation: { id: 94, inbox_id: 3, status: 'pending' } }));
+
+  await post(`/webhooks/${id}`, raw, signed(raw));
+  await post(`/webhooks/${id}`, plain, signed(plain));
+  await agent.idle();
+
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'delivery' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => [entry.conversation_id, entry.persona]), [[93, 'returns'], [94, null]]);
+});
+
 test('keeps no token or secret in its log', async () => {
   const log = await (await fetch(`${agentUrl}/__e2e/log`)).text();
 
