@@ -103,3 +103,47 @@ The widget SHALL retain native message delivery, uploads, session continuity and
 
 - **WHEN** an identified or anonymous visitor reloads the website after a conversation
 - **THEN** native history and identity handling continue working with the configured home screen
+
+### Requirement: Voice from the home screen
+
+The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default, only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents only when the switch is on, the account is listed and the account's live AI agent connection answers in the inbox. The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
+
+#### Scenario: Visitor talks to the agent by voice
+
+- **WHEN** voice is on for an inbox whose AI agent answers in it, and a visitor on the inbox's website presses “Talk to us”
+- **THEN** the voice part is fetched only then, the AI service is asked for a session for that inbox with the visitor's time zone, and the widget joins the session's media server
+
+#### Scenario: Voice is not offered
+
+- **WHEN** the switch is off, or the switch is on and the AI agent does not answer in the inbox
+- **THEN** the widget shows no “Talk to us” button and fetches no voice part
+
+#### Scenario: Visitor presses on another website
+
+- **WHEN** the widget of an inbox runs on a page whose origin is neither the inbox's website (with or without `www.`) nor one of its allowed domains, and the visitor presses “Talk to us”
+- **THEN** the helpdesk refuses with `foreign_site`, the AI service is not called and the widget says voice is not available
+
+#### Scenario: Too many calls
+
+- **WHEN** the AI service answers the request for a session with a cap and `retry_after` 90
+- **THEN** the widget says there are too many calls and to try again in 90 seconds, and the chat keeps working
+
+#### Scenario: The AI service has no voice
+
+- **WHEN** the AI service answers the request for a session with 404
+- **THEN** the widget says voice is not available and the visitor can still write in the chat
+
+#### Scenario: Visitor blocks the microphone
+
+- **WHEN** the browser asks for the microphone after the widget joined the session and the visitor refuses it
+- **THEN** the widget says the microphone is blocked, leaves the session and the visitor can still write in the chat
+
+#### Scenario: Administrator turns voice on
+
+- **WHEN** an administrator of a listed account turns the switch on for an inbox and saves
+- **THEN** the next page load of that inbox's widget shows “Talk to us” where the AI agent answers in the inbox, and the editor of an inbox the AI agent does not answer in says that visitors do not see the button
+
+#### Scenario: Account is not in the rollout
+
+- **WHEN** an account is not listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS`
+- **THEN** its editor shows no voice switch, its widgets show no “Talk to us” button even with the setting saved on, and the helpdesk refuses a request for a session with `voice_off`

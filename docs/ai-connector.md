@@ -167,6 +167,52 @@ shortly after the first is normal.
 The bot, its token, its secret, the webhook address and `connection_id` are
 the same before and after a change.
 
+### 1.5 A voice session
+
+An addition to contract 1 (§9). An AI service that does not implement it
+keeps working: the website widget then says voice is not available, and the
+chat goes on as before.
+
+When an inbox's widget offers voice (`docs/website-widget.md`, Voice) and a
+visitor presses "Talk to us", the helpdesk asks the AI service for a session
+for that visitor in that inbox:
+
+```
+POST {service_url}/connections/{connection_id}/voice-sessions
+Authorization: Bearer {the bot's access token}
+Content-Type: application/json
+
+{ "contract": 1, "inbox_id": 17, "visitor": { "ip": "203.0.113.7", "time_zone": "Europe/Kyiv" } }
+```
+
+`ip` is the visitor's address as the helpdesk reads it behind its own proxy.
+`time_zone` is the browser's IANA zone; it is left out when the browser gave
+none or one the helpdesk does not know. Nothing else of the visitor is sent.
+The helpdesk asks only for an inbox of the connection's list (§1.2, §1.4)
+whose widget offers voice, and only from a page of the inbox's own website;
+otherwise it refuses the visitor itself and does not call.
+
+Like the calls of §1.2 to §1.4, it goes through Chatwoot's SSRF filter and
+does not follow a redirect.
+
+| Answer | Meaning |
+| --- | --- |
+| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is taken as not answered |
+| `404`, `405` or `501` | the AI service has no voice: the widget says voice is not available |
+| `401` | not the connection's bot: voice is not available |
+| `403 { "error": "inbox_not_connected" }` | the inbox is not in the connection's list: voice is not available |
+| `409 { "error": "not_served" \| "no_agent", "message": "…" }` | not now: voice is not available |
+| `429 { "error": "…", "retry_after": 120 }` | a cap was reached: the widget says when to try again. `retry_after` is in seconds; without it the `Retry-After` header is read, then 60 s is assumed. It is kept between 1 s and one hour |
+| anything else, or nothing within 15 s | not answered: voice is not available |
+
+What the AI service has to do:
+
+- Answer within 15 s. The widget's visitor is waiting on the press.
+- Keep any limit on sessions per merchant or per address itself and answer it
+  `429`. The helpdesk counts nothing.
+- Keep the visitor's address and zone out of its logs. The helpdesk's own
+  lines about a session name the inbox, the account and the outcome only.
+
 ## 2. Events
 
 ### 2.1 Delivery
@@ -457,7 +503,9 @@ Additions that change no existing field or call keep the number. The
 protected reply (§5.4) is one: an AI service written before it keeps working
 through `POST …/messages`, without its protection. Changing the inboxes
 (§1.4) is another: an AI service without that call answers it `404`, and the
-administrator changes the inboxes by disconnecting and connecting again.
+administrator changes the inboxes by disconnecting and connecting again. A
+voice session (§1.5) is a third: an AI service without it answers `404`, and
+the website widget says voice is not available.
 
 ## 10. Event examples
 

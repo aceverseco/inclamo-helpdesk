@@ -54,6 +54,11 @@ tags:
     description: The widgets of a member's workspace and the account's default layout.
   - name: Website widget
     description: The website chat widget of a web widget inbox. Administrators only.
+  - name: Website widget visitor
+    description: |
+      Calls the website widget makes for its visitor, with the inbox's
+      `website_token` in the address and the visitor's token in `X-Auth-Token`,
+      as Chatwoot's own widget calls.
   - name: In-product support
     description: Requests a member sends to Inclamo support from inside the helpdesk.
   - name: Help Center
@@ -94,7 +99,7 @@ x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
   - name: Workspace
-    tags: [Workspace layout, Website widget, In-product support, Help Center, Team queues, SLA]
+    tags: [Workspace layout, Website widget, Website widget visitor, In-product support, Help Center, Team queues, SLA]
   - name: Store and orders
     tags: [Shopify connection, Order panel, Order actions, Macros, Discounts, Rule presets, Staff permissions, Shopper requests]
   - name: AI agent
@@ -521,6 +526,73 @@ paths:
           $ref: '#/components/responses/ForbiddenEmpty'
         '404':
           description: No such inbox, or it is not a web widget inbox.
+
+  /api/v1/widget/inclamo/voice_sessions:
+    post:
+      tags: [Website widget visitor]
+      operationId: inclamoWidgetVoiceSession
+      summary: A voice session for the widget's visitor
+      description: |
+        Called when the visitor presses "Talk to us" on the widget's home
+        screen. Before the AI service is asked, in this order: the inbox's
+        `voice` setting is on, the installation names the account in
+        `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers in
+        the inbox (else `voice_off`); the page the widget is framed in has the
+        host of the inbox's website address (with or without `www.`) or of
+        one of its allowed domains (else `foreign_site`). Then the helpdesk
+        asks the AI service for the session with the agent bot's token, the
+        inbox, the visitor's address and time zone, and waits at most 15
+        seconds (docs/ai-connector.md §1.5).
+      security:
+        - widgetVisitorToken: []
+      parameters:
+        - name: website_token
+          in: query
+          required: true
+          description: The website inbox's token.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WidgetVoiceSessionRequest'
+      responses:
+        '201':
+          description: The session. The widget joins `server_url` with `participant_token`.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetVoiceSession'
+        '403':
+          description: '`voice_off`: the inbox offers no voice; `foreign_site`: the page is not the inbox''s website. The AI service is not asked.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetVoiceRefusal'
+        '404':
+          description: No inbox with this website token, or no visitor of it with this token.
+        '429':
+          description: The AI service's cap; `retry_after` is the seconds to wait.
+          headers:
+            Retry-After:
+              description: The same seconds as `retry_after`.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetVoiceRefusal'
+        '503':
+          description: '`voice_unavailable`: the AI service has no voice, refused or did not answer in time.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetVoiceRefusal'
 
   # ─────────────────────────── In-product support ───────────────────────────
   /api/v1/accounts/{account_id}/inclamo/support/metadata:
@@ -3286,6 +3358,11 @@ components:
       type: http
       scheme: bearer
       description: 'The same user access token as `Authorization: Bearer <token>` (Chatwoot v4.19.0 and later).'
+    widgetVisitorToken:
+      type: apiKey
+      in: header
+      name: X-Auth-Token
+      description: The website widget's token of its visitor, which the widget page hands to the widget.
     agentBotApiKey:
       type: apiKey
       in: header
@@ -4075,6 +4152,14 @@ components:
                 description: 'A published article of the inbox''s portal, for `kind: article`.'
               enabled:
                 type: boolean
+        voice:
+          type: boolean
+          description: |
+            The "Talk to us" button on the widget's home screen. Off by
+            default. The widget shows it only while the installation names
+            the account in `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected
+            AI agent answers in the inbox; the website's public configuration
+            carries `voice: true` only then.
     WidgetNative:
       type: object
       description: Chatwoot's own inbox and channel fields the editor also changes.
@@ -4175,6 +4260,55 @@ components:
         channel:
           type: object
           additionalProperties: true
+        voice:
+          type: object
+          description: For the editor's voice switch.
+          properties:
+            rollout:
+              type: boolean
+              description: The installation offers voice to this account; only then does the editor show the switch.
+            connected:
+              type: boolean
+              description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
+    WidgetVoiceSessionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        page_origin:
+          type: string
+          description: The origin of the page the widget is framed in, as the browser reports it.
+          examples: ['https://shop.example.com']
+        time_zone:
+          type: [string, 'null']
+          maxLength: 64
+          description: The browser's IANA time zone; passed on only when it is one.
+          examples: [Europe/Kyiv]
+    WidgetVoiceSession:
+      type: object
+      required: [server_url, participant_token, room]
+      properties:
+        server_url:
+          type: string
+          description: The media server, `wss://`.
+        participant_token:
+          type: string
+          description: The visitor's token for the media server.
+        room:
+          type: string
+    WidgetVoiceRefusal:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          enum: [voice_off, foreign_site, rate_limited, voice_unavailable]
+        message:
+          type: string
+        retry_after:
+          type: integer
+          minimum: 1
+          maximum: 3600
+          description: With `rate_limited`, the seconds to wait.
     SupportSubmission:
       type: object
       required: [uuid]

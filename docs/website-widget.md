@@ -9,7 +9,7 @@ Administrators open **Workspace tools → Website widget**, or the **Website wid
 | Section | What is saved here |
 | --- | --- |
 | Appearance | Native header logo/color; launcher choice or upload, icon/expanded button, label, position, offsets and theme |
-| Home screen | Native chat name, greeting and connected Help Center; ordered suggested intents and help links |
+| Home screen | Native chat name, greeting and connected Help Center; the voice button (see Voice); ordered suggested intents and help links |
 | Behavior | Fixed/browser language, expected reply time and pathname visibility |
 | Installation | Stable embed code and migration/custom-launcher guidance |
 
@@ -27,12 +27,24 @@ Save publishes native and extension values in one transaction. A failing save re
 - Side/bottom offsets: integer 0–160 px, clamped to the available viewport/safe area. Long expanded labels truncate visually while retaining the full accessible name. A failed custom image restores the default icon.
 - Visibility: all pages, include or exclude; up to 20 exact/prefix pathname rules. Query strings/fragments do not participate. Uses the native SDK location-change integration, including SPA DOM updates. Excluded pages close automatic display and retain session/history; an explicit custom-launcher open is allowed.
 - Fixed locale or browser locale with account-language fallback; native translations/RTL are reused. Merchant-written labels/messages are not translated. Light/dark/auto uses native widget theme behavior.
+- Voice: `voice`, true or false, off by default. See Voice.
 
 The staff sidebar logo is independent: the original full `inclamo_logo_text_500.jpg` is copied unchanged to `/brand-assets/inclamo-logo-combined.jpg`, SHA-256 `6ee5a4ea5d51dd0a417475c56b99968d6eeba52d502b8eb6fddc2c33deb3f541`. Since the 2026-11-11 refinement it is displayed at 64 × 64 px in the expanded sidebar and 96 × 96 px above the native login form. The compact symbol and favicon are unchanged. The login-only template seam is the overlay's stand-in for the sign-in page (`v3/views/login/Index.vue`, carried whole).
 
+## Voice
+
+A visitor may talk to the account's AI agent by voice in the browser, from a "Talk to us" button above the suggested intents.
+
+- The operator names the accounts that may offer it in `INCLAMO_WIDGET_VOICE_ACCOUNTS`: account ids separated by commas, or `*` for all. Unset or empty, no account offers it, and the editor shows no switch.
+- For a named account the Home screen section shows **Show the “Talk to us” button**. The widget shows the button only while the switch is on and the account's AI agent (`docs/ai-connector.md`) answers in that website; otherwise the editor says visitors do not see it.
+- The voice part of the widget (the call panel, its orb in the widget's colour and the `livekit-client` library) is a chunk fetched on the press only. The first load carries the button and its words, in English and Ukrainian, and asks nothing for voice.
+- On the press the widget posts `{page_origin, time_zone}` to `POST /api/v1/widget/inclamo/voice_sessions?website_token=…` with the visitor's widget token (`custom/swagger/inclamo.yml`). The helpdesk answers 403 `voice_off` while voice is not offered and 403 `foreign_site` for a page whose host is neither the website's (with or without `www.`) nor one of its allowed domains, before calling anything. Otherwise it asks the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and the time zone, and answers `201 {server_url, participant_token, room}`, 429 `rate_limited` with `retry_after`, or 503 `voice_unavailable`. The helpdesk counts no sessions itself: the AI service keeps the limits.
+- The widget joins the session and only then turns the microphone on, so the browser asks for it after the press. A blocked microphone, a cap and any other refusal are said in words; the chat keeps working.
+- The helpdesk's own lines about a session name the inbox, the account and the outcome, never the visitor's address, time zone or a token.
+
 ## Preview and installation
 
-Preview renders the same native widget application, components and launcher helpers in an authenticated iframe with synthetic in-memory store actions and memory routing. It does not import the public widget entrypoint, create a visitor, open a messaging connection or send widget API requests. Its HTTP adapter cannot deliver messages, links remain local, and parent/frame messages require matching origin and source. Desktop/mobile, home/conversation and online/offline controls exercise the presentation before publication.
+Preview renders the same native widget application, components and launcher helpers in an authenticated iframe with synthetic in-memory store actions and memory routing. It does not import the public widget entrypoint, create a visitor, open a messaging connection or send widget API requests. Its HTTP adapter cannot deliver messages, links remain local, its voice button only shows a note, and parent/frame messages require matching origin and source. Desktop/mobile, home/conversation and online/offline controls exercise the presentation before publication.
 
 The new installation snippet contains only the normal base URL and website token. Publication takes effect on the next widget page load; active conversations are not forcibly reloaded. Presentation precedence is **valid explicit `window.chatwootSettings` option → saved inbox setting → native default**. Existing snippets, `hideMessageBubble`, identity integration and programmatic open continue working.
 
@@ -72,7 +84,7 @@ WIDGET_BASE=http://localhost:3197 node e2e/website-widget/delivery.mjs
 WIDGET_BASE=http://localhost:3197 node e2e/website-widget/measure.mjs
 ```
 
-Request tests: `custom/spec/requests/api/v1/accounts/inclamo/website_widgets_spec.rb`. Focused frontend tests: SDK settings/cookies, owned home actions and native pre-chat submission. Build both Vite application assets and `pnpm run build:sdk`. Run `scripts/assemble.sh` against a fresh pinned checkout to verify the entire patch chain.
+Request tests: `custom/spec/requests/api/v1/accounts/inclamo/website_widgets_spec.rb` and, for voice, `custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb`. Focused frontend tests: SDK settings/cookies, owned home actions, the voice panel and native pre-chat submission. Build both Vite application assets and `pnpm run build:sdk`. Run `scripts/assemble.sh` against a fresh pinned checkout to verify the entire patch chain.
 
 Browser runs save review output under ignored `build/evidence/website-widget/`. Synthetic message/contact identities are test fixtures. Review the output separately from the source tree.
 

@@ -7,6 +7,11 @@
 //     /__e2e/inboxes makes that call refuse with a message, stay silent past
 //     the helpdesk's time limit, answer 404 as an AI service without the
 //     call, or accept only after a delay;
+//   - answers a request for a voice session (§1.5) with a session on a media
+//     address of its own (`ws://…/media`, which serves no media), for an
+//     inbox of the connection's list; a switch under /__e2e/voice makes it
+//     answer a cap (429), as an AI service without voice (404), or with no
+//     agent (409);
 //   - checks each delivery's signature, refuses a timestamp older than five
 //     minutes, drops a delivery id it has seen, answers 200 at once and then
 //     takes its turn through the helpdesk's API with the bot's token,
@@ -55,6 +60,9 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // message, delay_ms, account_id }; with account_id only that account's
     // connections are switched.
     inboxSwitch: null,
+    // How a request for a voice session is answered: null (a session), or
+    // { mode: 'capped' | 'unknown' | 'no_agent', retry_after }.
+    voiceSwitch: null,
   };
   const say = (...args) => quiet || console.log('stand-in:', ...args);
   const record = entry => {
@@ -251,6 +259,40 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     return accept();
   }
 
+  // POST /connections/{id}/voice-sessions: a session for a website visitor
+  // (§1.5). The log keeps that an address and a zone came, never the address.
+  function voiceSession(request, id, raw, response) {
+    const connection = state.connections.get(id);
+    if (!connection || connection.removed || bearer(request) !== connection.bot.access_token) return send(response, 401, { error: 'unauthorized', message: 'Unknown connection.' });
+    const data = parse(raw);
+    const visitor = data?.visitor;
+    if (!data || data.contract !== 1 || !Number.isInteger(data.inbox_id) || typeof visitor?.ip !== 'string' || !visitor.ip) {
+      return send(response, 400, { error: 'invalid', message: 'The request is not one of contract 1.' });
+    }
+    const entry = { kind: 'voice_session', connection_id: id, account_id: connection.account_id, inbox_id: data.inbox_id, ip_given: true, time_zone: visitor.time_zone ?? null };
+    if (!connection.inbox_ids.includes(data.inbox_id)) {
+      record({ ...entry, outcome: 'inbox_not_connected' });
+      return send(response, 403, { error: 'inbox_not_connected', message: 'The inbox is not one of the connection.' });
+    }
+    const setting = state.voiceSwitch || {};
+    if (setting.mode === 'capped') {
+      record({ ...entry, outcome: 'capped' });
+      return send(response, 429, { error: 'merchant_capped', retry_after: setting.retry_after ?? 90 });
+    }
+    if (setting.mode === 'unknown') {
+      record({ ...entry, outcome: 'unknown' });
+      return send(response, 404, { error: 'not_found' });
+    }
+    if (setting.mode === 'no_agent') {
+      record({ ...entry, outcome: 'no_agent' });
+      return send(response, 409, { error: 'no_agent', message: 'No call agent answers for this merchant.' });
+    }
+    state.sequence += 1;
+    const room = `e2e-voice-${state.sequence}`;
+    record({ ...entry, outcome: 'session', room });
+    return send(response, 201, { server_url: `${publicUrl.replace(/^http/, 'ws')}/media`, participant_token: `e2e-participant-${randomBytes(6).toString('hex')}`, room });
+  }
+
   function delivery(request, id, raw, response) {
     const connection = state.connections.get(id);
     const deliveryId = request.headers['x-chatwoot-delivery'];
@@ -329,6 +371,12 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       state.inboxSwitch = data.mode ? data : null;
       return send(response, 200, { inboxes: state.inboxSwitch });
     }
+    // How a request for a voice session is answered from now on; an empty
+    // body gives sessions again.
+    if (request.method === 'POST' && path === '/__e2e/voice') {
+      state.voiceSwitch = data.mode ? data : null;
+      return send(response, 200, { voice: state.voiceSwitch });
+    }
     if (request.method === 'POST' && path === '/__e2e/fail') {
       state.failWith = data.status ? Number(data.status) : null;
       return send(response, 200, { fail_with: state.failWith });
@@ -393,6 +441,8 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
           if (request.method === 'DELETE' && removing) return removal(request, decodeURIComponent(removing[1]), response);
           const changing = path.match(/^\/connections\/([^/]+)\/inboxes$/);
           if (request.method === 'PUT' && changing) return inboxChange(request, decodeURIComponent(changing[1]), raw, response);
+          const voice = path.match(/^\/connections\/([^/]+)\/voice-sessions$/);
+          if (request.method === 'POST' && voice) return voiceSession(request, decodeURIComponent(voice[1]), raw, response);
           const hook = path.match(/^\/webhooks\/([^/]+)$/);
           if (request.method === 'POST' && hook) return delivery(request, hook[1], raw, response);
           record({ kind: 'unknown_request', method: request.method, path });

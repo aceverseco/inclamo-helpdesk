@@ -39,6 +39,9 @@ x-e2e: &e2e
     # A shopper's data is deleted a minute and a half after the ticket, not
     # 14 days (honoured only with INCLAMO_E2E=1).
     - INCLAMO_SHOPPER_ERASURE_WAIT_SECONDS=90
+    # Every account may offer voice in its website widget; the setting of each
+    # inbox and the AI agent connection still decide (docs/website-widget.md).
+    - INCLAMO_WIDGET_VOICE_ACCOUNTS=*
 
 services:
   rails:

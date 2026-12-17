@@ -182,6 +182,9 @@ function launcher() {
 window.addEventListener('inclamo-preview-link', event => {
   note.value = `Preview link: ${event.detail.label}`;
 });
+window.addEventListener('inclamo-preview-voice', () => {
+  note.value = 'Preview only · Voice calls start on your website.';
+});
 window.addEventListener('message', async event => {
   if (
     event.origin !== previewOrigin ||

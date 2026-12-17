@@ -337,6 +337,36 @@ test('accepts a change late when told to', async () => {
   assert.ok(Date.now() - started >= 190, 'the answer came at once');
 });
 
+test("gives a voice session for an inbox of the connection, with the bot's token, and can be switched to refuse it", async () => {
+  const { connection_id: id } = await connect();
+  const ask = (body, bearerToken = token) => post(`/connections/${id}/voice-sessions`, body, { Authorization: `Bearer ${bearerToken}` });
+  const request = { contract: 1, inbox_id: 3, visitor: { ip: '203.0.113.7', time_zone: 'Europe/Kyiv' } };
+
+  const given = await ask(request);
+  const stranger = await ask(request, 'another-token');
+  const otherInbox = await ask({ ...request, inbox_id: 4 });
+  const invalid = await ask({ contract: 1, inbox_id: 3, visitor: {} });
+  await post('/__e2e/voice', { mode: 'capped', retry_after: 45 });
+  const capped = await ask(request);
+  await post('/__e2e/voice', { mode: 'unknown' });
+  const unknown = await ask(request);
+  await post('/__e2e/voice', { mode: 'no_agent' });
+  const noAgent = await ask(request);
+  await post('/__e2e/voice', {});
+
+  assert.equal(given.status, 201);
+  assert.match(given.body.server_url, /^ws:\/\/127\.0\.0\.1:\d+\/media$/);
+  assert.match(given.body.participant_token, /^e2e-participant-/);
+  assert.match(given.body.room, /^e2e-voice-/);
+  assert.deepEqual([stranger.status, otherInbox.status, otherInbox.body.error, invalid.status], [401, 403, 'inbox_not_connected', 400]);
+  assert.deepEqual([capped.status, capped.body.retry_after], [429, 45]);
+  assert.deepEqual([unknown.status, noAgent.status, noAgent.body.error], [404, 409, 'no_agent']);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'voice_session' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => entry.outcome), ['session', 'inbox_not_connected', 'capped', 'unknown', 'no_agent']);
+  assert.deepEqual([log[0].inbox_id, log[0].ip_given, log[0].time_zone], [3, true, 'Europe/Kyiv']);
+  assert.ok(!JSON.stringify(log).includes('203.0.113.7'), 'the log keeps the visitor address');
+});
+
 test('keeps no token or secret in its log', async () => {
   const log = await (await fetch(`${agentUrl}/__e2e/log`)).text();
 

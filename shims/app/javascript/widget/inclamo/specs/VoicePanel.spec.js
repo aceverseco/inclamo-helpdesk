@@ -1,0 +1,225 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
+import VoicePanel from '../VoicePanel.vue';
+import { pageOrigin } from '../voiceSession';
+
+// A fake media room in place of the LiveKit client: it records the order of
+// the calls and fails where a test asks it to.
+const fake = vi.hoisted(() => {
+  const state = { calls: [], rooms: [], connect: null, microphone: null };
+  class Room {
+    constructor() {
+      this.handlers = {};
+      this.remoteParticipants = new Map();
+      this.localParticipant = {
+        setMicrophoneEnabled: async on => {
+          state.calls.push(['microphone', on]);
+          if (state.microphone) throw state.microphone;
+        },
+      };
+      state.rooms.push(this);
+    }
+
+    on(event, handler) {
+      this.handlers[event] = handler;
+      return this;
+    }
+
+    async connect(url, token) {
+      state.calls.push(['connect', url, token]);
+      if (state.connect) throw state.connect;
+    }
+
+    async startAudio() {
+      state.calls.push(['audio']);
+    }
+
+    async disconnect() {
+      state.calls.push(['disconnect']);
+      this.handlers.Disconnected?.();
+    }
+  }
+  return { state, Room, post: vi.fn(), locale: { value: 'en' } };
+});
+vi.mock('livekit-client', () => ({
+  Room: fake.Room,
+  RoomEvent: { TrackSubscribed: 'TrackSubscribed', Disconnected: 'Disconnected' },
+  Track: { Kind: { Audio: 'audio' } },
+}));
+vi.mock('widget/helpers/axios', () => ({ API: { post: fake.post } }));
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: fake.locale }) }));
+
+const session = {
+  server_url: 'wss://media.example.test',
+  participant_token: 'session-token-for-tests',
+  room: 'web-room-1',
+};
+const refusal = (status, data = {}) =>
+  Object.assign(new Error('refused'), { response: { status, data } });
+const text = wrapper => wrapper.text().replace(/\s+/g, ' ');
+
+beforeEach(() => {
+  fake.state.calls = [];
+  fake.state.rooms = [];
+  fake.state.connect = null;
+  fake.state.microphone = null;
+  fake.locale.value = 'en';
+  fake.post.mockReset();
+  fake.post.mockImplementation(async (...args) => {
+    fake.state.calls.push(['session', ...args]);
+    return { data: session };
+  });
+});
+afterEach(() => vi.useRealTimers());
+
+describe('Voice panel of the widget', () => {
+  it('asks its helpdesk for a session, joins it, and only then turns the microphone on', async () => {
+    const wrapper = mount(VoicePanel);
+    expect(text(wrapper)).toContain('Connecting…');
+    await flushPromises();
+
+    expect(fake.state.calls.map(call => call[0])).toEqual([
+      'session',
+      'connect',
+      'microphone',
+      'audio',
+    ]);
+    const [, url, body] = fake.state.calls[0];
+    expect(url).toBe(
+      `/api/v1/widget/inclamo/voice_sessions${window.location.search}`
+    );
+    expect(body).toEqual({
+      page_origin: expect.any(String),
+      time_zone: expect.any(String),
+    });
+    expect(fake.state.calls[1]).toEqual([
+      'connect',
+      'wss://media.example.test',
+      'session-token-for-tests',
+    ]);
+    expect(fake.state.calls[2]).toEqual(['microphone', true]);
+    expect(text(wrapper)).toContain('Listening…');
+    expect(wrapper.find('button').text()).toBe('End call');
+  });
+
+  it('says the microphone is blocked when the browser refuses it, and leaves the call', async () => {
+    fake.state.microphone = Object.assign(new Error('denied'), {
+      name: 'NotAllowedError',
+    });
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'The microphone is blocked'
+    );
+    expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
+    await wrapper.find('button').trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('says when to try again after a cap, without joining anything', async () => {
+    fake.post.mockRejectedValue(refusal(429, { retry_after: 120 }));
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Too many calls right now. Try again in 120 s.'
+    );
+    expect(fake.state.rooms).toHaveLength(0);
+  });
+
+  it('says voice is not available after a refusal, a failed join or another microphone error', async () => {
+    fake.post.mockRejectedValue(refusal(403, { error: 'foreign_site' }));
+    let wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Voice is not available now'
+    );
+    expect(fake.state.rooms).toHaveLength(0);
+
+    fake.post.mockResolvedValue({ data: session });
+    fake.state.connect = new Error('could not reach the media server');
+    wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Voice is not available now'
+    );
+    expect(fake.state.calls.some(call => call[0] === 'microphone')).toBe(false);
+
+    fake.state.connect = null;
+    fake.state.microphone = Object.assign(new Error('busy'), {
+      name: 'NotReadableError',
+    });
+    wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Voice is not available now'
+    );
+  });
+
+  it('ends the call with its button, and leaves it when the panel goes away', async () => {
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+
+    expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
+    expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
+    expect(wrapper.find('.inclamo-voice-orb').exists()).toBe(false);
+
+    fake.state.calls = [];
+    const other = mount(VoicePanel);
+    await flushPromises();
+    other.unmount();
+    expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
+  });
+
+  it("swells the orb with the agent's voice", async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    fake.state.rooms[0].remoteParticipants.set('agent', {
+      audioLevel: 0.8,
+      isSpeaking: true,
+    });
+    vi.advanceTimersByTime(100);
+    await flushPromises();
+
+    expect(wrapper.find('.inclamo-voice-orb').attributes('style')).toContain(
+      '--level: 0.8'
+    );
+    expect(text(wrapper)).toContain('Speaking…');
+    wrapper.unmount();
+  });
+
+  it('speaks Ukrainian in a Ukrainian widget', async () => {
+    fake.locale.value = 'uk';
+    fake.post.mockRejectedValue(refusal(429, { retry_after: 30 }));
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Забагато дзвінків зараз. Спробуйте ще раз через 30 с.'
+    );
+    expect(wrapper.find('button').text()).toBe('Закрити');
+  });
+});
+
+describe('The page the widget is framed in', () => {
+  it('is the first ancestor the browser lists, else the referrer', () => {
+    expect(
+      pageOrigin(
+        { location: { ancestorOrigins: ['https://shop.example.test'] } },
+        { referrer: 'https://elsewhere.example.test/page' }
+      )
+    ).toBe('https://shop.example.test');
+    expect(
+      pageOrigin(
+        { location: {} },
+        { referrer: 'https://shop.example.test/products/1?x=1' }
+      )
+    ).toBe('https://shop.example.test');
+    expect(pageOrigin({ location: {} }, { referrer: '' })).toBe('');
+    expect(pageOrigin({ location: {} }, { referrer: 'not a url' })).toBe('');
+  });
+});

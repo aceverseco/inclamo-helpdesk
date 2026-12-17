@@ -58,6 +58,21 @@ function move(list, i, direction) {
         </option>
       </select>
     </label>
+    <template v-if="saved.voice?.rollout">
+      <div class="widget-section-heading">
+        <div>
+          <h3>{{ t('WEBSITE_WIDGET.VOICE') }}</h3>
+          <p>{{ t('WEBSITE_WIDGET.VOICE_HELP') }}</p>
+        </div>
+      </div>
+      <label class="widget-voice-switch">
+        <input v-model="draft.settings.voice" type="checkbox" />
+        {{ t('WEBSITE_WIDGET.VOICE_BUTTON') }}
+      </label>
+      <p v-if="!saved.voice.connected" class="widget-empty">
+        {{ t('WEBSITE_WIDGET.VOICE_NOT_CONNECTED') }}
+      </p>
+    </template>
     <div class="widget-section-heading">
       <div>
         <h3>{{ t('WEBSITE_WIDGET.SUGGESTED_INTENTS') }}</h3>
