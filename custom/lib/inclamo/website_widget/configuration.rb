@@ -26,7 +26,10 @@ class Inclamo::WebsiteWidget::Configuration
       articles: @inbox.account.articles.published.order(:title).map { |article| article.attributes.slice('id', 'title', 'portal_id', 'slug') },
       locales: I18n.available_locales.map(&:to_s),
       channel: channel_preview,
-      voice: voice
+      voice: voice,
+      # Whether the account's AI agent answers in this inbox: only then does
+      # the editor offer its chat personas for the starters.
+      agent: { answers: Inclamo::WebsiteWidget::Voice.connection_for(@inbox).present? }
     }
   end
 

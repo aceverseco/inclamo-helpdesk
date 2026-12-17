@@ -8,8 +8,18 @@ class Inclamo::WebsiteWidget::Settings
     'icon' => %w[chat message help custom], 'theme' => %w[light dark auto], 'language_mode' => %w[fixed browser]
   }.freeze
   KEYS = (ENUMS.keys + %w[launcher_title offset_x offset_y locale visibility starters links voice]).freeze
+  # Enabled entries of the home screen. Settings saved before starters were
+  # held to three may have six enabled: they are read as saved (`saved:
+  # true`), not rewritten, and the public configuration serves the first
+  # three; the next save is held to three.
+  MAX_STARTERS = 3
+  MAX_SAVED_STARTERS = 6
+  MAX_LINKS = 6
+  # The persona a starter opens the conversation in: a slug of the AI chat
+  # agent's personas (docs/ai-connector.md §1.6), checked by its shape only.
+  PERSONA = /\A[a-z][a-z0-9_]{0,63}\z/
 
-  def self.validate!(settings, inbox:, check_articles: true)
+  def self.validate!(settings, inbox:, check_articles: true, saved: false)
     raise Invalid, 'Settings must be an object' unless settings.is_a?(Hash)
     raise Invalid, 'Unknown setting' if (settings.keys - KEYS).any?
 
@@ -24,8 +34,8 @@ class Inclamo::WebsiteWidget::Settings
     end
     visibility!(settings['visibility']) if settings.key?('visibility')
     raise Invalid, 'Voice must be true or false' if settings.key?('voice') && ![true, false].include?(settings['voice'])
-    entries!(settings.fetch('starters', []), :starters, inbox, check_articles)
-    entries!(settings.fetch('links', []), :links, inbox, check_articles)
+    entries!(settings.fetch('starters', []), :starters, inbox, check_articles, saved ? MAX_SAVED_STARTERS : MAX_STARTERS)
+    entries!(settings.fetch('links', []), :links, inbox, check_articles, MAX_LINKS)
   end
 
   def self.text!(value, name, limit, blank: false)
@@ -46,12 +56,12 @@ class Inclamo::WebsiteWidget::Settings
     raise Invalid, 'Include mode needs at least one path' if value['mode'] == 'include' && value['rules'].empty?
   end
 
-  def self.entries!(entries, kind, inbox, check_articles)
+  def self.entries!(entries, kind, inbox, check_articles, limit)
     raise Invalid, "#{kind} must contain at most 30 entries" unless entries.is_a?(Array) && entries.size <= 30
     ids = []
     enabled = 0
     entries.each do |entry|
-      keys = kind == :starters ? %w[id label message enabled] : %w[id label kind url article_id enabled]
+      keys = kind == :starters ? %w[id label message enabled persona] : %w[id label kind url article_id enabled]
       raise Invalid, "Invalid #{kind} entry" unless entry.is_a?(Hash) && (entry.keys - keys).empty?
       text!(entry['id'], 'Entry id', 80)
       raise Invalid, 'Duplicate entry id' if ids.include?(entry['id'])
@@ -61,6 +71,7 @@ class Inclamo::WebsiteWidget::Settings
       text!(entry['label'], 'Label', 60)
       if kind == :starters
         text!(entry['message'], 'Starter message', 500)
+        raise Invalid, 'Choose a persona of the AI agent' unless entry['persona'].nil? || (entry['persona'].is_a?(String) && entry['persona'].match?(PERSONA))
       elsif entry['kind'] == 'article'
         raise Invalid, 'Choose a published article' unless entry['article_id'].is_a?(Integer) && entry['article_id'].positive?
         raise Invalid, 'Choose a published article in the connected Help Center' if check_articles && !inbox&.portal&.articles&.published&.exists?(id: entry['article_id'])
@@ -73,6 +84,6 @@ class Inclamo::WebsiteWidget::Settings
     rescue URI::InvalidURIError
       raise Invalid, 'Invalid HTTPS link'
     end
-    raise Invalid, "Enable at most six #{kind}" if enabled > 6
+    raise Invalid, "Enable at most #{{ 3 => 'three', 6 => 'six' }.fetch(limit, limit)} #{kind}" if enabled > limit
   end
 end

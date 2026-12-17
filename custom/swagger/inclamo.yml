@@ -4203,7 +4203,9 @@ components:
         starters:
           type: array
           maxItems: 30
-          description: At most six enabled.
+          description: |
+            At most three enabled. Settings saved earlier with more keep
+            working: the website is served the first three enabled, in order.
           items:
             type: object
             required: [id, label, message, enabled]
@@ -4219,6 +4221,14 @@ components:
                 maxLength: 500
               enabled:
                 type: boolean
+              persona:
+                type: [string, 'null']
+                pattern: '^[a-z][a-z0-9_]{0,63}$'
+                description: |
+                  A persona of the chat agent the conversation opens in; the
+                  widget sets it as the conversation attribute
+                  `inclamo_persona`. Only its shape is checked; a persona that
+                  is off or gone opens the conversation at the start.
         links:
           type: array
           maxItems: 30
@@ -4363,6 +4373,13 @@ components:
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
+        agent:
+          type: object
+          description: For the starters' persona choice.
+          properties:
+            answers:
+              type: boolean
+              description: The connected AI agent answers in this inbox; only then does the editor offer the chat agent's personas.
     WidgetVoiceSessionRequest:
       type: object
       additionalProperties: false

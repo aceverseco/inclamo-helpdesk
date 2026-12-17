@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import HomeActions from '../HomeActions.vue';
-import { takeStarter } from '../starters';
+import { takeStarter, takeStarterPersona } from '../starters';
 const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   push: vi.fn(),
@@ -48,6 +48,7 @@ beforeEach(() => {
   };
   window.inclamoWidgetPreview = false;
   takeStarter();
+  takeStarterPersona();
 });
 describe('Customer home actions', () => {
   it('waits for the required pre-chat form instead of sending a message', async () => {
@@ -141,6 +142,60 @@ describe('Customer home actions', () => {
     );
     expect(mocks.dispatch).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+  it("creates the conversation with a starter's persona as the attribute inclamo_persona", async () => {
+    window.chatwootWebChannel.inclamoWidget.starters[0].persona =
+      'order_status';
+    const wrapper = mount(HomeActions);
+    await wrapper.find('button').trigger('click');
+    await flushPromises();
+    expect(mocks.dispatch).toHaveBeenCalledWith(
+      'conversation/createConversation',
+      {
+        message: 'Where is my order?',
+        customAttributes: { inclamo_persona: 'order_status' },
+      }
+    );
+    // The visitor sees the starter only, never the persona.
+    expect(wrapper.text()).not.toContain('order_status');
+  });
+  it('sets no persona in a conversation that exists, nor one that is not a slug', async () => {
+    window.chatwootWebChannel.inclamoWidget.starters[0].persona =
+      'order_status';
+    mocks.getters['conversationAttributes/getConversationParams'] = { id: 7 };
+    await mount(HomeActions).find('button').trigger('click');
+    expect(mocks.dispatch).toHaveBeenCalledWith('conversation/sendMessage', {
+      content: 'Where is my order?',
+    });
+
+    mocks.getters['conversationAttributes/getConversationParams'] = {};
+    window.chatwootWebChannel.inclamoWidget.starters[0].persona =
+      'Order Status';
+    await mount(HomeActions).find('button').trigger('click');
+    expect(mocks.dispatch).toHaveBeenLastCalledWith(
+      'conversation/createConversation',
+      { message: 'Where is my order?' }
+    );
+  });
+  it('hands the persona to the pre-chat form with the message', async () => {
+    window.chatwootWebChannel.preChatFormEnabled = true;
+    window.chatwootWebChannel.inclamoWidget.starters[0].persona =
+      'order_status';
+    await mount(HomeActions).find('button').trigger('click');
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(takeStarter()).toBe('Where is my order?');
+    expect(takeStarterPersona()).toBe('order_status');
+    expect(takeStarterPersona()).toBe(null);
+  });
+  it('shows at most three starters, in their order', () => {
+    window.chatwootWebChannel.inclamoWidget.starters = ['a', 'b', 'c', 'd'].map(
+      id => ({ id, label: `Starter ${id}`, message: id, enabled: true })
+    );
+    expect(
+      mount(HomeActions)
+        .findAll('button')
+        .map(button => button.text())
+    ).toEqual(['Starter a', 'Starter b', 'Starter c']);
   });
   it('shows no voice button and loads no voice part while voice is off', async () => {
     window.chatwootWebChannel.inclamoWidget = { voice: false, starters: [] };

@@ -19,8 +19,9 @@ Save publishes native and extension values in one transaction. A failing save re
 
 ## Supported settings
 
-- Six enabled starters and six enabled help links, at most 30 stored entries of each kind; stable ids survive reordering. Labels: 60 characters; starter messages: 500. Welcome heading: 120; tagline: 255.
+- Three enabled starters and six enabled help links, at most 30 stored entries of each kind; stable ids survive reordering. Settings saved earlier with more enabled starters are not rewritten: the website gets the first three in the saved order, and the editor asks to switch the rest off before the next save. Labels: 60 characters; starter messages: 500. Welcome heading: 120; tagline: 255.
 - Starters send an ordinary message. They do not look up an order, issue a refund, invoke Builder or complete a business operation. Required pre-chat fields remain required; the starter message can be edited or abandoned before submission. Existing/resolved conversations and native bot handoff keep their normal rules. An uncertain failed send is never automatically retried.
+- A starter may name a persona of the AI chat agent (`persona`, a slug; `docs/ai-connector.md` §1.6). The editor offers the chat agent's personas that are on, other than the handoff persona, while the AI agent answers in the inbox; a saved persona that is later switched off or gone is shown so. Only the slug's shape is checked on save, and the AI service is not asked. The widget sets the conversation attribute `inclamo_persona` when the starter creates the conversation, also after the pre-chat form; in an existing conversation it sets nothing. A persona that is off or gone opens the conversation as any other.
 - Links open published articles from the connected account portal in the native article viewer, or HTTPS URLs without embedded credentials. Disabled/unavailable articles are omitted. A link click does not create a conversation.
 - Launcher uploads: PNG, JPEG, WebP or an allowlisted static SVG, at most 1 MiB. The native header logo accepts PNG, JPEG and WebP through this editor (also capped at 1 MiB). Raster files must actually decode and fit within 4096 × 4096 pixels. SVG rejects scripts, events, embedded HTML, external references, DTD/entities and unsupported attributes. Gradients/references using `url(...)` are outside the accepted subset.
 - SVG is stored in Active Storage. Only a validated SVG receives the purpose-bound signed inline image URL; the normal Chatwoot SVG download policy is unchanged. The image response has a restrictive CSP, `nosniff` and immutable caching. Replacing an image produces a new URL. Other uploads use ordinary Active Storage delivery.
@@ -62,7 +63,7 @@ The small upstream patch covers:
 - SDK `IFrameHelper.js`: ready-time presentation resolution, launcher decoration, pathname visibility and suppression of automatic unread opening.
 - Widget `App.vue`: preview bootstrap guard and page-visibility signal.
 - Widget `Home.vue`: owned optional home actions.
-- `PreChat/Form.vue` and `views/PreChatForm.vue`: transient editable starter prefill and visible submission failure.
+- `PreChat/Form.vue` and `views/PreChatForm.vue`: transient editable starter prefill, the starter's persona as the conversation attribute `inclamo_persona`, and visible submission failure.
 - Conversation store actions: return success/failure to the caller while retaining native requests and failed-message handling.
 - Widget router: memory history only for the isolated preview.
 - `HeaderActions.vue`: accessible close name using a native translation.
