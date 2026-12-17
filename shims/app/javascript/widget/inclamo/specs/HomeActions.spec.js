@@ -6,8 +6,25 @@ const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   push: vi.fn(),
   getters: {},
+  panelLoaded: false,
 }));
 vi.mock('vuex', () => ({ useStore: () => mocks }));
+// The voice part: its module is evaluated only when the widget imports it.
+vi.mock('../VoicePanel.vue', async () => {
+  const { h } = await import('vue');
+  mocks.panelLoaded = true;
+  return {
+    default: {
+      emits: ['close'],
+      setup(_, { emit }) {
+        return () =>
+          h('section', { class: 'fake-voice-panel' }, [
+            h('button', { type: 'button', onClick: () => emit('close') }, 'Close'),
+          ]);
+      },
+    },
+  };
+});
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 beforeEach(() => {
@@ -124,5 +141,51 @@ describe('Customer home actions', () => {
     );
     expect(mocks.dispatch).not.toHaveBeenCalled();
     open.mockRestore();
+  });
+  it('shows no voice button and loads no voice part while voice is off', async () => {
+    window.chatwootWebChannel.inclamoWidget = { voice: false, starters: [] };
+    expect(mount(HomeActions).html()).toBe('<!--v-if-->');
+    window.chatwootWebChannel.inclamoWidget.voice = 'true';
+    expect(mount(HomeActions).find('.inclamo-voice-button').exists()).toBe(
+      false
+    );
+    expect(mocks.panelLoaded).toBe(false);
+  });
+  it('shows the voice button above the intents and loads the voice part only on the press', async () => {
+    window.chatwootWebChannel.inclamoWidget.voice = true;
+    const wrapper = mount(HomeActions);
+    const buttons = wrapper.findAll('button');
+    expect(buttons[0].text()).toBe('Talk to us');
+    expect(buttons[1].text()).toBe('Order');
+    await flushPromises();
+    expect(mocks.panelLoaded).toBe(false);
+    await buttons[0].trigger('click');
+    await flushPromises();
+    expect(mocks.panelLoaded).toBe(true);
+    expect(wrapper.find('.fake-voice-panel').exists()).toBe(true);
+    expect(wrapper.find('.inclamo-voice-button').exists()).toBe(false);
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    await wrapper.find('.fake-voice-panel button').trigger('click');
+    expect(wrapper.find('.fake-voice-panel').exists()).toBe(false);
+    expect(wrapper.find('.inclamo-voice-button').exists()).toBe(true);
+  });
+  it('shows the voice button with no intents or links', () => {
+    window.chatwootWebChannel.inclamoWidget = { voice: true };
+    const wrapper = mount(HomeActions);
+    expect(wrapper.findAll('button').map(button => button.text())).toEqual([
+      'Talk to us',
+    ]);
+  });
+  it('in the editor preview, tells the editor and loads nothing', async () => {
+    window.inclamoWidgetPreview = true;
+    window.chatwootWebChannel.inclamoWidget = { voice: true };
+    const told = vi.fn();
+    window.addEventListener('inclamo-preview-voice', told);
+    const wrapper = mount(HomeActions);
+    await wrapper.find('.inclamo-voice-button').trigger('click');
+    await flushPromises();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('.fake-voice-panel').exists()).toBe(false);
+    window.removeEventListener('inclamo-preview-voice', told);
   });
 });

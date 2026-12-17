@@ -79,7 +79,7 @@ de055f659b9ae35a054c5c23d3b7dfcde9ebdaeb app/javascript/entrypoints/superadmin.s
 9dcfbeb8cc4faab3d265ad63f5e93aba2047f39b theme/colors.js
 8ce450250ef270009fcc4e94a1bba6265c0498b0 tailwind.superadmin.config.js
 
-# The package manifest with the overlay's five dependencies, and its lock file
+# The package manifest with the overlay's six dependencies, and its lock file
 # (regenerate both from Chatwoot's when it changes: pnpm install --lockfile-only).
 3687089aceab9776280081e1bb1e1acd60a0ed56 package.json
 131e7688f04892fb1c08b831e4d711d6675156b5 pnpm-lock.yaml

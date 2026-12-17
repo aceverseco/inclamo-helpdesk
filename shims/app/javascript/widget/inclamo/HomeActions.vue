@@ -1,13 +1,14 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, markRaw, ref, shallowRef } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { selectStarter } from './starters';
+import { voiceWords } from './voiceWords';
 
 const store = useStore();
 const router = useRouter();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const config = computed(() => {
   const value = window.chatwootWebChannel.inclamoWidget;
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -29,6 +30,33 @@ const starters = computed(() =>
 const links = computed(() =>
   usable(config.value.links, ['id', 'label', 'url'])
 );
+// The helpdesk sets `voice` only while someone can answer the call
+// (Inclamo::WebsiteWidget::Voice). The panel, the media client and the orb
+// are a chunk of their own, fetched on the first press and not before.
+const voice = computed(() => config.value.voice === true);
+const voiceText = computed(() => voiceWords(locale?.value));
+const voicePanel = shallowRef(null);
+const voiceOpen = ref(false);
+const voiceLoading = ref(false);
+const voiceFailed = ref(false);
+async function talk() {
+  if (voiceLoading.value || voiceOpen.value) return;
+  if (window.inclamoWidgetPreview) {
+    window.dispatchEvent(new CustomEvent('inclamo-preview-voice'));
+    return;
+  }
+  voiceFailed.value = false;
+  voiceLoading.value = true;
+  try {
+    if (!voicePanel.value)
+      voicePanel.value = markRaw((await import('./VoicePanel.vue')).default);
+    voiceOpen.value = true;
+  } catch {
+    voiceFailed.value = true;
+  } finally {
+    voiceLoading.value = false;
+  }
+}
 const pending = ref(false);
 const error = ref(false);
 async function start(entry) {
@@ -89,7 +117,28 @@ function openLink(entry) {
 
 <!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
-  <div v-if="starters.length || links.length" class="inclamo-home-actions">
+  <div
+    v-if="starters.length || links.length || voice"
+    class="inclamo-home-actions"
+  >
+    <component
+      :is="voicePanel"
+      v-if="voice && voiceOpen"
+      @close="voiceOpen = false"
+    />
+    <button
+      v-else-if="voice"
+      type="button"
+      class="inclamo-voice-button"
+      :disabled="voiceLoading"
+      @click="talk"
+    >
+      <span>{{ voiceText.TALK }}</span>
+      <span aria-hidden="true" class="voice-mark" />
+    </button>
+    <p v-if="voiceFailed" role="alert" class="text-sm text-n-ruby-10">
+      {{ voiceText.UNAVAILABLE }}
+    </p>
     <button
       v-for="entry in starters"
       :key="entry.id"
@@ -122,6 +171,14 @@ function openLink(entry) {
 }
 .link-arrow::after {
   content: '\2197';
+}
+.voice-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--widget-color, #1f93ff);
+  box-shadow: 0 0 0 4px
+    color-mix(in srgb, var(--widget-color, #1f93ff) 22%, transparent);
 }
 .inclamo-home-actions {
   display: grid;
