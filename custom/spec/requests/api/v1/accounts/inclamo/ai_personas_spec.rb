@@ -40,7 +40,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
     get path, headers: user.create_new_auth_token, as: :json
   end
 
-  def switch(params, user: admin)
+  def put_personas(params, user: admin)
     put path, params: params, headers: user.create_new_auth_token, as: :json
   end
 
@@ -75,7 +75,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
     it 'switches the personas named and answers the agent as the AI service leaves it' do
       stub_ai_persona_change(body: chat.merge(personas: [personas[0], personas[1].merge(enabled: false), personas[2]]), told: told)
 
-      switch(agent_id: 'auto_parts_chat_m42', enabled: { order_status: false })
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } })
 
       expect(response).to have_http_status(:ok)
       expect(told).to eq([{ 'contract' => 1, 'agent_id' => 'auto_parts_chat_m42', 'enabled' => { 'order_status' => false } }])
@@ -87,7 +87,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
     it "shows the AI service's refusal and its code" do
       stub_ai_persona_change(status: 422, body: { error: 'persona_locked', message: 'The handoff persona cannot be switched off.' }, told: told)
 
-      switch(agent_id: 'auto_parts_chat_m42', enabled: { handoff: false })
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { handoff: false } })
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(body).to include('error' => 'refused', 'message' => 'The handoff persona cannot be switched off.', 'service_error' => 'persona_locked')
@@ -95,7 +95,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
 
     it 'says the agent does not support personas, or that the AI service did not answer' do
       stub_ai_persona_change(status: 501, told: told)
-      switch(agent_id: 'auto_parts_chat_m42', enabled: { order_status: false })
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } })
       expect(response).to have_http_status(:unprocessable_entity)
       expect(body['error']).to eq('personas_unsupported')
 
@@ -111,7 +111,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
        { agent_id: 'auto_parts_chat_m42' }, { agent_id: 'auto_parts_chat_m42', enabled: {} },
        { agent_id: 'auto_parts_chat_m42', enabled: { order_status: 'off' } }, { agent_id: 'auto_parts_chat_m42', enabled: { 'Order Status' => false } },
        { agent_id: 'auto_parts_chat_m42', enabled: ['order_status'] }].each do |params|
-        switch(params)
+        put_personas(params)
 
         expect(response).to have_http_status(:unprocessable_entity), params.inspect
         expect(body['error']).to eq('invalid_personas')
@@ -125,7 +125,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
 
       read(user: agent_user)
       expect(response).to have_http_status(:forbidden)
-      switch({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } }, user: agent_user)
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } }, user: agent_user)
       expect(response).to have_http_status(:forbidden)
       expect(body['error']).to eq('forbidden')
       expect(read_stub).not_to have_been_requested
@@ -140,7 +140,7 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
     read
     expect(response).to have_http_status(:not_found)
     expect(body['error']).to eq('not_connected')
-    switch(agent_id: 'auto_parts_chat_m42', enabled: { order_status: false })
+    put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } })
     expect(response).to have_http_status(:not_found)
     expect(read_stub).not_to have_been_requested
     expect(change_stub).not_to have_been_requested

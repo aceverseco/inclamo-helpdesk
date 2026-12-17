@@ -54,6 +54,9 @@ class Inclamo::WebsiteWidget::Configuration
       validate_native!(channel)
       record.account = @inbox.account
       record.inbox = @inbox # Validate article choices against the portal in this publication.
+      # Refused settings answer in their own words, as the other refusals of a
+      # publication do; the record's validation would prefix them.
+      Inclamo::WebsiteWidget::Settings.validate!(data['settings'], inbox: @inbox)
       record.settings = data['settings']
       record.validate!
       @inbox.validate!
