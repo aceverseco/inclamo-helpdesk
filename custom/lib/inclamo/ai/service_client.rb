@@ -3,8 +3,9 @@
 module Inclamo
   module Ai
     # The calls the helpdesk makes to the AI service: registering a
-    # connection, removing it (design D3, D4; docs/ai-connector.md §1) and
-    # changing its inboxes (capability agent-inbox-selection, §1.4).
+    # connection, removing it (design D3, D4; docs/ai-connector.md §1),
+    # changing its inboxes (capability agent-inbox-selection, §1.4) and asking
+    # for a voice session for a website visitor (§1.5).
     #
     # All go through Chatwoot's SSRF filter the way SafeFetch sends a webhook
     # (lib/safe_fetch/fetcher.rb): private and internal addresses are refused
@@ -13,9 +14,15 @@ module Inclamo
     # body carries the message for the administrator. Redirects are not followed.
     class ServiceClient
       Registration = Data.define(:connection_id, :webhook_url)
+      VoiceSession = Data.define(:server_url, :participant_token, :room)
       MAX_MESSAGE = 500
       MAX_URL = 2000
-      # The answers of an AI service that has no call to change the inboxes.
+      MAX_SESSION_TOKEN = 8192
+      MAX_ROOM = 200
+      # A 429 without a usable time to wait; and the longest wait passed on.
+      RETRY_AFTER = 60
+      MAX_RETRY_AFTER = 3600
+      # The answers of an AI service that has no such call.
       UNKNOWN_CALL = [404, 405, 501].freeze
 
       # How host names are resolved; replaced in specs.
@@ -58,7 +65,62 @@ module Inclamo
         raise Error::NotAnswered, "the AI service answered #{status}"
       end
 
+      # POST {service_url}/connections/{id}/voice-sessions with the bot's token,
+      # the inbox and the visitor (`ip`, and `time_zone` when known). A 201
+      # with the session is the session; 429 is a cap with the seconds to
+      # wait; another 4xx says why there is none; anything else, or nothing
+      # within `time_limit` seconds, is no answer.
+      def voice_session(service_url:, connection_id:, token:, inbox_id:, visitor:, time_limit: TIME_LIMIT)
+        body = { contract: CONTRACT, inbox_id: inbox_id, visitor: visitor }.to_json
+        response = request(:post, "#{connection_url(service_url, connection_id)}/voice-sessions", token: token, body: body, time_limit: time_limit)
+        status = response.code.to_i
+        return voice_session_from(response) if status == 201
+        raise Error::VoiceCapped.new('the AI service answered 429', retry_after: retry_after_from(response)) if status == 429
+        raise Error::NotAnswered, "the AI service answered #{status}" unless (400..499).cover?(status)
+
+        raise Error::VoiceUnavailable.new("the AI service answered #{status}", reason: voice_refusal(status, response))
+      end
+
       private
+
+      def voice_session_from(response)
+        data = parse(response)
+        server_url, token, room = data.values_at('server_url', 'participant_token', 'room')
+        valid = media_url?(server_url) && text?(token, MAX_SESSION_TOKEN) && text?(room, MAX_ROOM)
+        raise Error::VoiceUnavailable.new('the AI service answered 201 without a session', reason: 'malformed') unless valid
+
+        VoiceSession.new(server_url: server_url, participant_token: token, room: room)
+      end
+
+      # The media server: WSS, or WS where Chatwoot may reach private networks (a test stack).
+      def media_url?(value)
+        return false unless text?(value, MAX_URL)
+
+        uri = URI.parse(value)
+        uri.host.present? && (uri.scheme == 'wss' || (uri.scheme == 'ws' && Ai.private_network_allowed?))
+      rescue URI::InvalidURIError
+        false
+      end
+
+      def text?(value, limit)
+        value.is_a?(String) && value.present? && value.length <= limit
+      end
+
+      def voice_refusal(status, response)
+        return 'unsupported' if UNKNOWN_CALL.include?(status)
+        return 'unauthorized' if status == 401
+
+        error = parse(response)['error']
+        error.is_a?(String) && error.match?(/\A[a-z0-9_]{1,50}\z/) ? error : "refused_#{status}"
+      end
+
+      def retry_after_from(response)
+        [parse(response)['retry_after'], response['Retry-After']].each do |value|
+          seconds = Integer(value.is_a?(Float) ? value.ceil : value, exception: false)
+          return seconds.clamp(1, MAX_RETRY_AFTER) if seconds
+        end
+        RETRY_AFTER
+      end
 
       def connection_url(service_url, connection_id)
         "#{service_url.to_s.chomp('/')}/connections/#{ERB::Util.url_encode(connection_id.to_s)}"

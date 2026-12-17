@@ -50,6 +50,29 @@ module Inclamo
       # The AI service accepted a change of the inboxes the helpdesk then could
       # not apply; the earlier inboxes stay (Inclamo::Ai::ChangeInboxes).
       class NotApplied < Error; end
+
+      # The AI service gave no voice session (docs/ai-connector.md §1.5).
+      # `reason` is for the log: `unsupported` (404, 405, 501), `unauthorized`
+      # (401), `malformed` (a 201 without a session), or the AI service's own
+      # `error` (`inbox_not_connected`, `not_served`, `no_agent`, …).
+      class VoiceUnavailable < Error
+        attr_reader :reason
+
+        def initialize(message = nil, reason: 'refused')
+          @reason = reason
+          super(message)
+        end
+      end
+
+      # The AI service answered 429: a cap, and when to try again, in seconds.
+      class VoiceCapped < Error
+        attr_reader :retry_after
+
+        def initialize(message = nil, retry_after: 60)
+          @retry_after = retry_after
+          super(message)
+        end
+      end
     end
   end
 end
