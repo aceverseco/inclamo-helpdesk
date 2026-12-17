@@ -64,6 +64,16 @@ class InclamoAPI extends ApiClient {
     return axios.delete(`${this.url}/ai/connection`);
   }
 
+  // The merchant's agents and their personas, read from the AI service.
+  getAiPersonas() {
+    return axios.get(`${this.url}/ai/connection/personas`);
+  }
+
+  // { agent_id, enabled: { <slug>: true | false } }: the personas whose state changes.
+  switchAiPersonas(payload) {
+    return axios.put(`${this.url}/ai/connection/personas`, payload);
+  }
+
   articlePreview(id) {
     return axios.post(`${this.url}/article_previews/${id}`);
   }

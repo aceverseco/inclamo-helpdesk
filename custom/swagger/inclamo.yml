@@ -2812,6 +2812,98 @@ paths:
           $ref: '#/components/responses/AiConnectionError'
         '409':
           $ref: '#/components/responses/AiConnectionError'
+  /api/v1/accounts/{account_id}/inclamo/ai/connection/personas:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [AI agent connection]
+      operationId: inclamoAiPersonasShow
+      summary: The personas of the connected AI agents
+      description: |
+        Read from the AI service each time (docs/ai-connector.md §1.6); the
+        helpdesk keeps nothing of the answer. An AI service without the call
+        is no error: `supported` is false and `agents` empty.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The agents and their personas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [supported, agents]
+                properties:
+                  supported:
+                    type: boolean
+                  agents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AiPersonasAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AiConnectionError'
+        '404':
+          $ref: '#/components/responses/AiConnectionError'
+        '422':
+          $ref: '#/components/responses/AiConnectionRefused'
+        '502':
+          $ref: '#/components/responses/AiConnectionError'
+    put:
+      tags: [AI agent connection]
+      operationId: inclamoAiPersonasUpdate
+      summary: Switch personas of one AI agent on or off
+      description: |
+        The personas the change names take the given state, the others keep
+        theirs. The AI service checks the change and answers with the agent
+        after it; its refusal (the handoff persona, the last persona besides
+        it, a persona the merchant cannot switch) comes back as `refused`
+        with the service's `message`.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id, enabled]
+              properties:
+                agent_id:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                enabled:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 50
+                  propertyNames:
+                    pattern: '^[a-z][a-z0-9_]{0,63}$'
+                  additionalProperties:
+                    type: boolean
+      responses:
+        '200':
+          description: The agent after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [supported, agent]
+                properties:
+                  supported:
+                    type: boolean
+                    const: true
+                  agent:
+                    $ref: '#/components/schemas/AiPersonasAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AiConnectionError'
+        '404':
+          $ref: '#/components/responses/AiConnectionError'
+        '422':
+          $ref: '#/components/responses/AiConnectionRefused'
+        '502':
+          $ref: '#/components/responses/AiConnectionError'
 
   # ─────────────────────────── AI policies ───────────────────────────
   /api/v1/accounts/{account_id}/inclamo/ai_policies:
@@ -3711,7 +3803,8 @@ components:
       description: |
         `forbidden` (403), `not_connected` (404), `already_connected` or `busy`
         (409), `not_applied` (500: the AI service accepted a change the
-        helpdesk could not apply), `not_answered` (502), or another code (422).
+        helpdesk could not apply), `not_answered` (502), or another code (422:
+        for the personas also `personas_unsupported` and `invalid_personas`).
       content:
         application/json:
           schema:
@@ -4110,7 +4203,9 @@ components:
         starters:
           type: array
           maxItems: 30
-          description: At most six enabled.
+          description: |
+            At most three enabled. Settings saved earlier with more keep
+            working: the website is served the first three enabled, in order.
           items:
             type: object
             required: [id, label, message, enabled]
@@ -4126,6 +4221,14 @@ components:
                 maxLength: 500
               enabled:
                 type: boolean
+              persona:
+                type: [string, 'null']
+                pattern: '^[a-z][a-z0-9_]{0,63}$'
+                description: |
+                  A persona of the chat agent the conversation opens in; the
+                  widget sets it as the conversation attribute
+                  `inclamo_persona`. Only its shape is checked; a persona that
+                  is off or gone opens the conversation at the start.
         links:
           type: array
           maxItems: 30
@@ -4270,6 +4373,13 @@ components:
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
+        agent:
+          type: object
+          description: For the starters' persona choice.
+          properties:
+            answers:
+              type: boolean
+              description: The connected AI agent answers in this inbox; only then does the editor offer the chat agent's personas.
     WidgetVoiceSessionRequest:
       type: object
       additionalProperties: false
@@ -5270,6 +5380,42 @@ components:
           properties:
             disconnected_at: {type: ['string', 'null'], format: date-time}
             ai_service_told: {type: boolean}
+    AiPersonasAgent:
+      type: object
+      description: An AI agent of the connection, as the AI service answered (docs/ai-connector.md §1.6).
+      required: [agent_id, channel, personas]
+      properties:
+        agent_id:
+          type: string
+          maxLength: 128
+        channel:
+          type: string
+          enum: [chat, voice]
+        personas:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiPersona'
+    AiPersona:
+      type: object
+      required: [slug, name, description, enabled, starts, switchable]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,63}$'
+        name:
+          type: string
+          description: The persona's name; its slug when the AI service gave none.
+        description:
+          type: string
+          description: One line; empty when the AI service gave none.
+        enabled:
+          type: boolean
+        starts:
+          type: boolean
+          description: The conversation opens in this persona.
+        switchable:
+          type: boolean
+          description: The administrator may switch it; false for the handoff persona, for the last persona on besides it, and on an agent whose personas cannot be switched.
     AiPolicyMode:
       type: string
       enum: [forbidden, propose, autonomous]

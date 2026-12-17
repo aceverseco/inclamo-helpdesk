@@ -224,10 +224,52 @@ RSpec.describe 'Website widget configuration', type: :request do
       expect(response).to have_http_status(:unprocessable_entity), response.body
       expect(Inclamo::WebsiteWidget.where(inbox: inbox)).not_to exist
     end
-    settings = config['settings'].merge('starters' => 7.times.map { |i| starter.merge('id' => i.to_s, 'enabled' => i < 6) })
+    settings = config['settings'].merge('starters' => 7.times.map { |i| starter.merge('id' => i.to_s, 'enabled' => i < 3) },
+                                        'links' => 7.times.map { |i| { 'id' => "l#{i}", 'label' => 'Help', 'kind' => 'url', 'url' => 'https://example.test/help', 'enabled' => i < 6 } })
     publish(config, 'settings' => settings)
     expect(response).to have_http_status(:ok), response.body
-    expect(Inclamo::WebsiteWidget.for_public(inbox)['starters'].size).to eq(6)
+    expect(Inclamo::WebsiteWidget.for_public(inbox)['starters'].size).to eq(3)
+    expect(Inclamo::WebsiteWidget.for_public(inbox)['links'].size).to eq(6)
+  end
+
+  it 'refuses a fourth enabled starter, and serves settings saved with more by their first three' do
+    config = read_config
+    starters = 4.times.map { |i| { 'id' => "s#{i}", 'label' => "Help #{i}", 'message' => 'Hello', 'enabled' => true } }
+    publish(config, 'settings' => config['settings'].merge('starters' => starters))
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(response.parsed_body['error']).to eq('Enable at most three starters')
+    expect(Inclamo::WebsiteWidget.where(inbox: inbox)).not_to exist
+
+    publish(config, 'settings' => config['settings'].merge('starters' => starters.first(3)))
+    expect(response).to have_http_status(:ok), response.body
+    # Saved before the limit: six enabled, read as saved and not rewritten.
+    record = Inclamo::WebsiteWidget.find_by!(inbox: inbox)
+    saved = 6.times.map { |i| { 'id' => "old#{i}", 'label' => "Old #{i}", 'message' => 'Hello', 'enabled' => true } }
+    record.update_column(:settings, record.settings.merge('starters' => saved))
+    expect(Inclamo::WebsiteWidget.for_public(inbox)['starters'].pluck('id')).to eq(%w[old0 old1 old2])
+    expect(read_config.dig('public', 'starters').size).to eq(3)
+    expect(read_config.dig('settings', 'starters').size).to eq(6)
+    get '/widget', params: { website_token: inbox.channel.website_token }
+    expect(response.body).to include('Old 2')
+    expect(response.body).not_to include('Old 3')
+  end
+
+  it "keeps a starter's persona by its shape and serves it with the starter, and tells the editor whether the AI agent answers" do
+    config = read_config
+    expect(config['agent']).to eq('answers' => false)
+    starter = { 'id' => 'order', 'label' => 'Where is my order?', 'message' => 'Where is my order?', 'enabled' => true }
+    ['Order Status', 'x' * 65, 7, ''].each do |persona|
+      publish(config, 'settings' => config['settings'].merge('starters' => [starter.merge('persona' => persona)]))
+      expect(response).to have_http_status(:unprocessable_entity), persona.inspect
+      expect(response.parsed_body['error']).to eq('Choose a persona of the AI agent')
+    end
+    plain = { 'id' => 'return', 'label' => 'Start a return', 'message' => 'A return, please.', 'enabled' => true }
+    publish(config, 'settings' => config['settings'].merge('starters' => [starter.merge('persona' => 'order_status'), plain.merge('persona' => nil)]))
+    expect(response).to have_http_status(:ok), response.body
+    expect(Inclamo::WebsiteWidget.for_public(inbox)['starters']).to eq([starter.merge('persona' => 'order_status'), plain])
+
+    connect_ai_agent(account, [inbox])
+    expect(read_config['agent']).to eq('answers' => true)
   end
 
   it 'offers the voice button only with the switch on, the account in the rollout and the AI agent answering in the inbox' do

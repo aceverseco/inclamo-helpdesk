@@ -64,6 +64,13 @@ export const standIn = {
   voiceSwitch: setting => control('POST', 'voice', setting || {}),
   // The requests for a voice session the stand-in received, of one inbox.
   voiceSessions: async inboxId => (await standIn.log()).filter(entry => entry.kind === 'voice_session' && entry.inbox_id === inboxId),
+  // How the persona calls are answered from now on (docs/ai-connector.md
+  // §1.6): { mode: 'refuse' | 'unknown', status, error, message }; null
+  // answers by the rules again. `resetPersonas` also puts every persona back on.
+  personaSwitch: setting => control('POST', 'personas', setting || {}),
+  resetPersonas: () => control('POST', 'personas', { reset: true }),
+  // The changes of the personas the stand-in was asked for, of one account.
+  personaChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'persona_change' && entry.account_id === accountId),
   // A reply with the credentials the stand-in holds, even after a disconnection:
   // through Chatwoot's message call, or the protected reply with `protected`.
   reply: (conversationId, { content, protected: isProtected = false, accountId } = {}) =>

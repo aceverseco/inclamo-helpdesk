@@ -26,7 +26,10 @@ class Inclamo::WebsiteWidget::Configuration
       articles: @inbox.account.articles.published.order(:title).map { |article| article.attributes.slice('id', 'title', 'portal_id', 'slug') },
       locales: I18n.available_locales.map(&:to_s),
       channel: channel_preview,
-      voice: voice
+      voice: voice,
+      # Whether the account's AI agent answers in this inbox: only then does
+      # the editor offer its chat personas for the starters.
+      agent: { answers: Inclamo::WebsiteWidget::Voice.connection_for(@inbox).present? }
     }
   end
 
@@ -51,6 +54,9 @@ class Inclamo::WebsiteWidget::Configuration
       validate_native!(channel)
       record.account = @inbox.account
       record.inbox = @inbox # Validate article choices against the portal in this publication.
+      # Refused settings answer in their own words, as the other refusals of a
+      # publication do; the record's validation would prefix them.
+      Inclamo::WebsiteWidget::Settings.validate!(data['settings'], inbox: @inbox)
       record.settings = data['settings']
       record.validate!
       @inbox.validate!
