@@ -7,7 +7,7 @@ class Inclamo::WebsiteWidget::Settings
     'position' => %w[left right], 'type' => %w[standard expanded_bubble],
     'icon' => %w[chat message help custom], 'theme' => %w[light dark auto], 'language_mode' => %w[fixed browser]
   }.freeze
-  KEYS = (ENUMS.keys + %w[launcher_title offset_x offset_y locale visibility starters links]).freeze
+  KEYS = (ENUMS.keys + %w[launcher_title offset_x offset_y locale visibility starters links voice]).freeze
 
   def self.validate!(settings, inbox:, check_articles: true)
     raise Invalid, 'Settings must be an object' unless settings.is_a?(Hash)
@@ -23,6 +23,7 @@ class Inclamo::WebsiteWidget::Settings
       raise Invalid, 'Unsupported language'
     end
     visibility!(settings['visibility']) if settings.key?('visibility')
+    raise Invalid, 'Voice must be true or false' if settings.key?('voice') && ![true, false].include?(settings['voice'])
     entries!(settings.fetch('starters', []), :starters, inbox, check_articles)
     entries!(settings.fetch('links', []), :links, inbox, check_articles)
   end

@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/ai_service_stubs')
 
 RSpec.describe 'Website widget configuration', type: :request do
+  include AiServiceStubs
+
   let(:account) { create(:account) }
   let(:admin) { create(:user, account: account, role: :administrator) }
   let(:inbox) { create(:inbox, account: account, channel: build(:channel_widget, account: account, widget_color: '#1f93ff')) }
@@ -225,6 +228,31 @@ RSpec.describe 'Website widget configuration', type: :request do
     publish(config, 'settings' => settings)
     expect(response).to have_http_status(:ok), response.body
     expect(Inclamo::WebsiteWidget.for_public(inbox)['starters'].size).to eq(6)
+  end
+
+  it 'offers the voice button only with the switch on, the account in the rollout and the AI agent answering in the inbox' do
+    config = read_config
+    expect(config['settings']['voice']).to be(false)
+    expect(config['voice']).to eq('rollout' => false, 'connected' => false)
+    config['settings']['voice'] = 'yes'
+    publish(config)
+    expect(response).to have_http_status(:unprocessable_entity)
+    config['settings']['voice'] = true
+    publish(config)
+    expect(response).to have_http_status(:ok), response.body
+    expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(false)
+
+    with_modified_env(INCLAMO_WIDGET_VOICE_ACCOUNTS: "7, #{account.id}") do
+      expect(read_config['voice']).to eq('rollout' => true, 'connected' => false)
+      expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(false)
+      connect_ai_agent(account, [inbox])
+      expect(read_config['voice']).to eq('rollout' => true, 'connected' => true)
+      expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(true)
+      get '/widget', params: { website_token: inbox.channel.website_token }
+      expect(response.body).to include('"voice":true')
+    end
+    with_modified_env(INCLAMO_WIDGET_VOICE_ACCOUNTS: '') { expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(false) }
+    with_modified_env(INCLAMO_WIDGET_VOICE_ACCOUNTS: '*') { expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(true) }
   end
 
   it 'preserves native fallback and prevents non-website or foreign-account records' do

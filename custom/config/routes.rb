@@ -58,6 +58,13 @@ end
 
 namespace :api, defaults: { format: 'json' } do
   namespace :v1 do
+    # The website widget's own calls, with its website and visitor tokens:
+    # a voice session (docs/ai-connector.md §1.5).
+    namespace :widget do
+      namespace :inclamo do
+        resources :voice_sessions, only: [:create]
+      end
+    end
     resources :accounts, only: [] do
       scope module: :accounts do
         namespace :inclamo do
