@@ -76,7 +76,8 @@ module Inclamo
         status = response.code.to_i
         return voice_session_from(response) if status == 201
         raise Error::VoiceCapped.new('the AI service answered 429', retry_after: retry_after_from(response)) if status == 429
-        raise Error::NotAnswered, "the AI service answered #{status}" unless (400..499).cover?(status)
+        # 501 is a refusal too: the AI service has no voice (UNKNOWN_CALL).
+        raise Error::NotAnswered, "the AI service answered #{status}" unless (400..499).cover?(status) || UNKNOWN_CALL.include?(status)
 
         raise Error::VoiceUnavailable.new("the AI service answered #{status}", reason: voice_refusal(status, response))
       end
