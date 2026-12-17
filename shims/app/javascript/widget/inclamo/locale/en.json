@@ -1,0 +1,16 @@
+{
+  "INCLAMO_VOICE": {
+    "TALK": "Talk to us",
+    "PANEL": "Voice call",
+    "AI_AGENT": "You're talking to an AI agent.",
+    "CONNECTING": "Connecting…",
+    "LISTENING": "Listening…",
+    "SPEAKING": "Speaking…",
+    "END": "End call",
+    "ENDED": "The call has ended.",
+    "CLOSE": "Close",
+    "MICROPHONE_BLOCKED": "The microphone is blocked. Allow it in your browser to talk, or write to us in the chat.",
+    "UNAVAILABLE": "Voice is not available now. You can still write to us in the chat.",
+    "TOO_MANY": "Too many calls right now. Try again in {seconds} s."
+  }
+}

@@ -541,8 +541,11 @@ paths:
         host of the inbox's website address (with or without `www.`) or of
         one of its allowed domains (else `foreign_site`). Then the helpdesk
         asks the AI service for the session with the agent bot's token, the
-        inbox, the visitor's address and time zone, and waits at most 15
-        seconds (docs/ai-connector.md §1.5).
+        inbox, the visitor's address and time zone, and waits at most 13
+        seconds (docs/ai-connector.md §1.5). Before all of that, a request
+        over the helpdesk's own limit per address and website token
+        (`INCLAMO_WIDGET_VOICE_SESSION_LIMIT`, 6 in 10 minutes by default) is
+        answered 429 `rate_limited`.
       security:
         - widgetVisitorToken: []
       parameters:
@@ -577,7 +580,7 @@ paths:
         '404':
           description: No inbox with this website token, or no visitor of it with this token.
         '429':
-          description: The AI service's cap; `retry_after` is the seconds to wait.
+          description: The helpdesk's limit per address and website token, or the AI service's cap; `retry_after` is the seconds to wait.
           headers:
             Retry-After:
               description: The same seconds as `retry_after`.
@@ -4276,7 +4279,9 @@ components:
       properties:
         page_origin:
           type: string
-          description: The origin of the page the widget is framed in, as the browser reports it.
+          description: >-
+            The origin of the page the widget is framed in, as the browser reports it. It keeps the widget off other
+            sites' pages; a client can send any value, so it does not authenticate a request.
           examples: ['https://shop.example.com']
         time_zone:
           type: [string, 'null']

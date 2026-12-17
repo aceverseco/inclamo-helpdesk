@@ -28,10 +28,10 @@ RSpec.describe 'Website widget voice sessions', type: :request do
     Inclamo::WebsiteWidget.create!(account: account, inbox: inbox, settings: { 'voice' => true })
   end
 
-  def ask(page_origin: 'https://shop.example.test', time_zone: 'Europe/Kyiv', token: visitor_token)
-    headers = { 'REMOTE_ADDR' => '203.0.113.7' }
+  def ask(page_origin: 'https://shop.example.test', time_zone: 'Europe/Kyiv', token: visitor_token, address: '203.0.113.7', to: path)
+    headers = { 'REMOTE_ADDR' => address }
     headers['X-Auth-Token'] = token if token
-    post path, params: { page_origin: page_origin, time_zone: time_zone }, headers: headers, as: :json
+    post to, params: { page_origin: page_origin, time_zone: time_zone }, headers: headers, as: :json
   end
 
   def stub_service(status: 201, body: session, headers: {})
@@ -65,6 +65,22 @@ RSpec.describe 'Website widget voice sessions', type: :request do
     expect(stub.with(headers: { 'Authorization' => "Bearer #{bot_token}", 'Content-Type' => 'application/json' }, body: body)).to have_been_requested
     expect(lines).to include("[inclamo] voice session for inbox #{inbox.id} of account #{account.id}")
     expect(lines.join("\n")).not_to include('203.0.113.7', 'Europe/Kyiv', bot_token, 'session-token-for-specs')
+  end
+
+  it "keeps the page and the time zone out of the request's Parameters line, and only those" do
+    stub_service
+    logged = []
+    keep = lambda do |_name, _start, _finish, _id, payload|
+      logged << payload[:params] if payload[:controller] == 'Api::V1::Widget::Inclamo::VoiceSessionsController'
+    end
+
+    ActiveSupport::Notifications.subscribed(keep, 'start_processing.action_controller') { ask }
+
+    expect(response).to have_http_status(:created)
+    expect(logged.sole).to include('page_origin' => '[FILTERED]', 'time_zone' => '[FILTERED]', 'website_token' => channel.website_token)
+    expect(logged.sole.to_s).not_to include('Europe/Kyiv', 'shop.example.test')
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    expect(filter.filter('time_zones' => 'kept', 'origin' => 'kept')).to eq('time_zones' => 'kept', 'origin' => 'kept')
   end
 
   it 'leaves out a time zone that is not one, and sends nothing else of the visitor' do
@@ -216,6 +232,74 @@ RSpec.describe 'Website widget voice sessions', type: :request do
 
       expect(response).to have_http_status(:service_unavailable)
       expect(response.parsed_body).to include('error' => 'voice_unavailable')
+    end
+
+    it 'waits 13 s at most, a second longer than the AI service waits for its voice gateway' do
+      stub_service
+      client = Inclamo::Ai::ServiceClient.new
+      allow(Inclamo::Ai::ServiceClient).to receive(:new).and_return(client)
+      allow(client).to receive(:voice_session).and_call_original
+
+      ask
+
+      expect(response).to have_http_status(:created)
+      expect(client).to have_received(:voice_session).with(hash_including(time_limit: 13))
+    end
+  end
+
+  # Inclamo::WebsiteWidget::VoiceLimit. As in the provisioning limits' spec:
+  # Rack::Attack on, counting in memory, for an address outside the allow-list.
+  describe 'the limit per address and website' do
+    let(:limit) { Inclamo::WebsiteWidget::VoiceLimit }
+
+    around do |example|
+      enabled = Rack::Attack.enabled
+      store = Rack::Attack.cache.store
+      Rack::Attack.enabled = true
+      Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+      example.run
+    ensure
+      Rack::Attack.cache.store = store
+      Rack::Attack.enabled = enabled
+    end
+
+    it 'is 6 requests in 10 minutes by default, and the operator may change the count' do
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: nil do
+        expect(limit.limit).to eq(6)
+      end
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: '0' do
+        expect(limit.limit).to eq(6)
+      end
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: '20' do
+        expect(limit.limit).to eq(20)
+      end
+      expect(Rack::Attack.throttles.fetch(limit::NAME).period).to eq(600)
+    end
+
+    it 'answers a request over the limit as a cap, without the AI service, and counts each address and website apart' do
+      stub = stub_service
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: '2' do
+        2.times do
+          ask
+          expect(response).to have_http_status(:created)
+        end
+
+        # The same address and website, also with an extension on the path.
+        [path, path.sub('voice_sessions?', 'voice_sessions.json?')].each do |same|
+          ask(to: same)
+          expect(response).to have_http_status(:too_many_requests)
+          expect(response.parsed_body).to include('error' => 'rate_limited', 'message' => 'Too many voice calls right now. Try again later.')
+          expect(response.parsed_body['retry_after']).to be_between(1, 600)
+          expect(response.headers['Retry-After']).to eq(response.parsed_body['retry_after'].to_s)
+        end
+        expect(stub).to have_been_requested.twice
+
+        ask(address: '203.0.113.8')
+        expect(response).to have_http_status(:created)
+        other = create(:channel_widget, account: account)
+        ask(to: "/api/v1/widget/inclamo/voice_sessions?website_token=#{other.website_token}")
+        expect(response).not_to have_http_status(:too_many_requests)
+      end
     end
   end
 end

@@ -3,17 +3,17 @@
 // when the visitor presses "Talk to us" (HomeActions.vue), never before. In
 // order: the helpdesk is asked for a session, the media server is joined with
 // it, and only then is the microphone turned on, so the browser asks for it
-// after the press. The orb is ours: a circle in the widget's colour that
-// swells with the agent's voice. Every refusal is said in words.
+// after the press. From the press on, while the call is being set up and
+// while it lasts, the panel says the visitor is talking to an AI agent. The
+// orb is ours: a circle in the widget's colour that swells with the agent's
+// voice. Every refusal is said in words.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { requestSession } from './voiceSession';
-import { voiceWords, fill } from './voiceWords';
+import { useWidgetWords } from './i18n';
 
 const emit = defineEmits(['close']);
-const { locale } = useI18n();
-const words = computed(() => voiceWords(locale.value));
+const { t } = useWidgetWords();
 // connecting | live | ended | microphone_blocked | unavailable | too_many
 const state = ref('connecting');
 const retryAfter = ref(0);
@@ -25,19 +25,22 @@ let meter = null;
 let left = false;
 const players = [];
 
+const SAID = {
+  ended: 'INCLAMO_VOICE.ENDED',
+  microphone_blocked: 'INCLAMO_VOICE.MICROPHONE_BLOCKED',
+  unavailable: 'INCLAMO_VOICE.UNAVAILABLE',
+};
 const message = computed(() => {
   if (state.value === 'too_many')
-    return fill(words.value.TOO_MANY, { seconds: retryAfter.value });
-  return {
-    ended: words.value.ENDED,
-    microphone_blocked: words.value.MICROPHONE_BLOCKED,
-    unavailable: words.value.UNAVAILABLE,
-  }[state.value];
+    return t('INCLAMO_VOICE.TOO_MANY', { seconds: retryAfter.value });
+  return SAID[state.value] ? t(SAID[state.value]) : '';
 });
 const active = computed(() => ['connecting', 'live'].includes(state.value));
 const status = computed(() => {
-  if (state.value === 'connecting') return words.value.CONNECTING;
-  return speaking.value ? words.value.SPEAKING : words.value.LISTENING;
+  if (state.value === 'connecting') return t('INCLAMO_VOICE.CONNECTING');
+  return t(
+    speaking.value ? 'INCLAMO_VOICE.SPEAKING' : 'INCLAMO_VOICE.LISTENING'
+  );
 });
 
 function stopMeter() {
@@ -118,7 +121,7 @@ onBeforeUnmount(() => leave());
 </script>
 
 <template>
-  <section class="inclamo-voice-panel" :aria-label="words.PANEL">
+  <section class="inclamo-voice-panel" :aria-label="t('INCLAMO_VOICE.PANEL')">
     <div
       v-if="active"
       class="inclamo-voice-orb"
@@ -126,12 +129,17 @@ onBeforeUnmount(() => leave());
       :style="{ '--level': level }"
       aria-hidden="true"
     />
+    <p v-if="active" class="inclamo-voice-ai">
+      {{ t('INCLAMO_VOICE.AI_AGENT') }}
+    </p>
     <p v-if="active" role="status" aria-live="polite">{{ status }}</p>
     <p v-else role="alert">{{ message }}</p>
     <button v-if="active" type="button" @click="leave('ended')">
-      {{ words.END }}
+      {{ t('INCLAMO_VOICE.END') }}
     </button>
-    <button v-else type="button" @click="close">{{ words.CLOSE }}</button>
+    <button v-else type="button" @click="close">
+      {{ t('INCLAMO_VOICE.CLOSE') }}
+    </button>
   </section>
 </template>
 

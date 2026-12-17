@@ -2,13 +2,12 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
-import { useI18n } from 'vue-i18n';
 import { selectStarter } from './starters';
-import { voiceWords } from './voiceWords';
+import { useWidgetWords } from './i18n';
 
 const store = useStore();
 const router = useRouter();
-const { t, locale } = useI18n();
+const { t } = useWidgetWords();
 const config = computed(() => {
   const value = window.chatwootWebChannel.inclamoWidget;
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -34,7 +33,6 @@ const links = computed(() =>
 // (Inclamo::WebsiteWidget::Voice). The panel, the media client and the orb
 // are a chunk of their own, fetched on the first press and not before.
 const voice = computed(() => config.value.voice === true);
-const voiceText = computed(() => voiceWords(locale?.value));
 const voicePanel = shallowRef(null);
 const voiceOpen = ref(false);
 const voiceLoading = ref(false);
@@ -133,11 +131,11 @@ function openLink(entry) {
       :disabled="voiceLoading"
       @click="talk"
     >
-      <span>{{ voiceText.TALK }}</span>
+      <span>{{ t('INCLAMO_VOICE.TALK') }}</span>
       <span aria-hidden="true" class="voice-mark" />
     </button>
     <p v-if="voiceFailed" role="alert" class="text-sm text-n-ruby-10">
-      {{ voiceText.UNAVAILABLE }}
+      {{ t('INCLAMO_VOICE.UNAVAILABLE') }}
     </p>
     <button
       v-for="entry in starters"
