@@ -10,6 +10,8 @@ const WORDS = {
     LISTENING: 'Listening…',
     SPEAKING: 'Speaking…',
     END: 'End call',
+    AGAIN: 'Call again',
+    TAP_TO_END: 'Tap the orb to end the call.',
     ENDED: 'The call has ended.',
     CLOSE: 'Close',
     MICROPHONE_BLOCKED:
@@ -25,6 +27,8 @@ const WORDS = {
     LISTENING: 'Слухає…',
     SPEAKING: 'Говорить…',
     END: 'Завершити дзвінок',
+    AGAIN: 'Подзвонити ще раз',
+    TAP_TO_END: 'Натисніть на коло, щоб завершити дзвінок.',
     ENDED: 'Дзвінок завершено.',
     CLOSE: 'Закрити',
     MICROPHONE_BLOCKED:
