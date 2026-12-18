@@ -2,6 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import VoicePanel from '../VoicePanel.vue';
 import { pageOrigin } from '../voiceSession';
+import { orbColorOf } from '../orbColor';
 
 // A fake media room in place of the LiveKit client: it records the order of
 // the calls and fails where a test asks it to.
@@ -43,7 +44,10 @@ const fake = vi.hoisted(() => {
 });
 vi.mock('livekit-client', () => ({
   Room: fake.Room,
-  RoomEvent: { TrackSubscribed: 'TrackSubscribed', Disconnected: 'Disconnected' },
+  RoomEvent: {
+    TrackSubscribed: 'TrackSubscribed',
+    Disconnected: 'Disconnected',
+  },
   Track: { Kind: { Audio: 'audio' } },
 }));
 vi.mock('widget/helpers/axios', () => ({ API: { post: fake.post } }));
@@ -99,7 +103,10 @@ describe('Voice panel of the widget', () => {
     ]);
     expect(fake.state.calls[2]).toEqual(['microphone', true]);
     expect(text(wrapper)).toContain('Listening…');
-    expect(wrapper.find('button').text()).toBe('End call');
+    const orb = wrapper.find('button.inclamo-voice-orb');
+    expect(orb.attributes('aria-label')).toBe('End call');
+    expect(orb.attributes('aria-pressed')).toBe('true');
+    expect(text(wrapper)).toContain('Tap the orb to end the call.');
   });
 
   it('says the microphone is blocked when the browser refuses it, and leaves the call', async () => {
@@ -157,21 +164,45 @@ describe('Voice panel of the widget', () => {
     );
   });
 
-  it('ends the call with its button, and leaves it when the panel goes away', async () => {
+  it('ends the call with the orb, calls again with it, and leaves the call when the panel goes away', async () => {
     const wrapper = mount(VoicePanel);
     await flushPromises();
-    await wrapper.find('button').trigger('click');
+    await wrapper.find('button.inclamo-voice-orb').trigger('click');
     await flushPromises();
 
     expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
     expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
-    expect(wrapper.find('.inclamo-voice-orb').exists()).toBe(false);
+    const orb = wrapper.find('button.inclamo-voice-orb');
+    expect(orb.attributes('aria-label')).toBe('Call again');
+    expect(orb.attributes('aria-pressed')).toBe('false');
+
+    fake.state.calls = [];
+    await orb.trigger('click');
+    expect(text(wrapper)).toContain('Connecting…');
+    await flushPromises();
+    expect(fake.state.calls.map(call => call[0])).toEqual([
+      'session',
+      'connect',
+      'microphone',
+      'audio',
+    ]);
+    expect(text(wrapper)).toContain('Listening…');
+    expect(fake.state.rooms).toHaveLength(2);
 
     fake.state.calls = [];
     const other = mount(VoicePanel);
     await flushPromises();
     other.unmount();
     expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
+    wrapper.unmount();
+  });
+
+  it('shows no orb after a refusal, only the words and a way to close', async () => {
+    fake.post.mockRejectedValue(refusal(403, { error: 'foreign_site' }));
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(wrapper.find('.inclamo-voice-orb').exists()).toBe(false);
+    expect(wrapper.find('button').text()).toBe('Close');
   });
 
   it("swells the orb with the agent's voice", async () => {
@@ -202,6 +233,18 @@ describe('Voice panel of the widget', () => {
       'Забагато дзвінків зараз. Спробуйте ще раз через 30 с.'
     );
     expect(wrapper.find('button').text()).toBe('Закрити');
+  });
+});
+
+describe('The colour of the orb', () => {
+  it("is the widget's colour, or the Inclamo blue for a grey or dark one", () => {
+    expect(orbColorOf('#1f93ff')).toBe('#1f93ff');
+    expect(orbColorOf(' #E4572E ')).toBe('#E4572E');
+    expect(orbColorOf('#1F2937')).toBe('#3e8fd6');
+    expect(orbColorOf('#000000')).toBe('#3e8fd6');
+    expect(orbColorOf('#ffffff')).toBe('#3e8fd6');
+    expect(orbColorOf('rgb(1, 2, 3)')).toBe('#3e8fd6');
+    expect(orbColorOf('')).toBe('#3e8fd6');
   });
 });
 
