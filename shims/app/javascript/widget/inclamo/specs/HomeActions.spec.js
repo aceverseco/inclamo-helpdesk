@@ -19,7 +19,11 @@ vi.mock('../VoicePanel.vue', async () => {
       setup(_, { emit }) {
         return () =>
           h('section', { class: 'fake-voice-panel' }, [
-            h('button', { type: 'button', onClick: () => emit('close') }, 'Close'),
+            h(
+              'button',
+              { type: 'button', onClick: () => emit('close') },
+              'Close'
+            ),
           ]);
       },
     },
@@ -210,7 +214,12 @@ describe('Customer home actions', () => {
     window.chatwootWebChannel.inclamoWidget.voice = true;
     const wrapper = mount(HomeActions);
     const buttons = wrapper.findAll('button');
-    expect(buttons[0].text()).toBe('Talk to us');
+    expect(buttons[0].attributes('aria-label')).toBe('Talk to us');
+    expect(buttons[0].find('.voice-title').text()).toBe('Talk to us');
+    expect(buttons[0].find('.voice-hint').text()).toBe(
+      'Voice call with our AI agent'
+    );
+    expect(buttons[0].find('.voice-mic svg').exists()).toBe(true);
     expect(buttons[1].text()).toBe('Order');
     await flushPromises();
     expect(mocks.panelLoaded).toBe(false);
@@ -227,9 +236,9 @@ describe('Customer home actions', () => {
   it('shows the voice button with no intents or links', () => {
     window.chatwootWebChannel.inclamoWidget = { voice: true };
     const wrapper = mount(HomeActions);
-    expect(wrapper.findAll('button').map(button => button.text())).toEqual([
-      'Talk to us',
-    ]);
+    expect(
+      wrapper.findAll('button').map(button => button.attributes('aria-label'))
+    ).toEqual(['Talk to us']);
   });
   it('in the editor preview, tells the editor and loads nothing', async () => {
     window.inclamoWidgetPreview = true;
