@@ -5,6 +5,7 @@
 const WORDS = {
   en: {
     TALK: 'Talk to us',
+    TALK_HINT: 'Voice call with our AI agent',
     PANEL: 'Voice call',
     CONNECTING: 'Connecting…',
     LISTENING: 'Listening…',
@@ -22,6 +23,7 @@ const WORDS = {
   },
   uk: {
     TALK: 'Поговорити голосом',
+    TALK_HINT: 'Голосовий дзвінок з AI-агентом',
     PANEL: 'Голосовий дзвінок',
     CONNECTING: 'Підключення…',
     LISTENING: 'Слухає…',
