@@ -4,6 +4,7 @@ import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 import { PERSONA_ATTRIBUTE, personaOf, selectStarter } from './starters';
 import { useWidgetWords } from './i18n';
+import { orbColorOf } from './orbColor';
 
 const store = useStore();
 const router = useRouter();
@@ -35,6 +36,11 @@ const links = computed(() =>
 // (Inclamo::WebsiteWidget::Voice). The panel, the media client and the orb
 // are a chunk of their own, fetched on the first press and not before.
 const voice = computed(() => config.value.voice === true);
+// The colour of the voice button's mic: the orb's colour, so the button and
+// the call it opens look like one thing.
+const voiceColor = computed(() =>
+  orbColorOf(window.chatwootWebChannel.widgetColor)
+);
 const voicePanel = shallowRef(null);
 const voiceOpen = ref(false);
 const voiceLoading = ref(false);
@@ -138,10 +144,32 @@ function openLink(entry) {
       type="button"
       class="inclamo-voice-button"
       :disabled="voiceLoading"
+      :aria-label="t('INCLAMO_VOICE.TALK')"
+      aria-describedby="inclamo-voice-hint"
+      :style="{ '--voice-orb': voiceColor }"
       @click="talk"
     >
-      <span>{{ t('INCLAMO_VOICE.TALK') }}</span>
-      <span aria-hidden="true" class="voice-mark" />
+      <span aria-hidden="true" class="voice-mic">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" x2="12" y1="19" y2="22" />
+        </svg>
+      </span>
+      <span class="voice-words">
+        <span class="voice-title">{{ t('INCLAMO_VOICE.TALK') }}</span>
+        <span id="inclamo-voice-hint" class="voice-hint">
+          {{ t('INCLAMO_VOICE.TALK_HINT') }}
+        </span>
+      </span>
+      <span aria-hidden="true" class="voice-wave"> <i /><i /><i /><i /> </span>
     </button>
     <p v-if="voiceFailed" role="alert" class="text-sm text-n-ruby-10">
       {{ t('INCLAMO_VOICE.UNAVAILABLE') }}
@@ -179,13 +207,78 @@ function openLink(entry) {
 .link-arrow::after {
   content: '\2197';
 }
-.voice-mark {
-  width: 10px;
-  height: 10px;
+.inclamo-voice-button {
+  justify-content: flex-start;
+  border-color: color-mix(in srgb, var(--voice-orb) 35%, transparent);
+  background: color-mix(in srgb, var(--voice-orb) 8%, #fff);
+}
+.inclamo-voice-button:hover {
+  background: color-mix(in srgb, var(--voice-orb) 15%, #fff);
+}
+.voice-mic {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background: var(--widget-color, #1f93ff);
-  box-shadow: 0 0 0 4px
-    color-mix(in srgb, var(--widget-color, #1f93ff) 22%, transparent);
+  background: var(--voice-orb);
+  color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--voice-orb) 18%, transparent);
+}
+.voice-mic svg {
+  width: 18px;
+  height: 18px;
+}
+.voice-words {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.voice-title {
+  font-weight: 500;
+}
+.voice-hint {
+  font-size: 12px;
+  color: #6b7280;
+}
+.voice-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+}
+.voice-wave i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--voice-orb);
+  animation: inclamo-voice-wave 1.2s ease-in-out infinite;
+}
+.voice-wave i:nth-child(1) {
+  height: 40%;
+}
+.voice-wave i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.voice-wave i:nth-child(3) {
+  height: 70%;
+  animation-delay: 0.3s;
+}
+.voice-wave i:nth-child(4) {
+  height: 50%;
+  animation-delay: 0.45s;
+}
+@keyframes inclamo-voice-wave {
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-wave i {
+    animation: none;
+  }
 }
 .inclamo-home-actions {
   display: grid;

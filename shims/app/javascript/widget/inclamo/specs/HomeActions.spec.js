@@ -31,7 +31,11 @@ vi.mock('../VoicePanel.vue', async () => {
       setup(_, { emit }) {
         return () =>
           h('section', { class: 'fake-voice-panel' }, [
-            h('button', { type: 'button', onClick: () => emit('close') }, 'Close'),
+            h(
+              'button',
+              { type: 'button', onClick: () => emit('close') },
+              'Close'
+            ),
           ]);
       },
     },
@@ -222,7 +226,12 @@ describe('Customer home actions', () => {
     window.chatwootWebChannel.inclamoWidget.voice = true;
     const wrapper = mount(HomeActions);
     const buttons = wrapper.findAll('button');
-    expect(buttons[0].text()).toBe('Talk to us');
+    expect(buttons[0].attributes('aria-label')).toBe('Talk to us');
+    expect(buttons[0].find('.voice-title').text()).toBe('Talk to us');
+    expect(buttons[0].find('.voice-hint').text()).toBe(
+      'Voice call with our AI agent'
+    );
+    expect(buttons[0].find('.voice-mic svg').exists()).toBe(true);
     expect(buttons[1].text()).toBe('Order');
     await flushPromises();
     expect(mocks.panelLoaded).toBe(false);
@@ -239,19 +248,23 @@ describe('Customer home actions', () => {
   it('shows the voice button with no intents or links', () => {
     window.chatwootWebChannel.inclamoWidget = { voice: true };
     const wrapper = mount(HomeActions);
-    expect(wrapper.findAll('button').map(button => button.text())).toEqual([
-      'Talk to us',
-    ]);
+    expect(
+      wrapper.findAll('button').map(button => button.attributes('aria-label'))
+    ).toEqual(['Talk to us']);
   });
   it("says its voice words in the widget's language, and in English where the overlay has none", () => {
     window.chatwootWebChannel.inclamoWidget = { voice: true };
     i18n.global.locale.value = 'uk';
-    expect(mount(HomeActions).find('.inclamo-voice-button').text()).toBe(
-      'Поговорити голосом'
+    const ukrainian = mount(HomeActions).find('.inclamo-voice-button');
+    expect(ukrainian.find('.voice-title').text()).toBe('Поговорити голосом');
+    expect(ukrainian.find('.voice-hint').text()).toBe(
+      'Голосовий дзвінок з AI-агентом'
     );
     i18n.global.locale.value = 'pt_BR';
-    expect(mount(HomeActions).find('.inclamo-voice-button').text()).toBe(
-      'Talk to us'
+    const fallback = mount(HomeActions).find('.inclamo-voice-button');
+    expect(fallback.find('.voice-title').text()).toBe('Talk to us');
+    expect(fallback.find('.voice-hint').text()).toBe(
+      'Voice call with our AI agent'
     );
   });
   it('in the editor preview, tells the editor and loads nothing', async () => {
