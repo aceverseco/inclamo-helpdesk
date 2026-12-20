@@ -556,7 +556,8 @@ test('Visitor talks to the agent by voice', async ({ browser }) => {
   await voiceReady();
   await voiceSetting(voice.inbox);
   const before = (await standIn.voiceSessions(voice.inbox.id)).length;
-  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'Europe/Kyiv' });
+  // A zone with one name: Chromium reports Europe/Kyiv by its older name, Europe/Kiev.
+  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'America/New_York' });
   await expect(shopper.talk).toBeVisible();
   // Nothing of voice before the press, the voice part included.
   expect(shopper.fetched).toEqual([]);
@@ -568,7 +569,7 @@ test('Visitor talks to the agent by voice', async ({ browser }) => {
   expect(shopper.fetched.some(url => /VoicePanel|livekit/i.test(url))).toBe(true);
   const asked = await standIn.voiceSessions(voice.inbox.id);
   expect(asked).toHaveLength(before + 1);
-  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'Europe/Kyiv', ip_given: true });
+  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'America/New_York', ip_given: true });
   // The widget joins the session's media server, which serves no media here.
   await expect.poll(() => shopper.sockets.some(url => url.startsWith(session.server_url))).toBe(true);
   await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
