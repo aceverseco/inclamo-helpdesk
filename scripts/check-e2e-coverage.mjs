@@ -41,7 +41,7 @@ const FILES = {
   'sla-urgency-widget': ['sla-urgency-widget.spec.mjs'],
   'ai-agent-connection': ['ai-agent-connection.spec.mjs'],
   'agent-inbox-selection': ['agent-inbox-selection.spec.mjs'],
-  'agent-personas': ['agent-personas.spec.mjs'],
+  'agent-personas': ['ai-agent-personas.spec.mjs'],
   'call-conversations': ['call-conversations.spec.mjs'],
   'ai-order-authority': ['ai-order-authority.spec.mjs'],
   'ai-reply-ownership': ['ai-reply-ownership.spec.mjs'],
