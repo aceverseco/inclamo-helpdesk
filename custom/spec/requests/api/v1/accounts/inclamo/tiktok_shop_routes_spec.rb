@@ -29,8 +29,10 @@ RSpec.describe 'TikTok Shop routes', type: :request do
 
   describe "TikTok's calls" do
     it 'reaches the webhook and the callback' do
+      # Without the TikTok Shop app's settings the webhook says so
+      # (custom/spec/requests/inclamo/tiktok_shop/webhooks_spec.rb).
       post '/inclamo/tiktok-shop/webhooks', params: '{"type":14}', headers: { 'CONTENT_TYPE' => 'application/json' }
-      expect(not_implemented?).to be(true)
+      expect(response.parsed_body).to eq('error' => 'not_configured')
 
       get '/inclamo/tiktok-shop/callback', params: { code: 'code-for-specs', state: 'state-for-specs' }
       expect(not_implemented?).to be(true)
