@@ -255,6 +255,24 @@ en:
     # custom/config/locales/uk.yml has it too.
     tiktok_shop:
       buyer_name: TikTok Shop buyer
+      # Why a reply did not leave for TikTok Shop
+      # (Inclamo::TiktokShop::SendService): stored on the message as its
+      # error, in the account's language; uk.yml has them too.
+      send_errors:
+        not_connected: This TikTok Shop is not connected, so the reply was not sent. An administrator can connect it again.
+        not_configured: TikTok Shop is not set up on this installation, or the shop holds no authorization, so the reply was not sent.
+        no_conversation: This conversation is not linked to a TikTok Shop conversation, so the reply was not sent.
+        nothing_left: Nothing is left to send once links, web addresses and email addresses are taken out. TikTok Shop does not allow links in messages; send a product or order card instead.
+        unsupported_content: TikTok Shop cannot show this kind of message, so it was not sent.
+        unsupported_attachment: TikTok Shop takes only images (JPG, PNG, GIF or WebP) of at most 10 MB, so the reply was not sent.
+        conversation_closed: "TikTok Shop does not allow messages in this conversation now, so the reply was not sent (%{reason})."
+        refused: "TikTok Shop refused the reply (%{reason})."
+        unauthorized: "TikTok Shop did not accept the shop's authorization, so the reply was not sent. An administrator may need to connect the shop again (%{reason})."
+        throttled: "TikTok Shop is taking too many requests now, so the reply was not sent. Retry later (%{reason})."
+        unreachable: TikTok Shop could not be reached, so the reply was not sent. Retry in a moment.
+        outcome_unknown: "TikTok Shop did not confirm the reply (%{reason}). It may have reached the buyer: check in TikTok Shop before you retry."
+        unexpected: The reply could not be sent to TikTok Shop. Retry in a moment.
+        partly_sent: "%{sent} of %{total} messages of this reply were sent; Retry sends the rest."
       errors:
         forbidden: Only an administrator can connect or disconnect a TikTok Shop.
         not_configured: TikTok Shop is not set up on this installation.

@@ -4,8 +4,9 @@ module Inclamo
   module TiktokShop
     # Chatwoot's SendReplyJob sends an outgoing message of an API inbox as an
     # email notification only (app/jobs/send_reply_job.rb). A TikTok Shop
-    # inbox's replies go to TikTok instead; every other inbox keeps Chatwoot's
-    # route. Prepended to SendReplyJob by custom/config/overlay.rb.
+    # inbox's replies go to TikTok instead (SendService); every other inbox
+    # keeps Chatwoot's route. Prepended to SendReplyJob by
+    # custom/config/overlay.rb.
     module SendReplyRouting
       def perform(message_id)
         message = Message.find_by(id: message_id)
@@ -16,10 +17,12 @@ module Inclamo
 
       private
 
-      # Sends the message to the buyer on TikTok. Not built yet: a TikTok
-      # Shop inbox's reply goes nowhere, and in particular not by email.
-      def tiktok_send(_message)
-        nil
+      # Sends the message to the buyer on TikTok, after the translation step
+      # Chatwoot's job runs before every channel's send.
+      def tiktok_send(message)
+        Captain::Conversation::AgentMessageTranslationService.new(message: message).perform if message.content_attributes['translation_pending']
+
+        Inclamo::TiktokShop::SendService.new(message: message).perform
       end
     end
   end

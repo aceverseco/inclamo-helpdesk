@@ -34,7 +34,7 @@ The helpdesk SHALL accept a TikTok Shop webhook notification only with a valid s
 - **THEN** it is shown as the shop's reply and the conversation is with the team, not the agent
 
 ### Requirement: A reply leaves within TikTok Shop's message rules
-The helpdesk SHALL send a TikTok Shop conversation's replies as plain text of at most 2,000 characters per message, with markdown and links removed, and images, product cards and order cards by their own calls. A send TikTok refuses SHALL be marked failed with TikTok's reason and SHALL be sent again on Retry. Nothing SHALL be sent to a conversation TikTok says cannot receive messages.
+The helpdesk SHALL send a TikTok Shop conversation's replies as plain text of at most 2,000 characters per message, with markdown and links removed, and images, product cards and order cards by their own calls. A send TikTok refuses SHALL be marked failed with TikTok's reason and SHALL be sent again on Retry; Retry SHALL send only the messages of a reply that had not left. Nothing SHALL be sent to a conversation TikTok says cannot receive messages. A reply with nothing left once links are removed, or with an attachment TikTok Shop cannot take, SHALL be marked failed with the reason and nothing of it sent.
 
 #### Scenario: A long reply
 
