@@ -32,6 +32,9 @@ uk:
         outcome_unknown: "TikTok Shop не підтвердив відповідь (%{reason}). Можливо, вона вже дійшла до покупця: перевірте в TikTok Shop, перш ніж надсилати знову."
         unexpected: Не вдалося надіслати відповідь у TikTok Shop. Спробуйте ще раз за хвилину.
         partly_sent: "Надіслано %{sent} з %{total} повідомлень цієї відповіді; повторне надсилання надішле решту."
+      cards:
+        product: "Картка товару: %{title}"
+        order: "Картка замовлення: %{id}"
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:
