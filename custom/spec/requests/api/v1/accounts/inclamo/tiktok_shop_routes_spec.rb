@@ -34,15 +34,17 @@ RSpec.describe 'TikTok Shop routes', type: :request do
       post '/inclamo/tiktok-shop/webhooks', params: '{"type":14}', headers: { 'CONTENT_TYPE' => 'application/json' }
       expect(response.parsed_body).to eq('error' => 'not_configured')
 
+      # The callback's own page: this installation has no TikTok Shop app.
       get '/inclamo/tiktok-shop/callback', params: { code: 'code-for-specs', state: 'state-for-specs' }
-      expect(not_implemented?).to be(true)
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to include('TikTok Shop is not set up on this installation.')
     end
   end
 
   describe 'the connections' do
     it 'lets every member list them and only administrators connect and disconnect' do
       get "#{base}/tiktok_shop/connections", headers: agent.create_new_auth_token, as: :json
-      expect(not_implemented?).to be(true)
+      expect(response).to have_http_status(:ok)
 
       post "#{base}/tiktok_shop/connections/connect", headers: agent.create_new_auth_token, as: :json
       expect(response).to have_http_status(:forbidden)
@@ -50,9 +52,9 @@ RSpec.describe 'TikTok Shop routes', type: :request do
       expect(response).to have_http_status(:forbidden)
 
       post "#{base}/tiktok_shop/connections/connect", headers: admin.create_new_auth_token, as: :json
-      expect(not_implemented?).to be(true)
+      expect(response.parsed_body['error']).to eq('not_configured')
       delete "#{base}/tiktok_shop/connections/#{connection.id}", headers: admin.create_new_auth_token, as: :json
-      expect(not_implemented?).to be(true)
+      expect(response).to have_http_status(:no_content)
     end
   end
 

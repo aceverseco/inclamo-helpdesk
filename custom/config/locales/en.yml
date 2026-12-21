@@ -296,6 +296,13 @@ en:
         video: "[A video. It can be watched in TikTok Shop Seller Center.]"
         image_unavailable: "[An image that could not be copied. It can be seen in TikTok Shop Seller Center.]"
         unsupported: "[A message the helpdesk cannot show. It can be seen in TikTok Shop Seller Center.]"
+      # The page of the authorization callback when it names no account of
+      # this installation (Inclamo::TiktokShop::CallbacksController).
+      callback:
+        title: TikTok Shop
+        invalid_state: This authorization did not start from the helpdesk, or the address was changed. In the helpdesk, open Settings, then TikTok Shop, and press Connect.
+        not_configured: TikTok Shop is not set up on this installation.
+        open_helpdesk: Open the helpdesk
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

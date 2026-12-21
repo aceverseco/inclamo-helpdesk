@@ -56,27 +56,68 @@ Encryption must be configured on the installation (it is on every instance
 `deploy/install.sh` sets up): a shop's tokens are stored encrypted, and a shop
 cannot be connected without it.
 
-## 3. What the helpdesk keeps
+## 3. Connecting a shop
+
+An administrator opens Settings, TikTok Shop, and presses **Connect a TikTok
+Shop**. TikTok Shop's authorization page opens in the same tab; the seller
+signs in with the shop's seller account and authorizes the app. TikTok then
+sends the browser back to the callback, which:
+
+1. checks the `state` of the authorization address: signed for the account
+   and the administrator, usable once, for 30 minutes, and only in the
+   browser that pressed Connect (an HttpOnly cookie). An address forwarded
+   to another browser connects nothing;
+2. exchanges TikTok's authorization code once and reads the shops the seller
+   authorized;
+3. makes one API inbox per shop, named "TikTok Shop · <shop name>", with the
+   account's administrators as its members. A shop this account connected
+   before gets its earlier inbox back, while that inbox exists;
+4. gives each new inbox to the account's AI agent, as a new storefront chat
+   inbox is given. Without a connected AI agent, or when the AI service does
+   not take the inbox, the team answers there, and the settings page says so
+   beside the shop;
+5. returns to the settings page, which says what happened.
+
+A shop already connected to another account of the installation is refused:
+nothing is made for it, and the page says the shop is connected elsewhere.
+An authorization started from TikTok's App Store, without the helpdesk's
+state, connects nothing: the callback asks to start from the settings page.
+
+The settings page lists the account's shops with their status, the inbox and
+who answers there, and, in the last 30 days of TikTok's authorization, when
+it ends (connecting the shop again renews it). **Disconnect** stops a shop;
+**Connect again** brings a stopped shop back.
+
+The SLA policies (see [sla-timers.md](sla-timers.md)) count only a person's
+reply as a first response, so a policy on a shop's inbox would mark every
+conversation the AI agent answered alone as missed. The helpdesk therefore
+does not add one by itself; an account that wants a 24-hour target for the
+conversations its team takes over can add a policy for the inbox.
+
+## 4. What the helpdesk keeps
 
 For each connected shop: TikTok's shop id and name, the shop cipher TikTok's
 calls need, the access and refresh tokens (encrypted), the scopes the seller
 granted, and an API inbox named after the shop. A shop is connected to at most
 one account of the installation at a time.
 
-The helpdesk renews a shop's access token before it runs out, every hour. It
-also asks TikTok every ten minutes for messages its webhook may have missed,
-and reads the shops' products once a day.
+The helpdesk renews a shop's access token before it runs out: every hour it
+renews the tokens that have less than two days left. It also asks TikTok every
+ten minutes for messages its webhook may have missed, and reads the shops'
+products once a day.
 
 When the seller cancels the authorization in TikTok (once TikTok confirms
-that the shop's token no longer reaches the shop), when an administrator
-presses Disconnect, or when the shop's inbox is deleted, the shop's tokens are
-erased and its inbox stops receiving and sending. When TikTok warns that the
+that the shop's token no longer reaches the shop), when TikTok refuses to
+renew the token or the authorization runs out, when an administrator presses
+Disconnect, or when the shop's inbox is deleted, the shop's tokens are erased
+and its inbox stops receiving and sending. Conversations the AI agent holds
+there are handed to the team. The conversations themselves stay, unless the
+inbox was deleted. If TikTok does not answer a renewal, the shop stays
+connected and the next hour tries again. When TikTok warns that the
 authorization runs out soon, the connection keeps working and its last error
-says `authorization_expiring` until the seller authorizes the app again. Conversations the AI agent
-holds there are handed to the team. The conversations themselves stay, unless
-the inbox was deleted.
+says `authorization_expiring` until the seller authorizes the app again.
 
-## 4. What a buyer sees
+## 5. What a buyer sees
 
 Replies leave as plain text: markdown, links, bare domain names and email
 addresses are removed, and a reply longer than 2,000 characters is sent as
@@ -91,7 +132,7 @@ attachment, one with nothing left once its links are taken out, or one TikTok
 says the conversation cannot receive now is marked failed with the reason, and
 Retry sends only the messages of it that had not left.
 
-## 5. What arrives in the inbox
+## 6. What arrives in the inbox
 
 A buyer's TikTok conversation with the shop becomes one conversation of the
 shop's inbox with the buyer's first message, or with the first reply of a
