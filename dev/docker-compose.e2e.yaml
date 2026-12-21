@@ -3,7 +3,9 @@
 # AI service answers for the AI agent (e2e/stand-in-agent/server.mjs). A
 # stand-in for the store app signs the provisioning calls with the stack's own
 # secret and serves a storefront page with the chat widget
-# (e2e/stand-in-app/server.mjs). Never for an instance that serves real
+# (e2e/stand-in-app/server.mjs). A stand-in for TikTok Shop answers the
+# TikTok Shop channel's calls and sends its webhook notifications
+# (e2e/stand-in-tiktok/server.mjs). Never for an instance that serves real
 # customers: the proxy sees the store's access token, the stand-in app creates
 # accounts for whoever reaches it, and Chatwoot is let reach private addresses
 # so that it can call the stand-in.
@@ -42,6 +44,15 @@ x-e2e: &e2e
     # Every account may offer voice in its website widget; the setting of each
     # inbox and the AI agent connection still decide (docs/website-widget.md).
     - INCLAMO_WIDGET_VOICE_ACCOUNTS=*
+    # The TikTok Shop app of this stack (docs/tiktok-shop-channel.md): its
+    # open API and authorization server are the stand-in TikTok Shop
+    # (honoured only with INCLAMO_E2E=1). The app's secret,
+    # TIKTOK_SHOP_APP_SECRET, is made for the stack and comes with its env
+    # file; the helpdesk without provisioning has no key, so no TikTok Shop.
+    - TIKTOK_SHOP_APP_KEY=e2e-tiktok-shop-app
+    - TIKTOK_SHOP_SERVICE_ID=7000000000000000990
+    - INCLAMO_TIKTOK_SHOP_API_URL=http://stand-in-tiktok:8092
+    - INCLAMO_TIKTOK_SHOP_AUTH_URL=http://stand-in-tiktok:8092/auth
 
 services:
   rails:
@@ -76,6 +87,21 @@ services:
       - INCLAMO_APP_PROVISIONING_SECRET=${INCLAMO_APP_PROVISIONING_SECRET:-}
     volumes:
       - ../e2e/stand-in-app:/app:ro
+    restart: unless-stopped
+  # TikTok Shop as the channel sees it: signs with TIKTOK_SHOP_APP_SECRET of
+  # the stack's env file, the one the helpdesk reads; without it every call
+  # is refused. Its notifications go to the helpdesk's webhook.
+  stand-in-tiktok:
+    image: node:24-alpine
+    command: node /tiktok/server.mjs
+    environment:
+      - PORT=8092
+      - HELPDESK_URL=http://rails:3000
+      - TIKTOK_SHOP_APP_KEY=e2e-tiktok-shop-app
+      - TIKTOK_SHOP_SERVICE_ID=7000000000000000990
+      - TIKTOK_SHOP_APP_SECRET=${TIKTOK_SHOP_APP_SECRET:-}
+    volumes:
+      - ../e2e/stand-in-tiktok:/tiktok:ro
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
   # secret (every self-hosted one), on the same database. Started only when it

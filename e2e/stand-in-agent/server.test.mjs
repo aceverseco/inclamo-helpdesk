@@ -15,6 +15,22 @@ const calls = [];
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 
+// The helpdesk's answers in the TikTok Shop conversations 61 to 64: the
+// buyer's one order, another buyer's order answered as unknown, a product
+// that is not live refused, and any other card sent.
+function tiktokAnswer(method, url, body) {
+  const match = url.match(/\/inclamo\/ai\/conversations\/(6[1-4])\/(.*)$/);
+  if (!match) return null;
+  const [, , rest] = match;
+  if (method === 'GET' && rest === 'messages') return [200, { channel: 'tiktok_shop', shopper_files: 0, messages: [{ id: 1, role: 'shopper', text: 'Hello', files: [] }] }];
+  if (method === 'GET' && rest === 'tiktok/orders') return [200, { orders: [{ id: '576000000000000101', status: 'IN_TRANSIT' }] }];
+  if (method === 'GET' && rest.startsWith('tiktok/orders/')) return [404, { error: 'order_not_found', message: 'No such order of the buyer.' }];
+  if (method === 'POST' && rest === 'tiktok/cards' && body?.type === 'product') return [422, { error: 'product_not_live', message: 'Not live.' }];
+  if (method === 'POST' && rest === 'tiktok/cards') return [201, { id: 905 }];
+  if (method === 'POST' && rest === 'reply') return [201, { id: 906 }];
+  return null;
+}
+
 before(async () => {
   // A helpdesk that records what the stand-in asks of it.
   helpdesk = createServer((request, response) => {
@@ -26,6 +42,13 @@ before(async () => {
       if (request.url.endsWith('/inclamo/ai/conversations/88/reply')) {
         response.writeHead(409, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({ error: 'conversation_not_pending', status: 'open' }));
+        return;
+      }
+      // Conversations 61 to 64 are TikTok Shop conversations (docs/ai-connector.md §5.5).
+      const tiktok = tiktokAnswer(request.method, request.url, body ? JSON.parse(body) : null);
+      if (tiktok) {
+        response.writeHead(tiktok[0], { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify(tiktok[1]));
         return;
       }
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -176,6 +199,35 @@ test('ends the turn when its protected reply is refused: no retry, no hand-over,
   const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
   assert.ok(log.some(entry => entry.kind === 'turn_ended' && entry.conversation_id === 88 && entry.reason === 'conversation_not_pending'));
   assert.ok(!log.some(entry => entry.kind === 'turn_failed' && entry.conversation_id === 88));
+});
+
+test('in a TikTok Shop conversation answers from the buyer\'s TikTok orders with a card, never from another buyer\'s, and with no link', async () => {
+  const { connection_id: id } = await connect();
+  calls.length = 0;
+  const tiktok = (conversationId, content) =>
+    event({ content, conversation: { id: conversationId, inbox_id: 3, status: 'pending', custom_attributes: { inclamo_channel: 'tiktok_shop' } } });
+  for (const body of [tiktok(61, 'Where is my order?'), tiktok(62, 'Where is order 576000000000000999?'), tiktok(63, 'Do you have product 1729000000000000999?'), tiktok(64, 'I want a refund')]) {
+    const raw = JSON.stringify(body);
+    assert.equal((await post(`/webhooks/${id}`, raw, signed(raw))).status, 200);
+  }
+  await agent.idle();
+
+  const path = (conversation, rest) => `/api/v1/accounts/1/inclamo/ai/conversations/${conversation}/${rest}`;
+  const replies = conversation => calls.filter(call => call.url === path(conversation, 'reply')).map(call => call.body.content);
+  const cards = conversation => calls.filter(call => call.url === path(conversation, 'tiktok/cards')).map(call => call.body);
+  const intro = 'Hi, I am the AI assistant of this shop. ';
+  assert.deepEqual(replies(61), [`${intro}Your order 576000000000000101 is in transit.`]);
+  assert.deepEqual(cards(61), [{ type: 'order', order_id: '576000000000000101' }]);
+  assert.deepEqual(replies(62), [`${intro}I can only see the orders of this TikTok account.`]);
+  assert.deepEqual(cards(62), []);
+  assert.ok(calls.some(call => call.url === path(62, 'tiktok/orders/576000000000000999')));
+  assert.deepEqual(cards(63), [{ type: 'product', product_id: '1729000000000000999' }]);
+  assert.deepEqual(replies(63), [`${intro}That product is not available in this shop on TikTok now.`]);
+  assert.match(replies(64)[0], /in TikTok/);
+  for (const text of [61, 62, 63, 64].flatMap(replies)) assert.doesNotMatch(text, /https?:|www\.|@|\.com\b/);
+  assert.ok(!calls.some(call => /\/conversations\/6[1-4]\/(orders|proposals)/.test(call.url)), 'no store order call in a TikTok Shop conversation');
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
+  assert.ok(log.some(entry => entry.kind === 'tiktok_channel' && entry.conversation_id === 61 && entry.channel === 'tiktok_shop'));
 });
 
 test('takes no turn for its own replies, private notes, other inboxes or a conversation that is not pending', async () => {

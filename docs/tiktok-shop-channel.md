@@ -155,3 +155,25 @@ and buyer id, never an email address or a phone number.
   replies, and TikTok's system lines as activity, without a hand-over.
 - Messages TikTok marks as not for display (a rating request, for instance)
   are not shown, and the helpdesk's own replies are never shown twice.
+
+## 7. Testing without TikTok
+
+The end-to-end tests (`e2e/tests/tiktok-shop-channel.spec.mjs`, one test per
+scenario of `docs/behavior/tiktok-shop-channel/spec.md`) run against a
+stand-in TikTok Shop, `e2e/stand-in-tiktok/server.mjs`. It plays the
+authorization server, the signed open API calls the channel makes and the
+signed webhook, as TikTok Shop's reference pages describe them, and echoes
+every message the helpdesk sends, before or after answering the send. The
+stack points the helpdesk at it with `INCLAMO_TIKTOK_SHOP_API_URL` and
+`INCLAMO_TIKTOK_SHOP_AUTH_URL`, honoured only with `INCLAMO_E2E=1`, and makes
+an app secret for the run. TikTok's authorization page is never opened: the
+test answers the browser's visit to it with the helpdesk's callback. The AI
+agent is the stand-in agent, whose rules for a TikTok Shop conversation are
+described at its `tiktokTurn`.
+
+The stand-in's own tests (`node --test e2e/stand-in-tiktok/server.test.mjs`)
+check it against the signature examples of TikTok's pages. Where the pages are
+silent the stand-in follows the helpdesk's reading: the numbers of the
+deauthorization notification (6) and of the refusal codes for a signature or a
+token. Those, and the real seller's authorization, are checked only against
+TikTok Shop itself.
