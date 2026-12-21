@@ -44,9 +44,12 @@ module Inclamo
         id && orders.find(id)
       end
 
+      # Chatwoot keeps a message's content_attributes as a JSON string inside
+      # its json column (Message's store with a JSON coder), so the value is
+      # unwrapped first, as Chatwoot's own Message.not_forwarded does.
       def newest_order_card_id
         @conversation.messages.where(message_type: %i[incoming outgoing], private: false)
-                     .where("content_attributes::jsonb -> ? ->> 'type' = 'order'", Mapping::CARD_ATTRIBUTE)
+                     .where("(messages.content_attributes #>> '{}')::jsonb -> ? ->> 'type' = 'order'", Mapping::CARD_ATTRIBUTE)
                      .reorder(created_at: :desc, id: :desc).limit(CARD_LOOKBACK)
                      .lazy.filter_map { |message| Mapping.card(message)&.fetch('id') }.first
       end

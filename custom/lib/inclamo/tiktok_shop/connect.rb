@@ -17,6 +17,7 @@ module Inclamo
     #   storefront chat inbox does (Inclamo::Ai::ChangeInboxes), once it is
     #   committed. Without a live AI connection, or when the AI service does
     #   not take it, the team answers there and the settings page says so.
+    # - Each connected shop's live products are read at once (CatalogSyncJob).
     class Connect
       INBOX_NAME = 'TikTok Shop · %<shop>s'
 
@@ -70,6 +71,7 @@ module Inclamo
           new_inboxes << inbox if inbox
         end
         hand_to_agent(new_inboxes)
+        read_products(connected)
         Result.new(outcome: connected.any? ? 'connected' : 'connected_elsewhere', connected: connected, elsewhere: elsewhere)
       end
 
@@ -133,6 +135,12 @@ module Inclamo
       rescue StandardError => e
         Rails.logger.warn("[inclamo] the AI agent of account #{@account.id} was not given the TikTok Shop inboxes #{inboxes.map(&:id)}: #{e.class}")
         nil
+      end
+
+      # The team's product picker and the AI agent find the shop's products
+      # from the start, not only after the nightly sync.
+      def read_products(connections)
+        connections.each { |connection| Inclamo::TiktokShop::CatalogSyncJob.perform_later(connection.id) }
       end
 
       def report(error)

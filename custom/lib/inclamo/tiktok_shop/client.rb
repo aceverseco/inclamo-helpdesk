@@ -93,11 +93,6 @@ module Inclamo
         request(:post, '/customer_service/202309/images/upload', multipart: { boundary: boundary, body: body })
       end
 
-      # Mark Buyer Messages as Read: every message of the buyer in the conversation.
-      def read_messages(conversation_id)
-        request(:post, "/customer_service/202309/conversations/#{segment(conversation_id)}/messages/read", body: {})
-      end
-
       # --- Orders and fulfillment ----------------------------------------
 
       # Get Order List: the buyer's orders, newest first. `page_size` 1-100.

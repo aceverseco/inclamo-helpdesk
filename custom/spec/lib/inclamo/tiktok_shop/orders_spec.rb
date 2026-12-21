@@ -7,23 +7,23 @@ require Rails.root.join('custom/spec/support/tiktok_shop_api_stubs')
 RSpec.describe Inclamo::TiktokShop::Orders do
   include TiktokShopApiStubs
 
-  around { |example| with_modified_env(TIKTOK_APP_ENV) { example.run } }
+  around { |example| with_modified_env(TiktokShopApiStubs::TIKTOK_APP_ENV) { example.run } }
 
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox) }
   let(:conversation) do
     Inclamo::TiktokShop::Mapping.find_or_create_conversation!(
-      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: BUYER_ID, nickname: 'Example Buyer' }
+      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: TiktokShopApiStubs::BUYER_ID, nickname: 'Example Buyer' }
     )
   end
   let(:orders) { described_class.new(connection: connection, conversation: conversation) }
 
   it "lists only the buyer's orders, newest first, asking TikTok by the buyer's id" do
     seen = []
-    stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => [tiktok_order, tiktok_order(id: '576000000000000009', user_id: OTHER_BUYER_ID)] },
+    stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => [tiktok_order, tiktok_order(id: '576000000000000009', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] },
                 seen: seen)
 
     expect(orders.list.map { |order| order[:id] }).to eq(['576000000000000001'])
-    expect(JSON.parse(seen.sole.body)).to eq('buyer_user_id' => BUYER_ID)
+    expect(JSON.parse(seen.sole.body)).to eq('buyer_user_id' => TiktokShopApiStubs::BUYER_ID)
     expect(tiktok_query(seen.sole).slice('page_size', 'sort_field', 'sort_order'))
       .to eq('page_size' => '10', 'sort_field' => 'create_time', 'sort_order' => 'DESC')
   end
@@ -52,7 +52,7 @@ RSpec.describe Inclamo::TiktokShop::Orders do
   end
 
   it "answers nothing for another buyer's order, an unknown order or an id that is not one" do
-    stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: OTHER_BUYER_ID)] })
+    stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
     expect(orders.find('576000000000000001')).to be_nil
 
     stub_tiktok(:get, '/order/202507/orders', {}, code: 21_008_111)
@@ -69,7 +69,7 @@ RSpec.describe Inclamo::TiktokShop::Orders do
   end
 
   it 'reads nothing for a conversation whose buyer TikTok did not name' do
-    conversation.update!(additional_attributes: conversation.additional_attributes.merge('tiktok_buyer_user_id' => OTHER_BUYER_ID))
+    conversation.update!(additional_attributes: conversation.additional_attributes.merge('tiktok_buyer_user_id' => TiktokShopApiStubs::OTHER_BUYER_ID))
 
     expect(described_class.new(connection: connection, conversation: conversation.reload).list).to eq([])
     expect(a_request(:post, %r{/order/202309/orders/search})).not_to have_been_made

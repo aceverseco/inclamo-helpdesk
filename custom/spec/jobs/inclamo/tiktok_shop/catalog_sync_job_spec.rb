@@ -7,7 +7,7 @@ require Rails.root.join('custom/spec/support/tiktok_shop_api_stubs')
 RSpec.describe Inclamo::TiktokShop::CatalogSyncJob do
   include TiktokShopApiStubs
 
-  around { |example| with_modified_env(TIKTOK_APP_ENV) { example.run } }
+  around { |example| with_modified_env(TiktokShopApiStubs::TIKTOK_APP_ENV) { example.run } }
 
   let!(:connected) { create(:inclamo_tiktok_shop_connection) }
   let!(:revoked) { create(:inclamo_tiktok_shop_connection, status: 'revoked', access_token: nil, refresh_token: nil) }

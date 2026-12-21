@@ -5,8 +5,7 @@ require Rails.root.join('custom/spec/support/ai_service_stubs')
 
 # The TikTok Shop channel's addresses (docs/tiktok-shop-channel.md,
 # docs/ai-connector.md §5.5): each one is drawn and reaches its controller,
-# which answers 501 until it is built, after the checks every call of its
-# kind makes.
+# after the checks every call of its kind makes.
 RSpec.describe 'TikTok Shop routes', type: :request do
   include AiServiceStubs
 
@@ -22,10 +21,6 @@ RSpec.describe 'TikTok Shop routes', type: :request do
   let(:website) { create(:channel_widget, account: account).inbox }
   let(:other_conversation) { create(:conversation, account: account, inbox: website) }
   let(:base) { "/api/v1/accounts/#{account.id}/inclamo" }
-
-  def not_implemented?
-    response.status == 501 && response.parsed_body == { 'error' => 'not_implemented' }
-  end
 
   describe "TikTok's calls" do
     it 'reaches the webhook and the callback' do

@@ -93,7 +93,7 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
 
     described_class.perform_now
 
-    expect(a_request(:get, %r{\A#{api}/}).times(Inclamo::TiktokShop::Inbound::Sync::CALLS)).to have_been_made
+    expect(a_request(:get, %r{\A#{api}/})).to have_been_made.times(Inclamo::TiktokShop::Inbound::Sync::CALLS)
   end
 
   it 'leaves a shop for the next run when its daily quota is used up' do

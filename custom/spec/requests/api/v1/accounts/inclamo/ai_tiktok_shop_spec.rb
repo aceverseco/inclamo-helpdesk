@@ -9,7 +9,7 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
   include AiServiceStubs
   include TiktokShopApiStubs
 
-  around { |example| with_modified_env(TIKTOK_APP_ENV) { example.run } }
+  around { |example| with_modified_env(TiktokShopApiStubs::TIKTOK_APP_ENV) { example.run } }
 
   let(:account) { create(:account) }
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
@@ -18,7 +18,7 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
   let(:bot_headers) { { 'api_access_token' => bot.access_token.token } }
   let(:conversation) do
     Inclamo::TiktokShop::Mapping.find_or_create_conversation!(
-      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: BUYER_ID, nickname: 'Example Buyer' }
+      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: TiktokShopApiStubs::BUYER_ID, nickname: 'Example Buyer' }
     ).tap { |made| made.update!(status: :pending) }
   end
   let(:base) { "/api/v1/accounts/#{account.id}/inclamo/ai/conversations/#{conversation.display_id}" }
@@ -30,7 +30,7 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
 
   describe 'the orders' do
     it "answers only the conversation buyer's orders, newest first, at most 10" do
-      listed = (1..11).map { |n| tiktok_order(id: format('5760000000000000%02d', n)) } + [tiktok_order(id: '576000000000000099', user_id: OTHER_BUYER_ID)]
+      listed = (1..11).map { |n| tiktok_order(id: format('5760000000000000%02d', n)) } + [tiktok_order(id: '576000000000000099', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)]
       stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => listed })
 
       body = call(:get, 'tiktok/orders')
@@ -46,7 +46,7 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       stub_tiktok(:get, '/fulfillment/202309/orders/576000000000000001/tracking', tiktok_tracking)
       expect(call(:get, 'tiktok/orders/576000000000000001')['order']).to include('status' => 'IN_TRANSIT', 'tracking' => have_attributes(size: 2))
 
-      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: OTHER_BUYER_ID)] })
+      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
       other = call(:get, 'tiktok/orders/576000000000000001')
       stub_tiktok(:get, '/order/202507/orders', {}, code: 21_008_111)
       unknown = call(:get, 'tiktok/orders/576000000000000001')
@@ -79,7 +79,8 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
     it 'answers only products live on TikTok' do
       create(:inclamo_tiktok_shop_product, connection: connection, product_id: '1729000000000000001', sku_id: '1729100000000000001',
                                            title: 'Desk lamp', seller_sku: 'LAMP-BLK')
-      create(:inclamo_tiktok_shop_product, connection: connection, title: 'Desk lamp (old)', seller_sku: 'LAMP-OLD', status: 'SELLER_DEACTIVATED')
+      create(:inclamo_tiktok_shop_product, connection: connection, product_id: '1729000000000000002', sku_id: '1729100000000000002',
+                                           title: 'Desk lamp (old)', seller_sku: 'LAMP-OLD', status: 'SELLER_DEACTIVATED')
 
       expect(call(:get, 'tiktok/products', { query: 'LAMP-BLK' })['products'].pluck('product_id')).to eq(['1729000000000000001'])
       expect(call(:get, 'tiktok/products', { query: 'LAMP-OLD' })['products']).to eq([])
@@ -104,7 +105,7 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       call(:post, 'tiktok/cards', { type: 'order', order_id: '576000000000000001' })
       expect(response).to have_http_status(:created)
 
-      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: OTHER_BUYER_ID)] })
+      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
       expect(call(:post, 'tiktok/cards', { type: 'order', order_id: '576000000000000001' })).to include('error' => 'order_not_found')
       expect(response).to have_http_status(:not_found)
     end

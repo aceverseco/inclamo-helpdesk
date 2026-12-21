@@ -24,7 +24,8 @@ module Inclamo
       #   hand-over.
       #
       # A message the helpdesk sent comes back on the webhook with the role it
-      # was sent with (ROBOT for the AI agent, CUSTOMER_SERVICE for a person),
+      # was sent with (ROBOT for the AI agent, CUSTOMER_SERVICE for a person,
+      # SYSTEM for one no one wrote: SendService),
       # sometimes before the send call has returned. Its id is then not known
       # yet, but the send's pending key is: while a send of the conversation is
       # in flight, such a message is left for a moment (`:in_flight`) and looked
@@ -45,8 +46,9 @@ module Inclamo
         # (an image upload, then the message) are each limited to
         # Client::DEFAULT_TIME_LIMIT seconds.
         IN_FLIGHT = 60.seconds
-        # The roles the helpdesk sends with: a message in them may be ours.
-        SENT_ROLES = [SENDER_ROLE_AGENT, SENDER_ROLE_PERSON].freeze
+        # The roles the helpdesk sends with (SendService#sender_role): a message
+        # in them may be ours.
+        SENT_ROLES = [SENDER_ROLE_AGENT, SENDER_ROLE_PERSON, ROLE_SYSTEM].freeze
         # The roles whose message opens a conversation in the helpdesk.
         OPENING_ROLES = [ROLE_BUYER, ROLE_CUSTOMER_SERVICE].freeze
         OUTGOING_ROLES = [ROLE_CUSTOMER_SERVICE, ROLE_SHOP, ROLE_ROBOT].freeze

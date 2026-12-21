@@ -86,6 +86,7 @@ RSpec.describe 'TikTok Shop authorization callback', type: :request do
                                             refresh_token: 'new-refresh-token-for-specs', last_error: nil)
       expect(connection.granted_scopes).to include('seller.customer_service')
       expect(connection.access_token_expires_at).to be_within(1.minute).of(7.days.from_now)
+      expect(Inclamo::TiktokShop::CatalogSyncJob).to have_been_enqueued.with(connection.id)
 
       inbox = connection.inbox
       expect(inbox).to have_attributes(name: 'TikTok Shop · Example TikTok Shop', channel_type: 'Channel::Api')

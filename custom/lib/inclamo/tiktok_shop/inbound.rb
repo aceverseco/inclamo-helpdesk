@@ -95,7 +95,7 @@ module Inclamo
           return :not_confirmed
         end
 
-        connection.revoke!
+        connection.revoke!('seller_deauthorization')
         :revoked
       end
 

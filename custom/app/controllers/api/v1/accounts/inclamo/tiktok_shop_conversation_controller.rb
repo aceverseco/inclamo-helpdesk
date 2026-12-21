@@ -15,8 +15,4 @@ class Api::V1::Accounts::Inclamo::TiktokShopConversationController < Api::V1::Ac
 
     render json: { error: 'not_tiktok_shop', message: I18n.t('inclamo.tiktok_shop.errors.not_tiktok_shop') }, status: :conflict
   end
-
-  def not_implemented
-    render json: { error: 'not_implemented' }, status: :not_implemented
-  end
 end

@@ -7,7 +7,7 @@ require Rails.root.join('custom/spec/support/tiktok_shop_api_stubs')
 RSpec.describe Inclamo::TiktokShop::Products do
   include TiktokShopApiStubs
 
-  around { |example| with_modified_env(TIKTOK_APP_ENV) { example.run } }
+  around { |example| with_modified_env(TiktokShopApiStubs::TIKTOK_APP_ENV) { example.run } }
 
   let(:connection) { create(:inclamo_tiktok_shop_connection) }
   let(:paused) { [] }
@@ -83,7 +83,7 @@ RSpec.describe Inclamo::TiktokShop::Products do
     it "reads every live product page by page, with TikTok's price and stock, and removes what is no longer live" do
       gone = row(product_id: '1729000000000000077', sku_id: '1729100000000000077')
       seen = []
-      stub_request(:post, %r{\A#{TIKTOK_API}/product/202502/products/search\?}).to_return do |request|
+      stub_request(:post, %r{\A#{TiktokShopApiStubs::TIKTOK_API}/product/202502/products/search\?}).to_return do |request|
         seen << request
         page = tiktok_query(request)['page_token'].present? ? { 'products' => [{ 'id' => '1729000000000000002' }] } : { 'products' => [{ 'id' => '1729000000000000001' }], 'next_page_token' => 'page-2' }
         { status: 200, body: { code: 0, message: 'Success', request_id: 'r', data: page }.to_json, headers: { 'Content-Type' => 'application/json' } }

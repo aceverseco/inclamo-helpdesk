@@ -17,8 +17,4 @@ class Api::V1::Accounts::Inclamo::AiTiktokShopController < Api::V1::Accounts::In
 
     refuse(:not_tiktok_shop, :conflict)
   end
-
-  def not_implemented
-    render json: { error: 'not_implemented' }, status: :not_implemented
-  end
 end

@@ -111,9 +111,10 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
-# TikTok Shop: the seller's tokens and authorization code, the app's secret,
-# and the content of a buyer's message in TikTok's webhook.
-Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content']
+# TikTok Shop: the seller's tokens and authorization code (the callback's
+# `code` is hidden above, its single-use `state` here, as a whole name), the
+# app's secret, and the content of a buyer's message in TikTok's webhook.
+Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).

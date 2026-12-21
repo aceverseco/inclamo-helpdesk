@@ -10,14 +10,14 @@ require Rails.root.join('custom/spec/support/tiktok_shop_api_stubs')
 RSpec.describe 'TikTok Shop section of a conversation', type: :request do
   include TiktokShopApiStubs
 
-  around { |example| with_modified_env(TIKTOK_APP_ENV) { example.run } }
+  around { |example| with_modified_env(TiktokShopApiStubs::TIKTOK_APP_ENV) { example.run } }
 
   let(:account) { create(:account) }
   let(:agent) { create(:user, account: account, role: :agent) }
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account, shop_name: 'Example Lamps') }
   let(:conversation) do
     Inclamo::TiktokShop::Mapping.find_or_create_conversation!(
-      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: BUYER_ID, nickname: 'Example Buyer' }
+      connection, tiktok_conversation_id: '7400000000000000001', buyer: { user_id: TiktokShopApiStubs::BUYER_ID, nickname: 'Example Buyer' }
     )
   end
   let(:base) { "/api/v1/accounts/#{account.id}/inclamo/tiktok_shop/conversations/#{conversation.display_id}" }
@@ -37,7 +37,7 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
   describe 'the panel' do
     it "lists only this buyer's TikTok Shop orders with status, packages and a cancellation request" do
       stub_tiktok(:post, '/order/202309/orders/search',
-                  { 'orders' => [tiktok_order(is_buyer_request_cancel: true), tiktok_order(id: '576000000000000009', user_id: OTHER_BUYER_ID)] })
+                  { 'orders' => [tiktok_order(is_buyer_request_cancel: true), tiktok_order(id: '576000000000000009', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
 
       body = call(:get, 'panel')
 
@@ -66,7 +66,7 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
 
     it 'does not show an order of another buyer, typed or carded' do
       stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => [] })
-      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: OTHER_BUYER_ID)] })
+      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
       buyer_card('order', '576000000000000001')
 
       expect(call(:get, 'panel')['card_order']).to be_nil
@@ -122,7 +122,8 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
   describe 'the products' do
     it "offers only the shop's live products, with TikTok's price and stock" do
       create(:inclamo_tiktok_shop_product, connection: connection, product_id: '1729000000000000001', sku_id: '1729100000000000001', title: 'Desk lamp')
-      create(:inclamo_tiktok_shop_product, connection: connection, title: 'Desk lamp (old)', status: 'SELLER_DEACTIVATED')
+      create(:inclamo_tiktok_shop_product, connection: connection, product_id: '1729000000000000002', sku_id: '1729100000000000002',
+                                             title: 'Desk lamp (old)', status: 'SELLER_DEACTIVATED')
 
       body = call(:get, 'products', { query: 'lamp' })
 
@@ -155,7 +156,7 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
 
     it "sends no card for a product that is not live, another buyer's order or nothing named" do
       stub_tiktok(:get, '/product/202309/products/1729000000000000001', tiktok_product(status: 'PLATFORM_DEACTIVATED'))
-      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: OTHER_BUYER_ID)] })
+      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
 
       expect(call(:post, 'cards', { type: 'product', product_id: '1729000000000000001' })).to include('error' => 'product_not_live')
       expect(response).to have_http_status(:unprocessable_entity)
