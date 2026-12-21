@@ -80,3 +80,9 @@ several messages split at sentence boundaries, as TikTok Shop's messaging rules
 ask. The AI agent's replies carry TikTok's robot sender role, a person's the
 customer service role. Products and orders are sent as TikTok's own product and
 order cards, never as links.
+
+Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
+after the reply's text. A reply TikTok refuses, one with another kind of
+attachment, one with nothing left once its links are taken out, or one TikTok
+says the conversation cannot receive now is marked failed with the reason, and
+Retry sends only the messages of it that had not left.
