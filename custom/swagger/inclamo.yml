@@ -3588,8 +3588,10 @@ paths:
       tags: [TikTok Shop connection]
       operationId: inclamoTiktokShopConnections
       summary: The account's TikTok Shop connections
-      description: Every member may read them. No answer carries a token.
-      x-notes: The fields of a connection are not settled yet.
+      description: |
+        Every member may read them: every shop the account connected, the
+        stopped ones too, connected first. No answer carries a token or the
+        shop's cipher.
       responses:
         '200':
           description: The connections, and whether the installation offers TikTok Shop.
@@ -3608,13 +3610,24 @@ paths:
       operationId: inclamoTiktokShopConnect
       summary: Start connecting a shop
       description: |
-        Answers the address of TikTok's authorization page. The seller
-        authorizes the app there; TikTok then sends the browser back to the
-        installation, which connects the shop.
+        Answers the address of TikTok's authorization page, with a `state`
+        signed for this account and administrator that can be used once within
+        30 minutes. The answer also sets an HttpOnly cookie for the callback
+        path: TikTok's callback connects the shop only in the browser that
+        pressed Connect. The seller authorizes the app on TikTok's page; TikTok
+        then sends the browser back to the installation's callback, which
+        connects every shop the seller authorized, each with an API inbox of
+        its own, and returns to the TikTok Shop settings page with the result.
+        Nothing is copied by hand.
       x-required-role: administrator
       responses:
         '200':
           description: The authorization address.
+          headers:
+            Set-Cookie:
+              description: The callback's cookie (`inclamo_tiktok_shop_connect`, HttpOnly, SameSite=Lax, path `/inclamo/tiktok-shop/callback`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3628,6 +3641,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/OverlayForbidden'
+        '422':
+          description: '`not_configured` (the installation has no TikTok Shop app) or `encryption_not_configured`, with a message.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections/{id}:
     parameters:
@@ -3640,6 +3659,9 @@ paths:
       description: |
         The shop's tokens are erased and its inbox stops receiving and
         sending. Conversations the AI agent holds there are handed to the team.
+        The connection and the inbox stay, with their conversations; Connect
+        brings the shop back to the same inbox. A shop of another account is
+        not found.
       x-required-role: administrator
       responses:
         '204':
@@ -6095,18 +6117,21 @@ components:
               type: string
     TiktokShopConnections:
       type: object
-      required: [configured, connections]
+      required: [configured, encryption_configured, connections]
       properties:
         configured:
           type: boolean
           description: Whether this installation offers TikTok Shop at all.
+        encryption_configured:
+          type: boolean
+          description: Whether a shop can be connected here; its tokens are stored encrypted.
         connections:
           type: array
           items:
             $ref: '#/components/schemas/TiktokShopConnection'
     TiktokShopConnection:
       type: object
-      required: [id, shop_id, shop_name, status, inbox_id]
+      required: [id, shop_id, shop_name, shop_region, status, reason, inbox_id, inbox_name, ai_agent, connected_at, disconnected_at, authorization_expires_at]
       properties:
         id: {type: integer}
         shop_id: {type: string}
@@ -6114,7 +6139,20 @@ components:
         shop_region: {type: ['string', 'null']}
         status:
           type: string
+          description: '`expired` when the authorization ran out, `revoked` when the seller cancelled it or TikTok refused its renewal, `disconnected` by an administrator or a deleted inbox.'
           enum: [connected, expired, revoked, disconnected]
+        reason:
+          type: ['string', 'null']
+          description: Why a stopped shop stopped, a short code (for example `seller_deauthorization`, `refresh_refused`, `inbox_deleted`); null while connected.
         inbox_id: {type: ['integer', 'null']}
+        inbox_name: {type: ['string', 'null']}
+        ai_agent:
+          type: boolean
+          description: Whether the account's AI agent answers in the shop's inbox; otherwise the team does.
         connected_at: {type: ['string', 'null'], format: date-time}
+        disconnected_at: {type: ['string', 'null'], format: date-time}
+        authorization_expires_at:
+          type: ['string', 'null']
+          format: date-time
+          description: When the seller's authorization ends, after which the shop must be connected again; null once stopped.
       additionalProperties: true

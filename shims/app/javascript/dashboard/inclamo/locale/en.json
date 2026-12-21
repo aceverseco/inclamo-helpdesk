@@ -1424,7 +1424,44 @@
     "SETTINGS": {
       "MENU": "TikTok Shop",
       "TITLE": "TikTok Shop",
-      "INTRO": "Answer your TikTok Shop buyers' messages here, together with your team and the AI agent."
+      "INTRO": "Answer your TikTok Shop buyers' messages here, together with your team and the AI agent.",
+      "LOADING": "Loading your TikTok Shops…",
+      "FAILED": "Your TikTok Shops could not be loaded. Reload the page to try again.",
+      "NOT_CONFIGURED": "TikTok Shop is not set up on this helpdesk. Its operator can set it up; until then there is nothing to connect.",
+      "NO_ENCRYPTION": "Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator.",
+      "CONNECT": "Connect a TikTok Shop",
+      "CONNECT_NOTE": "TikTok Shop opens in this tab: sign in with the shop's seller account and authorize the helpdesk. Nothing has to be copied. Each shop you authorize gets an inbox of its own.",
+      "CONNECT_AGAIN": "Connect again",
+      "CONNECT_FAILED": "TikTok Shop's authorization page could not be opened. Try again.",
+      "NONE": "No TikTok Shop is connected yet.",
+      "STATUS": {
+        "connected": "Connected",
+        "expired": "Authorization expired",
+        "revoked": "Authorization cancelled or refused by TikTok",
+        "disconnected": "Disconnected"
+      },
+      "INBOX": "Inbox: {name}",
+      "AI_AGENT": "The AI agent answers here; your team takes over when needed.",
+      "TEAM": "Your team answers here.",
+      "AI_AGENT_LINK": "Give this inbox to the AI agent",
+      "EXPIRES": "TikTok's authorization of this shop ends on {date}. Connect it again before then to keep it running.",
+      "STOPPED": "Nothing is received or sent for this shop any more. Its conversations stay in the inbox; connect it again to continue there.",
+      "DISCONNECT": "Disconnect",
+      "DISCONNECT_CONFIRM": "Disconnect {shop}? Nothing more is received or sent for it, and the conversations the AI agent holds there go to your team.",
+      "DISCONNECT_FAILED": "The shop could not be disconnected. Try again.",
+      "RESULTS": {
+        "connected": "TikTok Shop connected. Shops connected now: {count}.",
+        "ELSEWHERE_TOO": "Shops left out because they are connected to another account of this helpdesk: {count}.",
+        "connected_elsewhere": "This shop is already connected to another account of this helpdesk, so nothing was connected here. Disconnect it there first.",
+        "denied": "The authorization was declined in TikTok Shop, so nothing was connected.",
+        "expired": "The authorization took too long, or came back to another browser. Press Connect again in this browser.",
+        "forbidden": "Only an administrator can connect a TikTok Shop.",
+        "not_seller": "The authorization came from a TikTok account that is not a seller. Sign in with the shop's seller account and connect again.",
+        "no_shops": "The authorization named no shop. Choose the shop in TikTok Shop and connect again.",
+        "authorization_failed": "TikTok Shop did not accept the authorization. Connect again.",
+        "tiktok_unavailable": "TikTok Shop did not answer, so nothing was connected. Try again in a moment.",
+        "encryption_not_configured": "Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator."
+      }
     },
     "PANEL": {
       "TITLE": "TikTok Shop",

@@ -2,7 +2,7 @@
 // entry a route and a line in the sidebar's Settings group. Load the page
 // only when its route opens: the settings frame itself imports the router.
 import { t } from './i18n';
-import { ORDER_ROLES_ROUTE, RULE_PRESETS_ROUTE, DISCOUNT_SETTINGS_ROUTE, SLA_POLICIES_ROUTE, AI_AGENT_ROUTE, SETUP_ROUTE, TEAM_QUEUES_ROUTE } from './routes';
+import { ORDER_ROLES_ROUTE, RULE_PRESETS_ROUTE, DISCOUNT_SETTINGS_ROUTE, SLA_POLICIES_ROUTE, AI_AGENT_ROUTE, SETUP_ROUTE, TEAM_QUEUES_ROUTE, TIKTOK_SHOP_ROUTE } from './routes';
 
 export default [
   {
@@ -76,6 +76,16 @@ export default [
     label: () => t('SETTINGS.AI_AGENT.MENU'),
     icon: 'i-lucide-bot',
     component: () => import('./components/AiAgentPage.vue'),
+    permissions: ['administrator'],
+  },
+  {
+    name: TIKTOK_SHOP_ROUTE,
+    // The address TikTok's authorization comes back to, through the
+    // helpdesk's callback (Inclamo::TiktokShop::CallbacksController).
+    path: 'tiktok-shop',
+    label: () => t('TIKTOK_SHOP.SETTINGS.MENU'),
+    icon: 'i-lucide-shopping-cart',
+    component: () => import('./components/TikTokShopPage.vue'),
     permissions: ['administrator'],
   },
 ];
