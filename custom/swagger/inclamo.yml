@@ -95,6 +95,10 @@ tags:
       with 401.
   - name: Shopper requests
     description: Shopify's requests about one shopper (erasure, data request). Administrators only.
+  - name: TikTok Shop connection
+    description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
+  - name: TikTok Shop panel
+    description: The TikTok Shop section of a conversation, and the cards a member sends to the buyer.
 x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
@@ -104,6 +108,8 @@ x-tagGroups:
     tags: [Shopify connection, Order panel, Order actions, Macros, Discounts, Rule presets, Staff permissions, Shopper requests]
   - name: AI agent
     tags: [AI agent connection, AI policies, AI proposals, AI agent connector]
+  - name: TikTok Shop
+    tags: [TikTok Shop connection, TikTok Shop panel]
 
 paths:
   # ───────────────────────────── Instance ─────────────────────────────
@@ -3439,6 +3445,312 @@ paths:
               schema:
                 $ref: '#/components/schemas/CallRefusal'
 
+  # ──────────────────────────── TikTok Shop ────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopOrders
+      summary: The TikTok Shop buyer's orders
+      description: |
+        Only the conversation's buyer's orders of the conversation's shop,
+        newest first, at most 10 (docs/ai-connector.md §5.5).
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      responses:
+        '200':
+          description: The buyer's orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: '#/components/schemas/TiktokShopOrder'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders/{order_id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/TiktokShopOrderId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopOrder
+      summary: One of the buyer's TikTok Shop orders, with its tracking
+      description: |
+        An order of another buyer is answered exactly as an order that does
+        not exist (`404 order_not_found`).
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/TiktokShopOrderDetail'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopProducts
+      summary: The shop's live products, by title or SKU
+      description: Only products TikTok lists as live (`ACTIVATE`), at most 10.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TiktokShopProductQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/TiktokShopProducts'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/cards:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopCard
+      summary: Send a product or order card, only while the conversation is Pending
+      description: |
+        Checked and saved under the conversation's lock, as the protected
+        reply (docs/ai-connector.md §5.4). A product card names a live
+        product of the shop; an order card names one of the buyer's orders.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        $ref: '#/components/requestBodies/TiktokShopCard'
+      responses:
+        '201':
+          $ref: '#/components/responses/TiktokShopCardPosted'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          description: '`not_tiktok_shop`, or `conversation_not_pending` with the conversation''s `status`. Nothing was sent.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        examples: [open]
+        '422':
+          $ref: '#/components/responses/TiktokShopCardRefused'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopConnections
+      summary: The account's TikTok Shop connections
+      description: Every member may read them. No answer carries a token.
+      x-notes: The fields of a connection are not settled yet.
+      responses:
+        '200':
+          description: The connections, and whether the installation offers TikTok Shop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TiktokShopConnections'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections/connect:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopConnect
+      summary: Start connecting a shop
+      description: |
+        Answers the address of TikTok's authorization page. The seller
+        authorizes the app there; TikTok then sends the browser back to the
+        installation, which connects the shop.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The authorization address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/TiktokShopConnectionId'
+    delete:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopDisconnect
+      summary: Disconnect a shop
+      description: |
+        The shop's tokens are erased and its inbox stops receiving and
+        sending. Conversations the AI agent holds there are handed to the team.
+      x-required-role: administrator
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/panel:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanel
+      summary: The TikTok Shop section of a conversation
+      description: The buyer's orders of the conversation's shop, newest first.
+      x-notes: The fields beyond `orders` are not settled yet.
+      responses:
+        '200':
+          description: The section.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TiktokShopOrder'
+                additionalProperties: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/orders/{order_id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/TiktokShopOrderId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelOrder
+      summary: One of the buyer's orders, with its tracking
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/TiktokShopOrderDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelProducts
+      summary: The shop's live products, by title or SKU
+      parameters:
+        - $ref: '#/components/parameters/TiktokShopProductQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/TiktokShopProducts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/cards:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelCard
+      summary: Send a product or order card to the buyer
+      requestBody:
+        $ref: '#/components/requestBodies/TiktokShopCard'
+      responses:
+        '201':
+          $ref: '#/components/responses/TiktokShopCardPosted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+        '422':
+          $ref: '#/components/responses/TiktokShopCardRefused'
+
 components:
   securitySchemes:
     userApiKey:
@@ -3549,6 +3861,28 @@ components:
       schema:
         type: integer
 
+    TiktokShopOrderId:
+      name: order_id
+      in: path
+      required: true
+      description: TikTok's order id.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
+    TiktokShopConnectionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    TiktokShopProductQuery:
+      name: query
+      in: query
+      description: Words of the product's title, or its SKU. Without it, the first live products.
+      schema:
+        type: string
+        maxLength: 200
+
   requestBodies:
     OrderPreview:
       required: true
@@ -3563,6 +3897,12 @@ components:
               params:
                 type: object
                 additionalProperties: true
+    TiktokShopCard:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TiktokShopCard'
 
   responses:
     Unauthorized:
@@ -3897,6 +4237,48 @@ components:
                 type: array
                 items:
                   type: string
+
+    NotTiktokShop:
+      description: '`not_tiktok_shop`: the conversation is not a TikTok Shop conversation.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopOrderNotFound:
+      description: '`order_not_found`: no such order, or not one of the buyer''s.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopProducts:
+      description: The live products found, at most 10.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [products]
+            properties:
+              products:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: '#/components/schemas/TiktokShopProduct'
+    TiktokShopCardPosted:
+      description: Sent; the id of the card's message in the conversation.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id:
+                type: integer
+    TiktokShopCardRefused:
+      description: '`product_not_live` (the product is not live on TikTok), or `invalid_request`.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
 
   schemas:
     ChatwootError:
@@ -5499,6 +5881,10 @@ components:
         id:
           type: integer
           description: The conversation's display id.
+        channel:
+          type: ['string', 'null']
+          enum: [tiktok_shop, null]
+          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), otherwise null.'
         status:
           type: string
         inbox_id:
@@ -5618,3 +6004,117 @@ components:
           type: string
         message:
           type: string
+    TiktokShopOrder:
+      type: object
+      description: A TikTok Shop order, as docs/ai-connector.md §5.5 names its fields.
+      required: [id, status, created_at, updated_at, total, items, packages, after_sales]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          description: TikTok's order status (for example `AWAITING_SHIPMENT`, `IN_TRANSIT`, `DELIVERED`).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        total:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: {type: string}
+              sku_id: {type: string}
+              title: {type: string}
+              quantity: {type: integer}
+        packages:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              status: {type: ['string', 'null']}
+              carrier: {type: ['string', 'null']}
+              tracking_number: {type: ['string', 'null']}
+        after_sales:
+          type: array
+          items:
+            type: object
+            properties:
+              type: {type: string}
+              status: {type: string}
+    TiktokShopOrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/TiktokShopOrder'
+        - type: object
+          required: [tracking]
+          properties:
+            tracking:
+              type: array
+              description: The carrier's events, newest first.
+              items:
+                type: object
+                properties:
+                  time: {type: string, format: date-time}
+                  description: {type: string}
+    TiktokShopProduct:
+      type: object
+      required: [product_id, sku_id, title, price, stock, status]
+      properties:
+        product_id: {type: string}
+        sku_id: {type: string}
+        title: {type: string}
+        price:
+          $ref: '#/components/schemas/Money'
+        stock:
+          type: [integer, 'null']
+        status:
+          type: string
+          examples: [ACTIVATE]
+    TiktokShopCard:
+      oneOf:
+        - type: object
+          required: [type, product_id]
+          properties:
+            type:
+              const: product
+            product_id:
+              type: string
+            sku_id:
+              type: string
+        - type: object
+          required: [type, order_id]
+          properties:
+            type:
+              const: order
+            order_id:
+              type: string
+    TiktokShopConnections:
+      type: object
+      required: [configured, connections]
+      properties:
+        configured:
+          type: boolean
+          description: Whether this installation offers TikTok Shop at all.
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiktokShopConnection'
+    TiktokShopConnection:
+      type: object
+      required: [id, shop_id, shop_name, status, inbox_id]
+      properties:
+        id: {type: integer}
+        shop_id: {type: string}
+        shop_name: {type: ['string', 'null']}
+        shop_region: {type: ['string', 'null']}
+        status:
+          type: string
+          enum: [connected, expired, revoked, disconnected]
+        inbox_id: {type: ['integer', 'null']}
+        connected_at: {type: ['string', 'null'], format: date-time}
+      additionalProperties: true

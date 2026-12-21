@@ -111,6 +111,9 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
+# TikTok Shop: the seller's tokens and authorization code, the app's secret,
+# and the content of a buyer's message in TikTok's webhook.
+Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content']
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -124,6 +127,13 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.i
 # again after every code reload.
 Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
+end
+
+# A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
+# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
+# no extension hook, so it is prepended here, again after every code reload.
+Rails.application.config.to_prepare do
+  SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
 end
 
 # Locales of the overlay's backend messages.
@@ -158,6 +168,15 @@ if defined?(Sidekiq::Cron::Job)
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')
+    # TikTok Shop (docs/tiktok-shop-channel.md): messages the webhook missed,
+    # access tokens that run out soon, the shops' products. Each does nothing
+    # on an installation without the TikTok Shop app.
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_reconcile_job', cron: '*/10 * * * *',
+                              class: 'Inclamo::TiktokShop::ReconcileJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_token_refresh_job', cron: '15 * * * *',
+                              class: 'Inclamo::TiktokShop::TokenRefreshJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_catalog_sync_job', cron: '30 2 * * *',
+                              class: 'Inclamo::TiktokShop::CatalogSyncJob', queue: 'scheduled_jobs')
   end
 end
 

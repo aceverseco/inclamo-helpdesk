@@ -1419,5 +1419,20 @@
     "HEADING": "Team queues",
     "COUNT": "Open conversations in this queue",
     "NOT_AVAILABLE": "This queue is not available. Showing all conversations."
+  },
+  "TIKTOK_SHOP": {
+    "SETTINGS": {
+      "MENU": "TikTok Shop",
+      "TITLE": "TikTok Shop",
+      "INTRO": "Answer your TikTok Shop buyers' messages here, together with your team and the AI agent."
+    },
+    "PANEL": {
+      "TITLE": "TikTok Shop",
+      "ORDERS": "Orders"
+    },
+    "PRODUCTS": {
+      "TITLE": "Products",
+      "SEARCH_PLACEHOLDER": "Product title or SKU"
+    }
   }
 }

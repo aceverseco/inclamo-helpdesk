@@ -77,3 +77,12 @@ routes:
   - verb: GET
     path: /inclamo/provisioning/stores/{shop_domain}/shoppers/requests
     reason: Store app — how many shopper requests wait in the store's account (signed provisioning call).
+
+  # TikTok Shop (docs/tiktok-shop-channel.md): TikTok's calls to the
+  # installation, not an API for merchants or integrators.
+  - verb: POST
+    path: /inclamo/tiktok-shop/webhooks
+    reason: TikTok Shop's webhook, TikTok's notifications about connected shops, signed with the TikTok Shop app's secret (server-to-server).
+  - verb: GET
+    path: /inclamo/tiktok-shop/callback
+    reason: Where TikTok sends the seller's browser back after authorizing the app for a shop; a browser redirect, not an API.

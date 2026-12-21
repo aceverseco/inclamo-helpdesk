@@ -43,6 +43,10 @@ module Inclamo
         'inclamo_support_central_requests' => { 'conversation_id' => :cascade },
         'inclamo_support_requests' => { 'account_id' => :cascade },
         'inclamo_team_queues' => { 'account_id' => :cascade },
+        # A TikTok Shop's tokens go with the account; its products go with it
+        # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
+        # ids only.
+        'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }
       }.freeze

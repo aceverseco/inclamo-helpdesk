@@ -419,6 +419,7 @@ GET …/messages?limit=30        (at most 100)
 
 ```json
 {
+  "channel": null,
   "status": "pending",
   "inbox_id": 3,
   "priority": null,
@@ -439,6 +440,8 @@ Private notes, activity messages and Chatwoot's template messages are left
 out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
+`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5) and
+`null` for every other conversation.
 
 ### 5.2 Labels
 
@@ -499,6 +502,53 @@ Send every reply to the shopper through this call. Chatwoot's
 who has the conversation: a reply composed before a take-over and sent through
 it is posted after the take-over. Private notes, typing, labels, priority,
 team assignment and resolving are not covered by this call.
+
+### 5.5 TikTok Shop conversations
+
+An account may connect TikTok Shop shops ([tiktok-shop-channel.md](tiktok-shop-channel.md)). Each
+shop has an API inbox of its own, and each buyer's TikTok conversation is a
+conversation of that inbox. Such a conversation carries the custom attribute
+`inclamo_channel` = `"tiktok_shop"` from its creation (in the events' custom
+attributes, §2.3), and §5.1 answers `"channel": "tiktok_shop"`. The helpdesk
+decides that a conversation is a TikTok Shop conversation by its inbox, not
+by that attribute; the calls below refuse any other conversation with
+`409 {"error": "not_tiktok_shop", "message": "…"}`.
+
+```
+GET  …/tiktok/orders                    the buyer's orders
+GET  …/tiktok/orders/{order_id}         one of them, with tracking
+GET  …/tiktok/products?query=…          the shop's live products
+POST …/tiktok/cards                     send a product or order card
+```
+
+| Call | Answers |
+| --- | --- |
+| `GET …/tiktok/orders` | `200 {"orders": [Order]}`: only the conversation buyer's orders of this shop, newest first, at most 10 |
+| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both |
+| `GET …/tiktok/products?query=` | `200 {"products": [Product]}`: only products live in the shop's TikTok listing (`ACTIVATE`), by title or SKU, at most 10 |
+| `POST …/tiktok/cards` `{"type": "product", "product_id": "…"}` or `{"type": "order", "order_id": "…"}` | `201 {"id": 905}` sent, only while the conversation is Pending, under the same lock as §5.4; `409 {"error": "conversation_not_pending", "status": "open"}` nothing was sent; `422 {"error": "product_not_live"}` the product is not live on TikTok; `404 {"error": "order_not_found"}`; `422 {"error": "invalid_request"}` neither a product nor an order named |
+
+```json
+Order:   {"id": "576461413038785752", "status": "IN_TRANSIT",
+          "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-02T10:00:00Z",
+          "total": {"amount": "24.90", "currency": "GBP"},
+          "items": [{"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp", "quantity": 1}],
+          "packages": [{"id": "1152321127278713001", "status": "IN_TRANSIT", "carrier": "Royal Mail", "tracking_number": "TT000000001GB"}],
+          "after_sales": [{"type": "REFUND", "status": "REQUESTED"}]}
+Product: {"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp",
+          "price": {"amount": "24.90", "currency": "GBP"}, "stock": 12, "status": "ACTIVATE"}
+```
+
+Statuses are TikTok Shop's own words. A card is a message of the conversation
+like a reply; the buyer sees TikTok's product or order card, never a link.
+
+A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
+with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare
+domains and email addresses are removed, and a text longer than 2,000
+characters is sent as several messages split at sentence boundaries. A
+person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
+writes in TikTok's Seller Center arrives as the team's and hands the
+conversation over.
 
 ## 6. Labels
 
@@ -598,7 +648,10 @@ voice session (§1.5) is a third: an AI service without it answers `404`, and
 the website widget says voice is not available. Personas (§1.6) are a fourth:
 an AI service without their calls answers `404`, the AI agent page says the
 agent does not support personas, and the conversation attribute
-`inclamo_persona` (§2.3) is one it may ignore.
+`inclamo_persona` (§2.3) is one it may ignore. TikTok Shop conversations
+(§5.5) are a fifth: an AI service that does not know them reads `channel` and
+`inclamo_channel` as fields it ignores, and answers them as any other
+conversation.
 
 ## 10. Event examples
 

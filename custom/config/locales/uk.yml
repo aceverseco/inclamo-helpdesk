@@ -1,5 +1,9 @@
 uk:
   inclamo:
+    # The name of a TikTok Shop buyer's contact when TikTok names none
+    # (Inclamo::TiktokShop::Mapping), as custom/config/locales/en.yml has it.
+    tiktok_shop:
+      buyer_name: Покупець TikTok Shop
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

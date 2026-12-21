@@ -1471,5 +1471,20 @@
     "HEADING": "Черги команди",
     "COUNT": "Відкриті розмови в цій черзі",
     "NOT_AVAILABLE": "Ця черга недоступна. Показано всі розмови."
+  },
+  "TIKTOK_SHOP": {
+    "SETTINGS": {
+      "MENU": "TikTok Shop",
+      "TITLE": "TikTok Shop",
+      "INTRO": "Відповідайте тут на повідомлення покупців TikTok Shop разом із вашою командою та ШІ-агентом."
+    },
+    "PANEL": {
+      "TITLE": "TikTok Shop",
+      "ORDERS": "Замовлення"
+    },
+    "PRODUCTS": {
+      "TITLE": "Товари",
+      "SEARCH_PLACEHOLDER": "Назва товару або артикул"
+    }
   }
 }
