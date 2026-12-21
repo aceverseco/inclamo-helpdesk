@@ -250,6 +250,8 @@ en:
         order_not_found: The buyer has no such order in this shop.
         product_not_live: The product is not live in this shop on TikTok, so it cannot be sent as a card.
         invalid_request: Name a product or an order to send as a card.
+        not_connected: This TikTok Shop is no longer connected, so nothing can be read or sent for this conversation.
+        tiktok_unavailable: TikTok did not answer. Try again later.
     # TikTok Shop (docs/tiktok-shop-channel.md). buyer_name is stored as a
     # contact's name, so it is written in the account's language;
     # custom/config/locales/uk.yml has it too.
@@ -264,6 +266,13 @@ en:
         order_not_found: The buyer has no such order in this shop.
         product_not_live: The product is not live in this shop on TikTok, so it cannot be sent as a card.
         tiktok_unavailable: TikTok did not answer. Try again in a moment.
+        invalid_request: Name a product or an order to send as a card.
+      # The text of a card's message in the conversation, for the team: the
+      # buyer receives TikTok's own card. In the account's language;
+      # custom/config/locales/uk.yml has it too.
+      cards:
+        product: "Product card: %{title}"
+        order: "Order card: %{id}"
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

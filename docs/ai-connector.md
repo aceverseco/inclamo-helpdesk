@@ -533,14 +533,27 @@ Order:   {"id": "576461413038785752", "status": "IN_TRANSIT",
           "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-02T10:00:00Z",
           "total": {"amount": "24.90", "currency": "GBP"},
           "items": [{"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp", "quantity": 1}],
-          "packages": [{"id": "1152321127278713001", "status": "IN_TRANSIT", "carrier": "Royal Mail", "tracking_number": "TT000000001GB"}],
-          "after_sales": [{"type": "REFUND", "status": "REQUESTED"}]}
+          "packages": [{"id": "1152321127278713001", "status": "FULFILLING", "carrier": "Royal Mail", "tracking_number": "TT000000001GB"}],
+          "after_sales": [{"type": "CANCELLATION", "status": "REQUESTED"}]}
 Product: {"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp",
           "price": {"amount": "24.90", "currency": "GBP"}, "stock": 12, "status": "ACTIVATE"}
 ```
 
-Statuses are TikTok Shop's own words. A card is a message of the conversation
-like a reply; the buyer sees TikTok's product or order card, never a link.
+Statuses are TikTok Shop's own words. `after_sales` names the buyer's
+cancellation request; returns and refunds are not read yet. A product's price
+and stock are TikTok's. A card is a message of the conversation like a reply;
+the buyer sees TikTok's product or order card, never a link.
+
+Each call answers `409 {"error": "not_connected", "message": "…"}` when the
+shop is no longer connected (or the installation offers no TikTok Shop), and
+`502 {"error": "tiktok_unavailable", "reason": "…", "message": "…"}` when
+TikTok did not answer; `reason` names what went wrong (for example
+`throttled`, `unavailable`, `unauthorized`). Neither sends anything.
+
+A TikTok Shop buyer's orders are TikTok's: in such a conversation the store's
+order calls (`GET …/orders`, the proposals of the governed Shopify actions)
+answer `409 {"error": "tiktok_shop_conversation"}`, and no store customer is
+matched for the buyer.
 
 A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
 with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare

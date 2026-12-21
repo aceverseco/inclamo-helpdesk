@@ -1368,6 +1368,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '502':
           $ref: '#/components/responses/StoreUnreachable'
 
@@ -1446,6 +1448,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`unknown_customer`.'
           content:
@@ -1492,6 +1496,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`unknown_order`.'
           content:
@@ -3456,7 +3462,9 @@ paths:
       summary: The TikTok Shop buyer's orders
       description: |
         Only the conversation's buyer's orders of the conversation's shop,
-        newest first, at most 10 (docs/ai-connector.md §5.5).
+        newest first, at most 10 (docs/ai-connector.md §5.5). `after_sales`
+        names the buyer's cancellation request; returns and refunds are not
+        read yet.
       security:
         - agentBotApiKey: []
         - agentBotBearerAuth: []
@@ -3479,7 +3487,9 @@ paths:
         '403':
           $ref: '#/components/responses/AiAgentForbidden'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders/{order_id}:
     parameters:
@@ -3514,7 +3524,9 @@ paths:
         '404':
           $ref: '#/components/responses/TiktokShopOrderNotFound'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/products:
     parameters:
@@ -3538,7 +3550,9 @@ paths:
         '403':
           $ref: '#/components/responses/AiAgentForbidden'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/cards:
     parameters:
@@ -3567,7 +3581,7 @@ paths:
         '404':
           $ref: '#/components/responses/TiktokShopOrderNotFound'
         '409':
-          description: '`not_tiktok_shop`, or `conversation_not_pending` with the conversation''s `status`. Nothing was sent.'
+          description: '`not_tiktok_shop`; `not_connected` (the shop is no longer connected, or the installation offers no TikTok Shop); or `conversation_not_pending` with the conversation''s `status`. Nothing was sent.'
           content:
             application/json:
               schema:
@@ -3580,6 +3594,8 @@ paths:
                         examples: [open]
         '422':
           $ref: '#/components/responses/TiktokShopCardRefused'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
     parameters:
@@ -3659,8 +3675,11 @@ paths:
       tags: [TikTok Shop panel]
       operationId: inclamoTiktokShopPanel
       summary: The TikTok Shop section of a conversation
-      description: The buyer's orders of the conversation's shop, newest first.
-      x-notes: The fields beyond `orders` are not settled yet.
+      description: |
+        The buyer's orders of the conversation's shop, newest first, at most
+        10, and the order of the buyer's newest order card with its tracking.
+        Read only. TikTok that did not answer is the state `unavailable`, not
+        an error, so the section can say so.
       responses:
         '200':
           description: The section.
@@ -3668,13 +3687,38 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [orders]
+                required: [state, connection, orders, card_order]
                 properties:
+                  state:
+                    type: string
+                    enum: [ready, no_buyer, not_connected, unavailable]
+                    description: |
+                      `ready`: the orders were read. `no_buyer`: TikTok named no
+                      buyer for the conversation. `not_connected`: the shop is no
+                      longer connected, or the installation offers no TikTok
+                      Shop. `unavailable`: TikTok did not answer (`reason`).
+                  reason:
+                    type: string
+                    description: For `unavailable`, what went wrong (for example `throttled`, `unavailable`, `unauthorized`).
+                  connection:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                      shop_name:
+                        type: [string, 'null']
+                      shop_region:
+                        type: [string, 'null']
                   orders:
                     type: array
+                    maxItems: 10
                     items:
                       $ref: '#/components/schemas/TiktokShopOrder'
-                additionalProperties: true
+                  card_order:
+                    description: The order of the newest order card in the conversation, when it is one of the buyer's.
+                    oneOf:
+                      - $ref: '#/components/schemas/TiktokShopOrderDetail'
+                      - type: 'null'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -3707,7 +3751,9 @@ paths:
         '404':
           $ref: '#/components/responses/TiktokShopOrderNotFound'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/products:
     parameters:
@@ -3727,7 +3773,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/cards:
     parameters:
@@ -3747,7 +3795,9 @@ paths:
         '404':
           $ref: '#/components/responses/TiktokShopOrderNotFound'
         '409':
-          $ref: '#/components/responses/NotTiktokShop'
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
         '422':
           $ref: '#/components/responses/TiktokShopCardRefused'
 
@@ -4197,7 +4247,7 @@ components:
           schema:
             $ref: '#/components/schemas/ChatwootError'
     AiProposalRefused:
-      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`).
+      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, or `tiktok_shop_conversation` in a TikTok Shop conversation, whose orders are TikTok's).
       content:
         application/json:
           schema:
@@ -4240,6 +4290,29 @@ components:
 
     NotTiktokShop:
       description: '`not_tiktok_shop`: the conversation is not a TikTok Shop conversation.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopConversation:
+      description: '`tiktok_shop_conversation`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is linked to it.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopConflict:
+      description: |
+        `not_tiktok_shop`: the conversation is not a TikTok Shop conversation.
+        `not_connected`: the shop is no longer connected (the dashboard's
+        answer adds the connection's `status`). `not_configured` (dashboard
+        only): the installation offers no TikTok Shop; the AI agent is
+        answered `not_connected`. TikTok was not asked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopUnavailable:
+      description: '`tiktok_unavailable`: TikTok did not answer or refused the shop''s token; `reason` names what went wrong (for example `throttled`, `unavailable`, `unauthorized`).'
       content:
         application/json:
           schema:
@@ -5192,7 +5265,8 @@ components:
           type: boolean
         state:
           type: string
-          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched]
+          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched, tiktok_shop]
+          description: '`tiktok_shop`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is read for it.'
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -6059,7 +6133,7 @@ components:
               items:
                 type: object
                 properties:
-                  time: {type: string, format: date-time}
+                  time: {type: ['string', 'null'], format: date-time}
                   description: {type: string}
     TiktokShopProduct:
       type: object

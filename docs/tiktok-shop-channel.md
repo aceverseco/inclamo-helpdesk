@@ -64,7 +64,11 @@ one account of the installation at a time.
 
 The helpdesk renews a shop's access token before it runs out, every hour. It
 also asks TikTok every ten minutes for messages its webhook may have missed,
-and reads the shops' products once a day.
+and reads the shops' live products once a day: title, SKUs, barcode, price and
+stock as TikTok has them, so the team and the AI agent find a product by title
+or SKU. A shop whose products were never read is read at its first product
+search. The buyers' orders are not kept: the conversation's section and the AI
+agent read them from TikTok each time.
 
 When the seller cancels the authorization in TikTok, when an administrator
 presses Disconnect, or when the shop's inbox is deleted, the shop's tokens are

@@ -62,10 +62,15 @@ RSpec.describe 'TikTok Shop routes', type: :request do
       end
     end
 
-    it 'reaches each call for a TikTok Shop conversation' do
+    it 'reaches each call for a TikTok Shop conversation, refused on an installation without the TikTok Shop app' do
       paths.call(tiktok_conversation).each do |verb, path|
         send(verb, path, headers: admin.create_new_auth_token, as: :json)
-        expect(not_implemented?).to be(true), "#{verb} #{path} answered #{response.status}"
+        if path.end_with?('/panel')
+          expect(response.parsed_body).to include('state' => 'not_connected')
+        else
+          expect(response).to have_http_status(:conflict), "#{verb} #{path} answered #{response.status}"
+          expect(response.parsed_body['error']).to eq('not_configured')
+        end
       end
     end
 
@@ -88,10 +93,11 @@ RSpec.describe 'TikTok Shop routes', type: :request do
       end
     end
 
-    it 'reaches each call for a TikTok Shop conversation with the bot token' do
+    it 'reaches each call for a TikTok Shop conversation with the bot token, refused on an installation without the TikTok Shop app' do
       paths.call(tiktok_conversation).each do |verb, path|
         send(verb, path, headers: bot_headers, as: :json)
-        expect(not_implemented?).to be(true), "#{verb} #{path} answered #{response.status}"
+        expect(response).to have_http_status(:conflict), "#{verb} #{path} answered #{response.status}"
+        expect(response.parsed_body).to include('error' => 'not_connected', 'message' => be_present)
       end
     end
 

@@ -1428,11 +1428,71 @@
     },
     "PANEL": {
       "TITLE": "TikTok Shop",
-      "ORDERS": "Orders"
+      "ORDERS": "Orders",
+      "LOADING": "Reading the buyer's TikTok Shop orders",
+      "UNAVAILABLE": "TikTok did not answer, so the buyer's orders could not be read.",
+      "RETRY": "Try again",
+      "REFRESH": "Refresh the orders",
+      "NOT_CONNECTED": "This TikTok Shop is no longer connected. An administrator can connect it again in Settings.",
+      "NO_BUYER": "TikTok did not name the buyer of this conversation, so no orders are shown.",
+      "NO_ORDERS": "The buyer has no orders in this shop.",
+      "READ_ONLY": "The buyer's orders in TikTok Shop, read only: orders, returns and refunds are handled in TikTok Shop.",
+      "CARD_ORDER": "The order of the buyer's order card",
+      "ORDER": "Order {id}",
+      "TOTAL": "Total {total}",
+      "PACKAGE": "Package {id}",
+      "TRACKING_NUMBER": "Tracking number {number}",
+      "SHOW_TRACKING": "Show tracking",
+      "HIDE_TRACKING": "Hide tracking",
+      "TRACKING_LOADING": "Reading the tracking",
+      "TRACKING_FAILED": "The tracking could not be read.",
+      "NO_TRACKING": "The carrier has no tracking events yet.",
+      "SEND_ORDER_CARD": "Send order card",
+      "ORDER_CARD_SENT": "The order card was sent to the buyer.",
+      "STATUS": {
+        "UNPAID": "Not paid",
+        "ON_HOLD": "On hold",
+        "AWAITING_SHIPMENT": "Awaiting shipment",
+        "PARTIALLY_SHIPPING": "Partly shipped",
+        "AWAITING_COLLECTION": "Awaiting collection",
+        "IN_TRANSIT": "In transit",
+        "DELIVERED": "Delivered",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled"
+      },
+      "PACKAGE_STATUS": {
+        "TO_FULFILL": "Not shipped yet",
+        "PROCESSING": "Waiting for the carrier",
+        "FULFILLING": "With the carrier",
+        "COMPLETED": "Delivered",
+        "CANCELLED": "Cancelled"
+      },
+      "AFTER_SALES": {
+        "CANCELLATION_REQUESTED": "The buyer asked to cancel this order."
+      },
+      "ERRORS": {
+        "product_not_live": "This product is not live in the shop on TikTok, so it cannot be sent.",
+        "order_not_found": "This is not one of the buyer's orders.",
+        "not_connected": "This TikTok Shop is no longer connected.",
+        "not_configured": "TikTok Shop is not set up on this installation.",
+        "tiktok_unavailable": "TikTok did not answer. Try again in a moment.",
+        "invalid_request": "Choose a product or an order to send.",
+        "other": "The card could not be sent. Try again in a moment."
+      }
     },
     "PRODUCTS": {
       "TITLE": "Products",
-      "SEARCH_PLACEHOLDER": "Product title or SKU"
+      "SEARCH_PLACEHOLDER": "Product title or SKU",
+      "OPEN": "Send a product card",
+      "INTRO": "Only products live in the shop on TikTok are listed, with TikTok's price and stock. The buyer receives TikTok's product card, never a link.",
+      "LABEL": "Search the shop's TikTok products",
+      "SEARCHING": "Searching",
+      "NONE": "No live product on TikTok matches.",
+      "UNAVAILABLE": "The products could not be read. Try again in a moment.",
+      "STOCK": "In stock: {stock}",
+      "SEND": "Send card",
+      "SENDING": "Sending",
+      "SENT": "The product card was sent to the buyer."
     }
   }
 }
