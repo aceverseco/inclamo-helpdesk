@@ -4,6 +4,17 @@ uk:
     # (Inclamo::TiktokShop::Mapping), as custom/config/locales/en.yml has it.
     tiktok_shop:
       buyer_name: Покупець TikTok Shop
+      inbound:
+        product_card: "Картка товару: товар TikTok %{id}"
+        buyer_enter_from_product: "Покупець перейшов із товару TikTok %{id}"
+        order_card: "Картка замовлення: замовлення TikTok %{id}"
+        buyer_enter_from_order: "Покупець перейшов із замовлення TikTok %{id}"
+        logistics_card: "Картка доставки: замовлення TikTok %{id}"
+        return_refund_card: "Картка повернення або відшкодування: замовлення TikTok %{id}"
+        coupon_card: "Картка купона: купон TikTok %{id}"
+        video: "[Відео. Його можна переглянути в TikTok Shop Seller Center.]"
+        image_unavailable: "[Зображення, яке не вдалося скопіювати. Його можна побачити в TikTok Shop Seller Center.]"
+        unsupported: "[Повідомлення, яке хелпдеск не може показати. Його можна побачити в TikTok Shop Seller Center.]"
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

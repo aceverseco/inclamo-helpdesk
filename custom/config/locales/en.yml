@@ -264,6 +264,20 @@ en:
         order_not_found: The buyer has no such order in this shop.
         product_not_live: The product is not live in this shop on TikTok, so it cannot be sent as a card.
         tiktok_unavailable: TikTok did not answer. Try again in a moment.
+      # What a TikTok Shop message that is not plain text shows in the
+      # conversation (Inclamo::TiktokShop::Inbound::Content), written in the
+      # account's language; custom/config/locales/uk.yml has the same keys.
+      inbound:
+        product_card: "Product card: TikTok product %{id}"
+        buyer_enter_from_product: "The buyer came from TikTok product %{id}"
+        order_card: "Order card: TikTok order %{id}"
+        buyer_enter_from_order: "The buyer came from TikTok order %{id}"
+        logistics_card: "Delivery card: TikTok order %{id}"
+        return_refund_card: "Return or refund card: TikTok order %{id}"
+        coupon_card: "Coupon card: TikTok coupon %{id}"
+        video: "[A video. It can be watched in TikTok Shop Seller Center.]"
+        image_unavailable: "[An image that could not be copied. It can be seen in TikTok Shop Seller Center.]"
+        unsupported: "[A message the helpdesk cannot show. It can be seen in TikTok Shop Seller Center.]"
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

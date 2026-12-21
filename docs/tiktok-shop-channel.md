@@ -29,9 +29,10 @@ In Partner Center, for the app:
 2. **Redirect URL**: `https://<your helpdesk domain>/inclamo/tiktok-shop/callback`.
    TikTok sends the seller's browser there after the seller authorized the app.
 3. **Webhook URL**: `https://<your helpdesk domain>/inclamo/tiktok-shop/webhooks`,
-   with the events `NEW_MESSAGE` and `SELLER_DEAUTHORIZATION`. TikTok signs
-   each notification with the app's secret; the helpdesk refuses a
-   notification without a valid signature.
+   with the events `NEW_MESSAGE`, `NEW_CONVERSATION`, `SELLER_DEAUTHORIZATION`
+   and `UPCOMING_AUTHORIZATION_EXPIRATION`. TikTok signs each notification
+   with the app's secret; the helpdesk refuses a notification without a valid
+   signature.
 4. Note the app's **App key**, **App secret** and **Service ID**, and whether
    the app is registered for the US market or for the rest of the world.
 
@@ -66,9 +67,12 @@ The helpdesk renews a shop's access token before it runs out, every hour. It
 also asks TikTok every ten minutes for messages its webhook may have missed,
 and reads the shops' products once a day.
 
-When the seller cancels the authorization in TikTok, when an administrator
+When the seller cancels the authorization in TikTok (once TikTok confirms
+that the shop's token no longer reaches the shop), when an administrator
 presses Disconnect, or when the shop's inbox is deleted, the shop's tokens are
-erased and its inbox stops receiving and sending. Conversations the AI agent
+erased and its inbox stops receiving and sending. When TikTok warns that the
+authorization runs out soon, the connection keeps working and its last error
+says `authorization_expiring` until the seller authorizes the app again. Conversations the AI agent
 holds there are handed to the team. The conversations themselves stay, unless
 the inbox was deleted.
 
@@ -80,3 +84,22 @@ several messages split at sentence boundaries, as TikTok Shop's messaging rules
 ask. The AI agent's replies carry TikTok's robot sender role, a person's the
 customer service role. Products and orders are sent as TikTok's own product and
 order cards, never as links.
+
+## 5. What arrives in the inbox
+
+A buyer's TikTok conversation with the shop becomes one conversation of the
+shop's inbox with the buyer's first message, or with the first reply of a
+person of the shop; where the AI agent serves the inbox it starts Pending, as
+other conversations do. The buyer's contact holds TikTok's nickname, avatar
+and buyer id, never an email address or a phone number.
+
+- The buyer's messages arrive once, however often TikTok delivers them.
+  Pictures arrive as attachments; product, order, delivery and return cards
+  arrive as a line naming the TikTok product or order; videos are not copied,
+  a line says they can be watched in Seller Center.
+- A reply a person writes in TikTok Shop Seller Center is shown as the shop's
+  reply, and the conversation goes to the team.
+- The shop's automatic replies and TikTok's chatbot are shown as the shop's
+  replies, and TikTok's system lines as activity, without a hand-over.
+- Messages TikTok marks as not for display (a rating request, for instance)
+  are not shown, and the helpdesk's own replies are never shown twice.
