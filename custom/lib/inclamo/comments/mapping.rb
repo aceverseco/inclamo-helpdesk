@@ -14,8 +14,8 @@ module Inclamo
     #   person by the same id, that contact is taken.
     # - A commenter under one post is a thread (Inclamo::CommentThread) with one
     #   conversation. Its custom_attributes carry inclamo_channel =
-    #   "facebook_comment" or "instagram_comment" from creation. Whether a
-    #   conversation holds comments is decided by its inbox, not by that
+    #   "facebook_comment", "instagram_comment" or "tiktok_comment" from creation.
+    #   Whether a conversation holds comments is decided by its inbox, not by that
     #   editable attribute.
     # - A comment's message is named by Inclamo::Comment#message_id, a published
     #   reply or a private message by Inclamo::CommentAction#message_id. The
@@ -35,7 +35,8 @@ module Inclamo
       # --- inbox ----------------------------------------------------------
 
       # The API inbox of an account whose comments are turned on, saved on it,
-      # with the members of the Page's inbox.
+      # with the members of the Page's inbox. A TikTok account has none: its inbox
+      # starts with the administrators, who choose the others.
       def create_inbox!(comment_account)
         account = comment_account.account
         name = I18n.t('inclamo.comments.mapping.inbox_name', name: comment_account.name.presence || comment_account.external_id, locale: locale(account))
@@ -44,6 +45,7 @@ module Inclamo
                                          additional_attributes: { CHANNEL_ATTRIBUTE => comment_account.platform_rules.channel })
           inbox = account.inboxes.create!(name: name.first(255), channel: channel)
           members = comment_account.direct_inbox&.inbox_members&.pluck(:user_id)
+          members = account.administrators.pluck(:id) if comment_account.platform == TIKTOK
           inbox.add_members(members) if members.present?
           comment_account.update!(inbox: inbox)
           inbox

@@ -3,15 +3,15 @@
 module Inclamo
   module Comments
     # Calls to Meta's Graph API for the comments of one connected account, with
-    # the Page's token that Chatwoot's channel holds. FacebookClient and
-    # InstagramClient answer to the same names, so a caller need not know the
-    # platform:
+    # the Page's token that Chatwoot's channel holds. FacebookClient,
+    # InstagramClient and, for TikTok's own API, TiktokClient answer to the same
+    # names, so a caller need not know the platform:
     #
     #   client = Inclamo::Comments::Client.for_account(comment_account)
     #   client.posts(after: nil)          # Remote::Page of Remote::Post
     #   client.post(id)                   # Remote::Post
     #   client.comments(post_id)          # Remote::Reading of Remote::Comment
-    #   client.comment(id)                # Remote::Comment
+    #   client.comment(id, post_id: nil)  # Remote::Comment; its post where the caller knows it
     #   client.reply(comment_id, text)    # the new comment's id
     #   client.private_message(comment_id, text:, button:) # Remote::PrivateMessage
     #   client.hide(id) / show(id) / like(id) / unlike(id) / delete(id) # true
@@ -43,6 +43,8 @@ module Inclamo
 
       class << self
         def for_account(comment_account, **)
+          return TiktokClient.for_account(comment_account, **) if comment_account.platform == TIKTOK
+
           page = comment_account.page
           raise Error::NotConfigured, 'the account has no connected Page' unless page
 

@@ -5,7 +5,7 @@
 import { computed, getCurrentInstance, reactive } from 'vue';
 import { commentsApi } from './api';
 
-const NOTHING = { platforms: [], permissions: [], accounts: [] };
+const NOTHING = { platforms: [], permissions: [], connectable: [], accounts: [] };
 const state = reactive({ accountId: null, ...NOTHING });
 
 export const commentsOn = () => window.globalConfig?.INCLAMO_COMMENTS === true;
@@ -22,6 +22,7 @@ export async function loadComments(accountId) {
     Object.assign(state, {
       platforms: data.platforms || [],
       permissions: data.permissions || [],
+      connectable: data.connectable || [],
       accounts: data.accounts || [],
     });
   } catch {
@@ -31,12 +32,16 @@ export async function loadComments(accountId) {
 
 export const commentAccounts = computed(() => state.accounts);
 export const commentPlatforms = computed(() => state.platforms);
-// The section is there once the account has a Page or an Instagram account with comments.
-export const commentsOffered = computed(() => state.accounts.length > 0);
+// Whether the member connects TikTok accounts in the section itself: an
+// administrator, where the installation has TikTok's app.
+export const canConnectTiktok = computed(() => state.connectable.includes('tiktok'));
+// The section is there once the account has a Page, an Instagram or a TikTok
+// account with comments, and before that for whoever may connect one in it.
+export const commentsOffered = computed(() => state.accounts.length > 0 || canConnectTiktok.value);
 // Meta's permissions to ask for beside those of direct messages.
 export const commentPermissions = () => [...state.permissions];
 
-const CHANNELS = ['facebook_comment', 'instagram_comment'];
+const CHANNELS = ['facebook_comment', 'instagram_comment', 'tiktok_comment'];
 export const isCommentConversation = conversation => CHANNELS.includes(conversation?.custom_attributes?.inclamo_channel);
 
 // The conversation of comments a direct conversation continues (a private

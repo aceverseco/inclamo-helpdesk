@@ -14,6 +14,9 @@ module Inclamo
     #   in a second one, its comments stay with the first.
     # - An Instagram account connected with Instagram's own sign-in gets a row
     #   that only says so: its comments need the Page it is linked to.
+    # - A TikTok account's row is made when its owner authorizes the app
+    #   (Tiktok::Connect). It has no other inbox, and stops when that authorization
+    #   ends, for the reason the authorization says (Inclamo::CommentAuthorization).
     # - An account that stopped starts again by itself once its reason is gone.
     #   Comments written meanwhile open conversations only after a new sign-in;
     #   any other break is a new start.
@@ -26,6 +29,8 @@ module Inclamo
       PAGE_SIGN_IN = 'page_sign_in' # the Page needs a new sign-in
       INSTAGRAM_UNLINKED = 'instagram_unlinked' # the Page has another Instagram account now
       INSTAGRAM_SIGN_IN = 'instagram_sign_in' # connected with Instagram's own sign-in, without a Page
+      # Comments written while only a sign-in was missing open conversations afterwards.
+      SIGN_IN_HELPS = [PAGE_SIGN_IN, *Inclamo::CommentAuthorization::SIGN_IN_HELPS].freeze
 
       CHANNELS = %w[Channel::FacebookPage Channel::Instagram].freeze
       NEVER_READ = { read_failures: 0, read_failing_since: nil, read_error: nil }.freeze
@@ -167,6 +172,7 @@ module Inclamo
 
       # --- state --------------------------------------------------------------
 
+      # One account, after something about it changed.
       def sync_record(record, **)
         record.direct_inbox ? sync_inbox(record.direct_inbox, **) : settle(record)
         record.reload
@@ -174,11 +180,14 @@ module Inclamo
 
       def settle(record)
         reason = stop_reason(record)
-        reason ? stop!(record, reason) : start!(record)
+        return start!(record) unless reason
+
+        record.platform == TIKTOK ? stop!(record, reason, **NOT_SUBSCRIBED) : stop!(record, reason)
       end
 
       def stop_reason(record)
         return NOT_OFFERED unless Comments.offered_to?(record.account_id, record.platform)
+        return tiktok_stop_reason(record) if record.platform == TIKTOK
         return INSTAGRAM_SIGN_IN if record.direct_inbox&.instagram_direct?
 
         page = record.page
@@ -188,10 +197,17 @@ module Inclamo
         PAGE_SIGN_IN if page.reauthorization_required? || FeedSubscription.sign_in_refused?(record.direct_inbox_id)
       end
 
+      def tiktok_stop_reason(record)
+        authorization = record.authorization
+        return if authorization&.live?
+
+        authorization&.ended_reason || Inclamo::CommentAuthorization::DISCONNECTED
+      end
+
       # Keeps the time of the first of several reasons in a row: since when
       # nothing is received.
       def stop!(record, reason, **more)
-        more[:started_at] = nil unless reason == PAGE_SIGN_IN
+        more[:started_at] = nil unless SIGN_IN_HELPS.include?(reason)
         record.update!(stopped_reason: reason, stopped_at: record.stopped_at || Time.current, **more)
       end
 
@@ -221,7 +237,7 @@ module Inclamo
         Rails.logger.error("[inclamo comments] the comments of account #{account&.id} were not brought in step: #{e.class.name}")
         ChatwootExceptionTracker.new(e, account: account).capture_exception
       end
-      private_class_method :connected_inboxes, :claim_accounts, :claim, :free?, :create_record, :page_name, :instagram_name, :sync_record, :settle, :stop_reason,
+      private_class_method :connected_inboxes, :claim_accounts, :claim, :free?, :create_record, :page_name, :instagram_name, :settle, :stop_reason, :tiktok_stop_reason,
                            :stop!, :start!, :comments_inboxes, :add_members, :apart
     end
   end

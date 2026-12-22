@@ -74,6 +74,7 @@ module Inclamo
         raise NotAllowed, :nothing_to_answer unless comment
 
         client = client_of(comment.comment_account)
+        refuse_if(comment.platform_rules.reply_text_refusal(text))
         @taken = take(comment, text)
         return unless @taken
 

@@ -15,11 +15,11 @@ module Inclamo
     # Receive writes a comment the helpdesk does not hold yet, Follow changes one
     # it holds, Posts keeps the post, Display its message in the conversation.
     # What differs between the platforms, their events and how the connected
-    # account's own comments are recognised, is in Facebook and Instagram.
+    # account's own comments are recognised, is in Facebook, Instagram and Tiktok.
     module Receiving
       LOG_PREFIX = '[inclamo comments]'
 
-      # One event of a webhook in the words of both platforms: a comment was
+      # One event of a webhook in the words of all platforms: a comment was
       # :written, :changed (edited, hidden or shown again) or :removed. `comment`
       # and `post` are Remote's, with what the event says and nil for the rest.
       Change = Struct.new(:kind, :comment, :post, keyword_init: true)
@@ -28,6 +28,7 @@ module Inclamo
         case platform.to_s
         when FACEBOOK then Facebook.new
         when INSTAGRAM then Instagram.new
+        when TIKTOK then Tiktok.new
         else raise ArgumentError, "unknown platform #{platform.inspect}"
         end
       end

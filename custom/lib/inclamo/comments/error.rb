@@ -24,6 +24,12 @@ module Inclamo
         false
       end
 
+      # The code of what a person is told, where the kind of the error does not
+      # say it (NotAllowed.of).
+      def refusal
+        nil
+      end
+
       # The installation has no Meta app, or the Page's inbox and token are gone.
       class NotConfigured < Error; end
 

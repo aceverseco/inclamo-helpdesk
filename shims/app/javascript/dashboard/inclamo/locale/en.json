@@ -1424,10 +1424,11 @@
   "COMMENTS": {
     "MENU": "Comments",
     "ACCOUNTS": {
-      "TITLE": "Pages and Instagram accounts",
+      "TITLE": "Pages and accounts",
       "PLATFORMS": {
         "facebook": "Facebook Page",
-        "instagram": "Instagram account"
+        "instagram": "Instagram account",
+        "tiktok": "TikTok account"
       },
       "STATES": {
         "RECEIVING": "Comments are received",
@@ -1441,13 +1442,21 @@
         "inbox_deleted": "The Page's inbox was deleted. Connect the Page again to go on in the same inbox of comments.",
         "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
         "instagram_unlinked": "This Instagram account is no longer linked to the connected Page. Link it on Facebook and connect the Page again.",
-        "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to."
+        "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to.",
+        "disconnected": "This TikTok account was disconnected here. Its conversations stay. Connect it again to go on in them.",
+        "authorization_revoked": "TikTok no longer accepts this account's sign-in. Connect the account again.",
+        "authorization_expired": "The sign-in of this TikTok account ran out: TikTok keeps one for a year. Connect the account again."
       },
       "ERRORS": {
         "permission_missing": "The Page's sign-in does not include the permission for comments. Connect the Page again and allow it.",
         "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
         "platform_refused": "The platform refused.",
         "platform_busy": "The platform takes no more requests now.",
+        "tiktok_sign_in": "TikTok no longer accepts this account's sign-in. Connect the account again.",
+        "tiktok_not_connected": "This TikTok account is no longer connected.",
+        "tiktok_permission_missing": "The sign-in of this TikTok account does not include a permission it needs. Connect the account again and allow everything TikTok asks about.",
+        "webhook_elsewhere": "TikTok sends news of comments to another installation that uses the same TikTok app. Here they are read every ten minutes.",
+        "webhook_refused": "TikTok did not agree to send news of comments. They are read every ten minutes.",
         "platform_unreachable": "The platform could not be reached.",
         "outcome_unknown": "The platform did not answer.",
         "other": "The platform refused ({code})."
@@ -1460,7 +1469,24 @@
       "CONNECT_PAGE": "Connect the Page",
       "CHECK": "Check again",
       "CHECKING": "Checking…",
-      "FAILED": "This could not be done. Try again."
+      "FAILED": "This could not be done. Try again.",
+      "TIKTOK": {
+        "CONNECT": "Connect a TikTok account",
+        "CONNECT_NOTE": "TikTok's own page opens in this tab. Comments under the account's videos get an inbox that administrators see; add others in its settings.",
+        "DISCONNECT": "Disconnect",
+        "DISCONNECT_CONFIRM": "Disconnect {name}? Its comments stop coming in, and the conversations stay.",
+        "RESULTS": {
+          "connected": "The TikTok account is connected. New comments under its videos come in here.",
+          "connected_elsewhere": "This TikTok account is already connected to another account of this helpdesk, so nothing was connected here.",
+          "denied": "The sign-in was declined on TikTok, so nothing was connected.",
+          "expired": "The sign-in took too long, or came back to another browser. Connect the account again in this browser.",
+          "forbidden": "Only an administrator can connect a TikTok account.",
+          "permissions_missing": "Not everything TikTok asked about was allowed, so nothing was connected. Connect the account again and allow the videos and the comments.",
+          "authorization_failed": "TikTok did not accept the sign-in. Connect the account again.",
+          "tiktok_unavailable": "TikTok did not answer, so nothing was connected. Try again in a moment.",
+          "encryption_not_configured": "Encryption must be configured on this helpdesk before a TikTok account can be connected. Ask its operator."
+        }
+      }
     },
     "POSTS": {
       "TITLE": "Comments",

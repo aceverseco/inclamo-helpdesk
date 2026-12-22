@@ -55,7 +55,7 @@ module Inclamo
         # The comment as the platform has it, with what only the event told; nil
         # when it is gone or may not be read.
         def read(told)
-          comment = @account.client.comment(told.external_id)
+          comment = @account.client.comment(told.external_id, post_id: told.post_external_id)
           %i[post_external_id parent_external_id ad_id original_post_id].each { |field| comment[field] ||= told[field] }
           comment
         rescue Error::Refused => e

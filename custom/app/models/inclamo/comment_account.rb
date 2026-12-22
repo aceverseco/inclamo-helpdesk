@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
-# A Facebook Page or an Instagram account whose comments the helpdesk receives
+# A Facebook Page, an Instagram or a TikTok account whose comments the helpdesk receives
 # (capability social-comments, docs/social-comments.md). One row per platform
 # and account of that platform in the whole installation: the unique index
 # holds that, whatever the application does.
 #
 # `inbox` is the API inbox that carries the comments, `direct_inbox` the
 # Page's own inbox with its Messenger and Instagram messages. Meta's token is
-# never copied here: it is read from that inbox's channel (#page).
+# never copied here: it is read from that inbox's channel (#page). A TikTok
+# account has no such inbox: its tokens are its `authorization`'s.
 class Inclamo::CommentAccount < ApplicationRecord
   SUBSCRIBED = 'subscribed'
   SUBSCRIPTION_REFUSED = 'refused'
@@ -18,6 +19,7 @@ class Inclamo::CommentAccount < ApplicationRecord
   belongs_to :account
   belongs_to :inbox, optional: true
   belongs_to :direct_inbox, class_name: 'Inbox', optional: true
+  has_one :authorization, class_name: 'Inclamo::CommentAuthorization', inverse_of: :comment_account, dependent: :delete
   has_many :posts, class_name: 'Inclamo::CommentPost', inverse_of: :comment_account, dependent: :delete_all
 
   validates :platform, inclusion: { in: Inclamo::Comments::PLATFORMS }
@@ -55,9 +57,14 @@ class Inclamo::CommentAccount < ApplicationRecord
     channel if channel.is_a?(Channel::FacebookPage)
   end
 
-  # The calls to Meta on behalf of this account.
-  def client
-    Inclamo::Comments::Client.for_account(self)
+  # Whether the platform can be called for this account.
+  def connected?
+    platform == Inclamo::Comments::TIKTOK ? authorization.present? && authorization.live? : page.present?
+  end
+
+  # The platform's calls on behalf of this account.
+  def client(**)
+    Inclamo::Comments::Client.for_account(self, **)
   end
 
   # --- reading ------------------------------------------------------------

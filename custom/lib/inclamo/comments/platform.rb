@@ -22,6 +22,7 @@ module Inclamo
         case platform.to_s
         when FACEBOOK then Facebook.new
         when INSTAGRAM then Instagram.new
+        when TIKTOK then Tiktok.new
         else raise ArgumentError, "unknown platform #{platform.inspect}"
         end
       end
@@ -56,6 +57,17 @@ module Inclamo
         when :like then :already_liked if comment.liked?
         when :unlike then :not_liked unless comment.liked?
         end
+      end
+
+      # Why nothing can be done on the platform for an account it is no longer
+      # connected for.
+      def not_connected
+        :page_not_connected
+      end
+
+      # Why a public reply with this text cannot be published, or nil.
+      def reply_text_refusal(_text)
+        nil
       end
 
       # The platform's id of the comment a public reply is posted under.

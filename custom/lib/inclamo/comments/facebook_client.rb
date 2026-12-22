@@ -73,7 +73,7 @@ module Inclamo
         end
       end
 
-      def comment(external_id)
+      def comment(external_id, **)
         remote_comment(get(segment(external_id), fields: COMMENT_FIELDS), nil)
       end
 

@@ -35,7 +35,7 @@ const comments = (name, path) => ({
     ],
   },
   component: () => import('dashboard/inclamo/comments/CommentsPage.vue'),
-  props: true,
+  props: ({ params, query }) => ({ ...params, tiktok: query.tiktok }),
 });
 
 export default {

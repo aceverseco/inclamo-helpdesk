@@ -5,7 +5,8 @@
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
-# TikTok Shop's signed webhook and authorization callback.
+# TikTok Shop's signed webhook and authorization callback, and those of the
+# comments under TikTok videos.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -50,6 +51,12 @@ get '/inclamo/widget-images/:id', to: 'inclamo/widget_images#show'
 # address TikTok sends the seller's browser back to after authorizing the app.
 post '/inclamo/tiktok-shop/webhooks', to: 'inclamo/tiktok_shop/webhooks#create', format: false
 get '/inclamo/tiktok-shop/callback', to: 'inclamo/tiktok_shop/callbacks#show', format: false
+
+# Comments under TikTok videos (docs/social-comments.md): TikTok's signed webhook,
+# and the address its authorization page sends the browser back to. TikTok wants
+# that one with a slash at its end, which Rails takes for the same address.
+post '/inclamo/comments/tiktok/webhook', to: 'inclamo/comments/tiktok/webhooks#create', format: false
+get '/inclamo/comments/tiktok/callback', to: 'inclamo/comments/tiktok/callbacks#show', format: false
 
 scope '/inclamo/support/v1', controller: 'inclamo/support/intake', defaults: { format: 'json' } do
   post 'register', action: :register
@@ -178,12 +185,14 @@ namespace :api, defaults: { format: 'json' } do
               post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
             end
           end
-          # Comments under Facebook and Instagram posts (docs/social-comments.md).
+          # Comments under Facebook, Instagram and TikTok posts (docs/social-comments.md).
           # The task of each address is its controller's; `items` are comments.
           scope 'comments' do
             get 'accounts', to: '/api/v1/accounts/inclamo/comment_accounts#index'
             patch 'accounts/:id', to: '/api/v1/accounts/inclamo/comment_accounts#update'
             post 'accounts/:id/recheck', to: '/api/v1/accounts/inclamo/comment_accounts#recheck'
+            post 'tiktok/connect', to: '/api/v1/accounts/inclamo/comment_tiktok#connect'
+            delete 'tiktok/accounts/:id', to: '/api/v1/accounts/inclamo/comment_tiktok#destroy'
             get 'waiting', to: '/api/v1/accounts/inclamo/comment_posts#waiting'
             get 'posts', to: '/api/v1/accounts/inclamo/comment_posts#index'
             get 'posts/:id', to: '/api/v1/accounts/inclamo/comment_posts#show'

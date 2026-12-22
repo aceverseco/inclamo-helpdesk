@@ -1,0 +1,27 @@
+en:
+  inclamo:
+    comments:
+      mapping:
+        commenter_name:
+          tiktok: TikTok commenter
+      # What only TikTok refuses or needs (Inclamo::Comments::Platform::Tiktok,
+      # Inclamo::Comments::Tiktok), beside the codes of shared.en.yml.
+      errors:
+        tiktok_sign_in: TikTok no longer accepts this account's sign-in. An administrator connects the TikTok account again in the Comments section.
+        tiktok_not_connected: This TikTok account is no longer connected, so nothing can be done with its comments.
+        tiktok_permission_missing: The sign-in of this TikTok account does not include the permission this needs. Connect it again and allow everything TikTok asks about.
+        tiktok_delete_own_only: TikTok lets an account delete only its own comments. Hide this one instead.
+        tiktok_comment_hidden: This comment is hidden on TikTok. Show it again before you answer it.
+        tiktok_reply_too_long: A reply on TikTok holds 1,200 characters at most. Shorten it.
+        tiktok_encryption_missing: This installation cannot keep a sign-in safely yet, because its encryption keys are not set. Its operator sets them.
+      tiktok:
+        # Written into the conversation, in the account's language
+        # (Inclamo::Comments::Tiktok::SuppressedReplies).
+        reply_suppressed: "TikTok took the reply “%{text}” but does not show it to others. It hides many similar replies written in a short time."
+        reply_shown: "TikTok shows the reply “%{text}” now"
+        # The short page of the callback when it has no account to go back to.
+        callback:
+          title: TikTok account
+          not_configured: This helpdesk has no comments from TikTok.
+          invalid_state: This sign-in was not started in this helpdesk, or it was used already. Open the Comments section of the helpdesk and press “Connect a TikTok account”.
+          open_helpdesk: Open the helpdesk

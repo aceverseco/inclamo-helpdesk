@@ -177,7 +177,7 @@ module Inclamo
         end
 
         def receive_parent(id)
-          comment = client.comment(id)
+          comment = client.comment(id, post_id: post_id)
           comment.post_external_id = post_id
           self.class.new(@account, comment, source: @source, post: @told, client: client, now: @now).call
           find(id)

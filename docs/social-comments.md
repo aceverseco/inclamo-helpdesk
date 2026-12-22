@@ -1,4 +1,4 @@
-# Comments under Facebook and Instagram posts
+# Comments under Facebook, Instagram and TikTok posts
 
 The helpdesk can receive the comments people write under a store's Facebook
 and Instagram posts and ads, and the team can answer them there: a public
@@ -6,6 +6,11 @@ reply, one private message, hide, like and delete. Each connected Page or
 Instagram account gets an inbox for its comments, and each commenter one
 conversation per post. The behavior is described in
 [behavior/social-comments/spec.md](behavior/social-comments/spec.md).
+
+Comments under the store's own TikTok videos work the same way with fewer
+actions, and need an app of their own at TikTok: see
+[Comments under TikTok videos](#comments-under-tiktok-videos). The sections
+before it are about Facebook and Instagram.
 
 This page is for the operator of an installation. It is off by default.
 
@@ -116,3 +121,109 @@ the Page's subscription to `feed` is taken back. Messenger and Instagram
 messages keep running. The conversations stay, and nothing already published is
 taken back. Comment events that still arrive are counted and dropped. An
 administrator can also turn off one Page or Instagram account.
+
+## Comments under TikTok videos
+
+The comments under a TikTok account's own videos and photo posts: a public reply
+of at most 1,200 characters, hide and show again, like, and deletion of the
+store's own replies. TikTok lets nobody delete a commenter's comment. Comments
+under ads and TikTok's private message to a commenter are not part of this.
+
+### The app at TikTok
+
+TikTok gives these calls to an app at TikTok API for Business (the "Accounts
+API"), which TikTok approves. It is not the app of
+[TikTok Shop](tiktok-shop-channel.md). In TikTok's developer portal, for that app:
+
+1. Ask for the permissions of the TikTok account holder: the account's basic
+   information and its username, its video list, its comments and the management
+   of its comments (`user.info.basic`, `user.info.username`, `video.list`,
+   `comment.list`, `comment.list.manage`).
+2. Set the redirect address of the TikTok account holder's authorization to
+   `https://<the helpdesk's address>/inclamo/comments/tiktok/callback/`, with the
+   slash at the end. TikTok keeps one active address per app and compares it
+   letter for letter. The helpdesk's address is its `FRONTEND_URL`.
+3. Nothing is set for the events: the helpdesk registers its own address,
+   `https://<the helpdesk's address>/inclamo/comments/tiktok/webhook`, once an
+   account is connected. TikTok keeps one address per app as well. When another
+   installation's address is there, it is left alone: the section says so, and the
+   comments come by the reading every ten minutes. Give each installation its own
+   app.
+
+| Variable | Value |
+| --- | --- |
+| `INCLAMO_COMMENTS_TIKTOK` | `true` turns on the comments under the videos of connected TikTok accounts |
+| `TIKTOK_BUSINESS_APP_ID` | the app's id |
+| `TIKTOK_BUSINESS_APP_SECRET` | the app's secret; treat it as a secret |
+
+`INCLAMO_COMMENTS_TRIAL_ACCOUNTS` says which accounts may use them here too.
+Without the app's id and secret nothing of TikTok is offered, received or read.
+The installation's encryption keys must be set, since the sign-in of an account is
+kept sealed.
+
+### Connecting an account
+
+An administrator opens the Comments section, presses **Connect a TikTok account**
+and signs in on TikTok's own page as the owner of the TikTok account, in the same
+browser and within 30 minutes. The permissions for the videos and the comments
+must be allowed, or nothing is connected. The account then gets an inbox of
+comments with its name. Its members are the administrators; others are added in
+the inbox's settings.
+
+A TikTok account belongs to one account of the installation. It is free for
+another one after its inbox of comments is deleted in the first.
+
+The access to an account lasts a day and is renewed by itself every day, for a
+year. The section says when it ended, why and since when:
+
+| Shown | What to do |
+| --- | --- |
+| TikTok no longer accepts this account's sign-in | The owner took the access back in TikTok, or TikTok did: connect the account again |
+| The sign-in of this TikTok account ran out | Connect the account again |
+| This TikTok account was disconnected here | Connect it again to go on in the same inbox |
+| TikTok sends news of comments to another installation, or did not agree to send them | The comments come by the reading every ten minutes. Give the installation an app of its own, or take the other address out of the app |
+
+Comments written while only a new sign-in was missing open conversations
+afterwards, unless they are read more than a day late.
+
+### How comments come
+
+TikTok's event says that a comment was written, deleted, hidden, made visible to
+friends only or made public again, within about five minutes. It does not name the
+author, so the helpdesk asks TikTok for the comment. Beside that, the posts of the
+last 30 days are read every ten minutes. TikTok has no edits. A comment that only
+the commenter's friends see is shown as hidden.
+
+The helpdesk stays inside TikTok's limits: at most 40 calls a minute for one
+account and endpoint, 600 a minute and 10 a second for the whole app and endpoint.
+The reading waits for its turn and leaves a fifth to events and to people. When
+TikTok says that a limit was passed all the same, that endpoint is left alone for
+five minutes. A reading lasts at most eight minutes; an account with more posts
+than fit in it is read from the most recently active one on, and the section says
+that TikTok takes no more requests.
+
+TikTok hides many similar replies written in a short time without an error. A
+reply that TikTok's events do not make public within 15 minutes is marked as
+hidden, with a line in the conversation that says so. The mark goes when TikTok
+shows the reply after all. Nothing is marked while TikTok's events go to another
+address.
+
+### What is sent to TikTok
+
+What a team member does: the text of a reply, and which comment to hide, show,
+like or delete. The helpdesk asks for the account's name, posts and comments,
+renews and gives back the authorization, and registers its address for events.
+Nothing is published that a person did not send. The tokens are sealed in the
+database, and no log line holds one, a comment's text or a commenter's name.
+
+### Switching it off
+
+An administrator disconnects one account in the section: its tokens are erased and
+the access is given back to TikTok. The owner can also take it back in the TikTok
+app.
+
+For the whole installation, take `INCLAMO_COMMENTS_TIKTOK` out, or set it to
+`false`, and restart. Nothing is received, read or answered any more, events that
+still arrive are counted and dropped, and within the hour the helpdesk takes its
+address for events back from TikTok. Leave the app's id and secret in place until
+then. The conversations stay, and nothing published is taken back.

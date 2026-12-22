@@ -101,7 +101,7 @@ tags:
     description: The TikTok Shop section of a conversation, and the cards a member sends to the buyer.
   - name: Comments
     description: |
-      The comments under the account's Facebook and Instagram posts
+      The comments under the account's Facebook, Instagram and TikTok posts
       (docs/social-comments.md): the posts, the commenters' conversations and
       what a member does with a comment. A public reply is Chatwoot's own
       message in the conversation. Every call answers `404 comments_off` for an
@@ -3839,7 +3839,7 @@ paths:
     get:
       tags: [Comments]
       operationId: inclamoCommentAccounts
-      summary: The account's Pages and Instagram accounts with comments
+      summary: The account's Pages, Instagram and TikTok accounts with comments
       description: |
         What the account may use, for the menu and the sign-in window, and every
         account of a platform whose comments the member may see, with whether its
@@ -3866,7 +3866,7 @@ paths:
     patch:
       tags: [Comments]
       operationId: inclamoCommentAccountSwitch
-      summary: Turn the comments of one Page or Instagram account on or off
+      summary: Turn the comments of one Page, Instagram or TikTok account on or off
       description: |
         Off stops receiving, reading and answering its comments; its conversations
         stay, and its direct messages are untouched. On starts it again: only
@@ -3955,6 +3955,81 @@ paths:
         '404':
           $ref: '#/components/responses/CommentsNotFound'
 
+  /api/v1/accounts/{account_id}/inclamo/comments/tiktok/connect:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Comments]
+      operationId: inclamoCommentTiktokConnect
+      summary: Start connecting a TikTok account
+      description: |
+        Answers the address of TikTok's own page where the owner of a TikTok
+        account allows the installation's app, with a `state` signed for this
+        account and administrator that can be used once within 30 minutes. The
+        answer also sets an HttpOnly cookie for the callback path: the callback
+        connects the TikTok account only in the browser that asked. TikTok then
+        sends the browser back to the installation's callback, which makes the
+        account of comments with an inbox of its own for the administrators, and
+        returns to `/app/accounts/{account_id}/comments?tiktok=<outcome>`.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The address of TikTok's page.
+          headers:
+            Set-Cookie:
+              description: The callback's cookie (`inclamo_tiktok_comments_connect`, HttpOnly, SameSite=Lax, path `/inclamo/comments/tiktok/callback`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '422':
+          description: '`tiktok_encryption_missing`: the installation has no encryption keys to seal the tokens with.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/tiktok/accounts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentAccountId'
+    delete:
+      tags: [Comments]
+      operationId: inclamoCommentTiktokDisconnect
+      summary: Disconnect a TikTok account
+      description: |
+        Its tokens are erased here and the authorization is given back to TikTok.
+        Nothing is received, read or answered for the account any more; its
+        conversations and its inbox stay, and connecting it again goes on in them.
+        A TikTok account of another account is not found.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The account of comments, stopped with the reason `disconnected`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+
   /api/v1/accounts/{account_id}/inclamo/comments/posts:
     parameters:
       - $ref: '#/components/parameters/AccountId'
@@ -3972,7 +4047,7 @@ paths:
           schema: {type: integer}
         - name: platform
           in: query
-          schema: {type: string, enum: [facebook, instagram]}
+          schema: {type: string, enum: [facebook, instagram, tiktok]}
         - $ref: '#/components/parameters/CommentsAfter'
       responses:
         '200':
@@ -6908,16 +6983,20 @@ components:
       additionalProperties: true
     CommentAccounts:
       type: object
-      required: [platforms, permissions, accounts]
+      required: [platforms, permissions, connectable, accounts]
       properties:
         platforms:
           type: array
           description: The platforms whose comments are on for this account.
-          items: {type: string, enum: [facebook, instagram]}
+          items: {type: string, enum: [facebook, instagram, tiktok]}
         permissions:
           type: array
           description: Meta's permissions to ask for beside those of direct messages when the account connects a Page.
           items: {type: string}
+        connectable:
+          type: array
+          description: The platforms whose accounts this member connects in the section itself; empty for a member who is not an administrator.
+          items: {type: string, enum: [tiktok]}
         accounts:
           type: array
           items:
@@ -6927,12 +7006,12 @@ components:
       required: [id, platform, external_id, name, inbox_id, inbox_name, direct_inbox_id, direct_inbox_name, enabled, receiving, stopped_reason, subscription, subscription_error, comments_read_at, unread_since, read_error, dropped_events]
       properties:
         id: {type: integer}
-        platform: {type: string, enum: [facebook, instagram]}
-        external_id: {type: string, description: The Page's id or the id of the Instagram account.}
+        platform: {type: string, enum: [facebook, instagram, tiktok]}
+        external_id: {type: string, description: "The Page's id, or the platform's id of the Instagram or TikTok account."}
         name: {type: ['string', 'null']}
         inbox_id: {type: ['integer', 'null'], description: The inbox of its comments.}
         inbox_name: {type: ['string', 'null']}
-        direct_inbox_id: {type: ['integer', 'null'], description: The Page's inbox with its direct messages.}
+        direct_inbox_id: {type: ['integer', 'null'], description: The Page's inbox with its direct messages; null for a TikTok account.}
         direct_inbox_name: {type: ['string', 'null']}
         enabled: {type: boolean, description: The store's own switch.}
         receiving: {type: boolean, description: Whether its comments are received now.}
@@ -6942,8 +7021,11 @@ components:
             Why they are not although the switch is on, or null: `not_offered` (the
             installation's switch), `inbox_deleted` (the Page's inbox),
             `page_sign_in` (the Page needs a new sign-in), `instagram_unlinked`
-            (the Page has another Instagram account now) or `instagram_sign_in`
-            (connected with Instagram's own sign-in, without a Page).
+            (the Page has another Instagram account now), `instagram_sign_in`
+            (connected with Instagram's own sign-in, without a Page), or of a
+            TikTok account `disconnected` (by an administrator, here),
+            `authorization_revoked` (TikTok no longer takes its sign-in) or
+            `authorization_expired` (its year ran out).
         subscription: {type: ['string', 'null'], description: '`subscribed`, `refused`, or null while it was not asked for.'}
         subscription_error: {type: ['string', 'null']}
         comments_read_at: {type: ['string', 'null'], format: date-time, description: The last complete reading.}
@@ -6956,7 +7038,7 @@ components:
       required: [id, platform, comment_account_id, external_id, ad, caption, media_type, permalink, preview_url, posted_at, active_at, product]
       properties:
         id: {type: integer}
-        platform: {type: string, enum: [facebook, instagram]}
+        platform: {type: string, enum: [facebook, instagram, tiktok]}
         comment_account_id: {type: integer}
         external_id: {type: string}
         ad: {type: boolean}

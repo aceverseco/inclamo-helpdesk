@@ -10,9 +10,9 @@ module Inclamo
       private
 
       # The platform's calls for the account; a NotAllowed when its comments are
-      # off or its Page is gone.
+      # off, or its Page or its TikTok authorization is gone.
       def client_of(comment_account)
-        raise NotAllowed, :page_not_connected unless comment_account.page
+        raise NotAllowed, comment_account.platform_rules.not_connected unless comment_account.connected?
         raise NotAllowed, :not_receiving unless comment_account.receiving?
 
         comment_account.client
