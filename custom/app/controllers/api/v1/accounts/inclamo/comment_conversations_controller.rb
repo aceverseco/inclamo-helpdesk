@@ -5,6 +5,7 @@ class Api::V1::Accounts::Inclamo::CommentConversationsController < Api::V1::Acco
   # GET .../comments/posts/:post_id/conversations: all, or with
   # `filter=hidden` those with a hidden comment.
   def index
-    not_built_yet
+    post = comment_posts.find(params[:post_id])
+    render json: ::Inclamo::Comments::ConversationList.new(post, filter: params[:filter]).page(after: params[:after])
   end
 end

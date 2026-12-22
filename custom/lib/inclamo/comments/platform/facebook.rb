@@ -19,6 +19,11 @@ module Inclamo
           text.length
         end
 
+        # What the limit counts, for the screen.
+        def private_text_unit
+          'characters'
+        end
+
         # A private message may carry a link as a button.
         def private_button?
           true

@@ -14,9 +14,10 @@ RSpec.describe 'The addresses of the Comments section' do
   let(:root) { "/api/v1/accounts/#{account.id}/inclamo/comments" }
 
   addresses = [
-    [:get, 'accounts'], [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:get, 'posts'], [:get, 'posts/1'], [:get, 'posts/1/conversations'],
+    [:get, 'accounts'], [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:get, 'waiting'], [:get, 'posts'], [:get, 'posts/1'], [:get, 'posts/1/conversations'],
     [:put, 'posts/1/product'], [:delete, 'posts/1/product'], [:get, 'products'], [:get, 'conversations/1/card'], [:post, 'items/1/hide'],
-    [:delete, 'items/1/hide'], [:post, 'items/1/like'], [:delete, 'items/1/like'], [:delete, 'items/1'], [:post, 'items/1/private_message']
+    [:delete, 'items/1/hide'], [:post, 'items/1/like'], [:delete, 'items/1/like'], [:delete, 'items/1'], [:post, 'items/1/private_message'],
+    [:get, 'items/1/private_message/draft']
   ]
   of_administrators = [[:patch, 'accounts/1'], [:post, 'accounts/1/recheck']]
 
@@ -26,17 +27,6 @@ RSpec.describe 'The addresses of the Comments section' do
     [:get, 'accounts'],
     [:patch, 'accounts/1'],
     [:post, 'accounts/1/recheck'],
-
-    # The posts, their conversations and the card.
-    [:get, 'posts'],
-    [:get, 'posts/1'],
-    [:get, 'posts/1/conversations'],
-    [:get, 'conversations/1/card'],
-
-    # The product of a post.
-    [:get, 'products'],
-    [:put, 'posts/1/product'],
-    [:delete, 'posts/1/product'],
 
     # What is done with a comment.
     [:post, 'items/1/hide'],

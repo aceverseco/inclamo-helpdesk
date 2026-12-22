@@ -1,0 +1,80 @@
+<script setup>
+// The product a post sells: a person picks it once in the store's catalogue,
+// and may change or remove it. Emits `changed` with the post.
+import { ref } from 'vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import ProductSearch from '../components/ProductSearch.vue';
+import { commentsApi } from './api';
+import { explain, webPage } from './words';
+import { t } from '../i18n';
+
+const props = defineProps({
+  post: { type: Object, required: true },
+});
+const emit = defineEmits(['changed']);
+
+const dialog = ref(null);
+const busy = ref(false);
+const problem = ref('');
+const find = (query, after) => commentsApi.products(query, after);
+
+const save = async call => {
+  if (busy.value) return;
+  busy.value = true;
+  problem.value = '';
+  try {
+    const { data } = await call();
+    emit('changed', data);
+    dialog.value?.close();
+  } catch (error) {
+    problem.value = explain(error, t('COMMENTS.PRODUCT.FAILED'));
+  } finally {
+    busy.value = false;
+  }
+};
+const open = () => {
+  problem.value = '';
+  dialog.value.open();
+};
+const choose = ({ product }) => save(() => commentsApi.confirmProduct(props.post.id, product.id));
+const remove = () => save(() => commentsApi.removeProduct(props.post.id));
+</script>
+
+<template>
+  <section class="flex flex-col gap-1 rounded-md border border-n-weak p-3 text-sm" data-testid="inclamo-post-product">
+    <h5 class="mb-0 text-xs font-medium text-n-slate-11">{{ t('COMMENTS.PRODUCT.TITLE') }}</h5>
+    <div v-if="post.product" class="flex items-start gap-2">
+      <img v-if="webPage(post.product.image_url)" :src="webPage(post.product.image_url)" alt="" class="size-8 shrink-0 rounded object-cover" />
+      <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+        <a
+          v-if="webPage(post.product.url)"
+          :href="webPage(post.product.url)"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="break-words font-medium text-n-blue-text"
+          data-testid="inclamo-post-product-name"
+        >{{ post.product.title }}</a>
+        <span v-else class="break-words font-medium" data-testid="inclamo-post-product-name">{{ post.product.title }}</span>
+        <span v-if="!post.product.url" class="text-xs text-n-slate-11" data-testid="inclamo-post-product-no-link">{{ t('COMMENTS.PRODUCT.NO_LINK') }}</span>
+        <span v-if="post.product.confirmed_by" class="text-xs text-n-slate-11">{{ t('COMMENTS.PRODUCT.CONFIRMED', { name: post.product.confirmed_by.name }) }}</span>
+        <span class="flex gap-3">
+          <button type="button" class="p-0 text-xs text-n-blue-text disabled:opacity-50" :disabled="busy" data-testid="inclamo-post-product-change" @click="open">{{ t('COMMENTS.PRODUCT.CHANGE') }}</button>
+          <button type="button" class="p-0 text-xs text-n-slate-11 disabled:opacity-50" :disabled="busy" data-testid="inclamo-post-product-remove" @click="remove">{{ t('COMMENTS.PRODUCT.REMOVE') }}</button>
+        </span>
+      </div>
+    </div>
+    <template v-else>
+      <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.PRODUCT.NONE') }}</p>
+      <button type="button" class="self-start p-0 text-xs font-medium text-n-blue-text" data-testid="inclamo-post-product-choose" @click="open">{{ t('COMMENTS.PRODUCT.CHOOSE') }}</button>
+    </template>
+    <p v-if="problem" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-post-product-problem">{{ problem }}</p>
+
+    <Dialog ref="dialog" :title="t('COMMENTS.PRODUCT.PICK_TITLE')" :show-confirm-button="false" :cancel-button-label="t('DIALOG.CLOSE')" overflow-y-auto>
+      <div class="flex flex-col gap-2 text-sm text-n-slate-12" data-testid="inclamo-post-product-dialog">
+        <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.PRODUCT.PICK_INTRO') }}</p>
+        <ProductSearch :find="find" whole show-storefront :disabled="busy" @select="choose" />
+        <p v-if="problem" role="alert" class="mb-0 text-xs text-n-ruby-11">{{ problem }}</p>
+      </div>
+    </Dialog>
+  </section>
+</template>

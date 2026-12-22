@@ -184,6 +184,7 @@ namespace :api, defaults: { format: 'json' } do
             get 'accounts', to: '/api/v1/accounts/inclamo/comment_accounts#index'
             patch 'accounts/:id', to: '/api/v1/accounts/inclamo/comment_accounts#update'
             post 'accounts/:id/recheck', to: '/api/v1/accounts/inclamo/comment_accounts#recheck'
+            get 'waiting', to: '/api/v1/accounts/inclamo/comment_posts#waiting'
             get 'posts', to: '/api/v1/accounts/inclamo/comment_posts#index'
             get 'posts/:id', to: '/api/v1/accounts/inclamo/comment_posts#show'
             get 'posts/:post_id/conversations', to: '/api/v1/accounts/inclamo/comment_conversations#index'
@@ -198,6 +199,7 @@ namespace :api, defaults: { format: 'json' } do
               delete 'like', to: '/api/v1/accounts/inclamo/comment_actions#unlike'
               delete '', to: '/api/v1/accounts/inclamo/comment_actions#destroy'
               post 'private_message', to: '/api/v1/accounts/inclamo/comment_private_messages#create'
+              get 'private_message/draft', to: '/api/v1/accounts/inclamo/comment_message_drafts#show'
             end
           end
           namespace :shopify do
