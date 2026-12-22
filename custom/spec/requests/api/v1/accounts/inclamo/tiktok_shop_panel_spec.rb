@@ -22,7 +22,10 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
   end
   let(:base) { "/api/v1/accounts/#{account.id}/inclamo/tiktok_shop/conversations/#{conversation.display_id}" }
 
-  before { create(:inbox_member, inbox: connection.inbox, user: agent) }
+  before do
+    create(:inbox_member, inbox: connection.inbox, user: agent)
+    stub_tiktok_after_sales
+  end
 
   def call(verb, path, params = nil)
     send(verb, "#{base}/#{path}", params: params, headers: agent.create_new_auth_token, as: :json)
@@ -35,9 +38,11 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
   end
 
   describe 'the panel' do
-    it "lists only this buyer's TikTok Shop orders with status, packages and a cancellation request" do
+    it "lists only this buyer's TikTok Shop orders with status, packages and their cancellation, return and refund requests" do
       stub_tiktok(:post, '/order/202309/orders/search',
-                  { 'orders' => [tiktok_order(is_buyer_request_cancel: true), tiktok_order(id: '576000000000000009', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
+                  { 'orders' => [tiktok_order, tiktok_order(id: '576000000000000009', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
+      stub_tiktok_after_sales(cancellations: [tiktok_cancellation(status: 'CANCELLATION_REQUEST_CANCEL', create_time: 1_764_600_000)],
+                              returns: [tiktok_return(type: 'REFUND', create_time: 1_764_700_000)])
 
       body = call(:get, 'panel')
 
@@ -47,8 +52,20 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
       expect(body['orders'].first).to include(
         'status' => 'IN_TRANSIT', 'total' => { 'amount' => '24.90', 'currency' => 'GBP' },
         'packages' => [{ 'id' => '1152000000000000001', 'status' => 'FULFILLING', 'carrier' => 'Example Post', 'tracking_number' => 'TT000000001GB' }],
-        'after_sales' => [{ 'type' => 'CANCELLATION', 'status' => 'REQUESTED' }]
+        'after_sales' => [{ 'id' => '4035100000000000001', 'type' => 'REFUND', 'status' => 'RETURN_OR_REFUND_REQUEST_PENDING' },
+                          { 'id' => '4035000000000000001', 'type' => 'BUYER_CANCEL', 'status' => 'CANCELLATION_REQUEST_CANCEL' }]
       )
+      expect(a_request(:post, %r{/return_refund/}).with(body: { order_ids: ['576000000000000001'] })).to have_been_made.twice
+    end
+
+    it 'still lists the orders when TikTok does not answer for their cancellations, returns and refunds' do
+      stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => [tiktok_order] })
+      stub_tiktok(:post, '/return_refund/202602/cancellations/search', {}, status: 429, code: 36_009_002)
+
+      body = call(:get, 'panel')
+
+      expect(body['state']).to eq('ready')
+      expect(body['orders'].sole).to include('id' => '576000000000000001', 'status' => 'IN_TRANSIT', 'after_sales' => nil)
     end
 
     it "shows the order of the buyer's order card with its status, packages and tracking" do

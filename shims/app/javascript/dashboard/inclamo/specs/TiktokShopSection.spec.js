@@ -39,7 +39,18 @@ const tiktokOrder = (overrides = {}) => ({
 const ready = (overrides = {}) => ({
   state: 'ready',
   connection: { status: 'connected', shop_name: 'Example Shop', shop_region: 'GB' },
-  orders: [tiktokOrder(), tiktokOrder({ id: '576000000000000103', status: 'AWAITING_SHIPMENT', packages: [], after_sales: [{ type: 'CANCELLATION', status: 'REQUESTED' }] })],
+  orders: [
+    tiktokOrder(),
+    tiktokOrder({
+      id: '576000000000000103',
+      status: 'AWAITING_SHIPMENT',
+      packages: [],
+      after_sales: [
+        { id: '4035000000000000001', type: 'BUYER_CANCEL', status: 'CANCELLATION_REQUEST_PENDING' },
+        { id: '4035100000000000001', type: 'REFUND', status: 'A_STATUS_NEW_TO_THE_HELPDESK' },
+      ],
+    }),
+  ],
   card_order: null,
   ...overrides,
 });
@@ -73,9 +84,16 @@ describe('TiktokShopSection', () => {
     expect(pack).toContain('Tracking number EX000000001GB');
     const second = orderCard(wrapper, '576000000000000103');
     expect(second.find('[data-testid="inclamo-tiktok-shop-order-status"]').text()).toBe('Awaiting shipment');
-    expect(second.find('[data-testid="inclamo-tiktok-shop-after-sale"]').text()).toBe('The buyer asked to cancel this order.');
+    // Each request in TikTok's words, TikTok's own word where the helpdesk has none.
+    expect(second.findAll('[data-testid="inclamo-tiktok-shop-after-sale"]').map(line => line.text())).toEqual([
+      'Cancellation requested by the buyer · awaiting review',
+      'Refund without return · A_STATUS_NEW_TO_THE_HELPDESK',
+    ]);
+    expect(first.find('[data-testid="inclamo-tiktok-shop-after-sale"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="inclamo-tiktok-shop-after-sales-unavailable"]').exists()).toBe(false);
     // Read only: no order of the store, no action on an order.
-    expect(wrapper.text()).not.toMatch(/Cancel|Refund|Shopify/);
+    expect(wrapper.text()).not.toMatch(/Shopify/);
+    expect(wrapper.findAll('button').map(button => button.text()).join(' ')).not.toMatch(/Cancel|Refund|Return/i);
     expect(wrapper.findAll('button').map(button => button.attributes('data-testid'))).toEqual([
       'inclamo-tiktok-shop-product-open',
       'inclamo-tiktok-shop-refresh',
@@ -84,6 +102,17 @@ describe('TiktokShopSection', () => {
       'inclamo-tiktok-shop-tracking-toggle',
       'inclamo-tiktok-shop-send-order-card',
     ]);
+  });
+
+  it('says when TikTok did not answer for the cancellation, return and refund requests of an order', async () => {
+    const wrapper = await show(ready({ orders: [tiktokOrder({ after_sales: null })] }));
+
+    const order = orderCard(wrapper, ORDER_ID);
+    expect(order.find('[data-testid="inclamo-tiktok-shop-order-status"]').text()).toBe('In transit');
+    expect(order.find('[data-testid="inclamo-tiktok-shop-after-sale"]').exists()).toBe(false);
+    expect(order.find('[data-testid="inclamo-tiktok-shop-after-sales-unavailable"]').text()).toBe(
+      "TikTok did not answer, so this order's cancellation, return and refund requests are not shown."
+    );
   });
 
   it("shows the order of the buyer's order card with its tracking", async () => {

@@ -29,6 +29,8 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
   end
 
   describe 'the orders' do
+    before { stub_tiktok_after_sales }
+
     it "answers only the conversation buyer's orders, newest first, at most 10" do
       listed = (1..11).map { |n| tiktok_order(id: format('5760000000000000%02d', n)) } + [tiktok_order(id: '576000000000000099', user_id: TiktokShopApiStubs::OTHER_BUYER_ID)]
       stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => listed })
@@ -39,6 +41,22 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       expect(body['orders'].size).to eq(10)
       expect(body['orders'].pluck('id')).not_to include('576000000000000099')
       expect(body['orders'].first.keys).to match_array(%w[id status created_at updated_at total items packages after_sales])
+      expect(body['orders'].pluck('after_sales')).to all(eq([]))
+    end
+
+    it "names an order's return and refund request, and answers the order when TikTok does not answer for its requests" do
+      stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order] })
+      stub_tiktok(:get, '/fulfillment/202309/orders/576000000000000001/tracking', tiktok_tracking)
+      stub_tiktok_after_sales(returns: [tiktok_return(status: 'BUYER_SHIPPED_ITEM')])
+
+      expect(call(:get, 'tiktok/orders/576000000000000001')['order']['after_sales'])
+        .to eq([{ 'id' => '4035100000000000001', 'type' => 'RETURN_AND_REFUND', 'status' => 'BUYER_SHIPPED_ITEM' }])
+
+      stub_tiktok(:post, '/return_refund/202610/returns/search', {}, code: 105_005)
+      body = call(:get, 'tiktok/orders/576000000000000001')
+
+      expect(response).to have_http_status(:ok)
+      expect(body['order']).to include('status' => 'IN_TRANSIT', 'after_sales' => nil, 'tracking' => have_attributes(size: 2))
     end
 
     it "answers one of the buyer's orders with its tracking, and another buyer's order as one that does not exist" do

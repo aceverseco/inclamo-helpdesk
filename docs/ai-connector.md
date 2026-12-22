@@ -534,13 +534,22 @@ Order:   {"id": "576461413038785752", "status": "IN_TRANSIT",
           "total": {"amount": "24.90", "currency": "GBP"},
           "items": [{"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp", "quantity": 1}],
           "packages": [{"id": "1152321127278713001", "status": "FULFILLING", "carrier": "Royal Mail", "tracking_number": "TT000000001GB"}],
-          "after_sales": [{"type": "CANCELLATION", "status": "REQUESTED"}]}
+          "after_sales": [{"id": "4035318504086604100", "type": "RETURN_AND_REFUND", "status": "AWAITING_BUYER_SHIP"}]}
 Product: {"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp",
           "price": {"amount": "24.90", "currency": "GBP"}, "stock": 12, "status": "ACTIVATE"}
 ```
 
-Statuses are TikTok Shop's own words. `after_sales` names the buyer's
-cancellation request; returns and refunds are not read yet. A product's price
+Statuses are TikTok Shop's own words. `after_sales` lists the order's
+cancellation, return and refund requests, newest first, as TikTok Shop's
+Return and Refund API names them: `id` is TikTok's cancellation or return id;
+`type` is `BUYER_CANCEL` (the buyer asked to cancel) or `CANCEL` (cancelled
+by the seller or TikTok) for a cancellation, and `REFUND` (refund without
+return), `RETURN_AND_REFUND`, `REPLACEMENT` or `EXCHANGE` for a return;
+`status` is TikTok's `cancel_status` (for example
+`CANCELLATION_REQUEST_PENDING`) or `return_status` (for example
+`RETURN_OR_REFUND_REQUEST_PENDING`, `AWAITING_BUYER_SHIP`). `[]` means the
+order has none. `after_sales` is `null` when TikTok did not answer for them:
+the order itself was read, its requests are unknown. A product's price
 and stock are TikTok's. A card is a message of the conversation like a reply;
 the buyer sees TikTok's product or order card, never a link. Only
 `POST …/tiktok/cards` sends one: a card named in `content_attributes` through

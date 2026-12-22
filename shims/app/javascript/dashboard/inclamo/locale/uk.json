@@ -1556,8 +1556,40 @@
         "COMPLETED": "Доставлено",
         "CANCELLED": "Скасовано"
       },
+      "AFTER_SALES_UNAVAILABLE": "TikTok не відповів, тож запити на скасування, повернення й відшкодування цього замовлення не показано.",
       "AFTER_SALES": {
-        "CANCELLATION_REQUESTED": "Покупець попросив скасувати це замовлення."
+        "TYPE": {
+          "BUYER_CANCEL": "Скасування на прохання покупця",
+          "CANCEL": "Скасування магазином або TikTok",
+          "REFUND": "Відшкодування без повернення",
+          "RETURN_AND_REFUND": "Повернення й відшкодування",
+          "REPLACEMENT": "Заміна",
+          "EXCHANGE": "Обмін"
+        },
+        "STATUS": {
+          "CANCELLATION_REQUEST_PENDING": "очікує на розгляд",
+          "CANCELLATION_REQUEST_SUCCESS": "прийнято",
+          "CANCELLATION_REQUEST_CANCEL": "закрито",
+          "CANCELLATION_REQUEST_COMPLETE": "скасовано, кошти покупцеві повернуто",
+          "RETURN_OR_REFUND_REQUEST_PENDING": "очікує на розгляд",
+          "REFUND_OR_RETURN_REQUEST_REJECT": "відхилено",
+          "AWAITING_BUYER_SHIP": "схвалено, покупець ще не надіслав товар",
+          "BUYER_SHIPPED_ITEM": "покупець надіслав товар",
+          "REJECT_RECEIVE_PACKAGE": "магазин відхилив повернений товар",
+          "RETURN_OR_REFUND_REQUEST_SUCCESS": "схвалено, покупцеві повернуть кошти",
+          "RETURN_OR_REFUND_REQUEST_CANCEL": "закрито",
+          "RETURN_OR_REFUND_REQUEST_COMPLETE": "кошти покупцеві повернуто",
+          "REPLACEMENT_REQUEST_PENDING": "очікує на розгляд",
+          "REPLACEMENT_REQUEST_REJECT": "відхилено",
+          "REPLACEMENT_REQUEST_REFUND_SUCCESS": "кошти повернуто замість заміни",
+          "REPLACEMENT_REQUEST_CANCEL": "покупець скасував запит",
+          "REPLACEMENT_REQUEST_COMPLETE": "схвалено, TikTok створює нове замовлення",
+          "AWAITING_BUYER_RESPONSE": "чекає, поки покупець відповість на пропозицію магазину",
+          "EXCHANGE_REQUEST_PENDING": "очікує на розгляд",
+          "EXCHANGE_REQUEST_REFUND_SUCCESS": "кошти повернуто замість обміну",
+          "EXCHANGE_REQUEST_CANCEL": "покупець скасував запит",
+          "EXCHANGE_REQUEST_COMPLETE": "схвалено, TikTok створює нове замовлення"
+        }
       },
       "ERRORS": {
         "product_not_live": "Цей товар не активний у магазині в TikTok, тож його не можна надіслати.",

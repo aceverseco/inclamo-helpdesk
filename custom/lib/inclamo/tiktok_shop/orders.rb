@@ -13,7 +13,9 @@ module Inclamo
     # An order is presented with the field names of the contract (`Order`):
     # TikTok's own status words, its times as ISO-8601, its total, its items
     # (TikTok gives one line item per unit, so units of a SKU are counted),
-    # its packages and the after-sales requests the order itself names.
+    # its packages and its cancellation, return and refund requests
+    # (AfterSales). When those could not be read the order is still answered,
+    # with `after_sales` null, and the failure is logged without buyer data.
     class Orders
       LIMIT = 10
 
@@ -33,7 +35,7 @@ module Inclamo
         return [] unless buyer_user_id
 
         data = client.order_list(buyer_user_id: buyer_user_id, page_size: LIMIT, sort_field: 'create_time', sort_order: 'DESC')
-        Array(data['orders']).select { |order| buyers?(order) }.first(LIMIT).map { |order| self.class.present(order) }
+        with_after_sales(Array(data['orders']).select { |order| buyers?(order) }.first(LIMIT).map { |order| self.class.present(order) })
       end
 
       # One of the buyer's orders with its tracking events, or nil for an
@@ -42,7 +44,7 @@ module Inclamo
         order = owned(order_id)
         return unless order
 
-        self.class.present(order).merge(tracking: tracking(order['id'].to_s))
+        with_after_sales([self.class.present(order)]).sole.merge(tracking: tracking(order['id'].to_s))
       end
 
       # TikTok's order when it is one of the buyer's, else nil. A refusal for
@@ -79,7 +81,7 @@ module Inclamo
             total: { amount: payment['total_amount'].presence, currency: payment['currency'].presence },
             items: items(order),
             packages: packages(order),
-            after_sales: after_sales(order)
+            after_sales: nil
           }
         end
 
@@ -126,13 +128,6 @@ module Inclamo
           end
         end
 
-        # The after-sales requests the order itself names: a buyer's pending
-        # cancellation (`is_buyer_request_cancel`). Return and refund requests
-        # live in TikTok's Return and Refund API, which is not read here.
-        def after_sales(order)
-          order['is_buyer_request_cancel'] == true ? [{ type: 'CANCELLATION', status: 'REQUESTED' }] : []
-        end
-
         def time(seconds)
           value = seconds.to_i
           value.positive? ? Time.zone.at(value).utc.iso8601 : nil
@@ -147,6 +142,18 @@ module Inclamo
 
       def buyers?(order)
         order.is_a?(Hash) && buyer_user_id.present? && order['user_id'].to_s == buyer_user_id
+      end
+
+      # The orders with their after-sales requests, or with `after_sales` nil
+      # when TikTok did not answer for them.
+      def with_after_sales(presented)
+        return presented if presented.empty?
+
+        found = AfterSales.new(client).by_order(presented.pluck(:id))
+        presented.map { |order| order.merge(after_sales: found.fetch(order[:id], [])) }
+      rescue Error => e
+        Rails.logger.warn("[inclamo] TikTok Shop after-sales not read for conversation #{@conversation.id}: #{e.class.name} #{e.code}")
+        presented
       end
     end
   end

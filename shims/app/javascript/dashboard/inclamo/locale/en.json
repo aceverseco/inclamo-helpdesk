@@ -1504,8 +1504,40 @@
         "COMPLETED": "Delivered",
         "CANCELLED": "Cancelled"
       },
+      "AFTER_SALES_UNAVAILABLE": "TikTok did not answer, so this order's cancellation, return and refund requests are not shown.",
       "AFTER_SALES": {
-        "CANCELLATION_REQUESTED": "The buyer asked to cancel this order."
+        "TYPE": {
+          "BUYER_CANCEL": "Cancellation requested by the buyer",
+          "CANCEL": "Cancellation by the shop or TikTok",
+          "REFUND": "Refund without return",
+          "RETURN_AND_REFUND": "Return and refund",
+          "REPLACEMENT": "Replacement",
+          "EXCHANGE": "Exchange"
+        },
+        "STATUS": {
+          "CANCELLATION_REQUEST_PENDING": "awaiting review",
+          "CANCELLATION_REQUEST_SUCCESS": "accepted",
+          "CANCELLATION_REQUEST_CANCEL": "closed",
+          "CANCELLATION_REQUEST_COMPLETE": "cancelled, the buyer is refunded",
+          "RETURN_OR_REFUND_REQUEST_PENDING": "awaiting review",
+          "REFUND_OR_RETURN_REQUEST_REJECT": "rejected",
+          "AWAITING_BUYER_SHIP": "approved, the buyer has not sent the items yet",
+          "BUYER_SHIPPED_ITEM": "the buyer sent the items",
+          "REJECT_RECEIVE_PACKAGE": "the shop rejected the returned items",
+          "RETURN_OR_REFUND_REQUEST_SUCCESS": "approved, the buyer will be refunded",
+          "RETURN_OR_REFUND_REQUEST_CANCEL": "closed",
+          "RETURN_OR_REFUND_REQUEST_COMPLETE": "the buyer is refunded",
+          "REPLACEMENT_REQUEST_PENDING": "awaiting review",
+          "REPLACEMENT_REQUEST_REJECT": "rejected",
+          "REPLACEMENT_REQUEST_REFUND_SUCCESS": "refunded instead of replaced",
+          "REPLACEMENT_REQUEST_CANCEL": "withdrawn by the buyer",
+          "REPLACEMENT_REQUEST_COMPLETE": "approved, TikTok makes a new order",
+          "AWAITING_BUYER_RESPONSE": "waiting for the buyer to answer the shop's offer",
+          "EXCHANGE_REQUEST_PENDING": "awaiting review",
+          "EXCHANGE_REQUEST_REFUND_SUCCESS": "refunded instead of exchanged",
+          "EXCHANGE_REQUEST_CANCEL": "withdrawn by the buyer",
+          "EXCHANGE_REQUEST_COMPLETE": "approved, TikTok makes a new order"
+        }
       },
       "ERRORS": {
         "product_not_live": "This product is not live in the shop on TikTok, so it cannot be sent.",

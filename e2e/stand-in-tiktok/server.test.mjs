@@ -320,6 +320,42 @@ test('answers only the buyer\'s orders, refuses another seller\'s, and the live 
   assert.equal(missing.body.code, CODES.PRODUCT_NOT_FOUND);
 });
 
+test('answers the cancellations and returns of the orders named, of the shop only', async () => {
+  const { token, ciphers } = await authorized([SHOP]);
+  await control('POST', 'shops', { id: OTHER_SHOP });
+  const cipher = ciphers[SHOP];
+  const order = (id, extra = {}, shopId = SHOP) => control('POST', 'orders', { shop_id: shopId, order: { id, user_id: BUYER, status: 'DELIVERED', create_time: 1, line_items: [] }, ...extra });
+  await order('576000000000000021', {
+    cancellations: [{ cancel_id: '4035000000000000021', cancel_type: 'BUYER_CANCEL', cancel_status: 'CANCELLATION_REQUEST_CANCEL', create_time: 100 }],
+    returns: [
+      { return_id: '4035100000000000021', return_type: 'REFUND', return_status: 'RETURN_OR_REFUND_REQUEST_PENDING', create_time: 300 },
+      { return_id: '4035100000000000022', return_type: 'RETURN_AND_REFUND', return_status: 'AWAITING_BUYER_SHIP', create_time: 200 },
+    ],
+  });
+  await order('576000000000000022');
+  await order('576000000000000023', { returns: [{ return_id: '4035100000000000023', return_type: 'REFUND', return_status: 'RETURN_OR_REFUND_REQUEST_PENDING', create_time: 1 }] }, OTHER_SHOP);
+  const search = (path, body, query = {}) => call('POST', path, { token, cipher, query: { page_size: '50', sort_field: 'create_time', sort_order: 'DESC', ...query }, body });
+
+  const returns = await search('/return_refund/202610/returns/search', { order_ids: ['576000000000000021', '576000000000000023'] });
+  const cancellations = await search('/return_refund/202602/cancellations/search', { order_ids: ['576000000000000021'] });
+  const none = await search('/return_refund/202610/returns/search', { order_ids: ['576000000000000022'] });
+  const paged = await search('/return_refund/202610/returns/search', { order_ids: ['576000000000000021'] }, { page_size: '10', sort_order: 'ASC' });
+  const tooSmall = await search('/return_refund/202610/returns/search', { order_ids: ['576000000000000021'] }, { page_size: '5' });
+  const notIds = await search('/return_refund/202602/cancellations/search', { order_ids: 'all' });
+
+  assert.equal(returns.body.code, 0);
+  assert.deepEqual(returns.body.data.return_orders.map(one => [one.order_id, one.return_id, one.return_type, one.return_status]), [
+    ['576000000000000021', '4035100000000000021', 'REFUND', 'RETURN_OR_REFUND_REQUEST_PENDING'],
+    ['576000000000000021', '4035100000000000022', 'RETURN_AND_REFUND', 'AWAITING_BUYER_SHIP'],
+  ]);
+  assert.equal(returns.body.data.next_page_token, '');
+  assert.deepEqual(cancellations.body.data.cancellations.map(one => [one.order_id, one.cancel_type, one.cancel_status]), [['576000000000000021', 'BUYER_CANCEL', 'CANCELLATION_REQUEST_CANCEL']]);
+  assert.deepEqual(none.body.data, { total_count: 0, next_page_token: '' });
+  assert.deepEqual(paged.body.data.return_orders.map(one => one.return_id), ['4035100000000000022', '4035100000000000021']);
+  assert.equal(tooSmall.body.code, CODES.INVALID_REQUEST);
+  assert.equal(notIds.body.code, CODES.INVALID_REQUEST);
+});
+
 test('a revoked authorization is notified and its tokens are refused from then on', async () => {
   const { token, ciphers } = await authorized();
 

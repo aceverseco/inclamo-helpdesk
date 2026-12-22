@@ -117,6 +117,24 @@ module Inclamo
         request(:get, "/fulfillment/202309/orders/#{segment(order_id)}/tracking")
       end
 
+      # --- Returns and refunds --------------------------------------------
+
+      # Search Returns (202610): the returns, refunds, replacements and
+      # exchanges of the orders named. `page_size` 10-50.
+      def search_returns(order_ids:, page_size: 50, page_token: nil, sort_field: 'create_time', sort_order: 'DESC')
+        request(:post, '/return_refund/202610/returns/search',
+                query: { page_size: page_size, page_token: page_token, sort_field: sort_field, sort_order: sort_order },
+                body: { order_ids: ids_of(order_ids) })
+      end
+
+      # Search Cancellations (202602): the cancellations of the orders named.
+      # `page_size` 1-50.
+      def search_cancellations(order_ids:, page_size: 50, page_token: nil, sort_field: 'create_time', sort_order: 'DESC')
+        request(:post, '/return_refund/202602/cancellations/search',
+                query: { page_size: page_size, page_token: page_token, sort_field: sort_field, sort_order: sort_order },
+                body: { order_ids: ids_of(order_ids) })
+      end
+
       # --- Products ------------------------------------------------------
 
       # Get Product: one product with its SKUs, prices and stock.
@@ -195,6 +213,13 @@ module Inclamo
         raise ArgumentError, "not an id: #{value.first(40).inspect}" unless value.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
 
         value
+      end
+
+      def ids_of(order_ids)
+        ids = Array(order_ids).map(&:to_s).reject(&:blank?)
+        raise ArgumentError, 'at least one order id' if ids.empty?
+
+        ids
       end
 
       def multipart(boundary, bytes, filename, content_type)

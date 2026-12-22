@@ -23,9 +23,11 @@ In Partner Center, for the app:
 
 1. **API scopes**: Shop Authorized Information, Customer Service
    (`seller.customer_service`, a scope TikTok reviews before granting it),
-   Order Information, Fulfillment Basic and Product Basic. Without one of them
-   the matching part of the channel fails for every shop (the conversations,
-   the orders, the tracking or the products).
+   Order Information, Fulfillment Basic, Return & Refund Basic
+   (`seller.return_refund.basic`) and Product Basic. Without one of them the
+   matching part of the channel fails for every shop (the conversations, the
+   orders, the tracking, the orders' cancellation, return and refund requests,
+   or the products).
 2. **Redirect URL**: `https://<your helpdesk domain>/inclamo/tiktok-shop/callback`.
    TikTok sends the seller's browser there after the seller authorized the app.
 3. **Webhook URL**: `https://<your helpdesk domain>/inclamo/tiktok-shop/webhooks`,
@@ -108,7 +110,12 @@ products once a day: title, SKUs, barcode, price and stock as TikTok has them,
 so the team and the AI agent find a product by title or SKU. A shop whose
 products were never read is read at its first product search. The buyers'
 orders are not kept: the conversation's section and the AI agent read them from
-TikTok each time.
+TikTok each time, with each order's cancellation, return and refund requests
+from TikTok's Return and Refund API (Search Cancellations and Search Returns,
+one call each for all the orders shown). When TikTok does not answer for those
+requests the orders are still shown; the section says the requests could not be
+read, the AI agent receives `after_sales: null`, and the helpdesk logs the
+failure without the buyer's data.
 
 When the seller cancels the authorization in TikTok (once TikTok confirms
 that the shop's token no longer reaches the shop, even after renewing it),

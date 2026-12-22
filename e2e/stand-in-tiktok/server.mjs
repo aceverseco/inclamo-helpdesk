@@ -16,7 +16,8 @@
 //     Answered: Get Authorized Shops, Get Conversations, Get Conversation,
 //     Get Conversation Messages, Send Message (202606, with sender_role),
 //     Upload Buyer Messages Image, Get Order List, Get Order Detail, Get
-//     Order Tracking, Get Product and Search Products;
+//     Order Tracking, Search Cancellations (202602), Search Returns
+//     (202610), Get Product and Search Products;
 //   - the webhook ("Webhooks overview"): notifications are POSTed to the
 //     helpdesk's /inclamo/tiktok-shop/webhooks, signed in the Authorization
 //     header with HMAC-SHA256 of the app key followed by the raw body, the app
@@ -49,7 +50,9 @@
 //                               in Seller Center with role CUSTOMER_SERVICE), delivered
 //                               on the webhook: { message_id, notification_id, status }
 //   POST   /__e2e/redeliver     { message_id }: the same message under a new notification
-//   POST   /__e2e/orders        { shop_id, order, tracking? }: an order in TikTok's own shape
+//   POST   /__e2e/orders        { shop_id, order, tracking?, cancellations?, returns? }: an order in
+//                               TikTok's own shape, with its cancellations and returns in the
+//                               shapes of Search Cancellations and Search Returns
 //   POST   /__e2e/products      { shop_id, product }: a product in TikTok's own shape
 //   POST   /__e2e/sending       { echo?: 'after' | 'before' | 'none', refuse?: { code, message, count } | null }
 //                               how Send Message is answered from now on: when the echo is
@@ -79,6 +82,7 @@ export const CODES = {
   INVALID_TIMESTAMP: 36009004, // Common parameters
   ORDER_NOT_SELLERS: 21008111, // Get Order Detail
   PRODUCT_NOT_FOUND: 12052032, // Get Product
+  INVALID_REQUEST: 25001001, // Search Cancellations, Search Returns
   INVALID_SIGNATURE: 106001,
   INVALID_CREDENTIALS: 105001,
   EXPIRED_CREDENTIALS: 105002,
@@ -131,7 +135,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     grants: [], // { access_token, refresh_token, access_expires, refresh_expires, shop_ids, open_id, ... revoked }
     conversations: new Map(), // id -> { id, shop_id, buyer, can_send_message, create_time, messages: [] }
     messages: new Map(), // id -> { conversation_id, message }
-    orders: new Map(), // id -> { shop_id, order, tracking }
+    orders: new Map(), // id -> { shop_id, order, tracking, cancellations, returns }
     products: new Map(), // id -> { shop_id, product }
     images: new Set(),
     echo: 'after',
@@ -258,7 +262,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
       seller_name: grant.seller_name,
       seller_base_region: grant.seller_base_region,
       user_type: grant.user_type,
-      granted_scopes: ['seller.authorization.info', 'seller.customer_service', 'seller.order.info', 'seller.fulfillment.basic', 'seller.product.basic'],
+      granted_scopes: ['seller.authorization.info', 'seller.customer_service', 'seller.order.info', 'seller.fulfillment.basic', 'seller.product.basic', 'seller.return_refund.basic'],
     });
   }
 
@@ -274,6 +278,8 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     ['POST', /^\/order\/202309\/orders\/search$/, orderList, true],
     ['GET', /^\/order\/202507\/orders$/, orderDetail, true],
     ['GET', /^\/fulfillment\/202309\/orders\/([^/]+)\/tracking$/, orderTracking, true],
+    ['POST', /^\/return_refund\/202602\/cancellations\/search$/, cancellationSearch, true],
+    ['POST', /^\/return_refund\/202610\/returns\/search$/, returnSearch, true],
     ['GET', /^\/product\/202309\/products\/([^/]+)$/, productDetail, true],
     ['POST', /^\/product\/202502\/products\/search$/, productSearch, true],
   ];
@@ -462,6 +468,38 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     return ok(response, { tracking: entry.tracking });
   }
 
+  // Search Cancellations and Search Returns: the requests of the shop's
+  // orders named in `order_ids` (of all its orders without it), by
+  // `create_time` unless `sort_field` says `update_time`, ascending unless
+  // `sort_order` is DESC. `page_size` 1-50 for cancellations, 10-50 for returns.
+  function afterSalesSearch({ shop, query, raw }, response, { kind, min, listName }) {
+    const body = parse(raw.toString('utf8')) || {};
+    if (body.order_ids !== undefined && (!Array.isArray(body.order_ids) || body.order_ids.some(id => !/^\d{1,19}$/.test(String(id))))) {
+      return refusal(response, CODES.INVALID_REQUEST, 'An invalid request parameter was passed.');
+    }
+    const size = Number(query.page_size || 10);
+    if (!Number.isInteger(size) || size < min || size > 50) return refusal(response, CODES.INVALID_REQUEST, `page_size must be between ${min} and 50.`);
+    const named = Array.isArray(body.order_ids) ? body.order_ids.map(String) : null;
+    const field = query.sort_field === 'update_time' ? 'update_time' : 'create_time';
+    const descending = query.sort_order === 'DESC';
+    const list = [...state.orders.entries()].filter(([id, entry]) => entry.shop_id === shop.id && (!named || named.includes(id)))
+      .flatMap(([id, entry]) => entry[kind].map(one => ({ order_id: id, ...one })))
+      .sort((a, b) => ((a[field] || 0) - (b[field] || 0)) * (descending ? -1 : 1));
+    const page = pageOf(list, { ...query, page_size: String(size) }, 50);
+    const data = { total_count: page.total_count, next_page_token: page.next_page_token };
+    // Search Returns omits its list on a page without returns.
+    if (page.items.length || listName === 'cancellations') data[listName] = page.items;
+    return ok(response, data);
+  }
+
+  function cancellationSearch(context, response) {
+    return afterSalesSearch(context, response, { kind: 'cancellations', min: 1, listName: 'cancellations' });
+  }
+
+  function returnSearch(context, response) {
+    return afterSalesSearch(context, response, { kind: 'returns', min: 10, listName: 'return_orders' });
+  }
+
   function productDetail({ shop, param }, response) {
     const entry = state.products.get(param);
     if (!entry || entry.shop_id !== shop.id) return refusal(response, CODES.PRODUCT_NOT_FOUND, 'The product does not exist');
@@ -550,7 +588,9 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     }
     if (route === 'POST /__e2e/orders') {
       if (!state.shops.has(String(data.shop_id)) || !ID.test(String(data.order?.id))) return bad('an order needs a known shop and an id');
-      state.orders.set(String(data.order.id), { shop_id: String(data.shop_id), order: data.order, tracking: data.tracking || [] });
+      state.orders.set(String(data.order.id), {
+        shop_id: String(data.shop_id), order: data.order, tracking: data.tracking || [], cancellations: data.cancellations || [], returns: data.returns || [],
+      });
       return send(response, 201, { id: String(data.order.id) });
     }
     if (route === 'POST /__e2e/products') {

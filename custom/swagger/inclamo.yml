@@ -3463,8 +3463,8 @@ paths:
       description: |
         Only the conversation's buyer's orders of the conversation's shop,
         newest first, at most 10 (docs/ai-connector.md §5.5). `after_sales`
-        names the buyer's cancellation request; returns and refunds are not
-        read yet.
+        lists each order's cancellation, return and refund requests in TikTok's
+        words, or is null when TikTok did not answer for them.
       security:
         - agentBotApiKey: []
         - agentBotBearerAuth: []
@@ -6137,12 +6137,23 @@ components:
               carrier: {type: ['string', 'null']}
               tracking_number: {type: ['string', 'null']}
         after_sales:
-          type: array
+          type: ['array', 'null']
+          description: |
+            The order's cancellation, return and refund requests, newest first,
+            as TikTok's Return and Refund API names them; `[]` for none, null
+            when TikTok did not answer for them.
           items:
             type: object
             properties:
-              type: {type: string}
-              status: {type: string}
+              id:
+                type: ['string', 'null']
+                description: TikTok's cancellation or return id.
+              type:
+                type: string
+                description: TikTok's `cancel_type` (`BUYER_CANCEL`, `CANCEL`) or `return_type` (`REFUND`, `RETURN_AND_REFUND`, `REPLACEMENT`, `EXCHANGE`).
+              status:
+                type: string
+                description: TikTok's `cancel_status` or `return_status` (for example `CANCELLATION_REQUEST_PENDING`, `AWAITING_BUYER_SHIP`).
     TiktokShopOrderDetail:
       allOf:
         - $ref: '#/components/schemas/TiktokShopOrder'

@@ -46,6 +46,28 @@ module TiktokShopApiStubs
     }.merge(overrides.stringify_keys)
   end
 
+  # Search Cancellations and Search Returns, answering these requests (in
+  # TikTok's shape, see tiktok_cancellation and tiktok_return) to any order ids.
+  def stub_tiktok_after_sales(cancellations: [], returns: [], seen: nil)
+    stub_tiktok(:post, '/return_refund/202602/cancellations/search', { 'cancellations' => cancellations, 'total_count' => cancellations.size }, seen: seen)
+    stub_tiktok(:post, '/return_refund/202610/returns/search', returns.empty? ? { 'total_count' => 0 } : { 'return_orders' => returns, 'total_count' => returns.size },
+                seen: seen)
+  end
+
+  def tiktok_cancellation(id: '4035000000000000001', order_id: '576000000000000001', type: 'BUYER_CANCEL', status: 'CANCELLATION_REQUEST_PENDING',
+                          create_time: 1_764_600_000, **overrides)
+    { 'cancel_id' => id, 'order_id' => order_id, 'cancel_type' => type, 'cancel_status' => status, 'role' => 'BUYER',
+      'cancel_reason' => 'ecom_order_to_ship_canceled_reason_created_by_mistakes', 'cancel_reason_text' => 'Order created by mistake',
+      'create_time' => create_time, 'update_time' => create_time }.merge(overrides.stringify_keys)
+  end
+
+  def tiktok_return(id: '4035100000000000001', order_id: '576000000000000001', type: 'RETURN_AND_REFUND', status: 'RETURN_OR_REFUND_REQUEST_PENDING',
+                    create_time: 1_764_700_000, **overrides)
+    { 'return_id' => id, 'order_id' => order_id, 'return_type' => type, 'return_status' => status, 'role' => 'BUYER',
+      'return_reason_text' => 'Damaged item', 'create_time' => create_time, 'update_time' => create_time,
+      'refund_amount' => { 'currency' => 'GBP', 'refund_total' => '24.90' } }.merge(overrides.stringify_keys)
+  end
+
   def tiktok_tracking
     { 'tracking' => [{ 'description' => 'Parcel collected by the carrier', 'update_time_millis' => 1_764_590_400_000, 'action_code' => 10_101 },
                      { 'description' => 'Parcel at the local depot', 'update_time_millis' => 1_764_669_600_000, 'action_code' => 10_201 }] }

@@ -96,6 +96,22 @@ RSpec.describe Inclamo::TiktokShop::Client do
     expect(JSON.parse(search.sole.body)).to eq('status' => 'ACTIVATE')
   end
 
+  it 'searches the cancellations and the returns of orders by their ids, the ids in the signed body' do
+    cancellations = capture(:post, %r{\A#{base}/return_refund/202602/cancellations/search\?}, 'cancellations' => [])
+    returns = capture(:post, %r{\A#{base}/return_refund/202610/returns/search\?}, 'total_count' => 0)
+
+    client.search_cancellations(order_ids: %w[576000000000000001 576000000000000002])
+    client.search_returns(order_ids: ['576000000000000001'], page_token: 'next')
+
+    expect(JSON.parse(cancellations.sole.body)).to eq('order_ids' => %w[576000000000000001 576000000000000002])
+    expect(JSON.parse(returns.sole.body)).to eq('order_ids' => ['576000000000000001'])
+    expect(query_of(cancellations.sole).slice('page_size', 'sort_field', 'sort_order'))
+      .to eq('page_size' => '50', 'sort_field' => 'create_time', 'sort_order' => 'DESC')
+    expect(query_of(returns.sole)['page_token']).to eq('next')
+    expect([cancellations.sole, returns.sole].map { |request| query_of(request)['sign'] }).to eq([expected_sign(cancellations.sole), expected_sign(returns.sole)])
+    expect { client.search_returns(order_ids: []) }.to raise_error(ArgumentError)
+  end
+
   it 'uploads an image as multipart without signing its body' do
     seen = capture(:post, %r{\A#{base}/customer_service/202309/images/upload\?}, 'url' => 'https://p16.example.com/i.png')
 
