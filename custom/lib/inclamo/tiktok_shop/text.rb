@@ -69,8 +69,9 @@ module Inclamo
       # - national written whole: 0 and nine or ten more digits;
       # - Spanish and Polish in groups, which have no leading 0. Three threes
       #   from 400 up are no price: an amount that long ends in noughts.
-      # The AI service cuts a wider set from the AI agent's own replies before
-      # they come here (any digits in groups, amounts without a currency too).
+      # The AI agent's own replies pass the AI service's guard before they come
+      # here. That one cuts any digits in groups (amounts without a currency too)
+      # and misses some numbers cut here (030/12345678, 380501234567).
       # A person's reply loses only what is written as a phone number: a price
       # (12 299 000), an order id (18 digits), a tracking number, a size, a
       # date and a postcode stay as they are, and so does a number written
