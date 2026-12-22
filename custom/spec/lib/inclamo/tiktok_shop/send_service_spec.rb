@@ -129,6 +129,156 @@ RSpec.describe Inclamo::TiktokShop::SendService do
     end
   end
 
+  describe "marking the buyer's messages as read" do
+    let(:read_address) { %r{\A#{base}/customer_service/202309/conversations/7400000000000000001/messages/read\?} }
+    let(:long) { ('Your order is packed and waits for the courier at our warehouse today. ' * 43).strip }
+    # The calls TikTok got, in their order.
+    let(:calls) { [] }
+
+    before do
+      stub_request(:post, send_address).to_return do
+        calls << :send
+        ok('message_id' => "73000000000000#{format('%05d', calls.size)}")
+      end
+      stub_read
+    end
+
+    def stub_read(answer = ok({}))
+      stub_request(:post, read_address).to_return do
+        calls << :read
+        answer
+      end
+    end
+
+    def buyer_writes(content = 'Where is my parcel?')
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: content,
+                       sender: conversation.contact)
+    end
+
+    it "marks them right before a person's reply" do
+      buyer_writes
+
+      expect(perform(reply('It is on its way.', sender: person)).status).to eq('sent')
+
+      expect(calls).to eq(%i[read send])
+    end
+
+    it "marks them right before the AI agent's reply" do
+      buyer_writes
+
+      expect(perform(reply('It is on its way.')).status).to eq('sent')
+
+      expect(calls).to eq(%i[read send])
+    end
+
+    it 'marks them once for a reply that leaves as several messages' do
+      buyer_writes
+
+      perform(reply(long))
+
+      expect(calls).to eq(%i[read send send])
+    end
+
+    it 'does not mark them for a text no one wrote, but for the reply after it' do
+      buyer_writes
+
+      perform(reply('Thanks for your message. We answer within a day.', sender: nil))
+      expect(calls).to eq(%i[send])
+
+      perform(reply('It is on its way.'))
+      expect(calls).to eq(%i[send read send])
+    end
+
+    it 'asks nothing when the buyer wrote nothing since the last reply, or nothing at all' do
+      perform(reply('Hello from the shop.', sender: person))
+      expect(calls).to eq(%i[send])
+
+      buyer_writes
+      perform(reply('It is on its way.'))
+      perform(reply('It arrives tomorrow.', sender: person))
+      expect(calls).to eq(%i[send read send send])
+
+      buyer_writes('Thank you!')
+      perform(reply('You are welcome.'))
+      expect(calls).to eq(%i[send read send send read send])
+    end
+
+    it 'does not mark them for a reply that cannot leave' do
+      buyer_writes
+
+      expect(perform(reply('https://shop.example.com/products/blue-lamp')).status).to eq('failed')
+
+      expect(calls).to be_empty
+    end
+
+    it 'gives TikTok less time for it than for the reply' do
+      buyer_writes
+      limits = {}
+      allow(Inclamo::TiktokShop::Http).to receive(:request).and_wrap_original do |original, method, uri, **options|
+        limits[uri.path.split('/').last] = options[:time_limit]
+        original.call(method, uri, **options)
+      end
+
+      perform(reply('It is on its way.'))
+
+      expect(limits).to eq('read' => 2, 'messages' => 10)
+    end
+
+    describe 'when it fails' do
+      let(:warnings) { [] }
+
+      before do
+        buyer_writes('My parcel never came, I am Jane Example.')
+        allow(Rails.logger).to receive(:warn).and_wrap_original do |original, *args, &block|
+          warnings << (args.first || block&.call).to_s
+          original.call(*args, &block)
+        end
+      end
+
+      def expect_reply_sent_with_warning(ending)
+        message = perform(reply('It is on its way.', sender: person))
+
+        expect(calls.last).to eq(:send)
+        expect(message).to have_attributes(status: 'sent', external_error: nil)
+        expect(message.source_id).to be_present
+        expect(warnings.grep(/marked as read/))
+          .to eq(["[inclamo] TikTok Shop reply #{message.id} goes out without the buyer's messages marked as read: #{ending}"])
+        expect(connection.reload).to be_connected
+        expect(connection.access_token).to be_present
+      end
+
+      it 'sends the reply when the daily quota is used up' do
+        stub_read(refusal(45_101_004, 'The query quota has been reached (10000 request per day).'))
+
+        expect_reply_sent_with_warning('Inclamo::TiktokShop::Error::QuotaExceeded (45101004)')
+      end
+
+      it 'sends the reply when TikTok does not know the conversation' do
+        stub_read(refusal(45_101_003, 'Record not found. Please check the parameters.'))
+
+        expect_reply_sent_with_warning('Inclamo::TiktokShop::Error::NotFound (45101003)')
+      end
+
+      it 'sends the reply, and keeps the shop connected, when TikTok refuses the token' do
+        stub_read(status: 401, body: { code: 105_002, message: 'Expired credentials' }.to_json, headers: json)
+
+        expect_reply_sent_with_warning('Inclamo::TiktokShop::Error::Unauthorized (105002)')
+      end
+
+      it 'sends the reply when TikTok does not answer in time' do
+        stub_request(:post, read_address).to_raise(Net::ReadTimeout)
+
+        expect_reply_sent_with_warning('Inclamo::TiktokShop::Error::Timeout')
+      end
+
+      it 'sends the reply when anything else goes wrong' do
+        allow_any_instance_of(Inclamo::TiktokShop::Client).to receive(:mark_messages_read).and_raise(KeyError, 'Jane Example') # rubocop:disable RSpec/AnyInstance
+
+        expect_reply_sent_with_warning('KeyError')
+      end
+    end
+  end
+
   describe 'images and cards' do
     it 'uploads an image and sends it as IMAGE after the text' do
       uploads = []

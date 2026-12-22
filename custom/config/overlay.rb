@@ -137,6 +137,12 @@ Rails.application.config.to_prepare do
   SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
 end
 
+# The dashboard's page says whether this installation has a TikTok Shop app
+# (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
 # Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
 # contact is named there by TikTok's buyer id, which is not a secret
 # (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.

@@ -19,7 +19,7 @@
 // itself, through the same callback, so each can also run alone.
 import { test, expect } from '@playwright/test';
 import { storeApp, setPassword, personApi, signInWith } from '../lib/app.mjs';
-import { signIn, eventually, openCustomerPane } from '../lib/helpdesk.mjs';
+import { signIn, eventually, openCustomerPane, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { standIn, messagesOf, fromAgent } from '../lib/agent.mjs';
 import { tiktok, sellerAuthorizes, tiktokId, tiktokOrder, tiktokTracking, tiktokProduct } from '../lib/tiktok.mjs';
 
@@ -236,6 +236,8 @@ test.describe("A shop is connected through TikTok Shop's authorization, never by
     const view = await openSettings(page, shop);
     expect((await connectionsOf(shop)).configured).toBe(true);
     await expect(view.getByTestId('inclamo-tiktok-shop-none')).toBeVisible();
+    // An installation with the TikTok Shop app has the page in its menu.
+    await withWorkspaceTools(page, menu => expect(menu.locator('a[href$="/settings/tiktok-shop"]')).toBeVisible());
 
     const startedAt = new Date().toISOString();
     await sellerAuthorizes(page, [shop.shopId]);
@@ -562,6 +564,9 @@ test.describe('The buyer sees that the AI answers', () => {
     const [first] = (await taken(conversation)).filter(entry => entry.type === 'TEXT');
     expect(first.sender_role).toBe('ROBOT');
     expect(first.content.content.startsWith(AI_INTRODUCTION)).toBe(true);
+    // The buyer's message was marked as read in TikTok right before it.
+    const calls = (await tiktok.requests()).filter(entry => entry.method === 'POST' && entry.path.includes(`/conversations/${conversation.id}/messages`));
+    expect(calls.slice(0, 2).map(entry => [entry.path.split('/').at(-1), entry.outcome])).toEqual([['read', 'answered'], ['messages', 'sent']]);
     // The agent was told it is a TikTok Shop conversation, in the event and in what it read.
     const created = (await standIn.raw(id)).find(entry => entry.event === 'message_created' && entry.body?.content === text);
     expect(created?.body?.conversation?.custom_attributes?.inclamo_channel).toBe('tiktok_shop');

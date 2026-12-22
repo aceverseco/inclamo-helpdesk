@@ -85,6 +85,12 @@ module Inclamo
         request(:post, "/customer_service/202606/conversations/#{segment(conversation_id)}/messages", body: body)
       end
 
+      # Mark Buyer Messages as Read: every message the buyer has sent in the
+      # conversation so far. TikTok suggests it before a reply.
+      def mark_messages_read(conversation_id)
+        request(:post, "/customer_service/202309/conversations/#{segment(conversation_id)}/messages/read", body: {})
+      end
+
       # Upload Buyer Messages Image: multipart, the file in the field `data`
       # (jpg, gif, webp or png, at most 10 MB). Answers `url`, `width`, `height`.
       def upload_image(bytes, filename:, content_type:)

@@ -209,6 +209,28 @@ test('answers the conversation with its buyer, and its messages newest first', a
   assert.equal(unknown.body.code, CODES.RECORD_NOT_FOUND);
 });
 
+test("marks a conversation's messages of the buyer as read, only for its own shop", async () => {
+  const { token, ciphers } = await authorized();
+  const { body: conversation } = await control('POST', 'conversations', { shop_id: SHOP, buyer: { user_id: BUYER } });
+  await control('POST', 'shops', { id: OTHER_SHOP });
+  const { body: foreign } = await control('POST', 'conversations', { shop_id: OTHER_SHOP, buyer: { user_id: BUYER } });
+  const read = (id, options = {}) => call('POST', `/customer_service/202309/conversations/${id}/messages/read`, { token, cipher: ciphers[SHOP], body: {}, ...options });
+  const unread = async () => (await call('GET', `/customer_service/202601/conversations/${conversation.id}`, { token, cipher: ciphers[SHOP] })).body.data.conversation.unread_count;
+  for (const text of ['one', 'two']) await control('POST', 'messages', { conversation_id: conversation.id, content: { content: text }, deliver: false });
+
+  const before = await unread();
+  const answer = await read(conversation.id);
+  const after = await unread();
+
+  assert.equal(before, 2);
+  assert.deepEqual([answer.status, answer.body.code, answer.body.data], [200, 0, {}]);
+  assert.equal(after, 0);
+  assert.equal((await read(foreign.id)).body.code, CODES.RECORD_NOT_FOUND);
+  assert.equal((await read(conversation.id, { secret: 'another-secret' })).body.code, CODES.INVALID_SIGNATURE);
+  const { body } = await control('GET', 'requests');
+  assert.deepEqual(body.requests.filter(entry => entry.path.endsWith(`/${conversation.id}/messages/read`)).map(entry => entry.outcome), ['answered', 'refused']);
+});
+
 test('takes a message with its sender role, echoes it after or before answering, and refuses what TikTok refuses', async () => {
   const { token, ciphers } = await authorized();
   const { body: conversation } = await control('POST', 'conversations', { shop_id: SHOP, buyer: { user_id: BUYER } });

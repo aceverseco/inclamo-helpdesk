@@ -35,6 +35,16 @@ RSpec.describe Inclamo::TiktokShop::Client do
     seen
   end
 
+  it "marks the buyer's messages of a conversation as read with a signed, empty body" do
+    seen = capture(:post, %r{\A#{base}/customer_service/202309/conversations/7400000000000000001/messages/read\?}, {})
+
+    expect(client.mark_messages_read('7400000000000000001')).to eq({})
+    request = seen.sole
+    expect(request.body).to eq('{}')
+    expect(query_of(request)).to include('shop_cipher' => 'ROW_cipher-for-specs', 'sign' => expected_sign(request))
+    expect { client.mark_messages_read('../shops') }.to raise_error(ArgumentError)
+  end
+
   it 'signs a shop call, with the token in its header and the cipher in the query' do
     seen = capture(:get, %r{\A#{base}/customer_service/202601/conversations/7400000000000000001\?}, 'conversation' => { 'id' => '1' })
 

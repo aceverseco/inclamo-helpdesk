@@ -14,9 +14,9 @@
 //     multipart, wrapped in the secret; the access token travels in
 //     x-tts-access-token and a shop call names its shop by shop_cipher.
 //     Answered: Get Authorized Shops, Get Conversations, Get Conversation,
-//     Get Conversation Messages, Send Message (202606, with sender_role),
-//     Upload Buyer Messages Image, Get Order List, Get Order Detail, Get
-//     Order Tracking, Get Product and Search Products;
+//     Get Conversation Messages, Mark Buyer Messages as Read, Send Message
+//     (202606, with sender_role), Upload Buyer Messages Image, Get Order List,
+//     Get Order Detail, Get Order Tracking, Get Product and Search Products;
 //   - the webhook ("Webhooks overview"): notifications are POSTed to the
 //     helpdesk's /inclamo/tiktok-shop/webhooks, signed in the Authorization
 //     header with HMAC-SHA256 of the app key followed by the raw body, the app
@@ -129,7 +129,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     shops: new Map(), // id -> { id, name, region, cipher, im_user_id }
     codes: new Map(), // code -> { shop_ids, user_type, seller_name, seller_base_region, issued_at, used }
     grants: [], // { access_token, refresh_token, access_expires, refresh_expires, shop_ids, open_id, ... revoked }
-    conversations: new Map(), // id -> { id, shop_id, buyer, can_send_message, create_time, messages: [] }
+    conversations: new Map(), // id -> { id, shop_id, buyer, can_send_message, create_time, unread, messages: [] }
     messages: new Map(), // id -> { conversation_id, message }
     orders: new Map(), // id -> { shop_id, order, tracking }
     products: new Map(), // id -> { shop_id, product }
@@ -199,6 +199,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
         : { im_user_id: shop.im_user_id, role, nickname: shop.name },
     };
     conversation.messages.push(message);
+    if (role === 'BUYER') conversation.unread += 1;
     state.messages.set(message.id, { conversation_id: conversation.id, message });
     return message;
   }
@@ -269,6 +270,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     ['GET', /^\/customer_service\/202309\/conversations$/, conversationList, true],
     ['GET', /^\/customer_service\/202601\/conversations\/([^/]+)$/, conversationDetail, true],
     ['GET', /^\/customer_service\/202309\/conversations\/([^/]+)\/messages$/, conversationMessages, true],
+    ['POST', /^\/customer_service\/202309\/conversations\/([^/]+)\/messages\/read$/, markRead, true],
     ['POST', /^\/customer_service\/202606\/conversations\/([^/]+)\/messages$/, sendMessage, true],
     ['POST', /^\/customer_service\/202309\/images\/upload$/, uploadImage, true],
     ['POST', /^\/order\/202309\/orders\/search$/, orderList, true],
@@ -347,7 +349,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
         id: conversation.id,
         participant_count: 2,
         can_send_message: conversation.can_send_message,
-        unread_count: 0,
+        unread_count: conversation.unread,
         create_time: conversation.create_time,
         participants: participants(conversation),
         latest_message: latestOf(conversation),
@@ -361,7 +363,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     const conversation = ownConversation(shop, param);
     if (!conversation) return refusal(response, CODES.RECORD_NOT_FOUND, 'Record not found. Please check the parameters.');
     return ok(response, {
-      conversation: { id: conversation.id, participant_count: 2, participants: participants(conversation), create_time: conversation.create_time, unread_count: 0, can_send_message: conversation.can_send_message },
+      conversation: { id: conversation.id, participant_count: 2, participants: participants(conversation), create_time: conversation.create_time, unread_count: conversation.unread, can_send_message: conversation.can_send_message },
     });
   }
 
@@ -374,6 +376,14 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
     const page = pageOf(list, query, 10);
     if (!page) return refusal(response, CODES.INVALID_PARAMS, 'page_size must be between 1 and 10.');
     return ok(response, { messages: page.items, next_page_token: page.next_page_token });
+  }
+
+  // Mark Buyer Messages as Read: everything the buyer has sent so far.
+  function markRead({ shop, param }, response) {
+    const conversation = ownConversation(shop, param);
+    if (!conversation) return refusal(response, CODES.RECORD_NOT_FOUND, 'Record not found. Please check the parameters.');
+    conversation.unread = 0;
+    return ok(response, {});
   }
 
   // Send Message (202606): checked as TikTok's page describes it, then
@@ -528,6 +538,7 @@ export function createStandIn({ appKey, appSecret, serviceId, helpdeskUrl, fetch
         buyer: { user_id: String(data.buyer.user_id), im_user_id: nextId(), nickname: data.buyer.nickname || 'E2E buyer' },
         can_send_message: data.can_send_message !== false,
         create_time: seconds(),
+        unread: 0,
         messages: [],
       };
       state.conversations.set(conversation.id, conversation);
