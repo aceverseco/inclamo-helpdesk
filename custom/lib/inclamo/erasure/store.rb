@@ -17,7 +17,8 @@ module Inclamo
     #      (Shopify::AppConnection.forget_key!);
     #   2. the users who belong to this account only are chosen, once;
     #   3. the rows that hold the account back, or that nothing of Chatwoot
-    #      removes with it, are deleted, and so are the account's memberships;
+    #      removes with it, are deleted, the ids of its TikTok Shop messages
+    #      among them, and so are the account's memberships;
     #   4. Chatwoot's own deletion of an account runs (DeleteObjectJob, which
     #      leaves part of the work to background jobs);
     #   then, once no table names the account any longer:
@@ -81,6 +82,7 @@ module Inclamo
         Shopify::AppConnection.forget_key!(account)
         @record.update!(user_ids: sole_user_ids(account)) if @record.user_ids.nil?
         delete_unreached(account.id)
+        delete_tiktok_message_keys(account.id)
         delete_memberships(account.id)
         DeleteObjectJob.perform_now(account)
       end
@@ -108,6 +110,18 @@ module Inclamo
         (References.holding_account + References::CHATWOOT_UNREACHED).each do |table|
           connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE account_id = #{connection.quote(Integer(account_id))}")
         end
+      end
+
+      # The ids of the TikTok Shop messages the account received and sent name
+      # no account, only a shop and a message, so they go while both can still
+      # be asked. A shop another account has connected since keeps its other
+      # ids: without them that account would take its messages again.
+      def delete_tiktok_message_keys(account_id)
+        keys = Inclamo::TiktokShopMessageKey
+        shops = Inclamo::TiktokShopConnection.where(account_id: account_id).select(:shop_id)
+        elsewhere = Inclamo::TiktokShopConnection.where.not(account_id: account_id).select(:shop_id)
+        keys.where(chatwoot_message_id: Message.where(account_id: account_id).select(:id))
+            .or(keys.where(shop_id: shops).where.not(shop_id: elsewhere)).delete_all
       end
 
       # Step 5. A user who joined another account since being chosen (the store

@@ -107,6 +107,25 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       expect(ActiveStorage::Attachment.where(blob_id: files.map(&:id))).to be_empty
     end
 
+    # TikTok's ids of the messages, in a table that names no account.
+    it 'removes the ids of its TikTok Shop messages, and leaves those of another account' do
+      shop = create(:inclamo_tiktok_shop_connection, account: account)
+      moved = create(:inclamo_tiktok_shop_connection, account: account, status: 'disconnected')
+      other = create(:inclamo_tiktok_shop_connection, shop_id: moved.shop_id)
+      others_message = create(:message, account: other.account)
+      create(:inclamo_tiktok_shop_message_key, shop_id: shop.shop_id, chatwoot_message_id: message.id)
+      create(:inclamo_tiktok_shop_message_key, shop_id: shop.shop_id)
+      create(:inclamo_tiktok_shop_message_key, shop_id: moved.shop_id, chatwoot_message_id: message.id)
+      kept = [create(:inclamo_tiktok_shop_message_key, shop_id: other.shop_id, chatwoot_message_id: others_message.id),
+              create(:inclamo_tiktok_shop_message_key, shop_id: other.shop_id),
+              create(:inclamo_tiktok_shop_message_key, shop_id: '7495000000000999999')]
+
+      erase!
+
+      expect(provisioned.state).to eq('erased')
+      expect(Inclamo::TiktokShopMessageKey.pluck(:id)).to match_array(kept.map(&:id))
+    end
+
     it 'refuses the widget of the erased account as an unknown one' do
       token = provisioned.storefront_inbox.channel.website_token
       get '/widget', params: { website_token: token }

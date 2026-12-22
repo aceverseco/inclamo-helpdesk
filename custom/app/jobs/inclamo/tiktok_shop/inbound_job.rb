@@ -10,9 +10,8 @@
 # at again a few seconds later, until the send has returned. TikTok not
 # answering, or two jobs taking the same message at once, tries again within
 # minutes; a used up daily quota or a refused token (renewed every hour) tries
-# again every hour for a day, since the reconcile job reads a conversation
-# back only up to the first message it knows, and a newer message may have
-# been taken meanwhile.
+# again every hour for a day, as the reconcile job meets the same refusal and
+# has a limited number of calls and pages to catch up with.
 #
 # The buyer's message is never logged: not by ActiveJob (log_arguments), and
 # no failure reaches Sidekiq, whose error log and Sentry's Sidekiq context

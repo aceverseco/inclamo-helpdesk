@@ -37,6 +37,28 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
       .to_return(ok('next_page_token' => next_page_token, 'messages' => messages))
   end
 
+  # The conversations TikTok lists, a page per list; the tokens it was asked with.
+  def stub_list(*pages)
+    asked = []
+    stub_request(:get, list).to_return do |request|
+      asked << URI.decode_www_form(request.uri.query).to_h['page_token']
+      number = asked.last.to_i
+      ok('conversations' => pages[number] || [], 'next_page_token' => pages[number + 1] ? (number + 1).to_s : '')
+    end
+    asked
+  end
+
+  # `count` conversations of one message each, numbered from `from`, with
+  # that message to read back.
+  def conversations_of(count, from: 1)
+    (from...(from + count)).map do |n|
+      only = message(format('73000000000%08d', n), "Hello #{n}", at: 1.minute.ago)
+      thread_id = format('74000000000000%05d', n)
+      stub_messages(thread_id, [only])
+      conversation(thread_id, only, buyer_id: format('70000000000%08d', n))
+    end
+  end
+
   def contents(thread_id)
     Inclamo::TiktokShop::Mapping.conversation_for(connection, thread_id)&.messages&.order(:created_at)&.pluck(:content).to_a
   end
@@ -55,7 +77,8 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
     expect(a_request(:get, /202601/)).not_to have_been_made
   end
 
-  it 'stops at a message it knows, and leaves our own sends alone' do
+  # The webhook lost the buyer's first message and brought the next one.
+  it 'finds a missed message under newer ones the helpdesk has, and leaves our own sends alone' do
     key = Inclamo::TiktokShopMessageKey.begin_send!(shop_id: connection.shop_id, tiktok_conversation_id: '7400000000000000001',
                                                     chatwoot_message_id: 1)
     key.mark_sent!('7300000000000000102')
@@ -64,11 +87,72 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
     stub_request(:get, list).to_return(ok('next_page_token' => '', 'conversations' => [conversation('7400000000000000001', newest)]))
     stub_messages('7400000000000000001', [newest, message('7300000000000000102', 'Our reply', at: 2.minutes.ago, role: 'ROBOT'),
                                           message('7300000000000000101', 'Never shown', at: 3.minutes.ago),
-                                          message('7300000000000000100', 'Older still', at: 4.minutes.ago)])
+                                          message('7300000000000000100', 'Missed', at: 4.minutes.ago)])
 
     described_class.perform_now
 
-    expect(contents('7400000000000000001')).to eq(['Thanks!'])
+    expect(contents('7400000000000000001')).to eq(['Missed', 'Thanks!'])
+  end
+
+  it 'finds a missed message in a conversation whose latest message the helpdesk has' do
+    latest = message('7300000000000000202', 'Are you there?', at: 1.minute.ago)
+    Inclamo::TiktokShopMessageKey.claim_received(shop_id: connection.shop_id, message_id: '7300000000000000202')
+    stub_list([conversation('7400000000000000001', latest)])
+    stub_messages('7400000000000000001', [latest, message('7300000000000000201', 'Where is my parcel?', at: 2.minutes.ago)])
+
+    described_class.perform_now
+
+    expect(contents('7400000000000000001')).to eq(['Where is my parcel?'])
+  end
+
+  it 'reads a conversation again only once it has a new message, and only back to where it was read' do
+    first = message('7300000000000000101', 'First', at: 3.hours.ago)
+    stub_list([conversation('7400000000000000001', first)])
+    reading = stub_messages('7400000000000000001', [first])
+    2.times { described_class.perform_now }
+    expect(reading).to have_been_requested.once
+    WebMock.reset_executed_requests!
+
+    newest = message('7300000000000000104', 'Fourth', at: 1.minute.ago)
+    stub_list([conversation('7400000000000000001', newest)])
+    before = Array.new(7) { |n| message("730000000000000009#{n}", 'Before', at: 4.hours.ago) }
+    page = [newest, message('7300000000000000103', 'Third', at: 1.hour.ago), first, *before]
+    reading = stub_messages('7400000000000000001', page, next_page_token: 'more')
+    described_class.perform_now
+
+    expect(reading).to have_been_requested.once
+    expect(contents('7400000000000000001')).to eq(%w[First Third Fourth])
+  end
+
+  it 'reads the conversations beyond the first page of the list' do
+    pages = [conversations_of(20), conversations_of(3, from: 21)]
+    asked = stub_list(*pages)
+
+    described_class.perform_now
+
+    expect(asked).to eq([nil, '1'])
+    expect(contents('7400000000000000023')).to eq(['Hello 23'])
+    expect(Message.where(inbox_id: connection.inbox_id).count).to eq(23)
+  end
+
+  it 'reads no page of the list after one without an active conversation, and no more than its bound' do
+    quiet = [conversation('7400000000000000003', message('7300000000000000301', 'Old', at: 2.days.ago))]
+    expect(stub_list(quiet, quiet).tap { described_class.perform_now }).to eq([nil])
+
+    active = conversations_of(1)
+    asked = stub_list(*Array.new(Inclamo::TiktokShop::Inbound::Sync::LIST_PAGES + 2) { active })
+    described_class.perform_now
+    expect(asked.size).to eq(Inclamo::TiktokShop::Inbound::Sync::LIST_PAGES)
+  end
+
+  it 'reads a conversation back a bounded number of pages, and does not start over in the next run' do
+    newest = message('7300000000000000999', 'Hello', at: 1.minute.ago)
+    stub_list([conversation('7400000000000000001', newest)])
+    reading = stub_messages('7400000000000000001', [newest], next_page_token: 'more')
+
+    2.times { described_class.perform_now }
+
+    expect(reading).to have_been_requested.times(Inclamo::TiktokShop::Inbound::Sync::MESSAGE_PAGES)
   end
 
   it 'stops at a message held for a send of ours in flight, and takes it and the newer ones on the next run' do
@@ -90,29 +174,31 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
     expect(contents('7400000000000000001')).to eq(['Hello', 'Sam from the shop here.', 'Buyer again'])
   end
 
-  it 'reads only conversations whose latest message is recent and unknown' do
-    Inclamo::TiktokShopMessageKey.claim_received(shop_id: connection.shop_id, message_id: '7300000000000000201')
-    stub_request(:get, list).to_return(ok('next_page_token' => '', 'conversations' => [
-                                            conversation('7400000000000000002', message('7300000000000000201', 'Known', at: 1.minute.ago)),
-                                            conversation('7400000000000000003', message('7300000000000000301', 'Old', at: 2.days.ago))
-                                          ]))
+  it 'reads no conversation without a message within the last day' do
+    stub_list([conversation('7400000000000000003', message('7300000000000000301', 'Old', at: 2.days.ago))])
 
     described_class.perform_now
 
     expect(a_request(:get, %r{/messages\?})).not_to have_been_made
   end
 
-  it 'makes no more calls in a run than its budget' do
-    conversations = (1..15).map do |n|
-      conversation(format('74000000000000%05d', n), message(format('73000000000%08d', n), 'Hello', at: 1.minute.ago),
-                   buyer_id: format('70000000000%08d', n))
-    end
-    stub_request(:get, list).to_return(ok('next_page_token' => '', 'conversations' => conversations))
-    stub_request(:get, %r{/messages\?}).to_return(ok('next_page_token' => '', 'messages' => []))
+  it 'makes no more calls in a run than its budget, and the next run reads the conversations it had none left for' do
+    budget = Inclamo::TiktokShop::Inbound::Sync::CALLS
+    pages = [conversations_of(20), conversations_of(20, from: 21)]
+    stub_list(*pages)
+    # The helpdesk has the message of the first one: the others are read before it.
+    Inclamo::TiktokShopMessageKey.claim_received(shop_id: connection.shop_id, message_id: '7300000000000000001')
 
     described_class.perform_now
 
-    expect(a_request(:get, %r{\A#{api}/})).to have_been_made.times(Inclamo::TiktokShop::Inbound::Sync::CALLS)
+    expect(a_request(:get, %r{\A#{api}/})).to have_been_made.times(budget)
+    expect(Message.where(inbox_id: connection.inbox_id).count).to eq(budget - 2)
+    expect(a_request(:get, %r{/conversations/7400000000000000001/messages\?})).not_to have_been_made
+
+    described_class.perform_now
+
+    expect(Message.where(inbox_id: connection.inbox_id).count).to eq(39)
+    expect(a_request(:get, %r{/conversations/7400000000000000001/messages\?})).to have_been_made.once
   end
 
   it 'leaves a shop for the next run when its daily quota is used up' do

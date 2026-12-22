@@ -34,7 +34,12 @@ In Partner Center, for the app:
    with the events `NEW_MESSAGE`, `NEW_CONVERSATION`, `SELLER_DEAUTHORIZATION`
    and `UPCOMING_AUTHORIZATION_EXPIRATION`. TikTok signs each notification
    with the app's secret; the helpdesk refuses a notification without a valid
-   signature.
+   signature. It refuses none for its age: TikTok repeats a notification that
+   was not accepted for more than half a day and does not say whether the
+   repeat carries a new time, and an old one sent again does no harm, as a
+   message is taken once, a cancelled authorization counts only once TikTok
+   confirms it, a warning only sets the shop's last error, and a new
+   conversation only has its messages read again.
 4. Note the app's **App key**, **App secret** and **Service ID**, and whether
    the app is registered for the US market or for the rest of the world.
 
@@ -107,10 +112,10 @@ one account of the installation at a time.
 
 The helpdesk renews a shop's access token before it runs out: every hour it
 renews the tokens that have less than two days left. It also asks TikTok every
-ten minutes for messages its webhook may have missed, and reads the shops' live
-products once a day: title, SKUs, barcode, price and stock as TikTok has them,
-so the team and the AI agent find a product by title or SKU. A shop whose
-products were never read is read at its first product search. The buyers'
+ten minutes for messages its webhook may have missed (below), and reads the
+shops' live products once a day: title, SKUs, barcode, price and stock as TikTok
+has them, so the team and the AI agent find a product by title or SKU. A shop
+whose products were never read is read at its first product search. The buyers'
 orders are not kept: the conversation's section and the AI agent read them from
 TikTok each time, with each order's cancellation, return and refund requests
 from TikTok's Return and Refund API (Search Cancellations and Search Returns,
@@ -118,6 +123,22 @@ one call each for all the orders shown). When TikTok does not answer for those
 requests the orders are still shown; the section says the requests could not be
 read, the AI agent receives `after_sales: null`, and the helpdesk logs the
 failure without the buyer's data.
+
+The messages the webhook missed are looked for within these bounds:
+
+- in the shop's conversations with a message of the last 24 hours, at most 100
+  of them (five pages of TikTok's list). A conversation is read when its latest
+  message is not the one it was last read up to;
+- in such a conversation, back to the message it was last read up to or 24
+  hours, at most 50 messages. A missed message is found under newer ones that
+  arrived;
+- with at most 30 calls to TikTok a run for a shop, so at most 4,320 of the
+  10,000 the Customer Service API allows a day, and 144 on a day nobody writes.
+  The conversations a run has no calls left for are read by the next runs;
+  those whose latest message the helpdesk does not have go first.
+
+A message beyond these bounds is not read back; the log says when a run met
+one of the two limits of pages.
 
 When the seller cancels the authorization in TikTok (once TikTok confirms
 that the shop's token no longer reaches the shop, even after renewing it),
