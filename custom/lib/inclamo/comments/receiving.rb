@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+module Inclamo
+  module Comments
+    # How a comment under a connected account's post gets into the helpdesk, and
+    # stays as it is on the platform (capability social-comments). Two ways lead
+    # here and end in the same place, so a comment is held once whichever brings
+    # it first:
+    #
+    # - Webhook takes the events of one account out of Meta's webhook, for
+    #   EventsJob;
+    # - Poll reads the posts active in the last 30 days, for PollAccountJob: what
+    #   no event brought, edits, hides and deletions among them.
+    #
+    # Receive writes a comment the helpdesk does not hold yet, Follow changes one
+    # it holds, Posts keeps the post, Display its message in the conversation.
+    # What differs between the platforms, their events and how the connected
+    # account's own comments are recognised, is in Facebook and Instagram.
+    module Receiving
+      LOG_PREFIX = '[inclamo comments]'
+
+      # One event of a webhook in the words of both platforms: a comment was
+      # :written, :changed (edited, hidden or shown again) or :removed. `comment`
+      # and `post` are Remote's, with what the event says and nil for the rest.
+      Change = Struct.new(:kind, :comment, :post, keyword_init: true)
+
+      def self.for(platform)
+        case platform.to_s
+        when FACEBOOK then Facebook.new
+        when INSTAGRAM then Instagram.new
+        else raise ArgumentError, "unknown platform #{platform.inspect}"
+        end
+      end
+
+      # Never a comment's text or its author: ids, results and classes of errors.
+      def self.log(level, text)
+        Rails.logger.public_send(level, "#{LOG_PREFIX} #{text}")
+      end
+    end
+  end
+end

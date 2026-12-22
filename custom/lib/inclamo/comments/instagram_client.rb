@@ -17,7 +17,8 @@ module Inclamo
 
       # --- reading ----------------------------------------------------------
 
-      # The account's own name on Instagram, or nil.
+      # The account's own name, or nil: what its inbox is called (Connections), and
+      # how its comments are told from everybody else's (Receiving::Instagram#own?).
       def username
         get(account_id, fields: 'username')['username'].presence
       end

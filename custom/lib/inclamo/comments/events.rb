@@ -8,6 +8,10 @@ module Inclamo
     # hooks below Chatwoot's own webhooks, FacebookWebhook and InstagramWebhook,
     # which have checked the signature by then.
     module Events
+      # Comments during a live video are taken from Chatwoot's job too, which would
+      # fail on them, and are not shown (Receiving::Instagram).
+      INSTAGRAM_FIELDS = %w[comments live_comments].freeze
+
       module_function
 
       # entries: Meta's `entry` list. A change is an event of a comment when it
@@ -31,7 +35,7 @@ module Inclamo
         field, value = change.values_at('field', 'value')
         case platform
         when FACEBOOK then field == 'feed' && value.is_a?(Hash) && value['item'] == 'comment'
-        when INSTAGRAM then field == 'comments'
+        when INSTAGRAM then INSTAGRAM_FIELDS.include?(field)
         end
       end
 
