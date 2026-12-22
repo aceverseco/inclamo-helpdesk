@@ -69,5 +69,32 @@ RSpec.describe Inclamo::TiktokShop::Text do
 
       expect(described_class.plain(text)).to eq(text)
     end
+
+    it 'removes addresses in any case, with other endings, by IP address or with a full-width dot' do
+      {
+        'Visit EXAMPLE-STORE.COM today.' => 'Visit today.',
+        'Visit Example-Store.Com today.' => 'Visit today.',
+        'Shop at example-store.club or example-store.top or example-store.vip.' => 'Shop at or or.',
+        'Shop at shop24.VIP now.' => 'Shop at now.',
+        'See example.boutique/sale for more.' => 'See for more.',
+        'Go to 192.168.0.10/returns or example-store。com' => 'Go to or'
+      }.each { |text, plain| expect(described_class.plain(text)).to eq(plain), text }
+    end
+
+    it 'removes contact links and phone numbers' do
+      {
+        'Open tel:+442079460000 or mailto:help or whatsapp://send?phone=442079460000 now.' => 'Open or or now.',
+        'Write to us on WhatsApp +44 20 7946 0000 any time.' => 'Write to us on WhatsApp any time.',
+        'Call 020 7946 0000 or (020) 7946 0000 or 07946 000000.' => 'Call or or.',
+        'Call (555) 010-0000 or 555-010-0000.' => 'Call or.'
+      }.each { |text, plain| expect(described_class.plain(text)).to eq(plain), text }
+    end
+
+    it 'keeps order numbers, tracking numbers, prices, dates and times' do
+      text = 'Order 576000000000000001 (tracking TT000000001GB, 1Z999AA10123456784) of 05.10.2026 cost £24.90, ' \
+             'delivered at 10.30am, 2 x 0.5 kg. Ref 0123 4567.'
+
+      expect(described_class.plain(text)).to eq(text)
+    end
   end
 end

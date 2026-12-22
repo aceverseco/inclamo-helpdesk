@@ -15,7 +15,9 @@ module Inclamo
     # - Seller deauthorization (6): the connection is revoked
     #   (Inclamo::TiktokShopConnection#revoke!: the tokens are erased, the inbox
     #   stops, the AI agent's conversations go to the team) once TikTok
-    #   confirms that the token no longer reaches the shop.
+    #   confirms that the token no longer reaches the shop. A token TikTok
+    #   refuses may only have run out, so it is renewed first and TikTok is
+    #   asked again; a refused renewal stops the shop by itself (TokenRenewal).
     # - Upcoming authorization expiration (7): the connection keeps working
     #   and says, in its last_error, that the seller has to authorize again.
     # - Any other type: ignored.
@@ -90,7 +92,11 @@ module Inclamo
       end
 
       def deauthorized(connection)
-        if authorized?(connection)
+        listed = listed?(connection)
+        listed = listed_after_renewal?(connection) if listed.nil?
+        return :revoked unless connection.connected?
+
+        if listed
           Rails.logger.warn("[inclamo tiktok shop] deauthorization of shop #{connection.shop_id} not confirmed by TikTok; the connection stays")
           return :not_confirmed
         end
@@ -99,14 +105,27 @@ module Inclamo
         :revoked
       end
 
-      # Whether TikTok still lists the shop for the connection's token. A
-      # token TikTok refuses is an answer too; TikTok not answering is not,
-      # and the job tries again.
-      def authorized?(connection)
+      # Whether TikTok still lists the shop for the connection's token; nil
+      # when TikTok refuses the token. TikTok not answering is no answer, and
+      # the job tries again.
+      def listed?(connection)
         shops = Client.for_connection(connection).authorized_shops.to_h['shops']
         Array(shops).any? { |shop| shop.is_a?(Hash) && shop['id'].to_s == connection.shop_id }
-      rescue Error::Unauthorized, Error::NotConfigured
+      rescue Error::Unauthorized
+        nil
+      rescue Error::NotConfigured
         false
+      end
+
+      # The token renewed, then TikTok asked again: a token refused once more
+      # confirms the deauthorization. A renewal that stopped the shop leaves
+      # nothing to ask; one that could not be made now is tried again.
+      def listed_after_renewal?(connection)
+        case TokenRenewal.call(connection, force: true)
+        when :renewed then listed?(connection) || false
+        when :stopped then false
+        else raise Error::Unavailable, 'the access token could not be renewed to confirm the deauthorization'
+        end
       end
 
       def expiring(connection)

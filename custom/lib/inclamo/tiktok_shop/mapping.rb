@@ -16,9 +16,11 @@ module Inclamo
     #   "tiktok_shop" from creation, for the AI service and the merchant's
     #   rules. Whether a conversation is TikTok Shop's is decided by its inbox,
     #   not by that editable attribute.
-    # - A product or order card sent to the buyer is a message whose
-    #   content_attributes hold "inclamo_tiktok_card" =>
-    #   { "type" => "product" | "order", "id" => "..." }.
+    # - A product or order card is a message whose content_attributes hold
+    #   "inclamo_tiktok_card" => { "type" => "product" | "order", "id" => "..." }.
+    #   A card to send to the buyer also holds a "proof": made only by the
+    #   helpdesk once Cards has checked the card for that conversation, so a
+    #   card attribute set through Chatwoot's own message API is never sent.
     module Mapping
       CONVERSATION_ID = 'tiktok_conversation_id'
       SHOP_ID = 'tiktok_shop_id'
@@ -27,6 +29,7 @@ module Inclamo
       CHANNEL_ATTRIBUTE = 'inclamo_channel'
       CARD_ATTRIBUTE = 'inclamo_tiktok_card'
       CARD_TYPES = %w[product order].freeze
+      CARD_PROOF_PURPOSE = 'inclamo-tiktok-shop-card'
       ID_FORMAT = /\A[A-Za-z0-9_-]{1,64}\z/
 
       module_function
@@ -145,13 +148,41 @@ module Inclamo
         { CARD_ATTRIBUTE => { 'type' => type.to_s, 'id' => id.to_s } }
       end
 
+      # The content_attributes of a card the helpdesk has checked for
+      # `conversation` (Inclamo::TiktokShop::Cards): the card with its proof.
+      def checked_card_attributes(type, id, conversation)
+        attributes = card_attributes(type, id)
+        attributes[CARD_ATTRIBUTE]['proof'] = card_proof(conversation.id, type.to_s, id.to_s)
+        attributes
+      end
+
       # { "type" => ..., "id" => ... } of a card message, or nil.
       def card(message)
-        value = message&.content_attributes.to_h[CARD_ATTRIBUTE]
-        return unless value.is_a?(Hash)
+        value = card_value(message)
+        value.slice('type', 'id') if value && CARD_TYPES.include?(value['type']) && valid_id?(value['id'])
+      end
 
-        value = value.stringify_keys
-        value.slice('type', 'id') if CARD_TYPES.include?(value['type']) && valid_id?(value['id'])
+      # The card of a message only when the helpdesk checked it for the
+      # message's own conversation (its proof matches), or nil.
+      def checked_card(message)
+        found = card(message)
+        proof = card_value(message)&.dig('proof')
+        return unless found && proof.is_a?(String) && message.conversation_id
+
+        expected = card_proof(message.conversation_id, found['type'], found['id'])
+        found if ActiveSupport::SecurityUtils.secure_compare(proof, expected)
+      end
+
+      def card_value(message)
+        value = message&.content_attributes.to_h[CARD_ATTRIBUTE]
+        value.to_h.stringify_keys if value.is_a?(Hash)
+      end
+
+      # An HMAC over the conversation and the card, with a key derived from
+      # the installation's secret.
+      def card_proof(conversation_id, type, id)
+        key = Rails.application.key_generator.generate_key(CARD_PROOF_PURPOSE, 32)
+        OpenSSL::HMAC.hexdigest('SHA256', key, "#{conversation_id}:#{type}:#{id}")
       end
 
       def valid_id?(value)

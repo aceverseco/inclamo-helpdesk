@@ -159,7 +159,7 @@ RSpec.describe Inclamo::TiktokShop::SendService do
 
     it 'sends a product card by its id as PRODUCT_CARD, without its label' do
       bodies = stub_sends
-      card = Inclamo::TiktokShop::Mapping.card_attributes('product', '1729000000000000001')
+      card = Inclamo::TiktokShop::Mapping.checked_card_attributes('product', '1729000000000000001', conversation)
 
       perform(reply('Blue lamp', content_attributes: card))
 
@@ -168,12 +168,30 @@ RSpec.describe Inclamo::TiktokShop::SendService do
 
     it 'sends an order card by its id as ORDER_CARD' do
       bodies = stub_sends
-      card = Inclamo::TiktokShop::Mapping.card_attributes('order', '5770000000000000001')
+      card = Inclamo::TiktokShop::Mapping.checked_card_attributes('order', '5770000000000000001', conversation)
 
       perform(reply('Order 5770000000000000001', sender: person, content_attributes: card))
 
       expect(bodies.sole).to eq('type' => 'ORDER_CARD', 'content' => { order_id: '5770000000000000001' }.to_json,
                                 'sender_role' => 'CUSTOMER_SERVICE')
+    end
+
+    # Chatwoot's own message API takes any content_attributes, from a member
+    # or from a bot's token: a card set there was never checked for the buyer.
+    it 'sends no card that was not checked for this conversation, and says why' do
+      stub_sends
+      unchecked = Inclamo::TiktokShop::Mapping.card_attributes('order', '5760000000000000099')
+      other_conversation = create(:conversation, account: account, inbox: inbox)
+      elsewhere = Inclamo::TiktokShop::Mapping.checked_card_attributes('order', '5760000000000000099', other_conversation)
+      edited = Inclamo::TiktokShop::Mapping.checked_card_attributes('order', '5760000000000000001', conversation)
+      edited['inclamo_tiktok_card']['id'] = '5760000000000000099'
+
+      sent = [unchecked, elsewhere, edited].map { |card| perform(reply('Order 5760000000000000099', sender: person, content_attributes: card)) }
+
+      expect(a_request(:post, send_address)).not_to have_been_made
+      expect(sent.map(&:status)).to all(eq('failed'))
+      expect(sent.map(&:external_error)).to all(include('not checked against TikTok Shop'))
+      expect(keys.count).to eq(0)
     end
   end
 
@@ -238,6 +256,29 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       perform(message)
 
       expect(keys.where(chatwoot_message_id: message.id).pluck(:kind)).to eq(['sent'])
+    end
+
+    it "takes the late echo of a send TikTok never answered for ours, and Retry does not send it again" do
+      stub_request(:post, send_address).to_timeout
+      message = perform(reply('Your parcel is on its way.'))
+      expect(message.status).to eq('failed')
+      echo = { 'type' => 14, 'tts_notification_id' => '7320000000000000501', 'shop_id' => connection.shop_id, 'timestamp' => Time.current.to_i,
+               'data' => { 'message_id' => '7300000000000000501', 'conversation_id' => '7400000000000000001', 'type' => 'TEXT',
+                           'content' => { content: 'Your parcel is on its way.' }.to_json, 'create_time' => Time.current.to_i,
+                           'is_visible' => true, 'sender' => { 'im_user_id' => '7100000000000000002', 'role' => 'ROBOT' } } }
+
+      travel(Inclamo::TiktokShop::Inbound::Receive::IN_FLIGHT + 1.minute) do
+        expect(Inclamo::TiktokShop::Inbound.notification(echo)).to eq(:known)
+      end
+
+      expect(conversation.messages.where(content: 'Your parcel is on its way.').count).to eq(1)
+      WebMock.reset!
+      stub_sends
+      Messages::StatusUpdateService.new(message, 'sent').perform
+      perform(message)
+
+      expect(a_request(:post, send_address)).not_to have_been_made
+      expect(message).to have_attributes(status: 'sent', source_id: '7300000000000000501')
     end
 
     it 'sends nothing for a shop that is no longer connected' do

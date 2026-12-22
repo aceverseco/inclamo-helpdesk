@@ -71,6 +71,25 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
     expect(contents('7400000000000000001')).to eq(['Thanks!'])
   end
 
+  it 'stops at a message held for a send of ours in flight, and takes it and the newer ones on the next run' do
+    key = Inclamo::TiktokShopMessageKey.begin_send!(shop_id: connection.shop_id, tiktok_conversation_id: '7400000000000000001',
+                                                    chatwoot_message_id: 1)
+    first = message('7300000000000000101', 'Hello', at: 3.minutes.ago)
+    person = message('7300000000000000102', 'Sam from the shop here.', at: 2.minutes.ago, role: 'CUSTOMER_SERVICE')
+    buyer = message('7300000000000000103', 'Buyer again', at: 1.minute.ago)
+    stub_request(:get, list).to_return(ok('next_page_token' => '', 'conversations' => [conversation('7400000000000000001', buyer)]))
+    stub_messages('7400000000000000001', [buyer, person, first])
+
+    described_class.perform_now
+
+    expect(contents('7400000000000000001')).to eq(['Hello'])
+
+    key.mark_sent!('7300000000000000199')
+    described_class.perform_now
+
+    expect(contents('7400000000000000001')).to eq(['Hello', 'Sam from the shop here.', 'Buyer again'])
+  end
+
   it 'reads only conversations whose latest message is recent and unknown' do
     Inclamo::TiktokShopMessageKey.claim_received(shop_id: connection.shop_id, message_id: '7300000000000000201')
     stub_request(:get, list).to_return(ok('next_page_token' => '', 'conversations' => [

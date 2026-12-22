@@ -26,11 +26,14 @@ module Inclamo
       # A message the helpdesk sent comes back on the webhook with the role it
       # was sent with (ROBOT for the AI agent, CUSTOMER_SERVICE for a person,
       # SYSTEM for one no one wrote: SendService),
-      # sometimes before the send call has returned. Its id is then not known
-      # yet, but the send's pending key is: while a send of the conversation is
-      # in flight, such a message is left for a moment (`:in_flight`) and looked
-      # at again, and once the send has returned its id is known and it is
-      # dropped. Nothing the helpdesk sent ever becomes an incoming message.
+      # sometimes before the send call has returned, or after a send whose
+      # answer never came (a timeout). Its id is then not known, but the
+      # send's pending key is, with what the send said: a message in a sent
+      # role that says the same claims that key (within ECHO_WINDOW) and is
+      # dropped. Any other such message, while a send of the conversation is
+      # in flight, is left for a moment (`:in_flight`) and looked at again,
+      # and once the send has returned its id is known and it is dropped.
+      # Nothing the helpdesk sent ever becomes an incoming message.
       #
       # A message TikTok marks invisible (is_visible false, a rating request
       # for instance) is taken and not shown. A TikTok conversation becomes a
@@ -46,6 +49,9 @@ module Inclamo
         # (an image upload, then the message) are each limited to
         # Client::DEFAULT_TIME_LIMIT seconds.
         IN_FLIGHT = 60.seconds
+        # How long a send of ours whose answer never came still claims its
+        # echo: as long as the reconcile job reads messages back.
+        ECHO_WINDOW = 24.hours
         # The roles the helpdesk sends with (SendService#sender_role): a message
         # in them may be ours.
         SENT_ROLES = [SENDER_ROLE_AGENT, SENDER_ROLE_PERSON, ROLE_SYSTEM].freeze
@@ -81,7 +87,7 @@ module Inclamo
         #   :invalid      without a usable message or conversation id
         def call
           return :invalid unless Mapping.valid_id?(@id) && Mapping.valid_id?(@conversation_id)
-          return :known if seen?
+          return :known if seen? || echo_of_ours?
           return :in_flight if send_in_flight?
 
           prepare
@@ -112,7 +118,7 @@ module Inclamo
         def take
           @connection.reload
           return :stopped unless @connection.connected? && @connection.inbox_id
-          return :known if seen?
+          return :known if seen? || echo_of_ours?
           return :in_flight if send_in_flight?
 
           key = Inclamo::TiktokShopMessageKey.create!(shop_id: shop_id, message_id: @id, notification_id: @notification_id,
@@ -139,6 +145,14 @@ module Inclamo
         def seen?
           keys = Inclamo::TiktokShopMessageKey.for_shop(shop_id)
           keys.exists?(message_id: @id) || (@notification_id.present? && keys.exists?(notification_id: @notification_id))
+        end
+
+        # The echo of a send of ours: it claims that send's pending key.
+        def echo_of_ours?
+          return false unless SENT_ROLES.include?(@role)
+
+          Inclamo::TiktokShopMessageKey.claim_echo!(shop_id: shop_id, tiktok_conversation_id: @conversation_id, fingerprint: @content.fingerprint,
+                                                    message_id: @id, since: ECHO_WINDOW.ago)
         end
 
         # A send of ours in this conversation that TikTok has not answered yet.

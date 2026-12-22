@@ -21,6 +21,9 @@ class CreateInclamoTiktokShopMessageKeys < ActiveRecord::Migration[7.1]
       t.bigint :chatwoot_message_id
       # Names one pending send of ours until TikTok answers it.
       t.string :nonce
+      # A digest of what a send of ours says (its type and content), so that
+      # its echo is known even when TikTok never answered the send.
+      t.string :fingerprint
       t.timestamps
     end
 

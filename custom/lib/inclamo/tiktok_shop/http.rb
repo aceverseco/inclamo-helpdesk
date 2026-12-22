@@ -8,7 +8,12 @@ module Inclamo
     # errors. A failure while connecting means the request was never sent; a
     # failure once it is on its way leaves open whether TikTok acted on it.
     # Nothing is logged here: the address carries the signature and, for the
-    # token calls, the app secret.
+    # token calls, the app secret, the authorization code or the refresh
+    # token, and a body may carry a buyer's message. For the same reason the
+    # request goes to Net::HTTP's own #request, past any instrumentation
+    # prepended to it: Sentry's (sentry-ruby's :http patch) records the query
+    # and the body on its span wherever send_default_pii is on, as Chatwoot
+    # sets it unless DISABLE_SENTRY_PII is.
     module Http
       METHODS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
 
@@ -25,7 +30,7 @@ module Inclamo
         request.body = body unless body.nil?
         connect(http)
         begin
-          http.request(request)
+          uninstrumented(http).call(request)
         rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout
           raise Error::Timeout, 'TikTok Shop did not answer within the time limit'
         rescue SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError, IOError => e
@@ -40,7 +45,15 @@ module Inclamo
       rescue Net::OpenTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError, IOError => e
         raise Error::Unreachable, "could not reach TikTok Shop: #{e.class}"
       end
-      private_class_method :connect
+
+      # The connection's #request as Net::HTTP itself defines it. The
+      # connection is started, so it sends at once.
+      def self.uninstrumented(http)
+        method = http.method(:request)
+        method = method.super_method while method.owner != ::Net::HTTP && method.super_method
+        method
+      end
+      private_class_method :connect, :uninstrumented
     end
   end
 end

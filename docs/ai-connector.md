@@ -542,7 +542,10 @@ Product: {"product_id": "1729582718312380000", "sku_id": "1729582718312380001", 
 Statuses are TikTok Shop's own words. `after_sales` names the buyer's
 cancellation request; returns and refunds are not read yet. A product's price
 and stock are TikTok's. A card is a message of the conversation like a reply;
-the buyer sees TikTok's product or order card, never a link.
+the buyer sees TikTok's product or order card, never a link. Only
+`POST …/tiktok/cards` sends one: a card named in `content_attributes` through
+Chatwoot's messages API was not checked for the buyer, and is marked failed
+without being sent.
 
 Each call answers `409 {"error": "not_connected", "message": "…"}` when the
 shop is no longer connected (or the installation offers no TikTok Shop), and

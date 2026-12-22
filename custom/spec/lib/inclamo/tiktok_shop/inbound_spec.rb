@@ -306,27 +306,64 @@ RSpec.describe Inclamo::TiktokShop::Inbound do
 
   describe "the seller's authorization" do
     let(:shops) { %r{\A#{api}/authorization/202309/shops\?} }
+    let(:refresh) { %r{\Ahttps://auth\.tiktok-shops\.com/api/v2/token/refresh\?} }
+    let(:listed) { ok('shops' => [{ 'id' => connection.shop_id, 'cipher' => 'ROW_shop-cipher-for-specs' }]) }
 
     def deauthorization
       described_class.notification('type' => 6, 'tts_notification_id' => '7320000000000000006', 'shop_id' => connection.shop_id,
                                    'timestamp' => Time.current.to_i, 'data' => { 'message' => 'The seller cancelled the authorization.' })
     end
 
-    it 'revokes the connection once TikTok confirms the token no longer reaches the shop' do
+    def renewed
+      ok('access_token' => 'renewed-access-token-for-specs', 'access_token_expire_in' => 7.days.from_now.to_i,
+         'refresh_token' => 'renewed-refresh-token-for-specs', 'refresh_token_expire_in' => 300.days.from_now.to_i, 'user_type' => 0)
+    end
+
+    it 'revokes the connection once TikTok confirms the token no longer reaches the shop, even renewed' do
       connect_ai_agent(account, [inbox])
       stub_conversation
       take_in('7300000000000000101')
       stub_request(:get, shops).to_return(refused(105_002))
+      renewal = stub_request(:get, refresh).to_return(renewed)
 
       expect(deauthorization).to eq(:revoked)
 
+      expect(renewal).to have_been_requested.once
       expect(connection.reload).to have_attributes(status: 'revoked', last_error: 'seller_deauthorization', access_token: nil, refresh_token: nil)
       expect(tiktok_conversation.status).to eq('open')
       expect(take_in('7300000000000000102')).to eq(:unknown_shop)
     end
 
+    it 'renews an access token that ran out, and keeps the shop TikTok still lists for the new one' do
+      connection.update!(access_token_expires_at: 1.hour.ago)
+      stub_request(:get, shops).to_return(refused(105_002)).then.to_return(listed)
+      stub_request(:get, refresh).to_return(renewed)
+
+      expect(deauthorization).to eq(:not_confirmed)
+
+      expect(connection.reload).to have_attributes(status: 'connected', access_token: 'renewed-access-token-for-specs', last_error: nil)
+    end
+
+    it 'stops the shop when TikTok refuses the renewal too' do
+      stub_request(:get, shops).to_return(refused(105_002))
+      stub_request(:get, refresh).to_return(refused(105_002))
+
+      expect(deauthorization).to eq(:revoked)
+
+      expect(connection.reload).to have_attributes(status: 'revoked', access_token: nil, refresh_token: nil)
+    end
+
+    it 'leaves the shop connected, and asks to try again, when the renewal cannot be made now' do
+      stub_request(:get, shops).to_return(refused(105_002))
+      stub_request(:get, refresh).to_return(status: 503, body: '')
+
+      expect { deauthorization }.to raise_error(Inclamo::TiktokShop::Error::Unavailable)
+
+      expect(connection.reload).to have_attributes(status: 'connected', access_token: 'tiktok-access-token-for-specs')
+    end
+
     it 'keeps the connection while TikTok still lists the shop for its token' do
-      stub_request(:get, shops).to_return(ok('shops' => [{ 'id' => connection.shop_id, 'cipher' => 'ROW_shop-cipher-for-specs' }]))
+      stub_request(:get, shops).to_return(listed)
 
       expect(deauthorization).to eq(:not_confirmed)
       expect(connection.reload).to have_attributes(status: 'connected', access_token: 'tiktok-access-token-for-specs')

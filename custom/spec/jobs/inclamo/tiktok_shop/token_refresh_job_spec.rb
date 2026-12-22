@@ -82,6 +82,27 @@ RSpec.describe Inclamo::TiktokShop::TokenRefreshJob do
       expect(Inclamo::TiktokShopConnection.active_for_shop(connection.shop_id)).to be_nil
       expect(pending_one.reload).to be_open
     end
+
+    # The saved documentation lists no error codes of the refresh: an unknown
+    # refusal may pass, and the access token still works for now.
+    it 'keeps the shop on a refusal with an unknown code while its access token still works, and tries again' do
+      stub_refresh({ status: 200, body: { code: 36_009_004, message: 'system busy, try later', request_id: 'req-for-specs' }.to_json })
+
+      described_class.perform_now
+
+      expect(connection.reload).to have_attributes(status: 'connected', last_error: 'refresh_failed', access_token: 'tiktok-access-token-for-specs',
+                                                   refresh_token: 'tiktok-refresh-token-for-specs')
+      expect(pending_one.reload).to be_pending
+    end
+
+    it 'stops the shop on that refusal once its access token has run out' do
+      connection.update!(access_token_expires_at: 1.minute.ago)
+      stub_refresh({ status: 200, body: { code: 36_009_004, message: 'system busy, try later', request_id: 'req-for-specs' }.to_json })
+
+      described_class.perform_now
+
+      expect(connection.reload).to have_attributes(status: 'revoked', last_error: 'refresh_refused', access_token: nil)
+    end
   end
 
   it 'stops a shop whose authorization ran out, without asking TikTok' do

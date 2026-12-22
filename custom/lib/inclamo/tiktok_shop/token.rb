@@ -7,8 +7,9 @@ module Inclamo
     # authorization is exchanged once for an access token and a refresh token,
     # and the refresh token gives a new access token before the old one
     # expires (seven days by default). Both are GET requests with the app key
-    # and secret in the query, as TikTok asks; the address is never logged and
-    # no error repeats it.
+    # and secret in the query, as TikTok asks; the address is never logged,
+    # no error repeats it, and Http keeps it from instrumentation that would
+    # record the query (Sentry's spans).
     module Token
       DEFAULT_TIME_LIMIT = 10 # seconds
 

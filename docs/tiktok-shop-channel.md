@@ -111,31 +111,43 @@ orders are not kept: the conversation's section and the AI agent read them from
 TikTok each time.
 
 When the seller cancels the authorization in TikTok (once TikTok confirms
-that the shop's token no longer reaches the shop), when TikTok refuses to
-renew the token or the authorization runs out, when an administrator presses
-Disconnect, or when the shop's inbox is deleted, the shop's tokens are erased
-and its inbox stops receiving and sending. Conversations the AI agent holds
-there are handed to the team. The conversations themselves stay, unless the
-inbox was deleted. If TikTok does not answer a renewal, the shop stays
-connected and the next hour tries again. When TikTok warns that the
-authorization runs out soon, the connection keeps working and its last error
-says `authorization_expiring` until the seller authorizes the app again.
+that the shop's token no longer reaches the shop, even after renewing it),
+when TikTok refuses to renew the token or the authorization runs out, when an
+administrator presses Disconnect, or when the shop's inbox is deleted, the
+shop's tokens are erased and its inbox stops receiving and sending.
+Conversations the AI agent holds there are handed to the team. The
+conversations themselves stay, unless the inbox was deleted. If TikTok does
+not answer a renewal, or refuses it with a code it does not document while the
+access token still works, the shop stays connected and the next hour tries
+again. When TikTok warns that the authorization runs out soon, the connection
+keeps working and its last error says `authorization_expiring` until the
+seller authorizes the app again.
+
+Chatwoot's public inbox API (`/public/api/v1/inboxes/...`) serves nothing of a
+shop's inbox: it names a contact by its source id, which for a TikTok buyer is
+TikTok's buyer id, so it answers 404 there as for an unknown inbox.
 
 ## 5. What a buyer sees
 
-Replies leave as plain text: markdown, links, bare domain names and email
-addresses are removed, and a reply longer than 2,000 characters is sent as
-several messages split at sentence boundaries, as TikTok Shop's messaging rules
-ask. The AI agent's replies carry TikTok's robot sender role, a person's the
-customer service role, and a message no one wrote (an automation's, a
+Replies leave as plain text: markdown, links, bare domain names, IP
+addresses, email addresses, contact links (`tel:`, `whatsapp:` and the like)
+and phone numbers are removed, and a reply longer than 2,000 characters is sent
+as several messages split at sentence boundaries, as TikTok Shop's messaging
+rules ask. The AI agent's replies carry TikTok's robot sender role, a person's
+the customer service role, and a message no one wrote (an automation's, a
 greeting) the system role. Products and orders are sent as TikTok's own
-product and order cards, never as links.
+product and order cards, never as links, and only as cards the helpdesk checked
+for the conversation (from the conversation's section or the AI agent's
+cards endpoint): a card set through Chatwoot's own message API is marked failed
+and not sent.
 
 Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
 after the reply's text. A reply TikTok refuses, one with another kind of
 attachment, one with nothing left once its links are taken out, or one TikTok
 says the conversation cannot receive now is marked failed with the reason, and
-Retry sends only the messages of it that had not left.
+Retry sends only the messages of it that had not left. A message TikTok did not
+confirm in time but delivered is known by its echo, so Retry does not send it
+again.
 
 ## 6. What arrives in the inbox
 
@@ -145,7 +157,10 @@ person of the shop; where the AI agent serves the inbox it starts Pending, as
 other conversations do. The buyer's contact holds TikTok's nickname, avatar
 and buyer id, never an email address or a phone number.
 
-- The buyer's messages arrive once, however often TikTok delivers them.
+- The buyer's messages arrive once, however often TikTok delivers them. One
+  that cannot be taken when it arrives (TikTok's daily quota is used up, or the
+  shop's token is refused until the next renewal) is tried again every hour
+  for a day.
   Pictures arrive as attachments; product, order, delivery and return cards
   arrive as a line naming the TikTok product or order; videos are not copied,
   a line says they can be watched in Seller Center.

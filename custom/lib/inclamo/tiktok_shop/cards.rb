@@ -62,7 +62,7 @@ module Inclamo
 
       def card(type, id, **words)
         { content: I18n.t("inclamo.tiktok_shop.cards.#{type}", locale: Mapping.locale(@conversation.account), **words),
-          content_attributes: Mapping.card_attributes(type, id) }
+          content_attributes: Mapping.checked_card_attributes(type, id, @conversation) }
       end
 
       # A title as plain words: no Liquid, which an outgoing message would render.

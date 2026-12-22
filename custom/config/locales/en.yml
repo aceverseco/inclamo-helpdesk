@@ -266,6 +266,7 @@ en:
         no_conversation: This conversation is not linked to a TikTok Shop conversation, so the reply was not sent.
         nothing_left: Nothing is left to send once links, web addresses and email addresses are taken out. TikTok Shop does not allow links in messages; send a product or order card instead.
         unsupported_content: TikTok Shop cannot show this kind of message, so it was not sent.
+        card_not_checked: This card was not checked against TikTok Shop, so it was not sent. Send product and order cards from the conversation's TikTok Shop panel.
         unsupported_attachment: TikTok Shop takes only images (JPG, PNG, GIF or WebP) of at most 10 MB, so the reply was not sent.
         conversation_closed: "TikTok Shop does not allow messages in this conversation now, so the reply was not sent (%{reason})."
         refused: "TikTok Shop refused the reply (%{reason})."

@@ -11,8 +11,8 @@ module Inclamo
     # source id (brought in from TikTok) are never sent.
     #
     # What leaves, each by its own Send Message call:
-    # - a card message (Mapping.card): its PRODUCT_CARD or ORDER_CARD only, by
-    #   id; the message's text is the dashboard's label of the card;
+    # - a card message (Mapping.checked_card): its PRODUCT_CARD or ORDER_CARD
+    #   only, by id; the message's text is the dashboard's label of the card;
     # - any other message: its text through Text (no markdown, no links or
     #   addresses, messages of at most 2,000 characters split between
     #   sentences), then each image, uploaded first and sent as IMAGE.
@@ -24,10 +24,11 @@ module Inclamo
     # person, SYSTEM for a message no one wrote (an automation, a greeting).
     #
     # Before each call a pending key (Inclamo::TiktokShopMessageKey) says a send
-    # of ours is in flight, so that its echo on the webhook is not taken for the
-    # buyer's or for a person's in Seller Center; once TikTok names the message
-    # its id is kept on that key, and when every part has left the last one's
-    # id becomes the Chatwoot message's source_id. A part TikTok refuses marks
+    # of ours is in flight, and what it says, so that its echo on the webhook
+    # is not taken for the buyer's or for a person's in Seller Center, even
+    # when TikTok's answer never comes; once TikTok names the message its id
+    # is kept on that key, and when every part has left the last one's id
+    # becomes the Chatwoot message's source_id. A part TikTok refuses marks
     # the message failed with TikTok's reason and stops the rest; Retry sends
     # only the parts that have not left, as the message's sent keys count them.
     class SendService < ::Base::SendOnChannelService
@@ -106,11 +107,16 @@ module Inclamo
         texts + images
       end
 
+      # Only a card the helpdesk checked for this conversation (Cards): one set
+      # through Chatwoot's own message API names an order or a product no one
+      # checked, and is not sent.
       def card_part
         return unless message.content_attributes.to_h.key?(Mapping::CARD_ATTRIBUTE)
 
-        card = Mapping.card(message)
-        raise Unsendable, words(:unsupported_content) unless card && message.attachments.empty?
+        raise Unsendable, words(:unsupported_content) unless Mapping.card(message) && message.attachments.empty?
+
+        card = Mapping.checked_card(message)
+        raise Unsendable, words(:card_not_checked) unless card
 
         { type: CARD_MESSAGE_TYPES.fetch(card['type']), content: { CARD_FIELDS.fetch(card['type']) => card['id'] } }
       end
@@ -129,7 +135,8 @@ module Inclamo
       def deliver(client, part)
         content = part[:image] ? uploaded(client, part[:image]) : part[:content]
         key = Inclamo::TiktokShopMessageKey.begin_send!(shop_id: @connection.shop_id, tiktok_conversation_id: @tiktok_conversation_id,
-                                                        chatwoot_message_id: message.id)
+                                                        chatwoot_message_id: message.id,
+                                                        fingerprint: Inclamo::TiktokShopMessageKey.fingerprint(part[:type], content))
         message_id = send_message(client, key, part[:type], content)
         record_sent(key, message_id)
         message_id
@@ -137,8 +144,8 @@ module Inclamo
 
       # A refused send leaves nothing in flight, so its pending key goes. When
       # TikTok may have taken it (a timeout, an answer that could not be read)
-      # the key stays until the next attempt, so that a late echo is still
-      # known for ours.
+      # the key stays until the next attempt, so that a late echo still claims
+      # it (Inbound::Receive) and Retry counts that part as sent.
       def send_message(client, key, type, content)
         data = client.send_message(@tiktok_conversation_id, type: type, content: content, sender_role: sender_role)
         message_id = data['message_id'].to_s

@@ -13,10 +13,13 @@ module Inclamo
     # - TikTok gives a new grant: it is stored on the connection and on the
     #   account's other connections that held the same refresh token (the
     #   shops of one authorization share it).
-    # - TikTok refuses the refresh token, or the authorization ran out: the
-    #   connection stops (Inclamo::TiktokShopConnection#revoke! or #expire!):
-    #   its tokens are erased, nothing is received or sent, and the settings
-    #   page asks for the shop to be connected again.
+    # - TikTok refuses the refresh token as unauthorized, or the authorization
+    #   ran out: the connection stops (Inclamo::TiktokShopConnection#revoke! or
+    #   #expire!): its tokens are erased, nothing is received or sent, and the
+    #   settings page asks for the shop to be connected again.
+    # - TikTok refuses it with another code: the documentation lists no codes
+    #   of the refresh, so such a refusal stops the shop only once its access
+    #   token has run out; before that it counts as a failure.
     # - TikTok does not answer: nothing changes but `last_error`; the next run
     #   tries again.
     #
@@ -37,11 +40,14 @@ module Inclamo
         )
       end
 
-      # :renewed, :stopped, :failed, :not_due or :busy.
-      def call(connection, now: Time.current)
+      # :renewed, :stopped, :failed, :not_due or :busy. With `force`, a
+      # connected shop's token is renewed whenever it runs out (for a token
+      # TikTok has just refused).
+      def call(connection, now: Time.current, force: false)
         locked(connection) do
           connection.reload
-          next :not_due unless due(now).exists?(id: connection.id)
+          next :stopped if force && !connection.active?
+          next :not_due unless force || due(now).exists?(id: connection.id)
 
           renew(connection, now)
         end
@@ -55,11 +61,22 @@ module Inclamo
         grant = Token.refresh(previous, now: now)
         sharing(connection, previous).each { |one| one.apply_grant!(grant) }
         :renewed
-      rescue Error::Unauthorized, Error::Refused, Error::NotFound => e
+      rescue Error::Unauthorized => e
         report(connection, e)
         stop(connection, :revoke!, 'refresh_refused')
+      rescue Error::Refused, Error::NotFound => e
+        report(connection, e)
+        access_expired?(connection, now) ? stop(connection, :revoke!, 'refresh_refused') : failed(connection)
       rescue Error => e
         report(connection, e)
+        failed(connection)
+      end
+
+      def access_expired?(connection, now)
+        connection.access_token_expires_at.present? && connection.access_token_expires_at <= now
+      end
+
+      def failed(connection)
         connection.update_columns(last_error: 'refresh_failed', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
         :failed
       end
@@ -92,7 +109,7 @@ module Inclamo
         Rails.logger.warn("[inclamo] the TikTok Shop token of connection #{connection.id} was not renewed: #{error.class} " \
                           "code=#{error.code.inspect} request_id=#{error.request_id.inspect}")
       end
-      private_class_method :renew, :sharing, :stop, :locked, :report
+      private_class_method :renew, :access_expired?, :failed, :sharing, :stop, :locked, :report
     end
   end
 end

@@ -137,6 +137,15 @@ Rails.application.config.to_prepare do
   SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
 end
 
+# Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
+# contact is named there by TikTok's buyer id, which is not a secret
+# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
+    Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
+  end
+end
+
 # Locales of the overlay's backend messages.
 I18n.load_path += Dir[overlay_root.join('config/locales/**/*.yml').to_s]
 

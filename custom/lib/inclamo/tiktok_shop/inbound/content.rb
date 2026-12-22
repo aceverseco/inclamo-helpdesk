@@ -73,6 +73,12 @@ module Inclamo
           line('image_unavailable', locale)
         end
 
+        # What the message says, as a send of ours records it
+        # (Inclamo::TiktokShopMessageKey.fingerprint).
+        def fingerprint
+          Inclamo::TiktokShopMessageKey.fingerprint(@type, @fields)
+        end
+
         # [card type, id] for Mapping.card_attributes, or nil.
         def card
           type = CARD_TYPES[@type]

@@ -26,6 +26,8 @@ module Inclamo
         MESSAGES_PAGE = 10
         WINDOW = 24.hours
         CALLS = 11
+        # Receive's answers for a message that is still to be taken.
+        NOT_TAKEN = %i[in_flight stopped].freeze
 
         # How many messages came to each of Receive's answers.
         attr_reader :results
@@ -58,12 +60,14 @@ module Inclamo
         end
 
         # The newest messages of one conversation the helpdesk has not seen,
-        # taken oldest first. One that cannot be taken now stops the rest, so
-        # the next run finds it again.
+        # taken oldest first. One that cannot be taken now (a send of ours in
+        # flight, a shop that stopped) stops the rest: the newer ones stay
+        # unknown, so the next run reads back to it again.
         def conversation(tiktok_conversation_id, buyer: nil)
           unseen(tiktok_conversation_id).each do |message|
             result = Receive.new(@connection, message, tiktok_conversation_id: tiktok_conversation_id, buyer: buyer, client: client).call
             @results[result] += 1
+            break if NOT_TAKEN.include?(result)
           end
           :synced
         end
