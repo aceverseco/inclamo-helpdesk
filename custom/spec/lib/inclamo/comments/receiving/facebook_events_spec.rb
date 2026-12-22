@@ -81,6 +81,13 @@ RSpec.describe Inclamo::Comments::Receiving::Webhook do
       expect(a_request(:get, %r{/#{post_id}\?})).to have_been_made.once
     end
 
+    it 'stands after another of the same second, since Meta tells no more' do
+      at = 1.minute.ago
+      deliver(change('10_1', at: at), change('10_2', text: 'And in black?', at: at), change('10_3', text: 'And in white?', at: at))
+
+      expect(conversation_of('10_1').messages.reorder(created_at: :desc).pluck(:content)).to eq(['And in white?', 'And in black?', 'How much is the lamp?'])
+    end
+
     it 'is written once when another process writes it between the check and the lock' do
       deliver(change('10_1'))
       held = comment('10_1')

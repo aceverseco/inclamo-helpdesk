@@ -107,12 +107,11 @@ RSpec.describe Inclamo::Comments::InstagramClient do
     expect(delete).to have_been_requested.once
   end
 
-  it 'sends a private message as text through the Page, and no button' do
+  it 'sends a private message as text through the Page' do
     stub_graph(:post, "#{page}/messages", { recipient_id: '6000000000000001', message_id: 'mid.1' }, seen: seen)
 
-    expect(client.private_message(comment_id, text: 'Here: https://example.com/lamp')).to have_attributes(message_id: 'mid.1', recipient_id: '6000000000000001')
+    expect(client.private_message(comment_id, 'Here: https://example.com/lamp')).to have_attributes(message_id: 'mid.1', recipient_id: '6000000000000001')
     expect(JSON.parse(seen.first.body)).to eq('recipient' => { 'comment_id' => comment_id }, 'message' => { 'text' => 'Here: https://example.com/lamp' })
-    expect { client.private_message(comment_id, text: 'x', button: { title: 'a', url: 'https://example.com' }) }.to raise_error(ArgumentError)
   end
 
   it 'is the client of an Instagram account' do

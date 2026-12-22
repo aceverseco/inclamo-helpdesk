@@ -145,9 +145,6 @@ module Inclamo
         def forget_missing(post, comments, asked_at)
           held = post.comments.where(first_read_at: ...asked_at).where.not(external_id: comments.map(&:external_id))
           held.present_on_platform.find_each { |comment| Follow.removed(comment) if comment.missed_reading! }
-          # Instagram sends no event of a deletion, so the mark of one the store
-          # made is written here.
-          held.deleted_by_store.find_each { |comment| Display.refresh!(comment) }
         end
 
         # --- failures -------------------------------------------------------

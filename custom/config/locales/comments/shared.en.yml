@@ -12,7 +12,6 @@ en:
       # (Inclamo::Comments::Platform#refusal, Inclamo::Comments::NotAllowed).
       errors:
         comments_off: Comments are not turned on for this account.
-        not_implemented: This part of the Comments section is not available yet.
         forbidden: Only an administrator can change how comments are received.
         unsupported: This platform has no such action.
         comment_deleted: This comment is deleted on the platform.

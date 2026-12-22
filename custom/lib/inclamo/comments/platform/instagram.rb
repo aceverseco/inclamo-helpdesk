@@ -6,10 +6,6 @@ module Inclamo
       # Comments under the posts, reels and ads of an Instagram professional
       # account linked to a Facebook Page.
       class Instagram < Platform
-        # More than 50 likes in 5 seconds lock the action for an hour (IG User likes).
-        LIKES_AT_ONCE = 50
-        LIKES_SPAN = 5.seconds
-
         def name
           INSTAGRAM
         end
@@ -32,10 +28,6 @@ module Inclamo
         # What the limit counts, for the screen.
         def private_text_unit
           'bytes'
-        end
-
-        def private_button?
-          false
         end
 
         # Until Meta grants the app Advanced Access Instagram sends no events of

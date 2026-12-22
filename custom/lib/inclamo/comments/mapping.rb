@@ -57,13 +57,6 @@ module Inclamo
         Inclamo::CommentAccount.exists?(inbox_id: inbox.id)
       end
 
-      # The account of a comments inbox, whatever its state, or nil.
-      def account_for(inbox)
-        return unless inbox && inbox.channel_type == 'Channel::Api'
-
-        Inclamo::CommentAccount.find_by(inbox_id: inbox.id)
-      end
-
       # --- conversation ---------------------------------------------------
 
       def comment_conversation?(conversation)
@@ -98,11 +91,6 @@ module Inclamo
       # the connected account's own; nil for any other message.
       def comment_for(message)
         Inclamo::Comment.find_by(message_id: message.id) if message&.id
-      end
-
-      # The public reply or the private message that this message is, or nil.
-      def action_for(message)
-        Inclamo::CommentAction.find_by(message_id: message.id) if message&.id
       end
 
       # The comment a team member's message answers: the one chosen in the

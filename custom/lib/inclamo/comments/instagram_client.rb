@@ -72,15 +72,6 @@ module Inclamo
         created_id(write(:post, "#{segment(comment_external_id)}/replies", form: { message: text }))
       end
 
-      # Text only, a link in it: Instagram has no button for a private reply.
-      # Sent by the Page the account is linked to.
-      def private_message(comment_external_id, text:, button: nil)
-        raise ArgumentError, 'Instagram takes no button in a private message' if button
-
-        sent = write(:post, "#{page_id}/messages", json: { recipient: { comment_id: segment(comment_external_id) }, message: { text: text } })
-        Remote::PrivateMessage.new(message_id: sent['message_id'].presence, recipient_id: sent['recipient_id'].presence)
-      end
-
       def hide(external_id)
         succeeded(write(:post, segment(external_id), query: { hide: true }))
       end

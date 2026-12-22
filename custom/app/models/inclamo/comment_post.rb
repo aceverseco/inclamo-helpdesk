@@ -17,7 +17,6 @@ class Inclamo::CommentPost < ApplicationRecord
   validates :product_title, :product_confirmed_at, presence: true, if: :product_id?
 
   scope :active, ->(now = Time.current) { where(active_at: (now - ACTIVE_FOR)..) }
-  scope :newest_first, -> { order(Arel.sql('inclamo_comment_posts.active_at DESC NULLS LAST'), id: :desc) }
 
   delegate :platform, :platform_rules, to: :comment_account
 
@@ -33,12 +32,5 @@ class Inclamo::CommentPost < ApplicationRecord
 
   def forget_product!
     update!(product_id: nil, product_title: nil, product_url: nil, product_image_url: nil, product_confirmed_by: nil, product_confirmed_at: nil)
-  end
-
-  # Moves the time the polls go by forward, never back.
-  def touch_activity!(time)
-    return if time.blank? || (active_at && active_at >= time)
-
-    update!(active_at: time)
   end
 end

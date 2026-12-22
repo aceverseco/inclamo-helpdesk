@@ -205,14 +205,14 @@ RSpec.describe 'The posts of the Comments section' do
       expect(body['comments'].pluck('id')).to eq([comment.id, reply.id])
       expect(body['comments'].first['actions']).to eq(%w[public_reply private_message hide like delete])
       expect(body['comments'].last).to include('own' => true, 'actions' => ['delete'])
-      expect(body['private_message']).to eq('text_limit' => 2_000, 'text_unit' => 'characters', 'button' => true)
+      expect(body['private_message']).to eq('text_limit' => 2_000, 'text_unit' => 'characters')
     end
 
     it "has the platform's own limits and refusals" do
       hidden = commented(post_of(create(:inclamo_comment_account, :instagram, :with_inbox, account: account)), state: 'hidden')
       body = answer("conversations/#{hidden.thread.conversation.display_id}/card", user: administrator)
 
-      expect(body['private_message']).to eq('text_limit' => 1_000, 'text_unit' => 'bytes', 'button' => false)
+      expect(body['private_message']).to eq('text_limit' => 1_000, 'text_unit' => 'bytes')
       expect(body['comments'].sole['refusals']).to include('public_reply' => include('code' => 'comment_hidden'))
     end
 

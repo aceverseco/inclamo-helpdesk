@@ -37,9 +37,4 @@ class Api::V1::Accounts::Inclamo::CommentsController < Api::V1::Accounts::BaseCo
   def refuse(code, status = :unprocessable_entity)
     render json: { error: code.to_s, message: I18n.t("inclamo.comments.errors.#{code}") }, status: status
   end
-
-  # The addresses of the section are drawn before the parts behind them exist.
-  def not_built_yet
-    refuse(:not_implemented, :not_implemented)
-  end
 end

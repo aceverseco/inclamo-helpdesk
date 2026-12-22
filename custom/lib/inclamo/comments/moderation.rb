@@ -26,7 +26,7 @@ module Inclamo
         client = client_of(@comment.comment_account)
         action = begin_action(kind)
         carry_out(client, action)
-        forget_own_reply if kind == 'delete' && @comment.own?
+        show_deletion if kind == 'delete'
         action
       end
 
@@ -46,12 +46,13 @@ module Inclamo
         raise not_done(action, e)
       end
 
-      # The comment it answered is no longer answered, and its message looks as
-      # Chatwoot's own Delete leaves one (MessagesController#destroy). A
-      # commenter's comment keeps its text, and its row says that the store
-      # deleted it.
-      def forget_own_reply
-        Inclamo::Comment.where(post_id: @comment.post_id, reply_external_id: @comment.external_id).find_each { |one| one.update!(reply_external_id: nil) }
+      # A commenter's comment keeps its text, with a mark. The store's own reply
+      # answers nothing any more, and its message looks as Chatwoot's own Delete
+      # leaves one (MessagesController#destroy).
+      def show_deletion
+        return Receiving::Display.refresh!(@comment) unless @comment.own?
+
+        @comment.no_longer_answers!
         message = @comment.message
         return unless message
 

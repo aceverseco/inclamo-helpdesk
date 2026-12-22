@@ -1439,17 +1439,20 @@
       "REASONS": {
         "not_offered": "Comments are turned off for this platform in this helpdesk.",
         "inbox_deleted": "The Page's inbox was deleted. Connect the Page again to go on in the same inbox of comments.",
-        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
+        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Sign the Page in again.",
         "instagram_unlinked": "This Instagram account is no longer linked to the connected Page. Link it on Facebook and connect the Page again.",
         "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to."
       },
       "ERRORS": {
-        "permission_missing": "The Page's sign-in does not include the permission for comments. Connect the Page again and allow it.",
-        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
+        "permission_missing": "The Page's sign-in does not include the permission for comments. Sign the Page in again and allow it.",
+        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Sign the Page in again.",
+        "page_not_connected": "The Page is no longer connected.",
         "platform_refused": "The platform refused.",
         "platform_busy": "The platform takes no more requests now.",
         "platform_unreachable": "The platform could not be reached.",
         "outcome_unknown": "The platform did not answer.",
+        "author_unknown": "The platform does not say who wrote some of the comments, so they are not shown. The Page may lack the permission to read them.",
+        "not_saved": "Some comments were read but could not be saved. The helpdesk's log names them.",
         "other": "The platform refused ({code})."
       },
       "SINCE": "Since {time}.",
@@ -1483,17 +1486,7 @@
       "RECEIVED": "Comments: {count}",
       "HIDDEN": "Hidden: {count}",
       "OLDER": "Older comments, only counted: {count}",
-      "OLDER_HINT": "Written before comments were turned on, or read more than a day late. They are on the post itself.",
-      "NOT_READ": "Comments of {name} have not been read since {time}.",
-      "NOT_RECEIVED": "Comments of {name} are not coming in.",
-      "OFF": "Comments of {name} are turned off.",
-      "NOT_READ_WHY": {
-        "page_sign_in": "The Page needs a new sign-in. An administrator connects it again in the inbox settings.",
-        "permission_missing": "The Page did not allow its comments to be read. An administrator connects it again and allows it.",
-        "inbox_deleted": "The inbox of the Page was deleted.",
-        "instagram_unlinked": "The Page is linked to another Instagram account now.",
-        "instagram_sign_in": "It was connected with Instagram's own sign-in. Comments need the Facebook Page it is linked to."
-      }
+      "OLDER_HINT": "Written before comments were turned on, or read more than a day late. They are on the post itself."
     },
     "CONVERSATIONS": {
       "LOADING": "Loading the conversations",

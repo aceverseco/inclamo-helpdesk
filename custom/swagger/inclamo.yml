@@ -3856,8 +3856,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/accounts/{id}:
     parameters:
@@ -3900,8 +3898,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OverlayError'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/accounts/{id}/recheck:
     parameters:
@@ -3928,8 +3924,6 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/waiting:
     parameters:
@@ -4216,8 +4210,6 @@ paths:
           $ref: '#/components/responses/CommentActionRefused'
         '502':
           $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}/hide:
     parameters:
@@ -4244,8 +4236,6 @@ paths:
           $ref: '#/components/responses/CommentActionRefused'
         '502':
           $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
     delete:
       tags: [Comments]
       operationId: inclamoCommentShow
@@ -4267,8 +4257,6 @@ paths:
           $ref: '#/components/responses/CommentActionRefused'
         '502':
           $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}/like:
     parameters:
@@ -4295,8 +4283,6 @@ paths:
           $ref: '#/components/responses/CommentActionRefused'
         '502':
           $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
     delete:
       tags: [Comments]
       operationId: inclamoCommentUnlike
@@ -4318,8 +4304,6 @@ paths:
           $ref: '#/components/responses/CommentActionRefused'
         '502':
           $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}/private_message:
     parameters:
@@ -4359,12 +4343,29 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          description: '`not_connected` or `connection_broken`: the account has no working connection to its store, and the message has a product.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '422':
-          $ref: '#/components/responses/CommentActionRefused'
+          description: |
+            Nothing was sent. The code is one of `CommentActionRefused`'s, or of
+            the product's: `product_not_found`, `missing_scope`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '502':
-          $ref: '#/components/responses/CommentOutcomeUnknown'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
+          description: |
+            `outcome_unknown`: the platform did not answer, so it is not known
+            whether the message arrived, and no other is sent. `store_unavailable`:
+            the store did not answer for the product; nothing was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}/private_message/draft:
     parameters:
@@ -4942,12 +4943,6 @@ components:
             $ref: '#/components/schemas/OverlayError'
     CommentsNotFound:
       description: '`comments_off` (the installation does not offer comments to the account), or no such record the member may see.'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/OverlayError'
-    CommentsNotImplemented:
-      description: '`not_implemented`: this part of the section is not built in this version.'
       content:
         application/json:
           schema:
@@ -7070,11 +7065,10 @@ components:
         private_message:
           type: object
           description: The platform's limits of a private message.
-          required: [text_limit, text_unit, button]
+          required: [text_limit, text_unit]
           properties:
             text_limit: {type: integer}
             text_unit: {type: string, enum: [characters, bytes]}
-            button: {type: boolean, description: Whether a product's link may be a button.}
       additionalProperties: true
     CommentMessageDraft:
       type: object

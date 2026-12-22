@@ -70,7 +70,7 @@ RSpec.describe Inclamo::Comments do
   end
 
   it 'has words in English and Ukrainian for every reason an action is refused' do
-    reasons = %w[comments_off not_implemented forbidden unsupported comment_deleted comment_hidden own_comment already_hidden not_hidden already_liked
+    reasons = %w[comments_off forbidden unsupported comment_deleted comment_hidden own_comment already_hidden not_hidden already_liked
                  not_liked private_message_sent private_message_too_late text_missing text_too_long platform_refused permission_missing page_sign_in
                  page_not_connected platform_busy platform_unreachable outcome_unknown not_receiving not_comments not_connected connection_broken
                  product_not_found]

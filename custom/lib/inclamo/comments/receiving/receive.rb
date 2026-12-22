@@ -56,9 +56,13 @@ module Inclamo
 
           prepare
           result = write
-          settle_message
+          # Its message is no longer one that was not sent.
+          PublishedReply.record!(@action) if @action
           log(result)
           result
+        rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+          # The send job wrote down the same reply at this moment (PublishedReply).
+          held(find(@comment.external_id) || raise)
         end
 
         private
@@ -149,16 +153,6 @@ module Inclamo
           Inclamo::CommentAction.public_replies.pending.where(external_id: nil, updated_at: IN_FLIGHT.ago..)
                                 .joins(:comment).where(inclamo_comments: { post_id: post.id })
                                 .exists?(['? IN (inclamo_comments.external_id, inclamo_comments.parent_external_id)', @comment.parent_external_id])
-        end
-
-        # The message of a reply whose answer was lost was marked as not sent.
-        # After the transaction, so that no lock of the message is waited for in it.
-        def settle_message
-          message = @action&.message
-          return unless message
-
-          message.update!(source_id: @comment.external_id) if message.source_id != @comment.external_id
-          Messages::StatusUpdateService.new(message, 'sent').perform if message.failed?
         end
 
         # The comment this one stands under, read from the platform when no event

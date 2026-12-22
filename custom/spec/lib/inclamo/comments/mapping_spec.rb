@@ -34,8 +34,6 @@ RSpec.describe Inclamo::Comments::Mapping do
       other = create(:channel_api, account: account, additional_attributes: { 'inclamo_channel' => 'facebook_comment' }).inbox
 
       expect([inbox, other, direct_inbox, nil].map { |one| described_class.comments_inbox?(one) }).to eq([true, false, false, false])
-      expect(described_class.account_for(inbox)).to eq(comment_account)
-      expect(described_class.account_for(other)).to be_nil
     end
   end
 
@@ -127,10 +125,8 @@ RSpec.describe Inclamo::Comments::Mapping do
 
     it 'names its action' do
       comment = comment_with_message
-      message = answer
-      action = Inclamo::CommentAction.begin!(comment: comment, kind: 'public_reply', message: message, content: 'Yes')
+      action = Inclamo::CommentAction.begin!(comment: comment, kind: 'public_reply', message: answer, content: 'Yes')
 
-      expect(described_class.action_for(message)).to eq(action)
       expect(described_class.action_message_attributes(action)).to eq('inclamo_comment_id' => comment.id, 'inclamo_comment_action_id' => action.id)
     end
   end

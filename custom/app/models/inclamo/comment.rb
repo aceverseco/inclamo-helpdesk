@@ -43,7 +43,6 @@ class Inclamo::Comment < ApplicationRecord
   validates :text, :author_id, :author_name, absence: true, if: :counted_only?
 
   scope :received, -> { where(own: false).where.not(thread_id: nil) }
-  scope :counted_only, -> { where(own: false, thread_id: nil) }
   scope :present_on_platform, -> { where.not(state: DELETED_STATES) }
 
   delegate :comment_account, :platform_rules, to: :post
@@ -66,14 +65,15 @@ class Inclamo::Comment < ApplicationRecord
     DELETED_STATES.include?(state)
   end
 
-  def first_level?
-    parent_external_id.blank?
-  end
-
   # The author deleted it: the text goes from everywhere this row holds it.
   # The message and the notes are the caller's.
   def deleted_by_author!
     update!(state: DELETED_BY_AUTHOR, text: nil, missed_readings: 0)
+  end
+
+  # A reply of the store is gone: the comment it stood under has none any more.
+  def no_longer_answers!
+    post.comments.where(reply_external_id: external_id).find_each { |answered| answered.update!(reply_external_id: nil) }
   end
 
   # A complete reading of the post that did not hold the comment. True when

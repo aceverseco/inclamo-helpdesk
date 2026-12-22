@@ -9,8 +9,7 @@ module Inclamo
           FACEBOOK
         end
 
-        # A message's text holds at most 2,000 characters (Send API), the text
-        # above a button at most 640 (Button template).
+        # A message's text holds at most 2,000 characters (Send API).
         def private_text_limit
           2_000
         end
@@ -22,20 +21,6 @@ module Inclamo
         # What the limit counts, for the screen.
         def private_text_unit
           'characters'
-        end
-
-        # A private message may carry a link as a button.
-        def private_button?
-          true
-        end
-
-        def button_text_limit
-          640
-        end
-
-        # A button's title: at most 20 characters.
-        def button_title_limit
-          20
         end
 
         # How often the polls read an account beside its events.

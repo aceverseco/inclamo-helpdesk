@@ -2,8 +2,10 @@
 // The Pages and Instagram accounts of the Comments section
 // (docs/social-comments.md): whether the comments of each are received and, when
 // not, why and since when. An administrator turns one on or off, signs the Page
-// in again and has it checked.
-import { ref } from 'vue';
+// in again and has it checked. One that needs attention is always on screen, the
+// others are a click away.
+import { computed, ref } from 'vue';
+import { ChevronDown } from 'lucide-vue-next';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { t, has } from '../i18n';
@@ -21,11 +23,12 @@ const { accountId, accountScopedRoute } = useAccount();
 const { isAdmin } = useAdmin();
 const busy = ref(null);
 const problem = ref({});
+const opened = ref(false);
 
 // What is wrong now: the reason it stopped, else the last failed reading, else a refused subscription.
 const trouble = account => {
   if (!account.enabled) return null;
-  if (account.stopped_reason) return { group: 'STOPPED', code: account.stopped_reason };
+  if (account.stopped_reason || !account.receiving) return { group: 'STOPPED', code: account.stopped_reason };
   if (!account.unread_since) return null;
   if (account.read_error) return { group: 'NOT_READ', code: account.read_error };
   return { group: 'NOT_SUBSCRIBED', code: account.subscription_error };
@@ -36,9 +39,12 @@ const state = account => {
 };
 const reason = account => {
   const { group, code } = trouble(account);
+  if (!code) return '';
   const words = group === 'STOPPED' ? `COMMENTS.ACCOUNTS.REASONS.${code}` : `COMMENTS.ACCOUNTS.ERRORS.${code}`;
   return has(words) ? t(words) : t('COMMENTS.ACCOUNTS.ERRORS.other', { code });
 };
+const working = computed(() => commentAccounts.value.filter(account => state(account) === 'RECEIVING'));
+const listed = computed(() => (opened.value ? commentAccounts.value : commentAccounts.value.filter(account => !working.value.includes(account))));
 
 const canSwitch = account => !NO_SWITCH.includes(account.stopped_reason);
 const canCheck = account => account.enabled && Boolean(account.direct_inbox_id) && canSwitch(account);
@@ -49,6 +55,8 @@ const canConnect = account => account.enabled && ['inbox_deleted', 'instagram_si
 const run = async (account, call) => {
   busy.value = account.id;
   problem.value = {};
+  // One that works again stays on screen, so that this is seen.
+  opened.value = true;
   try {
     await call();
   } catch (error) {
@@ -63,10 +71,21 @@ const check = account => run(account, () => commentsApi.recheckAccount(account.i
 
 <template>
   <section v-if="commentAccounts.length" class="flex flex-col gap-2 text-sm text-n-slate-12" data-testid="inclamo-comment-accounts">
-    <h2 class="font-medium">{{ t('COMMENTS.ACCOUNTS.TITLE') }}</h2>
-    <ul class="flex flex-col gap-2">
+    <button
+      v-if="working.length"
+      type="button"
+      class="flex items-center gap-1 self-start p-0 text-xs text-n-slate-11"
+      :aria-expanded="opened"
+      data-testid="inclamo-comment-accounts-toggle"
+      @click="opened = !opened"
+    >
+      {{ t('COMMENTS.ACCOUNTS.TITLE') }}
+      <ChevronDown :size="14" :class="{ 'rotate-180': opened }" aria-hidden="true" />
+    </button>
+    <h2 v-else class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.ACCOUNTS.TITLE') }}</h2>
+    <ul v-if="listed.length" class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto p-px">
       <li
-        v-for="account in commentAccounts"
+        v-for="account in listed"
         :key="account.id"
         class="flex flex-col gap-1 rounded-md p-3 outline outline-1 outline-n-weak"
         data-testid="inclamo-comment-account"
@@ -86,11 +105,11 @@ const check = account => run(account, () => commentsApi.recheckAccount(account.i
           </span>
         </div>
 
-        <p v-if="trouble(account)" class="text-xs text-n-ruby-11" data-testid="inclamo-comment-account-trouble">
+        <p v-if="trouble(account)" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-comment-account-trouble">
           {{ reason(account) }}
           <template v-if="account.unread_since">{{ t('COMMENTS.ACCOUNTS.SINCE', { time: dateTime(account.unread_since) }) }}</template>
         </p>
-        <p v-if="account.inbox_name" class="text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
+        <p v-if="account.inbox_name" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
 
         <div v-if="isAdmin" class="flex flex-wrap gap-3 text-xs">
           <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
@@ -104,7 +123,7 @@ const check = account => run(account, () => commentsApi.recheckAccount(account.i
             {{ busy === account.id ? t('COMMENTS.ACCOUNTS.CHECKING') : t('COMMENTS.ACCOUNTS.CHECK') }}
           </button>
         </div>
-        <p v-if="problem.id === account.id" role="alert" class="text-xs text-n-ruby-11" data-testid="inclamo-comment-account-problem">{{ problem.text }}</p>
+        <p v-if="problem.id === account.id" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-comment-account-problem">{{ problem.text }}</p>
       </li>
     </ul>
   </section>

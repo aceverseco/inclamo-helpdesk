@@ -95,14 +95,11 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
       expect(record).to have_attributes(product_confirmed?: false, product_title: nil, product_confirmed_by: nil)
     end
 
-    it 'is read by the polls for 30 days after its last activity, which only moves forward' do
+    it 'is read by the polls for 30 days after its last activity' do
       record.update!(active_at: 31.days.ago)
       expect(described_class.active).to be_empty
 
-      now = Time.current.change(usec: 0)
-      record.touch_activity!(now)
-      record.touch_activity!(1.year.ago)
-      expect(record.reload.active_at).to eq(now)
+      record.update!(active_at: 29.days.ago)
       expect(described_class.active).to eq([record])
     end
   end
@@ -163,7 +160,6 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
 
       expect(counted).to have_attributes(counted_only?: true, text: nil)
       expect(build(:inclamo_comment, :counted_only, post: counted.post, text: 'Hello')).not_to be_valid
-      expect(described_class.counted_only).to eq([counted])
       expect(described_class.received).to eq([record])
     end
 

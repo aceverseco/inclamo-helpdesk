@@ -31,6 +31,6 @@ class Api::V1::Accounts::Inclamo::CommentCardsController < Api::V1::Accounts::In
   end
 
   def private_message_limits(rules)
-    { text_limit: rules.private_text_limit, text_unit: rules.private_text_unit, button: rules.private_button? }
+    { text_limit: rules.private_text_limit, text_unit: rules.private_text_unit }
   end
 end

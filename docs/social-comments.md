@@ -105,8 +105,11 @@ written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
 loses its text everywhere; one the store deleted keeps it with a mark.
 Deleting a contact or a conversation in the helpdesk deletes the text of their
-comments, and deleting the account deletes everything. No log line holds a
-token, a comment's text or a commenter's name.
+comments, and deleting the account deletes everything. The section's own log
+lines, the webhooks' included, hold no token, no comment's text and no
+commenter's name. A comment shown under its post is a message, and Chatwoot logs
+its live updates of messages with their text and the contact's name, as it does
+for every channel: keep those logs as you keep the messages.
 
 ## 6. Switching it off
 
@@ -116,3 +119,19 @@ the Page's subscription to `feed` is taken back. Messenger and Instagram
 messages keep running. The conversations stay, and nothing already published is
 taken back. Comment events that still arrive are counted and dropped. An
 administrator can also turn off one Page or Instagram account.
+
+## 7. Testing without Meta
+
+The end-to-end tests (`e2e/tests/social-comments.spec.mjs`, one test per
+scenario of the behavior document) run against a stand-in Meta,
+`e2e/stand-in-meta/server.mjs`. It plays the Graph API calls the section makes
+and the signed webhooks, as Meta's reference pages describe them. The stack
+points the helpdesk at it with `INCLAMO_META_GRAPH_URL`, honoured only with
+`INCLAMO_E2E=1`, makes an app secret for the run and lets no call reach
+Facebook. Meta's sign-in window is never opened: `e2e/setup.rb` makes the
+connected Page.
+
+The stand-in's own tests are `node --test e2e/stand-in-meta/server.test.mjs`.
+What it cannot show is checked only with a Page and an Instagram account of
+one's own: the sign-in with the permissions for comments, the codes of a refused
+private message, and when Instagram's events arrive.

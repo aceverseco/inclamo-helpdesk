@@ -34,6 +34,23 @@ setup_account = Account.find_or_create_by!(name: 'E2E Setup')
 admin = User.find_by!(email: ENV.fetch('STAND_ADMIN_EMAIL'))
 AccountUser.find_or_create_by!(account: setup_account, user: admin) { |member| member.role = :administrator }
 
+# The store of the comments under posts: its connected Page and the Instagram
+# account linked to it, which the stand-in Meta plays (e2e/lib/meta.mjs names the
+# same ids and token). Nothing answers the subscription Chatwoot asks for as a
+# Page's channel is made: in this stack Facebook's address leads nowhere.
+# Chatwoot reads Meta's app from its own settings, which a fresh database holds
+# empty, and the environment's do not replace them.
+%w[FB_APP_ID FB_APP_SECRET].each { |name| InstallationConfig.find_or_initialize_by(name: name).update!(value: ENV.fetch(name)) }
+comments_account = Account.find_or_create_by!(name: 'E2E Comments')
+page = Channel::FacebookPage.find_or_create_by!(account: comments_account, page_id: '100000000000990') do |channel|
+  channel.assign_attributes(page_access_token: 'e2e-page-token', user_access_token: 'e2e-user-token', instagram_id: '17840000000000990')
+end
+page_inbox = page.inbox || comments_account.inboxes.create!(name: 'E2E Comments Page', channel: page)
+{ admin => :administrator, User.find_by!(email: ENV.fetch('STAND_AGENT_EMAIL')) => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: comments_account, user: user) { |member| member.role = role }
+  InboxMember.find_or_create_by!(inbox: page_inbox, user: user)
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)

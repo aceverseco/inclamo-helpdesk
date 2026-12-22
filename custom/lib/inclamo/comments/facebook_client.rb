@@ -93,13 +93,6 @@ module Inclamo
         created_id(write(:post, "#{segment(comment_external_id)}/comments", form: { message: text }))
       end
 
-      # button: { title:, url: } makes a message with a button under the text.
-      def private_message(comment_external_id, text:, button: nil)
-        message = button ? button_message(text, button) : { text: text }
-        sent = write(:post, "#{page_id}/messages", json: { recipient: { comment_id: segment(comment_external_id) }, message: message })
-        Remote::PrivateMessage.new(message_id: sent['message_id'].presence, recipient_id: sent['recipient_id'].presence)
-      end
-
       def hide(external_id)
         succeeded(write(:post, segment(external_id), form: { is_hidden: true }))
       end
@@ -130,12 +123,6 @@ module Inclamo
       def change_subscription(fields)
         succeeded(write(:post, "#{page_id}/subscribed_apps", form: { subscribed_fields: fields.join(',') }))
         subscribed_fields
-      end
-
-      def button_message(text, button)
-        { attachment: { type: 'template', payload: {
-          template_type: 'button', text: text, buttons: [{ type: 'web_url', url: button.fetch(:url), title: button.fetch(:title) }]
-        } } }
       end
 
       def remote_post(post)

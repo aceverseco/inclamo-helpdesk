@@ -293,7 +293,7 @@ describe('the card beside a conversation of comments', () => {
     });
 
     it('counts what the platform counts, and sends nothing that is too long', async () => {
-      cardIs(card({ post: post({ platform: 'instagram' }), private_message: { text_limit: 10, text_unit: 'bytes', button: false } }));
+      cardIs(card({ post: post({ platform: 'instagram' }), private_message: { text_limit: 10, text_unit: 'bytes' } }));
       await show(13);
       await press('inclamo-comment-private');
       await at('inclamo-private-text').setValue('ñandúes');

@@ -26,19 +26,23 @@
 // A test drives it through a control API under /__e2e (JSON in, JSON out):
 //
 //   GET    /__e2e/status     { configured }: whether it holds the app's secret
-//   POST   /__e2e/pages      { id, name?, access_token, instagram?: { id, username } }: a Page Meta knows
+//   POST   /__e2e/pages      { id, name?, access_token, instagram?: { id, username } }: a Page Meta knows,
+//                            or changes; its posts stay
 //   POST   /__e2e/posts      { account_id, id?, text?, is_published? }: a post of a Page, or a media
 //                            of an Instagram account: { id }
 //   POST   /__e2e/comments   { post_id, id?, parent_id?, from?: { id, name }, text, created_at?, deliver? }
 //                            a comment under it (the account's own without `from`), delivered on the
 //                            webhook unless `deliver` is false: { id, status }
-//   POST   /__e2e/redeliver  { comment_id }: the same event again
+//   POST   /__e2e/redeliver  { comment_id, ad?: { id, media_id } }: the same event again; with `ad`,
+//                            the second event Instagram sends for a post that runs as an ad
 //   POST   /__e2e/edit       { comment_id, text }: its author changed it (told on Facebook only)
 //   POST   /__e2e/remove     { comment_id }: its author deleted it (told on Facebook only)
 //   POST   /__e2e/answers    { comment_id, text }: the person answered the private reply in their messages
 //   POST   /__e2e/actions    { refuse?: { code, message, count } | null, silent?: number }
 //                            the next `count` actions are refused with Meta's code and message; the
-//                            next `silent` ones are done and their calls never answered
+//                            next `silent` ones are done, and neither answered nor told on the webhook
+//   POST   /__e2e/reading    { refuse: { code, message } | null }
+//                            whatever is no action, the subscription too, is refused until it is lifted
 //   GET    /__e2e/comments?post_id=   the comments as Meta has them now, with the private reply each got
 //   GET    /__e2e/requests   the calls received: method, path, outcome (never a token)
 //   GET    /__e2e/webhooks   the events sent and the helpdesk's answers
@@ -94,6 +98,8 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
     comments: new Map(), // id -> { id, post, parent_id, from, own, text, created_at, hidden, liked, private_reply }
     refuse: null,
     silent: 0,
+    untold: false,
+    unreadable: null,
     requests: [],
     webhooks: [],
   };
@@ -126,12 +132,13 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
   }
 
   // A comment's event. Instagram has one, for a comment just written.
-  function tell(comment, verb) {
+  function tell(comment, verb, ad = null) {
     const { post } = comment;
     const about = { comment_id: comment.id, verb };
     if (post.platform === INSTAGRAM) {
       if (verb !== 'add') return null;
-      const value = { id: comment.id, text: comment.text, from: { id: comment.from.id, username: comment.from.name }, media: { id: post.id, media_product_type: 'FEED' } };
+      const media = ad ? { id: ad.media_id, ad_id: ad.id, original_media_id: post.id, media_product_type: 'AD' } : { id: post.id, media_product_type: 'FEED' };
+      const value = { id: comment.id, text: comment.text, from: { id: comment.from.id, username: comment.from.name }, media };
       if (comment.parent_id) value.parent_id = comment.parent_id;
       return notify(INSTAGRAM, { id: post.account_id, changes: [{ field: 'comments', value }] }, about);
     }
@@ -160,7 +167,7 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
 
   // An event of what a call did comes after the call's answer.
   function later(tellIt) {
-    setTimeout(tellIt, 50);
+    if (!state.untold) setTimeout(tellIt, 50);
   }
 
   // --- what Meta holds -------------------------------------------------------
@@ -256,9 +263,11 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
       if (!route) throw new Refused(CODES.UNKNOWN_PATH, 'Unknown path components.');
       const [, pattern, handler, action] = route;
       if (action && state.refuse) refuseNow();
+      if (!action && state.unreadable) throw new Refused(state.unreadable.code, state.unreadable.message);
       const [, id, edge] = path.match(pattern);
+      state.untold = action && state.silent > 0;
       const answer = handler({ page, id, edge, query, form: formOf(request, raw), method: request.method });
-      if (action && state.silent > 0) {
+      if (state.untold) {
         state.silent -= 1;
         keep(state.requests, { ...entry, outcome: 'silent' });
         return response.socket.destroy();
@@ -351,7 +360,7 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
   function privateReply({ page, id, form }) {
     if (id !== page.id) throw noObject();
     const comment = commentOf(page, form.recipient?.comment_id);
-    const text = String(form.message?.text ?? form.message?.attachment?.payload?.text ?? '');
+    const text = String(form.message?.text ?? '');
     const long = comment.post.platform === FACEBOOK ? text.length > PRIVATE_LIMIT : Buffer.byteLength(text) > PRIVATE_BYTES;
     if (!text || long) throw new Refused(CODES.INVALID_PARAMETER, 'The message has no text, or it is too long.');
     if (comment.own) throw new Refused(CODES.INVALID_PARAMETER, "The comment is the account's own.");
@@ -398,7 +407,8 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
     if (route === 'POST /__e2e/pages') {
       if (!ID.test(String(data.id)) || !data.access_token || (data.instagram && !ID.test(String(data.instagram.id)))) return bad('a Page needs an id and an access_token');
       const instagram = data.instagram ? { id: String(data.instagram.id), username: data.instagram.username || 'example.store' } : null;
-      state.pages.set(String(data.id), { id: String(data.id), name: data.name || 'Example Store', token: data.access_token, instagram, fields: [] });
+      const known = state.pages.get(String(data.id)) || { fields: [] };
+      state.pages.set(String(data.id), Object.assign(known, { id: String(data.id), name: data.name || 'Example Store', token: data.access_token, instagram }));
       return send(response, 201, { id: String(data.id) });
     }
     if (route === 'POST /__e2e/posts') {
@@ -424,6 +434,10 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
       if (data.silent !== undefined) state.silent = Number(data.silent) || 0;
       return send(response, 200, { refuse: state.refuse, silent: state.silent });
     }
+    if (route === 'POST /__e2e/reading') {
+      state.unreadable = data.refuse ? { code: Number(data.refuse.code), message: String(data.refuse.message || 'Refused.') } : null;
+      return send(response, 200, { refuse: state.unreadable });
+    }
     if (route === 'GET /__e2e/comments') {
       const post = state.posts.get(url.searchParams.get('post_id'));
       if (!post) return bad('no such post');
@@ -445,7 +459,7 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
     const comment = state.comments.get(String(data.comment_id));
     if (!['redeliver', 'edit', 'remove', 'answers'].some(name => route === `POST /__e2e/${name}`)) return send(response, 404, { error: 'not_found' });
     if (!comment) return bad('no such comment');
-    if (route === 'POST /__e2e/redeliver') return send(response, 200, { status: await tell(comment, 'add') });
+    if (route === 'POST /__e2e/redeliver') return send(response, 200, { status: await tell(comment, 'add', data.ad) });
     if (route === 'POST /__e2e/remove') {
       erase(comment);
       return send(response, 200, { status: await tell(comment, 'remove') });

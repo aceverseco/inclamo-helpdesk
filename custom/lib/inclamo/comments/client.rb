@@ -13,7 +13,7 @@ module Inclamo
     #   client.comments(post_id)          # Remote::Reading of Remote::Comment
     #   client.comment(id)                # Remote::Comment
     #   client.reply(comment_id, text)    # the new comment's id
-    #   client.private_message(comment_id, text:, button:) # Remote::PrivateMessage
+    #   client.private_message(comment_id, text) # Remote::PrivateMessage
     #   client.hide(id) / show(id) / like(id) / unlike(id) / delete(id) # true
     #
     # Each method is one request as Meta's reference describes it, except
@@ -68,6 +68,14 @@ module Inclamo
       # Never prints the token.
       def inspect
         "#<#{self.class.name} account_id=#{@account_id.inspect}>"
+      end
+
+      # The one private reply to a comment (Private Replies, of the Messenger
+      # platform and of Instagram's), sent by the Page on both platforms: an
+      # Instagram account through the Page it is linked to. Text only, a link in it.
+      def private_message(comment_external_id, text)
+        sent = write(:post, "#{page_id}/messages", json: { recipient: { comment_id: segment(comment_external_id) }, message: { text: text } })
+        Remote::PrivateMessage.new(message_id: sent['message_id'].presence, recipient_id: sent['recipient_id'].presence)
       end
 
       private

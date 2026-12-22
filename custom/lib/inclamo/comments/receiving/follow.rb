@@ -40,7 +40,7 @@ module Inclamo
             else
               comment.deleted_by_author!
             end
-            forget_reply(comment) if comment.own?
+            comment.no_longer_answers! if comment.own?
           end
           Display.refresh!(comment)
         end
@@ -71,12 +71,7 @@ module Inclamo
         def state_of(remote)
           { true => Inclamo::Comment::HIDDEN, false => Inclamo::Comment::VISIBLE }[remote.hidden]
         end
-
-        # The commenter's comment has no reply of the store any more.
-        def forget_reply(comment)
-          comment.post.comments.where(reply_external_id: comment.external_id).find_each { |answered| answered.update!(reply_external_id: nil) }
-        end
-        private_class_method :settle, :come_back!, :edited?, :text_of, :state_of, :forget_reply
+        private_class_method :settle, :come_back!, :edited?, :text_of, :state_of
       end
     end
   end

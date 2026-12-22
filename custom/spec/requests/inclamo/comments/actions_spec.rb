@@ -46,7 +46,7 @@ RSpec.describe 'The actions on a comment' do
       succeeds(:delete, comment.external_id)
 
       expect(call(:delete)['comment']).to include('state' => 'deleted_by_store', 'text' => 'How much is the lamp?', 'actions' => [])
-      expect(comment.message.reload.content).to eq('How much is the lamp?')
+      expect(comment.message.reload.content).to eq("How much is the lamp?\n\n(Deleted by the store)")
     end
   end
 

@@ -17,7 +17,10 @@ vi.mock('dashboard/composables/store', () => ({
     },
   }),
 }));
-vi.mock('dashboard/composables/useAccount', () => ({ useAccount: () => ({ accountScopedRoute: (name, params) => ({ name, params }) }) }));
+vi.mock('dashboard/composables/useAccount', () => ({ useAccount: () => ({ accountId: { value: 1 }, accountScopedRoute: (name, params) => ({ name, params }) }) }));
+vi.mock('dashboard/composables/useAdmin', () => ({ useAdmin: () => ({ isAdmin: { value: false } }) }));
+// Chatwoot's sign-in window; its own test is CommentAccounts.spec.js.
+vi.mock('../comments/PageSignIn', () => ({ default: { template: '<i />' } }));
 
 const RouterLink = { props: ['to'], template: '<a :data-route="to.name" :data-params="JSON.stringify(to.params || {})"><slot /></a>' };
 const stubs = { RouterLink, Dialog: DialogStub, Avatar: true, Spinner: true };
@@ -93,12 +96,12 @@ describe('the page of posts with comments', () => {
     );
     await show();
 
-    const notices = all('inclamo-comments-notice');
-    expect(notices.map(notice => notice.attributes('role'))).toEqual(['alert', undefined, 'alert']);
-    expect(notices[0].text()).toMatch(/^Comments of Example Store have not been read since Dec 20, 2026/);
-    expect(notices[0].text()).toContain('The Page needs a new sign-in.');
-    expect(notices[1].text()).toBe('Comments of Example Shop are turned off.');
-    expect(notices[2].text()).toBe('Comments of Silent Shop are not coming in.');
+    // Those that need attention, above the posts (CommentAccounts).
+    const accounts = all('inclamo-comment-account');
+    expect(accounts.map(one => one.find('[data-testid="inclamo-comment-account-name"]').text())).toEqual(['Example Store', 'Example Shop', 'Silent Shop']);
+    expect(accounts[0].find('[role="alert"]').text()).toMatch(/^Facebook no longer accepts the Page's sign-in\..+Since Dec 20, 2026/);
+    expect(accounts[1].text()).toContain('Comments are turned off');
+    expect(accounts[2].text()).toContain('Comments are not received');
   });
 
   it('shows the posts of one Page or account when there are several', async () => {

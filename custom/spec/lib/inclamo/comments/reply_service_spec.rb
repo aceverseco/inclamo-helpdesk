@@ -12,7 +12,7 @@ RSpec.describe Inclamo::Comments::ReplyService do
 
   let(:replies_path) { "#{comment.external_id}/comments" }
   let(:published) { [] }
-  let(:action) { Inclamo::CommentAction.find_by(kind: 'public_reply') }
+  let(:action) { Inclamo::CommentAction.order(:id).find_by(kind: 'public_reply') }
 
   before { comment }
 

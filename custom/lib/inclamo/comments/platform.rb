@@ -9,7 +9,6 @@ module Inclamo
     #   rules = Inclamo::Comments::Platform.for('instagram')
     #   rules.offers?(:like)            # whether the platform has the action
     #   rules.refusal(:hide, comment)   # why not now, or nil
-    #   rules.actions(comment)          # the actions open for the comment now
     #
     # A reason is a key of inclamo.comments.errors. A platform with other
     # actions or limits is another subclass.
@@ -34,10 +33,6 @@ module Inclamo
 
       def offers?(action)
         ACTIONS.include?(action.to_sym)
-      end
-
-      def actions(comment, now: Time.current)
-        ACTIONS.select { |action| offers?(action) && refusal(action, comment, now: now).nil? }
       end
 
       # Why the action cannot be done to the comment now, or nil. The platform

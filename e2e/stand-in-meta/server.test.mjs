@@ -117,6 +117,12 @@ test('a comment is delivered signed, and again when it is asked for', async () =
   assert.deepEqual(change(events[2]), value);
   await commented({ deliver: false });
   assert.equal(events.length, 3);
+
+  await control('POST', 'redeliver', { comment_id: instagram.comment, ad: { id: '120000000000001', media_id: '18000000000000001' } });
+  assert.deepEqual([change(events[3]).id, change(events[3]).media], [
+    instagram.comment,
+    { id: '18000000000000001', ad_id: '120000000000001', original_media_id: instagram.post, media_product_type: 'AD' },
+  ]);
 });
 
 test('posts and comments are read page by page', async () => {
@@ -202,9 +208,21 @@ test('an action is refused, or done without an answer, when a test says so', asy
   assert.equal((await held(post)).length, 1);
 
   await control('POST', 'actions', { silent: 1 });
+  events.length = 0;
   await assert.rejects(call('POST', `${comment}/comments`, { form: { message: 'Yes' } }));
   assert.equal((await held(post)).length, 2);
   assert.equal((await call('GET', `${comment}/comments`)).body.data[0].message, 'Yes');
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.deepEqual(events, []);
+});
+
+test('reading and subscribing are refused until a test lifts it, and actions are not', async () => {
+  const { post, comment } = await commented();
+  await control('POST', 'reading', { refuse: { code: 10, message: 'No permission' } });
+  assert.deepEqual([(await call('GET', `${post}/comments`)).body.error.code, (await call('POST', `${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'feed' } })).body.error.code], [10, 10]);
+  assert.deepEqual((await call('POST', `${comment}/likes`)).body, { success: true });
+  await control('POST', 'reading', { refuse: null });
+  assert.equal((await call('GET', `${post}/comments`)).status, 200);
 });
 
 test('an edit and a deletion by the author are told on Facebook only', async () => {

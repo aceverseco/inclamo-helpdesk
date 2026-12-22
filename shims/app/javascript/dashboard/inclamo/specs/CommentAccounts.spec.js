@@ -47,6 +47,11 @@ describe('the Pages and Instagram accounts of the Comments section', () => {
     await loadComments(1);
     return mount(CommentAccounts, { global: { stubs, mocks: { $t: key => key, $store: { dispatch } } } });
   };
+  const showAll = async (...accounts) => {
+    const wrapper = await show(...accounts);
+    await wrapper.find('[data-testid="inclamo-comment-accounts-toggle"]').trigger('click');
+    return wrapper;
+  };
 
   beforeEach(async () => {
     role.value = 'administrator';
@@ -64,7 +69,7 @@ describe('the Pages and Instagram accounts of the Comments section', () => {
   });
 
   it('say which are received, and in which inbox', async () => {
-    const wrapper = await show(page(), page({ id: 4, platform: 'instagram', name: 'example.store', inbox_name: 'Comments · example.store', subscription: null }));
+    const wrapper = await showAll(page(), page({ id: 4, platform: 'instagram', name: 'example.store', inbox_name: 'Comments · example.store', subscription: null }));
 
     const [facebook, instagram] = wrapper.findAll('[data-testid="inclamo-comment-account"]').map(one => one.text());
     expect(facebook).toContain('Example Store');
@@ -74,6 +79,20 @@ describe('the Pages and Instagram accounts of the Comments section', () => {
     expect(instagram).toContain('Instagram account');
     expect(find(wrapper, 'trouble').exists()).toBe(false);
     expect(find(wrapper, 'sign-in').exists()).toBe(false);
+  });
+
+  it('keep one that needs attention on screen, and the others a click away', async () => {
+    const names = wrapper => wrapper.findAll('[data-testid="inclamo-comment-account-name"]').map(name => name.text());
+    const silent = page({ id: 5, name: 'Silent Store', receiving: false });
+    const wrapper = await show(page(), page({ id: 4, name: 'Quiet Store', enabled: false, receiving: false }), silent);
+
+    expect(names(wrapper)).toEqual(['Quiet Store', 'Silent Store']);
+    const toggle = wrapper.find('[data-testid="inclamo-comment-accounts-toggle"]');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    await toggle.trigger('click');
+    expect(names(wrapper)).toEqual(['Example Store', 'Quiet Store', 'Silent Store']);
+
+    expect((await show(silent)).find('[data-testid="inclamo-comment-accounts-toggle"]').exists()).toBe(false);
   });
 
   it.each([
@@ -103,12 +122,12 @@ describe('the Pages and Instagram accounts of the Comments section', () => {
     expect(find(unread, 'sign-in').exists()).toBe(false);
 
     // One failed reading is not shown yet: the helpdesk tries again by itself.
-    const once = await show(page({ read_error: '1234' }));
+    const once = await showAll(page({ read_error: '1234' }));
     expect(find(once, 'state').text()).toBe('Comments are received');
   });
 
   it('are turned off and on by an administrator, and read again after it', async () => {
-    const wrapper = await show(page());
+    const wrapper = await showAll(page());
     expect(find(wrapper, 'switch').text()).toBe('Turn comments off');
 
     answer(page({ enabled: false, receiving: false }));

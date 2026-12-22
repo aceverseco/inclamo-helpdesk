@@ -5,7 +5,9 @@
 # secret and serves a storefront page with the chat widget
 # (e2e/stand-in-app/server.mjs). A stand-in for TikTok Shop answers the
 # TikTok Shop channel's calls and sends its webhook notifications
-# (e2e/stand-in-tiktok/server.mjs). Never for an instance that serves real
+# (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta does the same for
+# the comments under Facebook and Instagram posts
+# (e2e/stand-in-meta/server.mjs). Never for an instance that serves real
 # customers: the proxy sees the store's access token, the stand-in app creates
 # accounts for whoever reaches it, and Chatwoot is let reach private addresses
 # so that it can call the stand-in.
@@ -53,6 +55,18 @@ x-e2e: &e2e
     - TIKTOK_SHOP_SERVICE_ID=7000000000000000990
     - INCLAMO_TIKTOK_SHOP_API_URL=http://stand-in-tiktok:8092
     - INCLAMO_TIKTOK_SHOP_AUTH_URL=http://stand-in-tiktok:8092/auth
+    # The Meta app of this stack and the comments under posts
+    # (docs/social-comments.md), for every account: Meta is the stand-in
+    # (honoured only with INCLAMO_E2E=1). The app's secret, FB_APP_SECRET, is
+    # made for the stack and comes with its env file.
+    - FB_APP_ID=900000000000990
+    - INCLAMO_COMMENTS_FACEBOOK=true
+    - INCLAMO_COMMENTS_INSTAGRAM=true
+    - INCLAMO_COMMENTS_TRIAL_ACCOUNTS=*
+    - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+  # Chatwoot's own calls for a Page have no stand-in: they reach nobody, Meta included.
+  extra_hosts:
+    - 'graph.facebook.com:127.0.0.1'
 
 services:
   rails:
@@ -102,6 +116,20 @@ services:
       - TIKTOK_SHOP_APP_SECRET=${TIKTOK_SHOP_APP_SECRET:-}
     volumes:
       - ../e2e/stand-in-tiktok:/tiktok:ro
+    restart: unless-stopped
+  # Meta as the Comments section sees it: checks and signs with FB_APP_SECRET of
+  # the stack's env file, the one the helpdesk reads; without it every call is
+  # refused. Its events go to the helpdesk's webhooks.
+  stand-in-meta:
+    image: node:24-alpine
+    command: node /meta/server.mjs
+    environment:
+      - PORT=8093
+      - HELPDESK_URL=http://rails:3000
+      - FB_APP_ID=900000000000990
+      - FB_APP_SECRET=${FB_APP_SECRET:-}
+    volumes:
+      - ../e2e/stand-in-meta:/meta:ro
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
   # secret (every self-hosted one), on the same database. Started only when it

@@ -6,7 +6,8 @@ FactoryBot.define do
   factory :inclamo_comment_account, class: 'Inclamo::CommentAccount' do
     account
     platform { 'facebook' }
-    sequence(:external_id) { |n| "1000000000#{format('%05d', n)}" }
+    # Never MetaCommentsStubs::PAGE_ID.
+    sequence(:external_id) { |n| "1000000001#{format('%05d', n)}" }
     name { 'Example Store' }
     started_at { 1.day.ago }
 

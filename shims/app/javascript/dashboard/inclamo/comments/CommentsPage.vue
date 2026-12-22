@@ -8,7 +8,7 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ActivityTime from '../workspace/ActivityTime.vue';
-import AccountNotices from './AccountNotices.vue';
+import CommentAccounts from './CommentAccounts.vue';
 import PostConversations from './PostConversations.vue';
 import PostPreview from './PostPreview.vue';
 import { commentsApi } from './api';
@@ -64,7 +64,7 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
           <h1 class="text-base font-medium">{{ t('COMMENTS.POSTS.TITLE') }}</h1>
           <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.POSTS.INTRO') }}</p>
         </div>
-        <AccountNotices />
+        <CommentAccounts />
         <select
           v-if="manyAccounts"
           v-model="chosenAccount"

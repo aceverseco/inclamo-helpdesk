@@ -26,7 +26,7 @@ module Inclamo
         # comment it stands under, when the helpdesk has it.
         def show!(comment, parent)
           conversation = comment.thread.conversation
-          at = [comment.written_at, Time.current].compact.min
+          at = time_in(conversation, comment)
           attributes = Mapping.comment_message_attributes(comment)
           if parent&.message && parent.message.conversation_id == conversation.id
             attributes[:content_attributes] = attributes[:content_attributes].merge('in_reply_to' => parent.message_id)
@@ -75,6 +75,14 @@ module Inclamo
           line('answers.other', locale)
         end
 
+        # Meta tells whole seconds, and a conversation is ordered by the time of
+        # its messages alone: one of the same second stands after what is there.
+        def time_in(conversation, comment)
+          at = [comment.written_at, Time.current].compact.min
+          last = conversation.messages.where(created_at: at...(at + 1.second)).maximum(:created_at)
+          last ? last + 0.002.seconds : at
+        end
+
         def write!(comment, conversation, at, attributes)
           message = build(conversation, comment.own? ? :outgoing : :incoming, content(comment), at, **attributes)
           if comment.own?
@@ -99,7 +107,7 @@ module Inclamo
         def line(key, locale, **)
           I18n.t("inclamo.comments.receiving.#{key}", locale: locale, **)
         end
-        private_class_method :answers, :write!, :build, :line
+        private_class_method :answers, :time_in, :write!, :build, :line
       end
     end
   end

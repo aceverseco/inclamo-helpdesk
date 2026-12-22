@@ -50,7 +50,7 @@ module Inclamo
       end
 
       def send_out(client, action)
-        sent = client.private_message(@comment.external_id, text: action.content)
+        sent = client.private_message(@comment.external_id, action.content)
         action.done!(external_id: sent.message_id)
         sent
       rescue Error => e

@@ -106,7 +106,7 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       old = Array.new(12) { |n| written("10_#{n + 100}", at: (n + 1).days.ago) }
       stub_comments(post_id, *old)
       poll
-      expect([Conversation.count, Inclamo::Comment.counted_only.count]).to eq([0, 12])
+      expect([Conversation.count, Inclamo::Comment.where(thread: nil).count]).to eq([0, 12])
 
       stub_comments(post_id, written('10_1', at: Time.current), *old)
       poll
@@ -225,10 +225,11 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(comment('10_1').message).to have_attributes(content: 'How much is the lamp?', deleted: nil)
     end
 
-    it 'keeps its text with a mark when the store deleted it from the helpdesk' do
-      Inclamo::CommentAction.begin!(comment: comment('10_1'), kind: 'delete').done!
-      poll
+    it 'keeps its text with a mark when the store deleted it from the helpdesk and the answer was lost' do
+      action = Inclamo::CommentAction.begin!(comment: comment('10_1'), kind: 'delete').failed!(Inclamo::Comments::Error::Timeout.new)
+      2.times { poll }
 
+      expect(action.reload.outcome).to eq('done')
       expect(comment('10_1')).to have_attributes(state: 'deleted_by_store', text: 'How much is the lamp?')
       expect(comment('10_1').message.content).to eq("How much is the lamp?\n\n(Deleted by the store)")
     end
@@ -238,7 +239,7 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       stub_comments(post_id)
       2.times { poll }
 
-      expect(Inclamo::Comment.counted_only.present_on_platform).to be_empty
+      expect(comment('10_2').state).to eq('deleted_by_author')
     end
   end
 

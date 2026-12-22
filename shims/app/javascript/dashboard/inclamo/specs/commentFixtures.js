@@ -46,7 +46,7 @@ export const comment = (overrides = {}) => ({
 export const card = (overrides = {}) => ({
   post: post(),
   comments: [comment()],
-  private_message: { text_limit: 2000, text_unit: 'characters', button: true },
+  private_message: { text_limit: 2000, text_unit: 'characters' },
   ...overrides,
 });
 

@@ -181,26 +181,11 @@ RSpec.describe Inclamo::Comments::FacebookClient do
       expect(others).to all(have_been_requested.once)
     end
 
-    it 'sends a private message to the comment through the Page, with a link as a button' do
-      stub_graph(:post, "#{page}/messages", { recipient_id: '5000000000000001', message_id: 'm_1' }, seen: seen)
-
-      sent = client.private_message(comment_id, text: 'Here it is', button: { title: 'See it', url: 'https://example.com/lamp' })
-
-      expect(sent).to have_attributes(message_id: 'm_1', recipient_id: '5000000000000001')
-      expect(JSON.parse(seen.first.body)).to eq(
-        'recipient' => { 'comment_id' => comment_id },
-        'message' => { 'attachment' => { 'type' => 'template', 'payload' => {
-          'template_type' => 'button', 'text' => 'Here it is', 'buttons' => [{ 'type' => 'web_url', 'url' => 'https://example.com/lamp', 'title' => 'See it' }]
-        } } }
-      )
-    end
-
-    it 'sends a private message without a button as text' do
+    it 'sends a private message to the comment through the Page, as text' do
       stub_graph(:post, "#{page}/messages", { recipient_id: '5000000000000001', message_id: 'm_2' }, seen: seen)
 
-      client.private_message(comment_id, text: 'Hello')
-
-      expect(JSON.parse(seen.first.body)['message']).to eq('text' => 'Hello')
+      expect(client.private_message(comment_id, 'Hello')).to have_attributes(message_id: 'm_2', recipient_id: '5000000000000001')
+      expect(JSON.parse(seen.first.body)).to eq('recipient' => { 'comment_id' => comment_id }, 'message' => { 'text' => 'Hello' })
     end
 
     it 'refuses an id that would change the address' do

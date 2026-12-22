@@ -169,8 +169,10 @@ onMounted(() => {
       <template #labels>
         <!-- A comment is answered with its post in sight: first of all, not under Manage. -->
         <section v-if="isExtensionSectionShown(COMMENTS)" class="reference-customer-tags" data-testid="inclamo-comments-card">
-          <div class="section-title"><h4>{{ extensionSection(COMMENTS).title() }}</h4></div>
-          <component :is="extensionSection(COMMENTS).component" :conversation-id="conversationId" :contact-id="contactId" />
+          <div class="px-3">
+            <div class="section-title"><h4>{{ extensionSection(COMMENTS).title() }}</h4></div>
+            <component :is="extensionSection(COMMENTS).component" :conversation-id="conversationId" :contact-id="contactId" />
+          </div>
         </section>
         <section class="reference-customer-tags">
           <div class="section-title"><h4>{{ $t('CONVERSATION_SIDEBAR.ACCORDION.CONVERSATION_LABELS') }}</h4></div>

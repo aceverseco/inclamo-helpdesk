@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/connected_comments')
+require Rails.root.join('custom/spec/support/shopify_stubs')
 
 # The one private message to a comment: sent once and in time, written into the
 # Page's inbox once, and continued there by the person's answer (capability
@@ -145,6 +146,19 @@ RSpec.describe 'The private message to a comment' do
       expect(direct_message.content_attributes).not_to include('external_echo')
     end
 
+    it "is written where the answers come when Instagram's own sign-in is connected too" do
+      stub_request(:post, %r{\Ahttps://graph\.instagram\.com/}).to_return(status: 200, body: '{}')
+      channel = create(:channel_instagram, account: account, instagram_id: MetaCommentsStubs::INSTAGRAM_ID)
+      stub_sending
+      send_privately
+
+      Webhooks::InstagramEventsJob.perform_now(instagram_event(sender: commenter_id, recipient: MetaCommentsStubs::INSTAGRAM_ID, mid: 'm_answer', text: 'I take it'))
+
+      expect(direct_conversation.inbox).to eq(channel.inbox)
+      expect(direct_conversation.messages.where(message_type: %i[incoming outgoing]).pluck(:source_id)).to eq(%w[m_private_1 m_answer])
+      expect([channel.inbox.conversations.count, page_inbox.conversations.count]).to eq([1, 0])
+    end
+
     it 'is refused above 1,000 bytes' do
       expect(send_privately('ї' * 501)['error']).to eq('text_too_long')
       expect(Inclamo::CommentAction.count).to eq(0)
@@ -200,46 +214,34 @@ RSpec.describe 'The private message to a comment' do
     end
   end
 
-  # The product's text and link are ProductOffer's; here is how the message uses them.
+  # The text and the link are ProductOffer's; here is how the message uses them.
   describe 'with a product' do
     let(:product_id) { 'gid://shopify/Product/1' }
-    let(:offer) do
-      Class.new do
-        def self.find(_account, product_id)
-          raise Inclamo::Comments::NotAllowed, :product_not_found unless product_id == 'gid://shopify/Product/1'
-
-          new
-        end
-
-        def product_id
-          'gid://shopify/Product/1'
-        end
-
-        def text_refusal(text, _rules)
-          :text_too_long if text.length > 100
-        end
-
-        def message(text, action)
-          "#{text}\nhttps://example.com/products/lamp?utm_content=#{action.id}"
-        end
-      end
+    let(:lamp) do
+      { id: product_id, title: 'Desk lamp', status: 'ACTIVE', onlineStoreUrl: 'https://shop.example.com/products/lamp', featuredMedia: nil,
+        variants: { pageInfo: { hasNextPage: false }, nodes: [] } }
     end
 
-    before { stub_const('Inclamo::Comments::ProductOffer', offer) }
+    before do
+      create(:inclamo_shopify_connection, account: account)
+      stub_shopify(:product_by_id, data: { product: lamp })
+    end
 
     it "leaves with the product's link, which carries the action's id" do
       stub_sending
       expect(send_privately('Desk lamp, 49 pounds', product_id: product_id)['action']).to include('product_id' => product_id)
 
-      text = "Desk lamp, 49 pounds\nhttps://example.com/products/lamp?utm_content=#{action.id}"
+      text = "Desk lamp, 49 pounds\nhttps://shop.example.com/products/lamp?utm_source=facebook&utm_medium=comment_dm&utm_campaign=inclamo_comments" \
+             "&utm_content=#{action.id}"
       expect(JSON.parse(sent.first.body)['message']).to eq('text' => text)
       expect(direct_message.content).to eq(text)
       expect(action.content).to eq(text)
     end
 
     it 'is refused when there is no such product or the text is too long with the link' do
-      expect(send_privately(product_id: 'gid://shopify/Product/2')['error']).to eq('product_not_found')
-      expect(send_privately('a' * 101, product_id: product_id)['error']).to eq('text_too_long')
+      expect(send_privately('a' * 1_990, product_id: product_id)['error']).to eq('text_too_long')
+      stub_shopify(:product_by_id, data: { product: nil })
+      expect(send_privately(product_id: product_id)['error']).to eq('product_not_found')
       expect(Inclamo::CommentAction.count).to eq(0)
     end
   end

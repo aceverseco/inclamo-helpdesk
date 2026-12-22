@@ -12,16 +12,20 @@ RSpec.describe Inclamo::Comments::Platform do
     Inclamo::Comment.new({ thread: thread, external_id: '10_20', written_at: 1.hour.ago, state: 'visible' }.merge(attributes))
   end
 
+  def open_actions(comment)
+    described_class::ACTIONS.select { |action| facebook.refusal(action, comment).nil? }
+  end
+
   it 'knows the two platforms and their channels, and no other' do
     expect([facebook, instagram].map { |rules| [rules.name, rules.channel] }).to eq([%w[facebook facebook_comment], %w[instagram instagram_comment]])
     expect { described_class.for('another') }.to raise_error(ArgumentError)
   end
 
   it 'offers what the comment is open for' do
-    expect(facebook.actions(comment)).to eq(%i[public_reply private_message hide like delete])
-    expect(facebook.actions(comment(state: 'hidden', liked: true))).to eq(%i[public_reply private_message show unlike delete])
-    expect(facebook.actions(comment(state: 'deleted_by_author'))).to eq([])
-    expect(facebook.actions(comment(own: true))).to eq(%i[delete])
+    expect(open_actions(comment)).to eq(%i[public_reply private_message hide like delete])
+    expect(open_actions(comment(state: 'hidden', liked: true))).to eq(%i[public_reply private_message show unlike delete])
+    expect(open_actions(comment(state: 'deleted_by_author'))).to eq([])
+    expect(open_actions(comment(own: true))).to eq(%i[delete])
   end
 
   it 'names the reason of what is not open' do
@@ -57,7 +61,6 @@ RSpec.describe Inclamo::Comments::Platform do
     expect(instagram.private_text_refusal('é' * 500)).to be_nil
     expect(instagram.private_text_refusal('é' * 501)).to eq(:text_too_long)
     expect(instagram.private_text_refusal(' ')).to eq(:text_missing)
-    expect([facebook.private_button?, instagram.private_button?]).to eq([true, false])
   end
 
   it 'reads Instagram more often until Meta sends its events' do
