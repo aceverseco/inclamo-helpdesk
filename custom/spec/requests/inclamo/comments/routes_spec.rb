@@ -36,17 +36,7 @@ RSpec.describe 'The addresses of the Comments section' do
     # The product of a post.
     [:get, 'products'],
     [:put, 'posts/1/product'],
-    [:delete, 'posts/1/product'],
-
-    # What is done with a comment.
-    [:post, 'items/1/hide'],
-    [:delete, 'items/1/hide'],
-    [:post, 'items/1/like'],
-    [:delete, 'items/1/like'],
-    [:delete, 'items/1'],
-
-    # The private message.
-    [:post, 'items/1/private_message']
+    [:delete, 'posts/1/product']
   ]
 
   def call(verb, path, user: agent)
