@@ -18,7 +18,7 @@ export default {
           path: '',
           name: page.name,
           component: page.component,
-          meta: { permissions: page.permissions },
+          meta: { ...page.meta, permissions: page.permissions },
         },
       ],
     })),

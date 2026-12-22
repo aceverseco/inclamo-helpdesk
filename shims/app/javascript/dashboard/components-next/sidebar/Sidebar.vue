@@ -966,12 +966,14 @@ const menuItems = computed(() => {
           icon: 'i-lucide-credit-card',
           to: accountScopedRoute('billing_settings_index'),
         },
-        ...extensionSettingsPages.map(page => ({
-          name: `Settings ${page.name}`,
-          label: page.label(),
-          icon: page.icon,
-          to: accountScopedRoute(page.name),
-        })),
+        ...extensionSettingsPages
+          .filter(page => !page.visible || page.visible())
+          .map(page => ({
+            name: `Settings ${page.name}`,
+            label: page.label(),
+            icon: page.icon,
+            to: accountScopedRoute(page.name),
+          })),
       ],
     },
   ];

@@ -98,6 +98,7 @@ jobs:
           spec/requests/devise_overrides/sessions_controller_spec.rb spec/controllers/super_admin/devise/sessions_controller_spec.rb:13
           spec/controllers/devise/passwords_controller_spec.rb spec/controllers/devise_overrides/sessions_controller_spec.rb
           spec/requests/api/v1/profile/mfa_controller_spec.rb spec/services/mfa
+          spec/controllers/public/api/v1/inbox
         env:
           # Throwaway keys: the store connection is refused without encryption.
           ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ci-only-primary-key-0000000000000000
@@ -137,6 +138,8 @@ jobs:
         run: node --test e2e/stand-in-agent/server.test.mjs
       - name: The stand-in store app signs as the provisioning contract says
         run: node --test e2e/stand-in-app/server.test.mjs
+      - name: The stand-in TikTok Shop signs and refuses as TikTok Shop's pages say
+        run: node --test e2e/stand-in-tiktok/server.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

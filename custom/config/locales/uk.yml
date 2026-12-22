@@ -1,5 +1,41 @@
 uk:
   inclamo:
+    # The name of a TikTok Shop buyer's contact when TikTok names none
+    # (Inclamo::TiktokShop::Mapping), as custom/config/locales/en.yml has it.
+    tiktok_shop:
+      buyer_name: Покупець TikTok Shop
+      inbound:
+        product_card: "Картка товару: товар TikTok %{id}"
+        buyer_enter_from_product: "Покупець перейшов із товару TikTok %{id}"
+        order_card: "Картка замовлення: замовлення TikTok %{id}"
+        buyer_enter_from_order: "Покупець перейшов із замовлення TikTok %{id}"
+        logistics_card: "Картка доставки: замовлення TikTok %{id}"
+        return_refund_card: "Картка повернення або відшкодування: замовлення TikTok %{id}"
+        coupon_card: "Картка купона: купон TikTok %{id}"
+        video: "[Відео. Його можна переглянути в TikTok Shop Seller Center.]"
+        image_unavailable: "[Зображення, яке не вдалося скопіювати. Його можна побачити в TikTok Shop Seller Center.]"
+        unsupported: "[Повідомлення, яке хелпдеск не може показати. Його можна побачити в TikTok Shop Seller Center.]"
+      # Why a reply did not leave for TikTok Shop
+      # (Inclamo::TiktokShop::SendService), as en.yml has them.
+      send_errors:
+        not_connected: Цей магазин TikTok Shop не підключено, тому відповідь не надіслано. Адміністратор може підключити його знову.
+        not_configured: TikTok Shop не налаштовано в цій інсталяції або магазин не має авторизації, тому відповідь не надіслано.
+        no_conversation: Ця розмова не пов'язана з розмовою в TikTok Shop, тому відповідь не надіслано.
+        nothing_left: Після вилучення посилань, вебадрес і адрес електронної пошти нічого не залишилося. TikTok Shop не дозволяє посилань у повідомленнях; надішліть натомість картку товару чи замовлення.
+        unsupported_content: TikTok Shop не може показати такий тип повідомлення, тому його не надіслано.
+        card_not_checked: Цю картку не перевірено в TikTok Shop, тому її не надіслано. Надсилайте картки товарів і замовлень з панелі TikTok Shop у розмові.
+        unsupported_attachment: TikTok Shop приймає лише зображення (JPG, PNG, GIF або WebP) до 10 МБ, тому відповідь не надіслано.
+        conversation_closed: "TikTok Shop зараз не дозволяє надсилати повідомлення в цю розмову, тому відповідь не надіслано (%{reason})."
+        refused: "TikTok Shop відхилив відповідь (%{reason})."
+        unauthorized: "TikTok Shop не прийняв авторизацію магазину, тому відповідь не надіслано. Можливо, адміністратору треба підключити магазин знову (%{reason})."
+        throttled: "TikTok Shop зараз отримує забагато запитів, тому відповідь не надіслано. Спробуйте пізніше (%{reason})."
+        unreachable: Не вдалося з'єднатися з TikTok Shop, тому відповідь не надіслано. Спробуйте ще раз за хвилину.
+        outcome_unknown: "TikTok Shop не підтвердив відповідь (%{reason}). Можливо, вона вже дійшла до покупця: перевірте в TikTok Shop, перш ніж надсилати знову."
+        unexpected: Не вдалося надіслати відповідь у TikTok Shop. Спробуйте ще раз за хвилину.
+        partly_sent: "Надіслано %{sent} з %{total} повідомлень цієї відповіді; повторне надсилання надішле решту."
+      cards:
+        product: "Картка товару: %{title}"
+        order: "Картка замовлення: %{id}"
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

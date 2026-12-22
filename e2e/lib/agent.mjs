@@ -48,7 +48,10 @@ export const standIn = {
   // The latest connection made with a code, or with `accountId` that account's
   // latest (the store app's connections are made with pairing tokens).
   connection: accountId => control('GET', accountId ? `connection?account_id=${accountId}` : 'connection'),
-  orderTool: (conversationId, tool, payload, proposalId) => control('POST', 'order-tool', { conversation_id: Number(conversationId), tool, payload, proposal_id: proposalId }),
+  // A store order call as the agent makes it; with `accountId`, as that
+  // account's latest connection.
+  orderTool: (conversationId, tool, payload, proposalId, accountId) =>
+    control('POST', 'order-tool', { conversation_id: Number(conversationId), tool, payload, proposal_id: proposalId, account_id: accountId }),
   // What the agent reads of a conversation, through the helpdesk's endpoint;
   // with `accountId`, as that account's latest connection.
   read: (conversationId, limit, accountId) => control('POST', 'read', { conversation_id: conversationId, limit, account_id: accountId }),

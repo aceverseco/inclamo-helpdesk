@@ -58,6 +58,7 @@ const FILES = {
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
+  'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -169,11 +170,20 @@ for (const dir of specsDirs) {
 if (scenarios.length === 0) throw new Error('No behavior scenarios found');
 
 const tests = {};
+// A mapped file that does not exist is a problem of its capability only: its
+// scenarios are then reported without a test, and the other capabilities are
+// still checked.
+const missingFiles = [];
 for (const [capability, files] of Object.entries(FILES)) {
   tests[capability] = [];
   for (const name of files) {
+    const path = join(root, 'e2e', 'tests', name);
+    if (!existsSync(path)) {
+      missingFiles.push(`${capability}: the end-to-end file e2e/tests/${name} does not exist`);
+      continue;
+    }
     let requirement = null;
-    for (const line of readFileSync(join(root, 'e2e', 'tests', name), 'utf8').split('\n')) {
+    for (const line of readFileSync(path, 'utf8').split('\n')) {
       const describe = line.match(/^test\.describe\((['"`])(.+)\1,/);
       const test = line.match(/^\s*test\((['"`])(.+?)\1,/);
       if (describe) requirement = describe[2];
@@ -183,7 +193,7 @@ for (const [capability, files] of Object.entries(FILES)) {
   }
 }
 
-const problems = [];
+const problems = [...missingFiles];
 const key = entry => `${entry.capability} › ${entry.requirement} › ${entry.scenario}`;
 for (const entry of scenarios) {
   if (ELSEWHERE[key(entry)]) continue;

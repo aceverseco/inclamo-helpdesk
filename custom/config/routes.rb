@@ -4,7 +4,8 @@
 # routes (see custom/config/overlay.rb). What belongs to an account lives under
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
-# the instance's health, signed widget images, the signed support intake.
+# the instance's health, signed widget images, the signed support intake,
+# TikTok Shop's signed webhook and authorization callback.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -44,6 +45,11 @@ end
 
 # Signed delivery of validated website-widget images.
 get '/inclamo/widget-images/:id', to: 'inclamo/widget_images#show'
+
+# TikTok Shop (docs/tiktok-shop-channel.md): TikTok's signed webhook, and the
+# address TikTok sends the seller's browser back to after authorizing the app.
+post '/inclamo/tiktok-shop/webhooks', to: 'inclamo/tiktok_shop/webhooks#create', format: false
+get '/inclamo/tiktok-shop/callback', to: 'inclamo/tiktok_shop/callbacks#show', format: false
 
 scope '/inclamo/support/v1', controller: 'inclamo/support/intake', defaults: { format: 'json' } do
   post 'register', action: :register
@@ -150,6 +156,26 @@ namespace :api, defaults: { format: 'json' } do
               post 'proposals', action: :propose
               get 'proposals/:id', action: :proposal
               post 'proposals/:id/execute', action: :execute
+            end
+            # A TikTok Shop conversation's orders, products and cards (docs/ai-connector.md §5.5).
+            scope 'conversations/:conversation_id/tiktok' do
+              get 'orders', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_orders#index'
+              get 'orders/:order_id', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_orders#show'
+              get 'products', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_products#index'
+              post 'cards', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_cards#create'
+            end
+          end
+          # The account's TikTok Shop connections and a TikTok Shop conversation's
+          # section (docs/tiktok-shop-channel.md).
+          namespace :tiktok_shop do
+            get 'connections', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#index'
+            post 'connections/connect', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#connect'
+            delete 'connections/:id', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#destroy'
+            scope 'conversations/:conversation_id' do
+              get 'panel', to: '/api/v1/accounts/inclamo/tiktok_shop_panels#show'
+              get 'orders/:order_id', to: '/api/v1/accounts/inclamo/tiktok_shop_panels#order'
+              get 'products', to: '/api/v1/accounts/inclamo/tiktok_shop_products#index'
+              post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
             end
           end
           namespace :shopify do
