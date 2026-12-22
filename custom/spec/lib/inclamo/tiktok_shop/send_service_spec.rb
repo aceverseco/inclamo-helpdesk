@@ -67,6 +67,14 @@ RSpec.describe Inclamo::TiktokShop::SendService do
     JSON.parse(body['content'])['content']
   end
 
+  # The webhook notification of a text sent in the conversation.
+  def echo_of(text, message_id:, role: 'ROBOT')
+    { 'type' => 14, 'tts_notification_id' => '7320000000000000501', 'shop_id' => connection.shop_id, 'timestamp' => Time.current.to_i,
+      'data' => { 'message_id' => message_id, 'conversation_id' => '7400000000000000001', 'type' => 'TEXT',
+                  'content' => { content: text }.to_json, 'create_time' => Time.current.to_i,
+                  'is_visible' => true, 'sender' => { 'im_user_id' => '7100000000000000002', 'role' => role } } }
+  end
+
   describe 'a text reply' do
     it "leaves as plain text with the AI agent's ROBOT role, its TikTok id kept on the key and as the source id" do
       bodies = stub_sends(ok('message_id' => '7300000000000000101'))
@@ -177,6 +185,41 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       perform(reply(long))
 
       expect(calls).to eq(%i[read send send])
+    end
+
+    it "marks them before the AI agent's card, and not again for its text after the card" do
+      buyer_writes
+      card = Inclamo::TiktokShop::Mapping.checked_card_attributes('product', '1729000000000000001', conversation)
+
+      perform(reply('Blue lamp', content_attributes: card))
+      perform(reply('It is in stock.'))
+
+      expect(calls).to eq(%i[read send send])
+    end
+
+    # The first attempt reached the buyer, but TikTok's answer never came. Its
+    # echo may arrive while a Retry waits for the read call's answer.
+    it 'takes the echo of the earlier attempt that arrives meanwhile, and does not send the reply again' do
+      buyer_writes
+      stub_request(:post, send_address).to_timeout
+      message = perform(reply('It is on its way.', sender: person))
+      expect(message.status).to eq('failed')
+      conversation.update!(status: :pending)
+      sends = stub_sends
+      taken = nil
+      stub_request(:post, read_address).to_return do
+        taken = Inclamo::TiktokShop::Inbound.notification(echo_of('It is on its way.', message_id: '7300000000000000501', role: 'CUSTOMER_SERVICE'))
+        ok({})
+      end
+
+      Messages::StatusUpdateService.new(message, 'sent').perform
+      perform(message)
+
+      expect(taken).to eq(:known)
+      expect(sends).to be_empty
+      expect(message).to have_attributes(status: 'sent', source_id: '7300000000000000501')
+      expect(conversation.messages.outgoing.sole).to eq(message)
+      expect(conversation.reload).to be_pending
     end
 
     it 'does not mark them for a text no one wrote, but for the reply after it' do
@@ -412,10 +455,7 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       stub_request(:post, send_address).to_timeout
       message = perform(reply('Your parcel is on its way.'))
       expect(message.status).to eq('failed')
-      echo = { 'type' => 14, 'tts_notification_id' => '7320000000000000501', 'shop_id' => connection.shop_id, 'timestamp' => Time.current.to_i,
-               'data' => { 'message_id' => '7300000000000000501', 'conversation_id' => '7400000000000000001', 'type' => 'TEXT',
-                           'content' => { content: 'Your parcel is on its way.' }.to_json, 'create_time' => Time.current.to_i,
-                           'is_visible' => true, 'sender' => { 'im_user_id' => '7100000000000000002', 'role' => 'ROBOT' } } }
+      echo = echo_of('Your parcel is on its way.', message_id: '7300000000000000501')
 
       travel(Inclamo::TiktokShop::Inbound::Receive::IN_FLIGHT + 1.minute) do
         expect(Inclamo::TiktokShop::Inbound.notification(echo)).to eq(:known)

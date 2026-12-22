@@ -22,8 +22,9 @@ module Inclamo
     #
     # Right before a person's or the AI agent's reply leaves, the buyer's
     # messages are marked as read in TikTok: one call each time the reply is
-    # sent, however many messages it leaves as, and none when the buyer wrote
-    # nothing since the last such reply. Whatever comes of it, the reply leaves.
+    # sent (a Retry too), however many messages it leaves as, and none when the
+    # buyer wrote nothing since the last such reply. Whatever comes of it, the
+    # reply leaves.
     #
     # The sender role: ROBOT for the AI agent (any bot), CUSTOMER_SERVICE for a
     # person, SYSTEM for a message no one wrote (an automation, a greeting).
@@ -75,6 +76,9 @@ module Inclamo
         raise Unsendable, words(:no_conversation) unless Mapping.valid_id?(@tiktok_conversation_id)
 
         @parts = parts_of_message
+        # Before anything about an earlier attempt is dropped or counted: its
+        # echo may arrive while this call waits for TikTok.
+        mark_read if sent_keys.count < @parts.size
         forget_unfinished_sends
         @sent = sent_keys.count
         send_parts
@@ -91,7 +95,6 @@ module Inclamo
       def send_parts
         remaining = @parts.drop(@sent)
         client = Client.for_connection(@connection) if remaining.any?
-        mark_read if remaining.any?
         last_id = nil
         remaining.each do |part|
           last_id = deliver(client, part)

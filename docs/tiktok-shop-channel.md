@@ -145,11 +145,12 @@ and not sent.
 Right before a person's or the AI agent's reply leaves, the helpdesk marks the
 buyer's messages as read in TikTok (Mark Buyer Messages as Read): once for a
 reply, also for one sent as several messages, and not again until the buyer
-writes. A message no one wrote does not mark them. The call has a short time
-limit (two seconds to connect, two for the answer), and the reply leaves
-whatever comes of it: a refusal, a used up quota or no answer is only noted in
-the log, by the error's class and TikTok's code. What such a failure left
-unread is marked with the reply to the buyer's next message.
+writes; Retry of a failed reply marks them again. A message no one wrote does
+not mark them. The call has a short time limit (two seconds to connect, two for
+the answer), and the reply leaves whatever comes of it: a refusal, a used up
+quota or no answer is only noted in the log, by the error's class and TikTok's
+code. What such a failure left unread is marked with the reply to the buyer's
+next message.
 
 Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
 after the reply's text. A reply TikTok refuses, one with another kind of
