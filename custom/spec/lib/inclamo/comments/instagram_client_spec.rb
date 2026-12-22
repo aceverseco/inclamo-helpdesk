@@ -33,6 +33,13 @@ RSpec.describe Inclamo::Comments::InstagramClient do
     )
   end
 
+  it "answers the account's own name" do
+    stub_graph(:get, instagram, { id: instagram, username: 'example.store' }, seen: seen)
+
+    expect(client.username).to eq('example.store')
+    expect(graph_query(seen.first)).to include('fields' => 'username')
+  end
+
   describe 'the comments of a media' do
     let(:answer) { instagram_comment(id: '18000000000000002', from: { id: instagram, username: 'example.store' }, text: 'Yes, it is') }
     # More replies than one page holds.

@@ -57,6 +57,14 @@ the comment to hide, like or delete) and asks for the posts and comments of the
 connected accounts. It subscribes the Page to `feed` and keeps the fields the
 Page already has. Nothing is published that a person did not send.
 
+A comment comes with Meta's event, and the posts of the last 30 days are read
+beside that: every ten minutes on Facebook, every five on Instagram. That reading
+finds what no event told: a missed comment, an edit or a deletion on Instagram, a
+comment hidden in Meta's own apps. When two readings in a row fail, the section
+says which account is not read, why and since when. Comments under a live video
+are not shown. The log says how each comment came and how long after it was
+written: `facebook comment <id> received by webhook, 4 s after it was written`.
+
 ## 4. What the helpdesk keeps
 
 For each post: its caption, link, preview address and the product a person

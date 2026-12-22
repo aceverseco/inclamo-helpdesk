@@ -59,6 +59,12 @@ module Inclamo
         end
       end
 
+      # The account's own name: how its comments are told from everybody else's
+      # (Receiving::Instagram#own?).
+      def username
+        get(account_id, fields: 'username')['username'].presence
+      end
+
       # --- actions ----------------------------------------------------------
 
       # Only under a first-level comment (Platform#reply_target).
