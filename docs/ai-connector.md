@@ -134,7 +134,7 @@ does not follow a redirect.
 | any `2xx` | accepted: the helpdesk hands the agent's Pending conversations of the removed inboxes to the team (Open, as in §1.3), detaches the bot from the removed inboxes and attaches it to the added ones. The body is not read |
 | `404`, `405` or `501` | the AI service has no such call: nothing changes, the administrator is told to reconnect instead |
 | another `4xx { "error": "…", "message": "…" }` | refused: `message` is shown to the administrator, nothing changes |
-| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
+| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes in the helpdesk, which then sends the earlier list back (below) |
 
 What the AI service has to do:
 
@@ -161,8 +161,14 @@ What the AI service has to do:
 
 If the helpdesk cannot apply a change the AI service accepted, it calls this
 address again with the earlier list, best effort, and shows the administrator
-that the change was not completed. So a second call with a different list
-shortly after the first is normal.
+that the change was not completed. It does the same when the AI service did
+not answer the change: the AI service may have taken the list and only its
+answer been lost or late, and would then serve other inboxes than the
+helpdesk. That call waits at most 3 s, so the administrator's request still
+ends within the web server's time, and whatever it gets, the administrator
+is told the AI service did not answer. The earlier list is sent once, never
+again. So a second call with a different list shortly after the first is
+normal, and it is the list the helpdesk keeps.
 
 The bot, its token, its secret, the webhook address and `connection_id` are
 the same before and after a change.

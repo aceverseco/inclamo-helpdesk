@@ -119,7 +119,7 @@ When the store's storefront inbox is made again after a deletion and the account
 
 ### Requirement: The AI service agrees to the new list before anything changes
 
-The helpdesk SHALL tell the AI service the whole new list before changing anything of its own, and SHALL change the agent's inboxes only when the AI service accepts. When the AI service refuses, does not answer or does not know the call, nothing SHALL change: the agent answers in the same inboxes as before, no conversation is handed to the team, and the administrator SHALL be told which of the three happened, with the AI service's own message when it gave one. A change that names the list the agent already has SHALL succeed without asking the AI service.
+The helpdesk SHALL tell the AI service the whole new list before changing anything of its own, and SHALL change the agent's inboxes only when the AI service accepts. When the AI service refuses, does not answer or does not know the call, nothing SHALL change: the agent answers in the same inboxes as before, no conversation is handed to the team, and the administrator SHALL be told which of the three happened, with the AI service's own message when it gave one. A change that names the list the agent already has SHALL succeed without asking the AI service. When the AI service does not answer, it may have taken the list and only its answer been lost or late: the helpdesk SHALL then ask it once, and only once, to take the earlier list back, so that both keep the inboxes the agent answers in before the change.
 
 #### Scenario: The AI service refuses
 
@@ -130,6 +130,7 @@ The helpdesk SHALL tell the AI service the whole new list before changing anythi
 
 - **WHEN** an administrator saves a change and the AI service does not answer in time
 - **THEN** the page says the AI service did not answer and the agent's inboxes are unchanged
+- **AND** the AI service was asked once to take the earlier list back
 
 #### Scenario: The AI service does not know the call
 

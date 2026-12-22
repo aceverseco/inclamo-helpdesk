@@ -68,7 +68,9 @@ The administrator changes where the agent answers without disconnecting:
    with the whole new list (contract §1.4) before it changes anything. A
    refusal shows the service's message, `404`, `405` or `501` says the service
    cannot change inboxes (disconnect and connect again instead), and no answer
-   in 10 seconds says it did not answer; in each case nothing changes.
+   in 10 seconds says it did not answer; in each case nothing changes. After
+   no answer the helpdesk sends the earlier list once more: the service may
+   have taken the change and only its answer been lost.
 
 Implement the call with the bot's token as its credential, replace the stored
 list on any repeat, and from your `2xx` on take turns only in the listed
