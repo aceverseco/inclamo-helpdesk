@@ -1472,6 +1472,24 @@
     "COUNT": "Відкриті розмови в цій черзі",
     "NOT_AVAILABLE": "Ця черга недоступна. Показано всі розмови."
   },
+  "COMMENTS": {
+    "MENU": "Коментарі",
+    "ACCOUNTS": {
+      "TITLE": "Сторінки та облікові записи Instagram"
+    },
+    "POSTS": {
+      "TITLE": "Коментарі"
+    },
+    "CARD": {
+      "TITLE": "Коментарі"
+    },
+    "PRODUCT": {
+      "TITLE": "Товар цього допису"
+    },
+    "PRIVATE_MESSAGE": {
+      "TITLE": "Приватне повідомлення"
+    }
+  },
   "TIKTOK_SHOP": {
     "SETTINGS": {
       "MENU": "TikTok Shop",

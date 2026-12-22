@@ -2,11 +2,13 @@
 // (workspace/CustomerSidePanel.vue) renders every entry like one of its own,
 // and hides one whose `visible` says no.
 import CallSection from './components/CallSection.vue';
+import CommentSection from './comments/CommentSection.vue';
 import OrdersSection from './components/OrdersSection.vue';
 import ShopperRequestSection from './components/ShopperRequestSection.vue';
 import SlaSection from './components/SlaSection.vue';
 import { t } from './i18n';
 import { isCall } from './calls';
+import { hasCommentSection } from './comments/state';
 import { isShopperRequest } from './shopperRequests';
 import { hasTimer } from './slaTimers';
 
@@ -40,5 +42,13 @@ export default [
     component: SlaSection,
     // Only a conversation with a timer has the section.
     visible: conversationId => hasTimer(conversationId),
+  },
+  {
+    name: 'inclamo_comments',
+    openKey: 'is_inclamo_comments_open',
+    title: () => t('COMMENTS.CARD.TITLE'),
+    component: CommentSection,
+    // Only a conversation of comments, or a direct one that continues it, has the section.
+    visible: conversationId => hasCommentSection(conversationId),
   },
 ];

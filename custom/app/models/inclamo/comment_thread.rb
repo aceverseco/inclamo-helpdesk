@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# One commenter under one post, and the conversation that holds what they
+# wrote there (capability social-comments). Made only by
+# Inclamo::Comments::Mapping, which also makes the contact and the
+# conversation. The conversation is empty once somebody deleted it: the next
+# comment gets a new one.
+class Inclamo::CommentThread < ApplicationRecord
+  belongs_to :account
+  belongs_to :post, class_name: 'Inclamo::CommentPost', inverse_of: :threads
+  belongs_to :contact_inbox
+  belongs_to :conversation, optional: true
+  has_many :comments, class_name: 'Inclamo::Comment', foreign_key: :thread_id, inverse_of: :thread, dependent: :delete_all
+
+  validates :author_id, presence: true, uniqueness: { scope: :post_id }
+
+  delegate :comment_account, :platform, :platform_rules, to: :post
+
+  # A deleted conversation takes what the helpdesk keeps of its comments with
+  # it: their text and author, and what was answered. The rows stay, with the
+  # platform's ids only, so that a poll does not open the conversation again.
+  # Runs before the conversation is destroyed (Custom::Concerns::Conversation).
+  def self.forget_conversation!(conversation_id)
+    comments = Inclamo::Comment.where(thread_id: where(conversation_id: conversation_id).select(:id))
+    ids = comments.pluck(:id)
+    return if ids.empty?
+
+    Inclamo::CommentAction.where(comment_id: ids).update_all(content: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    comments.where(id: ids).update_all(text: nil, author_name: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  # The commenter's last comment that is still under the post: what a reply
+  # answers when no other comment was chosen.
+  def last_comment
+    comments.received.present_on_platform.order(:written_at, :id).last
+  end
+end

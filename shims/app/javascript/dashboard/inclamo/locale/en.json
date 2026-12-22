@@ -1420,6 +1420,24 @@
     "COUNT": "Open conversations in this queue",
     "NOT_AVAILABLE": "This queue is not available. Showing all conversations."
   },
+  "COMMENTS": {
+    "MENU": "Comments",
+    "ACCOUNTS": {
+      "TITLE": "Pages and Instagram accounts"
+    },
+    "POSTS": {
+      "TITLE": "Comments"
+    },
+    "CARD": {
+      "TITLE": "Comments"
+    },
+    "PRODUCT": {
+      "TITLE": "Product of this post"
+    },
+    "PRIVATE_MESSAGE": {
+      "TITLE": "Private message"
+    }
+  },
   "TIKTOK_SHOP": {
     "SETTINGS": {
       "MENU": "TikTok Shop",

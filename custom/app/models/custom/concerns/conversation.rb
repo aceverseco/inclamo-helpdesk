@@ -10,6 +10,9 @@
 # conversation created with a person assigned, and assignments made outside
 # that service, with or without validation.
 #
+# A deleted conversation of comments takes the helpdesk's copy of them with it
+# (capability social-comments, Inclamo::CommentThread.forget_conversation!).
+#
 # Included through Chatwoot's extension hook,
 # `Conversation.include_mod_with('Concerns::Conversation')` (app/models/conversation.rb:444).
 module Custom::Concerns::Conversation
@@ -21,9 +24,14 @@ module Custom::Concerns::Conversation
     before_save :inclamo_open_on_person_assignment, unless: :new_record?
     before_create :inclamo_open_on_person_assignment
     after_commit :inclamo_announce_hand_over, on: [:create, :update]
+    before_destroy :inclamo_forget_comments, prepend: true
   end
 
   private
+
+  def inclamo_forget_comments
+    Inclamo::CommentThread.forget_conversation!(id)
+  end
 
   def inclamo_open_on_person_assignment
     return unless will_save_change_to_assignee_id? && assignee_id.present? && pending?

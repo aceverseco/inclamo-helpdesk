@@ -116,6 +116,10 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
 
+# Comments (docs/social-comments.md): the comments of Instagram's webhook, and
+# the text of a private message to a commenter.
+Rails.application.config.filter_parameters |= ['changes.value', /\Aprivate_text\z/]
+
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.install }
@@ -131,25 +135,47 @@ Rails.application.config.to_prepare do
 end
 
 # A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
-# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
-# no extension hook, so it is prepended here, again after every code reload.
+# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting), and a comments
+# inbox's are published under the post. The job has no extension hook, so it is
+# prepended here, again after every code reload.
 Rails.application.config.to_prepare do
   SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
 end
 
-# The dashboard's page says whether this installation has a TikTok Shop app
-# (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
+# The dashboard's page says whether this installation has a TikTok Shop app and
+# whether comments are on (Inclamo::TiktokShop::DashboardConfig). Prepended again
+# after every reload.
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
 end
 
 # Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
 # contact is named there by TikTok's buyer id, which is not a secret
-# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+# (Inclamo::TiktokShop::PublicInboxGuard). Nor of a comments inbox, whose
+# contacts are named by the platform's ids. Prepended again after every reload.
 Rails.application.config.to_prepare do
   unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
     Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
   end
+end
+
+# Comments under Facebook and Instagram posts (docs/social-comments.md): their
+# events are taken out of the two webhooks of Meta's messages, and deleting a
+# published reply deletes it on the platform first. None of the three classes has
+# an extension hook for this, so they are prepended here, again after every
+# reload. The facebook-messenger library is not reloaded with the application, so
+# its server keeps the first module it was given: a second one would take every
+# event twice.
+Rails.application.config.to_prepare do
+  server = Facebook::Messenger::Server
+  server.prepend(Inclamo::Comments::FacebookWebhook) if server.ancestors.none? { |one| one.name == 'Inclamo::Comments::FacebookWebhook' }
+  unless Webhooks::InstagramEventsJob.ancestors.include?(Inclamo::Comments::InstagramWebhook)
+    Webhooks::InstagramEventsJob.prepend(Inclamo::Comments::InstagramWebhook)
+    # The arguments are the webhook's body, and now hold comments.
+    Webhooks::InstagramEventsJob.log_arguments = false
+  end
+  messages = Api::V1::Accounts::Conversations::MessagesController
+  messages.prepend(Inclamo::Comments::MessageDeletion) unless messages.ancestors.include?(Inclamo::Comments::MessageDeletion)
 end
 
 # Locales of the overlay's backend messages.
@@ -193,6 +219,13 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::TiktokShop::TokenRefreshJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_catalog_sync_job', cron: '30 2 * * *',
                               class: 'Inclamo::TiktokShop::CatalogSyncJob', queue: 'scheduled_jobs')
+    # Comments (docs/social-comments.md): the connected Pages' accounts and
+    # subscriptions, and the polls beside the webhooks. Each does nothing for a
+    # platform that is off.
+    Sidekiq::Cron::Job.create(name: 'inclamo_comments_connections_job', cron: '*/5 * * * *',
+                              class: 'Inclamo::Comments::SyncConnectionsJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_comments_poll_job', cron: '2-59/5 * * * *',
+                              class: 'Inclamo::Comments::PollJob', queue: 'scheduled_jobs')
   end
 end
 

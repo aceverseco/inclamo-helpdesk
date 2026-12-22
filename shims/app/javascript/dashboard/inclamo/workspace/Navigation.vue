@@ -30,6 +30,7 @@ import {
   Puzzle,
   Undo2,
   ListFilter,
+  MessagesSquare,
 } from 'lucide-vue-next';
 import { Button } from '../ui/button';
 import {
@@ -49,7 +50,12 @@ import {
   isTeamQueueId,
   notifyTeamQueueUnavailable,
 } from '../teamQueues';
-import { FOLDER_ROUTE, FOLDER_CONVERSATION_ROUTE } from '../routes';
+import {
+  COMMENTS_ROUTE,
+  FOLDER_ROUTE,
+  FOLDER_CONVERSATION_ROUTE,
+} from '../routes';
+import { commentsOffered, loadComments } from '../comments/state';
 const props = defineProps({
   items: { type: Array, required: true },
   collapsed: Boolean,
@@ -161,6 +167,9 @@ watch(
     router.push(accountScopedRoute('home'));
   }
 );
+// Comments under the account's posts: an entry of their own, only for an account
+// that has some to read.
+watch(accountId, id => loadComments(id), { immediate: true });
 function selectQueue(key) {
   router.push({ ...accountScopedRoute('home'), query: { queue: key } });
 }
@@ -225,6 +234,17 @@ function selectQueue(key) {
         </span>
       </RouterLink>
     </div>
+    <RouterLink
+      v-if="commentsOffered"
+      :to="accountScopedRoute(COMMENTS_ROUTE)"
+      class="nav-row standalone"
+      :class="{ selected: route.path.includes('/comments') }"
+      :title="t('COMMENTS.MENU')"
+      data-testid="inclamo-comments-entry"
+    >
+      <MessagesSquare />
+      <span>{{ t('COMMENTS.MENU') }}</span>
+    </RouterLink>
     <RouterLink
       v-if="customers"
       :to="customers.to"

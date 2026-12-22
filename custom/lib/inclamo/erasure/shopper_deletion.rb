@@ -35,6 +35,7 @@ module Inclamo
         'inclamo_ai_identity_verifications' => :deleted,
         'inclamo_ai_proposals' => :deleted,
         'inclamo_call_conversations' => :deleted,
+        'inclamo_comment_threads' => :deleted,
         'inclamo_data_request_inboxes' => :not_a_shopper,
         'inclamo_erasure_requests' => :kept,
         'inclamo_order_actions' => :deleted,
@@ -77,6 +78,8 @@ module Inclamo
         Inclamo::CallConversation.where(account_id: account_id)
                                  .where(contact_id: contact_ids).or(Inclamo::CallConversation.where(conversation_id: conversation_ids))
                                  .delete_all
+        # Their comments, and what was done with them, go with the threads.
+        Inclamo::CommentThread.where(contact_inbox_id: contact_inbox_ids).delete_all
         Inclamo::SlaTimer.where(conversation_id: conversation_ids).delete_all
         actions = Inclamo::OrderAction.where(account_id: account_id)
         actions.where(conversation_id: conversation_ids).or(actions.where(order_id: listed_orders)).delete_all

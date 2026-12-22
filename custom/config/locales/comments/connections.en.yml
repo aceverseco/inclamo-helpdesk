@@ -1,0 +1,6 @@
+en:
+  inclamo:
+    comments:
+      # The accounts of comments, their switch and their state
+      # (Inclamo::Comments::Connections).
+      connections: {}

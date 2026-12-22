@@ -59,6 +59,7 @@ const FILES = {
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
+  'social-comments': ['social-comments.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each

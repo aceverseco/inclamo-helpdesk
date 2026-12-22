@@ -9,15 +9,16 @@ module Inclamo
     # conversation itself name, so with the inbox identifier anyone could read
     # a buyer's conversation, write into it as the buyer, or resolve it.
     # Nothing of a TikTok Shop inbox is served there: every path, the inbox
-    # itself included, answers 404 as for an unknown inbox. Other inboxes are
-    # untouched.
+    # itself included, answers 404 as for an unknown inbox. A comments inbox
+    # (capability social-comments) is closed the same way: a commenter's
+    # source_id is the platform's public id. Other inboxes are untouched.
     #
     # Prepended to Public::Api::V1::InboxesController (custom/config/overlay.rb),
     # whose before_action set_inbox_channel the contacts, conversations and
     # messages controllers inherit.
     module PublicInboxGuard
       def show
-        return head(:not_found) if tiktok_shop_channel?(::Channel::Api.find_by(identifier: params[:id]))
+        return head(:not_found) if closed_channel?(::Channel::Api.find_by(identifier: params[:id]))
 
         super
       end
@@ -26,12 +27,12 @@ module Inclamo
 
       def set_inbox_channel
         super
-        head(:not_found) if tiktok_shop_channel?(@inbox_channel)
+        head(:not_found) if closed_channel?(@inbox_channel)
       end
 
-      def tiktok_shop_channel?(channel)
+      def closed_channel?(channel)
         inbox = channel&.inbox
-        inbox.present? && Mapping.tiktok_inbox?(inbox)
+        inbox.present? && (Mapping.tiktok_inbox?(inbox) || Inclamo::Comments::Mapping.comments_inbox?(inbox))
       end
     end
   end

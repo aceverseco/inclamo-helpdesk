@@ -1,0 +1,6 @@
+en:
+  inclamo:
+    comments:
+      # What received comments show in their conversations, in the account's
+      # language (Inclamo::Comments::EventsJob, PollAccountJob).
+      receiving: {}

@@ -23,6 +23,14 @@ module Inclamo
         'inclamo_ai_policies' => { 'account_id' => :restrict },
         'inclamo_ai_proposals' => { 'account_id' => :restrict, 'conversation_id' => :restrict },
         'inclamo_call_conversations' => { 'account_id' => :cascade, 'conversation_id' => :cascade, 'contact_id' => :none },
+        # Comments (docs/social-comments.md): a commenter's thread goes with the
+        # contact's inbox entry, and its comments and what was done with them go
+        # with the thread (thread_id, comment_id, ON DELETE CASCADE).
+        'inclamo_comment_accounts' => { 'account_id' => :cascade },
+        'inclamo_comment_actions' => { 'account_id' => :cascade },
+        'inclamo_comment_posts' => { 'account_id' => :cascade },
+        'inclamo_comment_threads' => { 'account_id' => :cascade, 'contact_inbox_id' => :cascade, 'conversation_id' => :nullify },
+        'inclamo_comments' => { 'account_id' => :cascade },
         # The tickets' contact is never a shopper (Erasure::Ticket).
         'inclamo_data_request_inboxes' => { 'account_id' => :cascade, 'contact_id' => :nullify },
         'inclamo_discount_presets' => { 'account_id' => :cascade },

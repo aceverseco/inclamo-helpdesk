@@ -159,6 +159,23 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
       expect(Inclamo::CallConversation.where(account_id: account.id)).to be_empty
     end
 
+    it 'inclamo_comment_threads: the shopper\'s comments under the store\'s posts, with what was done to them' do
+      post = create(:inclamo_comment_post, comment_account: create(:inclamo_comment_account, :with_inbox, account: account))
+      ContactInbox.create!(contact: shopper, inbox: post.comment_account.inbox, source_id: '5000000000000001')
+      thread = Inclamo::Comments::Mapping.find_or_create_thread!(post, author_id: '5000000000000001', author_name: 'Pat Example')
+      comment = create(:inclamo_comment, thread: thread)
+      action = create(:inclamo_comment_action, comment: comment, kind: 'public_reply', content: 'It is 49 pounds')
+      kept = create(:inclamo_comment, thread: create(:inclamo_comment_thread, commented_post: post))
+
+      delete!(erasure)
+
+      expect(Inclamo::CommentThread.where(account_id: account.id)).to eq([kept.thread])
+      expect(Inclamo::Comment.where(account_id: account.id)).to eq([kept])
+      expect(Inclamo::CommentAction.exists?(action.id)).to be(false)
+      expect(Conversation.exists?(thread.conversation_id)).to be(false)
+      expect(Inclamo::CommentPost.exists?(post.id)).to be(true)
+    end
+
     it 'inclamo_order_actions: actions in the shopper\'s conversations and on the listed orders' do
       other = shopper_contact(account, email: 'kim@example.com', phone: '+15550000002', inbox: inbox).conversations.first
       action = lambda do |id, conversation_id, order_id|

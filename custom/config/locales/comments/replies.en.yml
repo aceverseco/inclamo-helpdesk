@@ -1,0 +1,8 @@
+en:
+  inclamo:
+    comments:
+      # Public replies and private messages (Inclamo::Comments::ReplyService):
+      # why a message was not published is stored on it, in the account's language.
+      replies:
+        send_errors:
+          not_available: Public replies are not available yet, so nothing was published.

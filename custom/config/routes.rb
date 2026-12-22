@@ -178,6 +178,28 @@ namespace :api, defaults: { format: 'json' } do
               post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
             end
           end
+          # Comments under Facebook and Instagram posts (docs/social-comments.md).
+          # The task of each address is its controller's; `items` are comments.
+          scope 'comments' do
+            get 'accounts', to: '/api/v1/accounts/inclamo/comment_accounts#index'
+            patch 'accounts/:id', to: '/api/v1/accounts/inclamo/comment_accounts#update'
+            post 'accounts/:id/recheck', to: '/api/v1/accounts/inclamo/comment_accounts#recheck'
+            get 'posts', to: '/api/v1/accounts/inclamo/comment_posts#index'
+            get 'posts/:id', to: '/api/v1/accounts/inclamo/comment_posts#show'
+            get 'posts/:post_id/conversations', to: '/api/v1/accounts/inclamo/comment_conversations#index'
+            put 'posts/:post_id/product', to: '/api/v1/accounts/inclamo/comment_products#update'
+            delete 'posts/:post_id/product', to: '/api/v1/accounts/inclamo/comment_products#destroy'
+            get 'products', to: '/api/v1/accounts/inclamo/comment_products#index'
+            get 'conversations/:conversation_id/card', to: '/api/v1/accounts/inclamo/comment_cards#show'
+            scope 'items/:comment_id' do
+              post 'hide', to: '/api/v1/accounts/inclamo/comment_actions#hide'
+              delete 'hide', to: '/api/v1/accounts/inclamo/comment_actions#show_again'
+              post 'like', to: '/api/v1/accounts/inclamo/comment_actions#like'
+              delete 'like', to: '/api/v1/accounts/inclamo/comment_actions#unlike'
+              delete '', to: '/api/v1/accounts/inclamo/comment_actions#destroy'
+              post 'private_message', to: '/api/v1/accounts/inclamo/comment_private_messages#create'
+            end
+          end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do
               post :recheck

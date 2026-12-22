@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+# A comment under a post (capability social-comments), held once per platform
+# and id however often it is delivered: the unique index makes a second
+# delivery of the same comment fail to be saved, however the deliveries
+# overlap.
+#
+# Three kinds of rows, told apart by `own` and the thread:
+# - received: written by somebody else, with its thread and its message;
+# - own: written by the connected account, from the helpdesk or elsewhere;
+# - counted only: written before comments were turned on, or first read more
+#   than a day after it was written. Without a thread, a text or an author.
+class Inclamo::Comment < ApplicationRecord
+  VISIBLE = 'visible'
+  HIDDEN = 'hidden'
+  DELETED_BY_AUTHOR = 'deleted_by_author'
+  DELETED_BY_STORE = 'deleted_by_store'
+  STATES = [VISIBLE, HIDDEN, DELETED_BY_AUTHOR, DELETED_BY_STORE].freeze
+  DELETED_STATES = [DELETED_BY_AUTHOR, DELETED_BY_STORE].freeze
+
+  # A private message on its way, sent, refused (it may be tried again), or
+  # without an answer from the platform (it may not).
+  PRIVATE_MESSAGE_STATES = %w[sending sent refused unknown].freeze
+
+  # Complete readings in a row that must miss a comment before it counts as deleted.
+  READINGS_TO_DELETE = 2
+  # A comment first read later than this after it was written opens nothing.
+  FRESH_FOR = 1.day
+
+  belongs_to :account
+  belongs_to :post, class_name: 'Inclamo::CommentPost', inverse_of: :comments
+  belongs_to :thread, class_name: 'Inclamo::CommentThread', inverse_of: :comments, optional: true
+  belongs_to :message, optional: true
+  belongs_to :direct_message, class_name: 'Message', optional: true
+  has_many :actions, class_name: 'Inclamo::CommentAction', inverse_of: :comment, dependent: :delete_all
+
+  enum :state, STATES.index_with(&:itself), validate: true
+
+  validates :platform, inclusion: { in: Inclamo::Comments::PLATFORMS }
+  validates :external_id, presence: true, uniqueness: { scope: :platform }
+  validates :first_read_at, presence: true
+  validates :private_message_state, inclusion: { in: PRIVATE_MESSAGE_STATES }, allow_nil: true
+  validates :text, :author_id, :author_name, absence: true, if: :counted_only?
+
+  scope :received, -> { where(own: false).where.not(thread_id: nil) }
+  scope :counted_only, -> { where(own: false, thread_id: nil) }
+  scope :present_on_platform, -> { where.not(state: DELETED_STATES) }
+
+  delegate :comment_account, :platform_rules, to: :post
+
+  def self.known(platform, external_id)
+    find_by(platform: platform.to_s, external_id: external_id.to_s)
+  end
+
+  # Whether a comment written and first read at these times opens a
+  # conversation in an account started at `started_at`.
+  def self.fresh?(written_at:, first_read_at:, started_at:)
+    written_at.present? && started_at.present? && written_at >= started_at && first_read_at - written_at <= FRESH_FOR
+  end
+
+  def counted_only?
+    !own? && thread_id.nil? && thread.nil?
+  end
+
+  def deleted_on_platform?
+    DELETED_STATES.include?(state)
+  end
+
+  def first_level?
+    parent_external_id.blank?
+  end
+
+  # The author deleted it: the text goes from everywhere this row holds it.
+  # The message and the notes are the caller's.
+  def deleted_by_author!
+    update!(state: DELETED_BY_AUTHOR, text: nil, missed_readings: 0)
+  end
+
+  # A complete reading of the post that did not hold the comment. True when
+  # enough of them in a row say that it is gone.
+  def missed_reading!
+    increment!(:missed_readings) # rubocop:disable Rails/SkipsModelValidations
+    missed_readings >= READINGS_TO_DELETE
+  end
+
+  def seen_in_reading!
+    update!(missed_readings: 0) unless missed_readings.zero?
+  end
+end
