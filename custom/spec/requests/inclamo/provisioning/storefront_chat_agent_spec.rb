@@ -58,11 +58,13 @@ RSpec.describe 'App storefront chat: a storefront inbox made again gets the AI a
     expect(record.reload.inbox_ids).to eq([email.id, storefront_inbox.id])
   end
 
+  # An AI service that did not answer is asked once to keep the earlier list,
+  # here the empty one (docs/ai-connector.md §1.4).
   {
-    'refuses' => { status: 422, body: { error: 'plan_limit', message: 'One inbox on this plan.' } },
-    'does not know the call' => { status: 404, body: '' },
-    'does not answer' => { status: 503, body: '' }
-  }.each do |what, answer|
+    'refuses' => [{ status: 422, body: { error: 'plan_limit', message: 'One inbox on this plan.' } }, false],
+    'does not know the call' => [{ status: 404, body: '' }, false],
+    'does not answer' => [{ status: 503, body: '' }, true]
+  }.each do |what, (answer, taken_back)|
     it "makes the inbox for the team and says so on the AI agent page when the AI service #{what}" do
       record = connected_and_deleted
       stub_ai_inbox_change(**answer, told: told)
@@ -74,7 +76,7 @@ RSpec.describe 'App storefront chat: a storefront inbox made again gets the AI a
       expect(response.parsed_body['outcome']).to eq('created')
       expect(inbox).to be_present
       expect(bot_of(inbox)).to be_nil
-      expect(told).to eq([[inbox.id]])
+      expect(told).to eq(taken_back ? [[inbox.id], []] : [[inbox.id]])
       expect(record.reload).to have_attributes(state: 'connected', answering_inbox_ids: [], inbox_change_error: 'storefront_not_added')
       expect(create(:conversation, account: account, inbox: inbox.reload).status).to eq('open')
 
