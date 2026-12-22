@@ -251,12 +251,13 @@ module Inclamo
       # comes of the note.
       def note_what_was_removed
         return unless message.sender.is_a?(::User) && Mapping.card(message).nil?
-        return if message.additional_attributes.to_h.key?(REMOVED_ATTRIBUTE)
 
         kinds = Text.removed(message.content.to_s)
         return if kinds.empty?
 
-        ActiveRecord::Base.transaction do
+        message.with_lock do
+          next if message.additional_attributes.to_h.key?(REMOVED_ATTRIBUTE)
+
           message.update!(additional_attributes: message.additional_attributes.to_h.merge(REMOVED_ATTRIBUTE => kinds.map(&:to_s)))
           note = ActionController::Parameters.new(content: removed_words(kinds), private: true, content_attributes: { in_reply_to: message.id })
           ::Messages::MessageBuilder.new(nil, conversation, note).perform

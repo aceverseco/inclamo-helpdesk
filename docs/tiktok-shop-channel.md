@@ -204,7 +204,9 @@ Retry first looks for the message among the conversation's messages in TikTok,
 back to the time it was sent and at most the newest 100: found, it counts as
 sent; absent, and at least a minute old, it is sent again. When TikTok does not
 answer, or the message is too recent or too far back to tell, Retry sends
-nothing and the reply's error says that the outcome is not known.
+nothing and the reply's error says that the outcome is not known. A text is
+recognised by its words, a card by its product or order, and an image by the
+address TikTok gave it when it was uploaded.
 
 ## 6. What arrives in the inbox
 

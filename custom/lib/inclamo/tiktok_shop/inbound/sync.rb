@@ -51,9 +51,10 @@ module Inclamo
           @results = Hash.new(0)
         end
 
-        # A run of the reconcile job for the shop. A conversation that fails
-        # is left for the next run; a quota, a throttle or a refused token
-        # stops the run and is raised.
+        # A run of the reconcile job for the shop. A conversation that fails,
+        # for whatever reason, is left for the next run and keeps no other
+        # conversation or shop from being read; a quota, a throttle or a
+        # refused token stops the run and is raised.
         def recent
           to_read.each do |thread|
             break if spent?
@@ -62,7 +63,7 @@ module Inclamo
               conversation(thread['id'].to_s, buyer: Inbound.buyer_of(thread['participants']))
             rescue Error::Throttled, Error::Unauthorized
               raise
-            rescue Error, ActiveRecord::RecordNotUnique, ActiveRecord::Deadlocked => e
+            rescue StandardError => e
               Rails.logger.warn("[inclamo tiktok shop] conversation #{thread['id']} of shop #{@connection.shop_id} not read back: #{e.class.name}")
             end
           end

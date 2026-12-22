@@ -64,11 +64,13 @@ module Inclamo
       end
 
       # The carrier's events of an order, newest first. An order TikTok has
-      # no tracking for yet answers none.
+      # no tracking for yet answers none; TikTok names no code for that, so a
+      # refusal answers none as well, and the log says it was one.
       def tracking(order_id)
         data = client.order_tracking(order_id)
         Array(data['tracking']).filter_map { |event| self.class.event(event) }.sort_by { |event| event[:time].to_s }.reverse
-      rescue Error::NotFound, Error::Refused
+      rescue Error::NotFound, Error::Refused => e
+        Rails.logger.info("[inclamo] TikTok Shop tracking not read for conversation #{@conversation.id}: #{e.class.name} #{e.code}")
         []
       end
 

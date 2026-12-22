@@ -201,6 +201,20 @@ RSpec.describe Inclamo::TiktokShop::ReconcileJob do
     expect(a_request(:get, %r{/conversations/7400000000000000001/messages\?})).to have_been_made.once
   end
 
+  it 'reads the other conversations and shops when one conversation cannot be taken, for whatever reason' do
+    other = create(:inclamo_tiktok_shop_connection, :with_inbox)
+    stub_list(conversations_of(2))
+    allow(Inclamo::TiktokShop::Mapping).to receive(:find_or_create_conversation!).and_wrap_original do |original, *arguments, **options|
+      raise ActiveRecord::RecordInvalid if options[:tiktok_conversation_id] == '7400000000000000001'
+
+      original.call(*arguments, **options)
+    end
+
+    expect { described_class.perform_now }.not_to raise_error
+
+    expect(Message.where(inbox_id: [connection.inbox_id, other.inbox_id]).pluck(:content)).to eq(['Hello 2', 'Hello 2'])
+  end
+
   it 'leaves a shop for the next run when its daily quota is used up' do
     stub_request(:get, list).to_return(status: 200, body: { code: 45_101_004, message: 'Quota', request_id: 'req-9' }.to_json,
                                        headers: { 'Content-Type' => 'application/json' })

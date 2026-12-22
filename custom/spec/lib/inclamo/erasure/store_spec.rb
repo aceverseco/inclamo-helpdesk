@@ -126,6 +126,25 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       expect(Inclamo::TiktokShopMessageKey.pluck(:id)).to match_array(kept.map(&:id))
     end
 
+    # The rows of a large account are destroyed over minutes, and TikTok goes on delivering.
+    it 'takes no message of its TikTok Shop while it is being destroyed' do
+      shop = create(:inclamo_tiktok_shop_connection, :with_inbox, account: account)
+      arriving = { 'type' => 14, 'shop_id' => shop.shop_id, 'tts_notification_id' => 'notification-1',
+                   'data' => { 'message_id' => '7300000000000000900', 'conversation_id' => '7400000000000000900', 'type' => 'TEXT',
+                               'content' => { content: 'Welcome!' }.to_json, 'sender' => { 'role' => 'SHOP' } } }
+      outcomes = []
+      allow(DeleteObjectJob).to receive(:perform_now).and_wrap_original do |original, *arguments|
+        outcomes << Inclamo::TiktokShop::Inbound.notification(arriving)
+        original.call(*arguments)
+      end
+
+      erase!
+
+      expect(provisioned.state).to eq('erased')
+      expect(outcomes).to eq([:unknown_shop])
+      expect(Inclamo::TiktokShopMessageKey.count).to eq(0)
+    end
+
     it 'refuses the widget of the erased account as an unknown one' do
       token = provisioned.storefront_inbox.channel.website_token
       get '/widget', params: { website_token: token }

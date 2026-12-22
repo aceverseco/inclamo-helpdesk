@@ -207,6 +207,17 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       expect(notes.count).to eq(1)
     end
 
+    it 'is told once when two attempts at the reply end at the same time' do
+      stub_sends
+      message = reply('See https://example.com/a for it.', sender: person)
+      # The other attempt read the message before the first one had told the team.
+      other = described_class.new(message: Message.find(message.id))
+      perform(message)
+      other.send(:note_what_was_removed)
+
+      expect(notes.count).to eq(1)
+    end
+
     it 'is not told when nothing was removed, nothing left, or no person wrote the reply' do
       stub_sends(refusal(45_101_006, 'You cannot send the message containing sensitive content.'))
 
