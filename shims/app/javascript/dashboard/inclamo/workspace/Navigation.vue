@@ -56,6 +56,7 @@ import {
   FOLDER_CONVERSATION_ROUTE,
 } from '../routes';
 import { commentsOffered, loadComments } from '../comments/state';
+import { useWaitingComments } from '../comments/useWaitingComments';
 const props = defineProps({
   items: { type: Array, required: true },
   collapsed: Boolean,
@@ -170,6 +171,7 @@ watch(
 // Comments under the account's posts: an entry of their own, only for an account
 // that has some to read.
 watch(accountId, id => loadComments(id), { immediate: true });
+const waitingComments = useWaitingComments(accountId);
 function selectQueue(key) {
   router.push({ ...accountScopedRoute('home'), query: { queue: key } });
 }
@@ -244,6 +246,9 @@ function selectQueue(key) {
     >
       <MessagesSquare />
       <span>{{ t('COMMENTS.MENU') }}</span>
+      <span v-if="waitingComments !== null" class="nav-count" :title="t('COMMENTS.POSTS.WAITING_HINT')" data-testid="inclamo-comments-waiting">
+        {{ waitingComments }}
+      </span>
     </RouterLink>
     <RouterLink
       v-if="customers"

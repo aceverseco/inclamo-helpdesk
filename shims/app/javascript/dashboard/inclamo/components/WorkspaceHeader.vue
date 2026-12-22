@@ -20,6 +20,7 @@ const section = computed(() => {
   if (route.path.includes('/settings')) return nativeT('SIDEBAR.SETTINGS');
   if (route.path.includes('/contacts')) return nativeT('SIDEBAR.CONTACTS');
   if (route.path.includes('/reports')) return nativeT('SIDEBAR.REPORTS');
+  if (route.path.includes('/comments')) return inclamoT('COMMENTS.MENU');
   return inclamoT('WORKSPACE.INBOX');
 });
 const isInbox = computed(() =>

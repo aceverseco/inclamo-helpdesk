@@ -41,6 +41,11 @@ class CommentsAPI extends ApiClient {
     return axios.get(`${this.url}/posts/${postId}/conversations`, { params });
   }
 
+  // { waiting }: the open conversations of comments, for the menu.
+  waiting() {
+    return axios.get(`${this.url}/waiting`);
+  }
+
   // The card beside a conversation, by its display id.
   card(conversationId) {
     return axios.get(`${this.url}/conversations/${conversationId}/card`);
@@ -80,6 +85,11 @@ class CommentsAPI extends ApiClient {
 
   remove(id) {
     return axios.delete(`${this.url}/items/${id}`);
+  }
+
+  // What a private message with this product starts from; nothing is sent.
+  privateDraft(id, productId) {
+    return axios.get(`${this.url}/items/${id}/private_message/draft`, { params: { product_id: productId } });
   }
 
   // message: { private_text, product_id }

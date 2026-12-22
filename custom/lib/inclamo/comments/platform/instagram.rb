@@ -29,6 +29,11 @@ module Inclamo
           text.bytesize
         end
 
+        # What the limit counts, for the screen.
+        def private_text_unit
+          'bytes'
+        end
+
         def private_button?
           false
         end

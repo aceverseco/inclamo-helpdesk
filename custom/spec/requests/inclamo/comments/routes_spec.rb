@@ -14,25 +14,12 @@ RSpec.describe 'The addresses of the Comments section' do
   let(:root) { "/api/v1/accounts/#{account.id}/inclamo/comments" }
 
   addresses = [
-    [:get, 'accounts'], [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:get, 'posts'], [:get, 'posts/1'], [:get, 'posts/1/conversations'],
+    [:get, 'accounts'], [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:get, 'waiting'], [:get, 'posts'], [:get, 'posts/1'], [:get, 'posts/1/conversations'],
     [:put, 'posts/1/product'], [:delete, 'posts/1/product'], [:get, 'products'], [:get, 'conversations/1/card'], [:post, 'items/1/hide'],
-    [:delete, 'items/1/hide'], [:post, 'items/1/like'], [:delete, 'items/1/like'], [:delete, 'items/1'], [:post, 'items/1/private_message']
+    [:delete, 'items/1/hide'], [:post, 'items/1/like'], [:delete, 'items/1/like'], [:delete, 'items/1'], [:post, 'items/1/private_message'],
+    [:get, 'items/1/private_message/draft']
   ]
   of_administrators = [[:patch, 'accounts/1'], [:post, 'accounts/1/recheck']]
-
-  # An address leaves this list with the part that answers it.
-  not_built = [
-    # The posts, their conversations and the card.
-    [:get, 'posts'],
-    [:get, 'posts/1'],
-    [:get, 'posts/1/conversations'],
-    [:get, 'conversations/1/card'],
-
-    # The product of a post.
-    [:get, 'products'],
-    [:put, 'posts/1/product'],
-    [:delete, 'posts/1/product']
-  ]
 
   def call(verb, path, user: agent)
     public_send(verb, "#{root}/#{path}", headers: user&.create_new_auth_token, as: :json)
@@ -40,10 +27,6 @@ RSpec.describe 'The addresses of the Comments section' do
   end
 
   around { |example| with_comments_on { example.run } }
-
-  it 'answer 501 while a part is not built' do
-    not_built.each { |verb, path| expect(call(verb, path, user: administrator)).to eq([501, 'not_implemented']), "#{verb} #{path}" }
-  end
 
   it 'leave the accounts of comments to administrators' do
     of_administrators.each { |verb, path| expect(call(verb, path)).to eq([403, 'forbidden']), "#{verb} #{path}" }

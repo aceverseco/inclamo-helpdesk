@@ -3931,6 +3931,30 @@ paths:
         '501':
           $ref: '#/components/responses/CommentsNotImplemented'
 
+  /api/v1/accounts/{account_id}/inclamo/comments/waiting:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comments]
+      operationId: inclamoCommentsWaiting
+      summary: How many conversations of comments wait for a person
+      description: |
+        The open conversations of the comments the member may see, for the menu.
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [waiting]
+                properties:
+                  waiting: {type: integer}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+
   /api/v1/accounts/{account_id}/inclamo/comments/posts:
     parameters:
       - $ref: '#/components/parameters/AccountId'
@@ -3969,8 +3993,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/posts/{id}:
     parameters:
@@ -3993,8 +4015,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/posts/{post_id}/conversations:
     parameters:
@@ -4006,6 +4026,7 @@ paths:
       summary: The conversations under a post
       description: |
         One conversation per commenter, the one with the newest comment first.
+        Under the hidden filter `last_comment` is the newest hidden one.
       parameters:
         - name: filter
           in: query
@@ -4031,8 +4052,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/posts/{post_id}/product:
     parameters:
@@ -4075,13 +4094,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/OverlayError'
         '422':
-          description: '`product_not_found`: the store has no such product, or it is not for sale.'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OverlayError'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
+          $ref: '#/components/responses/CommentProductRefused'
+        '502':
+          $ref: '#/components/responses/CommentStoreUnavailable'
     delete:
       tags: [Comments]
       operationId: inclamoCommentPostProductRemove
@@ -4099,8 +4114,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/products:
     parameters:
@@ -4143,8 +4156,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OverlayError'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
+        '422':
+          $ref: '#/components/responses/CommentProductRefused'
+        '502':
+          $ref: '#/components/responses/CommentStoreUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/comments/conversations/{conversation_id}/card:
     parameters:
@@ -4174,8 +4189,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OverlayError'
-        '501':
-          $ref: '#/components/responses/CommentsNotImplemented'
 
   /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}:
     parameters:
@@ -4352,6 +4365,47 @@ paths:
           $ref: '#/components/responses/CommentOutcomeUnknown'
         '501':
           $ref: '#/components/responses/CommentsNotImplemented'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/items/{comment_id}/private_message/draft:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentId'
+    get:
+      tags: [Comments]
+      operationId: inclamoCommentPrivateMessageDraft
+      summary: The text a private message with a product starts from
+      description: |
+        The product as the store sells it now, a text with its title and price in
+        the account's language, and its address. The person changes the text; the
+        helpdesk adds the address with its UTM marks when the message is sent.
+        Nothing is sent or stored.
+      parameters:
+        - name: product_id
+          in: query
+          required: true
+          description: Shopify's global product id.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentMessageDraft'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          description: '`not_connected` or `connection_broken`: the account has no working connection to its store.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          $ref: '#/components/responses/CommentProductRefused'
+        '502':
+          $ref: '#/components/responses/CommentStoreUnavailable'
 
 components:
   securitySchemes:
@@ -4908,6 +4962,21 @@ components:
         `not_receiving`), or the platform refused it, with its own words in
         `reason` (`platform_refused`, `permission_missing`, `page_sign_in`,
         `page_not_connected`, `platform_busy`, `platform_unreachable`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentProductRefused:
+      description: |
+        `product_not_found` (the store has no such product, or it is not for
+        sale), or `missing_scope` (the connected store does not let the helpdesk
+        read its products).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentStoreUnavailable:
+      description: '`store_unavailable`: the store did not answer.'
       content:
         application/json:
           schema:
@@ -7007,6 +7076,29 @@ components:
             text_unit: {type: string, enum: [characters, bytes]}
             button: {type: boolean, description: Whether a product's link may be a button.}
       additionalProperties: true
+    CommentMessageDraft:
+      type: object
+      required: [text, link, text_limit, text_unit, product]
+      properties:
+        text: {type: string, description: "The text to start from, without the address."}
+        link: {type: ['string', 'null'], description: The product's address in the online store; null when it is not published there.}
+        text_limit: {type: integer, description: What the platform leaves for the text beside the address.}
+        text_unit: {type: string, enum: [characters, bytes]}
+        product:
+          type: object
+          required: [id, title, image_url, price, available_for_sale]
+          properties:
+            id: {type: string}
+            title: {type: string}
+            image_url: {type: ['string', 'null']}
+            price:
+              type: ['object', 'null']
+              description: The lowest price among what can be bought now.
+              properties:
+                amount: {type: string}
+                currency: {type: string}
+                from: {type: boolean, description: Whether others cost more.}
+            available_for_sale: {type: boolean}
     CommentAction:
       type: object
       required: [id, comment_id, kind, outcome, external_id, product_id, error_code, error_reason, created_at]

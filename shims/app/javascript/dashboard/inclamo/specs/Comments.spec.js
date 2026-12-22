@@ -57,6 +57,7 @@ describe('the Comments section', () => {
     commentsApi.posts({ after: '10' });
     commentsApi.post(5);
     commentsApi.conversations(5, { filter: 'hidden' });
+    commentsApi.waiting();
     commentsApi.card(12);
     commentsApi.products('lamp');
     commentsApi.confirmProduct(5, 'gid://shopify/Product/1');
@@ -66,6 +67,7 @@ describe('the Comments section', () => {
     commentsApi.like(7);
     commentsApi.unlike(7);
     commentsApi.remove(7);
+    commentsApi.privateDraft(7, 'gid://shopify/Product/1');
     commentsApi.sendPrivately(7, { private_text: 'Here it is', product_id: 'gid://shopify/Product/1' });
 
     const made = Object.entries(calls).flatMap(([verb, call]) =>
@@ -76,8 +78,10 @@ describe('the Comments section', () => {
       ['get', 'posts', { params: { after: '10' } }],
       ['get', 'posts/5'],
       ['get', 'posts/5/conversations', { params: { filter: 'hidden' } }],
+      ['get', 'waiting'],
       ['get', 'conversations/12/card'],
       ['get', 'products', { params: { query: 'lamp', after: undefined } }],
+      ['get', 'items/7/private_message/draft', { params: { product_id: 'gid://shopify/Product/1' } }],
       ['post', 'accounts/3/recheck'],
       ['post', 'items/7/hide'],
       ['post', 'items/7/like'],
@@ -140,6 +144,25 @@ describe('the Comments section', () => {
     await settle();
     expect(entry(wrapper).attributes('data-route')).toBe('inclamo_comments');
     expect(entry(wrapper).text()).toBe('Comments');
+  });
+
+  it('says in the navigation how many conversations wait, once that is known', async () => {
+    calls.get.mockImplementation(url => (url.endsWith('/waiting') ? Promise.resolve({ data: { waiting: 4 } }) : Promise.resolve({ data: answer })));
+    const wrapper = mount(Navigation, { props: { items: [] }, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } });
+    await settle();
+    expect(wrapper.find('[data-testid="inclamo-comments-waiting"]').text()).toBe('4');
+
+    // A failed question keeps the last number, and an account without comments has none.
+    calls.get.mockRejectedValue(new Error('offline'));
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(3000);
+    vi.useRealTimers();
+    expect(wrapper.find('[data-testid="inclamo-comments-waiting"]').text()).toBe('4');
+    await loadComments(2);
+    await settle();
+    expect(wrapper.find('[data-testid="inclamo-comments-waiting"]').exists()).toBe(false);
+    wrapper.unmount();
   });
 
   it('has its two pages beside the conversations', () => {

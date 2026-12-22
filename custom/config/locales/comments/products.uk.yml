@@ -1,0 +1,14 @@
+uk:
+  inclamo:
+    comments:
+      # As products.en.yml has them: in the account's language.
+      product:
+        text: "Вітаємо! Ось товар, про який ви запитували: %{product}."
+        price_from: "від %{price}"
+        money:
+          format: "%n %u"
+          delimiter: " "
+          separator: ","
+      errors:
+        missing_scope: Підключений магазин не дозволяє читати свої товари. Підключіть магазин ще раз і дозвольте це.
+        store_unavailable: Магазин не відповів. Спробуйте ще раз.

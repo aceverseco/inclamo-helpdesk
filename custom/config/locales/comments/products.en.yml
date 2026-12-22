@@ -1,0 +1,17 @@
+en:
+  inclamo:
+    comments:
+      # The text a private message with a product starts from
+      # (Inclamo::Comments::ProductOffer), in the account's language: it is
+      # written to a commenter. The product's address follows it.
+      product:
+        text: "Hello! Here is the product you asked about: %{product}."
+        price_from: "from %{price}"
+        # How the language writes money: %u is the currency, %n the number.
+        money:
+          format: "%u%n"
+          delimiter: ","
+          separator: "."
+      errors:
+        missing_scope: The connected store does not let the helpdesk read its products. Connect the store again and allow it.
+        store_unavailable: The store did not answer. Try again.
