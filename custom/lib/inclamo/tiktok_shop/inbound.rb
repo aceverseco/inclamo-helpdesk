@@ -118,10 +118,12 @@ module Inclamo
       end
 
       # The token renewed, then TikTok asked again: a token refused once more
-      # confirms the deauthorization. A renewal that stopped the shop leaves
-      # nothing to ask; one that could not be made now is tried again.
+      # confirms the deauthorization, and so does a refused renewal: the
+      # connection then keeps the seller's cancellation as its reason. A
+      # renewal that stopped the shop leaves nothing to ask; one that could not
+      # be made now is tried again.
       def listed_after_renewal?(connection)
-        case TokenRenewal.call(connection, force: true)
+        case TokenRenewal.call(connection, force: true, refused: 'seller_deauthorization')
         when :renewed then listed?(connection) || false
         when :stopped then false
         else raise Error::Unavailable, 'the access token could not be renewed to confirm the deauthorization'

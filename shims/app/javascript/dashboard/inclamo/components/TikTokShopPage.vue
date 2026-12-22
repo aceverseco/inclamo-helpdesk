@@ -6,7 +6,7 @@
 // hand. Each shop has its own inbox; Disconnect stops it and keeps its
 // conversations. An installation without the TikTok Shop app offers nothing
 // to connect.
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onDeactivated } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
@@ -31,12 +31,12 @@ const disconnecting = ref(null);
 
 const count = name => Number.parseInt(route.query[name], 10) || 0;
 const outcome = RESULTS.includes(route.query.result) ? route.query.result : null;
-const result = {
+const result = ref({
   outcome,
   ok: outcome === 'connected',
   connected: count('connected'),
   elsewhere: count('elsewhere'),
-};
+});
 
 const connections = computed(() => page.value?.connections || []);
 const offered = computed(() => Boolean(page.value?.configured && page.value?.encryption_configured));
@@ -89,6 +89,10 @@ onMounted(() => {
   // The result is shown once: a reload of the page does not repeat it.
   if (route.query.result) router.replace({ query: {} });
   load();
+});
+// Nor does coming back from another settings page: the frame keeps this one alive.
+onDeactivated(() => {
+  result.value = { outcome: null };
 });
 </script>
 

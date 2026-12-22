@@ -350,7 +350,7 @@ RSpec.describe Inclamo::TiktokShop::Inbound do
 
       expect(deauthorization).to eq(:revoked)
 
-      expect(connection.reload).to have_attributes(status: 'revoked', access_token: nil, refresh_token: nil)
+      expect(connection.reload).to have_attributes(status: 'revoked', last_error: 'seller_deauthorization', access_token: nil, refresh_token: nil)
     end
 
     it 'leaves the shop connected, and asks to try again, when the renewal cannot be made now' do

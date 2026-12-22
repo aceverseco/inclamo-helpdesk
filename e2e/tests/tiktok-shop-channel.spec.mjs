@@ -623,9 +623,10 @@ test.describe('Tokens are refreshed and a disconnected shop stops', () => {
     expect(failed.content_attributes.external_error).toMatch(/^This TikTok Shop is not connected, so the reply was not sent\./);
     await sleep(8_000);
     expect((await incomingOf(shop, id)).map(message => message.content)).not.toContain(late);
-    // The only call after the notification was the check that TikTok no longer lists the shop.
+    // The only calls after the notification were the check that TikTok no longer lists the shop and,
+    // its token refused there, one renewal, refused too.
     const after = (await tiktok.requests()).filter(entry => entry.at > revokedAt);
-    expect([...new Set(after.map(entry => entry.path))]).toEqual(['/authorization/202309/shops']);
+    expect(after.map(entry => entry.path)).toEqual(['/authorization/202309/shops', '/auth/api/v2/token/refresh']);
 
     await signInAs(page, shop);
     await openSettings(page, shop);

@@ -87,5 +87,8 @@ export default [
     icon: 'i-lucide-shopping-cart',
     component: () => import('./components/TikTokShopPage.vue'),
     permissions: ['administrator'],
+    // The page clears the result out of its address: without this Chatwoot's
+    // settings frame would build it anew then, and the result would be gone.
+    meta: { reuseOnQueryChange: true },
   },
 ];

@@ -42,18 +42,19 @@ module Inclamo
 
       # :renewed, :stopped, :failed, :not_due or :busy. With `force`, a
       # connected shop's token is renewed whenever it runs out (for a token
-      # TikTok has just refused).
-      def call(connection, now: Time.current, force: false)
+      # TikTok has just refused). `refused` is the reason the connection keeps
+      # when TikTok refuses the refresh token.
+      def call(connection, now: Time.current, force: false, refused: 'refresh_refused')
         locked(connection) do
           connection.reload
           next :stopped if force && !connection.active?
           next :not_due unless force || due(now).exists?(id: connection.id)
 
-          renew(connection, now)
+          renew(connection, now, refused)
         end
       end
 
-      def renew(connection, now)
+      def renew(connection, now, refused)
         return stop(connection, :expire!, 'authorization_expired') if connection.refresh_token.blank?
         return stop(connection, :expire!, 'authorization_expired') if connection.refresh_token_expires_at && connection.refresh_token_expires_at <= now
 
@@ -63,10 +64,10 @@ module Inclamo
         :renewed
       rescue Error::Unauthorized => e
         report(connection, e)
-        stop(connection, :revoke!, 'refresh_refused')
+        stop(connection, :revoke!, refused)
       rescue Error::Refused, Error::NotFound => e
         report(connection, e)
-        access_expired?(connection, now) ? stop(connection, :revoke!, 'refresh_refused') : failed(connection)
+        access_expired?(connection, now) ? stop(connection, :revoke!, refused) : failed(connection)
       rescue Error => e
         report(connection, e)
         failed(connection)
