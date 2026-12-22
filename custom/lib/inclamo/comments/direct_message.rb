@@ -52,8 +52,13 @@ module Inclamo
       def create_message!
         conversation.messages.create!(
           account_id: @inbox.account_id, inbox_id: @inbox.id, message_type: :outgoing, content: @action.content, source_id: @source_id,
-          sender: @action.user, content_attributes: Mapping.action_message_attributes(@action)
+          sender: sender, content_attributes: Mapping.action_message_attributes(@action)
         )
+      end
+
+      # The person who sent it, or the AI agent.
+      def sender
+        @sender ||= Agent.sender_of(@action)
       end
 
       # The echo's message has no sender and counts as written outside the helpdesk.
@@ -62,7 +67,7 @@ module Inclamo
         return unless message
 
         attributes = message.content_attributes.to_h.except('external_echo').merge(Mapping.action_message_attributes(@action))
-        message.update!(sender: @action.user, content_attributes: attributes)
+        message.update!(sender: sender, content_attributes: attributes)
         message
       end
 

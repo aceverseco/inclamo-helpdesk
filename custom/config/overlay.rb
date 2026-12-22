@@ -226,6 +226,9 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::Comments::SyncConnectionsJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_comments_poll_job', cron: '2-59/5 * * * *',
                               class: 'Inclamo::Comments::PollJob', queue: 'scheduled_jobs')
+    # The AI agent in the comments: turns it never finished, replies that wait.
+    Sidekiq::Cron::Job.create(name: 'inclamo_comments_agent_job', cron: '* * * * *',
+                              class: 'Inclamo::Comments::Agent::SettleJob', queue: 'scheduled_jobs')
   end
 end
 

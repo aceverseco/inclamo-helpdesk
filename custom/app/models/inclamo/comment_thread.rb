@@ -26,6 +26,7 @@ class Inclamo::CommentThread < ApplicationRecord
     return if ids.empty?
 
     Inclamo::CommentAction.where(comment_id: ids).update_all(content: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    Inclamo::CommentProposal.where(comment_id: ids).forget_texts!
     comments.where(id: ids).update_all(text: nil, author_name: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 

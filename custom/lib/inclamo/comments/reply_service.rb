@@ -9,7 +9,8 @@ module Inclamo
     # Chatwoot's Retry; what is not published is marked as not sent, with the
     # reason in the account's language.
     #
-    # Only what a person sent is published, a macro they ran included. A
+    # Only what a person sent is published, a macro they ran included, and what
+    # the helpdesk decided for the AI agent (Inclamo::Comments::Agent). A
     # greeting, an auto-resolve text, a survey, an automation rule's and any
     # other message without a person behind it is marked as not sent.
     #
@@ -82,7 +83,7 @@ module Inclamo
       end
 
       def sendable_text
-        raise NotAllowed, :automatic_message unless person_sent?
+        raise NotAllowed, :automatic_message unless person_sent? || Agent.decided?(@message)
         raise NotAllowed, :attachment if @message.attachments.exists?
         raise NotAllowed, :unsupported_content unless @message.text?
 
@@ -116,8 +117,9 @@ module Inclamo
           unknown = @action&.unsettled?
           refuse_if(comment.platform_rules.refusal(:public_reply, comment)) unless unknown
 
-          @action = Inclamo::CommentAction.begin!(comment: comment, kind: Inclamo::CommentAction::PUBLIC_REPLY, user: @message.sender, message: @message,
-                                                  content: text)
+          # The AI agent is no person: its action names none.
+          person = @message.sender if @message.sender.is_a?(::User)
+          @action = Inclamo::CommentAction.begin!(comment: comment, kind: Inclamo::CommentAction::PUBLIC_REPLY, user: person, message: @message, content: text)
           # A row that was pending already changes nothing else in begin!.
           @action.touch
           unknown ? :unknown : :new
@@ -159,6 +161,7 @@ module Inclamo
 
       def fail_message(refused)
         ::Messages::StatusUpdateService.new(@message, 'failed', reason_of(refused).first(REASON_LIMIT)).perform
+        Agent::Outcome.not_published(@message, refused.code)
       end
 
       # The reply's own words for the reason when it has them, else the words

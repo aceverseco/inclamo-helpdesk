@@ -17,6 +17,9 @@ class Api::V1::Accounts::Inclamo::AiConversationsController < Api::V1::Accounts:
   skip_before_action :validate_bot_access_token!
   before_action :require_connected_bot
   before_action :require_connected_conversation
+  # A comment is answered in public: the agent acts on it only through its own
+  # calls (Api::V1::Accounts::Inclamo::AiCommentsController).
+  before_action :refuse_comment_conversation, except: %i[messages labels]
   rescue_from ::Inclamo::Ai::OrderAuthority::Refused, with: :authority_refused
   rescue_from ::Inclamo::Shopify::Error, with: :authority_store_failed
   rescue_from ActiveRecord::RecordInvalid, with: :authority_invalid
@@ -102,6 +105,10 @@ class Api::V1::Accounts::Inclamo::AiConversationsController < Api::V1::Accounts:
     return if @conversation && @connection.covers?(@conversation.inbox_id)
 
     render json: { error: 'forbidden', message: I18n.t('inclamo.ai_agent.errors.forbidden') }, status: :forbidden
+  end
+
+  def refuse_comment_conversation
+    refuse(:comment_conversation, :conflict) if ::Inclamo::Comments::Mapping.comment_conversation?(@conversation)
   end
 
   def refuse_labels(code, extra = {})
