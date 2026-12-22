@@ -50,10 +50,11 @@ In the instance's environment file (see [install.md](install.md) and
 | `TIKTOK_SHOP_SERVICE_ID` | the app's service id, for the authorization page |
 | `TIKTOK_SHOP_AUTH_REGION` | `row` (the default) or `us` |
 
-Without the key, the secret or the service id, or with another region than
-these two, the channel is hidden: the dashboard's menu does not offer it, its
-settings page, opened by its address, says TikTok Shop is not set up, and the
-periodic jobs do nothing. Restart the helpdesk after changing them.
+The channel needs the key, the secret and the service id, all three. While one
+of them is missing, or with another region than these two, it is hidden: the
+dashboard's menu does not offer it, its settings page, opened by its address,
+says TikTok Shop is not set up, and the periodic jobs do nothing. Restart the
+helpdesk after changing them.
 
 Encryption must be configured on the installation (it is on every instance
 `deploy/install.sh` sets up): a shop's tokens are stored encrypted, and a shop

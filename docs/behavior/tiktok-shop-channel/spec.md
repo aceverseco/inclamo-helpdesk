@@ -3,7 +3,7 @@
 Behavior contract for this source revision.
 
 ### Requirement: A shop is connected through TikTok Shop's authorization, never by a copied code
-The helpdesk SHALL offer Connect on its TikTok Shop settings page, open TikTok Shop's authorization page with a state signed for the account, and on the installation's callback exchange the authorization code once, create one inbox per authorized shop and hand it to the account's AI agent. A shop SHALL be connected to at most one account of the installation at a time. No step SHALL ask the seller to copy a code. An installation without the TikTok Shop app's key and secret SHALL NOT offer the channel.
+The helpdesk SHALL offer Connect on its TikTok Shop settings page, open TikTok Shop's authorization page with a state signed for the account, and on the installation's callback exchange the authorization code once, create one inbox per authorized shop and hand it to the account's AI agent. A shop SHALL be connected to at most one account of the installation at a time. No step SHALL ask the seller to copy a code. An installation without the TikTok Shop app's key, secret and service id, all three, SHALL NOT offer the channel.
 
 #### Scenario: A seller connects a shop
 
