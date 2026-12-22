@@ -374,6 +374,7 @@
         "TARGET_HINT": "Leave one of the two empty if you need only the other.",
         "BUSINESS_HOURS": "Count business hours only (as set in each inbox's settings)",
         "ALL_INBOXES": "All inboxes",
+        "COMMENTS_APART": "Inboxes of comments are not among them. Choose the inboxes to cover those too.",
         "CHOSEN_INBOXES": "Chosen inboxes",
         "SAVE": "Save",
         "CANCEL": "Cancel"
@@ -1423,7 +1424,43 @@
   "COMMENTS": {
     "MENU": "Comments",
     "ACCOUNTS": {
-      "TITLE": "Pages and Instagram accounts"
+      "TITLE": "Pages and Instagram accounts",
+      "PLATFORMS": {
+        "facebook": "Facebook Page",
+        "instagram": "Instagram account"
+      },
+      "STATES": {
+        "RECEIVING": "Comments are received",
+        "OFF": "Comments are turned off",
+        "STOPPED": "Comments are not received",
+        "NOT_READ": "Comments cannot be read",
+        "NOT_SUBSCRIBED": "New comments do not arrive at once"
+      },
+      "REASONS": {
+        "not_offered": "Comments are turned off for this platform in this helpdesk.",
+        "inbox_deleted": "The Page's inbox was deleted. Connect the Page again to go on in the same inbox of comments.",
+        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
+        "instagram_unlinked": "This Instagram account is no longer linked to the connected Page. Link it on Facebook and connect the Page again.",
+        "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to."
+      },
+      "ERRORS": {
+        "permission_missing": "The Page's sign-in does not include the permission for comments. Connect the Page again and allow it.",
+        "page_sign_in": "Facebook no longer accepts the Page's sign-in. Connect the Page again.",
+        "platform_refused": "The platform refused.",
+        "platform_busy": "The platform takes no more requests now.",
+        "platform_unreachable": "The platform could not be reached.",
+        "outcome_unknown": "The platform did not answer.",
+        "other": "The platform refused ({code})."
+      },
+      "SINCE": "Since {time}.",
+      "INBOX": "Inbox: {name}",
+      "TURN_ON": "Turn comments on",
+      "TURN_OFF": "Turn comments off",
+      "SIGN_IN_AGAIN": "Sign the Page in again",
+      "CONNECT_PAGE": "Connect the Page",
+      "CHECK": "Check again",
+      "CHECKING": "Checking…",
+      "FAILED": "This could not be done. Try again."
     },
     "POSTS": {
       "TITLE": "Comments"

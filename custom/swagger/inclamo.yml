@@ -3894,6 +3894,12 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
+        '422':
+          description: '`switch_missing`: `enabled` is not `true` or `false`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '501':
           $ref: '#/components/responses/CommentsNotImplemented'
 
@@ -6861,7 +6867,14 @@ components:
         direct_inbox_name: {type: ['string', 'null']}
         enabled: {type: boolean, description: The store's own switch.}
         receiving: {type: boolean, description: Whether its comments are received now.}
-        stopped_reason: {type: ['string', 'null'], description: Why they are not although the switch is on; a short code.}
+        stopped_reason:
+          type: ['string', 'null']
+          description: |
+            Why they are not although the switch is on, or null: `not_offered` (the
+            installation's switch), `inbox_deleted` (the Page's inbox),
+            `page_sign_in` (the Page needs a new sign-in), `instagram_unlinked`
+            (the Page has another Instagram account now) or `instagram_sign_in`
+            (connected with Instagram's own sign-in, without a Page).
         subscription: {type: ['string', 'null'], description: '`subscribed`, `refused`, or null while it was not asked for.'}
         subscription_error: {type: ['string', 'null']}
         comments_read_at: {type: ['string', 'null'], format: date-time, description: The last complete reading.}

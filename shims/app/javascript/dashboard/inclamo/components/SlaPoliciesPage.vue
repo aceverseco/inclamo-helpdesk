@@ -8,6 +8,7 @@ import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/B
 import InclamoAPI from '../api';
 import { t } from '../i18n';
 import { UNITS, MAX_TARGET_SECONDS, toSeconds, fromSeconds, duration } from '../sla';
+import { commentAccounts } from '../comments/state';
 
 const policies = ref([]);
 const inboxes = ref([]);
@@ -230,6 +231,7 @@ onMounted(load);
               <input v-model="form.allInboxes" type="radio" :value="true" data-testid="inclamo-sla-all-inboxes" />
               {{ t('SETTINGS.SLA.FORM.ALL_INBOXES') }}
             </label>
+            <span v-if="commentAccounts.length" class="pl-6 text-xs text-n-slate-11" data-testid="inclamo-sla-comments-apart">{{ t('SETTINGS.SLA.FORM.COMMENTS_APART') }}</span>
             <label class="flex items-center gap-2">
               <input v-model="form.allInboxes" type="radio" :value="false" data-testid="inclamo-sla-chosen-inboxes" />
               {{ t('SETTINGS.SLA.FORM.CHOSEN_INBOXES') }}

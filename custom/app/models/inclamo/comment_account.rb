@@ -76,6 +76,7 @@ class Inclamo::CommentAccount < ApplicationRecord
   # Since when this account's comments are not being read, or nil. A refused
   # subscription counts from the check that found it.
   def unread_since
+    return stopped_at if stopped_reason
     return read_failing_since if read_failures >= READ_FAILURES_SHOWN
 
     subscription_checked_at if subscription == SUBSCRIPTION_REFUSED

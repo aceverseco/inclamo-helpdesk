@@ -22,7 +22,9 @@ A policy has:
   policy without a target and says so;
 - **Count business hours only**: when on, time counts only while the inbox is
   open (see below);
-- the **inboxes** it covers: all of them, or chosen ones.
+- the **inboxes** it covers: all of them, or chosen ones. All of them leaves out
+  the inboxes of comments (see [social-comments.md](social-comments.md)); a policy
+  covers those only when they are chosen.
 
 The policies form a list. Use the arrows to change their order: when a
 conversation is created, the **first** policy in the list that covers its

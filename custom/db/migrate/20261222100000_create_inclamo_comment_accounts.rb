@@ -25,6 +25,7 @@ class CreateInclamoCommentAccounts < ActiveRecord::Migration[7.1]
       t.datetime :started_at
       # Why nothing is received although the switch is on: a short code.
       t.string :stopped_reason
+      t.datetime :stopped_at
 
       # The Page's subscription to comments: empty (not asked yet), subscribed, refused.
       t.string :subscription

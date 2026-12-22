@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { mount } from '@vue/test-utils';
 import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageConnect';
 import Reauthorize from 'dashboard/routes/dashboard/settings/inbox/facebook/Reauthorize.vue';
+import { loadComments } from '../comments/state';
 import { flush } from './helpers';
 
 // The connect composable and the reauthorize screen are Chatwoot's, untouched;
@@ -83,5 +84,44 @@ describe('Meta permissions asked for a Facebook Page', () => {
     expect(withInstagram).toBe(connect);
     expect(withoutInstagram).toBe(connect);
     expect(connect).toBe(PAGE_AND_INSTAGRAM);
+  });
+
+  describe('on an installation that receives comments', () => {
+    const COMMENTS = ['pages_read_user_content', 'pages_manage_engagement', 'instagram_manage_comments', 'instagram_manage_engagement'];
+
+    beforeEach(() => {
+      window.globalConfig = { INCLAMO_COMMENTS: true };
+      vi.stubGlobal('axios', { get: vi.fn() });
+    });
+    afterEach(async () => {
+      delete window.globalConfig;
+      await loadComments(999);
+      vi.unstubAllGlobals();
+    });
+
+    it('a store outside the trial connects its Page with the permissions of messages only', async () => {
+      window.axios.get.mockRejectedValue({ response: { status: 404 } });
+      await loadComments(1);
+
+      expect(await connectScope()).toBe(PAGE_AND_INSTAGRAM);
+      window.FB.login.mockClear();
+      expect(await reauthorizeScope({ id: 7, instagram_id: '17841400000000000' })).toBe(PAGE_AND_INSTAGRAM);
+    });
+
+    it('an account of the trial list is asked for those of comments beside them, connecting and reauthorizing', async () => {
+      window.axios.get.mockResolvedValue({ data: { platforms: ['facebook', 'instagram'], permissions: COMMENTS, accounts: [] } });
+      await loadComments(2);
+
+      const scope = [PAGE_AND_INSTAGRAM, ...COMMENTS].join(',');
+      expect(await connectScope()).toBe(scope);
+      window.FB.login.mockClear();
+      expect(await reauthorizeScope({ id: 7, instagram_id: null })).toBe(scope);
+
+      // Another account the member opens next is not asked for them.
+      window.axios.get.mockRejectedValue({ response: { status: 404 } });
+      await loadComments(3);
+      window.FB.login.mockClear();
+      expect(await connectScope()).toBe(PAGE_AND_INSTAGRAM);
+    });
   });
 });
