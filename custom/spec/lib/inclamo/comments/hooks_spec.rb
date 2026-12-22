@@ -153,7 +153,7 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
 
       [message, note].each { |one| SendReplyJob.perform_now(one.id) }
 
-      expect(message.reload).to have_attributes(status: 'failed', external_error: a_string_starting_with('Public replies are not available yet'))
+      expect(message.reload).to have_attributes(status: 'failed', external_error: 'There is no comment left to answer in this conversation.')
       expect(note.reload.status).to eq('sent')
     end
 

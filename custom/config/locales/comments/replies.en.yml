@@ -3,6 +3,15 @@ en:
     comments:
       # Public replies and private messages (Inclamo::Comments::ReplyService):
       # why a message was not published is stored on it, in the account's language.
+      # A code that is not here has the words of inclamo.comments.errors.
       replies:
         send_errors:
-          not_available: Public replies are not available yet, so nothing was published.
+          automatic_message: Not published. Only what a team member writes is published under a post, an automatic message is not.
+          attachment: Not published. A public reply holds text only. Send it again without the attachment.
+          unsupported_content: Not published. A public reply holds text only.
+          platform_refused: The platform refused this reply, so nothing was published.
+          outcome_unknown: The platform did not answer, so it is not known whether this reply was published. Retry first looks for it under the post, and publishes it only if it is not there.
+        platform_says: "The platform's reason: %{reason}"
+      errors:
+        nothing_to_answer: There is no comment left to answer in this conversation.
+        reply_in_progress: This reply is being published right now. Try again in a moment.
