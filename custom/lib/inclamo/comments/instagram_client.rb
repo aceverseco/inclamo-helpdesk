@@ -17,6 +17,11 @@ module Inclamo
 
       # --- reading ----------------------------------------------------------
 
+      # The account's own name on Instagram, or nil.
+      def username
+        get(account_id, fields: 'username')['username'].presence
+      end
+
       def posts(after: nil, limit: POSTS_PER_PAGE)
         page_of(get("#{account_id}/media", fields: MEDIA_FIELDS, limit: limit, after: after)) { |media| remote_post(media) }
       end

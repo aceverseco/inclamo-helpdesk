@@ -48,7 +48,38 @@ In the instance's environment file (see [install.md](install.md) and
 Restart the helpdesk after changing them. An Instagram account connected with
 Instagram's own sign-in, not through a Page, has no comments here.
 
-## 3. What is sent to Meta
+## 3. Pages and their inboxes of comments
+
+For each Page connected in an offered account the helpdesk makes an inbox named
+"Comments · " and the Page's name, with the members of the Page's own inbox, and
+one more for the Instagram account linked to the Page. A Page connected before comments were
+turned on gets its inbox within five minutes, one connected later at once. Who
+joins or leaves the Page's inbox afterwards joins or leaves its inboxes of
+comments too. These inboxes are the team's: the AI agent does not answer in them
+and is not offered them, and an SLA policy for all inboxes leaves them out.
+
+A Page or an Instagram account belongs to one account of the installation. When
+a second one connects the same Page, the comments stay with the first.
+
+The section lists each Page and Instagram account and says when its comments are
+not received, why and since when. An administrator can turn the comments of one
+off and on there, sign the Page in again, and have it checked at once:
+
+| Shown | What to do |
+| --- | --- |
+| The Page's inbox was deleted | Connect the Page again; its comments go on in the same inbox |
+| Facebook no longer accepts the Page's sign-in | Sign the Page in again |
+| The Instagram account is no longer linked to the Page | Link it on Facebook and connect the Page again |
+| Connected with Instagram's own sign-in | Connect the Page the account is linked to |
+| New comments do not arrive at once | Facebook refused the subscription to `feed`; messages stay subscribed. Sign the Page in again and allow the permissions asked for |
+| Comments cannot be read | The reason is shown beside it. The helpdesk goes on trying every five minutes; a missing permission needs a new sign-in |
+
+A new sign-in is noticed within five minutes. After a break for that reason,
+comments written meanwhile open conversations too, unless they are read more
+than a day late. After any other break, and after an account was turned off, only
+comments written from then on do.
+
+## 4. What is sent to Meta
 
 The helpdesk calls Meta's Graph API with the Page's own token, which stays
 where Chatwoot keeps it, and signs each call with the app's secret. It sends
@@ -57,7 +88,7 @@ the comment to hide, like or delete) and asks for the posts and comments of the
 connected accounts. It subscribes the Page to `feed` and keeps the fields the
 Page already has. Nothing is published that a person did not send.
 
-## 4. What the helpdesk keeps
+## 5. What the helpdesk keeps
 
 For each post: its caption, link, preview address and the product a person
 confirmed for it. For each comment that opened a conversation: its text, its
@@ -69,7 +100,7 @@ Deleting a contact or a conversation in the helpdesk deletes the text of their
 comments, and deleting the account deletes everything. No log line holds a
 token, a comment's text or a commenter's name.
 
-## 5. Switching it off
+## 6. Switching it off
 
 Take the platform's variable out, or set it to `false`, and restart. The
 section disappears for the platform, nothing is received, read or answered, and

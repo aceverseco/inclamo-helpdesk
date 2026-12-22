@@ -1,6 +1,7 @@
 en:
   inclamo:
     comments:
-      # The accounts of comments, their switch and their state
-      # (Inclamo::Comments::Connections).
-      connections: {}
+      errors:
+        # The switch of one Page or Instagram account
+        # (Api::V1::Accounts::Inclamo::CommentAccountsController).
+        switch_missing: Say whether comments of this account are to be on or off.

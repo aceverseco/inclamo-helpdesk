@@ -3,12 +3,17 @@ import SlaPoliciesPage from '../components/SlaPoliciesPage.vue';
 import InclamoAPI from '../api';
 import settingsPages from '../settingsPages';
 import { SLA_POLICIES_ROUTE } from '../routes';
+import { commentAccounts } from '../comments/state';
 import { stubs, flush } from './helpers';
 
 // Chatwoot's settings frame reaches its router, whose settings routes read
 // this registry: the frame is replaced so the registry can be imported here.
 vi.mock('dashboard/routes/dashboard/settings/SettingsLayout.vue', () => ({ default: { name: 'SettingsLayout', template: '<div><slot name="header" /><slot name="body" /></div>' } }));
 vi.mock('dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue', () => ({ default: { name: 'BaseSettingsHeader', props: ['title', 'description'], template: '<h1>{{ title }}</h1>' } }));
+vi.mock('../comments/state', async () => {
+  const { ref } = await import('vue');
+  return { commentAccounts: ref([]) };
+});
 vi.mock('../api', () => ({
   default: {
     getSlaPolicies: vi.fn(),
@@ -73,6 +78,19 @@ describe('SlaPoliciesPage', () => {
       name: 'Standard', first_response_seconds: 7200, resolution_seconds: 172800, business_hours_only: false, all_inboxes: true, inbox_ids: [],
     });
     expect(find(wrapper, 'inclamo-sla-form').exists()).toBe(false);
+  });
+
+  it('says that all inboxes leave out those of comments, where there are any', async () => {
+    const hint = async () => {
+      const wrapper = await show([]);
+      await find(wrapper, 'inclamo-sla-add').trigger('click');
+      return find(wrapper, 'inclamo-sla-comments-apart');
+    };
+    expect((await hint()).exists()).toBe(false);
+
+    commentAccounts.value = [{ id: 3 }];
+    expect((await hint()).text()).toContain('Inboxes of comments are not among them');
+    commentAccounts.value = [];
   });
 
   it('says a target is needed and does not save a policy without one', async () => {

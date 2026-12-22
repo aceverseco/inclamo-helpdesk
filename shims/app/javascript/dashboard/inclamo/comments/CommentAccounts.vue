@@ -1,0 +1,111 @@
+<script setup>
+// The Pages and Instagram accounts of the Comments section
+// (docs/social-comments.md): whether the comments of each are received and, when
+// not, why and since when. An administrator turns one on or off, signs the Page
+// in again and has it checked.
+import { ref } from 'vue';
+import { useAccount } from 'dashboard/composables/useAccount';
+import { useAdmin } from 'dashboard/composables/useAdmin';
+import { t, has } from '../i18n';
+import { dateTime } from '../format';
+import { commentsApi } from './api';
+import { commentAccounts, loadComments } from './state';
+import PageSignIn from './PageSignIn';
+
+// Instagram's own sign-in gives no comments; the installation's switch is not the store's.
+const NO_SWITCH = ['instagram_sign_in', 'not_offered'];
+// Signing the Page in again, with the permission for comments, takes these away.
+const SIGN_IN_HELPS = ['page_sign_in', 'permission_missing'];
+
+const { accountId, accountScopedRoute } = useAccount();
+const { isAdmin } = useAdmin();
+const busy = ref(null);
+const problem = ref({});
+
+// What is wrong now: the reason it stopped, else the last failed reading, else a refused subscription.
+const trouble = account => {
+  if (!account.enabled) return null;
+  if (account.stopped_reason) return { group: 'STOPPED', code: account.stopped_reason };
+  if (!account.unread_since) return null;
+  if (account.read_error) return { group: 'NOT_READ', code: account.read_error };
+  return { group: 'NOT_SUBSCRIBED', code: account.subscription_error };
+};
+const state = account => {
+  if (!account.enabled) return 'OFF';
+  return trouble(account)?.group || 'RECEIVING';
+};
+const reason = account => {
+  const { group, code } = trouble(account);
+  const words = group === 'STOPPED' ? `COMMENTS.ACCOUNTS.REASONS.${code}` : `COMMENTS.ACCOUNTS.ERRORS.${code}`;
+  return has(words) ? t(words) : t('COMMENTS.ACCOUNTS.ERRORS.other', { code });
+};
+
+const canSwitch = account => !NO_SWITCH.includes(account.stopped_reason);
+const canCheck = account => account.enabled && Boolean(account.direct_inbox_id) && canSwitch(account);
+const canSignIn = account => canCheck(account) && [account.stopped_reason, account.subscription_error, account.read_error].some(code => SIGN_IN_HELPS.includes(code));
+const canConnect = account => account.enabled && ['inbox_deleted', 'instagram_sign_in'].includes(account.stopped_reason);
+
+// Each answers once the platform was asked, so the list is read again after it.
+const run = async (account, call) => {
+  busy.value = account.id;
+  problem.value = {};
+  try {
+    await call();
+  } catch (error) {
+    problem.value = { id: account.id, text: error.response?.data?.message || t('COMMENTS.ACCOUNTS.FAILED') };
+  }
+  await loadComments(accountId.value);
+  busy.value = null;
+};
+const turn = account => run(account, () => commentsApi.switchAccount(account.id, !account.enabled));
+const check = account => run(account, () => commentsApi.recheckAccount(account.id));
+</script>
+
+<template>
+  <section v-if="commentAccounts.length" class="flex flex-col gap-2 text-sm text-n-slate-12" data-testid="inclamo-comment-accounts">
+    <h2 class="font-medium">{{ t('COMMENTS.ACCOUNTS.TITLE') }}</h2>
+    <ul class="flex flex-col gap-2">
+      <li
+        v-for="account in commentAccounts"
+        :key="account.id"
+        class="flex flex-col gap-1 rounded-md p-3 outline outline-1 outline-n-weak"
+        data-testid="inclamo-comment-account"
+        :data-account-id="account.id"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <span class="flex min-w-0 flex-col">
+            <span class="truncate font-medium" data-testid="inclamo-comment-account-name">{{ account.name }}</span>
+            <span class="text-xs text-n-slate-11">{{ t(`COMMENTS.ACCOUNTS.PLATFORMS.${account.platform}`) }}</span>
+          </span>
+          <span
+            class="shrink-0 text-xs"
+            :class="{ 'text-n-teal-11': state(account) === 'RECEIVING', 'text-n-slate-11': state(account) === 'OFF', 'text-n-ruby-11': trouble(account) }"
+            data-testid="inclamo-comment-account-state"
+          >
+            {{ t(`COMMENTS.ACCOUNTS.STATES.${state(account)}`) }}
+          </span>
+        </div>
+
+        <p v-if="trouble(account)" class="text-xs text-n-ruby-11" data-testid="inclamo-comment-account-trouble">
+          {{ reason(account) }}
+          <template v-if="account.unread_since">{{ t('COMMENTS.ACCOUNTS.SINCE', { time: dateTime(account.unread_since) }) }}</template>
+        </p>
+        <p v-if="account.inbox_name" class="text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
+
+        <div v-if="isAdmin" class="flex flex-wrap gap-3 text-xs">
+          <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
+            {{ account.enabled ? t('COMMENTS.ACCOUNTS.TURN_OFF') : t('COMMENTS.ACCOUNTS.TURN_ON') }}
+          </button>
+          <PageSignIn v-if="canSignIn(account)" :inbox="{ id: account.direct_inbox_id }" @done="check(account)" />
+          <router-link v-if="canConnect(account)" :to="accountScopedRoute('settings_inbox_new')" class="text-n-blue-text" data-testid="inclamo-comment-account-connect">
+            {{ t('COMMENTS.ACCOUNTS.CONNECT_PAGE') }}
+          </router-link>
+          <button v-if="canCheck(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-check" @click="check(account)">
+            {{ busy === account.id ? t('COMMENTS.ACCOUNTS.CHECKING') : t('COMMENTS.ACCOUNTS.CHECK') }}
+          </button>
+        </div>
+        <p v-if="problem.id === account.id" role="alert" class="text-xs text-n-ruby-11" data-testid="inclamo-comment-account-problem">{{ problem.text }}</p>
+      </li>
+    </ul>
+  </section>
+</template>

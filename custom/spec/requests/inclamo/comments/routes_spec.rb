@@ -22,11 +22,6 @@ RSpec.describe 'The addresses of the Comments section' do
 
   # An address leaves this list with the part that answers it.
   not_built = [
-    # The connected accounts.
-    [:get, 'accounts'],
-    [:patch, 'accounts/1'],
-    [:post, 'accounts/1/recheck'],
-
     # The posts, their conversations and the card.
     [:get, 'posts'],
     [:get, 'posts/1'],

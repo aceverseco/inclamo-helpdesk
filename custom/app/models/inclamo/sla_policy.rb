@@ -48,8 +48,14 @@ class Inclamo::SlaPolicy < ApplicationRecord
     end
   end
 
+  # A policy for all inboxes leaves the inboxes of comments out (capability
+  # social-comments), unless an administrator chooses them: only a person's
+  # reply counts as an answer, so a comment that was hidden or liked would be
+  # marked as missed.
   def covers?(inbox_id)
-    all_inboxes? || inbox_ids.include?(inbox_id)
+    return inbox_ids.include?(inbox_id) unless all_inboxes?
+
+    !Inclamo::CommentAccount.exists?(inbox_id: inbox_id)
   end
 
   private

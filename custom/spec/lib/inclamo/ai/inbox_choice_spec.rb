@@ -31,6 +31,12 @@ RSpec.describe Inclamo::Ai::InboxChoice do
     expect { choose([flow.id]) }.to raise_error(Inclamo::Ai::Error::InboxHasBot)
   end
 
+  it 'refuses an inbox of comments, which the team answers' do
+    comments = create(:inclamo_comment_account, :with_inbox, account: account).inbox
+
+    expect { choose([website.id, comments.id]) }.to raise_error(Inclamo::Ai::Error::InvalidInbox)
+  end
+
   describe 'an empty choice' do
     it 'is refused by default, as connecting with a code needs an inbox' do
       expect { choose([]) }.to raise_error(Inclamo::Ai::Error::NoInboxes)

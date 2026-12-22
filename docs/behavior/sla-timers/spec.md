@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 ### Requirement: Administrators define SLA policies
 
-An administrator SHALL have a settings page to create, change, reorder and delete SLA policies. A policy SHALL have a name, a first-response target, a resolution target (at least one of the two), a switch "count business hours only", and the inboxes it covers: all inboxes or chosen ones. Targets SHALL be entered in minutes, hours or days. The page SHALL be open to administrators only.
+An administrator SHALL have a settings page to create, change, reorder and delete SLA policies. A policy SHALL have a name, a first-response target, a resolution target (at least one of the two), a switch "count business hours only", and the inboxes it covers: all inboxes or chosen ones. All inboxes SHALL leave out the inboxes of comments, which a policy covers only when an administrator chooses them. Targets SHALL be entered in minutes, hours or days. The page SHALL be open to administrators only.
 
 #### Scenario: Administrator creates a policy
 
