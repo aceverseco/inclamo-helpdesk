@@ -3721,7 +3721,7 @@ paths:
                       Shop. `unavailable`: TikTok did not answer (`reason`).
                   reason:
                     type: string
-                    description: For `unavailable`, what went wrong (for example `throttled`, `unavailable`, `unauthorized`).
+                    description: For `unavailable`, what went wrong (for example `throttled`, `unavailable`, `unauthorized`, `refused`).
                   connection:
                     type: object
                     properties:
@@ -3737,7 +3737,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/TiktokShopOrder'
                   card_order:
-                    description: The order of the newest order card in the conversation, when it is one of the buyer's.
+                    description: The order of the newest order card in the conversation, when it is one of the buyer's and TikTok answered for it.
                     oneOf:
                       - $ref: '#/components/schemas/TiktokShopOrderDetail'
                       - type: 'null'
@@ -4334,13 +4334,18 @@ components:
           schema:
             $ref: '#/components/schemas/OverlayError'
     TiktokShopUnavailable:
-      description: '`tiktok_unavailable`: TikTok did not answer or refused the shop''s token; `reason` names what went wrong (for example `throttled`, `unavailable`, `unauthorized`).'
+      description: |
+        `tiktok_unavailable`: TikTok did not answer, or refused to; `reason`
+        names what went wrong (for example `throttled`, `unavailable`,
+        `unauthorized`, or `refused`: TikTok turned the request down, as it
+        does while the shop's authorization lacks a permission). It says
+        nothing about the order or the product asked for.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/OverlayError'
     TiktokShopOrderNotFound:
-      description: '`order_not_found`: no such order, or not one of the buyer''s.'
+      description: '`order_not_found`: no such order, or not one of the buyer''s, the same answer for both. TikTok refusing to answer is `tiktok_unavailable`.'
       content:
         application/json:
           schema:

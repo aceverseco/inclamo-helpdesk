@@ -12,7 +12,7 @@ module Inclamo
     # - ready: the orders were read (possibly none);
     # - not_connected: the shop is not connected any more (`connection.status`);
     # - no_buyer: TikTok named no buyer for the conversation;
-    # - unavailable: TikTok did not answer (`reason`).
+    # - unavailable: TikTok did not answer, or refused to (`reason`).
     class Panel
       CARD_LOOKBACK = 20
 
@@ -38,10 +38,15 @@ module Inclamo
       private
 
       # The order of the newest order card of the conversation, the buyer's
-      # or one sent to them, when it is one of the buyer's orders.
+      # or one sent to them, when it is one of the buyer's orders. TikTok
+      # answered for the buyer's orders by now, so its refusal of this one
+      # leaves them shown.
       def card_order(orders)
         id = newest_order_card_id
         id && orders.find(id)
+      rescue Error::Refused => e
+        Rails.logger.warn("[inclamo] TikTok Shop card order not read for conversation #{@conversation.id}: #{e.class.name} #{e.code}")
+        nil
       end
 
       # Chatwoot keeps a message's content_attributes as a JSON string inside

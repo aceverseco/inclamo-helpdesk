@@ -96,5 +96,62 @@ RSpec.describe Inclamo::TiktokShop::Text do
 
       expect(described_class.plain(text)).to eq(text)
     end
+
+    # What goes of a person's reply, whole.
+    [
+      # Ukrainian, written whole and in groups
+      '0501234567', '380501234567', '38 0501234567', '+380501234567', '050 123 45 67', '050-123-45-67', '050 123-45-67', '050 1234567',
+      '(050) 123-45-67', '(050)1234567', '38 050 123 45 67', '38(050)123-45-67', '+38 (050) 123-45-67', '380 50 123 45 67',
+      '8 050 123 45 67', '0 800 50 10 20', '0 800 123 456', '044 123 45 67',
+      # British, French, North American
+      '07946000000', '020 7946 0000', '07946 000 000', '0800 123 456', '06 98 12 34 56', '06.98.12.34.56', '+44 20 7946 0000',
+      '0044 20 7946 0000', '555 010 0000', '(555) 010 0000', '1 555 010 0000', '555-010-0000', '+1 555 010 0000',
+      # accounts on other apps
+      '@example_store', '@Example.Store', '@oak24'
+    ].each do |contact|
+      it "removes #{contact}" do
+        expect(described_class.plain("Напишіть нам: #{contact}.")).to eq('Напишіть нам:.')
+        expect(described_class.plain("Write to #{contact} today (#{contact}), please.")).to eq('Write to today, please.')
+      end
+    end
+
+    # What stays as it was written.
+    [
+      # prices and amounts, with and without a currency
+      '12 299 000', '12 299 000 UAH', '1 299 000 грн', '1 299,00', '299 000.00', '£1,299.00', '100 200 300',
+      # order, product and tracking ids
+      '576000000000000001', '5760 0000 0000 0000 01', '1729000000000000001', '20450000000000', '0500000000000', '59 0000 0000 0000',
+      'TT000000001GB', '1Z999AA10123456784', 'RB 123 456 789 UA', 'SKU-0501234567', 'AB0501234567', '3801234567890', '036000291452',
+      # sizes, volumes and measures
+      '36 38 40 42', '36-38-40-42', '06 08 10 12 14', '250 500 1000 ml', '375 750 1500', '120x60x75', '0.5', '1.0501234567', '90-60-90',
+      # dates and times
+      '05.10.2026', '05.10.2026 14:30', '05-10-2026', '2026-10-05', '05.10-12.10.26', '05 10 2026', '09:00-18:00', '08.30-17.00', '24/7',
+      # postcodes and short numbers
+      '01001', '02139-4307', 'SW1A 1AA', '123 4567', '0123 4567', '101',
+      # an @ that names no account
+      'ready @10am', '2 @ 5 kg', 'help@localhost'
+    ].each do |words|
+      it "keeps #{words}" do
+        ["It says #{words} here.", "It says: #{words}.", "#{words}, (#{words})"].each { |text| expect(described_class.plain(text)).to eq(text) }
+      end
+    end
+  end
+
+  describe '.removed' do
+    it 'names the kinds of what was taken out, once each, and never what it was' do
+      {
+        'Your parcel left today.' => [],
+        '**Good news!** It costs 12 299 000.' => [],
+        'See https://example.com/a and www.example.com, then example-store.com.' => [:link],
+        'Read [our policy](https://example.com/returns).' => [:link],
+        'See <https://example.com/a>.' => [:link],
+        'Write to help@example.com.' => [:email],
+        'Write to [us](mailto:help@example.com).' => [:email],
+        'Open tel:+442079460000.' => [:link],
+        'Find us as @example_store.' => [:handle],
+        'Call 050 123 45 67 or 020 7946 0000.' => [:phone],
+        'Call 0501234567, write to help@example.com or @example_store, or see example.com.' => %i[link email handle phone]
+      }.each { |text, kinds| expect(described_class.removed(text)).to eq(kinds), text }
+    end
   end
 end

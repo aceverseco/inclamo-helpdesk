@@ -142,6 +142,18 @@ RSpec.describe Inclamo::TiktokShop::Orders do
     expect(a_request(:get, %r{/tracking})).not_to have_been_made
   end
 
+  it 'raises a refusal that is not about the order, so nobody is told that there is no such order' do
+    stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+
+    expect { orders.find('576000000000000001') }.to raise_error(Inclamo::TiktokShop::Error::Refused)
+    expect { orders.owned('576000000000000001') }.to raise_error(Inclamo::TiktokShop::Error::Refused)
+  end
+
+  it 'asks TikTok nothing for an id no order can have' do
+    ['../orders', 'ORDER-1', '5760 00', '1' * 33].each { |id| expect(orders.owned(id)).to be_nil }
+    expect(a_request(:any, /tiktokglobalshop/)).not_to have_been_made
+  end
+
   it 'answers no tracking when TikTok has none for the order yet' do
     stub_tiktok(:get, '/fulfillment/202309/orders/576000000000000001/tracking', {}, code: 45_101_003)
 

@@ -75,6 +75,15 @@ RSpec.describe Inclamo::TiktokShop::Mapping do
       expect(described_class.buyer_user_id(conversation)).to be_nil
     end
 
+    it 'does not answer a TikTok conversation the helpdesk did not make it for, or its buyer' do
+      conversation = conversation_for('7400000000000000001')
+      conversation.update!(additional_attributes: conversation.additional_attributes.merge('tiktok_conversation_id' => '7400000000000000002'))
+
+      expect(described_class.tiktok_conversation_id(conversation)).to be_nil
+      expect(described_class.buyer_user_id(conversation)).to be_nil
+      expect(described_class.conversation_for(connection, '7400000000000000002')).to be_nil
+    end
+
     it "names a buyer TikTok gives no name for in the account's language" do
       account.update!(locale: 'uk')
       conversation = conversation_for('7400000000000000003', buyer.merge(nickname: ' ', user_id: '7000000000000000003'))

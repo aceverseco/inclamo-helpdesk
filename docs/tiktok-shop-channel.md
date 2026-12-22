@@ -139,10 +139,13 @@ TikTok's buyer id, so it answers 404 there as for an unknown inbox.
 ## 5. What a buyer sees
 
 Replies leave as plain text: markdown, links, bare domain names, IP
-addresses, email addresses, contact links (`tel:`, `whatsapp:` and the like)
-and phone numbers are removed, and a reply longer than 2,000 characters is sent
-as several messages split at sentence boundaries, as TikTok Shop's messaging
-rules ask. The AI agent's replies carry TikTok's robot sender role, a person's
+addresses, email addresses, contact links (`tel:`, `whatsapp:` and the like),
+account names (`@name`) and phone numbers are removed, and a reply longer than
+2,000 characters is sent as several messages split at sentence boundaries, as
+TikTok Shop's messaging rules ask. The dashboard shows a reply as it was
+written, so when a person's reply reached the buyer without a link or a contact
+detail, a private note under it tells the team what kind of thing was removed,
+once per reply and without repeating it. The AI agent's replies carry TikTok's robot sender role, a person's
 the customer service role, and a message no one wrote (an automation's, a
 greeting) the system role. Products and orders are sent as TikTok's own
 product and order cards, never as links, and only as cards the helpdesk checked
@@ -164,9 +167,15 @@ Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
 after the reply's text. A reply TikTok refuses, one with another kind of
 attachment, one with nothing left once its links are taken out, or one TikTok
 says the conversation cannot receive now is marked failed with the reason, and
-Retry sends only the messages of it that had not left. A message TikTok did not
-confirm in time but delivered is known by its echo, so Retry does not send it
-again.
+Retry sends only the messages of it that had not left.
+
+A message TikTok did not confirm in time may have reached the buyer. Its echo
+on the webhook tells, and Retry does not send it again then. Without the echo,
+Retry first looks for the message among the conversation's messages in TikTok,
+back to the time it was sent and at most the newest 100: found, it counts as
+sent; absent, and at least a minute old, it is sent again. When TikTok does not
+answer, or the message is too recent or too far back to tell, Retry sends
+nothing and the reply's error says that the outcome is not known.
 
 ## 6. What arrives in the inbox
 
@@ -183,6 +192,9 @@ and buyer id, never an email address or a phone number.
   Pictures arrive as attachments; product, order, delivery and return cards
   arrive as a line naming the TikTok product or order; videos are not copied,
   a line says they can be watched in Seller Center.
+- The conversation in the helpdesk stays tied to the TikTok conversation it was
+  made for. A conversation made by hand, or pointed at another TikTok
+  conversation through Chatwoot's own API, reads and sends nothing.
 - A reply a person writes in TikTok Shop Seller Center is shown as the shop's
   reply, and the conversation goes to the team.
 - The shop's automatic replies and TikTok's chatbot are shown as the shop's

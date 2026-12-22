@@ -16,6 +16,7 @@ RSpec.describe Inclamo::TiktokShop::SendService do
   let(:person) { create(:user, account: account, role: :agent) }
   let(:base) { 'https://open-api.tiktokglobalshop.com' }
   let(:send_address) { %r{\A#{base}/customer_service/202606/conversations/7400000000000000001/messages\?} }
+  let(:thread_address) { %r{\A#{base}/customer_service/202309/conversations/7400000000000000001/messages\?} }
   let(:upload_address) { %r{\A#{base}/customer_service/202309/images/upload\?} }
   let(:json) { { 'Content-Type' => 'application/json' } }
   let(:keys) { Inclamo::TiktokShopMessageKey }
@@ -61,6 +62,29 @@ RSpec.describe Inclamo::TiktokShop::SendService do
   def perform(message)
     described_class.new(message: message).perform
     message.reload
+  end
+
+  # The dashboard's Retry: the message is not failed any more, and is sent again.
+  def retry_reply(message)
+    Messages::StatusUpdateService.new(message, 'sent').perform
+    perform(message)
+  end
+
+  # The conversation as TikTok lists it (Get Conversation Messages), the
+  # newest message first, a page per list; the requests it answered.
+  def stub_thread(*pages)
+    asked = []
+    stub_request(:get, thread_address).to_return do |request|
+      asked << URI.decode_www_form(request.uri.query).to_h
+      number = asked.last['page_token'].to_i
+      ok('messages' => pages[number] || [], 'next_page_token' => pages[number + 1] ? (number + 1).to_s : '')
+    end
+    asked
+  end
+
+  def listed(text, id: '7300000000000000501', role: 'ROBOT', at: Time.current)
+    { 'id' => id, 'type' => 'TEXT', 'content' => { content: text }.to_json, 'create_time' => at.to_i, 'is_visible' => true,
+      'sender' => { 'im_user_id' => '7100000000000000002', 'role' => role } }
   end
 
   def text_of(body)
@@ -133,7 +157,72 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       expect(a_request(:post, send_address)).not_to have_been_made
       expect(message.status).to eq('failed')
       expect(message.external_error).to include('TikTok Shop does not allow links')
+      expect(conversation.messages.where(private: true)).to be_empty
       expect(keys.count).to eq(0)
+    end
+  end
+
+  describe 'what a person wrote and the buyer did not get' do
+    def notes
+      conversation.messages.where(private: true).order(:id)
+    end
+
+    it 'is told to the team in one private note under the reply, by its kind and never by itself' do
+      bodies = stub_sends
+      logged = []
+      allow(Rails.logger).to receive(:warn) { |line| logged << line }
+      message = perform(reply('Call 050 123 45 67, write to help@example.com or see https://example.com/a.', sender: person))
+
+      expect(text_of(bodies.sole)).to eq('Call, write to or see.')
+      expect(notes.sole).to have_attributes(sender: nil, message_type: 'outgoing', in_reply_to: message.id)
+      expect(notes.sole.content).to eq('TikTok Shop does not allow links or contact details in messages. ' \
+                                       'Removed from this reply before the buyer received it: links, email addresses, phone numbers.')
+      expect(message).to have_attributes(status: 'sent', content: include('050 123 45 67'))
+      expect(logged).to be_empty
+
+      SendReplyJob.perform_now(notes.sole.id)
+      expect(bodies.size).to eq(1)
+    end
+
+    it "is told in the account's language" do
+      account.update!(locale: 'uk')
+      stub_sends
+
+      perform(reply('Ми є і тут: @example_store', sender: person))
+
+      expect(notes.sole.content).to eq('TikTok Shop не дозволяє посилань і контактних даних у повідомленнях. ' \
+                                       'Перш ніж покупець отримав цю відповідь, з неї вилучено: імена акаунтів.')
+    end
+
+    it 'is told once, when the first of it has left, however often the reply is retried' do
+      long = "#{('Your order is packed and waits for the courier at our warehouse today. ' * 43).strip} See example.com."
+      stub_sends(ok('message_id' => '7300000000000000201'), refusal(45_101_006, 'You cannot send the message containing sensitive content.'))
+
+      message = perform(reply(long, sender: person))
+      expect(message.status).to eq('failed')
+      expect(notes.count).to eq(1)
+
+      retry_reply(message)
+      expect(message.status).to eq('sent')
+      expect(notes.count).to eq(1)
+    end
+
+    it 'is not told when nothing was removed, nothing left, or no person wrote the reply' do
+      stub_sends(refusal(45_101_006, 'You cannot send the message containing sensitive content.'))
+
+      expect(perform(reply('See https://example.com/a for it.', sender: person)).status).to eq('failed')
+      perform(reply('**It costs** 12 299 000, order 576000000000000001.', sender: person))
+      perform(reply('See https://example.com/a for it.'))
+      perform(reply('See https://example.com/a for it.', sender: nil))
+
+      expect(notes).to be_empty
+    end
+
+    it 'never fails the reply that has left' do
+      stub_sends
+      allow(Messages::MessageBuilder).to receive(:new).and_raise(ActiveRecord::StatementInvalid)
+
+      expect(perform(reply('See https://example.com/a for it.', sender: person))).to have_attributes(status: 'sent', source_id: be_present)
     end
   end
 
@@ -434,24 +523,7 @@ RSpec.describe Inclamo::TiktokShop::SendService do
       expect(keys.count).to eq(0)
     end
 
-    it 'keeps the send in flight when TikTok may have taken it, until the next attempt' do
-      stub_request(:post, send_address).to_timeout
-
-      message = perform(reply('Plain words.'))
-
-      expect(message.status).to eq('failed')
-      expect(message.external_error).to include('may have reached the buyer')
-      expect(keys.sole.kind).to eq('pending')
-
-      WebMock.reset!
-      stub_sends
-      Messages::StatusUpdateService.new(message, 'sent').perform
-      perform(message)
-
-      expect(keys.where(chatwoot_message_id: message.id).pluck(:kind)).to eq(['sent'])
-    end
-
-    it "takes the late echo of a send TikTok never answered for ours, and Retry does not send it again" do
+    it 'takes the late echo of a send TikTok never answered for ours, and Retry does not send it again' do
       stub_request(:post, send_address).to_timeout
       message = perform(reply('Your parcel is on its way.'))
       expect(message.status).to eq('failed')
@@ -469,6 +541,111 @@ RSpec.describe Inclamo::TiktokShop::SendService do
 
       expect(a_request(:post, send_address)).not_to have_been_made
       expect(message).to have_attributes(status: 'sent', source_id: '7300000000000000501')
+    end
+
+    describe 'when TikTok never confirmed the send, on Retry' do
+      let(:in_flight) { Inclamo::TiktokShop::Inbound::Receive::IN_FLIGHT }
+      let(:message) { perform(reply('Your parcel is on its way.')) }
+      let!(:unconfirmed) do
+        stub_request(:post, send_address).to_timeout
+        message
+        keys.sole
+      end
+      let!(:sends) { stub_sends }
+
+      it 'says that the reply may have arrived, and keeps the send in flight' do
+        expect(message.status).to eq('failed')
+        expect(message.external_error).to include('may have reached the buyer')
+        expect(unconfirmed.kind).to eq('pending')
+      end
+
+      it 'finds it on TikTok before its echo has come, and does not send it again' do
+        asked = stub_thread([listed('Hello', id: '7300000000000000502', role: 'BUYER'), listed('Your parcel is on its way.')])
+
+        retry_reply(message)
+
+        expect(sends).to be_empty
+        expect(message).to have_attributes(status: 'sent', source_id: '7300000000000000501', external_error: nil)
+        expect(keys.sole).to have_attributes(kind: 'sent', message_id: '7300000000000000501')
+        expect(asked.sole).to include('sort_order' => 'DESC', 'sort_field' => 'create_time', 'page_size' => '10')
+        expect(Inclamo::TiktokShop::Inbound.notification(echo_of('Your parcel is on its way.', message_id: '7300000000000000501'))).to eq(:known)
+      end
+
+      it 'sends it again once TikTok shows that it did not arrive' do
+        same_words_before = listed('Your parcel is on its way.', at: 1.hour.ago)
+        keys.claim_received(shop_id: connection.shop_id, message_id: '7300000000000000503')
+        stub_thread([listed('Your parcel is on its way.', id: '7300000000000000503'),
+                     listed('Your parcel is on its way.', id: '7300000000000000504', role: 'BUYER'),
+                     same_words_before])
+
+        travel(in_flight + 1.second) { retry_reply(message) }
+
+        expect(sends.size).to eq(1)
+        expect(message).to have_attributes(status: 'sent', source_id: '7300000000000000001')
+        expect(keys.where(chatwoot_message_id: message.id).pluck(:kind)).to eq(['sent'])
+      end
+
+      it 'sends nothing while the send may still be in flight, and says that its outcome is unknown' do
+        stub_thread([])
+
+        retry_reply(message)
+
+        expect(sends).to be_empty
+        expect(message.status).to eq('failed')
+        expect(message.external_error).to start_with('It is not known whether an earlier attempt at this reply reached the buyer')
+        expect(unconfirmed.reload.kind).to eq('pending')
+      end
+
+      it 'sends nothing when TikTok does not answer for the conversation' do
+        stub_request(:get, thread_address).to_timeout
+
+        travel(in_flight + 1.second) { retry_reply(message) }
+
+        expect(sends).to be_empty
+        expect(message.external_error).to include('nothing was sent again')
+        expect(unconfirmed.reload.kind).to eq('pending')
+      end
+
+      it 'sends nothing when the conversation is too long to be read back to the send' do
+        later = Array.new(Inclamo::TiktokShop::EarlierSends::PAGES + 1) do |page|
+          [listed('Another reply.', id: "73000000000000006#{format('%02d', page)}")]
+        end
+        asked = stub_thread(*later)
+
+        travel(in_flight + 1.second) { retry_reply(message) }
+
+        expect(asked.size).to eq(Inclamo::TiktokShop::EarlierSends::PAGES)
+        expect(sends).to be_empty
+        expect(message.external_error).to include('nothing was sent again')
+        expect(unconfirmed.reload.kind).to eq('pending')
+      end
+
+      it "says it in the account's language" do
+        account.update!(locale: 'uk')
+        stub_thread([])
+
+        retry_reply(message)
+
+        expect(message.external_error).to start_with('Невідомо, чи дійшла до покупця попередня спроба надіслати цю відповідь')
+      end
+    end
+
+    it 'looks only for the part TikTok never confirmed, and sends the rest' do
+      first_part = nil
+      stub_request(:post, send_address).to_return do |request|
+        first_part = text_of(JSON.parse(request.body))
+        ok('message_id' => '7300000000000000201')
+      end.then.to_timeout
+      message = perform(reply(('Your order is packed and waits for the courier at our warehouse today. ' * 43).strip))
+      expect(message.external_error).to include('may have reached the buyer').and include('1 of 2 messages')
+      stub_thread([])
+      sends = stub_sends
+
+      travel(Inclamo::TiktokShop::Inbound::Receive::IN_FLIGHT + 1.second) { retry_reply(message) }
+
+      expect(sends.size).to eq(1)
+      expect(text_of(sends.sole)).not_to eq(first_part)
+      expect(message.status).to eq('sent')
     end
 
     it 'sends nothing for a shop that is no longer connected' do
