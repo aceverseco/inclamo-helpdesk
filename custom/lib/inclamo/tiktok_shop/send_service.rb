@@ -20,6 +20,12 @@ module Inclamo
     # TikTok Shop cannot take, or a kind of message it cannot show is marked
     # failed with the reason, and nothing of it is sent.
     #
+    # Right before a person's or the AI agent's reply leaves, the buyer's
+    # messages are marked as read in TikTok: one call each time the reply is
+    # sent (a Retry too), however many messages it leaves as, and none when the
+    # buyer wrote nothing since the last such reply. Whatever comes of it, the
+    # reply leaves.
+    #
     # The sender role: ROBOT for the AI agent (any bot), CUSTOMER_SERVICE for a
     # person, SYSTEM for a message no one wrote (an automation, a greeting).
     #
@@ -38,6 +44,9 @@ module Inclamo
       CARD_MESSAGE_TYPES = { 'product' => 'PRODUCT_CARD', 'order' => 'ORDER_CARD' }.freeze
       CARD_FIELDS = { 'product' => 'product_id', 'order' => 'order_id' }.freeze
       REASON_LIMIT = 500
+      # Marking the buyer's messages as read holds the reply up: connecting and
+      # TikTok's answer get this long each, less than the reply's own calls.
+      READ_TIME_LIMIT = 2 # seconds
 
       # A reply that cannot leave as it is.
       class Unsendable < StandardError; end
@@ -67,6 +76,9 @@ module Inclamo
         raise Unsendable, words(:no_conversation) unless Mapping.valid_id?(@tiktok_conversation_id)
 
         @parts = parts_of_message
+        # Before anything about an earlier attempt is dropped or counted: its
+        # echo may arrive while this call waits for TikTok.
+        mark_read if sent_keys.count < @parts.size
         forget_unfinished_sends
         @sent = sent_keys.count
         send_parts
@@ -90,6 +102,25 @@ module Inclamo
         end
         last_id ||= sent_keys.order(:id).last&.message_id
         message.update!(source_id: last_id) if last_id.present?
+      end
+
+      # Best effort. A token TikTok refuses here says nothing new about the
+      # shop: the reply's own send meets the same answer.
+      def mark_read
+        return if sender_role == TiktokShop::ROLE_SYSTEM || !unread?
+
+        Client.for_connection(@connection, time_limit: READ_TIME_LIMIT).mark_messages_read(@tiktok_conversation_id)
+      rescue StandardError => e
+        log(e, "goes out without the buyer's messages marked as read")
+      end
+
+      # Whether the buyer wrote since the last reply of a person or the AI
+      # agent that left: that reply marked what was there before it.
+      def unread?
+        newest = conversation.messages.incoming.maximum(:id)
+        return false unless newest
+
+        conversation.messages.outgoing.where('messages.id > ?', newest).where.not(sender_id: nil).where.not(source_id: nil).none?
       end
 
       # --- what leaves ----------------------------------------------------
@@ -224,9 +255,9 @@ module Inclamo
       end
 
       # Never the reply's text or a token: the error's class and TikTok's code.
-      def log(error)
+      def log(error, outcome = 'was not sent')
         code = error.respond_to?(:code) ? error.code : nil
-        Rails.logger.warn("[inclamo] TikTok Shop reply #{message.id} was not sent: #{error.class}#{" (#{code})" if code}")
+        Rails.logger.warn("[inclamo] TikTok Shop reply #{message.id} #{outcome}: #{error.class}#{" (#{code})" if code}")
       end
     end
   end

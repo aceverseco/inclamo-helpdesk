@@ -50,9 +50,10 @@ In the instance's environment file (see [install.md](install.md) and
 | `TIKTOK_SHOP_SERVICE_ID` | the app's service id, for the authorization page |
 | `TIKTOK_SHOP_AUTH_REGION` | `row` (the default) or `us` |
 
-Without the key and the secret, or with another region than these two, the
-channel is hidden: the dashboard does not offer it, and the periodic jobs do
-nothing. Restart the helpdesk after changing them.
+Without the key, the secret or the service id, or with another region than
+these two, the channel is hidden: the dashboard's menu does not offer it, its
+settings page, opened by its address, says TikTok Shop is not set up, and the
+periodic jobs do nothing. Restart the helpdesk after changing them.
 
 Encryption must be configured on the installation (it is on every instance
 `deploy/install.sh` sets up): a shop's tokens are stored encrypted, and a shop
@@ -147,6 +148,16 @@ product and order cards, never as links, and only as cards the helpdesk checked
 for the conversation (from the conversation's section or the AI agent's
 cards endpoint): a card set through Chatwoot's own message API is marked failed
 and not sent.
+
+Right before a person's or the AI agent's reply leaves, the helpdesk marks the
+buyer's messages as read in TikTok (Mark Buyer Messages as Read): once for a
+reply, also for one sent as several messages, and not again until the buyer
+writes; Retry of a failed reply marks them again. A message no one wrote does
+not mark them. The call has a short time limit (two seconds to connect, two for
+the answer), and the reply leaves whatever comes of it: a refusal, a used up
+quota or no answer is only noted in the log, by the error's class and TikTok's
+code. What such a failure left unread is marked with the reply to the buyer's
+next message.
 
 Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
 after the reply's text. A reply TikTok refuses, one with another kind of
