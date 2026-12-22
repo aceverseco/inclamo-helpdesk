@@ -166,13 +166,21 @@ account names (`@name`) and phone numbers are removed, and a reply longer than
 TikTok Shop's messaging rules ask. The dashboard shows a reply as it was
 written, so when a person's reply reached the buyer without a link or a contact
 detail, a private note under it tells the team what kind of thing was removed,
-once per reply and without repeating it. The AI agent's replies carry TikTok's robot sender role, a person's
-the customer service role, and a message no one wrote (an automation's, a
-greeting) the system role. Products and orders are sent as TikTok's own
-product and order cards, never as links, and only as cards the helpdesk checked
-for the conversation (from the conversation's section or the AI agent's
-cards endpoint): a card set through Chatwoot's own message API is marked failed
-and not sent.
+once per reply and without repeating it.
+
+A phone number is known by how it is written: with a plus or 00, with a leading
+0, or in the groups of a Ukrainian, British, German, French, Spanish, Polish or
+North American number. Prices, order and tracking numbers, dates and sizes
+stay. A run of digits without a leading 0 (`612345678`) stays too, since it may
+be an order number.
+
+The AI agent's replies carry TikTok's robot sender role, a person's the
+customer service role, and a message no one wrote (an automation's, a greeting)
+the system role. Products and orders are sent as TikTok's own product and order
+cards, never as links, and only as cards the helpdesk checked for the
+conversation (from the conversation's section or the AI agent's cards
+endpoint): a card set through Chatwoot's own message API is marked failed and
+not sent.
 
 Right before a person's or the AI agent's reply leaves, the helpdesk marks the
 buyer's messages as read in TikTok (Mark Buyer Messages as Read): once for a

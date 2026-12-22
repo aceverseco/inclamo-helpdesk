@@ -58,38 +58,63 @@ module Inclamo
       NUMBER_END = '(?![[:word:]])(?![.,:-]?\d)'
       # What may stand before a Ukrainian number: its country (38, 0038) or the old trunk 8.
       TRUNK = '(?:(?:(?:00)?3)?8[ -]?)?'
-      # Phone numbers:
-      # - international: +44 20 7946 0000, and in groups 0044 20 7946 0000;
-      # - national with a leading 0 and a space, dot or dash: 020 7946 0000,
-      #   07946 000000;
-      # - North American: (555) 010-0000, 555-010-0000, 555 010 0000;
-      # - national written whole, 0 and nine or ten more digits: 0501234567,
-      #   380501234567, 07946000000;
-      # - ten digits from a leading 0 in groups of any size, the same sign
-      #   between those after the code: 050 123 45 67, (050) 123-45-67,
-      #   38 050 123 45 67, 0 800 50 10 20.
+      # A date in digits with nothing of a longer number after it, which may have a time beside it: 05.10.2026 14.30.
+      DATE = '[0-3]\d(?:[./-][01]\d[./-](?:20)?\d{2}|[ ][01]\d[ ]20\d{2})(?![./-]?\d)'
+      # Phone numbers, as they are written in the shops' countries:
+      # - international, with a plus or 00, and in groups without them;
+      # - ten to twelve digits from a leading 0 in groups of any size, with
+      #   its country code or the old trunk 8 before a Ukrainian one;
+      # - national with a leading 0 and a space, dot, dash or slash;
+      # - North American in groups;
+      # - national written whole: 0 and nine or ten more digits;
+      # - Spanish and Polish in groups, which have no leading 0. Three threes
+      #   from 400 up are no price: an amount that long ends in noughts.
       # The AI service cuts a wider set from the AI agent's own replies before
       # they come here (any digits in groups, amounts without a currency too).
       # A person's reply loses only what is written as a phone number: a price
       # (12 299 000), an order id (18 digits), a tracking number, a size, a
-      # date and a postcode stay as they are.
+      # date and a postcode stay as they are, and so does a number written
+      # whole without a leading 0 (612345678), as an order number may be.
       PHONE = Regexp.union(
-        /(?<![\w+])\+\s?\d(?:[\s().-]{0,2}\d){6,14}(?!\w)/,
-        /#{NUMBER_START}00[1-9]\d{0,2}(?=(?:[ ().-]{0,2}\d){6,12}#{NUMBER_END})(?:[ .-](?:\(\d{1,5}\)|\d{1,5})){2,5}#{NUMBER_END}/,
-        /(?<![\w.+-])(?:\(0[1-9]\d{0,3}\)|0[1-9]\d{0,3})[\s.-]\d{3,4}[\s.-]?\d{3,4}(?!\w)/,
-        /(?<![\w.+-])(?:\(\d{3}\)\s?|\d{3}[.-])\d{3}[.-]\d{4}(?!\w)/,
-        /#{NUMBER_START}(?:1[ .-])?(?:\([2-9]\d{2}\)|[2-9]\d{2}) \d{3}[ .-]\d{4}#{NUMBER_END}/,
+        # +44 20 7946 0000
+        %r{(?<![\w+])\+ ?\d(?:[ ()./-]{0,3}\d){6,14}(?!\w)},
+        # 0044 20 7946 0000, 00491711234567
+        %r{#{NUMBER_START}00[1-9]\d{0,2}(?=(?:[ ()./-]{0,2}\d){8,12}#{NUMBER_END})
+           (?:[ ./-](?:\(\d{1,5}\)[ ]?)?\d{1,12}){1,5}#{NUMBER_END}}x,
+        /#{NUMBER_START}00[1-9]\d{11,12}#{NUMBER_END}/,
+        # 44 20 7946 0000
+        /#{NUMBER_START}(?!#{DATE})[34]\d[ -](?=(?:[ ()-]{0,2}\d){9,11}#{NUMBER_END})(?=[\d ()-]{0,20}\d{4})
+         (?:(?:\(\d{1,4}\)[ ]?)?\d{2,8}[ -]?){2,4}(?<=\d)#{NUMBER_END}/x,
+        # 050 123 45 67, (050) 123-45-67, 0 800 50 10 20, 0(50) 123 45 67, (0)20 7946 0000
+        /#{NUMBER_START}(?!#{DATE})#{TRUNK}(?=\(?0(?:[ ().-]{0,2}\d){9,11}#{NUMBER_END})
+         (?:\(0[1-9]\d{0,3}\)[ .-]?|0[1-9]\d{0,3}[ .-]|0[ -][1-9]\d{1,2}[ -]|0[ ]?\([1-9]\d{1,3}\)[ .-]?|\(0\)[ ]?[1-9]\d{1,3}[ .-])
+         \d{2,8}(?:(?:\.\d{2,5})+|(?:[ -]\d{2,5})+)?#{NUMBER_END}/x,
+        # 020 7946 0000, 07946 000000, 030/12345678
+        /(?<![\w.+-])(?:\(0[1-9]\d{0,3}\)|0[1-9]\d{0,3})[ .-]\d{3,4}[ .-]?\d{3,4}(?!\w)/,
+        %r{#{NUMBER_START}(?:\(0[1-9]\d{1,4}\)|0[1-9]\d{1,4})[ ]?/[ ]?(?=(?:[ -]?\d){6,8}#{NUMBER_END})
+           \d{2,8}(?:[ -]\d{2,4})*#{NUMBER_END}}x,
+        # (555) 010-0000, 555 010 0000, 1-555-010-0000
+        /(?<![\w.+-])(?:\(\d{3}\) ?|\d{3}[.-])\d{3}[.-]\d{4}(?!\w)/,
+        /#{NUMBER_START}(?:1[ .-])?(?:\([2-9]\d{2}\)|[2-9]\d{2})[ .-]\d{3}[ .-]\d{4}#{NUMBER_END}/,
+        # 0501234567, 380501234567, 07946000000
         /#{NUMBER_START}(?:(?:00)?38[ -]?)?0[1-9]\d{8}#{NUMBER_END}/,
         /#{NUMBER_START}0[1-9]\d{9}#{NUMBER_END}/,
-        /#{NUMBER_START}#{TRUNK}(?=\(?0(?:[ ().-]{0,2}\d){9}#{NUMBER_END})
-         (?:\(0[1-9]\d{0,2}\)[ .-]?|0[1-9]\d{0,2}[ .-]|0[ -][1-9]\d{1,2}[ -])\d{2,7}(?:(?<sign>[ .-])\d{2,5}(?:\k<sign>\d{2,5})*)?#{NUMBER_END}/x
+        # 612 34 56 78, 91 123 45 67, 612 345 678, 48 501-234-567
+        /#{NUMBER_START}(?:[5-9]\d{2}(?:[ -]\d{2}){3}|(?:\([1-9]\d\) ?|[1-9]\d[ -])\d{3}(?:[ -]\d{2}){2})#{NUMBER_END}/,
+        /#{NUMBER_START}(?:(?:34|48)[ -])?[4-9]\d{2}(?<gap>[ -])\d{3}\k<gap>(?!000)\d{3}#{NUMBER_END}/
       )
+      # The spaces a number copied from a page may hold between its groups.
+      NARROW_SPACES = "\u00A0\u2007\u2009\u202F"
+      # A tracking or an order number written in groups, parts of which look
+      # like a phone number: 1Z 999 AA1 01 2345 6784, RB 012 345 678 GB,
+      # 59 0512 3456 7890, 5760 0761 4418 5203 88.
+      GROUPED_ID = /(?<![[:alnum:]])(?:1Z(?: ?[0-9A-Z]){16}|[A-Z]{2}(?: ?\d){9} ?[A-Z]{2}|\d{1,4}(?: \d{4}){3,}(?: \d{1,3})?)(?![[:alnum:]])/
 
       # What is taken out of the text once its markdown is gone, in this order,
       # and what the team is told it was.
       CUTS = [
         [:email, /\bmailto:#{ADDRESS_TAIL}/i], [:link, URL], [:link, CONTACT_LINK], [:email, EMAIL], [:handle, HANDLE],
-        [:link, BARE_DOMAIN], [:phone, PHONE], [:link, IP_ADDRESS]
+        [:link, BARE_DOMAIN], [:phone, Regexp.union(GROUPED_ID, PHONE)], [:link, IP_ADDRESS]
       ].freeze
       KINDS = %i[link email handle phone].freeze
       # The address of a markdown link, an image or an autolink, which goes with its markdown.
@@ -113,9 +138,9 @@ module Inclamo
       end
 
       def cut(text)
-        CUTS.reduce(text) do |rest, (kind, pattern)|
+        CUTS.reduce(text.tr(NARROW_SPACES, ' ')) do |rest, (kind, pattern)|
           rest.gsub(pattern) do |match|
-            next match if kind == :phone && list?(match)
+            next match if kind == :phone && (match.match?(GROUPED_ID) || list?(match))
 
             yield kind if block_given?
             ''
@@ -123,14 +148,14 @@ module Inclamo
         end
       end
 
-      # Sizes or volumes in a row, not a number in groups: they only grow, in
-      # twos ("06 08 10 12 14") or in round steps ("250 500 1000").
+      # Sizes or volumes in a row, not a number in groups: they grow by the
+      # same step ("06 08 10 12 14") or in round numbers ("250 500 1000").
       def list?(number)
-        groups = number.scan(/\d+/)
-        values = groups.map(&:to_i)
-        return false unless values.size > 2 && values.each_cons(2).all? { |one, next_one| one < next_one }
+        return false if number.match?(/[(+]/)
 
-        groups.all? { |group| group.size == 2 } || values.all? { |value| (value % 5).zero? }
+        values = number.scan(/\d+/).map(&:to_i)
+        steps = values.each_cons(2).map { |one, next_one| next_one - one }
+        values.size > 2 && steps.all?(&:positive?) && (steps.uniq.one? || values.all? { |value| (value % 5).zero? })
       end
 
       # `plain` cut into messages of at most `limit` characters; never an empty one.
