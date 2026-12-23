@@ -15,7 +15,11 @@ module Inclamo
     #   the buyer's ids; its custom_attributes carry inclamo_channel =
     #   "tiktok_shop" from creation, for the AI service and the merchant's
     #   rules. Whether a conversation is TikTok Shop's is decided by its inbox,
-    #   not by that editable attribute.
+    #   not by that editable attribute. A member may give additional_attributes
+    #   when creating a conversation through Chatwoot's API, so the ids there
+    #   are believed only beside what the helpdesk alone writes: the
+    #   conversation's identifier (the TikTok conversation id) and its contact
+    #   inbox's source_id (the buyer id).
     # - A product or order card is a message whose content_attributes hold
     #   "inclamo_tiktok_card" => { "type" => "product" | "order", "id" => "..." }.
     #   A card to send to the buyer also holds a "proof": made only by the
@@ -31,6 +35,8 @@ module Inclamo
       CARD_TYPES = %w[product order].freeze
       CARD_PROOF_PURPOSE = 'inclamo-tiktok-shop-card'
       ID_FORMAT = /\A[A-Za-z0-9_-]{1,64}\z/
+      # TikTok's order and product ids: numbers.
+      NUMBER_FORMAT = /\A\d{1,32}\z/
 
       module_function
 
@@ -71,17 +77,23 @@ module Inclamo
         conversation.present? && tiktok_inbox?(conversation.inbox)
       end
 
+      # The TikTok conversation this conversation's messages come from and its
+      # replies go to. Answered only when it is the id the helpdesk made the
+      # conversation for, so a conversation a member made with another id
+      # reaches no chat of the shop.
       def tiktok_conversation_id(conversation)
         return unless tiktok_conversation?(conversation)
 
-        conversation.additional_attributes.to_h[CONVERSATION_ID].presence
+        id = conversation.additional_attributes.to_h[CONVERSATION_ID].presence
+        id if id && id == conversation.identifier
       end
 
       # TikTok's buyer user id of the conversation: the one its orders name.
       # Answered only when it is the id the conversation's contact was made
-      # for, so an edited attribute cannot open another buyer's orders.
+      # for, in a conversation the helpdesk made, so an edited attribute cannot
+      # open another buyer's orders.
       def buyer_user_id(conversation)
-        return unless tiktok_conversation?(conversation)
+        return unless tiktok_conversation_id(conversation)
 
         id = conversation.additional_attributes.to_h[BUYER_USER_ID].presence
         id if id && id == conversation.contact_inbox&.source_id
@@ -93,12 +105,12 @@ module Inclamo
         conversation.additional_attributes.to_h[BUYER_IM_USER_ID].presence
       end
 
-      # The newest Chatwoot conversation of a TikTok conversation, or nil.
+      # The newest Chatwoot conversation the helpdesk made for a TikTok
+      # conversation, or nil.
       def conversation_for(connection, tiktok_conversation_id)
         return unless connection.inbox_id && valid_id?(tiktok_conversation_id)
 
-        Conversation.where(account_id: connection.account_id, inbox_id: connection.inbox_id)
-                    .where("additional_attributes ->> '#{CONVERSATION_ID}' = ?", tiktok_conversation_id.to_s)
+        Conversation.where(account_id: connection.account_id, inbox_id: connection.inbox_id, identifier: tiktok_conversation_id.to_s)
                     .order(id: :desc).first
       end
 
@@ -189,6 +201,12 @@ module Inclamo
         value.to_s.match?(ID_FORMAT)
       end
 
+      # Whether TikTok could have an order or a product under this id: nothing
+      # else is asked for, so a refusal is never about how the id was written.
+      def number?(value)
+        value.to_s.match?(NUMBER_FORMAT)
+      end
+
       # The account's language when the overlay has the words in it, else English.
       def locale(account)
         code = account&.locale.to_s.tr('-', '_')
@@ -203,7 +221,7 @@ module Inclamo
         contact_inbox = contact_inbox_for!(connection, buyer)
         Conversation.create!(
           account_id: connection.account_id, inbox_id: connection.inbox_id,
-          contact_id: contact_inbox.contact_id, contact_inbox_id: contact_inbox.id,
+          contact_id: contact_inbox.contact_id, contact_inbox_id: contact_inbox.id, identifier: tiktok_conversation_id.to_s,
           additional_attributes: {
             CONVERSATION_ID => tiktok_conversation_id.to_s, SHOP_ID => connection.shop_id.to_s,
             BUYER_USER_ID => contact_inbox.source_id, BUYER_IM_USER_ID => buyer[:im_user_id].to_s.presence

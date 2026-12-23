@@ -7,6 +7,8 @@
 //   or `case` list or in SECRET_NAMES;
 // - every variable of the template has a comment above it, the secrets are
 //   left empty, and the fixed settings have their values;
+// - every secret of the template, an optional one too, is in SECRET_NAMES of
+//   deploy/lib.sh, whose values the scripts mask in their output;
 // - every image in deploy/ is pinned to an exact tag and a digest.
 //
 //   node scripts/check-deploy-env.mjs [deploy directory]
@@ -23,10 +25,11 @@ const problems = [];
 // inputs of the install's test mode are described in deploy/install.sh.
 const internal = name => name === 'HELPDESK_NETWORK' || name === 'INSTALL_MAIL_TO' || name.startsWith('INSTALL_TEST_');
 
+// An optional one is commented out in the template, and an instance may lack it.
 const secrets = [
   'SECRET_KEY_BASE', 'ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY', 'ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY',
   'ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT', 'POSTGRES_PASSWORD', 'REDIS_PASSWORD', 'SMTP_PASSWORD',
-  'STORAGE_SECRET_ACCESS_KEY', 'BACKUP_S3_SECRET_ACCESS_KEY', 'ALERT_WEBHOOK_URL',
+  'STORAGE_SECRET_ACCESS_KEY', 'TIKTOK_SHOP_APP_SECRET', 'TIKTOK_BUSINESS_APP_SECRET', 'BACKUP_S3_SECRET_ACCESS_KEY', 'ALERT_WEBHOOK_URL',
 ];
 const fixed = { FORCE_SSL: 'true', ENABLE_ACCOUNT_SIGNUP: 'false', DISABLE_TELEMETRY: 'true', ENABLE_PUSH_RELAY_SERVER: 'false' };
 
@@ -41,7 +44,14 @@ const show = path => relative(deploy, path);
 
 const variable = /^(# )?([A-Z][A-Z0-9_]*)=(.*)$/;
 const template = new Map();
-const lines = readFileSync(join(deploy, 'env.template'), 'utf8').split('\n');
+// A variable that says it holds a secret: by its name, or by "(secret)" in its comment.
+const secretName = /(?:^|_)(?:SECRET|PASSWORD|TOKEN)(?:_|$)/;
+const commentAbove = index => {
+  let from = index;
+  while (from > 0 && lines[from - 1].startsWith('#') && !variable.test(lines[from - 1])) from -= 1;
+  return lines.slice(from, index).join('\n');
+};
+const lines = readFileSync(join(deploy, 'env.template'), 'utf8').split(/\r?\n/);
 lines.forEach((line, index) => {
   const match = line.match(variable);
   if (!match) return;
@@ -50,6 +60,9 @@ lines.forEach((line, index) => {
   template.set(name, { optional: Boolean(optional), value });
   const above = lines[index - 1] || '';
   if (!above.startsWith('#') || variable.test(above)) problems.push(`env.template: ${name} has no comment above it`);
+  if (!secrets.includes(name) && (secretName.test(name) || commentAbove(index).includes('(secret)'))) {
+    problems.push(`env.template: ${name} says it is a secret and is not in the secrets of scripts/check-deploy-env.mjs`);
+  }
 });
 for (const name of secrets) {
   if (!template.has(name)) problems.push(`env.template: the secret ${name} is not listed`);
@@ -58,6 +71,13 @@ for (const name of secrets) {
 for (const [name, value] of Object.entries(fixed)) {
   const entry = template.get(name);
   if (!entry || entry.optional || entry.value !== value) problems.push(`env.template: the fixed setting ${name}=${value} is missing or changed`);
+}
+
+// --- the secrets are masked -------------------------------------------------
+
+const masked = readFileSync(join(deploy, 'lib.sh'), 'utf8').match(/^(?:readonly )?SECRET_NAMES='([^']*)'/m)?.[1].split(/\s+/) || [];
+for (const name of secrets) {
+  if (!masked.includes(name)) problems.push(`lib.sh: the secret ${name} is not in SECRET_NAMES, so the scripts would not mask it`);
 }
 
 // --- what deploy/ reads -----------------------------------------------------

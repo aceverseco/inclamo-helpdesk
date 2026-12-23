@@ -59,8 +59,9 @@ module Inclamo
         'inclamo_support_requests' => { 'account_id' => :cascade },
         'inclamo_team_queues' => { 'account_id' => :cascade },
         # A TikTok Shop's tokens go with the account; its products go with it
-        # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
-        # ids only.
+        # (connection_id, ON DELETE CASCADE). The ids of its messages
+        # (inclamo_tiktok_shop_message_keys) name no account: the erasure
+        # deletes them itself, with the shops (Erasure::Store).
         'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }

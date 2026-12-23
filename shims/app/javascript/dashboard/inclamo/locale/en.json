@@ -1868,6 +1868,11 @@
       "DISCONNECT": "Disconnect",
       "DISCONNECT_CONFIRM": "Disconnect {shop}? Nothing more is received or sent for it, and the conversations the AI agent holds there go to your team.",
       "DISCONNECT_FAILED": "The shop could not be disconnected. Try again.",
+      "ERRORS": {
+        "not_configured": "TikTok Shop is not set up on this helpdesk. Ask its operator.",
+        "encryption_not_configured": "Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator.",
+        "forbidden": "Only an administrator can connect or disconnect a TikTok Shop."
+      },
       "RESULTS": {
         "connected": "TikTok Shop connected. Shops connected now: {count}.",
         "ELSEWHERE_TOO": "Shops left out because they are connected to another account of this helpdesk: {count}.",

@@ -135,7 +135,7 @@ does not follow a redirect.
 | any `2xx` | accepted: the helpdesk hands the agent's Pending conversations of the removed inboxes to the team (Open, as in §1.3), detaches the bot from the removed inboxes and attaches it to the added ones. The body is not read |
 | `404`, `405` or `501` | the AI service has no such call: nothing changes, the administrator is told to reconnect instead |
 | another `4xx { "error": "…", "message": "…" }` | refused: `message` is shown to the administrator, nothing changes |
-| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
+| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes in the helpdesk, which then sends the earlier list back (below) |
 
 What the AI service has to do:
 
@@ -162,8 +162,14 @@ What the AI service has to do:
 
 If the helpdesk cannot apply a change the AI service accepted, it calls this
 address again with the earlier list, best effort, and shows the administrator
-that the change was not completed. So a second call with a different list
-shortly after the first is normal.
+that the change was not completed. It does the same when the AI service did
+not answer the change: the AI service may have taken the list and only its
+answer been lost or late, and would then serve other inboxes than the
+helpdesk. That call waits at most 3 s, so the administrator's request still
+ends within the web server's time, and whatever it gets, the administrator
+is told the AI service did not answer. The earlier list is sent once, never
+again. So a second call with a different list shortly after the first is
+normal, and it is the list the helpdesk keeps.
 
 The bot, its token, its secret, the webhook address and `connection_id` are
 the same before and after a change.
@@ -526,7 +532,7 @@ POST …/tiktok/cards                     send a product or order card
 | Call | Answers |
 | --- | --- |
 | `GET …/tiktok/orders` | `200 {"orders": [Order]}`: only the conversation buyer's orders of this shop, newest first, at most 10 |
-| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both |
+| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both, and only then: TikTok refusing to answer is `502` (below) |
 | `GET …/tiktok/products?query=` | `200 {"products": [Product]}`: only products live in the shop's TikTok listing (`ACTIVATE`), by title or SKU, at most 10 |
 | `POST …/tiktok/cards` `{"type": "product", "product_id": "…"}` or `{"type": "order", "order_id": "…"}` | `201 {"id": 905}` sent, only while the conversation is Pending, under the same lock as §5.4; `409 {"error": "conversation_not_pending", "status": "open"}` nothing was sent; `422 {"error": "product_not_live"}` the product is not live on TikTok; `404 {"error": "order_not_found"}`; `422 {"error": "invalid_request"}` neither a product nor an order named |
 
@@ -561,8 +567,11 @@ without being sent.
 Each call answers `409 {"error": "not_connected", "message": "…"}` when the
 shop is no longer connected (or the installation offers no TikTok Shop), and
 `502 {"error": "tiktok_unavailable", "reason": "…", "message": "…"}` when
-TikTok did not answer; `reason` names what went wrong (for example
-`throttled`, `unavailable`, `unauthorized`). Neither sends anything.
+TikTok did not answer or refused to; `reason` names what went wrong (for example
+`throttled`, `unavailable`, `unauthorized`, or `refused`: TikTok turned the
+request down, as it does while the shop's authorization lacks a permission).
+Neither sends anything, and a `502` says nothing about the order or the product
+asked for: it is never a reason to tell the buyer that there is no such order.
 
 A TikTok Shop buyer's orders are TikTok's: in such a conversation the store's
 order calls (`GET …/orders`, the proposals of the governed Shopify actions)
@@ -571,8 +580,9 @@ matched for the buyer.
 
 A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
 with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare
-domains and email addresses are removed, and a text longer than 2,000
-characters is sent as several messages split at sentence boundaries. A
+domains, email addresses, account names (`@name`) and phone numbers are
+removed, and a text longer than 2,000 characters is sent as several messages
+split at sentence boundaries. A
 person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
 writes in TikTok's Seller Center arrives as the team's and hands the
 conversation over.

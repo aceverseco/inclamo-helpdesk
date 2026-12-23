@@ -69,6 +69,20 @@ RSpec.describe Inclamo::TiktokShop::Products do
       stub_tiktok(:get, '/product/202309/products/1729000000000000009', {}, code: 12_052_032)
 
       expect(products.live_product('1729000000000000009')).to be_nil
+      expect(products.live_product('LAMP-BLK')).to be_nil
+    end
+
+    it 'answers nothing for a product that is not listed in the shop, or not available in its status' do
+      [12_052_048, 12_052_901].each do |code|
+        stub_tiktok(:get, '/product/202309/products/1729000000000000009', {}, code: code)
+        expect(products.live_product('1729000000000000009')).to be_nil
+      end
+    end
+
+    it 'raises a refusal that says nothing about the product' do
+      stub_tiktok(:get, '/product/202309/products/1729000000000000009', {}, code: 36_009_001)
+
+      expect { products.live_product('1729000000000000009') }.to raise_error(Inclamo::TiktokShop::Error::Refused)
     end
   end
 

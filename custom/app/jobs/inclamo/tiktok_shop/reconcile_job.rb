@@ -3,9 +3,9 @@
 # Every ten minutes, the messages of connected shops' conversations that TikTok
 # has and the helpdesk missed are received (capability tiktok-shop-channel),
 # through the webhook's own path, so a message already taken is not taken
-# again (Inclamo::TiktokShop::Inbound::Sync, which also keeps a run within
-# TikTok's daily quota). With a connection id, only that shop's. A shop TikTok
-# does not answer for is left until the next run.
+# again (Inclamo::TiktokShop::Inbound::Sync, which also says how far a run
+# reads and keeps it within TikTok's daily quota). With a connection id, only
+# that shop's. A shop TikTok does not answer for is left until the next run.
 #
 # Does nothing on an installation without the TikTok Shop app
 # (Inclamo::TiktokShop.configured?).
