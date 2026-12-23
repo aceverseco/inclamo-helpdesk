@@ -144,6 +144,8 @@ jobs:
         run: node --test e2e/stand-in-tiktok/server.test.mjs
       - name: The stand-in Meta signs and refuses as Meta's pages say
         run: node --test e2e/stand-in-meta/server.test.mjs
+      - name: The stand-in TikTok API for Business signs and refuses as TikTok's pages say
+        run: node --test e2e/stand-in-tiktok-business/server.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

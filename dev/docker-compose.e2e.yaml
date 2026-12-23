@@ -7,10 +7,11 @@
 # TikTok Shop channel's calls and sends its webhook notifications
 # (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta does the same for
 # the comments under Facebook and Instagram posts
-# (e2e/stand-in-meta/server.mjs). Never for an instance that serves real
-# customers: the proxy sees the store's access token, the stand-in app creates
-# accounts for whoever reaches it, and Chatwoot is let reach private addresses
-# so that it can call the stand-in.
+# (e2e/stand-in-meta/server.mjs), and one for TikTok API for Business for those
+# under a store's own TikTok videos (e2e/stand-in-tiktok-business/server.mjs).
+# Never for an instance that serves real customers: the proxy sees the store's
+# access token, the stand-in app creates accounts for whoever reaches it, and
+# Chatwoot is let reach private addresses so that it can call the stand-in.
 #
 #   docker compose -f dev/docker-compose.yaml -f dev/docker-compose.e2e.yaml up -d
 x-e2e: &e2e
@@ -64,6 +65,12 @@ x-e2e: &e2e
     - INCLAMO_COMMENTS_INSTAGRAM=true
     - INCLAMO_COMMENTS_TRIAL_ACCOUNTS=*
     - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+    # The same for the comments under TikTok videos (docs/social-comments.md §8):
+    # TikTok is the stand-in (honoured only with INCLAMO_E2E=1). The app's
+    # secret, TIKTOK_BUSINESS_APP_SECRET, comes with the stack's env file.
+    - INCLAMO_COMMENTS_TIKTOK=true
+    - TIKTOK_BUSINESS_APP_ID=e2e-tiktok-business-app
+    - INCLAMO_TIKTOK_BUSINESS_API_URL=http://stand-in-tiktok-business:8094/open_api/v1.3
   # Chatwoot's own calls for a Page have no stand-in: they reach nobody, Meta included.
   extra_hosts:
     - 'graph.facebook.com:127.0.0.1'
@@ -130,6 +137,20 @@ services:
       - FB_APP_SECRET=${FB_APP_SECRET:-}
     volumes:
       - ../e2e/stand-in-meta:/meta:ro
+    restart: unless-stopped
+  # TikTok API for Business as the Comments section sees it: checks and signs with
+  # TIKTOK_BUSINESS_APP_SECRET of the stack's env file, the one the helpdesk reads;
+  # without it every call is refused. Its events go to the address the helpdesk
+  # registers, its FRONTEND_URL.
+  stand-in-tiktok-business:
+    image: node:24-alpine
+    command: node /tiktok/server.mjs
+    environment:
+      - PORT=8094
+      - TIKTOK_BUSINESS_APP_ID=e2e-tiktok-business-app
+      - TIKTOK_BUSINESS_APP_SECRET=${TIKTOK_BUSINESS_APP_SECRET:-}
+    volumes:
+      - ../e2e/stand-in-tiktok-business:/tiktok:ro
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
   # secret (every self-hosted one), on the same database. Started only when it

@@ -12,7 +12,7 @@ import AgentStops from './AgentStops.vue';
 import { agentFailed, agentOverview, agentWorks, loadAgent, showAgent } from './agent';
 import { changedBy } from './agentWords';
 import { commentsApi } from './api';
-import { commentAccounts } from './state';
+import { commentAccounts, isConnectedTiktok } from './state';
 import { explain } from './words';
 import { AI_AGENT_ROUTE, COMMENTS_ROUTE } from '../routes';
 import { t } from '../i18n';
@@ -37,7 +37,7 @@ const canSwitch = computed(() => isAdmin.value && agentOverview.value.available)
 const needed = computed(() => agentOverview.value.modes[0]?.drafts.needed);
 const lifting = computed(() => (busy.value.startsWith('stop:') ? Number(busy.value.slice(5)) : null));
 // TikTok accounts whose public replies do not say yet where to buy.
-const unsaid = computed(() => commentAccounts.value.filter(one => one.platform === 'tiktok' && one.enabled && !one.where_to_buy).map(one => one.name));
+const unsaid = computed(() => commentAccounts.value.filter(one => isConnectedTiktok(one) && one.enabled && !one.where_to_buy).map(one => one.name));
 
 const save = async (what, call) => {
   if (busy.value) return;

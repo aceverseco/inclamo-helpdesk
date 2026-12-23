@@ -360,4 +360,12 @@ Business that the section makes, the sign-in and the signed events, as TikTok's
 reference pages describe them. A helpdesk is pointed at it with
 `INCLAMO_TIKTOK_BUSINESS_API_URL`, honoured only with `INCLAMO_E2E=1`. Its own
 tests are `node --test e2e/stand-in-tiktok-business/server.test.mjs`. What TikTok
-itself answers is known only from those pages.
+itself answers is known only from those pages. The scenarios are in
+`e2e/tests/social-comments-tiktok.spec.mjs`: TikTok's sign-in page is never
+opened, the browser's visit to it is answered with the helpdesk's callback.
+
+### The AI agent
+
+`e2e/tests/social-comments-agent.spec.mjs` runs the agent's scenarios against the
+stand-in AI service, `e2e/stand-in-agent/server.mjs`, which makes the calls of
+[ai-connector.md](ai-connector.md) §5.6 by fixed rules, or as a test tells it.

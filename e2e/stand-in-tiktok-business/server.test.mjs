@@ -194,13 +194,16 @@ test('tells what a person or TikTok changes, again on request, and nothing once 
   const { comment_id: comment } = await control('POST', 'comments', { item_id: video, text: 'How much?', deliver: false });
   await control('POST', 'change', { comment_id: comment, action: 'set_to_friends_only' });
   await control('POST', 'redeliver', { comment_id: comment });
+  await control('POST', 'change', { comment_id: comment, action: 'set_to_public', at: 1633174587000 });
+  assert.equal(contentOf(events.at(-1)).timestamp, 1633174587000);
+  assert.equal((await control('GET', `comments?item_id=${video}`)).comments[0].status, 'HIDDEN');
   await control('POST', 'change', { comment_id: comment, action: 'delete' });
-  assert.deepEqual(actions(), ['set_to_friends_only', 'set_to_friends_only', 'delete']);
+  assert.deepEqual(actions(), ['set_to_friends_only', 'set_to_friends_only', 'set_to_public', 'delete']);
   assert.deepEqual((await control('GET', `comments?item_id=${video}`)).comments, []);
 
   await control('POST', 'revoke', { open_id: id });
   assert.equal((await control('POST', 'comments', { item_id: video, text: 'Hello?' })).status, null);
-  assert.equal(events.length, 3);
+  assert.equal(events.length, 4);
 });
 
 test("keeps one address of the app's events, and no token in what a test may read", async () => {

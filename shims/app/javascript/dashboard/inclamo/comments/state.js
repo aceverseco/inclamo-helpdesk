@@ -31,6 +31,9 @@ export async function loadComments(accountId) {
 }
 
 export const commentAccounts = computed(() => state.accounts);
+// A TikTok account whose authorization has not ended, here or in TikTok.
+const ENDED = ['disconnected', 'authorization_revoked', 'authorization_expired'];
+export const isConnectedTiktok = account => account.platform === 'tiktok' && !ENDED.includes(account.stopped_reason);
 export const commentPlatforms = computed(() => state.platforms);
 // Whether the member connects TikTok accounts in the section itself: an
 // administrator, where the installation has TikTok's app.

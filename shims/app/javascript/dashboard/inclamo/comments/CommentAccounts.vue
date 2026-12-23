@@ -11,7 +11,7 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 import { t, has } from '../i18n';
 import { dateTime } from '../format';
 import { commentsApi } from './api';
-import { commentAccounts, loadComments } from './state';
+import { commentAccounts, isConnectedTiktok, loadComments } from './state';
 import PageSignIn from './PageSignIn';
 import TiktokDisconnect from './TiktokDisconnect.vue';
 import WhereToBuy from './WhereToBuy.vue';
@@ -52,7 +52,6 @@ const listed = computed(() => (opened.value ? commentAccounts.value : commentAcc
 const canSwitch = account => !NO_SWITCH.includes(account.stopped_reason);
 const isTiktok = account => account.platform === 'tiktok';
 const canCheck = account => account.enabled && (Boolean(account.direct_inbox_id) || isTiktok(account)) && canSwitch(account);
-const canDisconnect = account => isTiktok(account) && !['disconnected', 'authorization_revoked', 'authorization_expired'].includes(account.stopped_reason);
 const canSignIn = account => Boolean(account.direct_inbox_id) && canCheck(account) && [account.stopped_reason, account.subscription_error, account.read_error].some(code => SIGN_IN_HELPS.includes(code));
 const canConnect = account => account.enabled && ['inbox_deleted', 'instagram_sign_in'].includes(account.stopped_reason);
 
@@ -118,7 +117,7 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
         </p>
         <p v-if="account.inbox_name" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
 
-        <WhereToBuy v-if="isAdmin && isTiktok(account) && account.enabled" :value="account.where_to_buy" :disabled="busy !== null" @change="where => sayWhereToBuy(account, where)" />
+        <WhereToBuy v-if="isAdmin && isConnectedTiktok(account) && account.enabled" :value="account.where_to_buy" :disabled="busy !== null" @change="where => sayWhereToBuy(account, where)" />
         <div v-if="isAdmin" class="flex flex-wrap gap-3 text-xs">
           <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
             {{ account.enabled ? t('COMMENTS.ACCOUNTS.TURN_OFF') : t('COMMENTS.ACCOUNTS.TURN_ON') }}
@@ -130,7 +129,7 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
           <button v-if="canCheck(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-check" @click="check(account)">
             {{ busy === account.id ? t('COMMENTS.ACCOUNTS.CHECKING') : t('COMMENTS.ACCOUNTS.CHECK') }}
           </button>
-          <TiktokDisconnect v-if="canDisconnect(account)" :name="account.name" :disabled="busy !== null" @confirmed="disconnect(account)" />
+          <TiktokDisconnect v-if="isConnectedTiktok(account)" :name="account.name" :disabled="busy !== null" @confirmed="disconnect(account)" />
         </div>
         <p v-if="problem.id === account.id" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-comment-account-problem">{{ problem.text }}</p>
       </li>

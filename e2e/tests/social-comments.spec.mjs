@@ -11,87 +11,24 @@
 // Each test writes under posts of its own, so each can also run alone. A poll is
 // awaited by asking for it: "Check again" reads an account at once.
 import { test, expect } from '@playwright/test';
-import { signIn, apiAs, users, bench, proxy, runTag, eventually, openCustomerPane } from '../lib/helpdesk.mjs';
-import { openStore } from '../lib/store.mjs';
-import { accountNamed, helpdeskUrl } from '../lib/website.mjs';
-import { meta, person, COMMENTS_ACCOUNT } from '../lib/meta.mjs';
+import { eventually, users } from '../lib/helpdesk.mjs';
+import { meta, person } from '../lib/meta.mjs';
+import {
+  DAY, FACEBOOK, INCOMING, INSTAGRAM, OUTGOING, accountOf, admin, agent, cardOf, commented, confirmProduct, conversationsOf, findStore, listed, messagesOf,
+  openConversation, openSection, postRow, published, receiving, recheck, run, sleep, withMeta, withProduct,
+} from '../lib/comments.mjs';
 
-const run = runTag('com');
-const FACEBOOK = 'facebook';
-const INSTAGRAM = 'instagram';
-const INCOMING = 0;
-const OUTGOING = 1;
-const DAY = 86_400_000;
 const daysAgo = days => new Date(Date.now() - days * DAY).toISOString();
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-let account;
-let admin;
-let agent;
-// The accounts of comments by platform.
-const receiving = {};
-let withMeta = true;
-
-// The API of a signed-in user inside the account of this file.
-const within = (api, accountId) => {
-  const at = path => `${helpdeskUrl()}/api/v1/accounts/${accountId}${path}`;
-  return Object.fromEntries(['get', 'post', 'put', 'patch', 'delete'].map(method => [method, (path, data) => api[method](at(path), data)]));
-};
-const accounts = async () => (await admin.get('/inclamo/comments/accounts')).body.accounts;
-const accountOf = async platform => (await accounts()).find(entry => entry.platform === platform);
-const recheck = platform => admin.post(`/inclamo/comments/accounts/${receiving[platform].id}/recheck`);
 
 test.describe.configure({ timeout: 180_000 });
 
-test.beforeAll(async ({ playwright }) => {
-  const status = await meta.status().catch(() => null);
-  withMeta = status !== null;
-  if (!withMeta) return;
-  // A stack with the stand-in Meta but without the app's secret is set up wrong: said, not skipped.
-  expect(status.configured, "the stand-in Meta holds the stack's app secret").toBe(true);
-  await meta.page();
-  await meta.actions({ refuse: null, silent: 0 });
-  await meta.reading(null);
-
-  const request = await playwright.request.newContext({ baseURL: process.env.HELPDESK_URL });
-  const administrator = await apiAs(request, users.admin);
-  account = await accountNamed(administrator, COMMENTS_ACCOUNT);
-  admin = within(administrator, account);
-  agent = within(await apiAs(request, users.agent), account);
-  // The Page was connected before the stand-in knew it.
-  for (const platform of [FACEBOOK, INSTAGRAM]) {
-    receiving[platform] = await eventually(() => accountOf(platform), Boolean, { timeout: 60_000 });
-    await recheck(platform);
-    receiving[platform] = await accountOf(platform);
-    expect(receiving[platform], JSON.stringify(receiving[platform])).toMatchObject({ receiving: true, stopped_reason: null, unread_since: null });
-  }
-  // A comment of the second in which receiving started would count as an old one.
-  await sleep(2_000);
-});
+test.beforeAll(({ playwright }) => findStore(playwright));
 
 test.beforeEach(async () => {
   test.skip(!withMeta, 'this stack has no stand-in Meta');
 });
 
 // --- helpers of this file ---------------------------------------------------
-
-// The post as the section lists it, found by its text.
-const listed = async caption => (await agent.get('/inclamo/comments/posts')).body.posts.find(post => post.caption === caption);
-const conversationsOf = async post => (await agent.get(`/inclamo/comments/posts/${post.id}/conversations`)).body.conversations;
-const messagesOf = async id => (await agent.get(`/conversations/${id}/messages`)).body.payload || [];
-const cardOf = async id => (await agent.get(`/inclamo/comments/conversations/${id}/card`)).body;
-
-// A person's comment under a new post, with the conversation it opened.
-async function commented(platform, { words = 'How much is it?', name = 'Jamie Example', ad = false } = {}) {
-  const from = person(name);
-  const caption = `New lamps ${run} ${from.id.slice(-5)}`;
-  const postId = await meta.post(platform, caption, { ad });
-  const comment = await meta.comment(postId, from, words);
-  expect(comment.status, "the helpdesk's answer to the event").toBe(200);
-  const post = await eventually(() => listed(caption), found => found?.counts.received === 1);
-  const [conversation] = await conversationsOf(post);
-  return { platform, from, caption, postId, words, commentId: comment.id, post, conversationId: conversation.id };
-}
 
 // Reads the account and waits until the post's comments were read.
 async function polled(one) {
@@ -100,23 +37,6 @@ async function polled(one) {
   await recheck(one.platform);
   await eventually(reads, count => count > before);
   await sleep(1_500);
-}
-
-async function openSection(page, user = users.agent) {
-  await signIn(page, user);
-  await page.goto(`/app/accounts/${account}/comments`);
-  await expect(page.getByTestId('inclamo-posts')).toHaveAttribute('data-state', 'ready', { timeout: 45_000 });
-}
-const postRow = (page, one) => page.getByTestId('inclamo-post').filter({ hasText: one.caption });
-
-// The conversation, with the Comments card of its sidebar.
-async function openConversation(page, id) {
-  await signIn(page, users.agent);
-  await page.goto(`/app/accounts/${account}/conversations/${id}`);
-  await openCustomerPane(page);
-  const card = page.getByTestId('inclamo-comment-section');
-  await expect(card).toHaveAttribute('data-state', /ready|direct/, { timeout: 45_000 });
-  return card;
 }
 
 async function replyWith(page, words) {
@@ -129,45 +49,6 @@ async function replyWith(page, words) {
 const reply = (id, words) => eventually(() => messagesOf(id), list => list.some(message => message.content === words)).then(list => list.find(message => message.content === words));
 const settled = (id, words, status) => eventually(() => reply(id, words), message => message.status === status, { timeout: 60_000 });
 const retry = (page, words) => page.locator('[id^="message"]', { hasText: words }).last().locator('button', { has: page.locator('.i-lucide-refresh-ccw') }).click();
-
-// What the account itself wrote under the post.
-const published = async one => (await meta.comments(one.postId)).filter(comment => comment.own).map(comment => comment.text);
-
-// The development store with a product of this run that has a storefront link,
-// connected to the account of this file.
-async function withProduct(work) {
-  const store = await openStore(run);
-  try {
-    const { shown } = await store.storefrontProducts();
-    await admin.post('/inclamo/shopify/connection', bench());
-    // The development store is password-protected and gives no storefront link:
-    // the proxy answers as the open store does.
-    for (const operation of ['product_search', 'product_by_id']) {
-      await proxy.rule({ match: { operation }, effect: 'patch', value: { patch: 'storefront', urls: { [shown.id]: shown.url } } });
-    }
-    return await work(shown);
-  } finally {
-    await proxy.reset();
-    await admin.delete('/inclamo/shopify/connection');
-    const removed = await store.clean();
-    expect(removed.kept).toEqual([]);
-  }
-}
-
-// Picks the product of the post on its card, as the team does. The store's
-// search shows a product it has just made only after a moment.
-async function confirmProduct(card, page, product) {
-  await card.getByTestId('inclamo-post-product-choose').click();
-  const dialog = page.getByTestId('inclamo-post-product-dialog');
-  const row = dialog.getByTestId('inclamo-product').filter({ hasText: product.title }).first();
-  await expect(async () => {
-    await dialog.getByTestId('inclamo-product-query').fill('');
-    await dialog.getByTestId('inclamo-product-query').fill(product.sku);
-    await expect(row).toBeVisible({ timeout: 8_000 });
-  }).toPass({ timeout: 120_000 });
-  await row.getByTestId('inclamo-product-name').click();
-  await expect(card.getByTestId('inclamo-post-product-name')).toHaveText(product.title);
-}
 
 async function sendPrivately(card, page) {
   await card.getByTestId('inclamo-comment-private').click();
@@ -251,8 +132,11 @@ test.describe('A comment is received once', () => {
       for (let poll = 0; poll < 2; poll += 1) {
         const failures = async () => (await meta.requests()).filter(call => call.outcome === 'refused' && /\/published_posts$/.test(call.path)).length;
         const before = await failures();
-        await recheck(FACEBOOK);
-        await eventually(failures, count => count > before);
+        // Asked while the last reading still goes on, the helpdesk starts no other.
+        await eventually(async () => {
+          await recheck(FACEBOOK);
+          return failures();
+        }, count => count > before, { every: 1_000 });
       }
       await eventually(() => accountOf(FACEBOOK), entry => entry.unread_since && entry.read_error);
       await openSection(page, users.admin);

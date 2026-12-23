@@ -35,8 +35,10 @@
 //   POST   /__e2e/comments    { item_id, text, username?, display_name?, parent_comment_id?,
 //                             owner?, create_time?, image_url?, status?, deliver? }: a comment,
 //                             told of on the webhook unless deliver is false: { comment_id, status }
-//   POST   /__e2e/change      { comment_id, action, deliver? }: delete, set_to_hidden,
-//                             set_to_friends_only or set_to_public, as a person or TikTok does it
+//   POST   /__e2e/change      { comment_id, action, deliver?, at? }: delete, set_to_hidden,
+//                             set_to_friends_only or set_to_public, as a person or TikTok does it;
+//                             with `at` (milliseconds) only the event of a change of that time
+//                             comes, late, and the comment stays as it is
 //   POST   /__e2e/redeliver   { comment_id }: the comment's last event again, signed anew
 //   POST   /__e2e/publishing  { public?: true | false, refuse?: { code, message, count } | null }
 //                             whether TikTok makes the helpdesk's next replies public (false:
@@ -148,7 +150,7 @@ export function createStandIn({ appId, appSecret, fetchImpl = fetch, quiet = fal
 
   // Told only of accounts whose owner allowed the app to see comments, of the posts
   // the app asked about, and only where the app gave an address.
-  async function tell(comment, action) {
+  async function tell(comment, action, at = now()) {
     const live = state.grants.some(grant => grant.open_id === comment.open_id && !grant.revoked && grant.scopes.includes('comment.list'));
     if (!live || !state.callbackUrl || (state.itemList && !state.itemList.includes(comment.video_id))) return null;
     const event = {
@@ -159,7 +161,7 @@ export function createStandIn({ appId, appSecret, fetchImpl = fetch, quiet = fal
         ...(comment.parent_comment_id ? { parent_comment_id: comment.parent_comment_id } : {}),
         comment_type: comment.parent_comment_id ? 'reply' : 'comment',
         comment_action: action,
-        timestamp: now(),
+        timestamp: at,
         unique_identifier: comment.unique_identifier,
         text: comment.text,
       },
@@ -468,6 +470,7 @@ export function createStandIn({ appId, appSecret, fetchImpl = fetch, quiet = fal
     'POST change': async data => {
       const comment = state.comments.get(String(data.comment_id));
       if (!comment || !(data.action in CHANGES)) return bad('a change needs a known comment and an action of TikTok');
+      if (data.at) return { status: await tell(comment, data.action, Number(data.at)) };
       if (data.action === 'delete') remove(comment);
       else comment.status = CHANGES[data.action];
       return { status: data.deliver === false ? null : await tell(comment, data.action) };

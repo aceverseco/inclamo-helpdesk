@@ -31,6 +31,24 @@ function tiktokAnswer(method, url, body) {
   return null;
 }
 
+// The comment that waits in the conversations 51 to 55 (docs/ai-connector.md §5.6):
+// under an Instagram post with a confirmed product, but 55 under a TikTok video.
+const COMMENTS = { 51: 'Win at our casino', 52: 'My number is 555 0100 4477', 53: 'How much is it?', 54: 'Is it oak?', 55: 'I want one' };
+function commentAnswer(method, url, body) {
+  const [, id, rest] = url.match(/\/inclamo\/ai\/conversations\/(5[1-5])\/comment(.*)$/) || [];
+  if (!id) return null;
+  const tiktok = id === '55';
+  if (method === 'GET') {
+    return [200, {
+      platform: tiktok ? 'tiktok' : 'instagram', post: { id: '31', product: { product_id: 'gid://shopify/Product/8123' } }, thread: [],
+      comment: { id: `9${id}`, text: COMMENTS[id], author: 'Jamie' }, allowed: { reply: true, send_product: !tiktok, private_message: !tiktok, hide: true, like: true },
+      where_to_buy: tiktok ? 'basket' : null,
+    }];
+  }
+  if (rest === '/finish') return [200, { status: 'resolved' }];
+  return [200, body.action === 'reply' ? { outcome: 'draft', id: '7' } : { outcome: 'done', id: '6' }];
+}
+
 before(async () => {
   // A helpdesk that records what the stand-in asks of it.
   helpdesk = createServer((request, response) => {
@@ -45,7 +63,8 @@ before(async () => {
         return;
       }
       // Conversations 61 to 64 are TikTok Shop conversations (docs/ai-connector.md §5.5).
-      const tiktok = tiktokAnswer(request.method, request.url, body ? JSON.parse(body) : null);
+      // Conversations 51 to 55 hold comments (§5.6).
+      const tiktok = tiktokAnswer(request.method, request.url, body ? JSON.parse(body) : null) || commentAnswer(request.method, request.url, body ? JSON.parse(body) : null);
       if (tiktok) {
         response.writeHead(tiktok[0], { 'Content-Type': 'application/json' });
         response.end(JSON.stringify(tiktok[1]));
@@ -228,6 +247,33 @@ test('in a TikTok Shop conversation answers from the buyer\'s TikTok orders with
   assert.ok(!calls.some(call => /\/conversations\/6[1-4]\/(orders|proposals)/.test(call.url)), 'no store order call in a TikTok Shop conversation');
   const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
   assert.ok(log.some(entry => entry.kind === 'tiktok_channel' && entry.conversation_id === 61 && entry.channel === 'tiktok_shop'));
+});
+
+test('in a conversation of comments proposes by the comment and ends its turn, never replies, and leaves a comment of no rule to the test', async () => {
+  const { connection_id: id } = await connect();
+  calls.length = 0;
+  for (const conversationId of [51, 52, 53, 54, 55]) {
+    const channel = conversationId === 55 ? 'tiktok_comment' : 'instagram_comment';
+    const raw = JSON.stringify(event({ content: COMMENTS[conversationId], conversation: { id: conversationId, inbox_id: 3, status: 'pending', custom_attributes: { inclamo_channel: channel } } }));
+    assert.equal((await post(`/webhooks/${id}`, raw, signed(raw))).status, 200);
+  }
+  await agent.idle();
+
+  const made = conversation => calls.filter(call => call.url.includes(`/conversations/${conversation}/`) && call.method === 'POST')
+    .map(call => (call.url.endsWith('/finish') ? 'finish' : `${call.body.category} ${call.body.action}`));
+  assert.deepEqual(made(51), ['spam hide', 'finish']);
+  assert.deepEqual(made(52), ['personal_data private_message', 'personal_data hide', 'finish']);
+  assert.deepEqual(made(53), ['wants_to_buy send_product', 'wants_to_buy reply', 'finish']);
+  assert.deepEqual(made(54), []);
+  assert.deepEqual(made(55), ['wants_to_buy reply', 'finish']);
+  assert.ok(!calls.some(call => /\/conversations\/5[1-5]\/reply$/.test(call.url)), 'no protected reply in a conversation of comments');
+
+  const act = { comment_id: '954', category: 'product_question', language: 'en', action: 'reply', text: 'Solid oak, a secret text.' };
+  assert.deepEqual((await post('/__e2e/comment-tool', { conversation_id: 54, tool: 'act', payload: act, account_id: 1 })).body, { status: 200, body: { outcome: 'draft', id: '7' } });
+  assert.equal((await post('/__e2e/comment-tool', { conversation_id: 54, tool: 'delete', account_id: 1 })).status, 400);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
+  assert.ok(log.some(entry => entry.kind === 'comment_act' && entry.conversation_id === 54 && entry.outcome === 'draft'));
+  assert.ok(!JSON.stringify(log).includes('a secret text'));
 });
 
 test('takes no turn for its own replies, private notes, other inboxes or a conversation that is not pending', async () => {

@@ -224,6 +224,14 @@ describe("the AI agent's settings in the Comments section", () => {
     expect(commentsApi.setWhereToBuy).toHaveBeenLastCalledWith(7, null);
   });
 
+  it('asks nothing about where to buy for a TikTok account that is not connected', async () => {
+    commentsApi.accounts.mockImplementation(() => answers({ accounts: [{ ...tiktok, receiving: false, stopped_reason: 'disconnected' }] }));
+    await show();
+    expect(at('inclamo-comment-account').exists()).toBe(true);
+    expect(at('inclamo-where-to-buy').exists()).toBe(false);
+    expect(at('inclamo-ai-where-to-buy').exists()).toBe(false);
+  });
+
   it('has words for every kind of comment, mode and stop the helpdesk knows', () => {
     const { CATEGORIES, SETTINGS, STOPS } = en.COMMENTS.AI;
     const categories = [
