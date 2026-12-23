@@ -59,23 +59,24 @@ RSpec.describe Inclamo::Meta::Gallery do
       expect(meta_calls).to have_been_made.times(4)
     end
 
-    it 'shows a Reel that is among the posts too once, by its own record and the date it came out' do
+    it 'shows a Reel that is among the posts too once, by its own record, with the picture of its post and the date it came out' do
       stub_example_page
       stub_example_instagram
 
       reel = answer[:publications].find { |one| one[:id] == '100000000000001_1006' }
 
       expect(reel).to include(type: 'reel', caption: 'How we make a sole, step by step', published_at: '2026-12-01T10:00:00Z',
-                              preview_url: 'https://scontent.example.com/sole-reel.jpg')
+                              preview_url: 'https://scontent.example.com/sole-post.jpg')
     end
 
     it 'shows such a Reel once also when its own record is the newer of the two' do
-      reel = { id: '9100', post_id: '1', description: 'As a Reel', created_time: (newest + 1.minute).iso8601, permalink_url: '/reel/9100/' }
+      reel = { id: '9100', post_id: '1', description: 'As a Reel', picture: 'https://scontent.example.com/small.jpg', created_time: (newest + 1.minute).iso8601, permalink_url: '/reel/9100/' }
       stub_meta(posts, meta_posts([1, 2], newest: newest))
       stub_meta(reels, { data: [reel] })
       stub_meta(media)
 
-      expect(answer[:publications].pluck(:id, :caption)).to eq([['100000000000001_1', 'As a Reel'], ['100000000000001_2', 'Post 2']])
+      expect(answer[:publications].pluck(:id, :caption, :preview_url))
+        .to eq([['100000000000001_1', 'As a Reel', 'https://scontent.example.com/small.jpg'], ['100000000000001_2', 'Post 2', nil]])
     end
 
     it 'names a Reel whose post id Meta has not given by its post, when that is listed' do

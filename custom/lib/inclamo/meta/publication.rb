@@ -32,13 +32,15 @@ module Inclamo
       end
 
       # One publication of two such records, at the place of this one. The
-      # Reel's own record says more; the post's has the id for sure. Of the two
+      # Reel's own record says more; the post's has the id for sure and the
+      # picture in full size, where the Reel's is 160 pixels wide. Of the two
       # dates this one is the later, the one it came out on: a video may have
       # been uploaded long before.
       def joined_with(twin)
         reel, post = listed_id == video_id ? [self, twin] : [twin, self]
         reel.dup.tap do |one|
           one.id ||= post.id
+          one.preview_url = post.preview_url || reel.preview_url
           one.published_at = published_at
         end
       end
