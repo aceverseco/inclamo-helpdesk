@@ -7747,7 +7747,7 @@ components:
     CommentProposal:
       type: object
       description: An action the AI agent proposed for a comment. A draft is one in the state `draft`.
-      required: [id, state, action, category, language, comment_id, message_id, conversation_id, platform, post, author_name, comment, text, sent_text, edited, introduction, marker, product, reason, refusal, decided_by, decided_at, created_at]
+      required: [id, state, action, category, language, comment_id, message_id, conversation_id, platform, post, author_name, comment, text, sent_text, edited, introduction, marker, text_limit, text_unit, product, reason, refusal, decided_by, decided_at, created_at]
       properties:
         id: {type: integer}
         state:
@@ -7786,6 +7786,14 @@ components:
         edited: {type: boolean}
         introduction: {type: ['string', 'null'], description: What a private message opens with.}
         marker: {type: ['string', 'null'], description: The words the helpdesk ends a public reply with.}
+        text_limit:
+          type: ['integer', 'null']
+          description: |
+            What the platform leaves for the draft's words beside those the helpdesk
+            adds: the marker, the introduction, a product's title, price and address
+            as they were when it was proposed. Null for one that is no draft or has no
+            words, and where the platform does not say its limit.
+        text_unit: {type: ['string', 'null'], enum: [characters, bytes, utf16, null], description: 'What the limit counts; `utf16` counts an emoji as two.'}
         product:
           type: ['object', 'null']
           properties:
@@ -7860,13 +7868,14 @@ components:
           description: The last 30 comments of the conversation, oldest first.
           items:
             type: object
-            required: [id, author, text, created_at, state]
+            required: [id, author, text, created_at, state, waiting]
             properties:
               id: {type: string}
               author: {type: string, enum: [person, store, agent]}
               text: {type: string, description: Empty once its author deleted it.}
               created_at: {type: ['string', 'null'], format: date-time}
               state: {type: string, enum: [visible, hidden, deleted]}
+              waiting: {type: boolean, description: 'Whether it was given to the agent and no turn at it has ended yet.'}
         allowed:
           type: object
           description: What the platform and the time still permit for the comment.

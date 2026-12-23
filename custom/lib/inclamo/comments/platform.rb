@@ -65,6 +65,20 @@ module Inclamo
         nil
       end
 
+      # The most a public reply holds, counted as #reply_text_length does; nil
+      # where the platform does not say it.
+      def reply_text_limit
+        nil
+      end
+
+      def reply_text_length(text)
+        text.length
+      end
+
+      def reply_text_unit
+        'characters'
+      end
+
       # The platform's id of the comment a public reply is posted under.
       def reply_target(comment)
         comment.external_id

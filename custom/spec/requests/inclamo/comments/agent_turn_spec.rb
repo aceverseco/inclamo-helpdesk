@@ -91,7 +91,7 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(action).to have_attributes(user: nil, outcome: 'done')
       message = comment.reload.direct_message
       expect(message).to have_attributes(sender: bot, inbox: page_inbox)
-      expect(message.content_attributes['inclamo_comment']).to eq('action_id' => proposals.first.id.to_s, 'from_draft' => false)
+      expect(message.content_attributes['inclamo_comment']).to eq('action_id' => proposals.first.id.to_s, 'from_draft' => false, 'conversation_id' => conversation.display_id)
       expect(conversation.messages.outgoing).to be_empty
     end
 
@@ -324,7 +324,7 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(published_texts).to eq(['It is 49 pounds and in stock. (AI assistant)'])
       message = conversation.messages.outgoing.first
       expect(message).to have_attributes(sender: bot, content: 'It is 49 pounds and in stock. (AI assistant)', status: 'sent')
-      expect(message.content_attributes['inclamo_comment']).to eq('action_id' => proposals.last.id.to_s, 'from_draft' => false)
+      expect(message.content_attributes['inclamo_comment']).to eq('action_id' => proposals.last.id.to_s, 'from_draft' => false, 'conversation_id' => conversation.display_id)
       expect(proposals.last).to have_attributes(state: 'done', message: message)
       expect(conversation.reload).to be_resolved
       expect(comment.reload.reply_external_id).to be_present
@@ -569,6 +569,18 @@ RSpec.describe "The AI agent's turn at a comment" do
 
       expect(finishes(later)).to eq('resolved')
       expect(turn).to have_attributes(state: 'finished', result: 'resolved')
+    end
+
+    it 'tells which comments of the thread still wait' do
+      later = comes('And the shade?')
+      waiting = -> { agent_calls(:get)['thread'].to_h { |one| one.values_at('text', 'waiting') } }
+      expect(waiting.call).to eq('How much is the lamp?' => true, 'And the shade?' => true)
+
+      in_mode('spam', 'auto')
+      stub_hiding
+      proposes(:hide, category: 'spam')
+      expect(finishes).to eq('pending')
+      expect(waiting.call).to eq(comment.text => false, later.text => true)
     end
 
     it 'leaves a conversation that a person took' do

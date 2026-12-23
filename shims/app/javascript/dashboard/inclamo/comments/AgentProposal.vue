@@ -10,7 +10,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import AgentRecord from './AgentRecord.vue';
 import { commentsApi } from './api';
 import { decisionError, reasonText, refusalText } from './agentWords';
-import { platformName } from './words';
+import { lengthIn, platformName } from './words';
 import { t } from '../i18n';
 
 const props = defineProps({
@@ -19,9 +19,6 @@ const props = defineProps({
 const emit = defineEmits(['decided', 'stale']);
 
 const ICONS = { reply: Globe, private_message: Lock, send_product: Lock, hide: EyeOff, like: Heart };
-// What TikTok takes in one reply, the added words included; an emoji counts as
-// two there, as in a string here. No other platform is known to have a limit.
-const TIKTOK_REPLY = 1200;
 
 const editing = ref(false);
 const text = ref('');
@@ -35,9 +32,10 @@ const hasText = computed(() => ['reply', 'private_message', 'send_product'].incl
 const proposed = computed(() => (props.proposal.text || '').trim());
 const words = computed(() => (editing.value ? text.value.trim() : proposed.value));
 const blocked = computed(() => refusalText(props.proposal.refusal));
+// What is left beside the words the helpdesk adds; null where the platform's limit is not known.
 const room = computed(() => {
-  if (!isReply.value || props.proposal.platform !== 'tiktok') return null;
-  return TIKTOK_REPLY - words.value.length - 1 - (props.proposal.marker || '').length;
+  const { text_limit: limit, text_unit: unit } = props.proposal;
+  return typeof limit === 'number' ? limit - lengthIn(unit, words.value) : null;
 });
 // A product may go without a word of the agent's; any other text may not be empty.
 const ready = computed(() => !blocked.value && (room.value === null || room.value >= 0) && (!hasText.value || Boolean(words.value) || !proposed.value));

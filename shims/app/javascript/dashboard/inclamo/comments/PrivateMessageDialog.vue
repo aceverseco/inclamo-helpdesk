@@ -7,7 +7,7 @@ import { computed, ref } from 'vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ProductSearch from '../components/ProductSearch.vue';
 import { commentsApi } from './api';
-import { explain, platformName, webPage } from './words';
+import { explain, lengthIn, platformName, webPage } from './words';
 import { money } from '../format';
 import { t } from '../i18n';
 
@@ -80,8 +80,7 @@ const withoutProduct = () => {
 const words = computed(() => text.value.trim());
 const left = computed(() => {
   const limit = draft.value?.text_limit ?? props.limits.text_limit;
-  const used = props.limits.text_unit === 'bytes' ? new TextEncoder().encode(words.value).length : [...words.value].length;
-  return limit - used;
+  return limit - lengthIn(props.limits.text_unit, words.value);
 });
 const price = computed(() => {
   const now = draft.value?.product.price;

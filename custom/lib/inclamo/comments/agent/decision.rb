@@ -119,6 +119,8 @@ module Inclamo
           rules = @comment.platform_rules
           reason = @product ? @product.offer.text_refusal(text, rules) : rules.private_text_refusal(text)
           raise NotAllowed, reason if reason
+
+          @checked = true
         end
 
         # --- the place it takes --------------------------------------------------
@@ -158,7 +160,7 @@ module Inclamo
             category: @request.category, language: @request.language, introduction: (@request.introduction if @request.private?),
             proposed_text: (@request.text if @request.reply? || @request.private?), text_digest: (Pace.digest(@request.text) if @request.reply?),
             product_id: @product&.product_id, variant_id: @product&.variant_id, product_title: @product&.title&.first(255)
-          )
+          ).tap { |one| one.added_length = Room.added(one, @product, @comment.platform_rules) if @request.private? && @checked }
         end
 
         def carry_out(proposal)

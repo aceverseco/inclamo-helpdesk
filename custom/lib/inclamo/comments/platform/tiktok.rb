@@ -37,7 +37,19 @@ module Inclamo
         # as two. Should TikTok count bytes, it refuses a shorter text than this, and
         # its own words are shown with the refusal.
         def reply_text_refusal(text)
-          :tiktok_reply_too_long if text.encode('UTF-16LE').bytesize / 2 > REPLY_LIMIT
+          :tiktok_reply_too_long if reply_text_length(text) > reply_text_limit
+        end
+
+        def reply_text_limit
+          REPLY_LIMIT
+        end
+
+        def reply_text_length(text)
+          text.encode('UTF-16LE').bytesize / 2
+        end
+
+        def reply_text_unit
+          'utf16'
         end
 
         # Replies stand under first-level comments. TikTok says which comment a reply

@@ -21,7 +21,7 @@ module Inclamo
         def as_json(*)
           {
             platform: @comment.platform, post: post, comment: entry(@comment).slice(:id, :text, :created_at).merge(author: @comment.author_name),
-            thread: around.map { |one| entry(one).merge(author: author(one)) }, allowed: allowed, where_to_buy: where_to_buy
+            thread: around.map { |one| entry(one).merge(author: author(one), waiting: waiting.include?(one.id)) }, allowed: allowed, where_to_buy: where_to_buy
           }
         end
 
@@ -59,6 +59,12 @@ module Inclamo
 
         def by_agent
           @by_agent ||= Inclamo::CommentProposal.where(message_id: around.filter_map(&:message_id)).pluck(:message_id)
+        end
+
+        # The comments nobody has finished a turn at: the agent's next finish ends
+        # those written before its comment too.
+        def waiting
+          @waiting ||= Inclamo::CommentTurn.waiting.where(comment_id: around.map(&:id)).pluck(:comment_id)
         end
 
         def allowed

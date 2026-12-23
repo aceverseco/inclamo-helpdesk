@@ -69,6 +69,11 @@ module Inclamo
         rules.private_text_refusal(with_link(private_text, rules.name, LONGEST_ID))
       end
 
+      # How long the message is with the longest address it may get, as the platform counts.
+      def text_length(private_text, rules)
+        rules.private_text_length(with_link(private_text, rules.name, LONGEST_ID))
+      end
+
       # The lowest price among what can be bought now, or among everything when
       # nothing can: { amount:, currency:, from: }, `from` when others cost more.
       def price

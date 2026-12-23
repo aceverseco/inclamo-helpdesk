@@ -88,6 +88,7 @@ module Inclamo
         def carry_out!
           Carrier.new(@proposal, by: @user).carry_out!
           Turns.decided!(@proposal)
+          DraftSent.announce!(@proposal) if @proposal.private?
         rescue NotAllowed
           @proposal.update!(state: KEPT, sent_text: nil, edited: false, decided_by: nil, decided_at: nil) if @proposal.refused?
           raise

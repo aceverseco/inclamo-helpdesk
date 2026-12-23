@@ -13,6 +13,7 @@ module Inclamo
     #   Notes       the agent's notes, which go with a deleted comment
     #   Outcome     what followed on the platform
     #   Drafts      what a person makes of a draft
+    #   DraftSent   tells the agent of a private one a person sent
     #   Switch      the store's "AI answers comments"
     module Agent
       # What a message that began as the agent's says of itself, in its content_attributes.
@@ -92,7 +93,13 @@ module Inclamo
       end
 
       def attributes_of(proposal)
-        { MESSAGE_ATTRIBUTE => { 'action_id' => proposal.id.to_s, 'from_draft' => proposal.from_draft? } }
+        { MESSAGE_ATTRIBUTE => mark_of(proposal) }
+      end
+
+      # A private message stands in another conversation, so the mark names the one
+      # of the comment, by the id every call of the agent takes.
+      def mark_of(proposal)
+        { 'action_id' => proposal.id.to_s, 'from_draft' => proposal.from_draft?, 'conversation_id' => proposal.comment.thread&.conversation&.display_id }
       end
 
       # The proposal an action carries out: named by it once it is done, or by the

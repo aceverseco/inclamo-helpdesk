@@ -16,6 +16,13 @@ export const platformIcon = platform => PLATFORMS[platform]?.icon || MessageCirc
 // is a page of the web.
 export const webPage = address => (/^https:\/\//i.test(address || '') ? address : undefined);
 
+// How long a text is as the platform counts it: `text_unit` of a limit.
+const LENGTHS = {
+  bytes: text => new TextEncoder().encode(text).length,
+  utf16: text => text.length,
+};
+export const lengthIn = (unit, text) => LENGTHS[unit]?.(text) ?? [...text].length;
+
 // A refused call: the helpdesk's sentence, then the platform's own words.
 export const explain = (error, fallback, platform) => {
   const { message, reason } = error?.response?.data || {};

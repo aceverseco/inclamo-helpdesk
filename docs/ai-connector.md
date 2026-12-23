@@ -328,7 +328,9 @@ status (`app/listeners/agent_bot_listener.rb`,
 `app/models/concerns/message_filter_helpers.rb:8-10`): the shopper's, its own
 replies, the team's replies **and the team's private notes**. It also gets
 `conversation_opened`, `conversation_resolved`, `conversation_status_changed`,
-`conversation_updated` and `webwidget_triggered`.
+`conversation_updated` and `webwidget_triggered`, and one event of the helpdesk's
+own, `inclamo_comment_draft_sent` (§5.6), which has no message and asks for no
+turn.
 
 Take a turn only for a `message_created` where:
 - `message_type` is `incoming` (only the shopper's messages are; the
@@ -640,8 +642,8 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
   },
   "comment": { "id": "905", "text": "how much?", "author": "anna_k", "created_at": "2026-12-22T10:00:00Z" },
   "thread": [
-    { "id": "904", "author": "person", "text": "so pretty", "created_at": "2026-12-22T09:58:00Z", "state": "visible" },
-    { "id": "905", "author": "person", "text": "how much?", "created_at": "2026-12-22T10:00:00Z", "state": "visible" }
+    { "id": "904", "author": "person", "text": "so pretty", "created_at": "2026-12-22T09:58:00Z", "state": "visible", "waiting": true },
+    { "id": "905", "author": "person", "text": "how much?", "created_at": "2026-12-22T10:00:00Z", "state": "visible", "waiting": true }
   ],
   "allowed": { "reply": true, "send_product": true, "private_message": true, "hide": true, "like": true },
   "where_to_buy": null
@@ -657,7 +659,9 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
   is the last 30 comments of the conversation, oldest first, `comment` among
   them. `thread[].author` is `person`, `store` (the team, here or in the
   platform's own app) or `agent`; `state` is `visible`, `hidden` or `deleted`,
-  whose text is empty.
+  whose text is empty. `waiting` is `true` for a comment that was given to the
+  agent and whose turn has not ended, `comment` among them: `finish` ends those
+  written before `comment` with it, so answer what they ask too.
 - `allowed` is what the platform and the time still permit for this comment.
   Do not offer the model what is `false`. The store's mode is not in it. Under a
   TikTok video `send_product` and `private_message` are always `false`: TikTok
@@ -795,9 +799,22 @@ that the store did not answer.
 - When a person sends one of the agent's drafts, as it was or edited, the
   outgoing `message_created` of the published reply or of the private message
   carries `content_attributes.inclamo_comment` =
-  `{"action_id": "…", "from_draft": true}`; the agent's own carries
-  `"from_draft": false`. `action_id` is the `id` of the action's answer. The
-  event asks for no turn.
+  `{"action_id": "…", "from_draft": true, "conversation_id": 42}`; the agent's
+  own carries `"from_draft": false`. `action_id` is the `id` of the action's
+  answer, `conversation_id` the comment's conversation, by its display id: a
+  private message stands in the person's direct conversation, which is another
+  one. The event asks for no turn.
+- That event comes only from a connected inbox, and a private message may be
+  written into one that is not; when the platform's echo was faster, the mark
+  comes in a `message_updated`. So each time a person sends one of the agent's
+  **private** drafts, the helpdesk also delivers, as in §2.1:
+  `{"event": "inclamo_comment_draft_sent", "account": {"id": 1, "name": "…"},
+  "conversation": {"id": 42, "inbox_id": 7}, "comment_id": "905", "action":
+  "private_message", "inclamo_comment": {"action_id": "…", "from_draft": true,
+  "conversation_id": 42}}`. `conversation` is the comment's; `action` may be
+  `send_product`. It comes once the platform took the message, not when it is
+  unknown whether it did. It asks for no turn. Count by `action_id`: the message
+  may bring the same mark.
 - When its author deletes a comment, `message_updated` carries
   `content_attributes.deleted` = `true` and a line in place of the text, for the
   comment's message and for each of the agent's notes erased with it. A service

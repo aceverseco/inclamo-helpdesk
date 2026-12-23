@@ -156,7 +156,7 @@ describe("the AI agent's part of the card beside a conversation", () => {
   });
 
   it('counts what TikTok takes with the words that are added', async () => {
-    proposalsAre([proposal({ platform: 'tiktok' })]);
+    proposalsAre([proposal({ platform: 'tiktok', text_limit: 1185, text_unit: 'utf16' })]);
     await show();
     await press('inclamo-ai-draft-edit');
     await at('inclamo-ai-draft-text').setValue('a'.repeat(1185));
@@ -165,6 +165,18 @@ describe("the AI agent's part of the card beside a conversation", () => {
 
     await at('inclamo-ai-draft-text').setValue(`${'a'.repeat(1184)}\u{1F600}`);
     expect(text('inclamo-ai-draft-room')).toContain('shorten it by 1.');
+    expect(at('inclamo-ai-draft-send').attributes('disabled')).toBeDefined();
+  });
+
+  it('counts a private message as its platform does', async () => {
+    proposalsAre([proposal({ action: 'private_message', platform: 'instagram', marker: null, text_limit: 100, text_unit: 'bytes' })]);
+    await show();
+    await press('inclamo-ai-draft-edit');
+    await at('inclamo-ai-draft-text').setValue('ї'.repeat(50));
+    expect(text('inclamo-ai-draft-room')).toBe('Room left: 0');
+
+    await at('inclamo-ai-draft-text').setValue('ї'.repeat(51));
+    expect(text('inclamo-ai-draft-room')).toBe('Too long for Instagram with the words the helpdesk adds: shorten it by 2.');
     expect(at('inclamo-ai-draft-send').attributes('disabled')).toBeDefined();
   });
 

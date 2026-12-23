@@ -92,12 +92,17 @@ A conversation SHALL be resolved when the agent finished with the comment and no
 - **THEN** ten minutes later the conversation is resolved or the team's, by the same rule as after a finished turn
 
 ### Requirement: A draft is decided once, by a member of the inbox
-A member of the comments inbox SHALL send a draft as it is, send it edited or reject it, and only the first decision SHALL count. A draft SHALL go when its comment is deleted by its author or answered by somebody else, or its conversation is deleted, and SHALL NOT be sent while the comment is hidden. When the author deletes a comment, the notes the agent wrote since it came SHALL lose their words. A draft the platform refused SHALL NOT be lost.
+A member of the comments inbox SHALL send a draft as it is, send it edited or reject it, and only the first decision SHALL count. A draft SHALL go when its comment is deleted by its author or answered by somebody else, or its conversation is deleted, and SHALL NOT be sent while the comment is hidden. When the author deletes a comment, the notes the agent wrote since it came SHALL lose their words. A draft the platform refused SHALL NOT be lost. When a person sent one of its private drafts, the agent SHALL be told so once, whatever inbox the message went into.
 
 #### Scenario: Two people send one draft
 
 - **WHEN** two members send the same draft at the same moment
 - **THEN** it is published once, and the second one hears that it is decided already
+
+#### Scenario: A private draft is sent into an inbox the agent does not answer in
+
+- **WHEN** a member sends the agent's private draft, and the person's direct conversation is in an inbox the agent is not connected to
+- **THEN** the agent hears that its draft was sent, by which comment and in which conversation, without the words of the message
 
 #### Scenario: The comment is deleted while its draft waits
 
@@ -110,7 +115,7 @@ A member of the comments inbox SHALL send a draft as it is, send it edited or re
 - **THEN** nothing of the earlier draft or reply is published under the new comment
 
 ### Requirement: The Comments section shows the agent's work
-The Comments section SHALL list the drafts that wait, each with its comment, what will happen and the words the helpdesk adds, and SHALL show under a comment the agent's drafts, what it did by itself and why it left the comment to the team. A draft that cannot be sent SHALL say why. A draft somebody else decided about SHALL stay on screen and say what became of it. The agent's settings SHALL be open to every member who may see the section, and SHALL be changed only by an administrator.
+The Comments section SHALL list the drafts that wait, each with its comment, what will happen and the words the helpdesk adds, and SHALL show under a comment the agent's drafts, what it did by itself and why it left the comment to the team. A draft that cannot be sent SHALL say why, and one longer than the platform takes, with the words the helpdesk adds, SHALL say by how much, where the platform's limit is known. A draft somebody else decided about SHALL stay on screen and say what became of it. The agent's settings SHALL be open to every member who may see the section, and SHALL be changed only by an administrator.
 
 #### Scenario: A colleague was first
 

@@ -138,6 +138,7 @@ RSpec.describe 'The AI agent under a TikTok video' do
     it 'is refused as an edited draft, which waits on' do
       expect(proposes(:reply)).to include('outcome' => 'draft')
       finishes
+      expect(section(:get, 'drafts')['drafts'].sole).to include('text_limit' => longest.length, 'text_unit' => 'utf16')
 
       expect(section(:post, "drafts/#{proposals.last.id}/send", text: "#{longest}a")['error']).to eq('text_too_long')
       expect(proposals.last).to have_attributes(state: 'draft', sent_text: nil)

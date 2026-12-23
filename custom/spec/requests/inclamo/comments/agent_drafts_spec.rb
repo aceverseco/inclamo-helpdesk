@@ -71,7 +71,7 @@ RSpec.describe "The AI agent's drafts" do
 
       expect(published_texts).to eq(['It is 49 pounds and in stock. (AI assistant)'])
       expect(reply).to have_attributes(sender: agent, status: 'sent')
-      expect(reply.content_attributes).to include('inclamo_comment' => { 'action_id' => draft.id.to_s, 'from_draft' => true }, 'in_reply_to' => comment.message_id)
+      expect(reply.content_attributes).to include('inclamo_comment' => { 'action_id' => draft.id.to_s, 'from_draft' => true, 'conversation_id' => conversation.display_id }, 'in_reply_to' => comment.message_id)
       expect(draft.reload).to be_done
       expect(conversation.reload).to be_resolved
       expect(section(:get, 'drafts')['drafts']).to be_empty
@@ -177,9 +177,95 @@ RSpec.describe "The AI agent's drafts" do
 
       expect(sent_texts).to eq(["I am the AI assistant of Example Store.\n\nWrite to us here, please."])
       expect(comment.reload.direct_message).to have_attributes(sender: agent)
-      expect(comment.direct_message.content_attributes['inclamo_comment']).to eq('action_id' => draft.id.to_s, 'from_draft' => true)
+      expect(comment.direct_message.conversation).not_to eq(conversation)
+      expect(comment.direct_message.content_attributes['inclamo_comment'])
+        .to eq('action_id' => draft.id.to_s, 'from_draft' => true, 'conversation_id' => conversation.display_id)
       expect(Inclamo::CommentAction.last).to have_attributes(user: agent, kind: 'private_message')
       expect(conversation.reload).to be_resolved
+    end
+
+    describe 'and what the agent hears of it' do
+      let(:told) { enqueued_jobs.select { |job| job['job_class'] == 'AgentBots::WebhookJob' }.map { |job| ActiveJob::Arguments.deserialize(job['arguments']) } }
+      let(:events) { told.select { |_url, payload| payload[:event] == 'inclamo_comment_draft_sent' } }
+      let(:mark) { { 'action_id' => draft.id.to_s, 'from_draft' => true, 'conversation_id' => conversation.display_id } }
+
+      before do
+        stub_private_messages
+        drafted(:private_message)
+      end
+
+      it "is an event of its own, though the direct inbox is not the agent's" do
+        expect(connection.covers?(page_inbox.id)).to be(false)
+        decide('send', text: 'Write to us here, please.')
+
+        url, payload, type, options = events.sole
+        expect([url, type]).to eq([bot.outgoing_url, :agent_bot_webhook])
+        expect(options).to include(secret: bot.secret, delivery_id: be_present)
+        expect(payload).to eq(event: 'inclamo_comment_draft_sent', account: { id: account.id, name: account.name }, comment_id: comment.id.to_s,
+                              conversation: { id: conversation.display_id, inbox_id: store.inbox_id }, action: 'private_message', inclamo_comment: mark)
+        expect(told.map { |_url, sent| sent.dig(:inbox, :id) }).not_to include(page_inbox.id)
+      end
+
+      it "is the same when the platform's echo wrote the message first" do
+        person = create(:contact_inbox, inbox: page_inbox, contact: conversation.contact, source_id: commenter_id)
+        direct = create(:conversation, account: account, inbox: page_inbox, contact: person.contact, contact_inbox: person)
+        echo = create(:message, account: account, inbox: page_inbox, conversation: direct, message_type: :outgoing, sender: nil, source_id: 'm_private_1',
+                                content: 'Please write to us here.', content_attributes: { external_echo: true })
+        decide('send')
+
+        expect(comment.reload.direct_message).to eq(echo)
+        expect(echo.reload.content_attributes['inclamo_comment']).to eq(mark)
+        expect(events.sole.second[:inclamo_comment]).to eq(mark)
+      end
+
+      it 'is nothing while the message was refused, or nobody knows whether it was sent' do
+        stub_graph(:post, "#{MetaCommentsStubs::PAGE_ID}/messages", graph_error(10_903), status: 400)
+        decide('send')
+        stub_graph_silence(:post, "#{MetaCommentsStubs::PAGE_ID}/messages")
+        decide('send')
+
+        expect(events).to be_empty
+      end
+    end
+
+    describe 'and the room for its words' do
+      def room
+        section(:get, 'drafts')['drafts'].first.values_at('text_limit', 'text_unit')
+      end
+
+      it "is the platform's limit without the introduction" do
+        stub_private_messages
+        drafted(:private_message)
+        limit, unit = room
+        expect([limit, unit]).to eq([2_000 - "I am the AI assistant of Example Store.\n\n".length, 'characters'])
+
+        expect(decide('send', text: 'a' * (limit + 1))['error']).to eq('text_too_long')
+        expect(decide('send', text: 'a' * limit)).to include('state' => 'done')
+        expect(sent_texts.sole.length).to eq(2_000)
+      end
+
+      it "leaves out a product's title, price and address too" do
+        stub_lamp
+        stub_private_messages
+        confirm_lamp
+        drafted(:send_product)
+        limit, = room
+
+        expect(decide('send', text: 'a' * (limit + 1))['error']).to eq('text_too_long')
+        expect(decide('send', text: 'a' * limit)).to include('state' => 'done')
+        # The address is counted with the longest id an action may have.
+        expect(sent_texts.sole.length).to be_between(1_980, 2_000)
+      end
+
+      it 'is not said where the platform names no limit, or the draft has no words' do
+        drafted
+        expect(room).to eq([nil, nil])
+
+        in_mode('spam', 'draft')
+        proposals.delete_all
+        proposes(:hide, comment: comes('Buy followers', of: another_thread), category: 'spam')
+        expect(room).to eq([nil, nil])
+      end
     end
 
     it "takes a person's words into a product's message that had none" do

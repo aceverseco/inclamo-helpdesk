@@ -1663,7 +1663,7 @@
         "PRODUCT_UNNAMED": "a product of the store",
         "TEXT": "Text to send",
         "ROOM": "Room left: {count}",
-        "TOO_LONG": "Too long for {platform} with the words added at the end: shorten it by {count}.",
+        "TOO_LONG": "Too long for {platform} with the words the helpdesk adds: shorten it by {count}.",
         "SEND": {
           "reply": "Publish",
           "private_message": "Send privately",
