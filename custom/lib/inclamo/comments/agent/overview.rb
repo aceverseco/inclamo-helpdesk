@@ -64,13 +64,15 @@ module Inclamo
           }
         end
 
-        # One conversation: the agent's turn at its newest comment, and what it
+        # One conversation: the agent's turn at its newest comment, whether it wrote
+        # a note since, as it does when it hands the comment over, and what it
         # proposed there, the newest first.
         def conversation(thread)
           turn = Inclamo::CommentTurn.of_thread(thread).order(id: :desc).first
           proposals = Inclamo::CommentProposal.of_thread(thread).preload(:decided_by, comment: [:post, { thread: :conversation }]).order(id: :desc).limit(50)
           {
-            turn: turn && { comment_id: turn.comment_id, state: turn.state, result: turn.result, begun_at: turn.begun_at, finished_at: turn.finished_at },
+            turn: turn && { comment_id: turn.comment_id, state: turn.state, result: turn.result, begun_at: turn.begun_at, finished_at: turn.finished_at,
+                            noted: Notes.since?(thread.conversation, turn.begun_at) },
             proposals: proposals.map { |one| proposal(one) }, suggested_product: suggested(thread.post)
           }
         end

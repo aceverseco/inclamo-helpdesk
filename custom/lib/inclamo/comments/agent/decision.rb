@@ -100,7 +100,16 @@ module Inclamo
           raise NotAllowed, reason if reason && Carrier::DONE_BEFORE.exclude?(reason)
 
           refuse('comment_hidden') if @request.reply? && @comment.hidden?
-          refuse('paused') if @request.reply? && Stops.pause_of(@comment.comment_account)
+          refuse_paused! if @request.reply?
+        end
+
+        # Each comment left to the team by the pause is counted once.
+        def refuse_paused!
+          pause = Stops.pause_of(@comment.comment_account)
+          return unless pause
+
+          Stops.passed_by_pause!(pause) unless @comment.proposals.refused.exists?(reason: 'paused')
+          refuse('paused')
         end
 
         # The product a person confirmed for the post, or one the comment itself

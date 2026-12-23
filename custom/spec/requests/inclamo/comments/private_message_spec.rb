@@ -56,6 +56,19 @@ RSpec.describe 'The private message to a comment' do
       expect(direct_conversation.contact_inbox.source_id).to eq(commenter_id)
     end
 
+    it 'loses its words with the direct conversation, and stays the one private message of the comment' do
+      send_privately
+      proposal = create(:inclamo_comment_proposal, comment: comment, action: 'private_message', state: 'done', comment_action: action,
+                                                   proposed_text: 'Here is the lamp', introduction: 'I am the AI assistant')
+
+      direct_conversation.destroy!
+
+      expect(action.reload).to have_attributes(content: nil, outcome: 'done')
+      expect(proposal.reload).to have_attributes(state: 'done', proposed_text: nil, introduction: nil)
+      expect(comment.reload.text).to be_present
+      expect(send_privately['error']).to eq('private_message_sent')
+    end
+
     it "is continued by the person's answer in the same conversation" do
       send_privately
       # Chatwoot asks for the person's profile whenever they write.

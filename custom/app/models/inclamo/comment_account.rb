@@ -42,18 +42,24 @@ class Inclamo::CommentAccount < ApplicationRecord
   after_commit :give_inbox_to_agent, on: %i[create update], if: -> { saved_change_to_inbox_id? && inbox_id }
 
   # The accounts whose comments are received now on the platform: the
-  # installation's switch and its trial list count too.
+  # installation's switch and its trial list count too, and that the store did not
+  # remove the app, which suspends its account.
   def self.receiving(platform)
     return none unless Inclamo::Comments.enabled?(platform)
 
     listed = Inclamo::Comments.trial_accounts
-    scope = on_platform(platform).working
+    scope = on_platform(platform).working.where(account_id: Account.active.select(:id))
     listed == :all ? scope : scope.where(account_id: listed)
   end
 
   # Whether this account's comments are received, answered and acted on now.
   def receiving?
-    enabled? && confirmed_at? && stopped_reason.blank? && inbox_id.present? && Inclamo::Comments.offered_to?(account_id, platform)
+    enabled? && confirmed_at? && stopped_reason.blank? && inbox_id.present? && offered?
+  end
+
+  # Whether the store may have this platform's comments at all now.
+  def offered?
+    account.active? && Inclamo::Comments.offered_to?(account_id, platform)
   end
 
   # The confirmed row of the same Page or Instagram account in another helpdesk

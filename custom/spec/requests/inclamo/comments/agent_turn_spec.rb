@@ -22,9 +22,18 @@ RSpec.describe "The AI agent's turn at a comment" do
                               'allowed' => { 'reply' => true, 'send_product' => true, 'private_message' => true, 'hide' => true, 'like' => true })
       expect(body['post']).to eq('id' => commented_post.id.to_s, 'kind' => 'post', 'caption' => 'Our new desk lamp', 'url' => 'https://www.facebook.com/example/posts/1',
                                  'product' => nil, 'suggested_product' => nil)
-      expect(body['comment']).to eq('id' => comment.id.to_s, 'text' => 'How much is the lamp?', 'author' => 'Jamie Example', 'created_at' => comment.written_at.utc.iso8601)
+      expect(body['comment']).to eq('id' => comment.id.to_s, 'text' => 'How much is the lamp?', 'author' => 'Jamie Example', 'created_at' => comment.written_at.utc.iso8601,
+                                    'attachment' => nil)
       expect(body['thread'].map { |one| one.values_at('author', 'text', 'state') })
         .to eq([['person', '', 'deleted'], ['store', 'Thank you!', 'visible'], ['person', 'How much is the lamp?', 'visible']])
+    end
+
+    it 'names what a comment came with' do
+      comment.update!(attachment_type: 'photo')
+
+      body = agent_calls(:get)
+
+      expect([body['comment'], body['thread'].sole]).to all(include('text' => 'How much is the lamp?', 'attachment' => 'photo'))
     end
 
     it 'has the confirmed product with its price and stock of now, and none when the store does not answer' do
@@ -441,6 +450,105 @@ RSpec.describe "The AI agent's turn at a comment" do
       end
     end
 
+    # What a person does there comes by the helpdesk's own calls.
+    describe 'that waits while a person takes the conversation' do
+      def person_calls(verb, path, **params)
+        public_send(verb, "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}#{path}", params: params, headers: agent.create_new_auth_token, as: :json)
+        expect(response).to have_http_status(:ok)
+      end
+
+      def nothing_leaves
+        travel(1.minute)
+        publish_waiting
+
+        expect(published).to be_empty
+        expect(proposals.replies.last).to have_attributes(state: 'withdrawn', reason: 'taken_over')
+      end
+
+      # The turn ends Open, since its private message met the limit.
+      def left_open
+        create(:inclamo_comment, thread: thread, private_message_state: 'sent', private_message_at: 1.hour.ago)
+        expect(proposes(:private_message)).to eq('outcome' => 'refused', 'reason' => 'limit')
+        expect(finishes).to eq('open')
+      end
+
+      it 'does not leave when they resolved it again before its moment' do
+        proposes(:reply)
+        expect(finishes).to eq('resolved')
+
+        person_calls(:post, '/toggle_status', status: 'open')
+        person_calls(:post, '/assignments', assignee_id: agent.id)
+        person_calls(:post, '/toggle_status', status: 'resolved')
+
+        nothing_leaves
+        expect(conversation.reload).to be_resolved
+      end
+
+      it 'does not leave when they resolved it during the turn' do
+        proposes(:reply)
+        person_calls(:post, '/toggle_status', status: 'resolved')
+
+        expect(finishes).to eq('resolved')
+        nothing_leaves
+      end
+
+      it 'does not leave when the turn itself had left it open and they assign it to themselves' do
+        proposes(:reply)
+        left_open
+        person_calls(:post, '/assignments', assignee_id: agent.id)
+
+        nothing_leaves
+      end
+
+      it 'does not leave when they answer another comment there, in public or in private' do
+        stub_private_messages
+        proposes(:reply)
+        left_open
+        person_calls(:post, '/messages', content: 'We look into it', message_type: 'outgoing', content_attributes: { in_reply_to: said('And another thing').id })
+        nothing_leaves
+      end
+
+      it 'does not leave when they write to the person privately' do
+        stub_private_messages
+        proposes(:reply)
+        expect(finishes).to eq('resolved')
+        section(:post, "items/#{comment.id}/private_message", private_text: 'We look into it')
+        expect(response).to have_http_status(:created)
+
+        nothing_leaves
+      end
+
+      it 'leaves all the same when they decide about a draft of the agent there, or write a private note' do
+        in_mode('praise', 'draft')
+        proposes(:reply)
+        praise = comes('So nice')
+        proposes(:like, comment: praise, category: 'praise')
+        expect(proposals.pluck(:state)).to eq(%w[taken draft])
+        expect(finishes(praise)).to eq('open')
+        person_calls(:post, '/messages', content: 'Looks good', private: true)
+        section(:post, "drafts/#{proposals.last.id}/reject")
+        expect(conversation.reload).to be_resolved
+
+        publish_waiting
+
+        expect(published_texts).to eq(['It is 49 pounds and in stock. (AI assistant)'])
+      end
+    end
+
+    it 'is not published once its conversation is deleted, though its message was written' do
+      proposes(:reply)
+      finishes
+      perform_enqueued_jobs(only: Inclamo::Comments::Agent::PublishReplyJob)
+      message = conversation.messages.outgoing.sole
+
+      # Chatwoot deletes the messages later, in the background.
+      conversation.reload.destroy!
+      expect { SendReplyJob.perform_now(message.id) }.not_to raise_error
+
+      expect(published).to be_empty
+      expect(proposals.last).to have_attributes(state: 'withdrawn', reason: 'comment_deleted')
+    end
+
     it 'is withdrawn when a person took the conversation during the turn, and not when its own turn left it open' do
       stub_private_messages
       create(:inclamo_comment, thread: thread, private_message_state: 'sent', private_message_at: 1.hour.ago)
@@ -561,14 +669,44 @@ RSpec.describe "The AI agent's turn at a comment" do
       end
     end
 
-    it 'ends the comments the person wrote before the one it answered' do
-      stub_graph(:post, %r{likes}.source, { success: true })
+    it 'ends the comments the person wrote before the one it answered, and gives the team one that nothing was done with' do
       later = comes('So nice')
       stub_graph(:post, "#{later.external_id}/likes", { success: true })
       proposes(:like, comment: later, category: 'praise')
 
+      expect(finishes(later)).to eq('open')
+      expect(turn).to have_attributes(state: 'finished', result: 'open')
+      expect(conversation.reload).to be_open
+    end
+
+    it 'resolves the conversation once each comment that waited had something done' do
+      later = comes('Click my page')
+      [comment, later].each { |one| stub_hiding(one) }
+      proposes(:hide, comment: later, category: 'spam')
+      proposes(:hide, category: 'spam')
+
       expect(finishes(later)).to eq('resolved')
-      expect(turn).to have_attributes(state: 'finished', result: 'resolved')
+      expect([comment, later].map { |one| one.reload.state }).to all(eq('hidden'))
+    end
+
+    it "says that the agent left a note for the team, which the comment's card points to" do
+      noted = -> { section(:get, "conversations/#{conversation.display_id}/agent")['turn']['noted'] }
+      written('From a colleague', private: true)
+      expect(noted.call).to be(false)
+
+      written('Category: complaint', sender: bot, private: true)
+      expect(noted.call).to be(true)
+    end
+
+    it 'gives the team a comment without words, which nobody can tell a complaint from', :aggregate_failures do
+      other = another_thread
+      picture = create(:inclamo_comment, thread: other, text: nil, attachment_type: 'photo')
+      given(picture)
+
+      expect(other.conversation.reload).to be_open
+      expect(Inclamo::CommentTurn.find_by(comment: picture)).to have_attributes(state: 'passed', result: 'no_text')
+      expect(section(:get, "conversations/#{other.conversation.display_id}/agent")['turn']).to include('state' => 'passed', 'result' => 'no_text')
+      expect(Inclamo::Comments::Agent::Stops.used(account.id, Inclamo::Comments::Agent::Stops::CEILINGS.first)).to eq(1)
     end
 
     it 'tells which comments of the thread still wait' do

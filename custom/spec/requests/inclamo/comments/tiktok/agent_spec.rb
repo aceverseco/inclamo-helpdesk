@@ -164,7 +164,7 @@ RSpec.describe 'The AI agent under a TikTok video' do
       expect(published.size).to eq(3)
     end
 
-    it 'pause the agent after the third: the next comment is the team\'s, and a reply that waited stays' do
+    it 'pause public AI replies after the third: the next one is refused, and a reply that waited stays' do
       waiting = comes('And the shade?', of: another_thread)
       expect(proposes(:reply, comment: waiting, text: 'It costs 12 pounds.')).to include('outcome' => 'done')
       finishes(waiting)
@@ -180,8 +180,9 @@ RSpec.describe 'The AI agent under a TikTok video' do
       expect(waiting.thread.conversation.reload).to be_open
 
       next_one = received('7310000000000000031', 'Is it in stock?')
-      expect(next_one.thread.conversation).to be_open
-      expect(Inclamo::CommentTurn.find_by(comment_id: next_one.id)).to have_attributes(state: 'passed', result: 'platform_suppressed')
+      expect(next_one.thread.conversation).to be_pending
+      expect(proposes(:reply, comment: next_one, text: 'Yes, it is in stock.')).to eq('outcome' => 'refused', 'reason' => 'paused')
+      expect(finishes(next_one)).to eq('open')
     end
 
     it 'count no more once TikTok shows them' do

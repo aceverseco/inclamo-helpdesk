@@ -616,9 +616,11 @@ work as everywhere. The helpdesk publishes nothing else that is written into
 such a conversation, a reply posted through Chatwoot's `POST …/messages`
 included.
 
-The helpdesk counts the agent's turns and its replies. Above its ceilings,
-and while public AI replies of the account are paused, a new comment goes to
-the team at once and no turn begins. The AI service has nothing to count.
+The helpdesk counts the agent's turns and its replies. Above its ceilings a new
+comment goes to the team at once and no turn begins; the same for a comment
+without words, only a picture or a sticker. While public AI replies of the
+account are paused, only `reply` is refused (`paused`). The AI service has
+nothing to count.
 
 ```
 GET  …/comment                          the comment to answer, its post and thread
@@ -640,10 +642,10 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
     "suggested_product": { "product_id": "gid://shopify/Product/8123", "variant_id": null, "title": "Oak side table",
                            "price": { "amount": "89.00", "currency": "GBP" }, "available": true }
   },
-  "comment": { "id": "905", "text": "how much?", "author": "anna_k", "created_at": "2026-12-22T10:00:00Z" },
+  "comment": { "id": "905", "text": "how much?", "author": "anna_k", "created_at": "2026-12-22T10:00:00Z", "attachment": null },
   "thread": [
-    { "id": "904", "author": "person", "text": "so pretty", "created_at": "2026-12-22T09:58:00Z", "state": "visible", "waiting": true },
-    { "id": "905", "author": "person", "text": "how much?", "created_at": "2026-12-22T10:00:00Z", "state": "visible", "waiting": true }
+    { "id": "904", "author": "person", "text": "so pretty", "created_at": "2026-12-22T09:58:00Z", "state": "visible", "waiting": true, "attachment": null },
+    { "id": "905", "author": "person", "text": "how much?", "created_at": "2026-12-22T10:00:00Z", "state": "visible", "waiting": true, "attachment": null }
   ],
   "allowed": { "reply": true, "send_product": true, "private_message": true, "hide": true, "like": true },
   "where_to_buy": null
@@ -661,7 +663,9 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
   platform's own app) or `agent`; `state` is `visible`, `hidden` or `deleted`,
   whose text is empty. `waiting` is `true` for a comment that was given to the
   agent and whose turn has not ended, `comment` among them: `finish` ends those
-  written before `comment` with it, so answer what they ask too.
+  written before `comment` with it, so act on each of them too, by its own `id`.
+  `attachment` is what came with the words, in the platform's term (`photo`,
+  `video`, `sticker` and others), or `null`: the agent does not see the picture.
 - `allowed` is what the platform and the time still permit for this comment.
   Do not offer the model what is `false`. The store's mode is not in it. Under a
   TikTok video `send_product` and `private_message` are always `false`: TikTok
@@ -752,7 +756,9 @@ one, so `done` may come before the reply is under the post. When the comment
 was deleted, hidden or answered by then, it does not leave at all. Nor does it
 when the comment was edited since, the store changed the category's mode, public
 replies were paused or the switch was turned off: the comment is then the
-team's. The same when a person took the conversation by then, or the agent
+team's. The same when a person took the conversation by then, also one who has
+resolved it again: they changed its state or its assignee, answered there, or
+wrote to the commenter privately. The same when the agent
 handed it over: a turn whose reply should still leave ends with `finish`, not
 with a hand-over. When the platform refuses the reply, the conversation goes to
 the team.
@@ -766,11 +772,12 @@ refused. The helpdesk then sets the conversation's state:
 
 | State | When |
 | --- | --- |
-| Open, with the team | a draft waits; nothing was done or drafted; or what was done leaves something to a person: a scam was hidden, personal data was hidden without a private message or is still in public, an action was refused with `team_only`, `topic_off`, `limit` or `paused`, or it is not known whether one was carried out |
-| Resolved | something was done and nothing waits |
+| Open, with the team | a draft waits; nothing was done or drafted for one of the comments the turn covers; or what was done leaves something to a person: a scam was hidden, personal data was hidden without a private message or is still in public, an action was refused with `team_only`, `topic_off`, `limit` or `paused`, or it is not known whether one was carried out |
+| Resolved | something was done with each of them and nothing waits |
 | Pending | the person wrote another comment during the turn, whose own turn follows |
 
-The turn covers the comments the person wrote before `comment_id` too.
+The turn covers the comments the person wrote before `comment_id` too, those
+that still waited; one its author deleted needs nothing.
 `404 {"error": "no_comment"}` means the comment never had a turn. Asked again,
 the call answers how the conversation stands.
 

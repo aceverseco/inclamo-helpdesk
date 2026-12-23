@@ -30,6 +30,17 @@ class Inclamo::CommentThread < ApplicationRecord
     comments.where(id: ids).update_all(text: nil, author_name: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
+  # A deleted direct conversation takes the words of the private messages to
+  # comments that were written into it, the AI agent's included. That each was
+  # sent stays, so that no second one is. Runs before the conversation is destroyed.
+  def self.forget_private_messages!(conversation_id)
+    ids = Inclamo::CommentAction.private_messages.where(message_id: Message.where(conversation_id: conversation_id).select(:id)).pluck(:id)
+    return if ids.empty?
+
+    Inclamo::CommentAction.where(id: ids).update_all(content: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    Inclamo::CommentProposal.where(comment_action_id: ids).forget_texts!
+  end
+
   # A deleted contact takes everything of these threads with it. Their comments
   # stay as counted ones, with the platform's ids only: they are still public
   # there, and the next poll or a repeated event would bring them back as new.

@@ -6,7 +6,7 @@ module Inclamo
       # Which comments the agent gets, and whose a conversation is afterwards
       # (capability social-comments). A comment gets a turn as it is received, or
       # goes to the team without one: while the switch is off, above a ceiling and
-      # while a platform objects. Only a conversation with a turn is Pending.
+      # when it holds no words. Only a conversation with a turn is Pending.
       #
       # The agent says when its turn is over (finish!), also after several
       # actions; one that never says so is settled by SettleJob. No action moves
@@ -18,6 +18,9 @@ module Inclamo
         OPEN = 'open'
         RESOLVED = 'resolved'
         PENDING = 'pending'
+        # Why a comment without words gets no turn: the agent sees no picture, and
+        # a photo of something broken must not be taken for praise.
+        NO_TEXT = 'no_text'
         # Refusals after which a person has to look: what the store keeps for the
         # team, and what met a limit.
         FOR_THE_TEAM = %w[team_only topic_off limit paused].freeze
@@ -87,8 +90,19 @@ module Inclamo
           status
         end
 
-        # Whether somebody took the conversation from the agent: it is open, and it
-        # was not the comment's own turn that left it so.
+        # A person changed whose the conversation is or what state it is in, or
+        # answered there: no reply of the agent's that waits for its moment leaves
+        # any more, however the conversation stands by then. A draft they decide
+        # about takes nothing (decided!).
+        def taken_by_person!(conversation)
+          thread = Mapping.thread_for(conversation)
+          return unless thread
+
+          Inclamo::CommentProposal.where(comment_id: thread.comments.select(:id)).taken.automatic.replies.where(message_id: nil).withdraw!('taken_over')
+        end
+
+        # Whether somebody else has the conversation now: it is open, and it was not
+        # the comment's own turn that left it so.
         def with_a_person?(comment)
           conversation = comment.thread&.conversation
           return false if conversation.nil? || conversation.pending? || conversation.resolved?
@@ -105,7 +119,7 @@ module Inclamo
           thread = proposal.comment.thread
           Conversation.transaction do
             conversation = Conversation.lock.find_by(id: thread&.conversation_id)
-            conversation.resolved! if conversation&.open? && !waits?(thread) && !written_after?(proposal.comment)
+            by_rule(conversation, &:resolved!) if conversation&.open? && !waits?(thread) && !written_after?(proposal.comment)
           end
         end
 
@@ -150,7 +164,7 @@ module Inclamo
         def hand_over_all!(account_id)
           Inclamo::CommentTurn.waiting.where(account_id: account_id).find_each { |turn| turn.finish!(OPEN) }
           inboxes = Inclamo::CommentAccount.where(account_id: account_id).where.not(inbox_id: nil).select(:inbox_id)
-          Conversation.where(account_id: account_id, inbox_id: inboxes, status: :pending).find_each(&:bot_handoff!)
+          Conversation.where(account_id: account_id, inbox_id: inboxes, status: :pending).find_each { |one| by_rule(one, &:bot_handoff!) }
         end
 
         # Turns nobody finished in time.
@@ -184,13 +198,14 @@ module Inclamo
           end
         end
 
-        # Why this comment gets no turn, written down for the store; or nil.
+        # Why this comment gets no turn, written down for the store; or nil. A pause
+        # is no reason: it holds back public replies only (Decision).
         def passed_over(comment)
-          pause = Stops.pause_of(comment.comment_account)
-          ceiling = Stops.reached(comment.account_id) unless pause
-          Stops.passed_by_pause!(pause) if pause
+          return NO_TEXT if comment.text.blank?
+
+          ceiling = Stops.reached(comment.account_id)
           Stops.passed!(comment.account_id, ceiling) if ceiling
-          (pause || ceiling)&.kind
+          ceiling&.kind
         end
 
         # Under the conversation's lock. Every turn up to this comment ends; when
@@ -201,7 +216,7 @@ module Inclamo
           status = status_after(turn.comment.thread, ended.map(&:comment), later: (turns - ended).any?)
           (status == OPEN ? turns | ended : ended).each { |one| one.finish!(status) }
           to_team!(conversation) if status == OPEN
-          conversation.resolved! if status == RESOLVED
+          by_rule(conversation, &:resolved!) if status == RESOLVED
           status
         end
 
@@ -220,16 +235,17 @@ module Inclamo
           comment.thread.comments.received.present_on_platform.where('written_at > ?', comment.written_at).exists?
         end
 
-        # Nothing was done, or what was done leaves something for a person: a scam
-        # is shown to the team, personal data still stands in public or was hidden
-        # without a word to the person, and a comment met a limit.
+        # Nothing was done with one of the comments, or what was done leaves something
+        # for a person: a scam is shown to the team, personal data still stands in
+        # public or was hidden without a word to the person, and a comment met a
+        # limit. What was done with one comment answers for no other one.
         def team_needed?(comments)
           comments = comments.reject(&:deleted_on_platform?)
           return false if comments.empty?
 
           proposals = Inclamo::CommentProposal.where(comment_id: comments.map(&:id)).to_a
           done, others = proposals.partition { |one| Inclamo::CommentProposal::OUT.include?(one.state) }
-          done.empty? || done.any?(&:unknown?) || others.any? { |one| FOR_THE_TEAM.include?(one.reason) } ||
+          (comments.map(&:id) - done.map(&:comment_id)).any? || done.any?(&:unknown?) || others.any? { |one| FOR_THE_TEAM.include?(one.reason) } ||
             done.any? { |one| one.category == 'scam' } || exposed?(comments, proposals, done)
         end
 
@@ -242,7 +258,16 @@ module Inclamo
         # Chatwoot's own hand-over, without its event: the callers are inside a
         # transaction.
         def to_team!(conversation)
-          conversation.pending? ? conversation.bot_handoff!(dispatch_event: false) : conversation.open!
+          by_rule(conversation) { conversation.pending? ? conversation.bot_handoff!(dispatch_event: false) : conversation.open! }
+        end
+
+        # Changes the conversation by the rules here, whoever's call that follows
+        # from: nobody takes it over by that (Custom::Concerns::Conversation).
+        def by_rule(conversation)
+          conversation.inclamo_by_rule = true
+          yield conversation
+        ensure
+          conversation.inclamo_by_rule = false
         end
 
         def of(conversation)
@@ -260,12 +285,12 @@ module Inclamo
           status = conversation.snoozed? ? OPEN : conversation.status
           return status unless turn.open?
 
-          turn.comment.proposals.taken.replies.where(message_id: nil).withdraw!('taken_over') if status == OPEN
+          turn.comment.proposals.taken.replies.where(message_id: nil).withdraw!('taken_over')
           turn.finish!(status)
           status
         end
 
-        private_class_method :begin!, :passed_over, :settle, :status_after, :waits?, :written_after?, :team_needed?, :exposed?, :to_team!, :of, :newest, :taken_over
+        private_class_method :begin!, :passed_over, :settle, :status_after, :waits?, :written_after?, :team_needed?, :exposed?, :to_team!, :by_rule, :of, :newest, :taken_over
       end
     end
   end

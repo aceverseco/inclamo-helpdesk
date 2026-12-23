@@ -15,14 +15,21 @@ module Inclamo
           conversation = comment.thread&.conversation
           return unless conversation
 
-          notes = conversation.messages.where(private: true, sender_type: 'AgentBot', created_at: comment.created_at..)
-          notes.find_each { |note| note.update!(content: line(comment), content_attributes: { 'deleted' => true }) }
+          of(conversation, comment.created_at).find_each { |note| note.update!(content: line(comment), content_attributes: { 'deleted' => true }) }
+        end
+
+        def since?(conversation, moment)
+          conversation.present? && of(conversation, moment).exists?
+        end
+
+        def of(conversation, moment)
+          conversation.messages.where(private: true, sender_type: 'AgentBot', created_at: moment..)
         end
 
         def line(comment)
           I18n.t('inclamo.comments.receiving.deleted', locale: Mapping.locale(comment.account))
         end
-        private_class_method :line
+        private_class_method :of, :line
       end
     end
   end

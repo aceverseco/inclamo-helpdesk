@@ -20,7 +20,7 @@ module Inclamo
 
         def as_json(*)
           {
-            platform: @comment.platform, post: post, comment: entry(@comment).slice(:id, :text, :created_at).merge(author: @comment.author_name),
+            platform: @comment.platform, post: post, comment: entry(@comment).slice(:id, :text, :created_at, :attachment).merge(author: @comment.author_name),
             thread: around.map { |one| entry(one).merge(author: author(one), waiting: waiting.include?(one.id)) }, allowed: allowed, where_to_buy: where_to_buy
           }
         end
@@ -48,7 +48,8 @@ module Inclamo
 
         def entry(one)
           deleted = one.deleted_on_platform?
-          { id: one.id.to_s, text: deleted ? '' : one.text.to_s, created_at: one.written_at&.utc&.iso8601, state: STATES.fetch(one.state, one.state) }
+          { id: one.id.to_s, text: deleted ? '' : one.text.to_s, created_at: one.written_at&.utc&.iso8601, state: STATES.fetch(one.state, one.state),
+            attachment: (one.attachment_type unless deleted) }
         end
 
         def author(one)

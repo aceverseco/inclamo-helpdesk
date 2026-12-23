@@ -27,7 +27,7 @@ module Inclamo
     # the AI agent (Inclamo::Comments::Agent::Switch).
     module Connections
       # Why an account's comments are not received although its switch is on.
-      NOT_OFFERED = 'not_offered' # the installation's switch or its list
+      NOT_OFFERED = 'not_offered' # the installation's switch or its list, or the account is suspended
       INBOX_DELETED = 'inbox_deleted' # the Page's inbox is gone
       PAGE_SIGN_IN = 'page_sign_in' # the Page needs a new sign-in
       INSTAGRAM_UNLINKED = 'instagram_unlinked' # the Page has another Instagram account now
@@ -173,7 +173,7 @@ module Inclamo
       # the same token, so the Page's own answer stands for both.
       def confirm(inbox, records, ask_again:)
         page = inbox.channel
-        waiting = records.select { |record| !record.confirmed_at? && Comments.offered_to?(record.account_id, record.platform) }
+        waiting = records.select { |record| !record.confirmed_at? && record.offered? }
         held, waiting = waiting.partition(&:holder_elsewhere)
         held.each { |record| have_holder_subscribe(record, since: page.updated_at) }
         return if waiting.empty? || page.reauthorization_required?
@@ -239,7 +239,7 @@ module Inclamo
       end
 
       def stop_reason(record)
-        return NOT_OFFERED unless Comments.offered_to?(record.account_id, record.platform)
+        return NOT_OFFERED unless record.offered?
         return tiktok_stop_reason(record) if record.platform == TIKTOK
         return INSTAGRAM_SIGN_IN if record.direct_inbox&.instagram_direct?
 

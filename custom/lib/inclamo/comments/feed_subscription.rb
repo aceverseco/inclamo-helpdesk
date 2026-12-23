@@ -46,7 +46,7 @@ module Inclamo
       private
 
       def wanted?
-        @record.enabled? && Comments.offered_to?(@record.account_id, FACEBOOK)
+        @record.enabled? && @record.offered?
       end
 
       # Whether the last answer is still the one that is wanted.

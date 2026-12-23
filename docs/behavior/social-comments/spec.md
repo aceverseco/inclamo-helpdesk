@@ -49,7 +49,7 @@ Only a comment written after comments were turned on for the account, and first 
 - **THEN** no conversation is opened for them, and the next new comment opens one
 
 ### Requirement: Edits and deletions are followed
-An edited comment SHALL show its new text and a mark. A comment its author deleted SHALL have its text erased from the comments table and the message; a comment the store deleted from the helpdesk SHALL keep its text with a deleted mark.
+An edited comment SHALL show its new text and a mark. A comment its author deleted SHALL have its text erased from the comments table and the message; a comment the store deleted from the helpdesk SHALL keep its text with a deleted mark. Deleting a contact SHALL delete the text and the author of their comments, also when the person commented before they wrote to the Page and so is two contacts, and deleting a direct conversation the text of the private message to a comment written into it.
 
 #### Scenario: The author deletes the comment
 
@@ -115,7 +115,7 @@ Until Meta grants the comment permissions to the app, the helpdesk SHALL ask the
 - **THEN** Meta's window asks for the permissions of messages only
 
 ### Requirement: Comments can be switched off without touching messages
-The helpdesk SHALL have a switch per platform for the installation. Switching a platform off SHALL stop receiving, polling and answering its comments, SHALL count the events it drops, and SHALL leave Messenger and Instagram messages running. Switching it on SHALL start it for Pages connected before, too.
+The helpdesk SHALL have a switch per platform for the installation. Switching a platform off SHALL stop receiving, polling and answering its comments, SHALL count the events it drops, and SHALL leave Messenger and Instagram messages running. Switching it on SHALL start it for Pages connected before, too. While an account is suspended, as after its store removed the app, the helpdesk SHALL receive and read no comments for it, and SHALL start anew once it is active again.
 
 #### Scenario: The switch is turned off
 

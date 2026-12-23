@@ -24,6 +24,9 @@ module Inclamo
     # runs at once only one publishes. When the call ends without an answer the
     # outcome is unknown, and the next try first looks under the post for the
     # reply (PublishedReply.found?).
+    #
+    # Nor is anything published for a conversation that was deleted meanwhile, whose
+    # messages Chatwoot deletes later, or for a decision that was taken back.
     class ReplyService
       include PlatformCall
 
@@ -36,7 +39,7 @@ module Inclamo
 
       def perform
         return if @message.private? || !(@message.outgoing? || @message.template?)
-        return if @message.content_attributes['deleted']
+        return if @message.content_attributes['deleted'] || called_off?
 
         @action = Inclamo::CommentAction.public_reply_of(@message)
         return PublishedReply.record!(@action) if @action&.done?
@@ -54,6 +57,12 @@ module Inclamo
       end
 
       private
+
+      def called_off?
+        return true unless ::Conversation.exists?(@message.conversation_id)
+
+        decision.present? && (decision.reload.withdrawn? || decision.rejected?)
+      end
 
       # Written in the platform's own app and shown here as the team's.
       def from_platform?
@@ -105,7 +114,7 @@ module Inclamo
       def take(comment, text)
         comment.with_lock do
           @message.lock!
-          next if @message.content_attributes['deleted']
+          next if @message.content_attributes['deleted'] || called_off?
 
           @action = Inclamo::CommentAction.public_reply_of(@message)
           next :done if @action&.done?

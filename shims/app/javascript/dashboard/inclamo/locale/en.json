@@ -1716,6 +1716,9 @@
         "LEFT": "The AI agent left this to the team. {reason}",
         "WORKING": "The AI agent is working on this comment.",
         "PASSED": "This comment went straight to the team. {reason}",
+        "NO_TEXT": "It holds no words, only a picture or a sticker, which the AI agent does not judge.",
+        "NOTED": "The AI agent left this comment to the team. Its note in the conversation says why.",
+        "NOTHING": "The AI agent did nothing with this comment, so the team has it.",
         "DECIDED": "Decision: {name}, {time}",
         "DECIDED_EDITED": "Decision: {name}, {time}. The text was changed.",
         "SOMEBODY": "a team member"
@@ -1757,8 +1760,8 @@
           "turns_day": "The AI agent has taken as many comments as it may in a day. New ones go to the team.",
           "replies_post": "The AI agent has published as many replies under one post as it may in an hour. The next comments there wait for the team.",
           "replies_account": "The AI agent has published as many replies on this page or account as it may in an hour. The next comments there wait for the team.",
-          "platform_blocked": "{platform} took something published here for spam. So that it does not get worse, the AI agent takes no comments here for a day.",
-          "platform_suppressed": "{platform} does not show several of the AI agent's last replies to other people. So that it does not get worse, the AI agent takes no comments here for a day."
+          "platform_blocked": "{platform} took something published here for spam. So that it does not get worse, the AI agent publishes no replies here for a day.",
+          "platform_suppressed": "{platform} does not show several of the AI agent's last replies to other people. So that it does not get worse, it publishes no replies here for a day."
         },
         "TITLE": "What holds the AI agent back now",
         "NONE": "Nothing holds it back.",

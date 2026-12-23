@@ -13,6 +13,7 @@ class Api::V1::Accounts::Inclamo::CommentPrivateMessagesController < Api::V1::Ac
 
     action = ::Inclamo::Comments::PrivateMessage.new(comment: comment, user: Current.user)
                                                 .perform(text: params[:private_text], product_id: params[:product_id])
+    ::Inclamo::Comments::Agent::Turns.taken_by_person!(comment.thread.conversation)
     render json: { comment: ::Inclamo::Comments::Presenter.comment(comment.reload), action: ::Inclamo::Comments::Presenter.action(action) }, status: :created
   end
 end

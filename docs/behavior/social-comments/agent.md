@@ -64,7 +64,7 @@ In a conversation of comments the ordinary calls of the agent (the protected rep
 - **THEN** the call is refused and nothing is published
 
 ### Requirement: A comment conversation shows who has it
-A conversation SHALL be resolved when the agent finished with the comment and nothing waits, SHALL be open for the team while a draft waits, when nothing was done, or after a hand-over, and SHALL be resolved when the draft is sent or rejected. A new comment in a resolved conversation SHALL go to the agent again. A turn the agent never finishes SHALL end 10 minutes after its last call, and one it never began 40 minutes after the comment. An automatic reply that waits SHALL NOT be published once a person took the conversation or the comment was edited.
+A conversation SHALL be resolved when the agent finished with the comment and nothing waits, SHALL be open for the team while a draft waits, when nothing was done, or after a hand-over, and SHALL be resolved when the draft is sent or rejected. A new comment in a resolved conversation SHALL go to the agent again. A turn the agent never finishes SHALL end 10 minutes after its last call, and one it never began 40 minutes after the comment. When several comments of the person waited, the conversation SHALL be resolved only when something was done with each of them. A comment without words SHALL go to the team without a turn. An automatic reply that waits SHALL NOT be published once a person took the conversation, also when they resolved it again, or the comment was edited, or the conversation was deleted.
 
 #### Scenario: Spam
 
@@ -115,7 +115,7 @@ A member of the comments inbox SHALL send a draft as it is, send it edited or re
 - **THEN** nothing of the earlier draft or reply is published under the new comment
 
 ### Requirement: The Comments section shows the agent's work
-The Comments section SHALL list the drafts that wait, each with its comment, what will happen and the words the helpdesk adds, and SHALL show under a comment the agent's drafts, what it did by itself and why it left the comment to the team. A draft that cannot be sent SHALL say why, and one longer than the platform takes, with the words the helpdesk adds, SHALL say by how much, where the platform's limit is known. A draft somebody else decided about SHALL stay on screen and say what became of it. The agent's settings SHALL be open to every member who may see the section, and SHALL be changed only by an administrator.
+The Comments section SHALL list the drafts that wait, each with its comment, what will happen and the words the helpdesk adds, and SHALL show under a comment the agent's drafts, what it did by itself and why it left the comment to the team, or that its note in the conversation says why. A draft that cannot be sent SHALL say why, and one longer than the platform takes, with the words the helpdesk adds, SHALL say by how much, where the platform's limit is known. A draft somebody else decided about SHALL stay on screen and say what became of it. The agent's settings SHALL be open to every member who may see the section, and SHALL be changed only by an administrator.
 
 #### Scenario: A colleague was first
 
@@ -196,7 +196,7 @@ The agent SHALL take at most 100 turns an hour and 500 a day on an account's com
 - **THEN** it goes to the team without a turn, and the section says why
 
 ### Requirement: Public AI replies pause when a platform objects
-A spam block from the platform, or three of the last 20 public AI replies that the platform kept from the public, SHALL pause public AI replies on that Page or account for a day and SHALL tell the store. A reply the platform shows after all SHALL count no more. An administrator SHALL be able to end the pause.
+A spam block from the platform, or three of the last 20 public AI replies that the platform kept from the public, SHALL pause public AI replies on that Page or account for a day and SHALL tell the store. The agent's other actions SHALL go on. A reply the platform shows after all SHALL count no more. An administrator SHALL be able to end the pause.
 
 #### Scenario: The platform calls a reply spam
 
@@ -206,7 +206,7 @@ A spam block from the platform, or three of the last 20 public AI replies that t
 #### Scenario: TikTok does not show the replies
 
 - **WHEN** three of the last 20 public AI replies of a TikTok account are not public 15 minutes after TikTok took them
-- **THEN** the next comment there goes to the team without a turn, a reply that waited is not published, and the store sees the reason
+- **THEN** the next public AI reply there is refused and its comment goes to the team, a reply that waited is not published, and the store sees the reason
 
 ### Requirement: The agent does on TikTok only what TikTok has
 Under a TikTok video the agent SHALL be offered no private message. The helpdesk SHALL tell it where the store's products are bought, the basket on the video or Shop in the profile, as an administrator chose for that account, and SHALL refuse a public text that is longer than TikTok takes together with its AI marker before anything is published.

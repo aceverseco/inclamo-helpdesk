@@ -322,6 +322,19 @@ RSpec.describe Inclamo::Comments::Connections do
       expect(subscription.fields).to eq([*PageSubscriptionStub::MESSAGES, 'feed'])
     end
 
+    it 'comes when the store removed the app: nothing is received or read, and it starts anew once the account is back' do
+      account.update!(status: :suspended)
+      expect(Inclamo::CommentAccount.receiving('facebook')).to be_empty
+      expect(record_of('facebook')).not_to be_receiving
+      travel_to(stopped_at) { described_class.sync_all }
+      expect(record_of('facebook')).to have_attributes(stopped_reason: 'not_offered', stopped_at: stopped_at, started_at: nil)
+
+      account.update!(status: :active)
+      travel_to(stopped_at + 1.day) { described_class.sync_all }
+
+      expect(record_of('facebook')).to have_attributes(receiving?: true, started_at: stopped_at + 1.day)
+    end
+
     it 'comes when the store leaves the list' do
       with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0') { described_class.sync_all }
 

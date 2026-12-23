@@ -17,8 +17,9 @@ export const shownProposals = (proposals, commentId) => {
   return refused ? [...others, refused] : others;
 };
 
-// Why a comment went past the agent: a limit of its turns, or a pause.
+// Why a comment went past the agent: a limit of its turns, or no words in it.
 export const reasonOfPass = (kind, platform) => {
+  if (kind === 'no_text') return t('COMMENTS.AI.RECORD.NO_TEXT');
   const key = `COMMENTS.AI.STOPS.KINDS.${kind}`;
   return has(key) ? t(key, { platform: platformName(platform) }) : '';
 };

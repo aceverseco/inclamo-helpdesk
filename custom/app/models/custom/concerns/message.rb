@@ -12,6 +12,8 @@
 #
 # A person's reply in a conversation of comments is public, so it names the
 # comment it answers from the moment it is written (capability social-comments).
+# With it they take the conversation from the AI agent: its reply that waits there
+# does not leave, unless what they sent was a draft of the agent.
 #
 # Included through Chatwoot's extension hook,
 # `Message.include_mod_with('Concerns::Message')` (app/models/message.rb:473).
@@ -22,6 +24,7 @@ module Custom::Concerns::Message
     # Before Chatwoot's own callback, which reads what the message answers.
     before_save :inclamo_name_answered_comment, prepend: true, if: :new_record?
     before_create :inclamo_take_over_for_person
+    after_create :inclamo_take_from_comment_agent
     after_create_commit :inclamo_announce_take_over
   end
 
@@ -32,6 +35,13 @@ module Custom::Concerns::Message
 
     answered = Inclamo::Comments::Mapping.last_comment_message_id(conversation)
     self.in_reply_to = answered if answered
+  end
+
+  def inclamo_take_from_comment_agent
+    return unless outgoing? && !private? && sender.is_a?(User)
+    return if content_attributes.to_h.with_indifferent_access.key?(Inclamo::Comments::Agent::MESSAGE_ATTRIBUTE)
+
+    Inclamo::Comments::Agent::Turns.taken_by_person!(conversation)
   end
 
   def inclamo_take_over_for_person

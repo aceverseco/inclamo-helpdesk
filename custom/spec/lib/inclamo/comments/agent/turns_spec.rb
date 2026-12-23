@@ -103,15 +103,23 @@ RSpec.describe Inclamo::Comments::Agent::Turns, type: :request do
 
       expect(stops).to contain_exactly(include('kind' => 'platform_blocked', 'comment_account' => { 'id' => store.id, 'platform' => 'facebook', 'name' => 'Example Store' }))
       expect(Time.zone.parse(stops.first['ends_at'])).to be_within(5.seconds).of(1.day.from_now)
-      comes('How much?', of: other)
-      expect(other.conversation.reload).to be_open
+
+      # Only what everybody reads is held back.
+      next_one = comes('How much?', of: other)
+      expect(other.conversation.reload).to be_pending
+      2.times { expect(proposes(:reply, comment: next_one, text: 'It costs 49 pounds.')).to eq('outcome' => 'refused', 'reason' => 'paused') }
+      expect(finishes(next_one)).to eq('open')
       expect(stops.first['comments']).to eq(1)
+      spam = comes('Click my page', of: another_thread)
+      stub_hiding(spam)
+      expect(proposes(:hide, comment: spam, category: 'spam')).to include('outcome' => 'done')
+      expect(finishes(spam)).to eq('resolved')
 
       travel_to(25.hours.from_now) do
         expect(stops).to be_empty
-        thread = another_thread
-        comes('Is it in stock?', of: thread)
-        expect(thread.conversation.reload).to be_pending
+        later = comes('Is it in stock?', of: another_thread)
+        stub_publishing(later)
+        expect(proposes(:reply, comment: later, text: 'Yes, it is.')).to include('outcome' => 'done')
       end
     end
 

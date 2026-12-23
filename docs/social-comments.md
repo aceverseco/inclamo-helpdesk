@@ -126,7 +126,10 @@ whole post is deleted on the platform, its comments stay in the helpdesk: Meta
 answers a deleted post and a missing permission alike.
 
 Deleting a contact or a conversation in the helpdesk deletes the text of their
-comments. Of a deleted contact's comments only the platform's ids stay, so that a
+comments. Somebody who commented first and wrote to the Page afterwards is two
+contacts there: deleting the one who wrote to the Page, or a shopper's erasure,
+deletes both. Deleting the direct conversation deletes the text of the private
+message to a comment that was written into it. Of a deleted contact's comments only the platform's ids stay, so that a
 comment that is still public does not open a conversation again. Deleting a
 commenter's message in the helpdesk deletes the comment's text there, the AI
 agent's draft and notes about it included, not on the platform. Deleting the account deletes everything. The section's own log
@@ -190,7 +193,9 @@ What holds the agent back, the same for every account:
 
 A comment above a limit goes to the team, and the section says why. An
 administrator can end a pause, or let the agent go on after a ceiling of comments.
-During a pause the agent gets no comments of that Page, Instagram or TikTok account.
+During a pause the agent publishes no replies on that Page, Instagram or TikTok
+account and drafts none; it still hides, likes and writes privately as its settings
+say.
 A reply that TikTok shows after all counts no more, but a pause it led to stays.
 
 All of this stands in the Comments section. "AI agent in comments" has the switch,
@@ -204,6 +209,23 @@ rejects it, and confirms the product the agent suggests for a post.
 Turning the switch off gives every comment the agent had to the team at once. Its
 drafts stay, for the team to send or reject.
 
+A comment without words, only a picture or a sticker, goes to the team: the agent
+does not see what is in it. An automatic reply that waits for its moment does not
+leave once a member changed the state or the assignee of its conversation, answered
+there or wrote to the person privately, also when they resolved it again; deciding
+about a draft of the agent stops nothing else.
+
+How the agent does in one account, in counts:
+
+```sh
+bundle exec rails 'inclamo:comments:agent_report[42]'
+```
+
+It reads only, and prints no comment and no name: of the first 100 comments, how
+many the agent acted on (a draft included) within five minutes of their arrival, and
+of the first 50 it hid by itself, how many the team showed again. What the turns cost
+is known to the AI service, not here.
+
 ## 7. Switching it off
 
 How TikTok's comments are switched off is in §8. For Facebook and Instagram, take
@@ -212,7 +234,10 @@ disappears for the platform, nothing is received, read or answered, and the
 Page's subscription to `feed` is taken back. Messenger and Instagram messages
 keep running. The conversations stay, and nothing already published is taken
 back. Comment events that still arrive are counted and dropped. An
-administrator can also turn off one Page or Instagram account.
+administrator can also turn off one Page or Instagram account. An account that is
+suspended, as after its store removed the app, receives and reads no comments either,
+TikTok's included; once it is active again its comments start anew within five
+minutes.
 
 ## 8. Comments under TikTok videos
 

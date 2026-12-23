@@ -4867,9 +4867,11 @@ paths:
                         type: ['string', 'null']
                         description: |
                           The conversation's state after the turn, or what kept the
-                          comment from having one (a kind of CommentAgentStop).
+                          comment from having one: a ceiling (a kind of
+                          CommentAgentStop), or `no_text` for a comment without words.
                       begun_at: {type: string, format: date-time}
                       finished_at: {type: ['string', 'null'], format: date-time}
+                      noted: {type: boolean, description: 'Whether the agent wrote a private note since, as it does when it hands a comment over.'}
                   proposals:
                     type: array
                     items:
@@ -7716,9 +7718,9 @@ components:
           enum: [turns_hour, turns_day, replies_post, replies_account, platform_blocked, platform_suppressed]
           description: |
             A ceiling of turns (every comment goes to the team), a limit of public
-            replies (those replies are refused), or a pause because the platform
-            objected to something of the account or kept its AI replies from the
-            public.
+            replies (those replies are refused), or a pause of public AI replies
+            because the platform objected to something of the account or kept its AI
+            replies from the public.
         started_at: {type: string, format: date-time}
         ends_at: {type: string, format: date-time}
         comments: {type: integer, description: Comments that went to the team because of it.}
@@ -7857,18 +7859,19 @@ components:
                 - type: 'null'
         comment:
           type: object
-          required: [id, text, author, created_at]
+          required: [id, text, author, created_at, attachment]
           properties:
             id: {type: string}
             text: {type: string}
             author: {type: ['string', 'null']}
             created_at: {type: ['string', 'null'], format: date-time}
+            attachment: {type: ['string', 'null'], description: 'What came with the words, in the platform''s term, such as `photo` or `sticker`.'}
         thread:
           type: array
           description: The last 30 comments of the conversation, oldest first.
           items:
             type: object
-            required: [id, author, text, created_at, state, waiting]
+            required: [id, author, text, created_at, state, waiting, attachment]
             properties:
               id: {type: string}
               author: {type: string, enum: [person, store, agent]}
@@ -7876,6 +7879,7 @@ components:
               created_at: {type: ['string', 'null'], format: date-time}
               state: {type: string, enum: [visible, hidden, deleted]}
               waiting: {type: boolean, description: 'Whether it was given to the agent and no turn at it has ended yet.'}
+              attachment: {type: ['string', 'null'], description: As in `comment`.}
         allowed:
           type: object
           description: What the platform and the time still permit for the comment.

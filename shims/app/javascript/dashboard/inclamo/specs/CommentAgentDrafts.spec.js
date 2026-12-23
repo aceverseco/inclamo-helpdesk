@@ -238,6 +238,28 @@ describe("the AI agent's part of the card beside a conversation", () => {
     proposalsAre([], { comment_id: 7, state: 'passed', result: 'turns_day' });
     await show();
     expect(text('inclamo-ai-passed')).toContain('went straight to the team. The AI agent has taken as many comments as it may in a day.');
+    wrapper.unmount();
+
+    proposalsAre([], { comment_id: 7, state: 'passed', result: 'no_text' });
+    await show();
+    expect(text('inclamo-ai-passed')).toContain('It holds no words, only a picture or a sticker');
+  });
+
+  it('says that the agent left the comment to the team without proposing anything, and where the reason is', async () => {
+    const left = async (turn, status = 'open') => {
+      conversations[12].status = status;
+      proposalsAre([], { comment_id: 7, state: 'finished', result: 'open', noted: false, ...turn });
+      await show();
+      const said = at('inclamo-ai-left').exists() ? text('inclamo-ai-left') : null;
+      wrapper.unmount();
+      return said;
+    };
+    expect(await left({ state: 'open', result: null, noted: true })).toBe('The AI agent left this comment to the team. Its note in the conversation says why.');
+    expect(await left({})).toBe('The AI agent did nothing with this comment, so the team has it.');
+    // A person took it before the agent was done; the agent is at it; it went past the agent.
+    expect(await left({ state: 'open', result: null })).toBeNull();
+    expect(await left({ state: 'open', result: null, noted: true }, 'pending')).toBeNull();
+    expect(await left({ state: 'passed', result: 'no_text' })).toBeNull();
   });
 
   it('keeps the card when the agent cannot be asked, and asks again', async () => {

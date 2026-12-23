@@ -67,6 +67,14 @@ RSpec.describe Inclamo::Comments::Tiktok::TokenRenewal do
     expect(comment_account.reload.stopped_reason).to eq('authorization_expired')
   end
 
+  it 'leaves the tokens of a store that removed the app alone' do
+    authorization.comment_account.account.update!(status: :suspended)
+
+    run
+
+    expect(a_request(:post, %r{/tt_user/oauth2/refresh_token/})).not_to have_been_made
+  end
+
   it 'ends nothing when TikTok does not answer' do
     authorization
     stub_request(:post, %r{/tt_user/oauth2/refresh_token/}).to_timeout

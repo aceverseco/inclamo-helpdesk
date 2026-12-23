@@ -3,7 +3,7 @@
 module Inclamo
   module Comments
     module Agent
-      # When the agent takes no comments or publishes nothing for a time
+      # When the agent takes no comments or publishes no replies for a time
       # (capability social-comments): the store's ceilings of turns, and the pause
       # of public AI replies when a platform objects. Each is a row the section
       # shows (Inclamo::CommentAgentStop), with the comments that went to the team
@@ -66,7 +66,7 @@ module Inclamo
           Inclamo::CommentAgentStop.pauses.active(now).where(comment_account_id: store.id).order(:id).last
         end
 
-        # A comment went to the team because public AI replies are paused.
+        # A comment got no public AI reply, and is the team's, because of the pause.
         def passed_by_pause!(stop)
           stop.increment!(:comments_count) # rubocop:disable Rails/SkipsModelValidations
         end
