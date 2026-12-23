@@ -10,6 +10,7 @@ module Inclamo
     #   Policy, Topics, Guard, Pace, Stops   what Decision asks
     #   Carrier     does it, through the services a person's action uses
     #   Publication writes a public reply of the agent, with the AI marker
+    #   Notes       the agent's notes, which go with a deleted comment
     #   Outcome     what followed on the platform
     #   Drafts      what a person makes of a draft
     #   Switch      the store's "AI answers comments"
@@ -72,11 +73,11 @@ module Inclamo
         Inclamo::AiConnection.active_for(account_id)&.agent_bot
       end
 
-      # Whether the helpdesk decided that this message goes out: a reply of the
-      # agent, or a draft a person sent (ReplyService publishes nothing else
-      # without a person behind it).
-      def decided?(message)
-        Inclamo::CommentProposal.exists?(message_id: message.id)
+      # The proposal whose public reply this message is, a reply of the agent or a
+      # draft a person sent, or nil (ReplyService publishes nothing else without a
+      # person behind it).
+      def decision_on(message)
+        Inclamo::CommentProposal.find_by(message_id: message.id)
       end
 
       # Who the message of a finished action is from: the person, else the agent.

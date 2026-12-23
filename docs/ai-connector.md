@@ -672,12 +672,17 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
 
 - `category` is one of `spam`, `scam`, `abuse`, `wants_to_buy`,
   `product_question`, `praise`, `order_question`, `personal_data`,
-  `complaint`, `threat`, `competitor`, `other_language`, `other`.
+  `complaint`, `threat`, `competitor`, `other_language`, `other`. A comment
+  has one: name the same in every action for it. When it was named several, in
+  a refused action too, the strictest of them holds: a complaint stays visible
+  under any other name, what is the team's under one stays the team's, and there
+  is no public reply where one of them has none.
 - `language` is the comment's language, BCP 47.
 - `text` holds no address, contact or order number: the helpdesk refuses one
-  that does. It adds the AI marker to a public text, in that language, and the
-  product's title, price and link to `send_product`, whose `text` may be left
-  out.
+  that does. It is plain text: markdown is taken out first, and what is left is
+  what is checked, shown to the team and sent. The helpdesk adds the AI marker
+  to a public text, in that language, and the product's title, price and link to
+  `send_product`, whose `text` may be left out.
 - `introduction` is the store's usual AI introduction in that language. The
   helpdesk puts it first in the private message.
 - `product_id` is the confirmed product, or one the comment itself names, as
@@ -725,8 +730,13 @@ again.
 
 An automatic public reply leaves at least 20 seconds after the account's last
 one, so `done` may come before the reply is under the post. When the comment
-was deleted, hidden or answered by then, it does not leave at all; when the
-platform refuses it, the conversation goes to the team.
+was deleted, hidden or answered by then, it does not leave at all. Nor does it
+when the comment was edited since, the store changed the category's mode, public
+replies were paused or the switch was turned off: the comment is then the
+team's. The same when a person took the conversation by then, or the agent
+handed it over: a turn whose reply should still leave ends with `finish`, not
+with a hand-over. When the platform refuses the reply, the conversation goes to
+the team.
 
 #### How the turn ends
 
@@ -737,7 +747,7 @@ refused. The helpdesk then sets the conversation's state:
 
 | State | When |
 | --- | --- |
-| Open, with the team | a draft waits; nothing was done or drafted; or what was done leaves something to a person: a scam was hidden, personal data was hidden without a private message or is still in public, a limit or a pause refused an action, or it is not known whether one was carried out |
+| Open, with the team | a draft waits; nothing was done or drafted; or what was done leaves something to a person: a scam was hidden, personal data was hidden without a private message or is still in public, an action was refused with `team_only`, `topic_off`, `limit` or `paused`, or it is not known whether one was carried out |
 | Resolved | something was done and nothing waits |
 | Pending | the person wrote another comment during the turn, whose own turn follows |
 
@@ -750,8 +760,8 @@ call, by the same rule; one that never began goes to the team 40 minutes after
 the comment came. Never set the state of a comment conversation otherwise,
 except by a hand-over: a private note with the reason, then Open, as in every
 channel, and nothing in public. **Do not quote the comment in the note**, nor
-name its author: the helpdesk erases both when the author deletes the comment,
-and a note stays.
+name its author. When the author deletes the comment, the helpdesk erases the
+words of every note the agent wrote in the conversation since the comment came.
 
 #### The product of a post
 
@@ -774,8 +784,9 @@ that the store did not answer.
   `"from_draft": false`. `action_id` is the `id` of the action's answer. The
   event asks for no turn.
 - When its author deletes a comment, `message_updated` carries
-  `content_attributes.deleted` = `true` and a line in place of the text. A
-  service that keeps the texts of its turns erases that message's.
+  `content_attributes.deleted` = `true` and a line in place of the text, for the
+  comment's message and for each of the agent's notes erased with it. A service
+  that keeps the texts of its turns erases those messages'.
 
 ## 6. Labels
 

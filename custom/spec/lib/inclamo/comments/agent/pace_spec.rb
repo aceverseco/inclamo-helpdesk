@@ -19,13 +19,14 @@ RSpec.describe Inclamo::Comments::Agent::Pace, type: :request do
   end
 
   it 'leaves the twenty-first reply under a post within an hour to the team, and says so' do
+    ends_at = 30.minutes.from_now
     published_before(20)
 
     expect(refused).to eq(%w[refused limit])
     expect(finishes).to eq('open')
     stop = section(:get, 'agent')['stops'].first
     expect(stop).to include('kind' => 'replies_post', 'comments' => 1, 'liftable' => false, 'post' => { 'id' => commented_post.id, 'caption' => 'Our new desk lamp' })
-    expect(Time.zone.parse(stop['ends_at'])).to be_within(5.seconds).of(30.minutes.from_now)
+    expect(Time.zone.parse(stop['ends_at'])).to be_within(5.seconds).of(ends_at)
     expect(section(:post, "agent/stops/#{stop['id']}/lift", user: administrator)['error']).to eq('stop_ends_by_itself')
 
     elsewhere = comes('How much?', of: another_thread(post: create(:inclamo_comment_post, comment_account: store)))
@@ -38,6 +39,17 @@ RSpec.describe Inclamo::Comments::Agent::Pace, type: :request do
 
     expect(refused).to eq(%w[refused limit])
     expect(section(:get, 'agent')['stops'].pluck('kind')).to eq(['replies_account'])
+  end
+
+  it 'holds an account of TikTok to thirty replies an hour' do
+    29.times.each_slice(15) { |some| published_before(some.size, post: create(:inclamo_comment_post, comment_account: store)) }
+    last = published_before(1, post: create(:inclamo_comment_post, comment_account: store)).first
+    store.update_columns(platform: 'tiktok')
+    pace = described_class.new(Inclamo::Comment.find(comment.id))
+
+    expect { pace.reply!('It is 49 pounds.', by_itself: true) }.to raise_error(Inclamo::Comments::Agent::Refused) { |refused| expect(refused.limit[:kind]).to eq('replies_account') }
+    last.update!(publish_at: 61.minutes.ago)
+    expect { pace.reply!('It is 49 pounds.', by_itself: true) }.not_to raise_error
   end
 
   it 'publishes one reply per comment and two per thread, of the agent or a draft a person sent' do

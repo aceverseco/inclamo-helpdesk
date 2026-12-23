@@ -101,6 +101,28 @@ RSpec.describe 'The settings of the AI agent in the comments' do
       expect(section(:get, 'agent')).to include('available' => false)
     end
 
+    it 'stays on when it is turned on again while the inboxes are being changed' do
+      section(:put, 'agent', enabled: true)
+      waiting = comes('How much?')
+      allow(Inclamo::Comments::Agent::Inboxes).to receive(:call).and_raise(Inclamo::Ai::Error::Busy, 'busy')
+
+      expect(section(:put, 'agent', enabled: true)['error']).to eq('agent_busy')
+
+      expect(section(:get, 'agent')).to include('enabled' => true)
+      expect(waiting.reload).to be_pending
+    end
+
+    it 'gives no turn to a comment that is received as it is turned off' do
+      section(:put, 'agent', enabled: true)
+      # The switch is read as on, and turned off before the comment takes its turn.
+      allow(Inclamo::CommentAgent).to receive(:on_for).and_wrap_original do |original, *args, **options|
+        original.call(*args, **options).tap { Inclamo::CommentAgent.where(account_id: account.id).update_all(enabled: false, agent_bot_id: nil) }
+      end
+
+      expect(comes('How much?')).to be_open
+      expect(Inclamo::CommentTurn.count).to eq(0)
+    end
+
     it "is an administrator's" do
       expect(section(:put, 'agent', user: agent, enabled: true)['error']).to eq('forbidden')
       expect(section(:put, 'agent')['error']).to eq('switch_missing')

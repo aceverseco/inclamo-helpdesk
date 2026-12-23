@@ -29,6 +29,7 @@ RSpec.describe Inclamo::Comments::Agent::Turns, type: :request do
 
   describe 'the ceilings' do
     it 'give the comment after the hundredth turn of an hour to the team, and say so' do
+      ends_at = 30.minutes.from_now
       taken(99, at: 30.minutes.ago)
 
       comment = comes('How much?', of: other)
@@ -36,7 +37,7 @@ RSpec.describe Inclamo::Comments::Agent::Turns, type: :request do
       expect(other.conversation.reload).to be_open
       expect(Inclamo::CommentTurn.find_by(comment: comment)).to have_attributes(state: 'passed', result: 'turns_hour')
       expect(stops).to contain_exactly(include('kind' => 'turns_hour', 'comments' => 1, 'liftable' => true))
-      expect(Time.zone.parse(stops.first['ends_at'])).to be_within(5.seconds).of(30.minutes.from_now)
+      expect(Time.zone.parse(stops.first['ends_at'])).to be_within(5.seconds).of(ends_at)
       comes('And another', of: another_thread)
       expect(stops.pluck('comments')).to eq([2])
       expect(section(:get, 'agent')['turns']).to include('kind' => 'turns_hour', 'used' => 100, 'limit' => 100)
@@ -50,6 +51,10 @@ RSpec.describe Inclamo::Comments::Agent::Turns, type: :request do
 
       expect(other.conversation.reload).to be_open
       expect(stops).to contain_exactly(include('kind' => 'turns_day'))
+    end
+
+    it 'are a hundred turns an hour and five hundred a day' do
+      expect(section(:get, 'agent')['turns'].map { |one| one.values_at('kind', 'limit') }).to eq([['turns_hour', 100], ['turns_day', 500]])
     end
 
     it 'count anew once an administrator lets the agent go on, and nobody else can' do

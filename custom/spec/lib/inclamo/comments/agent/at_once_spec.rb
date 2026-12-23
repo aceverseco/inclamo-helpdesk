@@ -110,6 +110,19 @@ RSpec.describe 'The AI agent in the comments at the same moment' do # rubocop:di
     expect(Inclamo::CommentProposal.replies.out.where(account_id: account.id).count).to eq(20)
   end
 
+  it 'gives the last turn under a ceiling to one of two comments' do
+    ceiling = Inclamo::Comments::Agent::Stops::Ceiling.new('turns_hour', 1.hour, Inclamo::CommentTurn.where(account_id: account.id).count + 1)
+    stub_const("#{Inclamo::Comments::Agent::Stops}::CEILINGS", [ceiling])
+    comments = Array.new(2) { create(:inclamo_comment, thread: create(:inclamo_comment_thread, commented_post: commented_post)) }
+    allow(Inclamo::Comments::Agent::Stops).to receive(:reached).and_wrap_original do |original, *args|
+      original.call(*args).tap { sleep 0.3 }
+    end
+
+    at_once(*comments.map { |one| -> { Inclamo::Comments::Agent::Turns.admit!(Inclamo::Comment.find(one.id)) } })
+
+    expect(Inclamo::CommentTurn.where(comment_id: comments.map(&:id)).pluck(:state)).to contain_exactly('open', 'passed')
+  end
+
   it 'publishes both of two replies ready in the same second, twenty seconds apart' do
     meet_at_the_lock
 

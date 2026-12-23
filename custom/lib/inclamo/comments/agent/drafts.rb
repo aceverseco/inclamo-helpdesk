@@ -65,14 +65,15 @@ module Inclamo
           { decided_by: @user, decided_at: Time.current }
         end
 
-        # The edited text without a marker of its own, or nil when it says the same.
+        # The edited text without a marker of its own, plain as it will be read, or
+        # nil when it says the same. A product's message may have had none.
         def edited(text)
-          return if text.nil? || @proposal.proposed_text.nil?
-
-          text = Marker.remove(text)
-          raise NotAllowed, :text_missing if text.blank?
+          return if text.nil? || Marker.remove(text).squish == @proposal.proposed_text.to_s.squish
+          raise NotAllowed, :text_not_taken unless @proposal.reply? || @proposal.private?
           raise NotAllowed, :text_too_long if text.length > Request::TEXT_LIMIT
-          return if text.squish == @proposal.proposed_text.squish
+
+          text = Marker.remove(PlainText.of(text))
+          raise NotAllowed, :text_missing if text.blank?
 
           reason = Guard.refusal(text)
           raise NotAllowed, reason if reason

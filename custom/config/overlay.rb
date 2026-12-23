@@ -119,6 +119,9 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # Comments (docs/social-comments.md): the comments of Instagram's webhook, and
 # the text of a private message to a commenter.
 Rails.application.config.filter_parameters |= ['changes.value', /\Aprivate_text\z/]
+# What the AI agent writes to a commenter, and its draft as a person edited it.
+# Whole names only.
+Rails.application.config.filter_parameters |= [/\Atext\z/, /\Aintroduction\z/]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).

@@ -67,7 +67,6 @@ module Inclamo
         end
 
         def decide
-          @mode = Inclamo::CommentMode.for(@comment.account_id, @request.category)
           check!
           reserve!.tap { carry_out(@taken) if @taken }
         end
@@ -75,12 +74,19 @@ module Inclamo
         # --- what is asked before anything is taken ------------------------------
 
         def check!
-          refuse(Policy.refusal(@mode, @request.action))
-          refuse('topic_off') if Topics.off?(@comment.account_id, @request.category)
+          check_mode!
+          refuse('topic_off') if @modes.any? { |mode| Topics.off?(@comment.account_id, mode.category) }
           check_platform!
           refuse(Guard.refusal(@request.text)) if @request.text && (@request.reply? || @request.private?)
           check_product! if @request.product?
           check_private_text! if @request.private?
+        end
+
+        # Asked again once the comment's place is locked: another call may have
+        # named it something else, or an administrator changed the mode.
+        def check_mode!
+          @modes = Policy.modes(@comment, @request.category)
+          refuse(Policy.refusal(@modes, @request.category, @request.action))
         end
 
         def refuse(reason)
@@ -122,7 +128,11 @@ module Inclamo
             raise NotTaken.not_pending(conversation.status) unless conversation.pending?
             raise NotTaken.comment_deleted if @comment.reload.deleted_on_platform?
 
-            earlier || take!(Pace.new(@comment))
+            found = earlier
+            next found if found
+
+            check_mode!
+            take!(Pace.new(@comment))
           end
         rescue Refused => e
           # Written after the lock, which the refusal rolled back.
@@ -131,7 +141,7 @@ module Inclamo
         end
 
         def take!(pace)
-          by_itself = @mode.by_itself?(@request.action)
+          by_itself = Policy.by_itself?(@modes, @request.action)
           pace.reply!(@request.text, by_itself: by_itself) if @request.reply?
           pace.private_message! if @request.private? && by_itself
           proposal = proposed

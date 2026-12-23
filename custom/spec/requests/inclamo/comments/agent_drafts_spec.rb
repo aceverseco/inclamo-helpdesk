@@ -97,6 +97,27 @@ RSpec.describe "The AI agent's drafts" do
       expect(section(:get, 'drafts')['drafts']).to be_empty
     end
 
+    it 'publishes an edited text as it was read when it was checked, with its marker' do
+      drafted
+      expect(decide('send', text: 'Your order **10045** is on its way')['error']).to eq('order_number_in_text')
+
+      expect(decide('send', text: "Yes, it is *in stock*.\n```")).to include('state' => 'taken', 'sent_text' => 'Yes, it is in stock.')
+      publish_waiting
+      expect(published_texts).to eq(['Yes, it is in stock. (AI assistant)'])
+    end
+
+    it 'publishes a draft under its own comment, whatever the message says of what it answers' do
+      later = comes('And the shade?', at: 1.minute.from_now)
+      stub_publishing(later, id: '18000000000099998')
+      drafted
+      decide('send')
+      reply.update!(content_attributes: reply.content_attributes.except('in_reply_to'))
+      publish_waiting
+
+      expect(comment.reload.reply_external_id).to be_present
+      expect(later.reload.reply_external_id).to be_nil
+    end
+
     it 'refuses an edited text that holds an address, a contact or an order number' do
       drafted
       { 'Look at www.example.com' => 'link_in_text', 'Call 020 7946 0000' => 'contact_in_text', 'Order 10045 is on its way' => 'order_number_in_text', ' ' => 'text_missing' }
@@ -160,6 +181,24 @@ RSpec.describe "The AI agent's drafts" do
       expect(conversation.reload).to be_resolved
     end
 
+    it "takes a person's words into a product's message that had none" do
+      stub_lamp
+      stub_private_messages
+      confirm_lamp
+      drafted(:send_product, text: nil)
+
+      expect(decide('send', text: 'See www.example.com')['error']).to eq('link_in_text')
+      expect(decide('send', text: 'We can hold it for you until Friday.')).to include('state' => 'done', 'edited' => true, 'sent_text' => 'We can hold it for you until Friday.')
+      expect(sent_texts.first).to start_with("I am the AI assistant of Example Store.\n\nWe can hold it for you until Friday.\n\nDesk lamp, £49.00")
+    end
+
+    it 'takes no words for a hide or a like' do
+      drafted(:like, text: nil)
+
+      expect(decide('send', text: 'Thank you!')['error']).to eq('text_not_taken')
+      expect(draft.reload).to be_draft
+    end
+
     it 'waits on when the platform refuses it, and never twice when nobody knows' do
       drafted(:private_message)
       stub_graph(:post, "#{MetaCommentsStubs::PAGE_ID}/messages", graph_error(10_903, message: 'This user cannot reply'), status: 400)
@@ -217,10 +256,28 @@ RSpec.describe "The AI agent's drafts" do
       expect(decide('send')).to include('state' => 'taken')
     end
 
-    it 'loses the words of its drafts with the conversation' do
+    it 'takes its drafts and its turn along with the conversation' do
       conversation.destroy!
 
-      expect(draft.reload.proposed_text).to be_nil
+      expect(draft.reload).to have_attributes(state: 'withdrawn', reason: 'comment_deleted', proposed_text: nil)
+      Inclamo::Comments::Mapping.find_or_create_thread!(commented_post, author_id: commenter_id)
+      expect(section(:get, 'drafts')['drafts']).to be_empty
+      expect(decide('send', text: 'Yes, we have it.')['error']).to eq('comment_deleted')
+      expect(Inclamo::CommentTurn.waiting).to be_empty
+    end
+
+    it "takes the agent's notes about it along when its author deleted it" do
+      earlier = create(:message, account: account, inbox: store.inbox, conversation: conversation, message_type: :outgoing, private: true, sender: bot,
+                                 content: 'About something else', created_at: comment.created_at - 1.hour)
+      notes = [bot, agent].map do |sender|
+        create(:message, account: account, inbox: store.inbox, conversation: conversation, message_type: :outgoing, private: true, sender: sender,
+                         content: 'Jamie asks how much the lamp is')
+      end
+
+      comment.deleted_by_author!
+
+      expect([earlier, *notes].map { |note| note.reload.content }).to eq(['About something else', 'Comment deleted', 'Jamie asks how much the lamp is'])
+      expect(notes.first.content_attributes['deleted']).to be(true)
     end
   end
 

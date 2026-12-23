@@ -164,6 +164,39 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(other.reload).to be_visible
     end
 
+    it 'is the strictest of the categories the agent named for the comment' do
+      stub_hiding
+      stub_private_messages
+      expect(proposes(:hide, category: 'complaint')).to eq('outcome' => 'refused', 'reason' => 'complaint_not_hidden')
+      expect(proposes(:hide, category: 'abuse')).to eq('outcome' => 'refused', 'reason' => 'complaint_not_hidden')
+      expect(comment.reload).to be_visible
+      expect(finishes).to eq('open')
+
+      in_mode('order_question', 'team_only')
+      other = comes('Where is my order?', of: another_thread)
+      expect(proposes(:private_message, comment: other, category: 'order_question')).to eq('outcome' => 'refused', 'reason' => 'team_only')
+      expect(proposes(:private_message, comment: other)).to eq('outcome' => 'refused', 'reason' => 'team_only')
+      expect(sent).to be_empty
+    end
+
+    it 'keeps as a draft what one of the named categories drafts, and has no answer that one of them has not' do
+      in_mode('wants_to_buy', 'auto', automatic_replies: true)
+      expect(proposes(:like, category: 'product_question')).to include('outcome' => 'draft')
+      expect(proposes(:reply)).to include('outcome' => 'draft')
+
+      other = comes('Where is my order? Call me on 020 7946 0000', of: another_thread)
+      expect(proposes(:reply, comment: other, category: 'order_question')).to eq('outcome' => 'refused', 'reason' => 'not_offered')
+      expect(proposes(:reply, comment: other)).to eq('outcome' => 'refused', 'reason' => 'not_offered')
+    end
+
+    it "gives the team a comment the agent named one of the team's, whatever else was done" do
+      stub_graph(:post, "#{comment.external_id}/likes", { success: true })
+      expect(proposes(:like, category: 'praise')).to include('outcome' => 'done')
+      expect(proposes(:reply, category: 'complaint')).to eq('outcome' => 'refused', 'reason' => 'team_only')
+
+      expect(finishes).to eq('open')
+    end
+
     it 'keeps every action as a draft in the draft mode, and none in the mode of the team' do
       in_mode('spam', 'draft')
       in_mode('praise', 'team_only')
@@ -190,8 +223,8 @@ RSpec.describe "The AI agent's turn at a comment" do
                        ] })
 
       expect(proposes(:private_message, category: 'order_question')).to eq('outcome' => 'refused', 'reason' => 'topic_off')
-      expect(proposes(:reply, category: 'product_question')).to include('outcome' => 'draft')
       expect(finishes).to eq('open')
+      expect(proposes(:reply, comment: comes('Is it oak?', of: another_thread), category: 'product_question')).to include('outcome' => 'draft')
     end
   end
 
@@ -217,6 +250,22 @@ RSpec.describe "The AI agent's turn at a comment" do
       other = comes('Call me on 020 7946 0000', of: another_thread)
       expect(proposes(:private_message, comment: other, category: 'personal_data')).to include('outcome' => 'done')
       expect(finishes(other)).to eq('open')
+    end
+
+    it 'hides a phone number the agent noticed after it had named the comment something else' do
+      stub_lamp
+      confirm_lamp
+      expect(proposes(:send_product)).to include('outcome' => 'done')
+
+      stub_graph(:post, comment.external_id, graph_error(100, message: 'Not here'), status: 400)
+      expect(proposes(:hide, category: 'personal_data')).to eq('outcome' => 'refused', 'reason' => 'not_offered')
+      expect(finishes).to eq('open')
+
+      other = comes('I want one, call me on 020 7946 0000', of: another_thread)
+      stub_hiding(other)
+      expect(proposes(:send_product, comment: other)).to include('outcome' => 'done')
+      expect(proposes(:hide, comment: other, category: 'personal_data')).to include('outcome' => 'done')
+      expect(finishes(other)).to eq('resolved')
     end
 
     it 'keeps the private answer to an order question as a draft' do
@@ -306,12 +355,134 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(Message.outgoing.where(inbox: store.inbox)).to be_empty
     end
 
+    # What is published for each text the agent may write; each under a comment of its own.
+    def published_for(*texts)
+      texts.each_with_index do |text, index|
+        one = index.zero? ? comment : comes('How much?', of: another_thread)
+        stub_publishing(one)
+        expect(proposes(:reply, comment: one, text: text)).to include('outcome' => 'done'), text
+        travel(21.seconds)
+        publish_waiting
+      end
+      published_texts
+    end
+
+    it 'ends with the marker whatever markdown the agent wrote' do
+      texts = ["Yes, in stock.\n```", "Sizes ok\n~~~", "# Yes, we have it\n[x]: y", "In oak.\n\\`\\`\\`"]
+
+      expect(published_for(*texts)).to eq(
+        ['Yes, in stock. (AI assistant)', 'Sizes ok (AI assistant)', 'Yes, we have it (AI assistant)', "In oak.\n``` (AI assistant)"]
+      )
+      expect(proposals.first).to have_attributes(state: 'done', proposed_text: 'Yes, in stock.')
+    end
+
+    it 'is checked as it will be read, without its markdown' do
+      { 'Your order **10045** is on its way' => 'order_number_in_text', 'Write to help@**example**.com' => 'contact_in_text', 'Call 020 **7946** 0000' => 'contact_in_text',
+        'See example\\.com' => 'link_in_text', 'See example&#46;com' => 'link_in_text', '```' => nil }.each do |text, reason|
+        expect(proposes(:reply, text: text)).to eq(reason ? { 'outcome' => 'refused', 'reason' => reason } : { 'error' => 'invalid_request' }), text
+      end
+    end
+
+    describe 'whose moment comes after something changed' do
+      before do
+        proposes(:reply)
+        expect(finishes).to eq('resolved')
+      end
+
+      def withdrawn(reason)
+        publish_waiting
+
+        expect(published).to be_empty
+        expect(proposals.last).to have_attributes(state: 'withdrawn', reason: reason)
+        expect(conversation.reload).to be_open
+      end
+
+      it 'is withdrawn when an administrator changed the mode of its category' do
+        section(:put, 'agent/modes/wants_to_buy', user: administrator, mode: 'team_only')
+        withdrawn('mode_changed')
+      end
+
+      it 'is withdrawn when automatic replies were turned off alone' do
+        section(:put, 'agent/modes/wants_to_buy', user: administrator, automatic_replies: false)
+        withdrawn('mode_changed')
+      end
+
+      it 'is withdrawn when the switch was turned off' do
+        stub_ai_inbox_change
+        expect(section(:put, 'agent', user: administrator, enabled: false)).to include('enabled' => false)
+        withdrawn('switched_off')
+      end
+
+      it 'is withdrawn when a person took the conversation' do
+        conversation.reload.update!(status: :open, assignee: agent)
+        withdrawn('taken_over')
+      end
+
+      it 'is withdrawn when the person changed the comment' do
+        travel(1.second)
+        remote = Inclamo::Comments::Remote::Comment.new(external_id: comment.external_id, post_external_id: commented_post.external_id, author_id: commenter_id,
+                                                        text: 'My order never came, a disgrace', written_at: comment.written_at)
+        Inclamo::Comments::Receiving::Follow.seen(Inclamo::Comment.find(comment.id), remote)
+        withdrawn('comment_edited')
+      end
+
+      it 'is withdrawn with a deleted conversation, and nothing is published under the next comment' do
+        conversation.reload.destroy!
+        expect(proposals.last).to have_attributes(state: 'withdrawn', proposed_text: nil)
+
+        next_comment = comes('And in black?', of: Inclamo::Comments::Mapping.find_or_create_thread!(commented_post, author_id: commenter_id))
+        stub_publishing(next_comment)
+        publish_waiting
+
+        expect(published).to be_empty
+        stub_graph(:post, "#{next_comment.external_id}/likes", { success: true })
+        proposes(:like, comment: next_comment, category: 'praise')
+        expect(finishes(next_comment)).to eq('resolved')
+      end
+    end
+
+    it 'is withdrawn when a person took the conversation during the turn, and not when its own turn left it open' do
+      stub_private_messages
+      create(:inclamo_comment, thread: thread, private_message_state: 'sent', private_message_at: 1.hour.ago)
+      proposes(:reply)
+      expect(proposes(:private_message)).to eq('outcome' => 'refused', 'reason' => 'limit')
+      expect(finishes).to eq('open')
+
+      other = comes('How much?', of: another_thread)
+      proposes(:reply, comment: other, text: 'It costs 49 pounds.')
+      other.thread.conversation.reload.open!
+      expect(finishes(other)).to eq('open')
+      travel(21.seconds)
+      publish_waiting
+
+      expect(published_texts).to eq(['It is 49 pounds and in stock. (AI assistant)'])
+      expect(proposals.last).to have_attributes(state: 'withdrawn', reason: 'taken_over')
+    end
+
+    it 'leaves twenty seconds after the last one that left, also when the jobs come late' do
+      others = Array.new(2) { comes('How much?', of: another_thread) }
+      [comment, *others].each_with_index do |one, index|
+        stub_publishing(one)
+        proposes(:reply, comment: one, text: "It is 49 pounds, #{%w[truly really surely][index]}.")
+      end
+
+      travel(6.minutes)
+      left = Array.new(4) do
+        publish_waiting
+        travel(20.seconds)
+        published.size
+      end
+
+      expect(left).to eq([1, 2, 3, 3])
+      expect(proposals.pluck(:state)).to all(eq('done'))
+    end
+
     it 'keeps placeholders of the text as they are' do
-      proposes(:reply, text: 'It is in stock, {{contact.name}}.')
+      proposes(:reply, text: 'It is in stock, {{contact.first_name}}.')
 
       publish_waiting
 
-      expect(published_texts).to eq(['It is in stock, {{contact.name}}. (AI assistant)'])
+      expect(published_texts).to eq(['It is in stock, {{contact.first_name}}. (AI assistant)'])
     end
   end
 
@@ -333,6 +504,61 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(proposes(:like, comment: comment, category: 'praise')).to eq('error' => 'no_comment')
       expect(proposes(:reply, comment: later, category: 'product_question')).to include('outcome' => 'draft')
       expect(finishes(later)).to eq('open')
+    end
+
+    it 'gives the agent the newest comment that waits, also one that came out of order' do
+      stub_graph(:post, %r{likes}.source, { success: true })
+      stub_graph(:post, "#{comment.external_id}/likes", { success: true })
+      proposes(:like, category: 'praise')
+      expect(finishes).to eq('resolved')
+
+      earlier = comes('Is it oak?', at: comment.written_at - 1.minute)
+      expect(conversation.reload).to be_pending
+
+      expect(agent_calls(:get)['comment']['id']).to eq(earlier.id.to_s)
+      comment.deleted_by_author!
+      expect(agent_calls(:get)['comment']['id']).to eq(earlier.id.to_s)
+      expect(proposes(:reply, comment: earlier, category: 'product_question')).to include('outcome' => 'draft')
+      expect(finishes(earlier)).to eq('open')
+    end
+
+    it 'leaves the conversation with the team when something was done and a limit or a pause refused the rest' do
+      stub_graph(:post, "#{comment.external_id}/likes", { success: true })
+      proposes(:like, category: 'praise')
+      Inclamo::Comments::Agent::Stops.blocked!(store)
+      expect(proposes(:reply, category: 'praise')).to eq('outcome' => 'refused', 'reason' => 'paused')
+
+      expect(finishes).to eq('open')
+    end
+
+    describe 'when something happens while the helpdesk decides' do
+      before { stub_private_messages }
+
+      def meanwhile
+        allow(Inclamo::Comments::Agent::Topics).to receive(:off?) do
+          yield
+          false
+        end
+        proposes(:private_message)
+      end
+
+      it 'does nothing in a conversation a person took' do
+        expect(meanwhile { Conversation.find(conversation.id).open! }).to eq('error' => 'conversation_not_pending', 'status' => 'open')
+        expect([sent, proposals.to_a]).to all(be_empty)
+      end
+
+      it 'does nothing for a comment that was deleted, though a later one waits' do
+        comes('And the shade?', at: 1.minute.from_now)
+
+        expect(meanwhile { Inclamo::Comment.find(comment.id).deleted_by_author! }).to eq('error' => 'comment_deleted')
+        expect(conversation.reload).to be_pending
+        expect([sent, proposals.to_a]).to all(be_empty)
+      end
+
+      it 'does nothing in a category an administrator just gave to the team' do
+        expect(meanwhile { in_mode('wants_to_buy', 'team_only') }).to eq('outcome' => 'refused', 'reason' => 'team_only')
+        expect(sent).to be_empty
+      end
     end
 
     it 'ends the comments the person wrote before the one it answered' do

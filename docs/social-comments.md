@@ -107,7 +107,8 @@ confirmed for it. For each comment that opened a conversation: its text, its
 author's name and id, when it was written and what was done with it. A comment
 written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
-loses its text everywhere; one the store deleted keeps it with a mark.
+loses its text everywhere, the AI agent's notes about it included; one the store
+deleted keeps it with a mark.
 Deleting a contact or a conversation in the helpdesk deletes the text of their
 comments, and deleting the account deletes everything. No log line holds a
 token, a comment's text or a commenter's name.
@@ -115,7 +116,8 @@ token, a comment's text or a commenter's name.
 For each action the AI agent proposed: what it was, the category and language it
 named, its text as proposed and as sent, what became of it, and who decided
 about a draft and when. The texts go with the comment's. A refused proposal
-keeps no text.
+keeps no text. A deleted conversation takes its drafts and the replies that wait
+with it: nothing of them comes out under the person's next comment.
 
 ## 6. The AI agent
 
@@ -135,14 +137,19 @@ and the helpdesk decides what becomes of it
 | Product question, order question | Drafts |
 | Complaint, threat, competitor, another language, other | The team's |
 
-An administrator changes each: by itself, draft, or team only. A complaint is
-never hidden. Public replies stay drafts everywhere until at least 95 % of a
+An administrator changes each: by itself, draft, or team only. The change counts
+for a reply that waits for its moment too. A complaint is never hidden, whatever
+else the agent calls it: of several categories named for one comment the
+strictest holds. Public replies stay drafts everywhere until at least 95 % of a
 category's last 50 decided drafts were sent without an edit; then automatic
 replies are offered for it, and an administrator may turn them on.
 
 Every public text that began as the agent's ends with "(AI assistant)" in the
 comment's language, also after a person edited it, and holds no link, contact or
-order number. A reply a person types has no such mark.
+order number. It is checked as it will be read, without markdown. The check would
+rather refuse a harmless text, such as one that names an account or misses the
+space after a full stop ("stock.in oak"); a person may then type a reply of their
+own. A reply a person types has no such mark.
 
 What holds the agent back, the same for every account:
 

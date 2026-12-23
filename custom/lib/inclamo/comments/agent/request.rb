@@ -4,7 +4,8 @@ module Inclamo
   module Comments
     module Agent
       # An action as the agent proposes it (POST …/comment/actions,
-      # docs/ai-connector.md §5.6), read and checked for its form.
+      # docs/ai-connector.md §5.6), read and checked for its form. Its `text` is the
+      # plain one everybody would read: that one is checked, kept and sent.
       class Request
         # BCP 47, as the languages of comments are written.
         LANGUAGE = /\A[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}\z/
@@ -18,6 +19,9 @@ module Inclamo
         def initialize(params)
           FIELDS.each { |name| instance_variable_set("@#{name}", said(params[name])) }
           raise NotTaken.invalid_request unless valid?
+
+          @text = PlainText.of(@text).presence if @text
+          raise NotTaken.invalid_request unless whole?
         end
 
         def reply?
@@ -40,7 +44,7 @@ module Inclamo
 
         def valid?
           comment_id.to_s.match?(/\A\d{1,18}\z/) && Inclamo::CommentMode::CATEGORIES.include?(category) && language.to_s.match?(LANGUAGE) &&
-            Inclamo::CommentProposal::ACTIONS.include?(action) && [text, introduction].compact.all? { |one| one.length <= TEXT_LIMIT } && whole?
+            Inclamo::CommentProposal::ACTIONS.include?(action) && [text, introduction].compact.all? { |one| one.length <= TEXT_LIMIT }
         end
 
         # What the action needs beside the comment.

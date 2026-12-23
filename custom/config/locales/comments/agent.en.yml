@@ -15,6 +15,7 @@ en:
         not_earned: Automatic replies are offered once at least 95 % of the last 50 drafts of this category were sent without an edit.
         stop_ends_by_itself: This limit of replies ends by itself.
         draft_decided: Somebody has decided about this draft already.
+        text_not_taken: Hiding or liking a comment takes no text.
         link_in_text: An AI reply holds no web address. Take it out, or write a reply of your own.
         contact_in_text: An AI reply holds no email address, phone number or account name. Take it out, or write a reply of your own.
         order_number_in_text: An AI reply holds no order number. Take it out, or write a reply of your own.

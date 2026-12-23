@@ -18,8 +18,9 @@ module Inclamo
         OPEN = 'open'
         RESOLVED = 'resolved'
         PENDING = 'pending'
-        # Refusals after which a person has to look.
-        FOR_THE_TEAM = %w[limit paused].freeze
+        # Refusals after which a person has to look: what the store keeps for the
+        # team, and what met a limit.
+        FOR_THE_TEAM = %w[team_only topic_off limit paused].freeze
 
         module_function
 
@@ -37,19 +38,21 @@ module Inclamo
         # The store answered the comment in the platform's own app: the agent
         # steps back, as it does for a person's reply here.
         def team_answered!(comment)
-          comment.proposals.draft.replies.update_all(state: 'withdrawn', reason: 'answered', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+          comment.proposals.draft.replies.withdraw!('answered')
           conversation = comment.thread&.conversation
           to_team!(conversation) if conversation&.pending?
         end
 
         # --- the agent's calls --------------------------------------------------
 
-        # The comment that waits for the agent and its turn. Raises NotTaken when
+        # The newest comment that waits for the agent and its turn: comments may
+        # come out of order, so a newer one may be done with. Raises NotTaken when
         # there is none, or when its author has deleted it.
         def waiting!(conversation)
-          turn = newest(of(conversation))
-          raise NotTaken.comment_deleted if turn&.comment&.deleted_on_platform?
-          raise NotTaken.no_comment unless turn&.open? && conversation.reload.pending?
+          turns = of(conversation)
+          turn = newest(turns.waiting)
+          raise NotTaken.comment_deleted if (turn || newest(turns))&.comment&.deleted_on_platform?
+          raise NotTaken.no_comment unless turn && conversation.reload.pending?
 
           turn
         end
@@ -84,6 +87,16 @@ module Inclamo
           status
         end
 
+        # Whether somebody took the conversation from the agent: it is open, and it
+        # was not the comment's own turn that left it so.
+        def with_a_person?(comment)
+          conversation = comment.thread&.conversation
+          return false if conversation.nil? || conversation.pending? || conversation.resolved?
+
+          turn = Inclamo::CommentTurn.find_by(comment_id: comment.id)
+          !(turn&.finished? && turn.result == OPEN)
+        end
+
         # --- after a person decided about a draft -------------------------------
 
         # Resolved once nothing waits: no other draft, none on its way, and no
@@ -97,17 +110,29 @@ module Inclamo
         end
 
         # The comment cannot be answered any more: its drafts and its turn go with
-        # it, and a conversation that held nothing else is resolved.
+        # it, and a conversation that held nothing else is resolved. The agent's
+        # notes lose their words when its author deleted it.
         def comment_gone!(comment)
           drafts = comment.proposals.draft.to_a
-          comment.proposals.draft.update_all(state: 'withdrawn', reason: 'comment_deleted', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+          comment.proposals.draft.withdraw!('comment_deleted')
           comment.proposals.forget_texts!
+          Notes.forget!(comment) if comment.deleted_by_author?
           turn = Inclamo::CommentTurn.waiting.find_by(comment_id: comment.id)
           conversation = comment.thread&.conversation
           return unless conversation
 
           finish!(conversation, comment.id) if turn
           decided!(drafts.first) if drafts.any?
+        end
+
+        # The conversation of these comments is deleted: nothing of the agent's waits
+        # any more, or it would come out under the person's next comment. A reply
+        # that has left settles itself (Outcome).
+        def conversation_gone!(comment_ids)
+          proposals = Inclamo::CommentProposal.where(comment_id: comment_ids)
+          proposals.draft.or(proposals.taken.replies).withdraw!('comment_deleted')
+          proposals.forget_texts!
+          Inclamo::CommentTurn.waiting.where(comment_id: comment_ids).find_each { |turn| turn.finish!(nil) }
         end
 
         # Something of the agent's did not come out: the team has the conversation.
@@ -147,6 +172,9 @@ module Inclamo
           return false unless agent && connection.covers?(conversation.inbox_id)
 
           agent.with_lock do
+            # Turned off since it was read above.
+            next false unless agent.enabled && agent.agent_bot_id == connection.agent_bot_id
+
             passed = passed_over(comment)
             now = Time.current
             Inclamo::CommentTurn.create!(account_id: comment.account_id, comment: comment, state: passed ? 'passed' : 'open', result: passed, begun_at: now,
@@ -201,12 +229,13 @@ module Inclamo
           proposals = Inclamo::CommentProposal.where(comment_id: comments.map(&:id)).to_a
           done, others = proposals.partition { |one| Inclamo::CommentProposal::OUT.include?(one.state) }
           done.empty? || done.any?(&:unknown?) || others.any? { |one| FOR_THE_TEAM.include?(one.reason) } ||
-            done.any? { |one| one.category == 'scam' } || exposed?(comments, done)
+            done.any? { |one| one.category == 'scam' } || exposed?(comments, proposals, done)
         end
 
-        def exposed?(comments, done)
-          personal = done.select { |one| one.category == 'personal_data' }
-          personal.any? && (personal.none?(&:private?) || comments.any? { |one| !one.hidden? && personal.any? { |it| it.comment_id == one.id } })
+        # Personal data, also when hiding it was refused.
+        def exposed?(comments, proposals, done)
+          named = proposals.select { |one| one.category == 'personal_data' }.map(&:comment_id)
+          named.any? && (done.none?(&:private?) || comments.any? { |one| !one.hidden? && named.include?(one.id) })
         end
 
         # Chatwoot's own hand-over, without its event: the callers are inside a
@@ -224,10 +253,14 @@ module Inclamo
           turns.order('inclamo_comments.written_at DESC, inclamo_comments.id DESC').first
         end
 
-        # Somebody else has the conversation, so the turn is over whatever came of it.
+        # Somebody else has the conversation, so the turn is over whatever came of
+        # it, and no reply of it that waits for its moment leaves.
         def taken_over(conversation, turn)
           status = conversation.snoozed? ? OPEN : conversation.status
-          turn.finish!(status) if turn.open?
+          return status unless turn.open?
+
+          turn.comment.proposals.taken.replies.where(message_id: nil).withdraw!('taken_over') if status == OPEN
+          turn.finish!(status)
           status
         end
 

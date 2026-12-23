@@ -12,7 +12,8 @@
 #   failed     a public reply the platform did not take; its message says why
 #   unknown    the platform did not answer
 #   rejected   a person did not want it
-#   withdrawn  its comment is gone, or was answered elsewhere
+#   withdrawn  its comment is gone or was answered elsewhere, or the reply's
+#              moment came when it needed a person
 class Inclamo::CommentProposal < ApplicationRecord
   REPLY = 'reply'
   SEND_PRODUCT = 'send_product'
@@ -54,6 +55,10 @@ class Inclamo::CommentProposal < ApplicationRecord
 
   def self.of_thread(thread)
     joins(:comment).where(inclamo_comments: { thread_id: thread.id })
+  end
+
+  def self.withdraw!(reason)
+    update_all(state: 'withdrawn', reason: reason, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
   # The words of the agent go with the comment they were about; that it

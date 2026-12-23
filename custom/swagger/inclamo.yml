@@ -4879,7 +4879,7 @@ paths:
           description: |
             Nothing was sent. As for a person's own action (CommentActionRefused),
             or because of the edited text: `link_in_text`, `contact_in_text`,
-            `order_number_in_text`.
+            `order_number_in_text`, or `text_not_taken` with one for a hide or a like.
           content:
             application/json:
               schema:
@@ -7661,7 +7661,8 @@ components:
             platform, `failed` was refused by it, `unknown` got no answer.
             `refused`: the helpdesk refused the agent. `rejected` by a person, or
             answered in words of their own. `withdrawn`: the comment went away or
-            was answered first.
+            was answered first, or a reply that waited for its moment needed a
+            person when it came.
         action: {type: string, enum: [reply, send_product, private_message, hide, like]}
         category:
           $ref: '#/components/schemas/CommentCategory'
@@ -7687,7 +7688,13 @@ components:
             id: {type: string}
             variant_id: {type: ['string', 'null']}
             title: {type: ['string', 'null']}
-        reason: {type: ['string', 'null'], description: 'A code: why it was refused, failed or was withdrawn.'}
+        reason:
+          type: ['string', 'null']
+          description: |
+            A code: why it was refused, failed or was withdrawn. A withdrawn one has
+            `comment_deleted` (the comment or its conversation), `comment_hidden`,
+            `answered`, `switched_off`, `paused`, `mode_changed`, `comment_edited`
+            or `taken_over`.
         refusal:
           type: ['object', 'null']
           description: Why the draft cannot be sent now.
@@ -7783,6 +7790,7 @@ components:
           description: |
             Needed for `reply` and `private_message`; with `send_product`, what there
             is to say beside the product. No address, contact or order number.
+            Markdown is taken out before it is checked, shown or sent.
         introduction:
           type: string
           maxLength: 4000

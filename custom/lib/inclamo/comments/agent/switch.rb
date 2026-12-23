@@ -18,17 +18,17 @@ module Inclamo
           @user = user
         end
 
-        # Raises NotAllowed when the agent cannot have the comments; the switch
-        # then stays off.
+        # Raises NotAllowed when the agent cannot have the comments. A switch this
+        # call turned on is then off again; one that was on stays on.
         def turn_on!
           connection = Inclamo::AiConnection.active_for(@account.id)
           raise NotAllowed.new(:agent_not_connected, http_status: :conflict) unless connection&.agent_bot_id
 
-          write!(enabled: true, agent_bot_id: connection.agent_bot_id)
+          turned = turned_on?(connection.agent_bot_id)
           begin
             Inboxes.call(account: @account, user: @user)
           rescue Inclamo::Ai::Error => e
-            write!(enabled: false, agent_bot_id: nil)
+            back_to_team! if turned
             raise not_allowed(e)
           end
         end
@@ -36,14 +36,28 @@ module Inclamo
         # The comments are the team's from this moment. An AI service that does not
         # take the inboxes back now is asked again (SyncInboxesJob).
         def turn_off!
-          write!(enabled: false, agent_bot_id: nil)
-          Turns.hand_over_all!(@account.id)
+          back_to_team!
           Inboxes.call(account: @account, user: @user)
         rescue Inclamo::Ai::Error => e
           SyncInboxesJob.set(wait: SyncInboxesJob::AGAIN_IN).perform_later(@account.id) unless e.is_a?(Inclamo::Ai::Error::NotConnected)
         end
 
         private
+
+        # Whether this call turned it on: of two at once the second finds it on.
+        def turned_on?(bot_id)
+          agent = Inclamo::CommentAgent.for(@account.id).tap(&:save!)
+          agent.with_lock do
+            next false if agent.enabled && agent.agent_bot_id == bot_id
+
+            agent.update!(enabled: true, agent_bot_id: bot_id, changed_by: @user, changed_at: Time.current)
+          end
+        end
+
+        def back_to_team!
+          write!(enabled: false, agent_bot_id: nil)
+          Turns.hand_over_all!(@account.id)
+        end
 
         def write!(**attributes)
           Inclamo::CommentAgent.for(@account.id).update!(changed_by: @user, changed_at: Time.current, **attributes)

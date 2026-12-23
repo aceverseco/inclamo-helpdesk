@@ -27,6 +27,11 @@ module Inclamo
           Digest::SHA256.hexdigest(text.to_s.unicode_normalize(:nfkc).downcase.gsub(/[^[:alnum:]]+/, ' ').strip)
         end
 
+        # When the account's last reply left, or nil: its message was written then.
+        def self.left_at(store)
+          Inclamo::CommentProposal.replies.where(comment_account_id: store.id).where.not(message_id: nil).maximum(:publish_at)
+        end
+
         def initialize(comment, now: Time.current)
           @comment = comment
           @store = comment.comment_account

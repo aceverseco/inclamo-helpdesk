@@ -17,8 +17,13 @@ The helpdesk SHALL have a switch "AI answers comments" per account, off until an
 - **WHEN** an administrator turns the switch off while the agent has comments, and the AI service does not answer
 - **THEN** the conversations are the team's at once, no automatic reply that waits is published, and the AI service is told later
 
+#### Scenario: The switch is turned on twice
+
+- **WHEN** an administrator turns the switch on again while the agent's inboxes are being changed
+- **THEN** they are asked to try again, and the switch stays on with the comments the agent has
+
 ### Requirement: The helpdesk enforces the agent's mode in each category
-The agent SHALL name the category and language of a comment, and the helpdesk SHALL carry its action out, keep it as a draft or refuse it by the account's mode for that category. By default spam, scams and abuse are hidden, praise is liked, a product is sent privately to a person who wants to buy, and public replies and private messages about an order are drafts. A topic switched off for the store SHALL go to the team. An administrator SHALL change a mode, and the helpdesk SHALL keep who did it and when.
+The agent SHALL name the category and language of a comment, and the helpdesk SHALL carry its action out, keep it as a draft or refuse it by the account's mode for that category. By default spam, scams and abuse are hidden, praise is liked, a product is sent privately to a person who wants to buy, and public replies and private messages about an order are drafts. A topic switched off for the store SHALL go to the team. A comment the agent named several categories SHALL be held to the strictest of them. An administrator SHALL change a mode, also for a reply that waits for its moment, and the helpdesk SHALL keep who did it and when.
 
 #### Scenario: A person wants to buy
 
@@ -35,6 +40,16 @@ The agent SHALL name the category and language of a comment, and the helpdesk SH
 - **WHEN** a person asks "how much?" under a post without a confirmed product
 - **THEN** the agent offers no product and the conversation is with the team
 
+#### Scenario: A refused action under another name
+
+- **WHEN** the agent proposes to hide a complaint, is refused, and proposes the same as abuse
+- **THEN** it is refused again, the comment stays visible, and the conversation is with the team
+
+#### Scenario: The mode changes while a reply waits
+
+- **WHEN** an administrator takes automatic replies from a category while one of its replies waits for its moment
+- **THEN** the reply is not published and the conversation is with the team
+
 #### Scenario: The same action twice
 
 - **WHEN** the agent proposes the same action for one comment again, or two calls bring it at once
@@ -49,7 +64,7 @@ In a conversation of comments the ordinary calls of the agent (the protected rep
 - **THEN** the call is refused and nothing is published
 
 ### Requirement: A comment conversation shows who has it
-A conversation SHALL be resolved when the agent finished with the comment and nothing waits, SHALL be open for the team while a draft waits, when nothing was done, or after a hand-over, and SHALL be resolved when the draft is sent or rejected. A new comment in a resolved conversation SHALL go to the agent again. A turn the agent never finishes SHALL end 10 minutes after its last call, and one it never began 40 minutes after the comment.
+A conversation SHALL be resolved when the agent finished with the comment and nothing waits, SHALL be open for the team while a draft waits, when nothing was done, or after a hand-over, and SHALL be resolved when the draft is sent or rejected. A new comment in a resolved conversation SHALL go to the agent again. A turn the agent never finishes SHALL end 10 minutes after its last call, and one it never began 40 minutes after the comment. An automatic reply that waits SHALL NOT be published once a person took the conversation or the comment was edited.
 
 #### Scenario: Spam
 
@@ -61,13 +76,23 @@ A conversation SHALL be resolved when the agent finished with the comment and no
 - **WHEN** the person writes again while the agent answers the first comment
 - **THEN** the conversation stays with the agent, and the second comment has a turn of its own
 
+#### Scenario: A comment comes out of order
+
+- **WHEN** a comment reaches the helpdesk after a newer one of the same person was dealt with
+- **THEN** the agent reads the older one, which waits, and not the newer one
+
+#### Scenario: A person takes the conversation while a reply waits
+
+- **WHEN** a person opens the conversation before an automatic reply's moment comes
+- **THEN** the reply is not published
+
 #### Scenario: The agent stops in the middle
 
 - **WHEN** the agent acted on a comment and never said that its turn is over
 - **THEN** ten minutes later the conversation is resolved or the team's, by the same rule as after a finished turn
 
 ### Requirement: A draft is decided once, by a member of the inbox
-A member of the comments inbox SHALL send a draft as it is, send it edited or reject it, and only the first decision SHALL count. A draft SHALL go when its comment is deleted by its author or answered by somebody else, and SHALL NOT be sent while the comment is hidden. A draft the platform refused SHALL NOT be lost.
+A member of the comments inbox SHALL send a draft as it is, send it edited or reject it, and only the first decision SHALL count. A draft SHALL go when its comment is deleted by its author or answered by somebody else, or its conversation is deleted, and SHALL NOT be sent while the comment is hidden. When the author deletes a comment, the notes the agent wrote since it came SHALL lose their words. A draft the platform refused SHALL NOT be lost.
 
 #### Scenario: Two people send one draft
 
@@ -77,7 +102,12 @@ A member of the comments inbox SHALL send a draft as it is, send it edited or re
 #### Scenario: The comment is deleted while its draft waits
 
 - **WHEN** the author deletes the comment
-- **THEN** the draft goes with its text, and a conversation with nothing else in it is resolved
+- **THEN** the draft goes with its text, the agent's note about the comment loses its words, and a conversation with nothing else in it is resolved
+
+#### Scenario: The conversation is deleted while a reply waits
+
+- **WHEN** somebody deletes the conversation and the person comments again
+- **THEN** nothing of the earlier draft or reply is published under the new comment
 
 ### Requirement: Automatic public replies are earned and turned on by an administrator
 The first 50 public replies of a category SHALL be drafts. When at least 95 % of a category's last 50 decided drafts were sent without an edit, counted per account, the helpdesk SHALL offer automatic public replies for that category. A rejected draft, and one a person answered in words of their own, SHALL count against it. Only an administrator SHALL turn them on.
@@ -109,7 +139,7 @@ A comment with personal data SHALL be answered privately and hidden after that; 
 - **THEN** a private message that asks them to write there waits as a draft, and nothing about the order is public
 
 ### Requirement: Every public reply of the AI says so
-The helpdesk SHALL end every public text that began as the agent's, a draft a person edited included, with an AI marker in the comment's language, and SHALL refuse such a text that holds a link, an email address, a phone number, an account name or an order number. The agent's private message SHALL open with the store's AI introduction. A reply a person typed SHALL carry no marker.
+The helpdesk SHALL end every public text that began as the agent's, a draft a person edited included, with an AI marker in the comment's language, and SHALL refuse such a text that holds a link, an email address, a phone number, an account name or an order number. The text SHALL be checked as it will be read: without markdown, in the digits of any script. The agent's private message SHALL open with the store's AI introduction. A reply a person typed SHALL carry no marker.
 
 #### Scenario: An edited draft
 
@@ -121,8 +151,13 @@ The helpdesk SHALL end every public text that began as the agent's, a draft a pe
 - **WHEN** the agent's public text holds a web address
 - **THEN** it is not published and the agent is told why
 
+#### Scenario: Markdown in the text
+
+- **WHEN** the agent's text ends with a stray code fence, or sets part of an order number in bold
+- **THEN** the first is published with the marker at its end, and the second is refused
+
 ### Requirement: The agent keeps a pace
-The helpdesk SHALL hold the agent to one public reply per comment and two per conversation, 20 an hour under one post, 60 an hour per Page or Instagram account, one private message to a person a day, and no public text repeated within 7 days. A comment above a limit SHALL wait for the team, and the helpdesk SHALL say so. Two public replies of an account SHALL be at least 20 seconds apart, the second one waiting. No limit SHALL hold a person back.
+The helpdesk SHALL hold the agent to one public reply per comment and two per conversation, 20 an hour under one post, 60 an hour per Page or Instagram account, one private message to a person a day, and no public text repeated within 7 days. A comment above a limit SHALL wait for the team, and the helpdesk SHALL say so. Two public replies of an account SHALL be at least 20 seconds apart, the second one waiting, also when they leave late. No limit SHALL hold a person back.
 
 #### Scenario: A viral post
 

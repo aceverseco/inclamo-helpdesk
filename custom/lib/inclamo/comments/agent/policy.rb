@@ -8,6 +8,11 @@ module Inclamo
       # social-comments). The answers to spam, to an order question and to
       # somebody's own data have no public text in any mode, and a complaint is
       # never hidden.
+      #
+      # The agent names the category in every call, so one comment may be named
+      # several. Then the strictest of their modes holds, a complaint among them is
+      # not hidden, and none gets a public answer that one of them has not: or a
+      # refused action would go through under another name.
       module Policy
         COMPLAINT = 'complaint'
 
@@ -21,12 +26,25 @@ module Inclamo
 
         module_function
 
-        # `mode` is the category's Inclamo::CommentMode. The reason, or nil.
-        def refusal(mode, action)
-          return 'complaint_not_hidden' if mode.category == COMPLAINT && action == Inclamo::CommentProposal::HIDE
-          return 'team_only' if mode.team_only?
+        # The Inclamo::CommentMode of each category the comment was named so far, in
+        # a refused call too, and of the one it is named now.
+        def modes(comment, category = nil)
+          categories = comment.proposals.distinct.pluck(:category) | [category].compact
+          categories.map { |one| Inclamo::CommentMode.for(comment.account_id, one) }
+        end
 
-          'not_offered' unless ACTIONS.fetch(mode.category).include?(action)
+        # The reason, or nil. `category` is the one named now.
+        def refusal(modes, category, action)
+          return 'complaint_not_hidden' if action == Inclamo::CommentProposal::HIDE && modes.any? { |mode| mode.category == COMPLAINT }
+          return 'team_only' if modes.any?(&:team_only?)
+
+          asked = action == Inclamo::CommentProposal::REPLY ? modes.map(&:category) : [category]
+          'not_offered' unless asked.all? { |one| ACTIONS.fetch(one).include?(action) }
+        end
+
+        # Whether the action needs no person.
+        def by_itself?(modes, action)
+          modes.all? { |mode| mode.by_itself?(action) }
         end
       end
     end
