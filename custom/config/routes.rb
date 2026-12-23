@@ -178,6 +178,16 @@ namespace :api, defaults: { format: 'json' } do
               post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
             end
           end
+          # Published posts and Reels of the account's Facebook Pages and Instagram
+          # accounts, and the product or link bound to each.
+          namespace :meta do
+            get 'publications', to: '/api/v1/accounts/inclamo/meta_publications#index'
+            get 'products', to: '/api/v1/accounts/inclamo/meta_products#index'
+            get 'bindings', to: '/api/v1/accounts/inclamo/meta_bindings#index'
+            get 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#show'
+            put 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#update'
+            delete 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#destroy'
+          end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do
               post :recheck
