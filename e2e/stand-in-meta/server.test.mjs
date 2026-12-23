@@ -121,7 +121,7 @@ test('a limit Meta does not take is refused', async () => {
 });
 
 test('one list fails as it was told, the others go on', async () => {
-  for (const [answer, status, code] of [['token', 400, 190], ['permission', 403, 10], ['rate_limit', 400, 80001], ['outage', 500, 1]]) {
+  for (const [answer, status, code] of [['token', 400, 190], ['permission', 400, 100], ['rate_limit', 400, 80001], ['outage', 500, 1]]) {
     await control('POST', 'failing', { id: PAGE, list: 'published_posts', answer });
     const failed = await graph(`${PAGE}/published_posts`);
     assert.deepEqual([failed.status, failed.body.error.code], [status, code]);

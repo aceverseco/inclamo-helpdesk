@@ -32,7 +32,7 @@
 //                         'video_reels' or 'media') in Meta's own shape. `sizes` is how many
 //                         items the first answers hold, e.g. [2, 0]: two, none, then as asked
 //   POST /__e2e/failing   { id, list, answer }: the list is answered from now on with an error:
-//                         'token' (190), 'permission' (10), 'rate_limit' (80001) or
+//                         'token' (190), 'permission' (100), 'rate_limit' (80001) or
 //                         'outage' (HTTP 500); null answers it again
 //   GET  /__e2e/requests  { requests: [{ at, method, path, query, outcome, code? }], methods }:
 //                         the latest calls, never a token, and how many calls of each
@@ -77,7 +77,9 @@ const OF_OTHER_PEOPLE = /^(comments|likes|reactions)\b/;
 
 const ERRORS = {
   token: { status: 400, code: 190, subcode: 460, message: 'Error validating access token: The session has been invalidated.' },
-  permission: { status: 403, code: 10, message: "(#10) This endpoint requires the 'pages_read_engagement' permission." },
+  // Meta's own answer for a Page the token may not read (23 December 2026): the code of any invalid parameter, and no subcode.
+  permission: { status: 400, code: 100, message: "(#100) Object does not exist, cannot be loaded due to missing permission or reviewable feature, or does not support this operation. This endpoint requires the 'pages_read_engagement' permission or the 'Page Public Content Access' feature or the 'Page Public Metadata Access' feature." },
+  other_people: { status: 403, code: 10, message: "(#10) This endpoint requires the 'pages_read_user_content' permission." },
   rate_limit: { status: 400, code: 80001, message: '(#80001) There have been too many calls to this Page account. Wait a bit and try again.' },
   outage: { status: 500, code: 1, message: 'An unknown error occurred.' },
   unknown_object: { status: 400, code: 100, subcode: 33, type: 'GraphMethodException', message: 'Unsupported get request. The object does not exist, cannot be loaded due to missing permissions, or does not support this operation.' },
@@ -135,7 +137,7 @@ export function createStandIn({ quiet = false } = {}) {
     if (failure) return refuse(ERRORS[failure]);
 
     const fields = (query.fields || 'id').split(',').map(field => field.trim());
-    if (fields.some(field => OF_OTHER_PEOPLE.test(field))) return refuse(ERRORS.permission);
+    if (fields.some(field => OF_OTHER_PEOPLE.test(field))) return refuse(ERRORS.other_people);
     const stranger = fields.find(field => !list.fields.includes(field));
     if (stranger !== undefined) return refuse(invalid(`Tried accessing nonexisting field (${stranger})`));
     const limit = query.limit === undefined ? LIMIT_DEFAULT : Number(query.limit);

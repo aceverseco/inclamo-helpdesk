@@ -16,9 +16,11 @@ module Inclamo
       PERMISSION_CODES = [3, 10, *200..299].freeze
       RATE_LIMIT_CODES = [4, 17, 32, 341, 613, 80_001, 80_002, 80_006].freeze
       INVALID_PARAMETER = 100
-      # With this subcode the object does not exist or the token may not read
-      # it, and Meta does not say which.
-      UNREADABLE_OBJECT = [INVALID_PARAMETER, 33].freeze
+      # The object does not exist or the token may not read it, and Meta does
+      # not say which: this subcode, or, for a Page whose connection lacks
+      # pages_read_engagement, no subcode and only these words.
+      UNREADABLE_SUBCODE = 33
+      UNREADABLE_WORDS = /missing permission/i
 
       attr_reader :status, :code, :subcode
 
@@ -35,12 +37,17 @@ module Inclamo
         code = details['code'].to_i
         subcode = details['error_subcode'].to_i
         status = if RECONNECT_CODES.include?(code) then RECONNECT
-                 elsif PERMISSION_CODES.include?(code) || [code, subcode] == UNREADABLE_OBJECT then PERMISSION
+                 elsif PERMISSION_CODES.include?(code) || unreadable?(code, subcode, details['message']) then PERMISSION
                  elsif RATE_LIMIT_CODES.include?(code) || http_status == 429 then RATE_LIMITED
                  else UNAVAILABLE
                  end
         new(status, code: code.nonzero? || http_status, subcode: subcode.nonzero?)
       end
+
+      def self.unreadable?(code, subcode, words)
+        code == INVALID_PARAMETER && (subcode == UNREADABLE_SUBCODE || words.to_s.match?(UNREADABLE_WORDS))
+      end
+      private_class_method :unreadable?
 
       # Whether the same request may succeed later without anyone acting. An
       # invalid parameter stays one: Meta says so of the cursor of a page too

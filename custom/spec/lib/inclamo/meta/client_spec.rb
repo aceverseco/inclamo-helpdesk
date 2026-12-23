@@ -65,6 +65,19 @@ RSpec.describe Inclamo::Meta::Client do
     end
   end
 
+  # The two answers are Meta's own, of 23 December 2026.
+  it 'tells a permission that is missing from a cursor that is not valid, which have one code' do
+    refused = lambda do |words|
+      stub_meta(path, { error: { message: "(#100) #{words}", type: 'OAuthException', code: 100, fbtrace_id: 'TRACE' } }, status: 400)
+      failure
+    end
+
+    expect(refused.call('Object does not exist, cannot be loaded due to missing permission or reviewable feature, or does not support this ' \
+                        "operation. This endpoint requires the 'pages_read_engagement' permission or the 'Page Public Content Access' feature."))
+      .to have_attributes(status: 'permission', transient?: false)
+    expect(refused.call('Invalid cursor: QVFIUnonsens')).to have_attributes(status: 'unavailable', transient?: false)
+  end
+
   it 'takes a server error, a broken answer and one of another shape as unavailable' do
     [[500, 'oops'], [200, '{"data": ['], [200, '[]'], [200, '{"data": "none"}'], [200, ''], [400, 'null']].each do |status, body|
       stub_meta(path, body, status: status)
