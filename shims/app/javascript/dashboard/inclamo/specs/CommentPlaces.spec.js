@@ -2,6 +2,9 @@ import { mount, shallowMount } from '@vue/test-utils';
 import { createStore } from 'vuex';
 import ComposerRecipient from '../workspace/ComposerRecipient.vue';
 import CustomerSidePanel from '../workspace/CustomerSidePanel.vue';
+import { LocalStorage } from 'shared/helpers/localStorage';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import ReplyBottomPanel from 'dashboard/components/widgets/WootWriter/ReplyBottomPanel.vue';
 
 const chat = vi.hoisted(() => ({ current: null }));
@@ -72,6 +75,39 @@ describe('the conversation view with a conversation of comments', () => {
     chat.current = direct;
     wrapper = mount(ComposerRecipient);
     expect(wrapper.text()).toBe('to Maya Example');
+  });
+
+  it('names the comment a public reply goes under: the chosen one, else the last one still there', async () => {
+    chat.current = {
+      ...comments,
+      messages: [
+        { id: 1, message_type: 0, content: 'How much is it?' },
+        { id: 2, message_type: 0, content: 'And in blue?' },
+        { id: 3, message_type: 1, content: 'It is 49', content_attributes: { in_reply_to: 1 } },
+        { id: 4, message_type: 0, content: 'Removed by the store', content_attributes: { inclamo_comment_deleted: true } },
+        { id: 5, message_type: 0, content: 'Comment deleted', content_attributes: { deleted: true } },
+        { id: 6, message_type: 2, content: 'Assigned to Nora' },
+      ],
+    };
+    const wrapper = mount(ComposerRecipient);
+    const target = () => wrapper.find('[data-testid="inclamo-reply-target"]').text();
+    const choose = async id => {
+      if (id) LocalStorage.updateJsonStore('messageReplyTo', 12, id);
+      else LocalStorage.deleteFromJsonStore('messageReplyTo', 12);
+      emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
+      await wrapper.vm.$nextTick();
+    };
+
+    expect(wrapper.find('[data-testid="inclamo-public-reply"]').text()).toBe('Public reply, everybody sees it');
+    expect(target()).toBe('Answers: And in blue?');
+    await choose(1);
+    expect(target()).toBe('Answers: How much is it?');
+    await choose(null);
+    expect(target()).toBe('Answers: And in blue?');
+    await choose(3);
+    expect(target()).toBe('Answers: How much is it?');
+    await choose(null);
+    wrapper.unmount();
   });
 
   it('offers no attachment for a public reply, and offers it for a private note', () => {

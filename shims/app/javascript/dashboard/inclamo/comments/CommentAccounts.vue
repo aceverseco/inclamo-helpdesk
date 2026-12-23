@@ -14,8 +14,9 @@ import { commentsApi } from './api';
 import { commentAccounts, loadComments } from './state';
 import PageSignIn from './PageSignIn';
 
-// Instagram's own sign-in gives no comments; the installation's switch is not the store's.
-const NO_SWITCH = ['instagram_sign_in', 'not_offered'];
+// Instagram's own sign-in gives no comments; the installation's switch is not
+// the store's, and neither is what another store holds.
+const NO_SWITCH = ['instagram_sign_in', 'not_offered', 'held_elsewhere'];
 // Signing the Page in again, with the permission for comments, takes these away.
 const SIGN_IN_HELPS = ['page_sign_in', 'permission_missing'];
 

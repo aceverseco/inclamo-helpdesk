@@ -95,14 +95,27 @@ module Inclamo
 
       # The comment a team member's message answers: the one chosen in the
       # thread, else the commenter's last one still under the post. Nil when
-      # there is none.
+      # there is none. A chosen reply of the store stands for the comment it
+      # answers. Raises NotAllowed when what was chosen stands for no comment:
+      # the reply is public, so it does not go under another one.
       def answered_comment(message)
         thread = thread_for(message.conversation)
         return unless thread
 
         chosen = message.content_attributes.to_h.with_indifferent_access[:in_reply_to]
-        comment = thread.comments.received.find_by(message_id: chosen) if chosen.present?
-        comment || thread.last_comment
+        return thread.last_comment if chosen.blank?
+
+        comment = thread.comments.find_by(message_id: chosen)
+        return comment if comment && !comment.own?
+
+        replied = thread.comments.joins(:actions).find_by(inclamo_comment_actions: { kind: Inclamo::CommentAction::PUBLIC_REPLY, message_id: chosen })
+        replied || parent_of(comment) || raise(NotAllowed, :no_comment_chosen)
+      end
+
+      # The message of the comment that a reply written now answers when none was
+      # chosen: a comment that comes before it is sent must not take its place.
+      def last_comment_message_id(conversation)
+        thread_for(conversation)&.last_comment&.message_id if comments_inbox?(conversation&.inbox)
       end
 
       # What the message of a comment carries beside its text.
@@ -137,6 +150,10 @@ module Inclamo
         :en
       end
 
+      def parent_of(comment)
+        comment.post.comments.find_by(external_id: comment.parent_external_id) if comment&.parent_external_id
+      end
+
       def create_thread!(post, author_id, author_name)
         post.threads.create!(account_id: post.account_id, author_id: author_id, contact_inbox: contact_inbox_for!(post.comment_account, author_id, author_name))
       end
@@ -162,7 +179,7 @@ module Inclamo
         author_name.to_s.strip.first(255).presence ||
           I18n.t("inclamo.comments.mapping.commenter_name.#{comment_account.platform}", locale: locale(comment_account.account))
       end
-      private_class_method :create_thread!, :create_conversation!, :contact_inbox_for!, :commenter_name
+      private_class_method :parent_of, :create_thread!, :create_conversation!, :contact_inbox_for!, :commenter_name
     end
   end
 end

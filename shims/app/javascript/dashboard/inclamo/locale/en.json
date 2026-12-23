@@ -1441,7 +1441,9 @@
         "inbox_deleted": "The Page's inbox was deleted. Connect the Page again to go on in the same inbox of comments.",
         "page_sign_in": "Facebook no longer accepts the Page's sign-in. Sign the Page in again.",
         "instagram_unlinked": "This Instagram account is no longer linked to the connected Page. Link it on Facebook and connect the Page again.",
-        "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to."
+        "instagram_sign_in": "This account was connected with Instagram's own sign-in, which gives no comments. Connect the Facebook Page it is linked to.",
+        "held_elsewhere": "Another account of this helpdesk already receives the comments of this Page. They stay there until it disconnects the Page.",
+        "not_confirmed": "Facebook has not confirmed the connected Page yet. The helpdesk asks again every five minutes."
       },
       "ERRORS": {
         "permission_missing": "The Page's sign-in does not include the permission for comments. Sign the Page in again and allow it.",
@@ -1519,11 +1521,14 @@
       "STATES": {
         "hidden": "Hidden",
         "deleted_by_author": "Deleted by its author",
+        "deleted_by_author_instagram": "Deleted by its author, or no longer shown by Instagram",
         "deleted_by_store": "Deleted by the store"
       },
       "NO_TEXT": "Comment deleted",
+      "EMPTY": "No text is kept here. Open the post to see the comment.",
       "ATTACHMENT": "A picture or a sticker without text",
       "PUBLIC_REPLY": "Public reply, everybody sees it",
+      "REPLY_TARGET": "Answers: {text}",
       "REPLY": "Reply to this one",
       "PRIVATE": "Write privately",
       "PRIVATE_WITH_PRODUCT": "Send the product privately",

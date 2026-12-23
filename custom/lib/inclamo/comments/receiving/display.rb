@@ -19,6 +19,9 @@ module Inclamo
         # What a comment holds beside its text, by the beginning of Meta's word for it.
         ATTACHMENTS = { 'photo' => :photo, 'video' => :video, 'sticker' => :sticker, 'animated' => :animation }.freeze
         QUOTE_LENGTH = 200
+        # On the message of a comment the store deleted, which keeps its text: the
+        # reply box does not name it as the one a reply answers.
+        GONE = 'inclamo_comment_deleted'
 
         module_function
 
@@ -46,6 +49,7 @@ module Inclamo
 
           attributes = message.content_attributes.slice(*KEPT)
           attributes['deleted'] = true if comment.deleted_by_author?
+          attributes[GONE] = true if comment.deleted_by_store?
           message.update!(content: content(comment), content_attributes: attributes)
         end
 

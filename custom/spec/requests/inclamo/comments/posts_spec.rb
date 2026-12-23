@@ -77,7 +77,9 @@ RSpec.describe 'The posts of the Comments section' do
       expect(first['page']).to include('has_more' => true)
       expect(second['posts'].pluck('id')).to eq([posts[2].id, posts[3].id])
       expect(second['page']).to eq('has_more' => false, 'cursor' => nil)
-      expect(answer('posts', after: "1'; --")['posts'].pluck('id')).to eq([posts[1].id, posts[0].id])
+      ["1'; --", '2026-99-99T99:99:99.000000Z_1'].each do |cursor|
+        expect(answer('posts', after: cursor)['posts'].pluck('id')).to eq([posts[1].id, posts[0].id])
+      end
     end
 
     it 'counts any number of posts with the same number of queries' do

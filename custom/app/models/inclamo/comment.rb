@@ -8,8 +8,9 @@
 # Three kinds of rows, told apart by `own` and the thread:
 # - received: written by somebody else, with its thread and its message;
 # - own: written by the connected account, from the helpdesk or elsewhere;
-# - counted only: written before comments were turned on, or first read more
-#   than a day after it was written. Without a thread, a text or an author.
+# - counted only: written before comments were turned on, first read more than a
+#   day after it was written, or of a contact that was deleted. Without a
+#   thread, a text or an author.
 class Inclamo::Comment < ApplicationRecord
   VISIBLE = 'visible'
   HIDDEN = 'hidden'
@@ -47,8 +48,17 @@ class Inclamo::Comment < ApplicationRecord
 
   delegate :comment_account, :platform_rules, to: :post
 
-  def self.known(platform, external_id)
-    find_by(platform: platform.to_s, external_id: external_id.to_s)
+  # A comment is held once in the whole installation, but a post may belong to
+  # two connected accounts: what acts for a store looks `within` its own account.
+  def self.known(platform, external_id, within: nil)
+    find_by({ platform: platform.to_s, external_id: external_id.to_s, account_id: within }.compact)
+  end
+
+  # Lets one process at a time write or miss the comment of this id. Held until
+  # the transaction ends.
+  def self.hold!(platform, external_id)
+    key = Digest::SHA256.hexdigest("inclamo-comments:#{platform}:#{external_id}").first(15).to_i(16)
+    connection.select_value("SELECT pg_advisory_xact_lock(#{key})")
   end
 
   # Whether a comment written and first read at these times opens a
@@ -69,6 +79,12 @@ class Inclamo::Comment < ApplicationRecord
   # The message and the notes are the caller's.
   def deleted_by_author!
     update!(state: DELETED_BY_AUTHOR, text: nil, missed_readings: 0)
+  end
+
+  # Somebody deleted the comment's message in the helpdesk: its text goes from
+  # the table too, and no edit brings it back into the conversation.
+  def message_deleted!
+    update!(text: nil, message: nil)
   end
 
   # A reply of the store is gone: the comment it stood under has none any more.

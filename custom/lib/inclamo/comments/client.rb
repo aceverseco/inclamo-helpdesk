@@ -177,7 +177,13 @@ module Inclamo
         subcode = error['error_subcode']&.to_i
         error_class(code, subcode, status, error['is_transient'] == true)
           .new("Meta error #{code}#{"/#{subcode}" if subcode}", code: code, subcode: subcode, http_status: status, trace_id: error['fbtrace_id'],
-                                                                 reason: (error['error_user_msg'].presence || error['message']).to_s.presence)
+                                                                 reason: (reason_of(error) unless UNAUTHORIZED_CODES.include?(code)))
+      end
+
+      # Meta's words, for a person. Those about a refused token may quote it, so
+      # they are left out above, and the token is taken out of any other.
+      def reason_of(error)
+        (error['error_user_msg'].presence || error['message']).to_s.gsub(@access_token, '[token]').presence
       end
 
       def error_class(code, subcode, status, temporary)

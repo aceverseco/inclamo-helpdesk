@@ -22,12 +22,20 @@ module Inclamo
         moment = "COALESCE(#{time}, #{NEVER})"
         rows = scope.select(scope.klass.arel_table[Arel.star], "#{moment} AS keyset_time")
                     .order(Arel.sql("#{moment} DESC, #{id} DESC")).limit(size + 1)
-        seen = CURSOR.match(after.to_s)
-        rows = rows.where("(#{moment}, #{id}) < (?::timestamp, ?)", seen[1], seen[2].to_i) if seen
+        seen = seen(after)
+        rows = rows.where("(#{moment}, #{id}) < (?::timestamp, ?)", *seen) if seen
         rows = rows.to_a
         more = rows.size > size
         rows = rows.first(size)
         [rows, { has_more: more, cursor: (cursor(rows.last) if more) }]
+      end
+
+      # The time and the id of a cursor, or nil when it is none of ours.
+      def seen(after)
+        time, id = CURSOR.match(after.to_s)&.captures
+        [Time.iso8601(time).utc.iso8601(6), id.to_i] if time
+      rescue ArgumentError
+        nil
       end
 
       def cursor(row)

@@ -58,8 +58,12 @@ joins or leaves the Page's inbox afterwards joins or leaves its inboxes of
 comments too. These inboxes are the team's: the AI agent does not answer in them
 and is not offered them, and an SLA policy for all inboxes leaves them out.
 
-A Page or an Instagram account belongs to one account of the installation. When
-a second one connects the same Page, the comments stay with the first.
+The comments of a Page or an Instagram account go to one account of the
+installation: the first one whose connected token Facebook confirms as the
+Page's own. When a second one connects the same Page, the comments stay with the
+first, the second is told so in its section, and it receives them within five
+minutes after the first disconnects the Page. Messages are Chatwoot's and are not
+affected.
 
 The section lists each Page and Instagram account and says when its comments are
 not received, why and since when. An administrator can turn the comments of one
@@ -71,6 +75,8 @@ off and on there, sign the Page in again, and have it checked at once:
 | Facebook no longer accepts the Page's sign-in | Sign the Page in again |
 | The Instagram account is no longer linked to the Page | Link it on Facebook and connect the Page again |
 | Connected with Instagram's own sign-in | Connect the Page the account is linked to |
+| Another account of this helpdesk receives the comments of this Page | Disconnect the Page there, or answer its comments there |
+| Facebook has not confirmed the connected Page yet | Nothing: the helpdesk asks again every five minutes |
 | New comments do not arrive at once | Facebook refused the subscription to `feed`; messages stay subscribed. Sign the Page in again and allow the permissions asked for |
 | Comments cannot be read | The reason is shown beside it. The helpdesk goes on trying every five minutes; a missing permission needs a new sign-in |
 
@@ -93,7 +99,8 @@ beside that: every ten minutes on Facebook, every five on Instagram. That readin
 finds what no event told: a missed comment, an edit or a deletion on Instagram, a
 comment hidden in Meta's own apps. When two readings in a row fail, the section
 says which account is not read, why and since when. Comments under a live video
-are not shown. The log says how each comment came and how long after it was
+are not shown. Comments under an Instagram post older than 30 days that the
+helpdesk does not hold come only with Meta's events. The log says how each comment came and how long after it was
 written: `facebook comment <id> received by webhook, 4 s after it was written`.
 
 ## 5. What the helpdesk keeps
@@ -103,9 +110,18 @@ confirmed for it. For each comment that opened a conversation: its text, its
 author's name and id, when it was written and what was done with it. A comment
 written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
-loses its text everywhere; one the store deleted keeps it with a mark.
+loses its text everywhere; one the store deleted keeps it with a mark. A comment
+that readings no longer find is asked for by its id before its text is erased.
+Instagram answers the same way for the comment of a person it restricted, so the
+mark there says "Deleted by its author, or no longer shown by Instagram". When a
+whole post is deleted on the platform, its comments stay in the helpdesk: Meta
+answers a deleted post and a missing permission alike.
+
 Deleting a contact or a conversation in the helpdesk deletes the text of their
-comments, and deleting the account deletes everything. The section's own log
+comments. Of a deleted contact's comments only the platform's ids stay, so that a
+comment that is still public does not open a conversation again. Deleting a
+commenter's message in the helpdesk deletes the comment's text there, not on the
+platform. Deleting the account deletes everything. The section's own log
 lines, the webhooks' included, hold no token, no comment's text and no
 commenter's name. A comment shown under its post is a message, and Chatwoot logs
 its live updates of messages with their text and the contact's name, as it does

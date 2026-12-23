@@ -37,7 +37,7 @@ module Inclamo
         return PublishedReply.record!(action) if action.done?
 
         # A run is at work on it, or left it without an outcome.
-        raise NotAllowed, :reply_in_progress if action.pending? && action.updated_at > ReplyService::AT_WORK_FOR.ago
+        raise NotAllowed, :reply_in_progress if action.pending? && action.updated_at > Inclamo::CommentAction::AT_WORK_FOR.ago
 
         PublishedReply.record!(action) if left_under_the_post?(action)
       end
@@ -55,6 +55,7 @@ module Inclamo
 
       def left_under_the_post?(action)
         return true if PublishedReply.found?(action, client_of(action.comment.comment_account))
+        raise NotAllowed, :reply_in_progress if action.open_yet?
 
         action.failed!(Error::Refused.new(code: 'not_published'))
         false

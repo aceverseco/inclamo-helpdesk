@@ -4119,7 +4119,7 @@ paths:
       description: |
         The search of the conversation's product dialog, without a conversation:
         active products by the beginnings of the words of their title or by SKU, ten
-        a page. An empty query finds nothing.
+        a page. An empty query finds nothing. 404 for a member of no comments inbox.
       parameters:
         - name: query
           in: query
@@ -6937,8 +6937,10 @@ components:
             Why they are not although the switch is on, or null: `not_offered` (the
             installation's switch), `inbox_deleted` (the Page's inbox),
             `page_sign_in` (the Page needs a new sign-in), `instagram_unlinked`
-            (the Page has another Instagram account now) or `instagram_sign_in`
-            (connected with Instagram's own sign-in, without a Page).
+            (the Page has another Instagram account now), `instagram_sign_in`
+            (connected with Instagram's own sign-in, without a Page),
+            `held_elsewhere` (another account of the installation has its comments)
+            or `not_confirmed` (Facebook has not confirmed the Page's token yet).
         subscription: {type: ['string', 'null'], description: '`subscribed`, `refused`, or null while it was not asked for.'}
         subscription_error: {type: ['string', 'null']}
         comments_read_at: {type: ['string', 'null'], format: date-time, description: The last complete reading.}

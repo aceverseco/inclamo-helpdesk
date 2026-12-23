@@ -3,8 +3,10 @@
 # The store's product of a post: the search in the store's catalogue, and the
 # choice a person confirms once (capability social-comments).
 class Api::V1::Accounts::Inclamo::CommentProductsController < Api::V1::Accounts::Inclamo::CommentsController
-  # GET .../comments/products?query=&after=
+  # GET .../comments/products?query=&after=, for a member of a comments inbox.
   def index
+    raise ActiveRecord::RecordNotFound unless comment_accounts.exists?
+
     render json: catalogue.search(params[:query], after: params[:after])
   end
 

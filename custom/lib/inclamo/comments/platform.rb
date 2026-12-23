@@ -58,6 +58,11 @@ module Inclamo
         comment.external_id
       end
 
+      # What a public reply to the comment says there.
+      def public_text(_comment, text)
+        text
+      end
+
       # How long after a comment the platform takes a private message.
       def private_message_window
         PRIVATE_MESSAGE_WINDOW

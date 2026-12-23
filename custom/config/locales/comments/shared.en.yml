@@ -16,6 +16,7 @@ en:
         unsupported: This platform has no such action.
         comment_deleted: This comment is deleted on the platform.
         comment_hidden: Instagram takes no reply to a hidden comment. Show it again first.
+        first_comment_hidden: This comment stands under a hidden one, and Instagram takes no reply there. Show the first comment again first.
         own_comment: This comment was written by the store's own account.
         already_hidden: This comment is hidden already.
         not_hidden: This comment is not hidden.

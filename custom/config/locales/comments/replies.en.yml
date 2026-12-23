@@ -11,7 +11,9 @@ en:
           unsupported_content: Not published. A public reply holds text only.
           platform_refused: The platform refused this reply, so nothing was published.
           outcome_unknown: The platform did not answer, so it is not known whether this reply was published. Retry first looks for it under the post, and publishes it only if it is not there.
+          outcome_open: The platform did not answer, and this reply is not under the post yet. The helpdesk looks again in two minutes by itself, and publishes it only if it is not there.
         platform_says: "The platform's reason: %{reason}"
       errors:
+        no_comment_chosen: What this message replies to is no comment under the post. Choose the comment to answer.
         nothing_to_answer: There is no comment left to answer in this conversation.
         reply_in_progress: This reply is being published right now. Try again in a moment.

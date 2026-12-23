@@ -200,6 +200,7 @@ test.describe('The Comments section shows comments by post', () => {
       const one = await commented(platform);
       const card = await openConversation(page, one.conversationId);
       await expect(page.getByTestId('inclamo-public-reply')).toHaveText('Public reply, everybody sees it');
+      await expect(page.getByTestId('inclamo-reply-target')).toHaveText(`Answers: ${one.words}`);
       await expect(card.getByTestId('inclamo-post-caption')).toHaveText(one.caption);
       for (const action of ['private', 'hide', 'like', 'delete']) await expect(card.getByTestId(`inclamo-comment-${action}`)).toBeVisible();
       for (const action of ['show', 'unlike', 'reply']) await expect(card.getByTestId(`inclamo-comment-${action}`)).toHaveCount(0);

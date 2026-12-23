@@ -16,6 +16,15 @@ module Inclamo
           comment.parent_external_id.presence || comment.external_id
         end
 
+        # Such a reply reads as an answer to the first-level comment, so it begins
+        # with the name of the person it answers, as in Instagram's own app.
+        def public_text(comment, text)
+          name = comment.author_name
+          return text if name.blank? || reply_target(comment) == comment.external_id || text.downcase.start_with?("@#{name.downcase}")
+
+          "@#{name} #{text}"
+        end
+
         # A message's text holds at most 1,000 bytes of UTF-8 (Instagram's Send API).
         def private_text_limit
           1_000
@@ -40,9 +49,11 @@ module Inclamo
 
         private
 
-        # A hidden comment takes no reply.
+        # A hidden comment takes no reply, and neither does one under it.
         def reply_refusal(comment)
-          :comment_hidden if comment.hidden?
+          return :comment_hidden if comment.hidden?
+
+          :first_comment_hidden if comment.parent_external_id.present? && comment.post.hidden_comment?(comment.parent_external_id)
         end
       end
     end

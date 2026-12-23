@@ -40,12 +40,27 @@ module Inclamo
           event = @strategy.change(@entry, change)
           return :ignored unless event
 
-          known = Inclamo::Comment.known(@platform, event.comment.external_id)
+          return removed(event.comment.external_id) if event.kind == :removed
+
+          known = known(event.comment.external_id)
           case event.kind
           when :written then receive(event.comment.author_id ? event.comment : read(event.comment), event.post)
           when :changed then known ? Follow.seen(known, event.comment) : receive(read(event.comment), event.post)
-          when :removed then Follow.removed(known) if known
           end
+        end
+
+        # The event of a comment may be tried again after the one of its deletion,
+        # so the deletion of a comment the helpdesk does not hold is remembered.
+        def removed(external_id)
+          held = Inclamo::Comment.transaction do
+            Inclamo::Comment.hold!(@platform, external_id)
+            known(external_id).tap { |comment| Receiving.removed!(@platform, external_id) unless comment }
+          end
+          Follow.removed(held) if held
+        end
+
+        def known(external_id)
+          Inclamo::Comment.known(@platform, external_id, within: @account.account_id)
         end
 
         def receive(comment, post)

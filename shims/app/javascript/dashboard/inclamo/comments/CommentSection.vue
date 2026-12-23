@@ -18,7 +18,7 @@ import PrivateMessageDialog from './PrivateMessageDialog.vue';
 import { commentsApi } from './api';
 import { useCommentNews } from './news';
 import { commentConversationOf, isCommentConversation } from './state';
-import { commentText, explain, platformName } from './words';
+import { commentText, explain, isDeleted, platformName } from './words';
 import { COMMENTS_POST_ROUTE } from '../routes';
 import { dateTime } from '../format';
 import { t } from '../i18n';
@@ -35,7 +35,6 @@ const CALLS = {
   unlike: id => commentsApi.unlike(id),
   remove: id => commentsApi.remove(id),
 };
-const DELETED = ['deleted_by_author', 'deleted_by_store'];
 // Reasons the card shows in its own way: the comment's state, the private message's state.
 const SHOWN_ELSEWHERE = ['comment_deleted', 'private_message_sent'];
 
@@ -60,7 +59,6 @@ const post = computed(() => card.value?.post);
 const platform = computed(() => platformName(post.value?.platform));
 const comments = computed(() => (card.value?.comments || []).filter(comment => !comment.own));
 const chosen = computed(() => comments.value.find(comment => comment.id === chosenId.value));
-const isDeleted = comment => DELETED.includes(comment.state);
 const can = action => Boolean(chosen.value?.actions.includes(action));
 
 // Only the latest answer for the conversation on screen is shown.
@@ -100,11 +98,6 @@ watch(
 );
 useCommentNews(read, store, message => message?.conversation_id === Number(props.conversationId));
 
-const choose = comment => {
-  chosenId.value = comment.id;
-  notice.value = '';
-  problem.value = '';
-};
 const replace = changed => {
   if (changed && card.value) card.value = { ...card.value, comments: card.value.comments.map(comment => (comment.id === changed.id ? changed : comment)) };
 };
@@ -155,6 +148,13 @@ const replyToThis = () => {
   LocalStorage.updateJsonStore(LOCAL_STORAGE_KEYS.MESSAGE_REPLY_TO, props.conversationId, chosen.value.message_id);
   emitter.emit(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE);
 };
+// The reply box answers the comment that is chosen here, not another one.
+const choose = comment => {
+  chosenId.value = comment.id;
+  notice.value = '';
+  problem.value = '';
+  if (repliable.value) replyToThis();
+};
 
 const reasons = computed(() => {
   const refusals = chosen.value?.refusals || {};
@@ -163,9 +163,14 @@ const reasons = computed(() => {
     return refusal && !SHOWN_ELSEWHERE.includes(refusal.code) ? [refusal.message] : [];
   });
 });
+// Instagram tells of no deletion: a comment it stopped showing may also be one of a person it restricted.
+const stateOf = comment => {
+  const unsure = comment.state === 'deleted_by_author' && post.value?.platform === 'instagram';
+  return t(`COMMENTS.CARD.STATES.${unsure ? 'deleted_by_author_instagram' : comment.state}`);
+};
 const marksOf = comment =>
   [
-    comment.state !== 'visible' && t(`COMMENTS.CARD.STATES.${comment.state}`),
+    comment.state !== 'visible' && stateOf(comment),
     comment.liked && t('COMMENTS.CARD.LIKED'),
     comment.edited_at && t('COMMENTS.CARD.EDITED'),
     comment.from_ad && t('COMMENTS.CARD.UNDER_AD'),

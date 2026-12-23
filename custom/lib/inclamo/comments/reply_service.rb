@@ -13,9 +13,8 @@ module Inclamo
     # greeting, an auto-resolve text, a survey, an automation rule's and any
     # other message without a person behind it is marked as not sent.
     #
-    # The reply answers the comment chosen in the thread, else the commenter's
-    # last one, in plain text; an attachment is refused before the platform is
-    # called.
+    # The reply answers the comment it names (Mapping.answered_comment), in
+    # plain text; an attachment is refused before the platform is called.
     #
     # Nothing is published twice. The action's row (Inclamo::CommentAction, one
     # per message) is taken under the comment's lock before the call, so of two
@@ -24,11 +23,6 @@ module Inclamo
     # reply (PublishedReply.found?).
     class ReplyService
       include PlatformCall
-
-      # A row pending for less than this belongs to a run that is still at work:
-      # the client's time limits end every run sooner. An older one was left by
-      # a process that stopped.
-      AT_WORK_FOR = 10.minutes
 
       # The renderer's channel whose messages hold text only.
       PLAIN_TEXT_CHANNEL = 'Channel::Sms'
@@ -74,6 +68,7 @@ module Inclamo
         raise NotAllowed, :nothing_to_answer unless comment
 
         client = client_of(comment.comment_account)
+        text = comment.platform_rules.public_text(comment, text)
         @taken = take(comment, text)
         return unless @taken
 
@@ -111,9 +106,10 @@ module Inclamo
 
           @action = Inclamo::CommentAction.public_reply_of(@message)
           next :done if @action&.done?
-          next look_again_later if at_work_elsewhere?
+          next look_again_later(Inclamo::CommentAction::AT_WORK_FOR) if at_work_elsewhere?
 
           unknown = @action&.unsettled?
+          @open_since = @action.settled_at if unknown && @action.open_yet?
           refuse_if(comment.platform_rules.refusal(:public_reply, comment)) unless unknown
 
           @action = Inclamo::CommentAction.begin!(comment: comment, kind: Inclamo::CommentAction::PUBLIC_REPLY, user: @message.sender, message: @message,
@@ -125,20 +121,24 @@ module Inclamo
       end
 
       def at_work_elsewhere?
-        @action&.pending? && @action.updated_at > AT_WORK_FOR.ago
+        @action&.pending? && @action.updated_at > Inclamo::CommentAction::AT_WORK_FOR.ago
       end
 
       # The other run may have stopped in the middle: the message is looked at
       # again once that can be told.
-      def look_again_later
-        ::SendReplyJob.set(wait: AT_WORK_FOR).perform_later(@message.id)
+      def look_again_later(wait)
+        ::SendReplyJob.set(wait: wait).perform_later(@message.id)
         nil
       end
 
       # The reply of the lost call is under the post. When it is not, it is
-      # published now, if the comment still takes a reply.
+      # published now, if the comment still takes a reply. Right after the lost
+      # call the platform may still be publishing it: then it is looked for once
+      # more, by itself, before it is published.
       def published_already?(client, comment)
         return true if PublishedReply.found?(@action, client)
+
+        still_open! if @open_since
 
         reason = comment.platform_rules.refusal(:public_reply, comment.reload)
         return false unless reason
@@ -147,6 +147,12 @@ module Inclamo
         raise NotAllowed, reason
       rescue Error => e
         raise not_done(@action, e)
+      end
+
+      def still_open!
+        @action.update!(outcome: 'unknown', settled_at: @open_since)
+        look_again_later(Inclamo::CommentAction::OPEN_FOR)
+        raise NotAllowed, :outcome_open
       end
 
       def carry_out(client, comment, text)

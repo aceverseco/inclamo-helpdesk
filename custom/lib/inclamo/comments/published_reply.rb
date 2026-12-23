@@ -31,7 +31,9 @@ module Inclamo
       # Whether the platform has the reply of an action that has no known
       # outcome; when it does, the action is done. Raises an Error with an
       # unknown outcome when the platform could not be asked, or did not show
-      # every reply: the reply must not be published again then.
+      # every reply: the reply must not be published again then. A comment known as
+      # deleted took its replies with it, so nothing is there when the platform
+      # says that it does not exist.
       def found?(action, client)
         places(action.comment).each do |place|
           return true if action.reload.done?
@@ -40,6 +42,8 @@ module Inclamo
           reading.comments.each { |remote| claim(action, place, remote) }
           return true if action.reload.done?
           raise(reading.error || Error::Unavailable.new('not every reply was shown')) unless reading.complete
+        rescue Error::NotFound
+          raise unless action.comment.deleted_on_platform?
         end
         false
       rescue Error => e
@@ -66,15 +70,16 @@ module Inclamo
       end
 
       # The reply as a comment of the store's own, once per platform id: an event
-      # or a poll may have written it first.
+      # or a poll may have written it first. Nil when another store of the
+      # installation holds that id.
       def own_comment!(action)
         known(action) || create_own_comment!(action)
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
-        known(action) || raise
+        known(action) || (raise unless Inclamo::Comment.known(action.comment.platform, action.external_id))
       end
 
       def known(action)
-        own = Inclamo::Comment.known(action.comment.platform, action.external_id)
+        own = Inclamo::Comment.known(action.comment.platform, action.external_id, within: action.account_id)
         own.update!(message: action.message) if own && own.message_id.nil? && action.message
         own
       end

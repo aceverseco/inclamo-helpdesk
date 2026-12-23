@@ -42,14 +42,17 @@ module Inclamo
         #   :ours           a reply the helpdesk published
         #   :team_reply     the store's reply from the platform's app, shown as the team's
         #   :own            another comment of the store, not shown
+        #   :removed        deleted on the platform before the helpdesk took it
+        #   :elsewhere      held by another store of the installation, and stays there
         #   :in_flight      may be a reply of ours whose call has not returned: try again shortly
         #   :author_unknown the platform does not say who wrote it, so it may be ours
         #   :invalid        without a usable id
         def call
           return :invalid unless [@comment.external_id, post_id].all? { |id| id.to_s.match?(Client::ID_FORMAT) }
 
-          known = find(@comment.external_id)
-          return held(known) if known
+          known = held
+          return known if known
+          return :removed if removed?
 
           @own = @strategy.own?(@account, @comment)
           return author_unknown if fresh? && !@own && (@own.nil? || @comment.author_id.blank?)
@@ -62,7 +65,7 @@ module Inclamo
           result
         rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
           # The send job wrote down the same reply at this moment (PublishedReply).
-          held(find(@comment.external_id) || raise)
+          held || raise
         end
 
         private
@@ -81,8 +84,10 @@ module Inclamo
 
         def write
           Inclamo::Comment.transaction do
-            lock!
-            next :known if find(@comment.external_id)
+            Inclamo::Comment.hold!(@account.platform, @comment.external_id)
+            known = held
+            next known if known
+            next :removed if removed?
 
             post = Posts.save!(@account, post_id, @details, ad: @strategy.ad_post?(@comment, @details), active_at: @comment.written_at)
             next write_own(post) if @own
@@ -141,8 +146,13 @@ module Inclamo
             attachment_type: @comment.attachment_type }
         end
 
-        # A second notice may say that the comment was written under an ad.
-        def held(known)
+        # Whether the comment is held already, and by whom. A second notice may say
+        # that it was written under an ad.
+        def held
+          known = Inclamo::Comment.known(@account.platform, @comment.external_id)
+          return unless known
+          return :elsewhere unless known.account_id == @account.account_id
+
           known.update!(from_ad: true, ad_id: @comment.ad_id) if @comment.ad_id.present? && !known.from_ad
           :known
         end
@@ -178,7 +188,11 @@ module Inclamo
         end
 
         def find(external_id)
-          Inclamo::Comment.known(@account.platform, external_id)
+          Inclamo::Comment.known(@account.platform, external_id, within: @account.account_id)
+        end
+
+        def removed?
+          Receiving.removed?(@account.platform, @comment.external_id)
         end
 
         def post_id
@@ -187,12 +201,6 @@ module Inclamo
 
         def fresh?
           Inclamo::Comment.fresh?(written_at: @comment.written_at, first_read_at: @now, started_at: @account.started_at)
-        end
-
-        # Held until the transaction ends.
-        def lock!
-          key = Digest::SHA256.hexdigest("inclamo-comments:#{@account.platform}:#{@comment.external_id}").first(15).to_i(16)
-          Inclamo::Comment.connection.select_value("SELECT pg_advisory_xact_lock(#{key})")
         end
 
         def client

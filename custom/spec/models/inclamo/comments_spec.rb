@@ -19,11 +19,13 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
   describe Inclamo::CommentAccount do
     let(:record) { create(:inclamo_comment_account, :with_inbox) }
 
-    it 'is held once per platform and id in the whole installation' do
-      elsewhere = build(:inclamo_comment_account, external_id: record.external_id)
+    it 'is held once per platform and id in a store, and confirmed for one store of the installation' do
+      expect(build(:inclamo_comment_account, account: record.account, external_id: record.external_id)).not_to be_valid
+      expect(build(:inclamo_comment_account, external_id: record.external_id, confirmed_at: nil)).to be_valid
 
-      expect(elsewhere).not_to be_valid
-      expect { saved_twice(record, account_id: create(:account).id, inbox_id: nil) }.to raise_error(ActiveRecord::RecordNotUnique)
+      [{ confirmed_at: nil }, { account_id: create(:account).id }].each do |changes|
+        expect { described_class.transaction(requires_new: true) { saved_twice(record, inbox_id: nil, **changes) } }.to raise_error(ActiveRecord::RecordNotUnique)
+      end
       expect(build(:inclamo_comment_account, :instagram, external_id: record.external_id)).to be_valid
     end
 
@@ -129,7 +131,9 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
       expect(record.reload.contact_inbox.contact).to eq(kept)
 
       record.contact_inbox.destroy!
-      expect([described_class.exists?(record.id), Inclamo::Comment.exists?(comment.id), Inclamo::CommentAction.exists?(action.id)]).to eq([false, false, false])
+      expect([described_class.exists?(record.id), Inclamo::CommentAction.exists?(action.id)]).to eq([false, false])
+      # Its id stays, so that the platform telling of it again brings nobody back.
+      expect(comment.reload).to have_attributes(thread_id: nil, text: nil, author_id: nil, author_name: nil)
       expect(Inclamo::CommentPost.exists?(record.post_id)).to be(true)
     end
 

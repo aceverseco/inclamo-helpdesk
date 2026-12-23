@@ -25,7 +25,9 @@ module Inclamo
         'inclamo_call_conversations' => { 'account_id' => :cascade, 'conversation_id' => :cascade, 'contact_id' => :none },
         # Comments (docs/social-comments.md): a commenter's thread goes with the
         # contact's inbox entry, and its comments and what was done with them go
-        # with the thread (thread_id, comment_id, ON DELETE CASCADE).
+        # with the thread (thread_id, comment_id, ON DELETE CASCADE). The comments
+        # are taken out of it before, with the platform's ids only
+        # (Inclamo::CommentThread.forget!).
         'inclamo_comment_accounts' => { 'account_id' => :cascade },
         'inclamo_comment_actions' => { 'account_id' => :cascade },
         'inclamo_comment_posts' => { 'account_id' => :cascade },

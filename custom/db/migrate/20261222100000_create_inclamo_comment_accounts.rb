@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # A Facebook Page or an Instagram account whose comments the helpdesk receives
-# (capability social-comments). One row per platform and account of that
-# platform in the whole installation, whatever helpdesk account it belongs to.
+# (capability social-comments). A helpdesk account has one row for each; when
+# several connected the same one, only the row that is confirmed receives its
+# comments, and there is one such row in the whole installation.
 # Meta's tokens are not here: they stay in Chatwoot's Facebook Page channel,
 # which the direct inbox carries.
 class CreateInclamoCommentAccounts < ActiveRecord::Migration[7.1]
@@ -19,6 +20,9 @@ class CreateInclamoCommentAccounts < ActiveRecord::Migration[7.1]
       # The Page's id, or the id of the Instagram professional account.
       t.string :external_id, null: false
       t.string :name
+      # When the platform confirmed that the connected token is this Page's own:
+      # its id is public, and anybody may name it.
+      t.datetime :confirmed_at
       # The store's own switch for this account.
       t.boolean :enabled, null: false, default: true
       # Only a comment written after this moment opens a conversation.
@@ -45,6 +49,8 @@ class CreateInclamoCommentAccounts < ActiveRecord::Migration[7.1]
       t.timestamps
     end
 
-    add_index :inclamo_comment_accounts, [:platform, :external_id], unique: true
+    add_index :inclamo_comment_accounts, [:platform, :external_id], unique: true, where: 'confirmed_at IS NOT NULL',
+                                                                    name: 'index_inclamo_comment_accounts_on_confirmed'
+    add_index :inclamo_comment_accounts, [:account_id, :platform, :external_id], unique: true, name: 'index_inclamo_comment_accounts_on_account_and_id'
   end
 end

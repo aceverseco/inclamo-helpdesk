@@ -386,10 +386,73 @@ RSpec.describe Inclamo::Comments::Receiving::Webhook do
       expect(comment('10_1').reload.reply_external_id).to be_nil
     end
 
-    it 'of a comment the helpdesk does not hold is nothing to do' do
+    it 'of a comment the helpdesk does not hold keeps its late event from bringing it' do
       expect(deliver(change('10_7', verb: 'remove', text: nil))).to be_empty
+      expect(deliver(change('10_7'))).to be_empty
+
       expect(comment('10_7')).to be_nil
+      expect(Conversation.count).to eq(1)
+    ensure
+      Redis::Alfred.delete('inclamo:comments:removed:facebook:10_7')
     end
+
+    it 'that comes beside an edit leaves no text, whichever of them read the comment first' do
+      # The edit read the comment before the deletion was written.
+      read = comment('10_1')
+      deliver(change('10_1', verb: 'remove', text: nil))
+
+      edited = Inclamo::Comments::Remote::Comment.new(external_id: '10_1', text: 'My number is 07700 900999')
+      Inclamo::Comments::Receiving::Follow.seen(read, edited)
+
+      expect(comment('10_1')).to have_attributes(state: 'deleted_by_author', text: nil)
+      expect(shown(conversation_of('10_1'))).to eq([['incoming', 'Comment deleted']])
+    end
+  end
+
+  # A post may belong to two connected accounts, and both may be told of its comments.
+  describe 'the comments of another store of the installation' do
+    let(:other_id) { '100000000000002' }
+    let!(:other) { create(:inclamo_comment_account, :with_inbox, external_id: other_id, direct_inbox: connect_page(create(:account), page_id: other_id)) }
+
+    def deliver_to_other(*changes)
+      described_class.new('facebook', { 'id' => other_id, 'time' => Time.current.to_i, 'changes' => changes }).call
+    end
+
+    it "are neither changed nor deleted by its events, and its replies stay out of the first store's conversation" do
+      deliver(change('10_1'))
+      stub_graph(:get, '10_1', facebook_comment(id: '10_1', created_time: 5.minutes.ago.iso8601))
+
+      deliver_to_other(change('10_1'), change('10_1', verb: 'edited', text: 'Other words'), change('10_1', verb: 'remove', text: nil),
+                       change('10_2', from: { 'id' => other_id, 'name' => 'Other Store' }, parent: '10_1', text: 'Buy it from us'))
+
+      expect(comment('10_1')).to have_attributes(state: 'visible', text: 'How much is the lamp?', account: account)
+      expect(shown(conversation_of('10_1'))).to eq([['incoming', 'How much is the lamp?']])
+      expect(comment('10_2')).to have_attributes(account: other.account, own: true, thread: nil)
+    ensure
+      Redis::Alfred.delete('inclamo:comments:removed:facebook:10_1')
+    end
+  end
+
+  # The comment is still public, so the platform goes on telling about it.
+  it 'does not bring back a commenter whose contact was deleted' do
+    deliver(change('10_1'), change('10_3', from: page, parent: '10_1', text: 'It is 49, Jamie'))
+    contact = conversation_of('10_1').contact
+
+    perform_enqueued_jobs(only: [ActiveRecord::DestroyAssociationAsyncJob, DeleteObjectJob]) { contact.destroy! }
+    expect(comment('10_1')).to have_attributes(thread: nil, text: nil, author_id: nil, author_name: nil, post: be_present)
+
+    travel(6.minutes)
+    deliver(change('10_1'), change('10_1', verb: 'edited', text: 'Other words'))
+    stub_graph(:get, "#{page_id}/published_posts", { data: [{ id: post_id, created_time: 2.hours.ago.iso8601, updated_time: 2.minutes.ago.iso8601 }] })
+    stub_graph(:get, "#{post_id}/comments", { data: [
+                 facebook_comment(id: '10_1', created_time: 7.minutes.ago.iso8601),
+                 facebook_comment(id: '10_3', from: { id: page_id, name: 'Example Store' }, parent: { id: '10_1' }, created_time: 7.minutes.ago.iso8601)
+               ] })
+    2.times { Inclamo::Comments::Receiving::Poll.new(comment_account.reload).call }
+
+    expect([Conversation.count, Message.count, Contact.where(name: 'Jamie Example').count, Inclamo::CommentThread.count]).to eq([0, 0, 0, 0])
+    expect(Inclamo::Comment.where.not(text: nil)).to be_empty
+    expect(comment('10_1').counted_only?).to be(true)
   end
 
   it 'does not bring back the text of a conversation somebody deleted' do

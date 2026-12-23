@@ -34,13 +34,23 @@ module MetaCommentsStubs
     GlobalConfig.clear_cache
   end
 
-  # A Page connected in Chatwoot, with its inbox. Chatwoot subscribes it to
-  # direct messages as it is made.
-  def connect_page(account, page_id: PAGE_ID, instagram_id: INSTAGRAM_ID, token: PAGE_TOKEN, name: 'Example Store')
+  # A Page connected in Chatwoot, with its inbox and a token of its own.
+  # Chatwoot subscribes it to direct messages as it is made.
+  def connect_page(account, page_id: PAGE_ID, instagram_id: INSTAGRAM_ID, token: (page_id == PAGE_ID ? PAGE_TOKEN : "#{PAGE_TOKEN}-#{page_id}"),
+                   name: 'Example Store')
     stub_chatwoot_subscription
+    stub_token_owner({ token => page_id }.merge(@token_owners || {}))
     channel = Channel::FacebookPage.create!(account: account, page_id: page_id, instagram_id: instagram_id, page_access_token: token,
                                             user_access_token: 'user-token-for-specs')
     account.inboxes.create!(name: name, channel: channel)
+  end
+
+  # Whose token each is, as Meta answers `me`; PAGE_ID for any other.
+  def stub_token_owner(owners = {})
+    @token_owners = (@token_owners || {}).merge(owners)
+    stub_request(:get, %r{\A#{GRAPH}/#{GRAPH_VERSION}/me\?}).to_return do |request|
+      { status: 200, body: { id: @token_owners.fetch(graph_query(request)['access_token'], PAGE_ID) }.to_json }
+    end
   end
 
   def stub_chatwoot_subscription

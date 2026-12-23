@@ -29,7 +29,7 @@ RSpec.describe Inclamo::Comments::InstagramClient do
     expect(posts.after).to be_nil
     expect(posts.items.first).to have_attributes(
       external_id: media_id, caption: 'Our new desk lamp', media_type: 'REELS', preview_url: 'https://cdn.example/1.jpg',
-      permalink: 'https://www.instagram.com/reel/abc/', posted_at: Time.utc(2026, 12, 1, 9), comments_count: 12
+      permalink: 'https://www.instagram.com/reel/abc/', posted_at: Time.utc(2026, 12, 1, 9)
     )
   end
 
