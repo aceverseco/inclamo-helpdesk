@@ -4014,11 +4014,14 @@ paths:
         Its tokens are erased here and the authorization is given back to TikTok.
         Nothing is received, read or answered for the account any more; its
         conversations and its inbox stay, and connecting it again goes on in them.
-        A TikTok account of another account is not found.
+        It works also while TikTok's comments are off for the installation or the
+        account. A TikTok account of another account is not found.
       x-required-role: administrator
       responses:
         '200':
-          description: The account of comments, stopped with the reason `disconnected`.
+          description: |
+            The account of comments, stopped with the reason `disconnected`, or
+            `not_offered` while TikTok's comments are off.
           content:
             application/json:
               schema:

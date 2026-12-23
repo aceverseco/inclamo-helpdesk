@@ -128,7 +128,7 @@ The helpdesk SHALL have a switch per platform for the installation. Switching a 
 - **THEN** its new comments arrive without connecting the Page again, if it granted the comment permissions
 
 ### Requirement: A TikTok account is connected by its owner
-The helpdesk SHALL offer an administrator to connect a TikTok account in the Comments section where the installation has TikTok's app, and SHALL offer and receive nothing of TikTok without it. The account SHALL be connected only through TikTok's own page, only in the browser that asked and once per attempt, and only when its owner allowed everything the section needs. A TikTok account SHALL belong to one account of the installation. Its comments SHALL have an inbox whose first members are the administrators.
+The helpdesk SHALL offer an administrator to connect a TikTok account in the Comments section where the installation has TikTok's app, and SHALL offer and receive nothing of TikTok without it. The account SHALL be connected only through TikTok's own page, only in the browser that asked and once per attempt, and only when its owner allowed everything the section needs. A TikTok account SHALL belong to one account of the installation. Its comments SHALL have an inbox whose first members are the administrators. The helpdesk SHALL take an administrator's disconnection also while TikTok's comments are switched off.
 
 #### Scenario: An administrator connects a TikTok account
 
@@ -146,7 +146,7 @@ The helpdesk SHALL offer an administrator to connect a TikTok account in the Com
 - **THEN** its tokens are erased and given back to TikTok, nothing more is received or answered for it, and its conversations stay
 
 ### Requirement: A TikTok account's tokens are renewed, and an ended authorization stops it
-The helpdesk SHALL keep a TikTok account's tokens sealed, SHALL renew them before they run out, once however many processes try, and SHALL NOT end an account because TikTok did not answer. When TikTok no longer takes the authorization, the account SHALL stop, and the section SHALL say why and since when.
+The helpdesk SHALL keep a TikTok account's tokens sealed, SHALL renew them before they run out, once however many processes try, and SHALL NOT end an account because TikTok did not answer, because the installation's own app settings are wrong, or once its owner has signed in anew. When TikTok no longer takes the authorization, the account SHALL stop, and the section SHALL say why and since when.
 
 #### Scenario: The owner takes the access back
 
@@ -162,7 +162,7 @@ The helpdesk SHALL take an event of TikTok only with a valid signature that is a
 - **THEN** the comment is shown as hidden
 
 ### Requirement: The helpdesk stays inside TikTok's limits
-The helpdesk SHALL read the posts of the last 30 days of a TikTok account every 10 minutes beside the events. It SHALL NOT make more than 40 calls a minute for one account and endpoint, or 600 for the installation's app, and SHALL leave room in them for what people do.
+The helpdesk SHALL read the posts of the last 30 days of a TikTok account every 10 minutes beside the events. It SHALL NOT make more than 40 calls a minute for one account and endpoint, or 600 for the installation's app, SHALL leave room in them for what people do, and SHALL NOT hold up other work of the helpdesk while a reading waits for them.
 
 #### Scenario: A comment no event told of
 

@@ -30,7 +30,12 @@ module TiktokCommentsStubs
   end
 
   def forget_tiktok
-    Redis::Alfred.with { |redis| redis.keys('INCLAMO_TIKTOK_COMMENTS*').each { |key| redis.del(key) } }
+    Redis::Alfred.with { |redis| %w[INCLAMO_TIKTOK_COMMENTS* inclamo:comments:poll:*].each { |keys| redis.keys(keys).each { |key| redis.del(key) } } }
+  end
+
+  # The calls counted so far, and the pauses.
+  def forget_quota
+    Redis::Alfred.with { |redis| redis.keys('INCLAMO_TIKTOK_COMMENTS_QUOTA*').each { |key| redis.del(key) } }
   end
 
   # The Redis of the environment in place of the in-memory one of Chatwoot's specs,
@@ -116,6 +121,11 @@ module TiktokCommentsStubs
   def deliver_tiktok(action, **)
     entry = Inclamo::Comments::Receiving::Tiktok.entry_of(JSON.parse(tiktok_event(action, **).to_json))
     Inclamo::Comments::Receiving::Webhook.new('tiktok', entry).call
+  end
+
+  # One reading of the account's posts, as the schedule starts it.
+  def read_tiktok(comment_account)
+    Inclamo::Comments::PollAccountJob.perform_now(comment_account.id)
   end
 
   def signed_tiktok(body, at: Time.current, secret: APP_SECRET)

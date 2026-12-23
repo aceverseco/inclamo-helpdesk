@@ -260,7 +260,10 @@ export function createStandIn({ appId, appSecret, fetchImpl = fetch, quiet = fal
     update(body) {
       if (!/^https?:\/\//.test(body.callback_url || '')) refuse(CODES.PARAMETER, 'callback_url is required.');
       state.callbackUrl = body.callback_url;
-      state.itemList = Array.isArray(body.item_list) && body.item_list.length ? body.item_list.map(String) : null;
+      // Posts listed once stay listed, with a new list and without one: only a
+      // deletion takes them away.
+      const listed = Array.isArray(body.item_list) ? body.item_list.map(String) : [];
+      if (listed.length) state.itemList = [...new Set([...(state.itemList || []), ...listed])];
       return registration();
     },
     delete() {

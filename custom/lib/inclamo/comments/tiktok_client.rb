@@ -18,23 +18,18 @@ module Inclamo
       POSTS_PER_PAGE = 20
       COMMENTS_PER_PAGE = 30
       POST_FIELDS = %w[item_id media_type thumbnail_url share_url caption create_time].freeze
-      # TikTok sorts the first 500 comments of a post; those beyond come by likes, and
-      # may come twice.
-      IN_ORDER = 500
-      # How many comments of one post have the rest of their replies asked for in one
-      # reading: TikTok sends three along with each.
-      REPLY_LISTS = 20
-      # A reading of all posts waits for TikTok's limits no longer than this: less
-      # than PollAccountJob holds its lock.
-      READING_TIME = 8.minutes
       # A person's action waits for its turn this long.
       ACTION_TIME = 3.seconds
+      # A call of a reading waits this long in its thread, and once the client is
+      # older than READING_TIME no more: what takes longer is for later (Receiving::TiktokPoll).
+      READING_WAIT = 2.seconds
+      READING_TIME = 10.seconds
 
       BASE64 = %r{\A[A-Za-z0-9+/]{1,126}={0,2}\z}
 
       class << self
-        # reading: true for the poll, which waits for TikTok's limits and leaves room
-        # for others under them.
+        # reading: true for the poll, which leaves room for others under TikTok's limits
+        # and does not wait for them in its thread.
         def for_account(comment_account, reading: false, **)
           raise Tiktok::NotConnected, 'this installation has no app at TikTok' unless Tiktok.configured?
           raise Tiktok::NotConnected, 'nobody authorized the app for the TikTok account' unless comment_account.authorization&.live?
@@ -54,7 +49,7 @@ module Inclamo
         @account_id = account_id
         @access = access
         @reading = reading
-        @until_time = Time.current + READING_TIME if reading
+        @made_at = Time.current
         @time_limit = time_limit
       end
 
@@ -85,22 +80,30 @@ module Inclamo
 
       # Every comment under the post, the hidden ones and the replies too, newest
       # first. The reading is complete only when TikTok showed the end of every list.
-      def comments(post_external_id, max_pages: Client::MAX_PAGES)
-        post_id = segment(post_external_id)
-        found = {}
-        longer = []
-        complete, error = pages(max_pages) do |cursor|
-          get('business/comment/list', video_id: post_id, include_replies: true, sort_field: 'create_time', sort_order: 'desc', cursor: cursor,
-                                       max_count: COMMENTS_PER_PAGE).tap do |data|
-            list_of(data, 'comments').each { |comment| longer << comment if take(comment, post_id, found) }
-          end
+      # `rest` of a reading that TikTok's limits cut short goes on with it.
+      def comments(post_external_id, max_pages: Client::MAX_PAGES, rest: nil)
+        Tiktok::PostReading.new(self, segment(post_external_id), max_pages: max_pages, rest: rest).call
+      end
+
+      # A page of the list of comments, with the replies that came along. Yields each
+      # comment that has more of them.
+      def comments_page(post_id, after: nil)
+        data = get('business/comment/list', video_id: post_id, include_replies: true, sort_field: 'create_time', sort_order: 'desc', cursor: after,
+                                            max_count: COMMENTS_PER_PAGE)
+        items = list_of(data, 'comments').flat_map do |given|
+          comment = remote_comment(given, post_id)
+          replies = Array(given['reply_list']).map { |reply| remote_comment(reply, post_id, parent: comment.external_id) }
+          yield comment if given['replies'].to_i > replies.size
+          [comment, *replies]
         end
-        complete &&= found.size <= IN_ORDER
-        if error.nil?
-          all, error = read_longer(longer, post_id, found)
-          complete &&= all
-        end
-        Remote::Reading.new(comments: found.values, complete: complete, error: error)
+        Remote::Page.new(items: items, after: following(data, after))
+      end
+
+      # A page of the replies under a first-level comment.
+      def replies_page(post_id, comment_id, after: nil)
+        data = get('business/comment/reply/list', video_id: post_id, comment_id: comment_id, sort_field: 'create_time', sort_order: 'desc', cursor: after,
+                                                  max_count: COMMENTS_PER_PAGE)
+        Remote::Page.new(items: list_of(data, 'comments').map { |reply| remote_comment(reply, post_id, parent: comment_id) }, after: following(data, after))
       end
 
       # post_id: the post's id when the helpdesk does not hold the comment.
@@ -119,7 +122,12 @@ module Inclamo
         id = segment(comment_external_id)
         return Remote::Reading.new(comments: [], complete: true) if Inclamo::Comment.known(TIKTOK, id)&.parent_external_id.present?
 
-        replies_under(id, post_of(id), max_pages)
+        post_id = post_of(id)
+        found = []
+        complete, error = pages(max_pages) do |cursor|
+          replies_page(post_id, id, after: cursor).tap { |page| found.concat(page.items) }.after
+        end
+        Remote::Reading.new(comments: found.uniq(&:external_id), complete: complete, error: error)
       end
 
       # --- actions ----------------------------------------------------------
@@ -161,48 +169,10 @@ module Inclamo
 
       # --- comments -----------------------------------------------------------
 
-      # Keeps the comment and the replies that came with it. Whether it has more.
-      def take(comment, post_id, found)
-        id = comment['comment_id'].to_s
-        return false if found.key?(id)
-
-        found[id] = remote_comment(comment, post_id)
-        replies = Array(comment['reply_list'])
-        replies.each { |reply| found[reply['comment_id'].to_s] ||= remote_comment(reply, post_id, parent: id) }
-        comment['replies'].to_i > replies.size
-      end
-
-      # The rest of the replies: whether all of them were read, and what cut them.
-      # TikTok does not list the replies to a hidden comment.
-      def read_longer(comments, post_id, found)
-        listed, hidden = comments.partition { |comment| comment['status'] != 'HIDDEN' }
-        listed.first(REPLY_LISTS).each do |comment|
-          reading = replies_under(comment['comment_id'].to_s, post_id, Client::MAX_PAGES)
-          reading.comments.each { |reply| found[reply.external_id] = reply }
-          return [false, reading.error] unless reading.complete
-        rescue Error::Refused
-          # Deleted since the list was made, for one.
-          return [false, nil]
-        rescue Error => e
-          return [false, e]
-        end
-        [hidden.empty? && listed.size <= REPLY_LISTS, nil]
-      end
-
-      def replies_under(comment_id, post_id, max_pages)
-        found = []
-        complete, error = pages(max_pages) do |cursor|
-          get('business/comment/reply/list', video_id: post_id, comment_id: comment_id, sort_field: 'create_time', sort_order: 'desc', cursor: cursor,
-                                             max_count: COMMENTS_PER_PAGE).tap do |data|
-            found.concat(list_of(data, 'comments').map { |reply| remote_comment(reply, post_id, parent: comment_id) })
-          end
-        end
-        Remote::Reading.new(comments: found.uniq(&:external_id), complete: complete, error: error)
-      end
-
-      # The post of a comment the helpdesk holds.
+      # The post of a comment the helpdesk holds, or holds a reply to.
       def post_of(comment_external_id)
-        Inclamo::Comment.known(TIKTOK, comment_external_id)&.post&.external_id || raise(Error::NotFound, 'the helpdesk does not know the post of this comment')
+        held = Inclamo::Comment.known(TIKTOK, comment_external_id) || Inclamo::Comment.find_by(platform: TIKTOK, parent_external_id: comment_external_id)
+        held&.post&.external_id || raise(Error::NotFound, 'the helpdesk does not know the post of this comment')
       end
 
       # `owner` says whether the account itself wrote it; without it nobody knows.
@@ -225,12 +195,13 @@ module Inclamo
 
       # --- calls --------------------------------------------------------------
 
-      # Reads a list to its end or to `max_pages`: whether the end was reached, and
-      # what cut it. The first page's failure is the caller's.
+      # Reads a list to its end or to `max_pages`; the block answers the cursor of the
+      # next page. Whether the end was reached, and what cut it. The first page's
+      # failure is the caller's.
       def pages(max_pages)
         cursor = nil
         max_pages.times do |number|
-          cursor = following(yield(cursor), cursor)
+          cursor = yield(cursor)
           return [true, nil] if cursor.nil?
         rescue Error => e
           raise if number.zero?
@@ -270,12 +241,17 @@ module Inclamo
 
       def call(path)
         @access.with_token do |token|
-          Tiktok::Quota.take(path, account_id: @account_id, until_time: @until_time || (Time.current + ACTION_TIME), reading: @reading)
+          Tiktok::Quota.take(path, account_id: @account_id, until_time: until_time, reading: @reading)
           yield token
         rescue Error::Throttled => e
           Tiktok::Quota.pause!(path) if e.code || e.http_status
           raise
         end
+      end
+
+      # How long a call may wait for its turn.
+      def until_time
+        @reading ? [Time.current + READING_WAIT, @made_at + READING_TIME].min : Time.current + ACTION_TIME
       end
 
       def segment(id)

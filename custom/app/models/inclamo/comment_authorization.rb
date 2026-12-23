@@ -45,23 +45,26 @@ class Inclamo::CommentAuthorization < ApplicationRecord
     with_lock { save_grant!(grant, ended_reason: nil, ended_at: nil) }
   end
 
-  # TikTok renewed the tokens with the refresh token `used`. :renewed, or :ended
-  # when they belong to an authorization that is over.
+  # TikTok renewed the tokens with the refresh token `used`. False when that one
+  # is no longer the authorization's: it ended, or a new sign-in began it again.
   def renew!(grant, used:)
     with_lock do
-      next :ended unless live? && refresh_token == used
+      next false unless live? && refresh_token == used
 
       save_grant!(grant)
-      :renewed
+      true
     end
   end
 
-  # The tokens are erased at once, and the account of comments stops.
-  def end!(reason)
-    with_lock do
+  # The tokens are erased at once, and the account of comments stops. With `used`,
+  # the refresh token whose end this is, only while it is still the authorization's.
+  def end!(reason, used: nil)
+    ended = with_lock do
+      next false if used && refresh_token != used
+
       update!(**NO_TOKENS, ended_reason: reason, ended_at: ended_at || Time.current, last_error: nil, webhook_since: nil)
     end
-    Inclamo::Comments::Connections.sync_record(comment_account)
+    Inclamo::Comments::Connections.sync_record(comment_account) if ended
   end
 
   # Never prints the tokens.

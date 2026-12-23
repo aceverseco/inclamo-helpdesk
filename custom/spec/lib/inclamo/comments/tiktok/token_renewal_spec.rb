@@ -89,14 +89,70 @@ RSpec.describe Inclamo::Comments::Tiktok::TokenRenewal do
     expect(authorization.reload).to have_attributes(live?: false, ended_reason: 'authorization_revoked')
   end
 
-  it 'writes nothing into an authorization that ended while TikTok answered' do
+  it 'ends nothing for the answer to a wrong secret of the app, by whichever code TikTok gives it' do
+    authorization
+    stub_tiktok(:post, 'tt_user/oauth2/refresh_token', {}, code: 40_101)
+    stub_tiktok(:get, 'business/webhook/list', {}, code: 40_101)
+
+    run
+
+    expect(authorization.reload).to be_live.and(have_attributes(refresh_token: TiktokCommentsStubs::REFRESH_TOKEN, last_error: 'refresh_failed'))
+    expect(comment_account.reload).to be_receiving
+  end
+
+  it 'writes nothing into an authorization that ended while TikTok answered, and gives the new tokens back too' do
     stub_tiktok(:post, 'tt_user/oauth2/refresh_token') do
       Inclamo::CommentAuthorization.find(authorization.id).end!('disconnected')
       tiktok_grant
     end
+    stub_tiktok(:post, 'tt_user/oauth2/revoke', {}, seen: seen)
 
     expect(described_class.call(authorization)).to eq(:ended)
+
     expect(authorization.reload).to have_attributes(access_token: nil, ended_reason: 'disconnected')
+    expect(tiktok_json(seen.sole)).to include('access_token' => 'act.new-access-token-for-specs')
+  end
+
+  # The owner signs in again while the renewal with the token before is on its way.
+  def sign_in_meanwhile
+    grant = Inclamo::Comments::Tiktok::Token::Grant.new(access_token: 'act.of-the-new-sign-in', refresh_token: 'rft.of-the-new-sign-in', scopes: [],
+                                                        access_token_expires_at: 1.day.from_now, open_id: TiktokCommentsStubs::OPEN_ID)
+    Inclamo::CommentAuthorization.find(authorization.id).begin!(grant)
+  end
+
+  it 'leaves a sign-in alone that was made while TikTok refused the token before it' do
+    stub_request(:post, %r{/tt_user/oauth2/refresh_token/}).to_return do
+      sign_in_meanwhile
+      tiktok_answer(code: 40_107)
+    end
+
+    described_class.call(authorization)
+
+    expect(authorization.reload).to be_live.and(have_attributes(access_token: 'act.of-the-new-sign-in', refresh_token: 'rft.of-the-new-sign-in'))
+    expect(comment_account.reload).to be_receiving
+  end
+
+  it 'revokes nothing when a new sign-in took the place of the one it renewed' do
+    stub_tiktok(:post, 'tt_user/oauth2/refresh_token') do
+      sign_in_meanwhile
+      tiktok_grant
+    end
+
+    described_class.call(authorization)
+
+    expect(authorization.reload.access_token).to eq('act.of-the-new-sign-in')
+  end
+
+  it 'lets the tokens of an account run out that the comments of TikTok are not on for' do
+    authorization
+    renewal = stub_tiktok(:post, 'tt_user/oauth2/refresh_token', tiktok_grant)
+
+    with_modified_env(INCLAMO_COMMENTS_TIKTOK: 'false') { run }
+    with_modified_env(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0') { run }
+    expect(renewal).not_to have_been_requested
+
+    run
+    expect(renewal).to have_been_requested.once
   end
 
   it 'does nothing on an installation without the app' do

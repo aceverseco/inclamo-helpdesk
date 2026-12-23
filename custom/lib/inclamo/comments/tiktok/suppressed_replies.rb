@@ -10,9 +10,11 @@ module Inclamo
       # was sent counts as suppressed: its card says hidden, and a line in the
       # conversation says why.
       #
-      # An event may be late, and a later reading may find the reply public: then the
-      # mark is taken back, with a line of its own. Where TikTok's events do not come
-      # to this installation their absence says nothing, and nothing is marked.
+      # An event may be lost: a reply that the last reading of its post shows as public
+      # is not marked. An event may be late, and a later reading may find the reply
+      # public: then the mark is taken back, with a line of its own. Where TikTok's
+      # events do not come to this installation their absence says nothing, and nothing
+      # is marked.
       module SuppressedReplies
         WAIT = 15.minutes
         # A reply is looked after for this long.
@@ -33,6 +35,17 @@ module Inclamo
           Inclamo::TiktokCommentState.suppressed.where(external_id: last.pluck(:external_id)).count
         end
 
+        # What a reading of a post says of the store's own comments (Remote::Comment).
+        def read(comments)
+          awaited = replies.where(external_id: comments.map(&:external_id), settled_at: LOOKED_AFTER.ago..).preload(comment: :post).index_by(&:external_id)
+          comments.each do |comment|
+            action = awaited[comment.external_id]
+            next if action.nil? || comment.hidden.nil?
+
+            Inclamo::TiktokCommentState.read!(comment_account_id: action.comment.post.comment_account_id, external_id: comment.external_id, shown: !comment.hidden)
+          end
+        end
+
         # An event or a reading says that the comment is public.
         def public_again(state)
           return unless state.lift!
@@ -44,8 +57,8 @@ module Inclamo
           say(action, 'shown')
         end
 
-        # Published replies whose account hears TikTok's events since before them,
-        # and that no event made public or deleted.
+        # Published replies whose account hears TikTok's events since before them, that
+        # neither an event nor a reading made public, and that no event deleted.
         def silent(now)
           answered = Inclamo::TiktokCommentState.where.not(public_at: nil).or(Inclamo::TiktokCommentState.suppressed)
                                                 .or(Inclamo::TiktokCommentState.where(state: Inclamo::TiktokCommentState::DELETED))

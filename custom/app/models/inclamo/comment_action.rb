@@ -66,8 +66,8 @@ class Inclamo::CommentAction < ApplicationRecord
   # reply of ours, answers its action, settled with the platform's id; nil when
   # nobody in the helpdesk wrote it. A reply is known by the platform's id, or,
   # while its call has not been answered or after the answer was lost, by its
-  # text and the comment it stands under. A reply to a reply stands under the
-  # first-level comment, so both count.
+  # text and the comment it stands under, wherever the platform may have put it
+  # (Platform#reply_places).
   def self.claim_published!(post:, external_id:, parent_external_id:, text:)
     replies = public_replies.joins(:comment).where(inclamo_comments: { post_id: post.id })
     known = replies.find_by(external_id: external_id.to_s)
@@ -77,7 +77,7 @@ class Inclamo::CommentAction < ApplicationRecord
     return unless said
 
     found = replies.unsettled.where(external_id: nil).includes(:comment).order(:id).find do |one|
-      normalized(one.content) == said && [one.comment.external_id, one.comment.parent_external_id].include?(parent_external_id)
+      normalized(one.content) == said && one.comment.platform_rules.reply_places(one.comment).include?(parent_external_id)
     end
     found&.done!(external_id: external_id)
   end

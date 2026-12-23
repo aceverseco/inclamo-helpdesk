@@ -42,13 +42,36 @@ RSpec.describe Inclamo::Comments::Tiktok::WebhookRegistration do
     expect(authorization.reload.webhook_since).to be_within(1.minute).of(3.days.ago)
   end
 
-  it "asks for every post again where the events were only some posts'" do
+  # TikTok's registration of an app, as its pages describe the calls: an address
+  # given again keeps the posts that were listed with it, and only a deletion
+  # takes them away.
+  def stub_registration(**kept)
+    stub_tiktok(:get, 'business/webhook/list') { kept }
+    stub_tiktok(:post, 'business/webhook/update') { |request| kept.merge!(callback_url: tiktok_json(request)['callback_url']) }
+    stub_tiktok(:post, 'business/webhook/delete') { kept.dup.tap { kept.clear } }
+    kept
+  end
+
+  it 'hears of every post again where somebody had asked for the events of some posts only' do
+    kept = stub_registration(callback_url: ours, item_list: ['7300000000000000001'])
+
+    expect(described_class.sync).to eq(:registered)
+
+    expect(kept).to eq(callback_url: ours)
+    expect(comment_account.reload).to have_attributes(subscription: 'subscribed', subscription_error: nil)
+    expect(authorization.reload.webhook_since).to be_present
+  end
+
+  it 'does not count on events that come for some posts only' do
+    authorization.update!(webhook_since: 1.day.ago)
     stub_tiktok(:get, 'business/webhook/list', { callback_url: ours, item_list: ['7300000000000000001'] })
-    stub_tiktok(:post, 'business/webhook/update', {}, seen: seen)
+    stub_tiktok(:post, 'business/webhook/delete')
+    stub_tiktok(:post, 'business/webhook/update', { callback_url: ours, item_list: ['7300000000000000001'] })
 
-    described_class.sync
+    expect(described_class.sync).to eq(:failed)
 
-    expect(tiktok_json(seen.sole)).not_to have_key('item_list')
+    expect(authorization.reload.webhook_since).to be_nil
+    expect(comment_account.reload).to have_attributes(subscription: 'refused', subscription_error: 'webhook_refused')
   end
 
   it "never takes another installation's address away, and says that events do not come here" do

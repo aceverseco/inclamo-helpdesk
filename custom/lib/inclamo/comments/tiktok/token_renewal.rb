@@ -13,6 +13,8 @@ module Inclamo
       #   section says that the account needs a new sign-in, and since when.
       # - TikTok does not answer, or its refusal may be about the app's own secret:
       #   nothing changes, and the next run tries again.
+      # - The authorization ended or began anew while TikTok answered: it stays as it
+      #   is, and tokens that came for one that ended are given back.
       #
       # One renewal of an authorization at a time (RedisLock): a second one with the
       # same refresh token could be refused and end a good authorization.
@@ -24,9 +26,9 @@ module Inclamo
         # it looks.
         WAIT = 15.seconds
         STEP = 0.25
-        # TikTok answers this for a refresh token it does not take, and for a wrong
-        # secret of the app.
-        TOKEN_OR_APP = 40_131
+        # What TikTok says of a refresh token alone ("Return codes"): it ran out, or
+        # is not one. Any other refusal may be about the app's id and secret.
+        ABOUT_THE_TOKEN = [40_103, 40_107].freeze
 
         module_function
 
@@ -62,13 +64,20 @@ module Inclamo
         end
 
         def renew(authorization, now)
-          return ended(authorization, Inclamo::CommentAuthorization::EXPIRED) if authorization.refresh_token_expires_at&.<= now
-
           used = authorization.refresh_token
-          authorization.renew!(Token.refresh(used, now: now), used: used)
+          return ended(authorization, Inclamo::CommentAuthorization::EXPIRED, used) if authorization.refresh_token_expires_at&.<= now
+
+          grant = Token.refresh(used, now: now)
+          return :renewed if authorization.renew!(grant, used: used)
+          return :not_due if authorization.live?
+
+          give_back(authorization, grant)
+          :ended
         rescue Error::Unauthorized => e
           report(authorization, e)
-          e.code == TOKEN_OR_APP && !app_accepted? ? failed(authorization) : ended(authorization, Inclamo::CommentAuthorization::REVOKED)
+          return failed(authorization) unless ABOUT_THE_TOKEN.include?(e.code) || app_accepted?
+
+          ended(authorization, Inclamo::CommentAuthorization::REVOKED, used)
         rescue Error => e
           report(authorization, e)
           failed(authorization)
@@ -84,9 +93,19 @@ module Inclamo
           false
         end
 
-        def ended(authorization, reason)
-          authorization.end!(reason)
-          :ended
+        # A new sign-in that came meanwhile has other tokens, and goes on.
+        def ended(authorization, reason, used)
+          authorization.end!(reason, used: used)
+          authorization.live? ? :not_due : :ended
+        end
+
+        # An administrator disconnected the account while TikTok renewed its tokens:
+        # what was given back then were the ones before them.
+        def give_back(authorization, grant)
+          Token.revoke(grant.access_token)
+        rescue Error => e
+          Rails.logger.warn("[inclamo comments] the renewed TikTok token of authorization #{authorization.id} was not given back: #{e.class.name} " \
+                            "code=#{e.code.inspect}")
         end
 
         def failed(authorization)
@@ -98,7 +117,7 @@ module Inclamo
           Rails.logger.warn("[inclamo comments] the TikTok token of authorization #{authorization.id} was not renewed: #{error.class.name} " \
                             "code=#{error.code.inspect} trace_id=#{error.trace_id.inspect}")
         end
-        private_class_method :renew, :app_accepted?, :ended, :failed, :report
+        private_class_method :renew, :app_accepted?, :ended, :give_back, :failed, :report
       end
     end
   end

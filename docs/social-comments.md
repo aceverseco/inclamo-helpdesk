@@ -148,7 +148,8 @@ API"), which TikTok approves. It is not the app of
    account is connected. TikTok keeps one address per app as well. When another
    installation's address is there, it is left alone: the section says so, and the
    comments come by the reading every ten minutes. Give each installation its own
-   app.
+   app. The helpdesk's own address is registered for every post: when somebody asked
+   TikTok for the events of some posts only, it deletes that and registers it anew.
 
 | Variable | Value |
 | --- | --- |
@@ -196,17 +197,25 @@ the commenter's friends see is shown as hidden.
 
 The helpdesk stays inside TikTok's limits: at most 40 calls a minute for one
 account and endpoint, 600 a minute and 10 a second for the whole app and endpoint.
-The reading waits for its turn and leaves a fifth to events and to people. When
-TikTok says that a limit was passed all the same, that endpoint is left alone for
-five minutes. A reading lasts at most eight minutes; an account with more posts
-than fit in it is read from the most recently active one on, and the section says
-that TikTok takes no more requests.
+The reading leaves a fifth to events and to people. Where no call may be made now it
+stops, lets other jobs run, and goes on from there later. When TikTok says that a
+limit was passed all the same, that endpoint is left alone for five minutes. A
+reading ends eight minutes after it began; an account with more posts than fit in it
+is read from the most recently active one on, and the section says that TikTok takes
+no more requests.
+
+Not every reading of a post is a whole one, and only two whole ones in a row show that
+a comment no event told of was deleted. A reading takes the first 600 comments. TikTok
+sends three replies along with each; where there are more, the rest is asked for under
+twenty comments at a time, others with each reading. A post with more than 500 comments
+or more than twenty such threads is therefore never read as a whole. The replies under a
+hidden comment are not listed by TikTok and stay as they were.
 
 TikTok hides many similar replies written in a short time without an error. A
-reply that TikTok's events do not make public within 15 minutes is marked as
-hidden, with a line in the conversation that says so. The mark goes when TikTok
-shows the reply after all. Nothing is marked while TikTok's events go to another
-address.
+reply that neither TikTok's events nor a reading show as public within 15 minutes is
+marked as hidden, with a line in the conversation that says so. The mark goes when
+TikTok shows the reply after all. Nothing is marked while TikTok's events go to
+another address.
 
 ### What is sent to TikTok
 
@@ -226,4 +235,6 @@ For the whole installation, take `INCLAMO_COMMENTS_TIKTOK` out, or set it to
 `false`, and restart. Nothing is received, read or answered any more, events that
 still arrive are counted and dropped, and within the hour the helpdesk takes its
 address for events back from TikTok. Leave the app's id and secret in place until
-then. The conversations stay, and nothing published is taken back.
+then. The access to the accounts is renewed no more, so it runs out within a day; it is
+renewed once the platform is on again. The conversations stay, and nothing published is
+taken back.

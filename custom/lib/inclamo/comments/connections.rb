@@ -65,6 +65,7 @@ module Inclamo
 
       # Asks the platform about one account again, and has it read.
       def recheck(record)
+        Tiktok::WebhookRegistration.ask_again if record.platform == TIKTOK && record.subscription_error
         sync_record(record, ask_again: true)
         PollAccountJob.perform_later(record.id) if record.receiving?
         record

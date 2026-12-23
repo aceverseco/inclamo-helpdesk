@@ -5,8 +5,8 @@
 # than once and in any order, so the time it gives decides which one is the
 # last, in one statement of the database however the deliveries overlap.
 #
-# For a reply of the store it also tells whether an event ever made it public,
-# and since when it counts as suppressed when none did
+# For a reply of the store it also tells whether an event, or a reading in its
+# place, made it public, and since when it counts as suppressed when none did
 # (Inclamo::Comments::Tiktok::SuppressedReplies).
 class Inclamo::TiktokCommentState < ApplicationRecord
   PUBLIC = 'public'
@@ -44,6 +44,20 @@ class Inclamo::TiktokCommentState < ApplicationRecord
   # Whether an event of this time and state is the last one heard.
   def latest?(state, at)
     self.state == state && changed_at == at
+  end
+
+  # A reading shows a reply of the store as public or as hidden. An event may be
+  # lost, so the first counts like one; the second takes that back while no event
+  # was heard. A reply that is marked already is the check's (#lift!).
+  def self.read!(comment_account_id:, external_id:, shown:)
+    now = Time.current
+    unmarked = where(external_id: external_id.to_s, suppressed_at: nil)
+    # rubocop:disable Rails/SkipsModelValidations
+    return unmarked.where(state: nil).where.not(public_at: nil).update_all(public_at: nil, updated_at: now) unless shown
+
+    insert_all([{ comment_account_id: comment_account_id, external_id: external_id.to_s }], unique_by: :external_id)
+    unmarked.where(public_at: nil).update_all(public_at: now, updated_at: now)
+    # rubocop:enable Rails/SkipsModelValidations
   end
 
   # A reply of the store that no event made public. True when this call marked it.

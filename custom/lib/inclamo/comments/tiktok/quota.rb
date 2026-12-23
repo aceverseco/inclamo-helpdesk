@@ -9,10 +9,9 @@ module Inclamo
       # minutes, so a call beyond them is not made at all.
       #
       # The calls of the last minute are counted in Redis, for every process of the
-      # installation, and one is counted before it is made. A caller waits for its
-      # turn as long as it has patience: a person's action a moment, a reading of
-      # the posts for minutes. A reading leaves a fifth of each limit to the events
-      # and the actions of people.
+      # installation, and one is counted before it is made. A caller waits a moment
+      # for its turn, and is told otherwise when it comes (Later). A reading of the
+      # posts leaves a fifth of each limit to the events and the actions of people.
       module Quota
         PER_ACCOUNT = 40
         PER_APP = 600
@@ -47,13 +46,13 @@ module Inclamo
 
         module_function
 
-        # Counts one call, or raises Throttled, and then nothing was sent.
+        # Counts one call, or raises Later, and then nothing was sent.
         # `until_time`: how long the caller may wait; `reading`: see above.
         def take(endpoint, account_id:, until_time:, reading: false)
           loop do
             wait = count(endpoint, account_id, reading) / 1000.0
             return if wait.zero?
-            raise Error::Throttled, 'the calls TikTok takes now are used up' if Time.current + wait > until_time
+            raise Later.new(wait: wait) if Time.current + wait > until_time
 
             sleep(wait)
           end

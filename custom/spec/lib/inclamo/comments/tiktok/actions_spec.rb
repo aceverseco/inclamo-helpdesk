@@ -58,8 +58,72 @@ RSpec.describe 'Answering and moderating on TikTok' do # rubocop:disable RSpec/D
   it 'answers a reply under the comment that stands above it, since TikTok has two levels' do
     second = create(:inclamo_comment, thread: thread, external_id: '7310000000000000002', parent_external_id: comment.external_id, written_at: 1.minute.ago)
     third = create(:inclamo_comment, thread: thread, external_id: '7310000000000000003', parent_external_id: second.external_id, written_at: 1.minute.ago)
+    fourth = create(:inclamo_comment, thread: thread, external_id: '7310000000000000004', parent_external_id: third.external_id, written_at: 1.minute.ago)
 
-    expect([comment, second, third].map { |one| rules.reply_target(one) }).to all(eq(comment.external_id))
+    expect([comment, second, third, fourth].map { |one| rules.reply_target(one) }).to all(eq(comment.external_id))
+  end
+
+  it 'climbs no circle of parents for ever' do
+    create(:inclamo_comment, thread: thread, external_id: '7310000000000000002', parent_external_id: '7310000000000000003')
+    circle = create(:inclamo_comment, thread: thread, external_id: '7310000000000000003', parent_external_id: '7310000000000000002')
+
+    expect(rules.reply_target(circle)).to be_present
+  end
+
+  it 'answers a reply whose first-level comment the helpdesk does not hold' do
+    stub_reply
+    create(:inclamo_comment, thread: thread, external_id: '7310000000000000002', parent_external_id: '7310000000000000099', written_at: 1.minute.ago)
+
+    expect(answer('It is 49 pounds').status).to eq('sent')
+    expect(tiktok_json(published.sole)).to include('comment_id' => '7310000000000000099', 'video_id' => TiktokCommentsStubs::VIDEO_ID)
+  end
+
+  # Another person's comment, two replies to it, and the commenter's question in
+  # answer to the second one.
+  describe 'an answer deep in a thread whose confirmation was lost' do
+    let(:of_another) { create(:inclamo_comment_thread, commented_post: commented_post, commenter_id: 'another-commenter') }
+    let(:first_level) { create(:inclamo_comment, thread: of_another, external_id: '7310000000000000011') }
+    let(:reply) { tiktok_comment(id: reply_id, owner: true, text: 'It is 49 pounds', at: Time.current, parent_comment_id: first_level.external_id) }
+    let!(:publishing) do
+      stub_request(:post, %r{/business/comment/reply/create/}).to_timeout.then.to_return(tiktok_answer({ comment_id: '7310000000000000009' }))
+    end
+    let!(:message) do
+      second = create(:inclamo_comment, thread: of_another, external_id: '7310000000000000012', parent_external_id: first_level.external_id)
+      third = create(:inclamo_comment, thread: of_another, external_id: '7310000000000000013', parent_external_id: second.external_id)
+      create(:inclamo_comment, thread: thread, external_id: '7310000000000000014', parent_external_id: third.external_id, written_at: 1.minute.ago,
+                               message: said('And the black one?'))
+      answer('It is 49 pounds')
+    end
+
+    def try_again
+      Messages::StatusUpdateService.new(message, 'sent').perform
+      SendReplyJob.perform_now(message.id)
+      message.reload
+    end
+
+    it 'is found where TikTok put it, and not published again' do
+      expect(message.status).to eq('failed')
+      stub_tiktok(:get, 'business/comment/reply/list', tiktok_list(:comments, reply), seen: published)
+
+      expect(try_again).to have_attributes(status: 'sent', source_id: reply_id)
+
+      expect(tiktok_query(published.sole)['comment_id']).to eq(first_level.external_id)
+      expect(publishing).to have_been_requested.once
+    end
+
+    it "is settled by a reading that comes first, and stays out of the other person's conversation" do
+      stub_tiktok(:get, 'business/video/list', tiktok_list(:videos, tiktok_video))
+      stub_tiktok(:get, 'business/comment/list', tiktok_list(:comments, tiktok_comment(id: first_level.external_id, replies: 1, reply_list: [reply])))
+      travel 2.minutes
+
+      read_tiktok(store)
+
+      expect(own).to have_attributes(own: true, message: message)
+      expect(message.reload).to have_attributes(status: 'sent', source_id: reply_id)
+      expect(of_another.conversation.messages.outgoing).to be_empty
+      expect(try_again.status).to eq('sent')
+      expect(publishing).to have_been_requested.once
+    end
   end
 
   it 'publishes 1,200 characters and refuses more before TikTok is asked' do
@@ -136,13 +200,31 @@ RSpec.describe 'Answering and moderating on TikTok' do # rubocop:disable RSpec/D
       reply = tiktok_comment(id: reply_id, owner: true, parent_comment_id: comment.external_id)
       stub_tiktok(:get, 'business/comment/list', tiktok_list(:comments, tiktok_comment(replies: 1, reply_list: [reply])))
       travel 1.minute
-      Inclamo::Comments::Receiving::Poll.new(store.reload).call
+      read_tiktok(store)
 
       check_after 5.minutes
 
       expect(own.reload).not_to be_hidden
       expect(replies.among_last(store, 50)).to eq(0)
       expect(conversation.messages.activity.count).to eq(2)
+    end
+
+    it 'is not marked after a reading that showed it public, although its event was lost, unless a later one finds it hidden' do
+      reply = tiktok_comment(id: reply_id, owner: true, parent_comment_id: comment.external_id)
+      stub_tiktok(:get, 'business/comment/list') { tiktok_list(:comments, tiktok_comment(replies: 1, reply_list: [reply])) }
+      travel 5.minutes
+      read_tiktok(store)
+
+      check_after 11.minutes
+      expect(lines).to be_empty
+      expect(own.reload).not_to be_hidden
+
+      reply = reply.merge(status: 'HIDDEN')
+      travel 1.minute
+      read_tiktok(store)
+      check_after 1.minute
+      expect(conversation.messages.activity.pluck(:content)).to eq([I18n.t('inclamo.comments.tiktok.reply_suppressed', text: 'It is 49 pounds')])
+      expect(own.reload).to be_hidden
     end
 
     it "means nothing where TikTok's events do not come to this installation, or came only later" do

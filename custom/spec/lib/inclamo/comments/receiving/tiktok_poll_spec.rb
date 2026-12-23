@@ -5,7 +5,7 @@ require Rails.root.join('custom/spec/support/tiktok_comments_stubs')
 
 # The reading of a TikTok account's posts beside its events: every ten minutes,
 # the posts of the last 30 days (docs/behavior/social-comments/spec.md).
-RSpec.describe Inclamo::Comments::Receiving::Poll do
+RSpec.describe 'The readings of a TikTok account' do # rubocop:disable RSpec/DescribeClass
   include TiktokCommentsStubs
   include ActiveJob::TestHelper
 
@@ -25,7 +25,7 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
   end
 
   def read
-    described_class.new(comment_account.reload).call
+    read_tiktok(comment_account)
   end
 
   def comment
@@ -89,6 +89,19 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
     expect(comment).to be_deleted_on_platform
   end
 
+  it 'marks what the store deleted from the helpdesk, also where no event tells of it' do
+    stub_comments(tiktok_comment(id: id))
+    read
+    Inclamo::CommentAction.begin!(comment: comment, kind: 'delete').done!
+
+    travel 10.minutes
+    stub_comments
+    read
+
+    expect(comment).to have_attributes(state: 'deleted_by_store', text: be_present)
+    expect(comment.message.content).to end_with('(Deleted by the store)')
+  end
+
   it 'takes nothing for deleted after a reading that was cut' do
     stub_comments(tiktok_comment(id: id))
     read
@@ -104,14 +117,176 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
     expect(comment_account.reload.read_failures).to eq(3)
   end
 
-  it "waits for TikTok's limits instead of breaking them, and says when they did not suffice" do
-    allow(Inclamo::Comments::Tiktok::Quota).to receive(:take).and_raise(Inclamo::Comments::Error::Throttled, 'used up')
+  it 'keeps the replies under a comment that was hidden, which TikTok no longer lists' do
+    reply = tiktok_comment(id: '7310000000000000002', unique_identifier: '+another', parent_comment_id: id, text: 'Good question')
+    second = tiktok_comment(id: '7310000000000000003', unique_identifier: '+a-third', parent_comment_id: '7310000000000000002', text: 'Yes')
+    stub_comments(tiktok_comment(id: id, replies: 2, reply_list: [reply, second]))
+    read
 
-    2.times { read }
+    stub_comments(tiktok_comment(id: id, status: 'HIDDEN'))
+    3.times do
+      travel 10.minutes
+      read
+    end
 
-    expect(Inclamo::Comments::Tiktok::Quota).to have_received(:take).with(
-      'business/video/list', account_id: TiktokCommentsStubs::OPEN_ID, until_time: be_within(1.minute).of(8.minutes.from_now), reading: true
-    ).twice
-    expect(comment_account.reload).to have_attributes(read_error: 'platform_busy')
+    expect(comment).to be_hidden
+    expect(%w[7310000000000000002 7310000000000000003].map { |one| Inclamo::Comment.known('tiktok', one) }).to all(have_attributes(state: 'visible', text: be_present))
+  end
+
+  it 'brings back no comment that an event said was deleted while the list still holds it' do
+    stub_comments(tiktok_comment(id: id), tiktok_comment(id: '7310000000000000002', unique_identifier: '+another', at: 30.seconds.ago))
+    deliver_tiktok('delete', comment_id: '7310000000000000002', at: 10.seconds.ago)
+    read
+    deliver_tiktok('delete', at: 5.seconds.ago)
+
+    travel 10.minutes
+    read
+
+    expect(comment).to have_attributes(deleted_on_platform?: true, text: nil)
+    expect(comment.message.content).not_to include('How much')
+    expect(Inclamo::Comment.known('tiktok', '7310000000000000002')).to be_nil
+  end
+
+  it 'does not take a post that TikTok no longer lists, and refuses to read, for a trouble of the account' do
+    gone = create(:inclamo_comment_post, comment_account: comment_account, external_id: '7300000000000000009', active_at: 1.day.ago)
+    stub_request(:get, %r{/business/comment/list/}).to_return do |request|
+      tiktok_query(request)['video_id'] == gone.external_id ? tiktok_answer(code: 40_002) : tiktok_answer(tiktok_list(:comments, tiktok_comment(id: id)))
+    end
+
+    2.times do
+      read
+      travel 10.minutes
+    end
+
+    expect(comment).to be_present
+    expect(comment_account.reload).to have_attributes(read_failures: 0, read_error: nil, comments_read_at: be_present)
+  end
+
+  it 'comes to every long thread of a post in time, twenty in one reading' do
+    stub_const('Inclamo::Comments::Tiktok::PostReading::REPLY_LISTS', 2)
+    threads = Array.new(3) { |number| tiktok_comment(id: "731000000000000010#{number}", unique_identifier: "+#{number}", replies: 5) }
+    stub_comments(*threads)
+    stub_tiktok(:get, 'business/comment/reply/list', tiktok_list(:comments), seen: seen)
+
+    read
+    expect(seen.size).to eq(2)
+
+    20.times do
+      travel 10.minutes
+      read
+    end
+    expect(seen.map { |request| tiktok_query(request)['comment_id'] }.uniq).to match_array(threads.pluck(:comment_id))
+  end
+
+  # A reading that slept until TikTok takes calls again would hold one of the few
+  # threads that also send the messages of every account.
+  describe "with TikTok's limits used up" do
+    let(:job) { Inclamo::Comments::PollAccountJob }
+    let(:quota) { Inclamo::Comments::Tiktok::Quota }
+    let(:slept) { [] }
+
+    before do
+      allow(quota).to receive(:sleep) do |seconds|
+        slept << seconds
+        travel(seconds)
+      end
+    end
+
+    def waiting
+      enqueued_jobs.select { |one| one['job_class'] == job.name }
+    end
+
+    # The minutes until then pass, and the reading goes on.
+    def go_on
+      travel_to(Time.zone.at(waiting.sole[:at]))
+      perform_enqueued_jobs(only: job)
+    end
+
+    it 'gives its thread back and goes on by itself once an endpoint is free again' do
+      stub_comments(tiktok_comment(id: id))
+      quota.pause!('business/comment/list')
+
+      read
+
+      expect(slept.sum).to be <= 2
+      expect(waiting.sole[:at]).to be_within(10).of(5.minutes.from_now.to_f)
+      expect(comment_account.reload).to have_attributes(read_failures: 0, comments_read_at: nil)
+
+      # The pause of TikTok's limit is over.
+      forget_quota
+      go_on
+      expect(comment).to be_present
+      expect(waiting).to be_empty
+      expect(comment_account.reload.comments_read_at).to be_present
+    end
+
+    it 'goes on within a long post where it stopped, and knows at the end what is missing from the whole of it' do
+      stub_const("#{quota}::PER_ACCOUNT", 5) # four for a reading
+      post = create(:inclamo_comment_post, comment_account: comment_account, external_id: TiktokCommentsStubs::VIDEO_ID)
+      gone = create(:inclamo_comment, :counted_only, post: post, external_id: '7310000000000000999', first_read_at: 1.hour.ago)
+      ids = Array.new(6) { |number| "731000000000000010#{number}" }
+      stub_tiktok(:get, 'business/comment/list', seen: seen) do |request|
+        page = tiktok_query(request)['cursor'].to_i
+        tiktok_list(:comments, tiktok_comment(id: ids[page], unique_identifier: "+#{page}"), has_more: page < 5, cursor: page + 1)
+      end
+
+      read
+      expect(Inclamo::Comment.where(external_id: ids).count).to eq(4)
+      # The next one the schedule starts meanwhile leaves it to this one.
+      expect { read }.not_to(change(seen, :size))
+      go_on
+
+      expect(seen.map { |request| tiktok_query(request)['cursor'].to_i }).to eq((0..5).to_a)
+      expect(Inclamo::Comment.where(external_id: ids).count).to eq(6)
+      expect(gone.reload.missed_readings).to eq(1)
+
+      travel 10.minutes
+      read
+      go_on
+      expect(gone.reload).to be_deleted_on_platform
+      expect(Inclamo::Comment.where(external_id: ids)).to all(have_attributes(state: 'visible', missed_readings: 0))
+      expect(slept.sum).to be <= 4
+    end
+
+    it 'reads the other posts of the account when it goes on, each once' do
+      stub_const("#{quota}::PER_ACCOUNT", 3) # two for a reading
+      videos = Array.new(5) { |number| tiktok_video(id: "730000000000000010#{number}", at: (number + 1).hours.ago) }
+      stub_tiktok(:get, 'business/video/list', tiktok_list(:videos, *videos))
+      stub_comments(seen: seen)
+
+      read
+      2.times { go_on }
+
+      expect(seen.map { |request| tiktok_query(request)['video_id'] }).to eq(videos.pluck(:item_id))
+      expect(waiting).to be_empty
+      expect(comment_account.reload.read_failures).to eq(0)
+    end
+
+    it 'gives up after eight minutes and says that TikTok takes no more requests' do
+      started = Time.current
+      allow(quota).to receive(:count).and_return(60_000)
+
+      read
+      go_on while waiting.any?
+
+      expect(Time.current).to be_between(started + 6.minutes, started + 8.minutes)
+      expect(comment_account.reload).to have_attributes(read_failures: 1, read_error: 'platform_busy')
+      # The next reading starts anew.
+      expect { read }.to(change { waiting.size })
+    end
+
+    it 'leaves what it kept to nobody else, and reads no more once the account is switched off' do
+      stub_comments(seen: seen)
+      quota.pause!('business/comment/list')
+      read
+      forget_quota
+      comment_account.update!(enabled: false)
+      go_on
+      expect(seen).to be_empty
+
+      comment_account.update!(enabled: true)
+      read
+      expect(seen.size).to eq(1)
+    end
   end
 end

@@ -206,8 +206,16 @@ test('tells what a person or TikTok changes, again on request, and nothing once 
 test("keeps one address of the app's events, and no token in what a test may read", async () => {
   const { token } = await connected();
   assert.equal((await get('business/webhook/list', webhookApp)).data.callback_url, `${helpdeskUrl}${WEBHOOK_PATH}`);
+
+  const again = item_list => post('business/webhook/update', { ...webhookApp, callback_url: `${helpdeskUrl}${WEBHOOK_PATH}`, item_list });
+  assert.equal((await again()).data.item_list, undefined);
+  await again(['1']);
+  assert.deepEqual((await again(['2'])).data.item_list, ['1', '2']);
+  assert.deepEqual((await again()).data.item_list, ['1', '2']);
+
   await post('business/webhook/delete', webhookApp);
-  assert.equal((await get('business/webhook/list', webhookApp)).data.callback_url, undefined);
+  const { data } = await get('business/webhook/list', webhookApp);
+  assert.deepEqual([data.callback_url, data.item_list], [undefined, undefined]);
   assert.equal((await get('business/webhook/list', { ...webhookApp, secret: 'wrong' })).code, CODES.APP);
 
   const told = JSON.stringify([await control('GET', 'requests'), await control('GET', 'webhooks'), await control('GET', 'status')]);

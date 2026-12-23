@@ -33,7 +33,7 @@ module Inclamo
       # unknown outcome when the platform could not be asked, or did not show
       # every reply: the reply must not be published again then.
       def found?(action, client)
-        places(action.comment).each do |place|
+        action.comment.platform_rules.reply_places(action.comment).each do |place|
           return true if action.reload.done?
 
           reading = client.replies(place, max_pages: PAGES)
@@ -45,12 +45,6 @@ module Inclamo
       rescue Error => e
         raise Error::Unavailable.new('the reply could not be looked for', code: e.code, subcode: e.subcode, reason: e.reason, http_status: e.http_status,
                                                                          trace_id: e.trace_id)
-      end
-
-      # Under the comment it answers, or under that one's first-level comment,
-      # where a platform puts a reply to a reply.
-      def places(comment)
-        [comment.platform_rules.reply_target(comment), comment.external_id, comment.parent_external_id].compact_blank.uniq
       end
 
       # The platform may name the store's own account by another id than the one
@@ -90,7 +84,7 @@ module Inclamo
           from_ad: answered.from_ad, ad_id: answered.ad_id
         )
       end
-      private_class_method :places, :claim, :own_comment!, :known, :create_own_comment!
+      private_class_method :claim, :own_comment!, :known, :create_own_comment!
     end
   end
 end

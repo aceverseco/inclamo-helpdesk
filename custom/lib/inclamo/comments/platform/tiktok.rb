@@ -7,8 +7,11 @@ module Inclamo
       # private message for them here: it takes one only through its messages, which
       # are another connection.
       class Tiktok < Platform
-        # "Length limit: 1,200 characters" (Reply to an existing comment).
+        # "Length limit: 1,200 characters (UTF-8 encoding)" (Reply to an existing
+        # comment).
         REPLY_LIMIT = 1_200
+        # More answers to answers than a thread has: a circle of parents ends here.
+        LEVELS = 100
 
         def name
           TIKTOK
@@ -30,19 +33,26 @@ module Inclamo
           :tiktok_not_connected
         end
 
-        # TikTok does not say what it counts as a character, so an emoji counts as
-        # two, the most it can be.
+        # TikTok's words leave open what it counts as a character, so an emoji counts
+        # as two. Should TikTok count bytes, it refuses a shorter text than this, and
+        # its own words are shown with the refusal.
         def reply_text_refusal(text)
           :tiktok_reply_too_long if text.encode('UTF-16LE').bytesize / 2 > REPLY_LIMIT
         end
 
         # Replies stand under first-level comments. TikTok says which comment a reply
-        # answers, which may be a reply too: then the one that stands above both.
+        # answers, which may be a reply too, and that one's as well: so the one above
+        # them all, as far as the helpdesk holds them.
         def reply_target(comment)
+          id = comment.external_id
           above = comment.parent_external_id.presence
-          return comment.external_id unless above
+          LEVELS.times do
+            break unless above
 
-          Inclamo::Comment.known(TIKTOK, above)&.parent_external_id.presence || above
+            id = above
+            above = Inclamo::Comment.known(TIKTOK, id)&.parent_external_id.presence
+          end
+          id
         end
 
         # Beside TikTok's events, which come within five minutes and may not come at all.

@@ -45,9 +45,8 @@ module Inclamo
 
         private
 
-        # On TikTok a reading waits for the platform's limits.
         def client
-          @client ||= @account.platform == TIKTOK ? @account.client(reading: true) : @account.client
+          @client ||= @account.client
         end
 
         # --- which posts ----------------------------------------------------

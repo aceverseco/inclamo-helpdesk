@@ -75,6 +75,12 @@ module Inclamo
         comment.external_id
       end
 
+      # The comments the published reply may be found under: that one, the answered
+      # one, and the one above it, where a platform puts a reply to a reply.
+      def reply_places(comment)
+        [reply_target(comment), comment.external_id, comment.parent_external_id].compact_blank.uniq
+      end
+
       # How long after a comment the platform takes a private message.
       def private_message_window
         PRIVATE_MESSAGE_WINDOW

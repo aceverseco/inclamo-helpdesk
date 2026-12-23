@@ -6,8 +6,10 @@
 class Api::V1::Accounts::Inclamo::CommentTiktokController < Api::V1::Accounts::Inclamo::CommentsController
   include ::Inclamo::RequireAdministrator
 
+  # Access can be given back also where the comments of TikTok are off.
+  skip_before_action :require_comments, only: [:destroy]
   before_action -> { refuse_unless_administrator('inclamo.comments.errors.forbidden') }
-  before_action :require_tiktok
+  before_action :require_tiktok, except: [:destroy]
 
   # POST .../comments/tiktok/connect: the address of TikTok's authorization page,
   # with a state signed for this account and administrator. This browser gets the
@@ -26,7 +28,7 @@ class Api::V1::Accounts::Inclamo::CommentTiktokController < Api::V1::Accounts::I
   # account any more. Its conversations and its inbox stay, and Connect goes on in
   # them.
   def destroy
-    record = comment_accounts.find_by!(platform: ::Inclamo::Comments::TIKTOK, id: params[:id])
+    record = ::Inclamo::CommentAccount.find_by!(account_id: Current.account.id, platform: ::Inclamo::Comments::TIKTOK, id: params[:id])
     ::Inclamo::Comments::Tiktok::Disconnect.call(record)
     render json: ::Inclamo::Comments::Presenter.account(record.reload)
   end

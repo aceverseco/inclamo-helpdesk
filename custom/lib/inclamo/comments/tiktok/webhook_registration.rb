@@ -9,7 +9,9 @@ module Inclamo
       # hour and after an account is connected (WebhookJob).
       #
       # - No address: this installation's is registered, for all posts.
-      # - This installation's: nothing is sent.
+      # - This installation's: nothing is sent, unless somebody asked for the events of
+      #   some posts only. TikTok keeps such a list when the address is given again, so
+      #   the registration is deleted first.
       # - Another one: it stays. Two installations that share an app would take it
       #   from each other every hour; the polls bring the comments meanwhile, and
       #   the section says that new ones do not come at once. The operator removes
@@ -24,6 +26,8 @@ module Inclamo
         # The address this installation registered, so that it is only taken back
         # where there is one, without asking TikTok every hour.
         MARK = 'INCLAMO_TIKTOK_COMMENTS_WEBHOOK'
+        # Holds back who asks again (#ask_again), since the answer is every store's.
+        ASKED = 'INCLAMO_TIKTOK_COMMENTS_WEBHOOK_ASKED'
 
         module_function
 
@@ -34,6 +38,12 @@ module Inclamo
           return :nothing unless Inclamo::CommentAuthorization.live.exists?
 
           register
+        end
+
+        # An administrator has an account checked whose events do not come. Once a
+        # minute at most.
+        def ask_again
+          sync if ::Redis::Alfred.set(ASKED, '1', nx: true, ex: 1.minute.to_i)
         end
 
         # What TikTok has: { 'callback_url' =>, 'item_list' => }, empty when nothing
@@ -47,10 +57,15 @@ module Inclamo
           address = present['callback_url'].presence
           return note(:elsewhere, ELSEWHERE) if address && address != Tiktok.webhook_url
 
-          # A list of posts would leave the others without events.
-          change('update', callback_url: Tiktok.webhook_url) if address.nil? || present['item_list'].present?
+          if present['item_list'].present?
+            # The events of the other posts do not come until this is done.
+            note(:failed, REFUSED)
+            change('delete')
+            address = nil
+          end
+          present = change('update', callback_url: Tiktok.webhook_url) if address.nil?
           ::Redis::Alfred.set(MARK, Tiktok.webhook_url)
-          note(:registered)
+          present['item_list'].present? ? note(:failed, REFUSED) : note(:registered)
         rescue Error => e
           Receiving.log(:error, "TikTok's comment events were not asked for: #{e.class.name} code=#{e.code.inspect} trace_id=#{e.trace_id.inspect}")
           # An answer that did not come changes nothing of what was known.

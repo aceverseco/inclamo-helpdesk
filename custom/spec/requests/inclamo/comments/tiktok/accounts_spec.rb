@@ -62,6 +62,32 @@ RSpec.describe 'The TikTok accounts of the Comments section', type: :request do
     expect(record.authorization.reload.access_token).to be_nil
   end
 
+  it 'are disconnected also while the comments of TikTok are off, for the installation or for the account' do
+    revoked = stub_tiktok(:post, 'tt_user/oauth2/revoke')
+
+    [{ INCLAMO_COMMENTS_TIKTOK: 'false' }, { INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0' }].each_with_index do |off, number|
+      record = connect_tiktok(account, external_id: "-000Account#{number}")
+      with_modified_env(off) do
+        expect(call(:delete, "tiktok/accounts/#{record.id}", user: agent)).to include('error' => 'forbidden')
+        expect(call(:delete, "tiktok/accounts/#{record.id}")).to include('id' => record.id, 'receiving' => false)
+      end
+      expect(response).to have_http_status(:ok)
+      expect(record.authorization.reload).to have_attributes(access_token: nil, refresh_token: nil, ended_reason: 'disconnected')
+    end
+    expect(revoked).to have_been_requested.twice
+  end
+
+  it 'have TikTok asked where its events go when they are checked again, once a minute at most' do
+    record = connect_tiktok(account, subscription: 'refused', subscription_error: 'webhook_elsewhere')
+    asked = stub_tiktok(:get, 'business/webhook/list', { callback_url: 'https://helpdesk.example.com/inclamo/comments/tiktok/webhook' })
+
+    expect(call(:post, "accounts/#{record.id}/recheck")).to include('subscription' => 'subscribed', 'subscription_error' => nil)
+
+    record.reload.update!(subscription: 'refused', subscription_error: 'webhook_elsewhere')
+    call(:post, "accounts/#{record.id}/recheck")
+    expect(asked).to have_been_requested.once
+  end
+
   it 'are turned off and on like any other account' do
     record = connect_tiktok(account)
     patch "/api/v1/accounts/#{account.id}/inclamo/comments/accounts/#{record.id}", headers: admin.create_new_auth_token, params: { enabled: false }, as: :json

@@ -13,8 +13,8 @@ class CreateInclamoTiktokCommentStates < ActiveRecord::Migration[7.1]
       t.string :state
       # TikTok's time of the event the state is from.
       t.datetime :changed_at
-      # The first event that made it public, and when a reply of the store was
-      # found suppressed: the first one empties the second.
+      # The first event that made it public, or the reading that did in its place, and
+      # when a reply of the store was found suppressed: the first one empties the second.
       t.datetime :public_at
       t.datetime :suppressed_at
       t.timestamps

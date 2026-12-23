@@ -148,7 +148,7 @@ module Inclamo
         def reply_in_flight?(post)
           Inclamo::CommentAction.public_replies.pending.where(external_id: nil, updated_at: IN_FLIGHT.ago..)
                                 .joins(:comment).where(inclamo_comments: { post_id: post.id })
-                                .exists?(['? IN (inclamo_comments.external_id, inclamo_comments.parent_external_id)', @comment.parent_external_id])
+                                .any? { |action| @account.platform_rules.reply_places(action.comment).include?(@comment.parent_external_id) }
         end
 
         # The message of a reply whose answer was lost was marked as not sent.

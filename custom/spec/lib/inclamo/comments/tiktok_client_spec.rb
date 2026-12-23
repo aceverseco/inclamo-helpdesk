@@ -96,7 +96,7 @@ RSpec.describe Inclamo::Comments::TiktokClient do
       stub_tiktok(:get, 'business/comment/list', tiktok_list(:comments, tiktok_comment(status: 'HIDDEN', replies: 1)))
       expect(client.comments(video_id)).to have_attributes(complete: false, error: nil)
 
-      stub_const("#{described_class}::IN_ORDER", 1)
+      stub_const('Inclamo::Comments::Tiktok::PostReading::IN_ORDER', 1)
       stub_tiktok(:get, 'business/comment/list', tiktok_list(:comments, tiktok_comment, tiktok_comment(id: '7310000000000000005')))
       expect(client.comments(video_id).complete).to be(false)
     end
