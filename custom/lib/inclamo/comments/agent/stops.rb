@@ -88,6 +88,12 @@ module Inclamo
           pause!(proposal.comment_account, SUPPRESSED) if last_replies(proposal.comment_account).count(&:suppressed_at) >= SUPPRESSED_TO_PAUSE
         end
 
+        # It is public after all, so it counts no more. A pause it led to stays until
+        # its time or an administrator ends it.
+        def shown!(action)
+          Inclamo::CommentProposal.replies.find_by(comment_action_id: action.id)&.update!(suppressed_at: nil)
+        end
+
         # Those before the last pause ended were answered by that pause.
         def last_replies(store)
           before = Inclamo::CommentAgentStop.where(comment_account_id: store.id, kind: SUPPRESSED).order(:id).last

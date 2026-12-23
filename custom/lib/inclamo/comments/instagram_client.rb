@@ -51,7 +51,7 @@ module Inclamo
         Remote::Reading.new(comments: reading.comments, complete: false, error: reading.error || cut.error)
       end
 
-      def comment(external_id)
+      def comment(external_id, **)
         remote_comment(get(segment(external_id), fields: REPLY_FIELDS), nil)
       end
 

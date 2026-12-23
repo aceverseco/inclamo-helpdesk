@@ -11,17 +11,21 @@ import ActivityTime from '../workspace/ActivityTime.vue';
 import CommentAccounts from './CommentAccounts.vue';
 import PostConversations from './PostConversations.vue';
 import PostPreview from './PostPreview.vue';
+import TiktokConnect from './TiktokConnect.vue';
 import { commentsApi } from './api';
 import { useCommentNews } from './news';
 import { usePages } from './pages';
-import { commentAccounts, loadComments } from './state';
+import { canConnectTiktok, commentAccounts, loadComments } from './state';
 import { COMMENTS_POST_ROUTE } from '../routes';
 import { t } from '../i18n';
 
 const props = defineProps({
   accountId: { type: [Number, String], required: true },
   postId: { type: [Number, String], default: undefined },
+  // How the way through TikTok's sign-in ended, on the first page after it.
+  tiktok: { type: String, default: undefined },
 });
+const tiktokOutcome = props.tiktok;
 
 const { accountScopedRoute } = useAccount();
 // The Page or Instagram account whose posts are shown; '' is all of them.
@@ -65,6 +69,7 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
           <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.POSTS.INTRO') }}</p>
         </div>
         <CommentAccounts />
+        <TiktokConnect v-if="canConnectTiktok || tiktokOutcome" :outcome="tiktokOutcome" />
         <select
           v-if="manyAccounts"
           v-model="chosenAccount"

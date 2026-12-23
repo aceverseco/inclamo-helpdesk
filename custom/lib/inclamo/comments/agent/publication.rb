@@ -12,6 +12,11 @@ module Inclamo
         # Withdrawn for one of these, the comment still wants its answer.
         FOR_THE_TEAM = %w[paused switched_off mode_changed comment_edited].freeze
 
+        # Whether the platform takes the words with the marker they will end with.
+        def self.too_long?(comment, words, language)
+          comment.platform_rules.reply_text_refusal(Marker.add(words, language)).present?
+        end
+
         def initialize(proposal)
           @proposal = proposal
           @comment = proposal.comment

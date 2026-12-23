@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'securerandom'
-
 module Inclamo
   module TiktokShop
     # Renews a connected shop's access token with its refresh token
@@ -94,16 +92,8 @@ module Inclamo
         :stopped
       end
 
-      def locked(connection)
-        key = format(LOCK_KEY, id: connection.id)
-        owner = SecureRandom.hex(8)
-        return :busy unless ::Redis::Alfred.set(key, owner, nx: true, ex: LOCK_SECONDS)
-
-        begin
-          yield
-        ensure
-          ::Redis::Alfred.delete_if_equals(key, owner)
-        end
+      def locked(connection, &)
+        RedisLock.hold(format(LOCK_KEY, id: connection.id), LOCK_SECONDS, &)
       end
 
       def report(connection, error)

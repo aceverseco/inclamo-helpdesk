@@ -19,6 +19,7 @@ module Inclamo
         REASONS = {
           'unsupported' => 'not_offered', 'own_comment' => 'not_offered', 'platform_refused' => 'not_offered', 'permission_missing' => 'not_offered',
           'private_message_sent' => 'already_sent', 'private_message_too_late' => 'too_late', 'comment_hidden' => 'comment_hidden',
+          'tiktok_comment_hidden' => 'comment_hidden', 'tiktok_permission_missing' => 'not_offered',
           'text_too_long' => 'text_too_long', 'product_not_found' => 'product_not_available'
         }.freeze
 
@@ -78,6 +79,7 @@ module Inclamo
           refuse('topic_off') if @modes.any? { |mode| Topics.off?(@comment.account_id, mode.category) }
           check_platform!
           refuse(Guard.refusal(@request.text)) if @request.text && (@request.reply? || @request.private?)
+          refuse('text_too_long') if @request.reply? && Publication.too_long?(@comment, @request.text, @request.language)
           check_product! if @request.product?
           check_private_text! if @request.private?
         end

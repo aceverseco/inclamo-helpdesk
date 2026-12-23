@@ -1,4 +1,4 @@
-// The comments under the account's Facebook and Instagram posts
+// The comments under the account's Facebook, Instagram and TikTok posts
 // (docs/social-comments.md): the calls of the Comments section. A refused
 // action answers { error, message, reason }: `message` is said to the member as
 // it is, `reason` is the platform's own words.
@@ -10,9 +10,9 @@ class CommentsAPI extends ApiClient {
     super('inclamo/comments', { accountScoped: true });
   }
 
-  // --- Pages and Instagram accounts ---
+  // --- Pages, Instagram and TikTok accounts ---
 
-  // { platforms, permissions, accounts }
+  // { platforms, permissions, connectable, accounts }
   accounts() {
     return axios.get(`${this.url}/accounts`);
   }
@@ -23,6 +23,15 @@ class CommentsAPI extends ApiClient {
 
   recheckAccount(id) {
     return axios.post(`${this.url}/accounts/${id}/recheck`);
+  }
+
+  // { authorize_url }: TikTok's page where the owner of an account allows the app.
+  connectTiktok() {
+    return axios.post(`${this.url}/tiktok/connect`);
+  }
+
+  disconnectTiktok(id) {
+    return axios.delete(`${this.url}/tiktok/accounts/${id}`);
   }
 
   // --- posts and their conversations ---

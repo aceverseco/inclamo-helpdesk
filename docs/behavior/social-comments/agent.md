@@ -2,7 +2,7 @@
 
 Behavior contract for this source revision.
 
-The AI agent in the store's comments: it proposes an action for a comment, and the helpdesk carries it out, keeps it as a draft for a person, or refuses it. The calls between the two are in [ai-connector.md](../../ai-connector.md) §5.6. These scenarios are covered by the overlay's own specs (`custom/spec/requests/inclamo/comments/agent_*_spec.rb`, `custom/spec/lib/inclamo/comments/agent/`) and not by an end-to-end test, so `scripts/check-e2e-coverage.mjs` does not read this file.
+The AI agent in the store's comments: it proposes an action for a comment, and the helpdesk carries it out, keeps it as a draft for a person, or refuses it. The calls between the two are in [ai-connector.md](../../ai-connector.md) §5.6. These scenarios are covered by the overlay's own specs (`custom/spec/requests/inclamo/comments/agent_*_spec.rb`, `custom/spec/requests/inclamo/comments/tiktok/agent_spec.rb`, `custom/spec/lib/inclamo/comments/agent/`) and not by an end-to-end test, so `scripts/check-e2e-coverage.mjs` does not read this file.
 
 ### Requirement: The store decides whether the agent answers comments
 The helpdesk SHALL have a switch "AI answers comments" per account, off until an administrator turns it on. Turning it on SHALL give the agent the account's comments inboxes, one made later included, beside the inboxes it has; turning it off SHALL take them back and give every conversation of comments that waits for the agent to the team at once. While it is off no conversation of comments SHALL be Pending.
@@ -157,7 +157,7 @@ The helpdesk SHALL end every public text that began as the agent's, a draft a pe
 - **THEN** the first is published with the marker at its end, and the second is refused
 
 ### Requirement: The agent keeps a pace
-The helpdesk SHALL hold the agent to one public reply per comment and two per conversation, 20 an hour under one post, 60 an hour per Page or Instagram account, one private message to a person a day, and no public text repeated within 7 days. A comment above a limit SHALL wait for the team, and the helpdesk SHALL say so. Two public replies of an account SHALL be at least 20 seconds apart, the second one waiting, also when they leave late. No limit SHALL hold a person back.
+The helpdesk SHALL hold the agent to one public reply per comment and two per conversation, 20 an hour under one post, 60 an hour per Page or Instagram account and 30 per TikTok account, one private message to a person a day, and no public text repeated within 7 days. A comment above a limit SHALL wait for the team, and the helpdesk SHALL say so. Two public replies of an account SHALL be at least 20 seconds apart, the second one waiting, also when they leave late. No limit SHALL hold a person back.
 
 #### Scenario: A viral post
 
@@ -178,9 +178,32 @@ The agent SHALL take at most 100 turns an hour and 500 a day on an account's com
 - **THEN** it goes to the team without a turn, and the section says why
 
 ### Requirement: Public AI replies pause when a platform objects
-A spam block from the platform, or three of the last 20 public AI replies that the platform kept from the public, SHALL pause public AI replies on that Page or account for a day and SHALL tell the store. An administrator SHALL be able to end the pause.
+A spam block from the platform, or three of the last 20 public AI replies that the platform kept from the public, SHALL pause public AI replies on that Page or account for a day and SHALL tell the store. A reply the platform shows after all SHALL count no more. An administrator SHALL be able to end the pause.
 
 #### Scenario: The platform calls a reply spam
 
 - **WHEN** the platform refuses an action of a Page as spam
 - **THEN** public AI replies on that Page stop for a day, a reply that waited is not published, and the store sees the reason
+
+#### Scenario: TikTok does not show the replies
+
+- **WHEN** three of the last 20 public AI replies of a TikTok account are not public 15 minutes after TikTok took them
+- **THEN** the next comment there goes to the team without a turn, a reply that waited is not published, and the store sees the reason
+
+### Requirement: The agent does on TikTok only what TikTok has
+Under a TikTok video the agent SHALL be offered no private message. The helpdesk SHALL tell it where the store's products are bought, the basket on the video or Shop in the profile, as an administrator chose for that account, and SHALL refuse a public text that is longer than TikTok takes together with its AI marker before anything is published.
+
+#### Scenario: A person wants to buy under a TikTok video
+
+- **WHEN** the agent answers a person who wants to buy under a TikTok video
+- **THEN** it is told where to buy and that a private message cannot be sent, and its public reply waits as a draft
+
+#### Scenario: The marker makes the text too long
+
+- **WHEN** the agent's text, or a draft a person edited, fits into TikTok's 1,200 characters only without the AI marker
+- **THEN** it is refused as too long, and nothing is published
+
+#### Scenario: An order question under a TikTok video
+
+- **WHEN** a person asks about their order under a TikTok video
+- **THEN** no private message is offered or drafted, nothing about the order is public, and the conversation is with the team

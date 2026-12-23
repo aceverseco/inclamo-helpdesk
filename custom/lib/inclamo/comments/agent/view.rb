@@ -69,8 +69,7 @@ module Inclamo
 
         # Where a platform without private messages sends a buyer to.
         def where_to_buy
-          store = @comment.comment_account
-          store.where_to_buy if store.respond_to?(:where_to_buy)
+          @comment.comment_account.where_to_buy
         end
       end
     end

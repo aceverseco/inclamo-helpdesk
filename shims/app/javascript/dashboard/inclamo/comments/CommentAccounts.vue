@@ -1,5 +1,5 @@
 <script setup>
-// The Pages and Instagram accounts of the Comments section
+// The Pages, Instagram and TikTok accounts of the Comments section
 // (docs/social-comments.md): whether the comments of each are received and, when
 // not, why and since when. An administrator turns one on or off, signs the Page
 // in again and has it checked. One that needs attention is always on screen, the
@@ -13,9 +13,11 @@ import { dateTime } from '../format';
 import { commentsApi } from './api';
 import { commentAccounts, loadComments } from './state';
 import PageSignIn from './PageSignIn';
+import TiktokDisconnect from './TiktokDisconnect.vue';
 
-// Instagram's own sign-in gives no comments; the installation's switch is not the store's.
-const NO_SWITCH = ['instagram_sign_in', 'not_offered'];
+// Instagram's own sign-in gives no comments; the installation's switch is not
+// the store's; a disconnected TikTok account is connected again (TiktokConnect).
+const NO_SWITCH = ['instagram_sign_in', 'not_offered', 'disconnected'];
 // Signing the Page in again, with the permission for comments, takes these away.
 const SIGN_IN_HELPS = ['page_sign_in', 'permission_missing'];
 
@@ -47,8 +49,10 @@ const working = computed(() => commentAccounts.value.filter(account => state(acc
 const listed = computed(() => (opened.value ? commentAccounts.value : commentAccounts.value.filter(account => !working.value.includes(account))));
 
 const canSwitch = account => !NO_SWITCH.includes(account.stopped_reason);
-const canCheck = account => account.enabled && Boolean(account.direct_inbox_id) && canSwitch(account);
-const canSignIn = account => canCheck(account) && [account.stopped_reason, account.subscription_error, account.read_error].some(code => SIGN_IN_HELPS.includes(code));
+const isTiktok = account => account.platform === 'tiktok';
+const canCheck = account => account.enabled && (Boolean(account.direct_inbox_id) || isTiktok(account)) && canSwitch(account);
+const canDisconnect = account => isTiktok(account) && !['disconnected', 'authorization_revoked', 'authorization_expired'].includes(account.stopped_reason);
+const canSignIn = account => Boolean(account.direct_inbox_id) && canCheck(account) && [account.stopped_reason, account.subscription_error, account.read_error].some(code => SIGN_IN_HELPS.includes(code));
 const canConnect = account => account.enabled && ['inbox_deleted', 'instagram_sign_in'].includes(account.stopped_reason);
 
 // Each answers once the platform was asked, so the list is read again after it.
@@ -67,6 +71,7 @@ const run = async (account, call) => {
 };
 const turn = account => run(account, () => commentsApi.switchAccount(account.id, !account.enabled));
 const check = account => run(account, () => commentsApi.recheckAccount(account.id));
+const disconnect = account => run(account, () => commentsApi.disconnectTiktok(account.id));
 </script>
 
 <template>
@@ -122,6 +127,7 @@ const check = account => run(account, () => commentsApi.recheckAccount(account.i
           <button v-if="canCheck(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-check" @click="check(account)">
             {{ busy === account.id ? t('COMMENTS.ACCOUNTS.CHECKING') : t('COMMENTS.ACCOUNTS.CHECK') }}
           </button>
+          <TiktokDisconnect v-if="canDisconnect(account)" :name="account.name" :disabled="busy !== null" @confirmed="disconnect(account)" />
         </div>
         <p v-if="problem.id === account.id" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-comment-account-problem">{{ problem.text }}</p>
       </li>

@@ -155,7 +155,7 @@ module Inclamo
         def reply_in_flight?(post)
           Inclamo::CommentAction.public_replies.pending.where(external_id: nil, updated_at: IN_FLIGHT.ago..)
                                 .joins(:comment).where(inclamo_comments: { post_id: post.id })
-                                .exists?(['? IN (inclamo_comments.external_id, inclamo_comments.parent_external_id)', @comment.parent_external_id])
+                                .any? { |action| @account.platform_rules.reply_places(action.comment).include?(@comment.parent_external_id) }
         end
 
         # The comment this one stands under, read from the platform when no event
@@ -174,7 +174,7 @@ module Inclamo
         end
 
         def receive_parent(id)
-          comment = client.comment(id)
+          comment = client.comment(id, post_id: post_id)
           comment.post_external_id = post_id
           self.class.new(@account, comment, source: @source, post: @told, client: client, now: @now).call
           find(id)

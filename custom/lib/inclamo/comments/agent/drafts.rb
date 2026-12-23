@@ -35,6 +35,7 @@ module Inclamo
           claim! do
             reason = self.class.refusal(@proposal)
             raise NotAllowed, reason if reason
+            raise NotAllowed, :text_too_long if @proposal.reply? && Publication.too_long?(@proposal.comment, text || @proposal.proposed_text, @proposal.language)
 
             @proposal.update!(state: 'taken', sent_text: text || @proposal.proposed_text, edited: text.present?, publish_at: (Time.current if @proposal.reply?),
                               reason: nil, **by_person)

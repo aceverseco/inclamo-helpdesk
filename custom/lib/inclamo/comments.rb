@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
 module Inclamo
-  # Comments under a store's Facebook and Instagram posts as a section of the
+  # Comments under a store's Facebook, Instagram and TikTok posts as a section of the
   # helpdesk (capability social-comments, docs/social-comments.md). Each
   # connected account of a platform has one inbox for its comments
   # (Inclamo::CommentAccount), and each commenter one conversation per post.
+  # What is said of Meta here is true of its two platforms; TikTok has an app and
+  # an authorization of its own (Tiktok).
   #
   # Where a comment's ids live in Chatwoot is said in one place, Mapping. The
   # calls to Meta go through Client; what a platform can do and its limits are
@@ -16,10 +18,11 @@ module Inclamo
   module Comments
     FACEBOOK = 'facebook'
     INSTAGRAM = 'instagram'
-    PLATFORMS = [FACEBOOK, INSTAGRAM].freeze
+    TIKTOK = 'tiktok'
+    PLATFORMS = [FACEBOOK, INSTAGRAM, TIKTOK].freeze
 
     # The installation's switch of each platform: `true` or `1` turns it on.
-    SWITCHES = { FACEBOOK => 'INCLAMO_COMMENTS_FACEBOOK', INSTAGRAM => 'INCLAMO_COMMENTS_INSTAGRAM' }.freeze
+    SWITCHES = { FACEBOOK => 'INCLAMO_COMMENTS_FACEBOOK', INSTAGRAM => 'INCLAMO_COMMENTS_INSTAGRAM', TIKTOK => 'INCLAMO_COMMENTS_TIKTOK' }.freeze
     # The accounts that may use the section and are asked Meta's permissions for
     # comments: account ids separated by commas, or `*` for every account once
     # Meta granted the permissions to the installation's app.
@@ -45,16 +48,20 @@ module Inclamo
       def self.of(error)
         return new(:outcome_unknown, http_status: :bad_gateway) if error.outcome_unknown?
 
-        code = case error
-               when Error::NotConfigured then :page_not_connected
-               when Error::Unauthorized then :page_sign_in
-               when Error::PermissionMissing then :permission_missing
-               when Error::Throttled then :platform_busy
-               when Error::Unreachable then :platform_unreachable
-               else :platform_refused
-               end
-        new(code, reason: error.reason)
+        new(error.refusal || code_of(error), reason: error.reason)
       end
+
+      def self.code_of(error)
+        case error
+        when Error::NotConfigured then :page_not_connected
+        when Error::Unauthorized then :page_sign_in
+        when Error::PermissionMissing then :permission_missing
+        when Error::Throttled then :platform_busy
+        when Error::Unreachable then :platform_unreachable
+        else :platform_refused
+        end
+      end
+      private_class_method :code_of
 
       def initialize(code, reason: nil, http_status: :unprocessable_entity)
         super(code.to_s)
@@ -66,11 +73,11 @@ module Inclamo
 
     class << self
       # Whether comments of the platform are on for the installation. Without
-      # Meta's app and its secret they stay off whatever the switch says: the
-      # library that takes Messenger's webhooks accepts unsigned events then.
+      # the platform's app and its secret they stay off whatever the switch says:
+      # the library that takes Messenger's webhooks accepts unsigned events then.
       def enabled?(platform)
         name = SWITCHES[platform.to_s]
-        name.present? && %w[1 true].include?(env(name)&.downcase) && app_id.present? && app_secret.present?
+        name.present? && %w[1 true].include?(env(name)&.downcase) && app_for?(platform)
       end
 
       # The platforms that are on.
@@ -101,7 +108,7 @@ module Inclamo
       def permissions_for(account_id)
         return [] unless listed?(account_id)
 
-        platforms.flat_map { |platform| PERMISSIONS.fetch(platform) }
+        platforms.flat_map { |platform| PERMISSIONS.fetch(platform, []) }
       end
 
       # Meta's app and the version of its Graph API, as Chatwoot has them.
@@ -130,6 +137,10 @@ module Inclamo
       end
 
       private
+
+      def app_for?(platform)
+        platform.to_s == TIKTOK ? Tiktok.configured? : app_id.present? && app_secret.present?
+      end
 
       def env(name)
         ENV.fetch(name, '').strip.presence

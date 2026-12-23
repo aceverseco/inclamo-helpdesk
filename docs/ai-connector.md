@@ -442,8 +442,8 @@ out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
-`"facebook_comment"` or `"instagram_comment"` for one of public comments
-(§5.6) and `null` for every other conversation.
+`"facebook_comment"`, `"instagram_comment"` or `"tiktok_comment"` for one of
+public comments (§5.6) and `null` for every other conversation.
 
 ### 5.2 Labels
 
@@ -580,11 +580,11 @@ conversation over.
 ### 5.6 Comment conversations
 
 An account may receive the public comments under the posts of its Facebook
-Page and Instagram account ([social-comments.md](social-comments.md)). They
-have inboxes of their own, one for each Page or Instagram account, and a
-conversation of such an inbox is one commenter under one post. It carries the
-custom attribute `inclamo_channel` = `"facebook_comment"` or
-`"instagram_comment"` from its creation (in the events' custom attributes,
+Page, Instagram account and TikTok account
+([social-comments.md](social-comments.md)). They have inboxes of their own, one
+for each Page, Instagram or TikTok account, and a conversation of such an inbox is one commenter under one post. It carries the
+custom attribute `inclamo_channel` = `"facebook_comment"`,
+`"instagram_comment"` or `"tiktok_comment"` from its creation (in the events' custom attributes,
 §2.3), and §5.1 answers the same value in `channel`. The helpdesk decides by
 the inbox, not by that attribute; the calls below refuse any other
 conversation with `409 {"error": "not_comment", "message": "…"}`.
@@ -649,8 +649,13 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
   platform's own app) or `agent`; `state` is `visible`, `hidden` or `deleted`,
   whose text is empty.
 - `allowed` is what the platform and the time still permit for this comment.
-  Do not offer the model what is `false`. The store's mode is not in it.
-- `where_to_buy` is `null` where a private message can carry the product.
+  Do not offer the model what is `false`. The store's mode is not in it. Under a
+  TikTok video `send_product` and `private_message` are always `false`: TikTok
+  takes no private message to a commenter here.
+- `where_to_buy` says where a public reply sends a buyer to where no private
+  message can carry the product (TikTok): `"basket"`, the basket on the video, or
+  `"shop"`, Shop in the store's profile. It is `null` where a private message can,
+  and while the store has not said which: then say no more than the price.
 
 | Answer | Meaning |
 | --- | --- |
@@ -712,7 +717,7 @@ PUT  …/comment/suggested-product        the product the post shows, for a pers
 | `comment_hidden` | a hidden comment gets no public reply |
 | `link_in_text`, `contact_in_text`, `order_number_in_text` | what the text may not hold |
 | `repeated_text` | the account said the same in public within 7 days, or a draft says it |
-| `text_too_long` | longer than the platform takes |
+| `text_too_long` | longer than the platform takes, a public text counted with the AI marker: 1,200 characters on TikTok, where an emoji counts as two |
 | `no_product` | the product is neither confirmed for the post nor named by the comment |
 | `product_not_available` | sold out, or not for sale |
 

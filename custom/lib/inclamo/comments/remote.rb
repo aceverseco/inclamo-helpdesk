@@ -21,8 +21,10 @@ module Inclamo
 
       # The comments of a post as far as they were read. `complete` is true only
       # when the platform showed the end of every list: a comment missing from
-      # any other reading says nothing. `error` is what cut the reading short.
-      Reading = Struct.new(:comments, :complete, :error, keyword_init: true)
+      # any other reading says nothing. `error` is what cut the reading short. A
+      # reading of TikTok's may come in parts: `rest` is then what is left of it, and
+      # `ids` names the comments of all parts so far (Tiktok::PostReading).
+      Reading = Struct.new(:comments, :complete, :error, :rest, :ids, keyword_init: true)
 
       # A sent private message, by the platform's ids.
       PrivateMessage = Struct.new(:message_id, :recipient_id, keyword_init: true)

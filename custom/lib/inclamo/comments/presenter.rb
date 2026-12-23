@@ -16,7 +16,7 @@ module Inclamo
           enabled: record.enabled, receiving: record.receiving?, stopped_reason: record.stopped_reason,
           subscription: record.subscription, subscription_error: record.subscription_error,
           comments_read_at: record.comments_read_at, unread_since: record.unread_since, read_error: record.read_error,
-          dropped_events: record.dropped_events
+          dropped_events: record.dropped_events, where_to_buy: record.where_to_buy
         }
       end
 

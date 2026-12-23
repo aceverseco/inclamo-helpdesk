@@ -122,6 +122,13 @@ Rails.application.config.filter_parameters |= ['changes.value', /\Aprivate_text\
 # What the AI agent writes to a commenter, and its draft as a person edited it.
 # Whole names only.
 Rails.application.config.filter_parameters |= [/\Atext\z/, /\Aintroduction\z/]
+# TikTok's webhook has the comment in `content`, as JSON of its own. Other calls
+# have a parameter of that name, so it is hidden in that webhook only.
+Rails.application.config.filter_parameters |= [
+  lambda do |key, value, params|
+    value.replace('[FILTERED]') if key == 'content' && value.is_a?(String) && params.respond_to?(:key?) && params.key?('user_openid')
+  end
+]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -232,6 +239,14 @@ if defined?(Sidekiq::Cron::Job)
     # The AI agent in the comments: turns it never finished, replies that wait.
     Sidekiq::Cron::Job.create(name: 'inclamo_comments_agent_job', cron: '* * * * *',
                               class: 'Inclamo::Comments::Agent::SettleJob', queue: 'scheduled_jobs')
+    # Comments under TikTok videos: access tokens that run out soon, the address of
+    # TikTok's events, replies TikTok took and does not show.
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_comments_token_job', cron: '*/30 * * * *',
+                              class: 'Inclamo::Comments::Tiktok::TokenRefreshJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_comments_webhook_job', cron: '20 * * * *',
+                              class: 'Inclamo::Comments::Tiktok::WebhookJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_comments_replies_job', cron: '4-59/5 * * * *',
+                              class: 'Inclamo::Comments::Tiktok::SuppressedRepliesJob', queue: 'scheduled_jobs')
   end
 end
 

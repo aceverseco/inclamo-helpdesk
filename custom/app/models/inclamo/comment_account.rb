@@ -1,28 +1,35 @@
 # frozen_string_literal: true
 
-# A Facebook Page or an Instagram account whose comments the helpdesk receives
+# A Facebook Page, an Instagram or a TikTok account whose comments the helpdesk receives
 # (capability social-comments, docs/social-comments.md). One row per platform
 # and account of that platform in the whole installation: the unique index
 # holds that, whatever the application does.
 #
 # `inbox` is the API inbox that carries the comments, `direct_inbox` the
 # Page's own inbox with its Messenger and Instagram messages. Meta's token is
-# never copied here: it is read from that inbox's channel (#page).
+# never copied here: it is read from that inbox's channel (#page). A TikTok
+# account has no such inbox: its tokens are its `authorization`'s.
 class Inclamo::CommentAccount < ApplicationRecord
   SUBSCRIBED = 'subscribed'
   SUBSCRIPTION_REFUSED = 'refused'
   # From this many failed readings in a row on, the section says that the
   # account's comments are not being read.
   READ_FAILURES_SHOWN = 2
+  # Where the AI agent's public reply sends a buyer to, on a platform without
+  # private messages: the basket on the video, or Shop in the profile. Empty until
+  # an administrator says which of them the store has.
+  WHERE_TO_BUY = %w[basket shop].freeze
 
   belongs_to :account
   belongs_to :inbox, optional: true
   belongs_to :direct_inbox, class_name: 'Inbox', optional: true
+  has_one :authorization, class_name: 'Inclamo::CommentAuthorization', inverse_of: :comment_account, dependent: :delete
   has_many :posts, class_name: 'Inclamo::CommentPost', inverse_of: :comment_account, dependent: :delete_all
 
   validates :platform, inclusion: { in: Inclamo::Comments::PLATFORMS }
   validates :external_id, presence: true, uniqueness: { scope: :platform }
   validates :subscription, inclusion: { in: [SUBSCRIBED, SUBSCRIPTION_REFUSED] }, allow_nil: true
+  validates :where_to_buy, inclusion: { in: WHERE_TO_BUY }, allow_nil: true
 
   scope :on_platform, ->(platform) { where(platform: platform.to_s) }
   # Switched on by the store, with an inbox, and not stopped by anything.
@@ -58,9 +65,14 @@ class Inclamo::CommentAccount < ApplicationRecord
     channel if channel.is_a?(Channel::FacebookPage)
   end
 
-  # The calls to Meta on behalf of this account.
-  def client
-    Inclamo::Comments::Client.for_account(self)
+  # Whether the platform can be called for this account.
+  def connected?
+    platform == Inclamo::Comments::TIKTOK ? authorization.present? && authorization.live? : page.present?
+  end
+
+  # The platform's calls on behalf of this account.
+  def client(**)
+    Inclamo::Comments::Client.for_account(self, **)
   end
 
   # --- reading ------------------------------------------------------------

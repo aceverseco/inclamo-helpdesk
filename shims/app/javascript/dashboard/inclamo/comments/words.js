@@ -1,11 +1,12 @@
 // What the screens of comments say the same way everywhere: the platform's name
 // and mark, an address that may be opened, and why a call was refused.
-import { Facebook, Instagram, MessageCircle } from 'lucide-vue-next';
+import { Facebook, Instagram, MessageCircle, Music2 } from 'lucide-vue-next';
 import { t } from '../i18n';
 
 const PLATFORMS = {
   facebook: { name: 'Facebook', icon: Facebook },
   instagram: { name: 'Instagram', icon: Instagram },
+  tiktok: { name: 'TikTok', icon: Music2 },
 };
 
 export const platformName = platform => PLATFORMS[platform]?.name || platform || '';

@@ -16,7 +16,8 @@ module Inclamo
     module Http
       METHODS = { get: Net::HTTP::Get, post: Net::HTTP::Post, delete: Net::HTTP::Delete }.freeze
 
-      def self.request(method, uri, headers: {}, body: nil, time_limit: 10)
+      # service: who is asked, for the words of an error.
+      def self.request(method, uri, headers: {}, body: nil, time_limit: 10, service: 'Meta')
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl = uri.scheme == 'https'
         http.open_timeout = time_limit
@@ -27,22 +28,22 @@ module Inclamo
         request = METHODS.fetch(method).new(uri.request_uri)
         headers.each { |name, value| request[name] = value }
         request.body = body unless body.nil?
-        connect(http)
+        connect(http, service)
         begin
           uninstrumented(http).call(request)
         rescue Net::OpenTimeout, Net::ReadTimeout, Net::WriteTimeout
-          raise Error::Timeout, 'Meta did not answer within the time limit'
+          raise Error::Timeout, "#{service} did not answer within the time limit"
         rescue SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError, IOError => e
-          raise Error::Unavailable, "could not reach Meta: #{e.class}"
+          raise Error::Unavailable, "could not reach #{service}: #{e.class}"
         ensure
           http.finish if http.started?
         end
       end
 
-      def self.connect(http)
+      def self.connect(http, service)
         http.start
       rescue Net::OpenTimeout, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError, IOError => e
-        raise Error::Unreachable, "could not reach Meta: #{e.class}"
+        raise Error::Unreachable, "could not reach #{service}: #{e.class}"
       end
 
       # The connection's #request as Net::HTTP itself defines it. The
