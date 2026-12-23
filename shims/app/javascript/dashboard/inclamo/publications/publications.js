@@ -14,9 +14,10 @@ class PublicationsAPI extends ApiClient {
   // filters: { source, binding, query }; `cursor` asks for the next page,
   // `fresh` asks Meta again instead of taking its answer of the last minute.
   list({ source, binding, query, cursor, fresh } = {}) {
-    return axios.get(`${this.url}/publications`, {
-      params: { source: source || undefined, binding, query: query || undefined, cursor, fresh: fresh ? 1 : undefined },
-    });
+    const question = { source: source || undefined, binding, query: query || undefined, fresh: fresh ? 1 : undefined };
+    // With several Pages a cursor is longer than an address may be.
+    if (cursor) return axios.post(`${this.url}/publications/more`, { ...question, cursor });
+    return axios.get(`${this.url}/publications`, { params: question });
   }
 
   // The store's catalogue, searched for whoever may see the source.

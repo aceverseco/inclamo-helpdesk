@@ -100,6 +100,7 @@ async function connectStore() {
 }
 
 const PUBLICATIONS = '/inclamo/meta/publications';
+const MORE = `${PUBLICATIONS}/more`;
 const BINDING = '/inclamo/meta/binding';
 const bindingPath = (ref, revision) => `${BINDING}?publication=${encodeURIComponent(ref)}${revision === undefined ? '' : `&revision=${revision}`}`;
 const keyOf = entry => `${entry.source}/${entry.id}`;
@@ -131,10 +132,10 @@ const problem = (page, source) => page.locator(`[data-testid="publications-sourc
 
 // Waits until the gallery shows its answer to what `act` asks for. Refresh does
 // nothing while a list is still being read, so the next step must not come sooner.
-async function answered(page, asked, act) {
+async function answered(page, asked, act, path = PUBLICATIONS) {
   const answer = page.waitForResponse(response => {
     const url = new URL(response.url());
-    return url.pathname.endsWith(PUBLICATIONS) && asked(url.searchParams);
+    return url.pathname.endsWith(path) && asked(url.searchParams);
   }, { timeout: 60_000 });
   await act();
   expect((await answer).status()).toBe(200);
@@ -254,7 +255,7 @@ test.describe('Published posts have a source-scoped gallery', () => {
     await expect(card(page, older[0])).toBeVisible();
     await expect(card(page, older.at(-1))).toHaveCount(0);
     const more = page.getByTestId('publications-more');
-    for (let asked = 0; asked < 10 && (await more.isVisible()); asked += 1) await answered(page, query => Boolean(query.get('cursor')), () => more.click());
+    for (let asked = 0; asked < 10 && (await more.isVisible()); asked += 1) await answered(page, () => true, () => more.click(), MORE);
     await expect(more).toHaveCount(0);
     await expect(card(page, older.at(-1))).toBeVisible();
     const keys = await cards(page).evaluateAll(elements => elements.map(element => element.dataset.publication));
@@ -262,6 +263,8 @@ test.describe('Published posts have a source-scoped gallery', () => {
     expect(keys).toEqual(expect.arrayContaining([bound, twin, listedTwice, expired, ...older].map(one => one.key)));
     expect(keys).not.toContain(scheduled.key);
     expect(keys).not.toContain(advert.key);
+    // Of many Pages the place in the list is longer than an address may be: it is read all the same.
+    expect(await agent.post(MORE, { cursor: 'a'.repeat(20_000) })).toMatchObject({ status: 422, body: { error: 'invalid_cursor' } });
 
     // Meta's own link to the next page holds the Page's token: it stays with the helpdesk.
     expect((await Promise.all(answers)).join('\n')).not.toContain('e2e-page-token');

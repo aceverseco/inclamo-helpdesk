@@ -10,7 +10,7 @@ module Inclamo
       class Invalid < StandardError; end
 
       MAX_AFTER = 2000
-      # The cursor travels in the address of a request, which has to stay short.
+      # Of a gallery with more bindings than this the end is told by less.
       MAX_PASSED = 200
 
       # `positions`: { listing key => [after, last] }, `last` being the place

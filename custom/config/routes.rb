@@ -182,6 +182,7 @@ namespace :api, defaults: { format: 'json' } do
           # accounts, and the product or link bound to each.
           namespace :meta do
             get 'publications', to: '/api/v1/accounts/inclamo/meta_publications#index'
+            post 'publications/more', to: '/api/v1/accounts/inclamo/meta_publications#more'
             get 'products', to: '/api/v1/accounts/inclamo/meta_products#index'
             get 'bindings', to: '/api/v1/accounts/inclamo/meta_bindings#index'
             get 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#show'

@@ -213,8 +213,13 @@ export function createStandIn({ quiet = false } = {}) {
 }
 
 // A cursor holds how many answers came before it and the last item given, so
-// that a list a test adds to on top goes on from the same item.
-const cursor = (answers, lastId) => Buffer.from(JSON.stringify([answers, lastId ?? null])).toString('base64url');
+// that a list a test adds to on top goes on from the same item. The rest makes
+// it as long as Meta's own of a Page's posts, 687 characters on 23 December 2026.
+const CURSOR_BYTES = 515;
+const cursor = (answers, lastId) => {
+  const place = JSON.stringify([answers, lastId ?? null]);
+  return Buffer.from(place.padEnd(CURSOR_BYTES)).toString('base64url');
+};
 
 // Where an answer starts: { answers, start }; null for a cursor that names no item.
 function position(after, items) {

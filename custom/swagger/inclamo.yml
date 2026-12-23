@@ -3869,11 +3869,6 @@ paths:
           description: A part of the text, of the bound link or of the bound product's title, in any case.
           schema:
             type: string
-        - name: cursor
-          in: query
-          description: The `page.cursor` of the previous answer, with the same other parameters.
-          schema:
-            type: string
         - name: fresh
           in: query
           description: '`1` asks Meta and the store even for what is remembered.'
@@ -3883,6 +3878,55 @@ paths:
       responses:
         '200':
           description: A part of the list. Without any source to show, the lists are empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationGallery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationSourceNotFound'
+        '422':
+          description: '`invalid_filter`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/publications/more:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaPublicationsMore
+      summary: The same list further on
+      description: |
+        Goes on where the previous answer stopped. It changes nothing; it is a
+        `POST` because a cursor is often longer than an address may be.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cursor]
+              properties:
+                cursor:
+                  type: string
+                  description: The `page.cursor` of the previous answer.
+                source:
+                  type: string
+                  description: As in the first question, like the two below.
+                  examples: ['facebook:100000000000001']
+                binding:
+                  type: string
+                  enum: [all, unbound, product, link]
+                  default: all
+                query:
+                  type: string
+      responses:
+        '200':
+          description: The next part of the list.
           content:
             application/json:
               schema:

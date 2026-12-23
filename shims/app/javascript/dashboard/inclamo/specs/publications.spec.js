@@ -10,19 +10,29 @@ vi.mock('dashboard/routes/dashboard/conversation/conversation.routes.chatwoot', 
 vi.mock('../publications/PublicationsPage.vue', () => ({ default: { __name: 'PublicationsPage' } }));
 
 describe('the calls about publications', () => {
-  const axios = { get: vi.fn(), put: vi.fn(), delete: vi.fn() };
+  const axios = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() };
   const asked = method => axios[method].mock.calls.map(([url, ...rest]) => [url.replace(/^.*\/inclamo\/meta\//, ''), ...rest]);
-  beforeEach(() => vi.stubGlobal('axios', axios));
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('axios', axios);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('ask for a list with the filters that are set, and name Meta only for a refresh', () => {
     publicationsApi.list({ source: '', binding: 'all', query: '' });
-    publicationsApi.list({ source: 'facebook:10', binding: 'link', query: 'lamp', cursor: 'c1', fresh: true });
+    publicationsApi.list({ source: 'facebook:10', binding: 'link', query: 'lamp', fresh: true });
 
     const [first, second] = axios.get.mock.calls.map(call => JSON.parse(JSON.stringify(call[1].params)));
     expect(first).toEqual({ binding: 'all' });
-    expect(second).toEqual({ source: 'facebook:10', binding: 'link', query: 'lamp', cursor: 'c1', fresh: 1 });
+    expect(second).toEqual({ source: 'facebook:10', binding: 'link', query: 'lamp', fresh: 1 });
     expect(asked('get').map(call => call[0])).toEqual(['publications', 'publications']);
+  });
+
+  it('send the place in the list in the body: with several Pages it is longer than an address may be', () => {
+    publicationsApi.list({ source: '', binding: 'link', query: 'lamp', cursor: 'c1' });
+
+    expect(JSON.parse(JSON.stringify(asked('post')))).toEqual([['publications/more', { binding: 'link', query: 'lamp', cursor: 'c1' }]]);
+    expect(axios.get).not.toHaveBeenCalled();
   });
 
   it('name a publication only by the ref the helpdesk gave, and say which revision was seen', () => {

@@ -6,25 +6,37 @@
 class Api::V1::Accounts::Inclamo::MetaPublicationsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Inclamo::MetaAnswers
 
-  # GET .../meta/publications?source=&binding=&query=&cursor=&fresh=1
+  # GET .../meta/publications?source=&binding=&query=&fresh=1
   def index
-    chosen = params[:source].present? ? [chosen_source] : sources
-    render json: ::Inclamo::Meta::Gallery.new(
-      account_id: Current.account.id, sources: sources, chosen: chosen, kind: kind, query: params[:query],
-      fresh: params[:fresh] == '1', **progress
-    ).call
+    render json: gallery
+  end
+
+  # POST .../meta/publications/more { cursor, source, binding, query }
+  # The cursor is in the body: it holds one of Meta's own for every list being
+  # read, up to 700 characters each, and with several Pages it is longer than
+  # the address of a request may be.
+  def more
+    render json: gallery(**progress)
   end
 
   private
+
+  def gallery(**progress)
+    chosen = params[:source].present? ? [chosen_source] : sources
+    ::Inclamo::Meta::Gallery.new(
+      account_id: Current.account.id, sources: sources, chosen: chosen, kind: kind, query: params[:query],
+      fresh: params[:fresh].to_s == '1', **progress
+    ).call
+  end
 
   def kind
     asked = params[:binding].presence || 'all'
     ::Inclamo::Meta::PublicationFilter::KINDS.include?(asked) ? asked : refuse!(:invalid_filter)
   end
 
-  # Where the previous answer stopped; nothing for the first one.
+  # Where the previous answer stopped.
   def progress
-    params[:cursor].present? ? ::Inclamo::Meta::Cursor.load(params[:cursor]) : {}
+    ::Inclamo::Meta::Cursor.load(params[:cursor])
   rescue ::Inclamo::Meta::Cursor::Invalid
     refuse!(:invalid_cursor)
   end

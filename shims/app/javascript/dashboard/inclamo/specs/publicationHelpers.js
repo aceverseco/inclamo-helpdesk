@@ -57,16 +57,21 @@ export const later = () => {
 // The helpdesk behind the screen. Every request goes through `axios`, so what
 // a screen writes, or sends, cannot pass unseen.
 export const startHelpdesk = () => {
+  // The next part of the list is asked for by a POST that changes nothing.
+  const isMore = url => url.endsWith('/publications/more');
   const reads = { publications: vi.fn(), products: vi.fn(), binding: vi.fn(), bindings: vi.fn() };
   const axios = {
     get: vi.fn((url, { params }) => reads[url.split('/').at(-1)](params)),
     put: vi.fn(),
     delete: vi.fn(),
-    post: vi.fn(),
+    post: vi.fn((url, body) => (isMore(url) ? reads.publications(body) : undefined)),
     patch: vi.fn(),
   };
   vi.stubGlobal('axios', axios);
-  const writes = () => ['put', 'delete', 'post', 'patch'].flatMap(method => axios[method].mock.calls.map(([url, payload]) => [method, url.replace(/^.*\/inclamo\//, ''), payload]));
+  const writes = () =>
+    ['put', 'delete', 'post', 'patch'].flatMap(method =>
+      axios[method].mock.calls.filter(([url]) => !isMore(url)).map(([url, payload]) => [method, url.replace(/^.*\/inclamo\//, ''), payload])
+    );
   return { ...reads, axios, writes };
 };
 

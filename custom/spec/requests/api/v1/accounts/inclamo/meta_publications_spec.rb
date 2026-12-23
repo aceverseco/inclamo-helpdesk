@@ -22,6 +22,11 @@ RSpec.describe 'Inclamo published posts and Reels API', type: :request do
     response.parsed_body
   end
 
+  def more(as: agent, **body)
+    post "#{url}/more", params: body, headers: as.create_new_auth_token, as: :json
+    response.parsed_body
+  end
+
   it 'answers the publications, how each source was read, the state of the catalogue and the time' do
     binding = bind_publication(account, '100000000000001_1001', url: 'https://shop.example.com/', updated_by: agent)
 
@@ -70,7 +75,7 @@ RSpec.describe 'Inclamo published posts and Reels API', type: :request do
 
     expect(first['publications'].size).to eq(24)
     expect(first['page']).to include('has_more' => true, 'searched_to' => nil)
-    second = gallery(source: page, cursor: first['page']['cursor'])
+    second = more(source: page, cursor: first['page']['cursor'])
     expect(second['publications'].pluck('id') & first['publications'].pluck('id')).to eq([])
     expect(second['publications'].size).to eq(9)
     expect(meta_calls).to have_been_made.times(2)
@@ -83,8 +88,8 @@ RSpec.describe 'Inclamo published posts and Reels API', type: :request do
     expect(gallery(binding: 'scheduled')).to include('error' => 'invalid_filter', 'message' => a_string_including('Choose one of the filters'))
     expect(response).to have_http_status(:unprocessable_entity)
 
-    ['nonsense', 'bnVsbA', Base64.urlsafe_encode64('[["facebook:1/posts",5]]')].each do |cursor|
-      expect(gallery(cursor: cursor)).to include('error' => 'invalid_cursor')
+    [nil, '', 'nonsense', 'bnVsbA', Base64.urlsafe_encode64('[["facebook:1/posts",5]]')].each do |cursor|
+      expect(more(cursor: cursor)).to include('error' => 'invalid_cursor')
       expect(response).to have_http_status(:unprocessable_entity)
     end
     expect(meta_calls).not_to have_been_made
@@ -129,8 +134,8 @@ RSpec.describe 'Inclamo published posts and Reels API', type: :request do
       cursor = gallery['page']['cursor']
       InboxMember.where(user: agent).destroy_all
 
-      expect(gallery(cursor: cursor)).to include('publications' => [], 'sources' => [])
-      gallery(cursor: cursor, source: page)
+      expect(more(cursor: cursor)).to include('publications' => [], 'sources' => [])
+      more(cursor: cursor, source: page)
       expect(response).to have_http_status(:not_found)
     end
 
