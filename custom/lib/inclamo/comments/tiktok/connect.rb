@@ -47,10 +47,12 @@ module Inclamo
         private
 
         # The account's row with the new authorization, or nil when it is another store's.
+        # Only the owner can authorize the app, so the row is confirmed as it is made
+        # (Inclamo::CommentAccount).
         def claim
           name = profile_name
           Inclamo::CommentAccount.transaction do
-            record = find || Inclamo::CommentAccount.create!(account: @account, platform: TIKTOK, external_id: @grant.open_id, name: name)
+            record = find || Inclamo::CommentAccount.create!(account: @account, platform: TIKTOK, external_id: @grant.open_id, name: name, confirmed_at: Time.current)
             next if record.account_id != @account.id
 
             (record.authorization || record.build_authorization).begin!(@grant)
@@ -66,7 +68,7 @@ module Inclamo
         end
 
         def find
-          Inclamo::CommentAccount.find_by(platform: TIKTOK, external_id: @grant.open_id)
+          Inclamo::CommentAccount.confirmed.find_by(platform: TIKTOK, external_id: @grant.open_id)
         end
 
         # Its inbox is made and its posts are read. One the store had turned off is

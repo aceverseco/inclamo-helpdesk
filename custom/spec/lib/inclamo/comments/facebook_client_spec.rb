@@ -238,6 +238,16 @@ RSpec.describe Inclamo::Comments::FacebookClient do
       expect { described_class.new(account_id: page, page_id: page, access_token: 't', app_secret: nil) }.to raise_error(Inclamo::Comments::Error::NotConfigured)
     end
 
+    it "never quote the token in Meta's words" do
+      token = MetaCommentsStubs::PAGE_TOKEN
+      { graph_error(190, message: "Malformed access token #{token}") => nil, graph_error(100, message: "Bad request with #{token}") => 'Bad request with [token]' }
+        .each do |answer, words|
+          stub_graph(:get, page, answer, status: 400)
+          expect { client.post(page) }.to raise_error(Inclamo::Comments::Error) { |error| expect([error.reason, error.message].join).not_to include(token) }
+          expect { client.post(page) }.to raise_error(having_attributes(reason: words))
+        end
+    end
+
     it 'never print the token' do
       expect(client.inspect).not_to include(MetaCommentsStubs::PAGE_TOKEN)
     end

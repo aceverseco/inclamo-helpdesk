@@ -19,7 +19,7 @@ module Inclamo
         REASONS = {
           'unsupported' => 'not_offered', 'own_comment' => 'not_offered', 'platform_refused' => 'not_offered', 'permission_missing' => 'not_offered',
           'private_message_sent' => 'already_sent', 'private_message_too_late' => 'too_late', 'comment_hidden' => 'comment_hidden',
-          'tiktok_comment_hidden' => 'comment_hidden', 'tiktok_permission_missing' => 'not_offered',
+          'tiktok_comment_hidden' => 'comment_hidden', 'first_comment_hidden' => 'comment_hidden', 'tiktok_permission_missing' => 'not_offered',
           'text_too_long' => 'text_too_long', 'product_not_found' => 'product_not_available'
         }.freeze
 

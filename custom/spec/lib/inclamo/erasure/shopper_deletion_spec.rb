@@ -170,7 +170,8 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
       delete!(erasure)
 
       expect(Inclamo::CommentThread.where(account_id: account.id)).to eq([kept.thread])
-      expect(Inclamo::Comment.where(account_id: account.id)).to eq([kept])
+      expect(Inclamo::Comment.where(account_id: account.id).where.not(text: nil)).to eq([kept])
+      expect(comment.reload).to have_attributes(thread_id: nil, message_id: nil, author_id: nil, author_name: nil)
       expect(Inclamo::CommentAction.exists?(action.id)).to be(false)
       expect(Conversation.exists?(thread.conversation_id)).to be(false)
       expect(Inclamo::CommentPost.exists?(post.id)).to be(true)

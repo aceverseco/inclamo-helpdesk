@@ -55,6 +55,12 @@ module Inclamo
           id
         end
 
+        # TikTok lists no replies under a hidden comment.
+        def under_hidden?(comment)
+          above = reply_target(comment)
+          above != comment.external_id && comment.post.hidden_comment?(above)
+        end
+
         # Beside TikTok's events, which come within five minutes and may not come at all.
         def poll_every
           10.minutes
@@ -77,7 +83,9 @@ module Inclamo
 
         # TikTok's pages do not say what becomes of a reply to a comment nobody sees.
         def reply_refusal(comment)
-          :tiktok_comment_hidden if comment.hidden?
+          return :tiktok_comment_hidden if comment.hidden?
+
+          :first_comment_hidden if under_hidden?(comment)
         end
       end
     end

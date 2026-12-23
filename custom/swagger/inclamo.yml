@@ -4390,7 +4390,7 @@ paths:
       description: |
         The search of the conversation's product dialog, without a conversation:
         active products by the beginnings of the words of their title or by SKU, ten
-        a page. An empty query finds nothing.
+        a page. An empty query finds nothing. 404 for a member of no comments inbox.
       parameters:
         - name: query
           in: query
@@ -7578,7 +7578,9 @@ components:
             installation's switch), `inbox_deleted` (the Page's inbox),
             `page_sign_in` (the Page needs a new sign-in), `instagram_unlinked`
             (the Page has another Instagram account now), `instagram_sign_in`
-            (connected with Instagram's own sign-in, without a Page), or of a
+            (connected with Instagram's own sign-in, without a Page),
+            `held_elsewhere` (another account of the installation has its comments)
+            or `not_confirmed` (Facebook has not confirmed the Page's token yet), or of a
             TikTok account `disconnected` (by an administrator, here),
             `authorization_revoked` (TikTok no longer takes its sign-in) or
             `authorization_expired` (its year ran out).

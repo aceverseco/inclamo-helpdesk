@@ -5,7 +5,7 @@ Behavior contract for this source revision.
 The comments under the posts of a store's Facebook Page, of the Instagram account linked to it and of its TikTok account, as a section of the helpdesk where the team answers them. What is asked of every platform holds for TikTok too, except where its own requirements below say otherwise.
 
 ### Requirement: The Comments section shows comments by post
-The helpdesk SHALL show a Comments section when comments are on for a connected Facebook Page or Instagram account. It SHALL list posts, videos and ads with the number of new comments, SHALL mark the platform and an ad, SHALL open one conversation per commenter and post, and SHALL show the post's preview, link and product beside it. The reply box SHALL say that a reply there is public. A comments inbox SHALL have the members of its Page's inbox.
+The helpdesk SHALL show a Comments section when comments are on for a connected Facebook Page or Instagram account. It SHALL list posts, videos and ads with the number of new comments, SHALL mark the platform and an ad, SHALL open one conversation per commenter and post, and SHALL show the post's preview, link and product beside it. The reply box SHALL say that a reply there is public and SHALL name the comment it answers. A comments inbox SHALL have the members of its Page's inbox.
 
 #### Scenario: A comment under an ad
 
@@ -15,10 +15,10 @@ The helpdesk SHALL show a Comments section when comments are on for a connected 
 #### Scenario: A team member is about to answer
 
 - **WHEN** a team member opens a commenter's conversation
-- **THEN** the reply box says "Public reply, everybody sees it" and offers only the actions the platform has
+- **THEN** the reply box says "Public reply, everybody sees it", names the comment it answers, and offers only the actions the platform has
 
 ### Requirement: A comment is received once
-The helpdesk SHALL accept a comment event only with a valid signature and SHALL hold a comment once, however often it is delivered and whether it came by webhook or by polling. It SHALL show the comment within 1 minute of a webhook and, where only polling reads it, within 15 minutes of its writing under a post active in the last 30 days. A comment written by the connected account SHALL never become an incoming comment.
+The helpdesk SHALL accept a comment event only with a valid signature and SHALL hold a comment once, however often it is delivered and whether it came by webhook or by polling. It SHALL show the comment within 1 minute of a webhook and, where only polling reads it, within 15 minutes of its writing under a post active in the last 30 days. A comment written by the connected account SHALL never become an incoming comment. The comments of a Page SHALL go to one account of the installation only, whose connection the platform confirmed.
 
 #### Scenario: A webhook and a poll bring the same comment
 

@@ -9,9 +9,11 @@ module Inclamo
     # account stopped with the time it did.
     #
     # - A connected Page gets an account, and the Instagram account linked to it
-    #   gets another, each on the platforms that are on for the store. A Page or
-    #   an Instagram account belongs to one store of the installation: connected
-    #   in a second one, its comments stay with the first.
+    #   gets another, each on the platforms that are on for the store.
+    # - Its comments are received once the platform confirmed that the connected
+    #   token is the Page's own: Chatwoot connects any id with any token. They
+    #   belong to one store of the installation: with the Page connected in a
+    #   second one they stay with the first, and the second is told so.
     # - An Instagram account connected with Instagram's own sign-in gets a row
     #   that only says so: its comments need the Page it is linked to.
     # - A TikTok account's row is made when its owner authorizes the app
@@ -30,6 +32,8 @@ module Inclamo
       PAGE_SIGN_IN = 'page_sign_in' # the Page needs a new sign-in
       INSTAGRAM_UNLINKED = 'instagram_unlinked' # the Page has another Instagram account now
       INSTAGRAM_SIGN_IN = 'instagram_sign_in' # connected with Instagram's own sign-in, without a Page
+      HELD_ELSEWHERE = 'held_elsewhere' # another store of the installation has its comments
+      NOT_CONFIRMED = 'not_confirmed' # the platform has not confirmed the Page's token yet
       # Comments written while only a sign-in was missing open conversations afterwards.
       SIGN_IN_HELPS = [PAGE_SIGN_IN, *Inclamo::CommentAuthorization::SIGN_IN_HELPS].freeze
 
@@ -41,10 +45,12 @@ module Inclamo
 
       # Every connected Page and every account of comments; run every five
       # minutes (SyncConnectionsJob). A new sign-in changes the Page's channel, so
-      # it is noticed here too. One that fails does not hold the others.
+      # it is noticed here too. One that fails does not hold the others. A private
+      # message whose process stopped in the middle is settled as unknown here.
       def sync_all
         connected_inboxes.find_each { |inbox| apart(inbox.account) { sync_inbox(inbox) } }
         Inclamo::CommentAccount.where(direct_inbox_id: nil).find_each { |record| apart(record.account) { settle(record) } }
+        Inclamo::CommentAction.private_messages.left_behind.find_each { |action| apart(action.account) { action.failed!(Error::Timeout.new) } }
       end
 
       # One Page's inbox: just connected, or asked about by an administrator, who
@@ -52,7 +58,8 @@ module Inclamo
       def sync_inbox(inbox, ask_again: false)
         claim_accounts(inbox)
         records = Inclamo::CommentAccount.where(direct_inbox_id: inbox.id).order(:id).to_a
-        records.each { |record| FeedSubscription.new(record).sync(ask_again: ask_again) if record.platform == FACEBOOK }
+        confirm(inbox, records, ask_again: ask_again) if inbox.facebook?
+        records.each { |record| FeedSubscription.new(record).sync(ask_again: ask_again) if record.platform == FACEBOOK && record.confirmed_at? }
         records.each { |record| settle(record) }
       end
 
@@ -79,6 +86,8 @@ module Inclamo
       # off, or the next sync would make the inbox again.
       def inbox_deleted(inbox)
         Inclamo::CommentAccount.where(direct_inbox_id: inbox.id).find_each do |record|
+          # Chatwoot takes the whole subscription of the Page away with its channel.
+          have_holder_subscribe(record)
           next record.destroy! unless record.inbox_id
 
           # Chatwoot unsubscribes the Page as its channel goes.
@@ -129,13 +138,15 @@ module Inclamo
       def claim(inbox, platform, external_id, &)
         return if external_id.blank? || !Comments.offered_to?(inbox.account_id, platform)
 
-        record = Inclamo::CommentAccount.find_by(platform: platform, external_id: external_id) || create_record(inbox, platform, external_id, &)
-        if record.account_id != inbox.account_id
-          Rails.logger.info("[inclamo comments] the #{platform} account of inbox #{inbox.id} has its comments in account #{record.account_id}")
-        elsif free?(record, inbox)
-          record.update!(direct_inbox: inbox)
-          add_members(record.inbox, inbox.inbox_members.pluck(:user_id)) if record.inbox
-        end
+        record = known(inbox, platform, external_id) || create_record(inbox, platform, external_id, &)
+        return unless free?(record, inbox)
+
+        record.update!(direct_inbox: inbox)
+        add_members(record.inbox, inbox.inbox_members.pluck(:user_id)) if record.inbox
+      end
+
+      def known(inbox, platform, external_id)
+        Inclamo::CommentAccount.find_by(account_id: inbox.account_id, platform: platform, external_id: external_id)
       end
 
       # Whether the account has no Page of its own, or not any more, so that this
@@ -154,7 +165,47 @@ module Inclamo
         end
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
         # Another run made it at the same moment.
-        Inclamo::CommentAccount.find_by(platform: platform, external_id: external_id) || raise
+        known(inbox, platform, external_id) || raise
+      end
+
+      # Asks whose token the Page's channel holds, for its accounts that are not
+      # confirmed yet. The Instagram account's id is what Facebook answered to
+      # the same token, so the Page's own answer stands for both.
+      def confirm(inbox, records, ask_again:)
+        page = inbox.channel
+        waiting = records.select { |record| !record.confirmed_at? && Comments.offered_to?(record.account_id, record.platform) }
+        held, waiting = waiting.partition(&:holder_elsewhere)
+        held.each { |record| have_holder_subscribe(record, since: page.updated_at) }
+        return if waiting.empty? || page.reauthorization_required?
+        return unless ask_again || waiting.any? { |record| confirmation_due?(record, page) }
+
+        own = FacebookClient.for_page(page, time_limit: FeedSubscription::TIME_LIMIT).token_owner == page.page_id
+        waiting.each { |record| own ? record.confirm! : not_confirmed!(record, PAGE_SIGN_IN) }
+      rescue Error => e
+        Rails.logger.warn("[inclamo comments] the Page of inbox #{inbox.id} was not confirmed: #{e.class.name} code=#{e.code.inspect}")
+        waiting.each { |record| not_confirmed!(record, (PAGE_SIGN_IN if e.is_a?(Error::Unauthorized))) }
+      end
+
+      # A refused token is asked about again after a new sign-in and every
+      # FeedSubscription::RETRY_AFTER, a call without an answer with the next run.
+      def confirmation_due?(record, page)
+        checked_at = record.subscription_checked_at
+        checked_at.nil? || page.updated_at > checked_at || checked_at < FeedSubscription::RETRY_AFTER.ago
+      end
+
+      def not_confirmed!(record, error)
+        record.update!(subscription_error: error, subscription_checked_at: (Time.current if error))
+      end
+
+      # Whenever a store connects a Page, Chatwoot subscribes it to direct messages
+      # alone, and unsubscribes it when it goes. The store that has the Page's
+      # comments then asks for the feed again.
+      def have_holder_subscribe(record, since: Time.current)
+        return if record.confirmed_at? || record.platform != FACEBOOK
+
+        holder = record.holder_elsewhere
+        checked_at = holder&.subscription_checked_at
+        holder.update!(subscription_checked_at: nil) if checked_at && checked_at < since
       end
 
       # The account's own name on the platform, as Chatwoot read it, else the inbox's.
@@ -196,7 +247,11 @@ module Inclamo
         return INBOX_DELETED unless page
         return INSTAGRAM_UNLINKED if record.platform == INSTAGRAM && page.instagram_id != record.external_id
 
-        PAGE_SIGN_IN if page.reauthorization_required? || FeedSubscription.sign_in_refused?(record.direct_inbox_id)
+        return HELD_ELSEWHERE if !record.confirmed_at? && record.holder_elsewhere
+        return PAGE_SIGN_IN if page.reauthorization_required? || FeedSubscription.sign_in_refused?(record.direct_inbox_id)
+        return if record.confirmed_at?
+
+        record.subscription_error == PAGE_SIGN_IN ? PAGE_SIGN_IN : NOT_CONFIRMED
       end
 
       def tiktok_stop_reason(record)
@@ -239,7 +294,8 @@ module Inclamo
         Rails.logger.error("[inclamo comments] the comments of account #{account&.id} were not brought in step: #{e.class.name}")
         ChatwootExceptionTracker.new(e, account: account).capture_exception
       end
-      private_class_method :connected_inboxes, :claim_accounts, :claim, :free?, :create_record, :page_name, :instagram_name, :settle, :stop_reason, :tiktok_stop_reason,
+      private_class_method :connected_inboxes, :claim_accounts, :claim, :known, :confirm, :confirmation_due?, :not_confirmed!, :have_holder_subscribe,
+                           :free?, :create_record, :page_name, :instagram_name, :settle, :stop_reason, :tiktok_stop_reason,
                            :stop!, :start!, :comments_inboxes, :add_members, :apart
     end
   end

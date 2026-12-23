@@ -10,17 +10,29 @@
 # after commit (app/models/message.rb:423-433). Inclamo::AiAgentListener stays
 # the fallback for any path that skips these callbacks.
 #
+# A person's reply in a conversation of comments is public, so it names the
+# comment it answers from the moment it is written (capability social-comments).
+#
 # Included through Chatwoot's extension hook,
 # `Message.include_mod_with('Concerns::Message')` (app/models/message.rb:473).
 module Custom::Concerns::Message
   extend ActiveSupport::Concern
 
   included do
+    # Before Chatwoot's own callback, which reads what the message answers.
+    before_save :inclamo_name_answered_comment, prepend: true, if: :new_record?
     before_create :inclamo_take_over_for_person
     after_create_commit :inclamo_announce_take_over
   end
 
   private
+
+  def inclamo_name_answered_comment
+    return unless outgoing? && !private? && sender.is_a?(User) && source_id.blank? && in_reply_to.blank?
+
+    answered = Inclamo::Comments::Mapping.last_comment_message_id(conversation)
+    self.in_reply_to = answered if answered
+  end
 
   def inclamo_take_over_for_person
     return unless outgoing? && !private? && sender.is_a?(User)

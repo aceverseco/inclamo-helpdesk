@@ -76,6 +76,16 @@ module Inclamo
         [reply_target(comment), comment.external_id, comment.parent_external_id].compact_blank.uniq
       end
 
+      # Whether the comment stands under a hidden one, where nobody sees a reply.
+      def under_hidden?(_comment)
+        false
+      end
+
+      # What a public reply to the comment says there.
+      def public_text(_comment, text)
+        text
+      end
+
       # How long after a comment the platform takes a private message.
       def private_message_window
         PRIVATE_MESSAGE_WINDOW

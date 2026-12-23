@@ -161,6 +161,16 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(comment('10_1')).to have_attributes(state: 'visible', liked: false)
     end
 
+    it 'show what an event did not name, such as a sticker' do
+      stub_comments(post_id, written('10_1', message: nil))
+      poll
+      stub_comments(post_id, written('10_1', message: nil, attachment: { type: 'sticker' }))
+      poll
+
+      expect(comment('10_1')).to have_attributes(attachment_type: 'sticker', edited_at: nil)
+      expect(comment('10_1').message.content).to eq('This comment has a sticker. Open the post to see it.')
+    end
+
     it 'changed in the helpdesk after the reading began are left to the next one' do
       stub_comments(post_id, written('10_1'))
       poll
@@ -177,6 +187,8 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
 
   describe 'a comment that is gone' do
     before do
+      # What Meta answers about it by its id.
+      %w[10_1 10_2].each { |id| stub_graph(:get, id, graph_error(100, subcode: 33), status: 400) }
       stub_posts(lamp)
       stub_comments(post_id, written('10_1'), written('10_2'))
       poll
@@ -191,6 +203,14 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(comment('10_1')).to have_attributes(state: 'deleted_by_author', text: nil)
       expect(comment('10_1').message.content).to eq('Comment deleted')
       expect(comment('10_2')).to have_attributes(state: 'visible', missed_readings: 0)
+    end
+
+    it 'is not when the platform finds it by its id, or cannot be asked' do
+      found = [{ body: written('10_1').to_json }, { status: 503, body: '' }, { body: written('10_1').to_json }]
+      stub_request(:get, %r{/10_1\?}).to_return(*found)
+      5.times { poll }
+
+      expect(comment('10_1')).to have_attributes(state: 'visible', text: 'How much is the lamp?')
     end
 
     it 'is not when a reading between them holds it' do
@@ -232,6 +252,17 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(action.reload.outcome).to eq('done')
       expect(comment('10_1')).to have_attributes(state: 'deleted_by_store', text: 'How much is the lamp?')
       expect(comment('10_1').message.content).to eq("How much is the lamp?\n\n(Deleted by the store)")
+    end
+
+    it 'loses its text when its author deletes it after a deletion here whose answer was lost and that never happened' do
+      stub_comments(post_id, written('10_1'), written('10_2'))
+      action = Inclamo::CommentAction.begin!(comment: comment('10_1'), kind: 'delete').failed!(Inclamo::Comments::Error::Timeout.new)
+      poll
+      expect(action.reload).to have_attributes(outcome: 'refused', error_code: 'not_deleted')
+
+      stub_comments(post_id, written('10_2'))
+      2.times { poll }
+      expect(comment('10_1')).to have_attributes(state: 'deleted_by_author', text: nil)
     end
 
     it 'is counted no more when it was only counted' do
@@ -311,6 +342,15 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(poll).to have_attributes(read_failures: 0, unread_since: nil, read_error: nil, comments_read_at: be_present)
     end
 
+    it 'to answer several times in a row ends the reading, so that it does not wait for every post' do
+      posts = Array.new(6) { |number| facebook_post("#{page_id}_3#{number}") }
+      stub_posts(*posts)
+      asked = posts.map { |post| stub_request(:get, %r{/#{post[:id]}/comments\?}).to_timeout }
+
+      expect(poll.read_error).to eq('platform_unreachable')
+      expect(asked.sum { |stub| WebMock::RequestRegistry.instance.times_executed(stub.request_pattern) }).to eq(3)
+    end
+
     it "of the Page's sign-in or a throttle ends the reading at once" do
       { graph_error(190) => 'page_sign_in', graph_error(4) => 'platform_busy' }.each do |answer, code|
         stub_graph(:get, "#{post_id}/comments", answer, status: 400)
@@ -361,7 +401,8 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       instagram_comment(id: id, timestamp: at.iso8601, **more)
     end
 
-    it "are read with the replies, the store's own as the team's, and one without comments is not asked for them" do
+    it "are read with the replies, the store's own as the team's" do
+      stub_graph(:get, '18100000000000002/comments', { data: [] })
       own = said('18000000000000002', at: 3.minutes.ago, text: 'Yes, it is', from: { id: '6900000000000009', username: 'example.store' },
                                       parent_id: '18000000000000001')
       stub_graph(:get, "#{media[:id]}/comments", { data: [said('18000000000000003', from: { id: '6000000000000002', username: 'robin.example' }),
@@ -372,8 +413,15 @@ RSpec.describe Inclamo::Comments::Receiving::Poll do
       expect(comment('18000000000000001', 'instagram').thread.conversation.messages.reorder(:created_at).map { |one| [one.message_type, one.content] })
         .to eq([['incoming', 'Is it in stock?'], ['outgoing', 'Yes, it is']])
       expect(Conversation.count).to eq(2)
-      expect(a_request(:get, /18100000000000002/)).not_to have_been_made
       expect(a_request(:get, /fields=username/)).to have_been_made.once
+    end
+
+    it 'are asked for comments also when Instagram counts none, since it leaves out those under their ad' do
+      stub_graph(:get, "#{media[:id]}/comments", { data: [] })
+      stub_graph(:get, '18100000000000002/comments', { data: [said('18000000000000001')] })
+      poll
+
+      expect(comment('18000000000000001', 'instagram').post.external_id).to eq('18100000000000002')
     end
   end
 end

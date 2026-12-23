@@ -87,7 +87,7 @@ module Inclamo
         end
 
         def own_comment(action)
-          Inclamo::Comment.known(TIKTOK, action.external_id)
+          Inclamo::Comment.known(TIKTOK, action.external_id, within: action.account_id)
         end
 
         def say(action, what)

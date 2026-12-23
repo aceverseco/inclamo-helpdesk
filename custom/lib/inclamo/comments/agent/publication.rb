@@ -14,7 +14,8 @@ module Inclamo
 
         # Whether the platform takes the words with the marker they will end with.
         def self.too_long?(comment, words, language)
-          comment.platform_rules.reply_text_refusal(Marker.add(words, language)).present?
+          rules = comment.platform_rules
+          rules.reply_text_refusal(rules.public_text(comment, Marker.add(words, language))).present?
         end
 
         def initialize(proposal)
@@ -84,7 +85,7 @@ module Inclamo
 
         def obsolete
           return 'comment_deleted' if @comment.deleted_on_platform? || @comment.thread&.conversation.nil? || words.blank?
-          return 'comment_hidden' if @comment.hidden?
+          return 'comment_hidden' if @comment.hidden? || @comment.platform_rules.under_hidden?(@comment)
           return 'answered' if @comment.reply_external_id.present? || @comment.actions.public_replies.where.not(outcome: 'refused').exists?
           return 'switched_off' unless Agent.on?(@proposal.account_id)
           return 'paused' if Stops.pause_of(@comment.comment_account)

@@ -30,7 +30,8 @@ module TiktokCommentsStubs
   end
 
   def forget_tiktok
-    Redis::Alfred.with { |redis| %w[INCLAMO_TIKTOK_COMMENTS* inclamo:comments:poll:*].each { |keys| redis.keys(keys).each { |key| redis.del(key) } } }
+    kept = %w[INCLAMO_TIKTOK_COMMENTS* inclamo:comments:poll:* inclamo:comments:removed:*]
+    Redis::Alfred.with { |redis| kept.flat_map { |keys| redis.keys(keys) }.each { |key| redis.del(key) } }
   end
 
   # The calls counted so far, and the pauses.
@@ -56,8 +57,8 @@ module TiktokCommentsStubs
   # A store's TikTok account with a live authorization; its comments have an inbox
   # unless it says otherwise.
   def connect_tiktok(account, external_id: OPEN_ID, inbox: true, authorization: {}, **attributes)
-    record = Inclamo::CommentAccount.create!(account: account, platform: 'tiktok', external_id: external_id, name: 'example.store', started_at: 2.days.ago,
-                                             **attributes)
+    record = Inclamo::CommentAccount.create!(account: account, platform: 'tiktok', external_id: external_id, name: 'example.store',
+                                             started_at: 2.days.ago, confirmed_at: 2.days.ago, **attributes)
     record.create_authorization!(access_token: ACCESS_TOKEN, access_token_expires_at: 20.hours.from_now, refresh_token: REFRESH_TOKEN,
                                  refresh_token_expires_at: 300.days.from_now, scopes: Inclamo::Comments::Tiktok::SCOPES,
                                  webhook_since: 2.days.ago, **authorization)

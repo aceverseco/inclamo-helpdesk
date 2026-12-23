@@ -7,6 +7,10 @@ module Inclamo
       # is published by a job after the decision, and may be settled much later: by
       # a person's Retry, or by a poll that finds it under the post.
       module Outcome
+        # The platform's answer was lost; it may be publishing the reply still
+        # (ReplyService#still_open!).
+        UNKNOWN = %w[outcome_unknown outcome_open].freeze
+
         module_function
 
         # A public reply is on the platform (Inclamo::CommentAction).
@@ -24,7 +28,8 @@ module Inclamo
           proposal = Inclamo::CommentProposal.find_by(message_id: message.id)
           return unless proposal
 
-          proposal.update!(state: code == 'outcome_unknown' ? 'unknown' : 'failed', reason: code)
+          unknown = UNKNOWN.include?(code)
+          proposal.update!(state: unknown ? 'unknown' : 'failed', reason: unknown ? 'outcome_unknown' : code)
           Agent.as(Agent.bot(proposal.account_id)) { Turns.back_to_team!(proposal) }
         end
 

@@ -94,6 +94,29 @@ RSpec.describe 'Answering and moderating on TikTok' do # rubocop:disable RSpec/D
       answer('It is 49 pounds')
     end
 
+    it 'is looked for once more before it is published, and published only when it is not there then' do
+      stub_tiktok(:get, 'business/comment/reply/list', tiktok_list(:comments))
+
+      expect { try_again }.to have_enqueued_job(SendReplyJob).with(message.id).at(be_within(10.seconds).of(2.minutes.from_now))
+      expect(message.external_error).to eq(I18n.t('inclamo.comments.replies.send_errors.outcome_open'))
+      expect(publishing).to have_been_requested.once
+
+      travel 121.seconds
+      expect(try_again).to have_attributes(status: 'sent', source_id: '7310000000000000009')
+      expect(publishing).to have_been_requested.twice
+    end
+
+    # Which code TikTok answers then, its pages do not say.
+    it 'is settled when the comments it stood under are gone' do
+      Inclamo::Comment.where(post: commented_post).find_each(&:deleted_by_author!)
+      stub_tiktok(:get, 'business/comment/reply/list', {}, code: 40_002)
+      travel 3.minutes
+
+      expect(try_again).to have_attributes(status: 'failed', external_error: I18n.t('inclamo.comments.errors.comment_deleted'))
+      expect(Inclamo::CommentAction.sole).to be_refused
+      expect(publishing).to have_been_requested.once
+    end
+
     def try_again
       Messages::StatusUpdateService.new(message, 'sent').perform
       SendReplyJob.perform_now(message.id)
@@ -145,6 +168,33 @@ RSpec.describe 'Answering and moderating on TikTok' do # rubocop:disable RSpec/D
     store.authorization.end!('disconnected')
     expect(answer('Hello')).to have_attributes(status: 'failed', external_error: I18n.t('inclamo.comments.errors.tiktok_not_connected'))
     expect(published).to be_empty
+  end
+
+  it 'refuses a reply under a hidden first-level comment, however deep it would stand' do
+    second = create(:inclamo_comment, thread: thread, external_id: '7310000000000000002', parent_external_id: comment.external_id, written_at: 2.minutes.ago)
+    third = create(:inclamo_comment, thread: thread, external_id: '7310000000000000003', parent_external_id: second.external_id, written_at: 1.minute.ago)
+    comment.hidden!
+
+    expect([second, third].map { |one| rules.refusal(:public_reply, Inclamo::Comment.find(one.id)) }).to all(eq(:first_comment_hidden))
+    expect(answer('Hello')).to have_attributes(status: 'failed', external_error: I18n.t('inclamo.comments.errors.first_comment_hidden'))
+    expect(published).to be_empty
+  end
+
+  it "publishes an answer to the store's own reply under the comment that reply answers, also past another reply of the store" do
+    later = create(:inclamo_comment, thread: thread, external_id: '7310000000000000005', written_at: 1.minute.ago, message: said('And the shade?'))
+    first, second = %w[7310000000000000021 7310000000000000022].map do |id|
+      parent = id.end_with?('1') ? comment.external_id : '7310000000000000021'
+      create(:inclamo_comment, post: commented_post, thread: thread, own: true, external_id: id, parent_external_id: parent, message: said('From the app'))
+    end
+    comment.update!(reply_external_id: first.external_id)
+    stub_reply
+
+    message = create(:message, account: account, inbox: conversation.inbox, conversation: conversation, message_type: :outgoing, content: 'It is 49 pounds', sender: agent,
+                               content_attributes: { in_reply_to: second.message_id })
+    SendReplyJob.perform_now(message.id)
+
+    expect(tiktok_json(published.sole)['comment_id']).to eq(comment.external_id)
+    expect(later.reload.reply_external_id).to be_nil
   end
 
   it 'says when a new sign-in is needed' do

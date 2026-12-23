@@ -282,6 +282,65 @@ RSpec.describe "The AI agent's drafts" do
     end
   end
 
+  describe "a comment whose message was deleted in the helpdesk" do
+    it 'takes the draft, the words of it and the notes with it' do
+      drafted
+      note = create(:message, account: account, inbox: store.inbox, conversation: conversation, message_type: :outgoing, private: true, sender: bot,
+                              content: 'Jamie asks how much the lamp is')
+
+      delete "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/messages/#{comment.message_id}", headers: administrator.create_new_auth_token
+
+      expect(response).to have_http_status(:ok)
+      expect(comment.reload).to have_attributes(state: 'visible', text: nil)
+      expect(draft.reload).to have_attributes(state: 'withdrawn', reason: 'comment_deleted', proposed_text: nil)
+      expect(note.reload).to have_attributes(content: 'Comment deleted', content_attributes: include('deleted' => true))
+      expect(section(:get, 'drafts')['drafts']).to be_empty
+    end
+
+    it "ends the agent's turn, and an automatic reply on its way does not leave" do
+      in_mode('wants_to_buy', 'auto', automatic_replies: true)
+      stub_publishing
+      proposes(:reply)
+
+      comment.message_deleted!
+      publish_waiting
+
+      expect(turn).to be_finished
+      expect(published).to be_empty
+      expect(proposals.last).to have_attributes(state: 'withdrawn', reason: 'comment_deleted', proposed_text: nil)
+    end
+  end
+
+  it "goes with a deleted contact, its words and the comment's turn too" do
+    drafted
+
+    perform_enqueued_jobs(only: [ActiveRecord::DestroyAssociationAsyncJob, DeleteObjectJob]) { conversation.contact.destroy! }
+
+    expect(proposals).to be_empty
+    expect(turn).to be_nil
+    expect(comment.reload).to have_attributes(thread_id: nil, text: nil)
+  end
+
+  describe 'whose published reply got no answer' do
+    it 'is not known to be out until it is found, also while the helpdesk looks again by itself' do
+      drafted
+      stub_graph_silence(:post, "#{comment.external_id}/comments")
+      decide('send')
+      publish_waiting
+      expect(draft.reload).to have_attributes(state: 'unknown', reason: 'outcome_unknown')
+
+      stub_graph(:get, "#{comment.external_id}/comments", { data: [] })
+      expect(answer(reply).external_error).to include('looks again in two minutes by itself')
+      expect(draft.reload).to have_attributes(state: 'unknown', reason: 'outcome_unknown')
+
+      travel 121.seconds
+      stub_publishing
+      expect(answer(reply)).to be_sent
+      expect(draft.reload).to be_done
+      expect(conversation.reload).to be_resolved
+    end
+  end
+
   describe 'automatic replies' do
     def decided(count, category: 'wants_to_buy', **attributes)
       create_list(:inclamo_comment_proposal, count, :published, comment: comment, action: 'reply', category: category, decided_by: agent, decided_at: 1.hour.ago, publish_at: 2.hours.ago,

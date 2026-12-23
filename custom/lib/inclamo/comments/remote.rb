@@ -7,8 +7,7 @@ module Inclamo
     # A field the platform did not give is nil, never guessed: `hidden` and
     # `liked` are true, false or nil.
     module Remote
-      Post = Struct.new(:external_id, :caption, :media_type, :permalink, :preview_url, :posted_at, :updated_at, :published, :comments_count,
-                        keyword_init: true)
+      Post = Struct.new(:external_id, :caption, :media_type, :permalink, :preview_url, :posted_at, :updated_at, :published, keyword_init: true)
 
       # `parent_external_id` is nil at the first level. `ad_id` names the ad the
       # comment was written under, `original_post_id` the post that ad was made

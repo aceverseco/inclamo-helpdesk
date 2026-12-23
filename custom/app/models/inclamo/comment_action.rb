@@ -18,6 +18,13 @@ class Inclamo::CommentAction < ApplicationRecord
   KINDS = [PUBLIC_REPLY, PRIVATE_MESSAGE, 'hide', 'show', 'like', 'unlike', 'delete'].freeze
   OUTCOMES = %w[pending done refused unknown].freeze
   UNSETTLED = %w[pending unknown].freeze
+  # An action pending for less than this belongs to a run that is still at work:
+  # the client's time limits end every run sooner. An older one was left by a
+  # process that stopped.
+  AT_WORK_FOR = 10.minutes
+  # How long after a call without an answer the platform may still be carrying
+  # it out: what is not there yet proves nothing.
+  OPEN_FOR = 2.minutes
 
   # What a finished action leaves on its comment.
   EFFECTS = {
@@ -39,6 +46,7 @@ class Inclamo::CommentAction < ApplicationRecord
   after_commit -> { Inclamo::Comments::Agent::Outcome.published(self) }, if: -> { persisted? && public_reply? && done? && saved_change_to_outcome? }
 
   scope :unsettled, -> { where(outcome: UNSETTLED) }
+  scope :left_behind, -> { pending.where(updated_at: ..AT_WORK_FOR.ago) }
   scope :public_replies, -> { where(kind: PUBLIC_REPLY) }
   scope :private_messages, -> { where(kind: PRIVATE_MESSAGE) }
 
@@ -100,6 +108,11 @@ class Inclamo::CommentAction < ApplicationRecord
 
   def unsettled?
     UNSETTLED.include?(outcome)
+  end
+
+  # Whether the platform may still be carrying out a call whose answer was lost.
+  def open_yet?
+    unsettled? && (settled_at || updated_at) > OPEN_FOR.ago
   end
 
   # The platform did it. `message` is the private message's in the direct inbox.

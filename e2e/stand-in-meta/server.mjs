@@ -308,7 +308,7 @@ export function createStandIn({ appId, appSecret, helpdeskUrl, fetchImpl = fetch
   };
 
   function readObject({ page, id }) {
-    if (id === page.id) return { id, name: page.name };
+    if (id === page.id || id === 'me') return { id: page.id, name: page.name };
     if (id === page.instagram?.id) return { id, username: page.instagram.username };
     const post = postOf(page, id);
     return post ? asPost(post) : asComment(commentOf(page, id));

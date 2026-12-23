@@ -11,6 +11,7 @@ const SAME = {
   unsupported: 'not_offered',
   product_not_found: 'product_not_available',
   tiktok_comment_hidden: 'comment_hidden',
+  first_comment_hidden: 'comment_hidden',
   tiktok_reply_too_long: 'text_too_long',
   permission_missing: 'sign_in',
   page_sign_in: 'sign_in',

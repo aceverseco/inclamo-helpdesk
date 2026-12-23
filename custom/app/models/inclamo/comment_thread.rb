@@ -30,6 +30,24 @@ class Inclamo::CommentThread < ApplicationRecord
     comments.where(id: ids).update_all(text: nil, author_name: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 
+  # A deleted contact takes everything of these threads with it. Their comments
+  # stay as counted ones, with the platform's ids only: they are still public
+  # there, and the next poll or a repeated event would bring them back as new.
+  # Runs before the contact's inbox entry goes, whose foreign key deletes what is
+  # left of a thread (Custom::ContactInbox, Inclamo::Erasure::ShopperDeletion).
+  def self.forget!(threads)
+    ids = threads.pluck(:id)
+    return if ids.empty?
+
+    comments = Inclamo::Comment.where(thread_id: ids)
+    [Inclamo::CommentProposal, Inclamo::CommentTurn, Inclamo::CommentAction].each { |kept| kept.where(comment_id: comments.select(:id)).delete_all }
+    # rubocop:disable Rails/SkipsModelValidations
+    comments.update_all(thread_id: nil, message_id: nil, direct_message_id: nil, author_id: nil, author_name: nil, text: nil, attachment_type: nil,
+                        updated_at: Time.current)
+    # rubocop:enable Rails/SkipsModelValidations
+    where(id: ids).delete_all
+  end
+
   # The commenter's last comment that is still under the post: what a reply
   # answers when no other comment was chosen.
   def last_comment

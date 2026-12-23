@@ -6,7 +6,8 @@ module Inclamo
       # The private notes the agent writes when it hands a comment over
       # (capability social-comments). One may quote the comment, so when its author
       # deletes the comment, those written since it came lose their words, as the
-      # comment's own message does. A note of a person is the team's.
+      # comment's own message does; the same when somebody deleted that message in
+      # the helpdesk. A note of a person is the team's.
       module Notes
         module_function
 

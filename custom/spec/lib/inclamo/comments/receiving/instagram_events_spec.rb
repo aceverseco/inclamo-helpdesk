@@ -83,6 +83,14 @@ RSpec.describe Inclamo::Comments::Receiving::Webhook do
 
       expect(comment('18000000000000001').post).to have_attributes(external_id: ad_media['id'], ad: true, caption: 'Lamps on sale')
     end
+
+    it 'marks one by its ad when neither the event nor Instagram says what it is' do
+      stub_graph(:get, ad_media['id'], graph_error(100, subcode: 33), status: 400)
+
+      deliver(change('18000000000000001', media: ad_media.except('media_product_type')))
+
+      expect(comment('18000000000000001').post).to have_attributes(ad: true, media_type: nil)
+    end
   end
 
   describe "the account's own comment" do

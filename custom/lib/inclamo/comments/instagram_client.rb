@@ -10,7 +10,7 @@ module Inclamo
     class InstagramClient < Client
       REPLY_FIELDS = 'id,text,timestamp,username,from{id,username},hidden,parent_id'
       COMMENT_FIELDS = "#{REPLY_FIELDS},replies.limit(50){#{REPLY_FIELDS}}".freeze
-      MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,comments_count'
+      MEDIA_FIELDS = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp'
       # Meta answers at most 50 comments a page.
       POSTS_PER_PAGE = 50
       COMMENTS_PER_PAGE = 50
@@ -111,7 +111,7 @@ module Inclamo
       def remote_post(media)
         Remote::Post.new(external_id: media['id'].to_s, caption: media['caption'].presence, media_type: media['media_product_type'] || media['media_type'],
                          permalink: media['permalink'], preview_url: media['thumbnail_url'].presence || media['media_url'],
-                         posted_at: Remote.time(media['timestamp']), comments_count: media['comments_count'])
+                         posted_at: Remote.time(media['timestamp']))
       end
 
       # `from` names the author with an id; `username` alone comes without one.

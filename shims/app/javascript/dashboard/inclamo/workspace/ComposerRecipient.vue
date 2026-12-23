@@ -11,7 +11,7 @@ const recipient = computed(
 </script>
 
 <template>
-  <PublicReplyNotice v-if="isCommentConversation(chat)" />
+  <PublicReplyNotice v-if="isCommentConversation(chat)" :chat="chat" />
   <span v-else-if="recipient" class="reference-composer-recipient">
     {{ t('WORKSPACE.TO', { recipient }) }}
   </span>

@@ -100,6 +100,8 @@ describe('the Pages and Instagram accounts of the Comments section', () => {
     ['page_sign_in', {}, 'Facebook no longer accepts', { connect: false, 'sign-in': true, check: true, switch: true }],
     ['instagram_unlinked', { platform: 'instagram' }, 'no longer linked', { connect: false, 'sign-in': false, check: true, switch: true }],
     ['instagram_sign_in', { platform: 'instagram', inbox_id: null, inbox_name: null }, 'Connect the Facebook Page it is linked to', { connect: true, 'sign-in': false, check: false, switch: false }],
+    ['held_elsewhere', { inbox_id: null, inbox_name: null }, 'Another account of this helpdesk', { connect: false, 'sign-in': false, check: false, switch: false }],
+    ['not_confirmed', { inbox_id: null, inbox_name: null }, 'has not confirmed the connected Page yet', { connect: false, 'sign-in': false, check: true, switch: true }],
     ['not_offered', {}, 'turned off for this platform', { connect: false, 'sign-in': false, check: false, switch: false }],
   ])('say why one stopped, since when and what helps: %s', async (reason, overrides, words, offered) => {
     const wrapper = await show(stopped(reason, overrides));

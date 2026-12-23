@@ -33,7 +33,7 @@ RSpec.describe Inclamo::Comments::TiktokClient do
       expect(tiktok_query(seen.first)).to eq('business_id' => TiktokCommentsStubs::OPEN_ID, 'max_count' => '20',
                                              'fields' => '["item_id","media_type","thumbnail_url","share_url","caption","create_time"]')
       expect(page.after).to eq('1765000000000')
-      expect(page.items.sole).to have_attributes(external_id: video_id, caption: 'Our new lamp', media_type: 'VIDEO', comments_count: nil,
+      expect(page.items.sole).to have_attributes(external_id: video_id, caption: 'Our new lamp', media_type: 'VIDEO',
                                                  permalink: "https://www.tiktok.com/@example.store/video/#{video_id}",
                                                  posted_at: be_within(1.minute).of(3.hours.ago))
     end

@@ -118,9 +118,10 @@ RSpec.describe Inclamo::Comments::Mapping do
 
       expect(described_class.answered_comment(answer)).to eq(last)
       expect(described_class.answered_comment(answer(content_attributes: { in_reply_to: first.message_id }))).to eq(first)
-      # A message that is no comment of this thread.
-      elsewhere = create(:inclamo_comment, message: create(:message, account: thread.account))
-      expect(described_class.answered_comment(answer(content_attributes: { in_reply_to: elsewhere.message_id }))).to eq(last)
+      # A message that is no comment.
+      note = create(:message, account: thread.account, inbox: conversation.inbox, conversation: conversation, private: true)
+      expect { described_class.answered_comment(answer(content_attributes: { in_reply_to: note.id })) }
+        .to raise_error(Inclamo::Comments::NotAllowed, 'no_comment_chosen')
     end
 
     it 'names its action' do

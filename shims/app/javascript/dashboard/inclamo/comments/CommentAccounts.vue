@@ -17,8 +17,8 @@ import TiktokDisconnect from './TiktokDisconnect.vue';
 import WhereToBuy from './WhereToBuy.vue';
 
 // Instagram's own sign-in gives no comments; the installation's switch is not
-// the store's; a disconnected TikTok account is connected again (TiktokConnect).
-const NO_SWITCH = ['instagram_sign_in', 'not_offered', 'disconnected'];
+// the store's, and neither is what another store holds; a disconnected TikTok account is connected again (TiktokConnect).
+const NO_SWITCH = ['instagram_sign_in', 'not_offered', 'held_elsewhere', 'disconnected'];
 // Signing the Page in again, with the permission for comments, takes these away.
 const SIGN_IN_HELPS = ['page_sign_in', 'permission_missing'];
 

@@ -71,7 +71,7 @@ describe('the card beside a conversation of comments', () => {
       from_ad: true,
       actions: ['private_message', 'show', 'unlike', 'delete'],
       refusals: {
-        public_reply: { code: 'comment_hidden', message: 'Instagram takes no reply to a hidden comment. Show it again first.' },
+        public_reply: { code: 'comment_hidden', message: 'A hidden comment takes no public reply. Show it again first.' },
         hide: { code: 'already_hidden', message: 'This comment is hidden already.' },
       },
     });
@@ -81,7 +81,7 @@ describe('the card beside a conversation of comments', () => {
     expect(at('inclamo-comment-private').text()).toBe('Send the product privately');
     expect(marks()).toEqual(['Hidden', 'Liked', 'Edited', 'Under an ad']);
     // Why the reply box would be refused is said; what a button already shows is not.
-    expect(all('inclamo-comment-reason').map(reason => reason.text())).toEqual(['Instagram takes no reply to a hidden comment. Show it again first.']);
+    expect(all('inclamo-comment-reason').map(reason => reason.text())).toEqual(['A hidden comment takes no public reply. Show it again first.']);
   });
 
   it('hides the comment and shows it again', async () => {
@@ -133,6 +133,25 @@ describe('the card beside a conversation of comments', () => {
     expect(buttons()).toEqual([]);
   });
 
+  it('calls deleted only what was deleted, and says when Instagram may only have stopped showing it', async () => {
+    cardIs(card({ comments: [comment({ text: null })] }));
+    await show();
+    expect(at('inclamo-comment').text()).toContain('No text is kept here. Open the post to see the comment.');
+    expect(marks()).toEqual([]);
+    wrapper.unmount();
+
+    const gone = comment({ text: null, attachment_type: 'photo', state: 'deleted_by_author', actions: [] });
+    cardIs(card({ comments: [gone] }));
+    await show();
+    expect(at('inclamo-comment').text()).toContain('Comment deleted');
+    expect(marks()).toEqual(['Deleted by its author']);
+    wrapper.unmount();
+
+    cardIs(card({ post: post({ platform: 'instagram' }), comments: [gone] }));
+    await show(13);
+    expect(marks()).toEqual(['Deleted by its author, or no longer shown by Instagram']);
+  });
+
   it('acts on the comment that is chosen, and a new one does not take its place', async () => {
     const two = [comment(), comment({ id: 8, message_id: 71, text: 'And in blue?' }), comment({ id: 9, own: true, text: 'Our answer' })];
     cardIs(card({ comments: two }));
@@ -155,10 +174,14 @@ describe('the card beside a conversation of comments', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(pressed()).toEqual(['false', 'true', 'false']);
 
+    // The reply box answers the chosen comment too.
+    expect(kept).not.toHaveBeenCalled();
     await all('inclamo-comment')[0].trigger('click');
-    await at('inclamo-comment-reply').trigger('click');
-    expect(kept).toHaveBeenCalledWith('messageReplyTo', 12, 70);
+    expect(kept.mock.calls).toEqual([['messageReplyTo', 12, 70]]);
     expect(told).toHaveBeenCalledTimes(1);
+    await at('inclamo-comment-reply').trigger('click');
+    expect(kept).toHaveBeenLastCalledWith('messageReplyTo', 12, 70);
+    expect(told).toHaveBeenCalledTimes(2);
     emitter.off(BUS_EVENTS.TOGGLE_REPLY_TO_MESSAGE, told);
 
     await at('inclamo-comment-hide').trigger('click');

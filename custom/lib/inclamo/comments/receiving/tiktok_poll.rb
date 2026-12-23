@@ -72,7 +72,7 @@ module Inclamo
           asked_at = Time.current
           began_at = begun ? Time.zone.parse(begun['asked_at']) : asked_at
           reading = client.comments(target.external_id, rest: begun && begun['reading'])
-          failed(reading.error) if reading.error
+          reading.error ? failed(reading.error) : @silent = 0
           @post = { 'id' => target.external_id, 'asked_at' => began_at.iso8601(6), 'reading' => reading.rest } if @later
           refresh(target)
           take(reading.comments, target, asked_at)
@@ -112,12 +112,31 @@ module Inclamo
 
         def forget_missing(post, ids, asked_at)
           held = post.comments.where(first_read_at: ...asked_at).where.not(external_id: ids)
-          held.present_on_platform.find_each { |comment| Follow.removed(comment) if !under_hidden?(comment) && comment.missed_reading! }
+          held.present_on_platform.find_each do |comment|
+            break if @stopped
+
+            Follow.removed(comment) if !under_hidden?(comment) && comment.missed_reading! && gone?(comment)
+          end
+        end
+
+        # The list is asked for the comment alone. When TikTok's limits leave no call
+        # for that now, the next reading that misses the comment asks.
+        def gone?(comment)
+          client.comment(comment.external_id)
+          comment.seen_in_reading!
+          false
+        rescue Comments::Tiktok::NotListed, Error::NotFound
+          true
+        rescue Comments::Tiktok::Later
+          false
+        rescue Error => e
+          failed(e)
+          false
         end
 
         def under_hidden?(comment)
           above = @account.platform_rules.reply_target(comment)
-          above != comment.external_id && Inclamo::Comment.known(TIKTOK, above)&.hidden?
+          above != comment.external_id && Inclamo::Comment.known(TIKTOK, above, within: @account.account_id)&.hidden?
         end
 
         # Remembers how long to wait, while the reading has the time for it.

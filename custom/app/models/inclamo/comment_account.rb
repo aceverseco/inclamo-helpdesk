@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 # A Facebook Page, an Instagram or a TikTok account whose comments the helpdesk receives
-# (capability social-comments, docs/social-comments.md). One row per platform
-# and account of that platform in the whole installation: the unique index
-# holds that, whatever the application does.
+# (capability social-comments, docs/social-comments.md). A helpdesk account has
+# one row for each it connected. Its comments go to one of them in the whole
+# installation: the one the platform confirmed as the owner's (`confirmed_at`), by
+# the Page's own token or by TikTok's authorization. The unique indexes hold both,
+# whatever the application does.
 #
 # `inbox` is the API inbox that carries the comments, `direct_inbox` the
 # Page's own inbox with its Messenger and Instagram messages. Meta's token is
@@ -27,13 +29,14 @@ class Inclamo::CommentAccount < ApplicationRecord
   has_many :posts, class_name: 'Inclamo::CommentPost', inverse_of: :comment_account, dependent: :delete_all
 
   validates :platform, inclusion: { in: Inclamo::Comments::PLATFORMS }
-  validates :external_id, presence: true, uniqueness: { scope: :platform }
+  validates :external_id, presence: true, uniqueness: { scope: [:account_id, :platform] }
   validates :subscription, inclusion: { in: [SUBSCRIBED, SUBSCRIPTION_REFUSED] }, allow_nil: true
   validates :where_to_buy, inclusion: { in: WHERE_TO_BUY }, allow_nil: true
 
+  scope :confirmed, -> { where.not(confirmed_at: nil) }
   scope :on_platform, ->(platform) { where(platform: platform.to_s) }
   # Switched on by the store, with an inbox, and not stopped by anything.
-  scope :working, -> { where(enabled: true, stopped_reason: nil).where.not(inbox_id: nil) }
+  scope :working, -> { confirmed.where(enabled: true, stopped_reason: nil).where.not(inbox_id: nil) }
 
   # A new comments inbox goes to the AI agent while the store's switch is on.
   after_commit :give_inbox_to_agent, on: %i[create update], if: -> { saved_change_to_inbox_id? && inbox_id }
@@ -50,7 +53,25 @@ class Inclamo::CommentAccount < ApplicationRecord
 
   # Whether this account's comments are received, answered and acted on now.
   def receiving?
-    enabled? && stopped_reason.blank? && inbox_id.present? && Inclamo::Comments.offered_to?(account_id, platform)
+    enabled? && confirmed_at? && stopped_reason.blank? && inbox_id.present? && Inclamo::Comments.offered_to?(account_id, platform)
+  end
+
+  # The confirmed row of the same Page or Instagram account in another helpdesk
+  # account, which has its comments then.
+  def holder_elsewhere
+    self.class.confirmed.where(platform: platform, external_id: external_id).where.not(id: id).first
+  end
+
+  # The platform confirmed the token. False when another helpdesk account was
+  # confirmed first.
+  def confirm!
+    transaction(requires_new: true) do
+      update!(confirmed_at: Time.current, subscription_error: nil, subscription_checked_at: nil)
+    end
+    true
+  rescue ActiveRecord::RecordNotUnique
+    reload
+    false
   end
 
   # What the platform allows (Inclamo::Comments::Platform).
@@ -105,7 +126,7 @@ class Inclamo::CommentAccount < ApplicationRecord
   # Counts comment events that came while the platform was off. An account the
   # helpdesk does not know has no row to count on.
   def self.count_dropped!(platform, external_id, count = 1)
-    on_platform(platform).where(external_id: external_id.to_s)
+    on_platform(platform).confirmed.where(external_id: external_id.to_s)
                          .update_all(['dropped_events = dropped_events + ?, last_dropped_at = ?', count, Time.current]) # rubocop:disable Rails/SkipsModelValidations
   end
 end

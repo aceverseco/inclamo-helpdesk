@@ -75,7 +75,7 @@ module Inclamo
         end
 
         def changed(entry, value, state, at)
-          account = Inclamo::CommentAccount.find_by(platform: TIKTOK, external_id: entry['id'].to_s)
+          account = Inclamo::CommentAccount.confirmed.find_by(platform: TIKTOK, external_id: entry['id'].to_s)
           return unless account
 
           heard = Inclamo::TiktokCommentState.heard!(comment_account_id: account.id, external_id: value['comment_id'], state: state, at: at)

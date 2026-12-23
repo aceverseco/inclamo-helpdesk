@@ -45,7 +45,7 @@ module Inclamo
           name = comment.text.to_s[/\A@([\w.]+)/, 1]
           return parent unless parent && name
 
-          siblings = Inclamo::Comment.received.where(platform: INSTAGRAM, parent_external_id: parent.external_id)
+          siblings = parent.post.comments.received.where(parent_external_id: parent.external_id)
           siblings.where('lower(author_name) = ?', name.downcase).order(:written_at, :id).last || parent
         end
 

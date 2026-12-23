@@ -10,6 +10,7 @@ FactoryBot.define do
     sequence(:external_id) { |n| "1000000001#{format('%05d', n)}" }
     name { 'Example Store' }
     started_at { 1.day.ago }
+    confirmed_at { 1.day.ago }
 
     trait :instagram do
       platform { 'instagram' }

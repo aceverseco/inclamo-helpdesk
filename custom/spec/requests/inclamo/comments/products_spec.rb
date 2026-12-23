@@ -45,6 +45,12 @@ RSpec.describe 'The products of the Comments section' do
     expect(call(:get, 'products', query: ' ')).to eq('products' => [], 'page' => { 'has_more' => false, 'cursor' => nil })
   end
 
+  it 'are searched only by a member of a comments inbox' do
+    call(:get, 'products', query: 'Snow', user: stranger)
+
+    expect(response).to have_http_status(:not_found)
+  end
+
   describe 'the product of a post' do
     it 'is what a person confirmed, read from the store, and can be changed and taken off' do
       stub_shopify(:product_by_id, data: { product: node })

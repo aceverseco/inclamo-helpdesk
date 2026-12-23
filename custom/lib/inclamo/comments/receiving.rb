@@ -33,6 +33,23 @@ module Inclamo
         end
       end
 
+      # How long the deletion of a comment the helpdesk does not hold is
+      # remembered: longer than EventsJob tries an event again.
+      REMOVED_FOR = 2.hours
+
+      def self.removed!(platform, external_id)
+        ::Redis::Alfred.setex(removed_key(platform, external_id), 1, REMOVED_FOR)
+      end
+
+      def self.removed?(platform, external_id)
+        ::Redis::Alfred.get(removed_key(platform, external_id)).present?
+      end
+
+      def self.removed_key(platform, external_id)
+        "inclamo:comments:removed:#{platform}:#{external_id}"
+      end
+      private_class_method :removed_key
+
       # Never a comment's text or its author: ids, results and classes of errors.
       def self.log(level, text)
         Rails.logger.public_send(level, "#{LOG_PREFIX} #{text}")

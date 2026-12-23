@@ -117,14 +117,89 @@ RSpec.describe Inclamo::Comments::Connections do
       expect(record_of('facebook', '100000000000002')).to have_attributes(receiving?: true, direct_inbox: other)
     end
 
-    it 'keeps its comments in the store that has them when a second store connects it' do
-      described_class.sync_inbox(inbox)
-      second = create(:account)
-      described_class.sync_inbox(connect_page(second))
+    describe 'that a second store connects too' do
+      let(:second) { create(:account) }
+      let(:rows) { Inclamo::CommentAccount.where(account: second).order(:platform) }
 
-      expect(Inclamo::CommentAccount.pluck(:account_id).uniq).to eq([account.id])
-      expect(second.inboxes.count).to eq(1)
+      it 'keeps its comments in the store that has them, and tells the second one, until the first lets it go' do
+        described_class.sync_inbox(inbox)
+        described_class.sync_inbox(connect_page(second))
+
+        expect(rows.map { |row| [row.receiving?, row.stopped_reason, row.inbox_id] }).to eq([[false, 'held_elsewhere', nil]] * 2)
+        expect(Inclamo::CommentAccount.where(account: account)).to all(be_receiving)
+        expect(second.inboxes.count).to eq(1)
+
+        %w[facebook instagram].each { |platform| Inclamo::CommentAccount.find_by!(account: account, platform: platform).inbox.destroy! }
+        inbox.destroy!
+        described_class.sync_all
+        expect(rows.reload).to all(be_receiving)
+      end
+
+      it 'is asked for its feed again by the store that has its comments, since Chatwoot subscribed it anew without it' do
+        travel_to(1.hour.ago) { described_class.sync_inbox(inbox) }
+        subscription.fields = PageSubscriptionStub::MESSAGES
+        other = connect_page(second)
+
+        2.times { described_class.sync_all }
+        expect(subscription.fields).to include('feed')
+        expect(subscription.sent.size).to eq(2)
+
+        # And when the second store lets the Page go.
+        subscription.fields = []
+        travel(1.minute)
+        other.destroy!
+        described_class.sync_all
+        expect(subscription.fields).to include('feed', 'messages')
+      end
     end
+
+    it 'does not get the comments of a Page whose id was given with a token of another one, and holds them up for nobody' do
+      stub_token_owner('foreign-token-for-specs' => '100000000000009')
+      stranger = create(:account)
+      described_class.sync_inbox(connect_page(stranger, token: 'foreign-token-for-specs'))
+
+      expect(Inclamo::CommentAccount.where(account: stranger).map { |row| [row.receiving?, row.stopped_reason, row.confirmed_at] })
+        .to eq([[false, 'page_sign_in', nil]] * 2)
+      expect(subscription).to have_attributes(sent: [], reads: 0)
+      expect(stranger.inboxes.count).to eq(1)
+
+      described_class.sync_inbox(inbox)
+      expect(Inclamo::CommentAccount.where(account: account)).to all(be_receiving)
+      described_class.sync_all
+      expect(Inclamo::CommentAccount.where(account: stranger).pluck(:stopped_reason)).to eq(%w[held_elsewhere held_elsewhere])
+    end
+
+    it 'waits for Facebook to confirm it, and is asked about again: with the next run after no answer, in an hour or after a sign-in when it is refused' do
+      travel(1.minute)
+      stub_graph(:get, 'me', {}, status: 503)
+      described_class.sync_all
+      expect(record_of('facebook')).to have_attributes(receiving?: false, stopped_reason: 'not_confirmed', inbox_id: nil)
+
+      asked = []
+      stub_graph(:get, 'me', graph_error(190), status: 400, seen: asked)
+      3.times { described_class.sync_all }
+      expect(record_of('instagram').stopped_reason).to eq('page_sign_in')
+      expect(asked.size).to eq(1)
+      travel(61.minutes)
+      described_class.sync_all
+      expect(asked.size).to eq(2)
+
+      stub_token_owner
+      travel(1.minute)
+      sign_in_again!(inbox)
+      described_class.sync_all
+      expect(%w[facebook instagram].map { |platform| record_of(platform) }).to all(be_receiving)
+    end
+  end
+
+  it 'settles a private message whose process stopped in the middle as unknown, and leaves one on its way' do
+    left, waiting = Array.new(2) { Inclamo::CommentAction.begin!(comment: create(:inclamo_comment), kind: 'private_message', content: 'Here is the lamp') }
+    left.update_columns(updated_at: 11.minutes.ago)
+
+    described_class.sync_all
+
+    expect(left.reload).to have_attributes(outcome: 'unknown', comment: have_attributes(private_message_state: 'unknown'))
+    expect(waiting.reload).to have_attributes(outcome: 'pending', comment: have_attributes(private_message_state: 'sending'))
   end
 
   it "is brought in step by the job a new Page's inbox asks for, before the next run for all" do

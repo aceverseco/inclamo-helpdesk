@@ -113,14 +113,15 @@ module Inclamo
         found = list_of(get('business/comment/list', video_id: post, comment_ids: [id], max_count: COMMENTS_PER_PAGE), 'comments')
                 .find { |comment| comment['comment_id'].to_s == id }
         # TikTok's list may be behind its event, so this does not say that it is gone.
-        found ? remote_comment(found, post) : raise(Error::InvalidResponse, 'TikTok does not list the comment')
+        found ? remote_comment(found, post) : raise(Tiktok::NotListed, 'TikTok does not list the comment')
       end
 
       # The replies under a first-level comment. Every reply of ours stands under one
       # (Platform::Tiktok#reply_target), so under another reply there are none.
       def replies(comment_external_id, max_pages: Client::MAX_PAGES)
         id = segment(comment_external_id)
-        return Remote::Reading.new(comments: [], complete: true) if Inclamo::Comment.known(TIKTOK, id)&.parent_external_id.present?
+        held = Inclamo::Comment.known(TIKTOK, id)
+        return Remote::Reading.new(comments: [], complete: true) if held&.parent_external_id.present?
 
         post_id = post_of(id)
         found = []
@@ -128,6 +129,13 @@ module Inclamo
           replies_page(post_id, id, after: cursor).tap { |page| found.concat(page.items) }.after
         end
         Remote::Reading.new(comments: found.uniq(&:external_id), complete: complete, error: error)
+      rescue Error::PermissionMissing
+        raise
+      rescue Error::Refused => e
+        # Which code TikTok answers for a comment that is gone, its pages do not say.
+        raise unless held&.deleted_on_platform?
+
+        raise Error::NotFound.new('the comment was deleted', code: e.code, http_status: e.http_status, trace_id: e.trace_id)
       end
 
       # --- actions ----------------------------------------------------------

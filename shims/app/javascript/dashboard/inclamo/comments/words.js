@@ -23,8 +23,13 @@ export const explain = (error, fallback, platform) => {
   return [message || fallback, said].filter(Boolean).join(' ');
 };
 
-// What a comment is shown as when it has no words left or never had any.
+const DELETED = ['deleted_by_author', 'deleted_by_store'];
+export const isDeleted = comment => DELETED.includes(comment?.state);
+
+// What a comment is shown as when it has no words left or never had any. One
+// that is still public is not called deleted because the helpdesk keeps no text.
 export const commentText = comment => {
   if (comment?.text) return comment.text;
-  return t(comment?.attachment_type ? 'COMMENTS.CARD.ATTACHMENT' : 'COMMENTS.CARD.NO_TEXT');
+  if (isDeleted(comment)) return t('COMMENTS.CARD.NO_TEXT');
+  return t(comment?.attachment_type ? 'COMMENTS.CARD.ATTACHMENT' : 'COMMENTS.CARD.EMPTY');
 };

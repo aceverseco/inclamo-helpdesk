@@ -74,6 +74,42 @@ RSpec.describe Inclamo::Comments::ReplyService do
       expect(action.comment).to eq(chosen)
     end
 
+    it 'answers the last comment of the moment it was written, and names it, whatever comes before it is sent' do
+      message = written
+      create(:inclamo_comment, thread: thread, external_id: '18000000000000002', written_at: 1.minute.ago, message: said('Is it broken again?'))
+      stub_reply
+
+      answer(message)
+
+      expect(published.size).to eq(1)
+      expect(message).to have_attributes(in_reply_to: comment.message_id, status: 'sent')
+      expect(written('Between us', private: true).in_reply_to).to be_nil
+    end
+
+    it "goes under the comment that the store's chosen reply answers, sent here or written in the platform's app" do
+      stub_reply
+      reply = answer(written)
+      from_app = create(:inclamo_comment, :own, thread: thread, external_id: '18000000000000300', parent_external_id: comment.external_id,
+                                                message: written('Or 80 for two', sender: nil, source_id: '18000000000000300'))
+      create(:inclamo_comment, thread: thread, external_id: '18000000000000002', written_at: 1.minute.ago, message: said('Is it broken again?'))
+
+      [reply.id, from_app.message_id].each_with_index do |chosen, number|
+        stub_reply(id: "1800000000000095#{number}")
+        answer(written("And 45 for two, #{number}", content_attributes: { in_reply_to: chosen }))
+      end
+
+      expect(published.size).to eq(3)
+      expect(Inclamo::CommentAction.pluck(:comment_id).uniq).to eq([comment.id])
+    end
+
+    it 'is refused when what it replies to is no comment' do
+      note = written('Between us', private: true)
+
+      expect(answer(written('Yes', content_attributes: { in_reply_to: note.id })))
+        .to have_attributes(status: 'failed', external_error: a_string_starting_with('What this message replies to is no comment'))
+      expect(Inclamo::CommentAction.count).to eq(0)
+    end
+
     it 'leaves as plain text, a link as its address' do
       stub_reply
 
@@ -114,15 +150,34 @@ RSpec.describe Inclamo::Comments::ReplyService do
 
       answer(written)
 
-      expect(published.size).to eq(1)
-      expect(action.comment).to eq(nested)
+      # As in Instagram's app: under that comment nobody could tell whom it answers.
+      expect(graph_form(published.sole)['message']).to eq('@Jamie Example It is 49 pounds')
+      expect(action).to have_attributes(comment: nested, content: '@Jamie Example It is 49 pounds')
       expect(Inclamo::Comment.known('instagram', '18000000000000900').parent_external_id).to eq(comment.external_id)
+    end
+
+    it 'does not name the person twice' do
+      create(:inclamo_comment, thread: thread, external_id: '18000000000000002', parent_external_id: comment.external_id, written_at: 1.minute.ago,
+                               author_name: 'jamie.example')
+      stub_reply("#{comment.external_id}/replies")
+
+      answer(written('@Jamie.Example it is 49 pounds'))
+
+      expect(graph_form(published.sole)['message']).to eq('@Jamie.Example it is 49 pounds')
+    end
+
+    it 'is refused under a comment that stands under a hidden one' do
+      comment.update!(state: 'hidden')
+      nested = create(:inclamo_comment, thread: thread, external_id: '18000000000000002', parent_external_id: comment.external_id, written_at: 1.minute.ago)
+
+      expect(nested.platform_rules.refusal(:public_reply, nested)).to eq(:first_comment_hidden)
+      expect(answer(written).external_error).to start_with('This comment stands under a hidden one')
     end
 
     it 'is refused under a hidden comment, before the platform is called' do
       comment.update!(state: 'hidden')
 
-      expect(answer(written)).to have_attributes(status: 'failed', external_error: a_string_starting_with('Instagram takes no reply to a hidden comment'))
+      expect(answer(written)).to have_attributes(status: 'failed', external_error: a_string_starting_with('A hidden comment takes no public reply'))
       expect(Inclamo::CommentAction.count).to eq(0)
     end
   end
@@ -179,7 +234,9 @@ RSpec.describe Inclamo::Comments::ReplyService do
 
     it 'is a reply when no comment is left, when the comment is deleted, and when comments are off' do
       chosen = { content_attributes: { in_reply_to: comment.message_id } }
+      late = written
       comment.update!(state: 'deleted_by_author')
+      expect(answer(late).external_error).to eq('This comment is deleted on the platform.')
       expect(answer(written).external_error).to start_with('There is no comment left to answer')
       expect(answer(written(**chosen)).external_error).to eq('This comment is deleted on the platform.')
 
@@ -258,7 +315,24 @@ RSpec.describe Inclamo::Comments::ReplyService do
       expect(action.reload).to have_attributes(outcome: 'done', external_id: '18000000000000900')
     end
 
-    it 'is published on Retry when it is not there' do
+    it 'is not published again while the platform may still be publishing it: it is looked for once more after that' do
+      stub_reply(id: '18000000000000950')
+      stub_listed(replies_path)
+
+      post_retry(message)
+      expect { answer(message) }.to have_enqueued_job(SendReplyJob).with(message.id).at(be_within(10.seconds).of(2.minutes.from_now))
+      expect(message).to have_attributes(status: 'failed', external_error: a_string_including('looks again in two minutes by itself'))
+      expect(action.reload.outcome).to eq('unknown')
+      expect(published).to be_empty
+
+      travel(121.seconds)
+      stub_listed(replies_path, on_platform)
+      expect(answer(message)).to have_attributes(status: 'sent', source_id: '18000000000000900', external_error: nil)
+      expect(published).to be_empty
+    end
+
+    it 'is published on Retry when it is not there after a while' do
+      travel(3.minutes)
       stub_reply(id: '18000000000000950')
       stub_listed(replies_path)
 
@@ -267,6 +341,7 @@ RSpec.describe Inclamo::Comments::ReplyService do
     end
 
     it "is not taken for the same words of a commenter, or for the store's own from before" do
+      travel(3.minutes)
       stub_reply(id: '18000000000000950')
       stub_listed(replies_path, on_platform(from: { id: commenter_id, name: 'Jamie Example' }), on_platform(created_time: 1.day.ago.iso8601))
 
@@ -287,8 +362,13 @@ RSpec.describe Inclamo::Comments::ReplyService do
     end
 
     it 'is not published any more when it is not there and the comment is gone' do
+      travel(3.minutes)
       stub_reply
-      stub_listed(replies_path)
+      # What Meta answers about the replies of a comment that is gone, and of one it may not show.
+      stub_graph(:get, replies_path, graph_error(100, subcode: 33), status: 400)
+      expect(retried(message).external_error).to start_with('The platform did not answer')
+
+      travel(3.minutes)
       comment.update!(state: 'deleted_by_author')
 
       expect(retried(message)).to have_attributes(status: 'failed', external_error: 'This comment is deleted on the platform.')
@@ -323,7 +403,8 @@ RSpec.describe Inclamo::Comments::ReplyService do
     it 'is left alone while it may be at work, and looked at again later' do
       stub_reply
 
-      expect { answer(message) }.to have_enqueued_job(SendReplyJob).with(message.id).at(be_within(1.minute).of(described_class::AT_WORK_FOR.from_now))
+      expect { answer(message) }.to have_enqueued_job(SendReplyJob).with(message.id)
+        .at(be_within(1.minute).of(Inclamo::CommentAction::AT_WORK_FOR.from_now))
       expect(published).to be_empty
 
       left.update_columns(updated_at: 11.minutes.ago)

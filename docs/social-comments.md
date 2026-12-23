@@ -65,8 +65,12 @@ comments too. The inboxes of comments, a TikTok account's included, are the
 team's until an administrator turns the AI agent on for them (§6); the AI agent
 page does not offer them, and an SLA policy for all inboxes leaves them out.
 
-A Page or an Instagram account belongs to one account of the installation. When
-a second one connects the same Page, the comments stay with the first.
+The comments of a Page or an Instagram account go to one account of the
+installation: the first one whose connected token Facebook confirms as the
+Page's own. When a second one connects the same Page, the comments stay with the
+first, the second is told so in its section, and it receives them within five
+minutes after the first disconnects the Page. Messages are Chatwoot's and are not
+affected.
 
 The section lists each Page and Instagram account and says when its comments are
 not received, why and since when. An administrator can turn the comments of one
@@ -78,6 +82,8 @@ off and on there, sign the Page in again, and have it checked at once:
 | Facebook no longer accepts the Page's sign-in | Sign the Page in again |
 | The Instagram account is no longer linked to the Page | Link it on Facebook and connect the Page again |
 | Connected with Instagram's own sign-in | Connect the Page the account is linked to |
+| Another account of this helpdesk receives the comments of this Page | Disconnect the Page there, or answer its comments there |
+| Facebook has not confirmed the connected Page yet | Nothing: the helpdesk asks again every five minutes |
 | New comments do not arrive at once | Facebook refused the subscription to `feed`; messages stay subscribed. Sign the Page in again and allow the permissions asked for |
 | Comments cannot be read | The reason is shown beside it. The helpdesk goes on trying every five minutes; a missing permission needs a new sign-in |
 
@@ -101,7 +107,8 @@ beside that: every ten minutes on Facebook, every five on Instagram. That readin
 finds what no event told: a missed comment, an edit or a deletion on Instagram, a
 comment hidden in Meta's own apps. When two readings in a row fail, the section
 says which account is not read, why and since when. Comments under a live video
-are not shown. The log says how each comment came and how long after it was
+are not shown. Comments under an Instagram post older than 30 days that the
+helpdesk does not hold come only with Meta's events. The log says how each comment came and how long after it was
 written: `facebook comment <id> received by webhook, 4 s after it was written`.
 
 ## 5. What the helpdesk keeps
@@ -112,9 +119,17 @@ author's name and id, when it was written and what was done with it. A comment
 written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
 loses its text everywhere, the AI agent's notes about it included; one the store
-deleted keeps it with a mark.
+deleted keeps it with a mark. A comment that readings no longer find is asked
+for by its id before its text is erased. Instagram answers the same way for the comment of a person it restricted, so the
+mark there says "Deleted by its author, or no longer shown by Instagram". When a
+whole post is deleted on the platform, its comments stay in the helpdesk: Meta
+answers a deleted post and a missing permission alike.
+
 Deleting a contact or a conversation in the helpdesk deletes the text of their
-comments, and deleting the account deletes everything. The section's own log
+comments. Of a deleted contact's comments only the platform's ids stay, so that a
+comment that is still public does not open a conversation again. Deleting a
+commenter's message in the helpdesk deletes the comment's text there, the AI
+agent's draft and notes about it included, not on the platform. Deleting the account deletes everything. The section's own log
 lines, the webhooks' included, hold no token, no comment's text and no
 commenter's name. A comment shown under its post is a message, and Chatwoot logs
 its live updates of messages with their text and the contact's name, as it does
@@ -248,7 +263,8 @@ must be allowed, or nothing is connected. The account then gets an inbox of
 comments with its name. Its members are the administrators; others are added in
 the inbox's settings.
 
-A TikTok account belongs to one account of the installation. It is free for
+A TikTok account belongs to one account of the installation: the first one its
+owner authorizes the app in. It is free for
 another one after its inbox of comments is deleted in the first.
 
 The access to an account lasts a day and is renewed by itself every day, for a
@@ -282,11 +298,13 @@ is read from the most recently active one on, and the section says that TikTok t
 no more requests.
 
 Not every reading of a post is a whole one, and only two whole ones in a row show that
-a comment no event told of was deleted. A reading takes the first 600 comments. TikTok
+a comment no event told of was deleted. TikTok is then asked for that comment by its id
+before the text is erased. A reading takes the first 600 comments. TikTok
 sends three replies along with each; where there are more, the rest is asked for under
 twenty comments at a time, others with each reading. A post with more than 500 comments
 or more than twenty such threads is therefore never read as a whole. The replies under a
-hidden comment are not listed by TikTok and stay as they were.
+hidden comment are not listed by TikTok and stay as they were; none can be answered until
+that comment is shown again.
 
 TikTok hides many similar replies written in a short time without an error. A
 reply that neither TikTok's events nor a reading show as public within 15 minutes is

@@ -94,6 +94,11 @@ test('a call needs a known token and its proof', async () => {
   assert.ok(!requests.includes(TOKEN) && !requests.includes(SECRET));
 });
 
+test('a token says whose it is', async () => {
+  const { status, body } = await call('GET', 'me', { query: { fields: 'id' } });
+  assert.deepEqual([status, body.id], [200, PAGE]);
+});
+
 test('the Page is subscribed to the fields it was given last', async () => {
   assert.deepEqual((await call('GET', `${PAGE}/subscribed_apps`)).body, { data: [] });
   assert.deepEqual((await call('POST', `${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'messages,feed' } })).body, { success: true });

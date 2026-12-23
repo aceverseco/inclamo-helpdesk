@@ -21,6 +21,11 @@ module Inclamo
         new(account_id: page.page_id, page_id: page.page_id, access_token: page.page_access_token, **)
       end
 
+      # The id of the Page the token belongs to: with a Page's token `me` is the Page.
+      def token_owner
+        get('me', fields: 'id')['id'].to_s
+      end
+
       # --- the Page's subscription ------------------------------------------
 
       # The fields the Page sends this installation's app, [] when it sends none.

@@ -618,6 +618,37 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect([proposes(:reply), response.status]).to eq([{ 'error' => 'comment_deleted' }, 410])
     end
 
+    describe 'under a hidden comment of Instagram' do
+      let(:platform) { 'instagram' }
+      let(:above) { create(:inclamo_comment, thread: another_thread, external_id: '18000000000000077') }
+
+      before { comment.update!(parent_external_id: above.external_id) }
+
+      it 'gets no public reply' do
+        above.hidden!
+
+        expect(agent_calls(:get)['allowed']).to include('reply' => false, 'like' => true)
+        expect(proposes(:reply)).to eq('outcome' => 'refused', 'reason' => 'comment_hidden')
+      end
+
+      it 'keeps a reply back whose moment comes after the one above was hidden, and names the person in one that leaves' do
+        in_mode('wants_to_buy', 'auto', automatic_replies: true)
+        second = comes('And the shade?', of: another_thread)
+        second.update!(parent_external_id: above.external_id)
+        stub_graph(:post, "#{above.external_id}/replies", { id: '18000000000000900' }, seen: published)
+        proposes(:reply)
+        publish_waiting
+        expect(published_texts).to eq(['@Jamie Example It is 49 pounds and in stock. (AI assistant)'])
+
+        proposes(:reply, comment: second, text: 'The shade is 9 pounds.')
+        above.hidden!
+        travel 21.seconds
+        publish_waiting
+        expect(proposals.last).to have_attributes(state: 'withdrawn', reason: 'comment_hidden')
+        expect(published.size).to eq(1)
+      end
+    end
+
     it 'counts a comment that is hidden already as hidden' do
       comment.update!(state: 'hidden')
 

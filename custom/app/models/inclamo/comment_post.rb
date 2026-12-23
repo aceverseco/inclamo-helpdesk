@@ -24,6 +24,13 @@ class Inclamo::CommentPost < ApplicationRecord
     product_id.present?
   end
 
+  # Whether the comment of this id is hidden, for the replies under it. Read once
+  # per post: a list asks it for each of its comments.
+  def hidden_comment?(external_id)
+    @hidden_comments ||= comments.hidden.pluck(:external_id).to_set
+    @hidden_comments.include?(external_id)
+  end
+
   # product: { id:, title:, url:, image_url: } as the store's catalogue has it.
   def confirm_product!(product, user:)
     update!(product_id: product.fetch(:id), product_title: product.fetch(:title), product_url: product[:url], product_image_url: product[:image_url],

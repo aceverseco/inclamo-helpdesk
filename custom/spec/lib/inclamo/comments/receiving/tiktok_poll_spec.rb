@@ -89,6 +89,60 @@ RSpec.describe 'The readings of a TikTok account' do # rubocop:disable RSpec/Des
     expect(comment).to be_deleted_on_platform
   end
 
+  it 'asks for a missing comment by its id before its text is erased' do
+    stub_comments(tiktok_comment(id: id))
+    read
+
+    asked = nil
+    stub_tiktok(:get, 'business/comment/list') do |request|
+      asked = tiktok_query(request)['comment_ids']
+      tiktok_list(:comments, *[(tiktok_comment(id: id) if asked)].compact)
+    end
+    2.times do
+      travel 10.minutes
+      read
+    end
+    expect(asked).to eq([id].to_json)
+    expect(comment).to have_attributes(state: 'visible', text: be_present, missed_readings: 0)
+  end
+
+  it 'leaves a missing comment to a later reading when it may not be asked for now' do
+    stub_comments(tiktok_comment(id: id))
+    read
+    comment.update!(missed_readings: 1)
+    client = Inclamo::Comments::TiktokClient
+    allow_any_instance_of(client).to receive(:comment).and_raise(Inclamo::Comments::Tiktok::Later.new(wait: 60)) # rubocop:disable RSpec/AnyInstance
+    stub_comments
+    travel 10.minutes
+    read
+
+    expect(comment).to have_attributes(state: 'visible', text: be_present)
+    expect(comment_account.reload).to have_attributes(read_failures: 0, comments_read_at: be_within(1.minute).of(Time.current))
+  end
+
+  it 'stops when TikTok does not answer three calls in a row' do
+    videos = Array.new(5) { |number| tiktok_video(id: "730000000000000010#{number}", at: (number + 1).hours.ago) }
+    stub_tiktok(:get, 'business/video/list', tiktok_list(:videos, *videos))
+    silent = stub_request(:get, %r{/business/comment/list/}).to_timeout
+
+    read
+
+    expect(silent).to have_been_requested.times(3)
+    expect(comment_account.reload).to have_attributes(read_failures: 1, read_error: 'platform_unreachable')
+  end
+
+  it 'does not bring back the comment of a contact that was deleted' do
+    stub_comments(tiktok_comment(id: id))
+    read
+    perform_enqueued_jobs(only: [ActiveRecord::DestroyAssociationAsyncJob, DeleteObjectJob]) { comment.thread.contact_inbox.contact.destroy! }
+
+    travel 10.minutes
+    read
+
+    expect(comment).to have_attributes(thread_id: nil, text: nil, author_id: nil, author_name: nil)
+    expect(account.conversations.count).to eq(0)
+  end
+
   it 'takes nothing for deleted after a reading that was cut' do
     stub_comments(tiktok_comment(id: id))
     read

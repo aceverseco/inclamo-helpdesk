@@ -111,12 +111,13 @@ module Inclamo
 
         # The comment cannot be answered any more: its drafts and its turn go with
         # it, and a conversation that held nothing else is resolved. The agent's
-        # notes lose their words when its author deleted it.
-        def comment_gone!(comment)
+        # notes lose their words when its author deleted it, or when somebody
+        # deleted its message in the helpdesk (`words_gone`).
+        def comment_gone!(comment, words_gone: comment.deleted_by_author?)
           drafts = comment.proposals.draft.to_a
           comment.proposals.draft.withdraw!('comment_deleted')
           comment.proposals.forget_texts!
-          Notes.forget!(comment) if comment.deleted_by_author?
+          Notes.forget!(comment) if words_gone
           turn = Inclamo::CommentTurn.waiting.find_by(comment_id: comment.id)
           conversation = comment.thread&.conversation
           return unless conversation

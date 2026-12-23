@@ -181,7 +181,11 @@ RSpec.describe 'The actions on a comment' do
       automatic = answer(written('Hello', sender: nil))
       expect(delete_message(automatic).content).to eq('This message was deleted')
       expect(delete_message(comment.message).content).to eq('This message was deleted')
-      expect(comment.reload.state).to eq('visible')
+      expect(comment.reload).to have_attributes(state: 'visible', text: nil)
+      # An edit does not bring the words back.
+      edited = Inclamo::Comments::Remote::Comment.new(external_id: comment.external_id, text: 'My number is 07700 900124', hidden: false)
+      Inclamo::Comments::Receiving::Follow.seen(comment, edited)
+      expect(conversation.messages.incoming.pluck(:content)).to eq(['This message was deleted'])
       gone = create(:inclamo_comment, :own, thread: thread, state: 'deleted_by_author', message: written('Thanks', source_id: '18000000000000701'))
       expect(delete_message(gone.message).content).to eq('This message was deleted')
 
@@ -213,12 +217,31 @@ RSpec.describe 'The actions on a comment' do
         expect(seen.size).to eq(1)
       end
 
+      it 'waits while the platform may still be publishing it' do
+        action.failed!(Inclamo::Comments::Error::Timeout.new)
+        stub_graph(:get, "#{comment.external_id}/comments", { data: [] })
+
+        expect(delete_message(message).content).to eq('It is 49 pounds')
+        expect(response.parsed_body['error']).to eq('reply_in_progress')
+      end
+
+      it 'only blanks the message when the comment is gone with its replies' do
+        action.failed!(Inclamo::Comments::Error::Timeout.new)
+        comment.update!(state: 'deleted_by_author')
+        travel(3.minutes)
+        stub_graph(:get, "#{comment.external_id}/comments", graph_error(100, subcode: 33), status: 400)
+
+        expect(delete_message(message).content).to eq('This message was deleted')
+        expect(action.reload.outcome).to eq('refused')
+      end
+
       it 'only blanks the message when the reply is not there, and keeps it when that cannot be told' do
         action.failed!(Inclamo::Comments::Error::Timeout.new)
         stub_graph(:get, "#{comment.external_id}/comments", graph_error(4), status: 400)
         expect(delete_message(message).content).to eq('It is 49 pounds')
         expect(response.parsed_body['error']).to eq('outcome_unknown')
 
+        travel(3.minutes)
         stub_graph(:get, "#{comment.external_id}/comments", { data: [] })
         expect(delete_message(message).content).to eq('This message was deleted')
         expect(action.reload.outcome).to eq('refused')

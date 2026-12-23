@@ -148,7 +148,7 @@ describe("the AI agent's part of the card beside a conversation", () => {
   });
 
   it('says why a draft cannot be sent now, and lets it be rejected', async () => {
-    proposalsAre([proposal({ refusal: { code: 'comment_hidden', message: 'Instagram takes no reply to a hidden comment. Show it again first.' } })]);
+    proposalsAre([proposal({ refusal: { code: 'comment_hidden', message: 'A hidden comment takes no public reply. Show it again first.' } })]);
     await show();
     expect(text('inclamo-ai-draft-blocked')).toBe('The comment is hidden, so a reply cannot be published under it. Show the comment again first.');
     expect(at('inclamo-ai-draft-send').attributes('disabled')).toBeDefined();
