@@ -28,6 +28,9 @@ class Inclamo::CommentAccount < ApplicationRecord
   # Switched on by the store, with an inbox, and not stopped by anything.
   scope :working, -> { where(enabled: true, stopped_reason: nil).where.not(inbox_id: nil) }
 
+  # A new comments inbox goes to the AI agent while the store's switch is on.
+  after_commit :give_inbox_to_agent, on: %i[create update], if: -> { saved_change_to_inbox_id? && inbox_id }
+
   # The accounts whose comments are received now on the platform: the
   # installation's switch and its trial list count too.
   def self.receiving(platform)
@@ -81,6 +84,11 @@ class Inclamo::CommentAccount < ApplicationRecord
 
     subscription_checked_at if subscription == SUBSCRIPTION_REFUSED
   end
+
+  def give_inbox_to_agent
+    Inclamo::Comments::Agent::SyncInboxesJob.perform_later(account_id) if Inclamo::Comments::Agent.on?(account_id)
+  end
+  private :give_inbox_to_agent
 
   # Counts comment events that came while the platform was off. An account the
   # helpdesk does not know has no row to count on.

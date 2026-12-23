@@ -126,6 +126,15 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
     expect(logged.values_at('private_text', 'content')).to eq(['[FILTERED]', 'A message'])
   end
 
+  it "keeps the AI agent's words, and those of a person who edited its draft, out of the request log's parameters" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    body = { 'comment_id' => '905', 'action' => 'private_message', 'text' => 'Hi Jamie Example', 'introduction' => 'I am the AI assistant' }
+
+    kept = { 'comment_id' => '905', 'action' => 'private_message', 'text' => '[FILTERED]', 'introduction' => '[FILTERED]' }
+    expect(filter.filter(body.merge('ai_comment' => body))).to eq(kept.merge('ai_comment' => kept))
+    expect(filter.filter('comment_draft' => { 'text' => 'Yes' }, 'context' => 'kept')).to eq('comment_draft' => { 'text' => '[FILTERED]' }, 'context' => 'kept')
+  end
+
   describe 'the send job' do
     let(:thread) { create(:inclamo_comment_thread) }
     let(:email) { instance_double(Messages::SendEmailNotificationService, perform: true) }

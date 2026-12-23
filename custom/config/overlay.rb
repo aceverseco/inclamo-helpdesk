@@ -119,6 +119,9 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # Comments (docs/social-comments.md): the comments of Instagram's webhook, and
 # the text of a private message to a commenter.
 Rails.application.config.filter_parameters |= ['changes.value', /\Aprivate_text\z/]
+# What the AI agent writes to a commenter, and its draft as a person edited it.
+# Whole names only.
+Rails.application.config.filter_parameters |= [/\Atext\z/, /\Aintroduction\z/]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -226,6 +229,9 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::Comments::SyncConnectionsJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_comments_poll_job', cron: '2-59/5 * * * *',
                               class: 'Inclamo::Comments::PollJob', queue: 'scheduled_jobs')
+    # The AI agent in the comments: turns it never finished, replies that wait.
+    Sidekiq::Cron::Job.create(name: 'inclamo_comments_agent_job', cron: '* * * * *',
+                              class: 'Inclamo::Comments::Agent::SettleJob', queue: 'scheduled_jobs')
   end
 end
 

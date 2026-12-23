@@ -3196,7 +3196,7 @@ paths:
         '403':
           $ref: '#/components/responses/AiAgentForbidden'
         '409':
-          description: '`conversation_not_pending`, with the conversation''s `status`. Nothing was posted.'
+          description: '`conversation_not_pending`, with the conversation''s `status`; or `comment_conversation`: public comments have calls of their own (docs/ai-connector.md §5.6). Nothing was posted.'
           content:
             application/json:
               schema:
@@ -3388,6 +3388,8 @@ paths:
           $ref: '#/components/responses/AiAgentForbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/AiProposalRefused'
 
   /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/proposals/{id}/execute:
     parameters:
@@ -3605,6 +3607,194 @@ paths:
           $ref: '#/components/responses/TiktokShopCardRefused'
         '502':
           $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/comment:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiComment
+      summary: The comment the agent has a turn for, with its post and thread
+      description: |
+        The newest comment nobody handled, the post with its product as the store
+        has it now, what was said around it, and what the platform and the time
+        still permit (docs/ai-connector.md §5.6).
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      responses:
+        '200':
+          description: The comment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiComment'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/AiNoComment'
+        '409':
+          $ref: '#/components/responses/AiNotComment'
+        '410':
+          $ref: '#/components/responses/AiCommentDeleted'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/comment/actions:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [AI agent connector]
+      operationId: inclamoAiCommentAction
+      summary: Propose an action for the comment, only while the conversation is Pending
+      description: |
+        The helpdesk decides what becomes of it: `done`, `draft` or `refused` with
+        a reason. The store's mode for the category, the platform, the time, the
+        limits and a pause have their say; a public text gets the AI marker
+        (docs/ai-connector.md §5.6). Several actions of one turn may follow each
+        other: none of them moves the conversation. The same action twice for one
+        comment answers the first one's outcome and does nothing.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiCommentProposal'
+      responses:
+        '200':
+          description: What became of the action.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiCommentOutcome'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/AiNoComment'
+        '409':
+          description: '`not_comment`: the conversation holds no comments; or `conversation_not_pending` with the conversation''s `status`. Nothing happened.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        examples: [open]
+        '410':
+          $ref: '#/components/responses/AiCommentDeleted'
+        '422':
+          $ref: '#/components/responses/AiCommentInvalid'
+        '502':
+          $ref: '#/components/responses/AiCommentUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/comment/finish:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [AI agent connector]
+      operationId: inclamoAiCommentFinish
+      summary: Say that the turn of a comment is over
+      description: |
+        The helpdesk sets the conversation's state (docs/ai-connector.md §5.6). A
+        turn that never says so is settled 10 minutes after its last action by the
+        same rule. Asked again, it answers how the conversation stands.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment_id]
+              properties:
+                comment_id: {type: string, examples: ['905']}
+      responses:
+        '200':
+          description: The conversation's state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [resolved, open, pending]}
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/AiNoComment'
+        '409':
+          $ref: '#/components/responses/AiNotComment'
+        '422':
+          $ref: '#/components/responses/AiCommentInvalid'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/comment/suggested-product:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    put:
+      tags: [AI agent connector]
+      operationId: inclamoAiCommentSuggestProduct
+      summary: Suggest the product a post shows
+      description: |
+        For a person to confirm. It is shown to the team and to the agent, and is
+        not offered to a commenter before that.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id]
+              properties:
+                product_id: {type: string, description: Shopify's number of the product or its global id.}
+                variant_id: {type: ['string', 'null']}
+      responses:
+        '200':
+          description: The suggestion is kept.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suggested_product]
+                properties:
+                  suggested_product:
+                    $ref: '#/components/schemas/AiCommentProduct'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          description: '`product_not_found`: the store has no such product, or it is not for sale; or `no_comment`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`product_confirmed`: a person chose one already; or `not_comment`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/AiCommentUnavailable'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
     parameters:
@@ -4408,6 +4598,325 @@ paths:
         '502':
           $ref: '#/components/responses/CommentStoreUnavailable'
 
+  /api/v1/accounts/{account_id}/inclamo/comments/agent:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comments]
+      operationId: inclamoCommentAgent
+      summary: The AI agent in the store's comments
+      description: |
+        The store's switch, the mode of each category with its counter of drafts,
+        the turns taken of each ceiling, and why the agent stands still.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+    put:
+      tags: [Comments]
+      operationId: inclamoCommentAgentSwitch
+      summary: Turn "AI answers comments" on or off
+      description: |
+        On hands the comments inboxes to the connected AI agent; off takes them
+        back, and every conversation the agent had is the team's at once. An AI
+        service that cannot be told of it now is told again later.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          description: |
+            The switch stays off: `agent_not_connected`, `agent_busy` (another
+            change of the agent's inboxes goes on), `agent_inbox_has_bot` (a
+            comments inbox has another bot) or `agent_refused` (the AI service
+            refused, with its words in `reason`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`switch_missing`: `enabled` is not `true` or `false`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          description: '`agent_not_answered`: the AI service did not answer. The switch stays off.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/agent/modes/{category}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - name: category
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/CommentCategory'
+    put:
+      tags: [Comments]
+      operationId: inclamoCommentAgentMode
+      summary: Change what the agent may do by itself in a category
+      description: |
+        A mode, automatic public replies, or both. Automatic public replies can be
+        turned on once at least 95 % of the category's last 50 decided drafts were
+        sent without an edit; the category then goes by itself. Another mode turns
+        them off.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: {type: string, enum: [auto, draft, team_only]}
+                automatic_replies: {type: boolean}
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          description: '`unknown_category`; or `comments_off`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`unknown_mode`; or `not_earned`: the category has not enough drafts sent without an edit.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/agent/stops/{id}/lift:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer}
+    post:
+      tags: [Comments]
+      operationId: inclamoCommentAgentGoOn
+      summary: Let the agent go on before a ceiling or a pause ends by itself
+      description: What was counted before counts anew.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '422':
+          description: '`stop_ends_by_itself`: a limit of public replies, which nobody lifts.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/conversations/{conversation_id}/agent:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Comments]
+      operationId: inclamoCommentConversationAgent
+      summary: What the AI agent did and proposed in a conversation of comments
+      responses:
+        '200':
+          description: The agent's last turn, its proposals, the newest first, and its suggestion of a product.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [turn, proposals, suggested_product]
+                properties:
+                  turn:
+                    type: ['object', 'null']
+                    properties:
+                      comment_id: {type: integer}
+                      state:
+                        type: string
+                        enum: [open, finished, passed]
+                        description: '`passed`: the comment went to the team without a turn.'
+                      result:
+                        type: ['string', 'null']
+                        description: |
+                          The conversation's state after the turn, or what kept the
+                          comment from having one (a kind of CommentAgentStop).
+                      begun_at: {type: string, format: date-time}
+                      finished_at: {type: ['string', 'null'], format: date-time}
+                  proposals:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommentProposal'
+                  suggested_product:
+                    $ref: '#/components/schemas/CommentSuggestedProduct'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          description: '`not_comments`: the conversation holds no comments.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/drafts:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comments]
+      operationId: inclamoCommentDrafts
+      summary: The AI agent's drafts that wait for a person
+      description: Of the posts the member may see, the oldest first, 25 to a page.
+      parameters:
+        - $ref: '#/components/parameters/CommentsAfter'
+      responses:
+        '200':
+          description: The drafts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [drafts, page]
+                properties:
+                  drafts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommentProposal'
+                  page:
+                    type: object
+                    required: [has_more, cursor]
+                    properties:
+                      has_more: {type: boolean}
+                      cursor: {type: ['string', 'null']}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/drafts/{id}/send:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentDraftId'
+    post:
+      tags: [Comments]
+      operationId: inclamoCommentDraftSend
+      summary: Send a draft, as it is or edited
+      description: |
+        The words stay the agent's work: an edited public text ends with the AI
+        marker too, and may hold no link, contact or order number. A public reply
+        becomes a message of the conversation and is published by its job; the
+        other actions are carried out before the answer. A draft the platform
+        refused waits on.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: ['string', 'null']
+                  description: The edited text, without the marker; without it the draft goes as it is.
+      responses:
+        '200':
+          description: The draft was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentProposal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          $ref: '#/components/responses/CommentDraftDecided'
+        '422':
+          description: |
+            Nothing was sent. As for a person's own action (CommentActionRefused),
+            or because of the edited text: `link_in_text`, `contact_in_text`,
+            `order_number_in_text`, or `text_not_taken` with one for a hide or a like.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/CommentOutcomeUnknown'
+
+  /api/v1/accounts/{account_id}/inclamo/comments/drafts/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentDraftId'
+    post:
+      tags: [Comments]
+      operationId: inclamoCommentDraftReject
+      summary: Reject a draft
+      description: Nothing is published. The conversation is resolved when nothing else in it waits.
+      responses:
+        '200':
+          description: The draft was rejected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentProposal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          $ref: '#/components/responses/CommentDraftDecided'
+        '422':
+          description: '`comment_deleted`: its author deleted the comment, and the draft went with it.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
 components:
   securitySchemes:
     userApiKey:
@@ -4565,6 +5074,13 @@ components:
       in: path
       required: true
       description: The helpdesk's id of a comment.
+      schema:
+        type: integer
+    CommentDraftId:
+      name: id
+      in: path
+      required: true
+      description: The id of a draft of the AI agent.
       schema:
         type: integer
     CommentsAfter:
@@ -4888,7 +5404,7 @@ components:
           schema:
             $ref: '#/components/schemas/ChatwootError'
     AiProposalRefused:
-      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, or `tiktok_shop_conversation` in a TikTok Shop conversation, whose orders are TikTok's).
+      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, `tiktok_shop_conversation` in a TikTok Shop conversation, whose orders are TikTok's, or `comment_conversation` in one of public comments).
       content:
         application/json:
           schema:
@@ -4978,6 +5494,42 @@ components:
             $ref: '#/components/schemas/OverlayError'
     CommentOutcomeUnknown:
       description: '`outcome_unknown`: the platform did not answer, so it is not known whether it acted. The action is kept as `unknown` and is not repeated blindly.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    AiNotComment:
+      description: '`not_comment`: the conversation holds no comments.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    AiNoComment:
+      description: '`no_comment`: no comment of this person waits for the agent. The turn ends without an action.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    AiCommentDeleted:
+      description: '`comment_deleted`: its author deleted the comment. The turn ends without an action.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    AiCommentInvalid:
+      description: '`invalid_request`: a field is missing or unknown.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    AiCommentUnavailable:
+      description: '`platform_unavailable`: the platform or the store did not answer; nothing is known to have happened.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentDraftDecided:
+      description: '`draft_decided`: somebody sent or rejected it already, or the comment was answered.'
       content:
         application/json:
           schema:
@@ -6639,8 +7191,11 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          enum: [tiktok_shop, null]
-          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), otherwise null.'
+          enum: [tiktok_shop, facebook_comment, instagram_comment, null]
+          description: |
+            `tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md
+            §5.5); `facebook_comment` or `instagram_comment` for one of public
+            comments (§5.6); otherwise null.
         status:
           type: string
         inbox_id:
@@ -6948,7 +7503,7 @@ components:
       additionalProperties: true
     CommentPost:
       type: object
-      required: [id, platform, comment_account_id, external_id, ad, caption, media_type, permalink, preview_url, posted_at, active_at, product]
+      required: [id, platform, comment_account_id, external_id, ad, caption, media_type, permalink, preview_url, posted_at, active_at, product, suggested_product]
       properties:
         id: {type: integer}
         platform: {type: string, enum: [facebook, instagram]}
@@ -6965,6 +7520,8 @@ components:
           oneOf:
             - $ref: '#/components/schemas/CommentProduct'
             - type: 'null'
+        suggested_product:
+          $ref: '#/components/schemas/CommentSuggestedProduct'
         counts:
           type: object
           description: Conversations that wait for a person, and comments received, hidden, and older ones that are only counted.
@@ -6989,6 +7546,264 @@ components:
           properties:
             id: {type: integer}
             name: {type: string}
+    CommentCategory:
+      type: string
+      enum: [spam, scam, abuse, wants_to_buy, product_question, praise, order_question, personal_data, complaint, threat, competitor, other_language, other]
+    CommentAgent:
+      type: object
+      required: [enabled, available, changed_by, changed_at, modes, turns, stops]
+      properties:
+        enabled: {type: boolean, description: The switch "AI answers comments".}
+        available: {type: boolean, description: Whether an AI agent is connected that could have them.}
+        changed_by:
+          $ref: '#/components/schemas/CommentAgentPerson'
+        changed_at: {type: ['string', 'null'], format: date-time}
+        modes:
+          type: array
+          description: Every category, also one the store never changed.
+          items:
+            type: object
+            required: [category, mode, automatic_replies, drafts, automatic_replies_offered, changed_by, changed_at]
+            properties:
+              category:
+                $ref: '#/components/schemas/CommentCategory'
+              mode: {type: string, enum: [auto, draft, team_only]}
+              automatic_replies:
+                type: boolean
+                description: Whether its public replies go without a person. Without this, `auto` still drafts them.
+              drafts:
+                type: object
+                description: Its last decided drafts of public replies.
+                required: [decided, unedited, needed]
+                properties:
+                  decided: {type: integer, description: 'How many of them there are, at most `needed`.'}
+                  unedited: {type: integer, description: How many a person sent without an edit.}
+                  needed: {type: integer, examples: [50]}
+              automatic_replies_offered: {type: boolean, description: The category earned automatic public replies and does not have them.}
+              changed_by:
+                $ref: '#/components/schemas/CommentAgentPerson'
+              changed_at: {type: ['string', 'null'], format: date-time}
+        turns:
+          type: array
+          description: The store's ceilings of turns.
+          items:
+            type: object
+            required: [kind, used, limit]
+            properties:
+              kind: {type: string, enum: [turns_hour, turns_day]}
+              used: {type: integer}
+              limit: {type: integer}
+        stops:
+          type: array
+          description: Why the agent stands still now, the newest first.
+          items:
+            $ref: '#/components/schemas/CommentAgentStop'
+      additionalProperties: true
+    CommentAgentPerson:
+      type: ['object', 'null']
+      properties:
+        id: {type: integer}
+        name: {type: string}
+    CommentAgentStop:
+      type: object
+      required: [id, kind, started_at, ends_at, comments, comment_account, post, liftable, lifted_at]
+      properties:
+        id: {type: integer}
+        kind:
+          type: string
+          enum: [turns_hour, turns_day, replies_post, replies_account, platform_blocked, platform_suppressed]
+          description: |
+            A ceiling of turns (every comment goes to the team), a limit of public
+            replies (those replies are refused), or a pause because the platform
+            objected to something of the account or kept its AI replies from the
+            public.
+        started_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        comments: {type: integer, description: Comments that went to the team because of it.}
+        comment_account:
+          type: ['object', 'null']
+          properties:
+            id: {type: integer}
+            platform: {type: string}
+            name: {type: ['string', 'null']}
+        post:
+          type: ['object', 'null']
+          properties:
+            id: {type: integer}
+            caption: {type: ['string', 'null']}
+        liftable: {type: boolean, description: Whether an administrator may let the agent go on.}
+        lifted_at: {type: ['string', 'null'], format: date-time}
+      additionalProperties: true
+    CommentSuggestedProduct:
+      type: ['object', 'null']
+      description: The product the AI agent suggests for the post; null once a person confirmed one.
+      properties:
+        id: {type: string}
+        variant_id: {type: ['string', 'null']}
+        title: {type: string}
+        suggested_at: {type: string, format: date-time}
+    CommentProposal:
+      type: object
+      description: An action the AI agent proposed for a comment. A draft is one in the state `draft`.
+      required: [id, state, action, category, language, comment_id, message_id, conversation_id, platform, post, author_name, text, sent_text, edited, introduction, marker, product, reason, refusal, decided_by, decided_at, created_at]
+      properties:
+        id: {type: integer}
+        state:
+          type: string
+          enum: [draft, taken, done, failed, unknown, refused, rejected, withdrawn]
+          description: |
+            `draft` waits for a person. `taken` is on its way, `done` is on the
+            platform, `failed` was refused by it, `unknown` got no answer.
+            `refused`: the helpdesk refused the agent. `rejected` by a person, or
+            answered in words of their own. `withdrawn`: the comment went away or
+            was answered first, or a reply that waited for its moment needed a
+            person when it came.
+        action: {type: string, enum: [reply, send_product, private_message, hide, like]}
+        category:
+          $ref: '#/components/schemas/CommentCategory'
+        language: {type: string, description: BCP 47.}
+        comment_id: {type: integer}
+        message_id: {type: ['integer', 'null'], description: The comment's message.}
+        conversation_id: {type: ['integer', 'null'], description: The conversation's display id.}
+        platform: {type: string, enum: [facebook, instagram]}
+        post:
+          type: object
+          properties:
+            id: {type: integer}
+            caption: {type: ['string', 'null']}
+        author_name: {type: ['string', 'null']}
+        text: {type: ['string', 'null'], description: As the agent proposed it; null once the comment's author deleted the comment.}
+        sent_text: {type: ['string', 'null'], description: 'As a person sent it, without the marker.'}
+        edited: {type: boolean}
+        introduction: {type: ['string', 'null'], description: What a private message opens with.}
+        marker: {type: ['string', 'null'], description: The words the helpdesk ends a public reply with.}
+        product:
+          type: ['object', 'null']
+          properties:
+            id: {type: string}
+            variant_id: {type: ['string', 'null']}
+            title: {type: ['string', 'null']}
+        reason:
+          type: ['string', 'null']
+          description: |
+            A code: why it was refused, failed or was withdrawn. A withdrawn one has
+            `comment_deleted` (the comment or its conversation), `comment_hidden`,
+            `answered`, `switched_off`, `paused`, `mode_changed`, `comment_edited`
+            or `taken_over`.
+        refusal:
+          type: ['object', 'null']
+          description: Why the draft cannot be sent now.
+          properties:
+            code: {type: string}
+            message: {type: string}
+        decided_by:
+          $ref: '#/components/schemas/CommentAgentPerson'
+        decided_at: {type: ['string', 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+      additionalProperties: true
+    AiCommentProduct:
+      type: object
+      required: [product_id, variant_id, title, price, available]
+      properties:
+        product_id: {type: string}
+        variant_id: {type: ['string', 'null']}
+        title: {type: string}
+        price:
+          type: ['object', 'null']
+          description: The variant's, or the lowest among what can be bought now.
+          properties:
+            amount: {type: string, examples: ['89.00']}
+            currency: {type: string, examples: [GBP]}
+        available: {type: boolean}
+    AiComment:
+      type: object
+      required: [platform, post, comment, thread, allowed, where_to_buy]
+      properties:
+        platform: {type: string, enum: [facebook, instagram]}
+        post:
+          type: object
+          required: [id, kind, caption, url, product, suggested_product]
+          properties:
+            id: {type: string}
+            kind: {type: string, enum: [post, video, ad]}
+            caption: {type: string}
+            url: {type: ['string', 'null']}
+            product:
+              description: The product a person confirmed.
+              oneOf:
+                - $ref: '#/components/schemas/AiCommentProduct'
+                - type: 'null'
+            suggested_product:
+              description: The agent's suggestion that nobody confirmed yet.
+              oneOf:
+                - $ref: '#/components/schemas/AiCommentProduct'
+                - type: 'null'
+        comment:
+          type: object
+          required: [id, text, author, created_at]
+          properties:
+            id: {type: string}
+            text: {type: string}
+            author: {type: ['string', 'null']}
+            created_at: {type: ['string', 'null'], format: date-time}
+        thread:
+          type: array
+          description: The last 30 comments of the conversation, oldest first.
+          items:
+            type: object
+            required: [id, author, text, created_at, state]
+            properties:
+              id: {type: string}
+              author: {type: string, enum: [person, store, agent]}
+              text: {type: string, description: Empty once its author deleted it.}
+              created_at: {type: ['string', 'null'], format: date-time}
+              state: {type: string, enum: [visible, hidden, deleted]}
+        allowed:
+          type: object
+          description: What the platform and the time still permit for the comment.
+          required: [reply, send_product, private_message, hide, like]
+          properties:
+            reply: {type: boolean}
+            send_product: {type: boolean}
+            private_message: {type: boolean}
+            hide: {type: boolean}
+            like: {type: boolean}
+        where_to_buy: {type: ['string', 'null'], description: Where a platform without private messages sends a buyer to; otherwise null.}
+      additionalProperties: true
+    AiCommentProposal:
+      type: object
+      required: [comment_id, category, language, action]
+      properties:
+        comment_id: {type: string, examples: ['905']}
+        category:
+          $ref: '#/components/schemas/CommentCategory'
+        language: {type: string, description: 'The comment''s language, BCP 47.', examples: [en]}
+        action: {type: string, enum: [reply, send_product, private_message, hide, like]}
+        text:
+          type: string
+          maxLength: 4000
+          description: |
+            Needed for `reply` and `private_message`; with `send_product`, what there
+            is to say beside the product. No address, contact or order number.
+            Markdown is taken out before it is checked, shown or sent.
+        introduction:
+          type: string
+          maxLength: 4000
+          description: |
+            Needed for `send_product` and `private_message`: the store's AI
+            introduction in that language. The helpdesk puts it first.
+        product_id: {type: string, description: 'Needed for `send_product`: the confirmed product, or one the comment itself names.'}
+        variant_id: {type: ['string', 'null']}
+    AiCommentOutcome:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: {type: string, enum: [done, draft, refused]}
+        id: {type: string, description: Of what was done or drafted.}
+        reason:
+          type: string
+          description: Why it was refused; nothing happened.
+          enum: [team_only, topic_off, not_offered, limit, paused, already_sent, too_late, link_in_text, contact_in_text, order_number_in_text, repeated_text, text_too_long, no_product, product_not_available, comment_hidden, complaint_not_hidden]
     CommentConversation:
       type: object
       required: [id, status, assignee, commenter, comments, hidden, last_comment]

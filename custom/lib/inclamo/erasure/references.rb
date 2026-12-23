@@ -28,8 +28,13 @@ module Inclamo
         # with the thread (thread_id, comment_id, ON DELETE CASCADE).
         'inclamo_comment_accounts' => { 'account_id' => :cascade },
         'inclamo_comment_actions' => { 'account_id' => :cascade },
+        'inclamo_comment_agent_stops' => { 'account_id' => :cascade },
+        'inclamo_comment_agents' => { 'account_id' => :cascade },
+        'inclamo_comment_modes' => { 'account_id' => :cascade },
         'inclamo_comment_posts' => { 'account_id' => :cascade },
+        'inclamo_comment_proposals' => { 'account_id' => :cascade },
         'inclamo_comment_threads' => { 'account_id' => :cascade, 'contact_inbox_id' => :cascade, 'conversation_id' => :nullify },
+        'inclamo_comment_turns' => { 'account_id' => :cascade },
         'inclamo_comments' => { 'account_id' => :cascade },
         # The tickets' contact is never a shopper (Erasure::Ticket).
         'inclamo_data_request_inboxes' => { 'account_id' => :cascade, 'contact_id' => :nullify },

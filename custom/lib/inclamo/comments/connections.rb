@@ -18,7 +18,8 @@ module Inclamo
     #   Comments written meanwhile open conversations only after a new sign-in;
     #   any other break is a new start.
     #
-    # A new comments inbox is the team's: nothing gives it to the AI agent.
+    # A new comments inbox is the team's, until the store's switch gives it to
+    # the AI agent (Inclamo::Comments::Agent::Switch).
     module Connections
       # Why an account's comments are not received although its switch is on.
       NOT_OFFERED = 'not_offered' # the installation's switch or its list

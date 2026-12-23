@@ -25,7 +25,8 @@ module Inclamo
         {
           id: record.id, platform: record.platform, comment_account_id: record.comment_account_id, external_id: record.external_id,
           ad: record.ad, caption: record.caption, media_type: record.media_type, permalink: record.permalink, preview_url: record.preview_url,
-          posted_at: record.posted_at, active_at: record.active_at, product: product(record)
+          posted_at: record.posted_at, active_at: record.active_at, product: product(record),
+          suggested_product: Agent::Overview.suggested(record)
         }.merge(counts ? { counts: counts } : {})
       end
 

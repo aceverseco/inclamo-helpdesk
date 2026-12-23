@@ -33,6 +33,8 @@ class Inclamo::Comment < ApplicationRecord
   belongs_to :message, optional: true
   belongs_to :direct_message, class_name: 'Message', optional: true
   has_many :actions, class_name: 'Inclamo::CommentAction', inverse_of: :comment, dependent: :delete_all
+  # What the AI agent proposed for it.
+  has_many :proposals, class_name: 'Inclamo::CommentProposal', inverse_of: :comment, dependent: :delete_all
 
   enum :state, STATES.index_with(&:itself), validate: true
 
@@ -44,6 +46,9 @@ class Inclamo::Comment < ApplicationRecord
 
   scope :received, -> { where(own: false).where.not(thread_id: nil) }
   scope :present_on_platform, -> { where.not(state: DELETED_STATES) }
+
+  # A deleted comment takes the agent's turn and drafts with it.
+  after_update_commit -> { Inclamo::Comments::Agent::Turns.comment_gone!(self) }, if: -> { saved_change_to_state? && deleted_on_platform? && !own? }
 
   delegate :comment_account, :platform_rules, to: :post
 

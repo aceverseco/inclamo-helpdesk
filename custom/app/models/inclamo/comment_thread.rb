@@ -26,6 +26,7 @@ class Inclamo::CommentThread < ApplicationRecord
     return if ids.empty?
 
     Inclamo::CommentAction.where(comment_id: ids).update_all(content: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+    Inclamo::Comments::Agent::Turns.conversation_gone!(ids)
     comments.where(id: ids).update_all(text: nil, author_name: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
   end
 

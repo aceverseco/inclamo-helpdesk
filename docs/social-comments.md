@@ -5,7 +5,9 @@ and Instagram posts and ads, and the team can answer them there: a public
 reply, one private message, hide, like and delete. Each connected Page or
 Instagram account gets an inbox for its comments, and each commenter one
 conversation per post. The behavior is described in
-[behavior/social-comments/spec.md](behavior/social-comments/spec.md).
+[behavior/social-comments/spec.md](behavior/social-comments/spec.md), and that
+of the AI agent there in
+[behavior/social-comments/agent.md](behavior/social-comments/agent.md).
 
 This page is for the operator of an installation. It is off by default.
 
@@ -55,8 +57,9 @@ For each Page connected in an offered account the helpdesk makes an inbox named
 one more for the Instagram account linked to the Page. A Page connected before comments were
 turned on gets its inbox within five minutes, one connected later at once. Who
 joins or leaves the Page's inbox afterwards joins or leaves its inboxes of
-comments too. These inboxes are the team's: the AI agent does not answer in them
-and is not offered them, and an SLA policy for all inboxes leaves them out.
+comments too. These inboxes are the team's until an administrator turns the AI
+agent on for them (§6); the AI agent page does not offer them, and an SLA policy
+for all inboxes leaves them out.
 
 A Page or an Instagram account belongs to one account of the installation. When
 a second one connects the same Page, the comments stay with the first.
@@ -86,7 +89,8 @@ where Chatwoot keeps it, and signs each call with the app's secret. It sends
 what a team member does (the text of a reply or of a private message, the id of
 the comment to hide, like or delete) and asks for the posts and comments of the
 connected accounts. It subscribes the Page to `feed` and keeps the fields the
-Page already has. Nothing is published that a person did not send.
+Page already has. Nothing is published that a person did not send, unless the
+store lets its AI agent do it (§6).
 
 A comment comes with Meta's event, and the posts of the last 30 days are read
 beside that: every ten minutes on Facebook, every five on Instagram. That reading
@@ -103,7 +107,8 @@ confirmed for it. For each comment that opened a conversation: its text, its
 author's name and id, when it was written and what was done with it. A comment
 written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
-loses its text everywhere; one the store deleted keeps it with a mark.
+loses its text everywhere, the AI agent's notes about it included; one the store
+deleted keeps it with a mark.
 Deleting a contact or a conversation in the helpdesk deletes the text of their
 comments, and deleting the account deletes everything. The section's own log
 lines, the webhooks' included, hold no token, no comment's text and no
@@ -111,7 +116,62 @@ commenter's name. A comment shown under its post is a message, and Chatwoot logs
 its live updates of messages with their text and the contact's name, as it does
 for every channel: keep those logs as you keep the messages.
 
-## 6. Switching it off
+For each action the AI agent proposed: what it was, the category and language it
+named, its text as proposed and as sent, what became of it, and who decided
+about a draft and when. The texts go with the comment's. A refused proposal
+keeps no text. A deleted conversation takes its drafts and the replies that wait
+with it: nothing of them comes out under the person's next comment.
+
+## 6. The AI agent
+
+An account whose AI agent is connected (the **AI agent** page) can let it work on
+comments too, with the switch "AI answers comments". It is off until an
+administrator turns it on, and it gives the agent every inbox of comments of the
+account, also one made later. The agent proposes an action for each new comment
+and the helpdesk decides what becomes of it
+([ai-connector.md](ai-connector.md) §5.6):
+
+| Comment | At first |
+| --- | --- |
+| Spam, scam, abuse | Hidden by itself |
+| Wants to buy | The product is sent privately by itself, the public line is a draft |
+| Praise | Liked by itself |
+| Personal data | A private message, then the comment is hidden, by itself |
+| Product question, order question | Drafts |
+| Complaint, threat, competitor, another language, other | The team's |
+
+An administrator changes each: by itself, draft, or team only. The change counts
+for a reply that waits for its moment too. A complaint is never hidden, whatever
+else the agent calls it: of several categories named for one comment the
+strictest holds. Public replies stay drafts everywhere until at least 95 % of a
+category's last 50 decided drafts were sent without an edit; then automatic
+replies are offered for it, and an administrator may turn them on.
+
+Every public text that began as the agent's ends with "(AI assistant)" in the
+comment's language, also after a person edited it, and holds no link, contact or
+order number. It is checked as it will be read, without markdown. The check would
+rather refuse a harmless text, such as one that names an account or misses the
+space after a full stop ("stock.in oak"); a person may then type a reply of their
+own. A reply a person types has no such mark.
+
+What holds the agent back, the same for every account:
+
+| Limit | Value |
+| --- | --- |
+| Public replies | 1 to a comment, 2 in a conversation, 20 an hour under a post, 60 an hour for a Page or Instagram account, 20 seconds apart |
+| The same public text | Once in 7 days |
+| Private messages | 1 to a person a day |
+| Comments given to the agent | 100 an hour and 500 a day for an account |
+| Pause after a spam block of Meta | One day for the Page or Instagram account |
+
+A comment above a limit goes to the team, and the section says why. An
+administrator can end a pause, or let the agent go on after a ceiling of comments.
+During a pause the agent gets no comments of that Page or Instagram account.
+
+Turning the switch off gives every comment the agent had to the team at once. Its
+drafts stay, for the team to send or reject.
+
+## 7. Switching it off
 
 Take the platform's variable out, or set it to `false`, and restart. The
 section disappears for the platform, nothing is received, read or answered, and

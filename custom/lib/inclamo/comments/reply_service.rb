@@ -9,13 +9,15 @@ module Inclamo
     # Chatwoot's Retry; what is not published is marked as not sent, with the
     # reason in the account's language.
     #
-    # Only what a person sent is published, a macro they ran included. A
+    # Only what a person sent is published, a macro they ran included, and what
+    # the helpdesk decided for the AI agent (Inclamo::Comments::Agent). A
     # greeting, an auto-resolve text, a survey, an automation rule's and any
     # other message without a person behind it is marked as not sent.
     #
     # The reply answers the comment chosen in the thread, else the commenter's
     # last one, in plain text; an attachment is refused before the platform is
-    # called.
+    # called. One that began as the AI agent's answers the comment it was written
+    # for, in the very words that were decided.
     #
     # Nothing is published twice. The action's row (Inclamo::CommentAction, one
     # per message) is taken under the comment's lock before the call, so of two
@@ -29,12 +31,6 @@ module Inclamo
       # the client's time limits end every run sooner. An older one was left by
       # a process that stopped.
       AT_WORK_FOR = 10.minutes
-
-      # The renderer's channel whose messages hold text only.
-      PLAIN_TEXT_CHANNEL = 'Channel::Sms'
-      # What that renderer leaves or writes twice: a crossed-out word's marks, and
-      # a link whose words are its address.
-      PLAIN = [[/~~(?=\S)(.+?)(?<=\S)~~/, '\1'], [%r{<(https?://[^>\s]+)>}, '\1'], [%r{\[(https?://[^\]\s]+)\]\(\1\)}, '\1']].freeze
 
       REASON_LIMIT = 500
 
@@ -70,7 +66,7 @@ module Inclamo
 
       def publish
         text = sendable_text
-        comment = @action&.comment || Mapping.answered_comment(@message)
+        comment = @action&.comment || decision&.comment || Mapping.answered_comment(@message)
         raise NotAllowed, :nothing_to_answer unless comment
 
         client = client_of(comment.comment_account)
@@ -82,22 +78,26 @@ module Inclamo
       end
 
       def sendable_text
-        raise NotAllowed, :automatic_message unless person_sent?
+        raise NotAllowed, :automatic_message unless person_sent? || decision
         raise NotAllowed, :attachment if @message.attachments.exists?
         raise NotAllowed, :unsupported_content unless @message.text?
 
-        plain_text.presence || raise(NotAllowed, :text_missing)
+        # A decided text is plain already, and ends with the AI marker: rendered
+        # once more it could lose it.
+        text = decision ? @message.content.to_s.strip : PlainText.of(@message.content)
+        text.presence || raise(NotAllowed, :text_missing)
+      end
+
+      # What the helpdesk decided for the AI agent, when this message is that.
+      def decision
+        return @decision if defined?(@decision)
+
+        @decision = Agent.decision_on(@message)
       end
 
       def person_sent?
         @message.outgoing? && @message.sender.is_a?(::User) &&
           @message.content_attributes['automation_rule_id'].blank? && @message.additional_attributes.to_h['campaign_id'].blank?
-      end
-
-      # The message without markdown; a link stays as its address.
-      def plain_text
-        content = PLAIN.reduce(@message.content.to_s) { |text, (marked, words)| text.gsub(marked, words) }
-        ::Messages::MarkdownRendererService.new(content, PLAIN_TEXT_CHANNEL).render.to_s.strip
       end
 
       # Takes the message's action for this run: :new, :unknown when an earlier
@@ -116,8 +116,9 @@ module Inclamo
           unknown = @action&.unsettled?
           refuse_if(comment.platform_rules.refusal(:public_reply, comment)) unless unknown
 
-          @action = Inclamo::CommentAction.begin!(comment: comment, kind: Inclamo::CommentAction::PUBLIC_REPLY, user: @message.sender, message: @message,
-                                                  content: text)
+          # The AI agent is no person: its action names none.
+          person = @message.sender if @message.sender.is_a?(::User)
+          @action = Inclamo::CommentAction.begin!(comment: comment, kind: Inclamo::CommentAction::PUBLIC_REPLY, user: person, message: @message, content: text)
           # A row that was pending already changes nothing else in begin!.
           @action.touch
           unknown ? :unknown : :new
@@ -159,6 +160,7 @@ module Inclamo
 
       def fail_message(refused)
         ::Messages::StatusUpdateService.new(@message, 'failed', reason_of(refused).first(REASON_LIMIT)).perform
+        Agent::Outcome.not_published(@message, refused.code)
       end
 
       # The reply's own words for the reason when it has them, else the words

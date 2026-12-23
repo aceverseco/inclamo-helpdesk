@@ -17,9 +17,12 @@ RSpec.describe 'The addresses of the Comments section' do
     [:get, 'accounts'], [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:get, 'waiting'], [:get, 'posts'], [:get, 'posts/1'], [:get, 'posts/1/conversations'],
     [:put, 'posts/1/product'], [:delete, 'posts/1/product'], [:get, 'products'], [:get, 'conversations/1/card'], [:post, 'items/1/hide'],
     [:delete, 'items/1/hide'], [:post, 'items/1/like'], [:delete, 'items/1/like'], [:delete, 'items/1'], [:post, 'items/1/private_message'],
-    [:get, 'items/1/private_message/draft']
+    [:get, 'items/1/private_message/draft'], [:get, 'agent'], [:put, 'agent'], [:put, 'agent/modes/spam'], [:post, 'agent/stops/1/lift'],
+    [:get, 'conversations/1/agent'], [:get, 'drafts'], [:post, 'drafts/1/send'], [:post, 'drafts/1/reject']
   ]
-  of_administrators = [[:patch, 'accounts/1'], [:post, 'accounts/1/recheck']]
+  of_administrators = [
+    [:patch, 'accounts/1'], [:post, 'accounts/1/recheck'], [:put, 'agent'], [:put, 'agent/modes/spam'], [:post, 'agent/stops/1/lift']
+  ]
 
   def call(verb, path, user: agent)
     public_send(verb, "#{root}/#{path}", headers: user&.create_new_auth_token, as: :json)
@@ -28,7 +31,7 @@ RSpec.describe 'The addresses of the Comments section' do
 
   around { |example| with_comments_on { example.run } }
 
-  it 'leave the accounts of comments to administrators' do
+  it 'leave the accounts of comments and the AI agent in them to administrators' do
     of_administrators.each { |verb, path| expect(call(verb, path)).to eq([403, 'forbidden']), "#{verb} #{path}" }
     (addresses - of_administrators).each { |verb, path| expect(call(verb, path)).not_to eq([403, 'forbidden']), "#{verb} #{path}" }
   end

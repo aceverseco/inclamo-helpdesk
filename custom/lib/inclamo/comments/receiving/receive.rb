@@ -93,7 +93,9 @@ module Inclamo
 
         def open_conversation(post)
           thread = Mapping.find_or_create_thread!(post, author_id: @comment.author_id, author_name: @comment.author_name)
-          Display.show!(create!(post, thread: thread, **said), @parent)
+          comment = create!(post, thread: thread, **said)
+          Agent::Turns.admit!(comment)
+          Display.show!(comment, @parent)
           :received
         end
 
@@ -123,6 +125,7 @@ module Inclamo
         def show_team_reply(post, answered)
           Display.show!(create!(post, own: true, thread: answered.thread, **said), answered)
           answered.update!(reply_external_id: @comment.external_id) if !answered.own? && answered.reply_external_id.blank?
+          Agent::Turns.team_answered!(answered)
           :team_reply
         end
 

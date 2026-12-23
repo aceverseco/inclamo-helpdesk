@@ -7,7 +7,8 @@ module Inclamo
     # files the shopper sent in all of it. Private notes, activity messages and
     # Chatwoot's own template messages are left out. `channel` is
     # "tiktok_shop" for a TikTok Shop conversation (docs/ai-connector.md
-    # §5.5), else nil.
+    # §5.5), "facebook_comment" or "instagram_comment" for one of comments
+    # (§5.6), else nil.
     class History
       DEFAULT_LIMIT = 30
       MAX_LIMIT = 100
@@ -21,7 +22,7 @@ module Inclamo
       def as_json(*)
         {
           id: @conversation.display_id,
-          channel: Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation) ? Inclamo::TiktokShop::CHANNEL : nil,
+          channel: channel,
           status: @conversation.status,
           inbox_id: @conversation.inbox_id,
           priority: @conversation.priority,
@@ -32,6 +33,12 @@ module Inclamo
       end
 
       private
+
+      def channel
+        return Inclamo::TiktokShop::CHANNEL if Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+
+        Inclamo::Comments::Mapping.account_for(@conversation.inbox)&.platform_rules&.channel
+      end
 
       def public_messages
         @conversation.messages.where(message_type: %i[incoming outgoing], private: false)

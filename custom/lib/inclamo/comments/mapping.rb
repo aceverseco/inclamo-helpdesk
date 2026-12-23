@@ -110,9 +110,10 @@ module Inclamo
         { source_id: comment.external_id, content_attributes: { COMMENT_ATTRIBUTE => comment.id } }
       end
 
-      # The content_attributes of a message the action published or sent.
+      # The content_attributes of a message the action published or sent; one
+      # that began as the AI agent's says so (Inclamo::Comments::Agent).
       def action_message_attributes(action)
-        { COMMENT_ATTRIBUTE => action.comment_id, ACTION_ATTRIBUTE => action.id }
+        { COMMENT_ATTRIBUTE => action.comment_id, ACTION_ATTRIBUTE => action.id }.merge(Agent.message_attributes(action))
       end
 
       # --- the direct conversation ------------------------------------------

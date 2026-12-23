@@ -35,6 +35,9 @@ class Inclamo::CommentAction < ApplicationRecord
 
   validates :kind, inclusion: { in: KINDS }
 
+  # What the AI agent had to do with the comment follows its reply.
+  after_commit -> { Inclamo::Comments::Agent::Outcome.published(self) }, if: -> { persisted? && public_reply? && done? && saved_change_to_outcome? }
+
   scope :unsettled, -> { where(outcome: UNSETTLED) }
   scope :public_replies, -> { where(kind: PUBLIC_REPLY) }
   scope :private_messages, -> { where(kind: PRIVATE_MESSAGE) }
@@ -107,6 +110,7 @@ class Inclamo::CommentAction < ApplicationRecord
   # The platform refused, or never answered: `error` is the client's
   # (Inclamo::Comments::Error).
   def failed!(error)
+    Inclamo::Comments::Agent::Stops.blocked!(comment.comment_account) if error.is_a?(Inclamo::Comments::Error::Blocked)
     settle(error.outcome_unknown? ? 'unknown' : 'refused', error_code: error.code.to_s.presence || error.class.name.demodulize.underscore,
                                                            error_reason: error.reason&.first(255))
   end

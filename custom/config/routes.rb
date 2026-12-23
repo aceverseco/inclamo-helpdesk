@@ -164,6 +164,13 @@ namespace :api, defaults: { format: 'json' } do
               get 'products', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_products#index'
               post 'cards', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_cards#create'
             end
+            # The comment the agent has, and what it proposes for it (docs/ai-connector.md §5.6).
+            scope 'conversations/:conversation_id/comment' do
+              get '', to: '/api/v1/accounts/inclamo/ai_comments#show'
+              post 'actions', to: '/api/v1/accounts/inclamo/ai_comments#act'
+              post 'finish', to: '/api/v1/accounts/inclamo/ai_comments#finish'
+              put 'suggested-product', to: '/api/v1/accounts/inclamo/ai_comments#suggest_product'
+            end
           end
           # The account's TikTok Shop connections and a TikTok Shop conversation's
           # section (docs/tiktok-shop-channel.md).
@@ -192,6 +199,15 @@ namespace :api, defaults: { format: 'json' } do
             delete 'posts/:post_id/product', to: '/api/v1/accounts/inclamo/comment_products#destroy'
             get 'products', to: '/api/v1/accounts/inclamo/comment_products#index'
             get 'conversations/:conversation_id/card', to: '/api/v1/accounts/inclamo/comment_cards#show'
+            # The AI agent in the comments: its switch and modes, and its drafts.
+            get 'conversations/:conversation_id/agent', to: '/api/v1/accounts/inclamo/comment_agents#conversation'
+            get 'agent', to: '/api/v1/accounts/inclamo/comment_agents#show'
+            put 'agent', to: '/api/v1/accounts/inclamo/comment_agents#update'
+            put 'agent/modes/:category', to: '/api/v1/accounts/inclamo/comment_agents#mode'
+            post 'agent/stops/:id/lift', to: '/api/v1/accounts/inclamo/comment_agents#lift'
+            get 'drafts', to: '/api/v1/accounts/inclamo/comment_drafts#index'
+            post 'drafts/:id/send', to: '/api/v1/accounts/inclamo/comment_drafts#send_out'
+            post 'drafts/:id/reject', to: '/api/v1/accounts/inclamo/comment_drafts#reject'
             scope 'items/:comment_id' do
               post 'hide', to: '/api/v1/accounts/inclamo/comment_actions#hide'
               delete 'hide', to: '/api/v1/accounts/inclamo/comment_actions#show_again'
