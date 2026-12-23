@@ -54,6 +54,7 @@ module Inclamo
             id: record.id, state: record.state, action: record.action, category: record.category, language: record.language,
             comment_id: record.comment_id, message_id: comment.message_id, conversation_id: comment.thread&.conversation&.display_id, platform: comment.platform,
             post: { id: comment.post_id, caption: comment.post.caption }, author_name: comment.author_name,
+            comment: { text: comment.text, attachment_type: comment.attachment_type, written_at: comment.written_at },
             text: record.proposed_text, sent_text: record.sent_text, edited: record.edited, introduction: record.introduction,
             marker: (Marker.for(record.language) if record.reply?),
             product: record.product_id && { id: record.product_id, variant_id: record.variant_id, title: record.product_title },

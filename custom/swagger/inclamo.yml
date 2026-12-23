@@ -7740,7 +7740,7 @@ components:
     CommentProposal:
       type: object
       description: An action the AI agent proposed for a comment. A draft is one in the state `draft`.
-      required: [id, state, action, category, language, comment_id, message_id, conversation_id, platform, post, author_name, text, sent_text, edited, introduction, marker, product, reason, refusal, decided_by, decided_at, created_at]
+      required: [id, state, action, category, language, comment_id, message_id, conversation_id, platform, post, author_name, comment, text, sent_text, edited, introduction, marker, product, reason, refusal, decided_by, decided_at, created_at]
       properties:
         id: {type: integer}
         state:
@@ -7767,6 +7767,13 @@ components:
             id: {type: integer}
             caption: {type: ['string', 'null']}
         author_name: {type: ['string', 'null']}
+        comment:
+          type: object
+          description: The comment as it stands now. Its text is null once its author deleted it, or when it holds only an attachment.
+          properties:
+            text: {type: ['string', 'null']}
+            attachment_type: {type: ['string', 'null']}
+            written_at: {type: ['string', 'null'], format: date-time}
         text: {type: ['string', 'null'], description: As the agent proposed it; null once the comment's author deleted the comment.}
         sent_text: {type: ['string', 'null'], description: 'As a person sent it, without the marker.'}
         edited: {type: boolean}

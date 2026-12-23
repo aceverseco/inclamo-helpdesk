@@ -1,7 +1,9 @@
 <script setup>
 // The product a post sells: a person picks it once in the store's catalogue,
-// and may change or remove it. Emits `changed` with the post.
+// and may change or remove it. Until then one the AI agent suggests may be
+// confirmed. Emits `changed` with the post.
 import { ref } from 'vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ProductSearch from '../components/ProductSearch.vue';
 import { commentsApi } from './api';
@@ -37,6 +39,7 @@ const open = () => {
   dialog.value.open();
 };
 const choose = ({ product }) => save(() => commentsApi.confirmProduct(props.post.id, product.id));
+const confirm = () => save(() => commentsApi.confirmProduct(props.post.id, props.post.suggested_product.id));
 const remove = () => save(() => commentsApi.removeProduct(props.post.id));
 </script>
 
@@ -62,6 +65,14 @@ const remove = () => save(() => commentsApi.removeProduct(props.post.id));
           <button type="button" class="p-0 text-xs text-n-slate-11 disabled:opacity-50" :disabled="busy" data-testid="inclamo-post-product-remove" @click="remove">{{ t('COMMENTS.PRODUCT.REMOVE') }}</button>
         </span>
       </div>
+    </div>
+    <div v-else-if="post.suggested_product" class="flex flex-col gap-1" data-testid="inclamo-post-product-suggested">
+      <span class="break-words font-medium" data-testid="inclamo-post-product-suggested-name">{{ post.suggested_product.title || t('COMMENTS.PRODUCT.SUGGESTED_UNNAMED') }}</span>
+      <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.PRODUCT.SUGGESTED') }}</p>
+      <span class="flex flex-wrap gap-2">
+        <Button sm :label="t('COMMENTS.PRODUCT.CONFIRM')" :disabled="busy" data-testid="inclamo-post-product-confirm" @click="confirm" />
+        <Button sm faded slate :label="t('COMMENTS.PRODUCT.OTHER')" :disabled="busy" data-testid="inclamo-post-product-other" @click="open" />
+      </span>
     </div>
     <template v-else>
       <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.PRODUCT.NONE') }}</p>

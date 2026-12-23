@@ -2,7 +2,7 @@
 // The Pages, Instagram and TikTok accounts of the Comments section
 // (docs/social-comments.md): whether the comments of each are received and, when
 // not, why and since when. An administrator turns one on or off, signs the Page
-// in again and has it checked. One that needs attention is always on screen, the
+// in again and has it checked, and says where to buy for a TikTok account. One that needs attention is always on screen, the
 // others are a click away.
 import { computed, ref } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
@@ -14,6 +14,7 @@ import { commentsApi } from './api';
 import { commentAccounts, loadComments } from './state';
 import PageSignIn from './PageSignIn';
 import TiktokDisconnect from './TiktokDisconnect.vue';
+import WhereToBuy from './WhereToBuy.vue';
 
 // Instagram's own sign-in gives no comments; the installation's switch is not
 // the store's; a disconnected TikTok account is connected again (TiktokConnect).
@@ -70,6 +71,7 @@ const run = async (account, call) => {
   busy.value = null;
 };
 const turn = account => run(account, () => commentsApi.switchAccount(account.id, !account.enabled));
+const sayWhereToBuy = (account, where) => run(account, () => commentsApi.setWhereToBuy(account.id, where));
 const check = account => run(account, () => commentsApi.recheckAccount(account.id));
 const disconnect = account => run(account, () => commentsApi.disconnectTiktok(account.id));
 </script>
@@ -116,6 +118,7 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
         </p>
         <p v-if="account.inbox_name" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
 
+        <WhereToBuy v-if="isAdmin && isTiktok(account) && account.enabled" :value="account.where_to_buy" :disabled="busy !== null" @change="where => sayWhereToBuy(account, where)" />
         <div v-if="isAdmin" class="flex flex-wrap gap-3 text-xs">
           <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
             {{ account.enabled ? t('COMMENTS.ACCOUNTS.TURN_OFF') : t('COMMENTS.ACCOUNTS.TURN_ON') }}

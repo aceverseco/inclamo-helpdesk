@@ -31,7 +31,8 @@ RSpec.describe "The AI agent's drafts" do
       expect(listed['drafts'].first).to include(
         'id' => draft.id, 'state' => 'draft', 'action' => 'reply', 'category' => 'product_question', 'language' => 'en', 'platform' => 'facebook',
         'comment_id' => comment.id, 'message_id' => comment.message_id, 'conversation_id' => conversation.display_id, 'text' => 'It is 49 pounds and in stock.',
-        'marker' => '(AI assistant)', 'refusal' => nil, 'author_name' => 'Jamie Example', 'post' => { 'id' => commented_post.id, 'caption' => 'Our new desk lamp' }
+        'marker' => '(AI assistant)', 'refusal' => nil, 'author_name' => 'Jamie Example', 'post' => { 'id' => commented_post.id, 'caption' => 'Our new desk lamp' },
+        'comment' => include('text' => comment.text, 'attachment_type' => nil)
       )
       expect(section(:get, 'drafts', user: administrator)['drafts'].size).to eq(1)
 

@@ -2,7 +2,7 @@
 
 Behavior contract for this source revision.
 
-The AI agent in the store's comments: it proposes an action for a comment, and the helpdesk carries it out, keeps it as a draft for a person, or refuses it. The calls between the two are in [ai-connector.md](../../ai-connector.md) §5.6. These scenarios are covered by the overlay's own specs (`custom/spec/requests/inclamo/comments/agent_*_spec.rb`, `custom/spec/requests/inclamo/comments/tiktok/agent_spec.rb`, `custom/spec/lib/inclamo/comments/agent/`) and not by an end-to-end test, so `scripts/check-e2e-coverage.mjs` does not read this file.
+The AI agent in the store's comments: it proposes an action for a comment, and the helpdesk carries it out, keeps it as a draft for a person, or refuses it. The calls between the two are in [ai-connector.md](../../ai-connector.md) §5.6. These scenarios are covered by the overlay's own specs (`custom/spec/requests/inclamo/comments/agent_*_spec.rb`, `custom/spec/requests/inclamo/comments/tiktok/agent_spec.rb`, `custom/spec/lib/inclamo/comments/agent/`) and, for the screens, `CommentAgentDrafts.spec.js` and `CommentAgentSettings.spec.js` in `shims/app/javascript/dashboard/inclamo/specs/`, and not by an end-to-end test, so `scripts/check-e2e-coverage.mjs` does not read this file.
 
 ### Requirement: The store decides whether the agent answers comments
 The helpdesk SHALL have a switch "AI answers comments" per account, off until an administrator turns it on. Turning it on SHALL give the agent the account's comments inboxes, one made later included, beside the inboxes it has; turning it off SHALL take them back and give every conversation of comments that waits for the agent to the team at once. While it is off no conversation of comments SHALL be Pending.
@@ -108,6 +108,19 @@ A member of the comments inbox SHALL send a draft as it is, send it edited or re
 
 - **WHEN** somebody deletes the conversation and the person comments again
 - **THEN** nothing of the earlier draft or reply is published under the new comment
+
+### Requirement: The Comments section shows the agent's work
+The Comments section SHALL list the drafts that wait, each with its comment, what will happen and the words the helpdesk adds, and SHALL show under a comment the agent's drafts, what it did by itself and why it left the comment to the team. A draft that cannot be sent SHALL say why. A draft somebody else decided about SHALL stay on screen and say what became of it. The agent's settings SHALL be open to every member who may see the section, and SHALL be changed only by an administrator.
+
+#### Scenario: A colleague was first
+
+- **WHEN** a member changes a draft and sends it after a colleague rejected it
+- **THEN** nothing is published, and the member reads that it is decided, by whom and how
+
+#### Scenario: A member opens the settings
+
+- **WHEN** a member who is no administrator opens the agent's settings
+- **THEN** they read the switch, the modes, the turns used and what holds the agent back, and have nothing to press
 
 ### Requirement: Automatic public replies are earned and turned on by an administrator
 The first 50 public replies of a category SHALL be drafts. When at least 95 % of a category's last 50 decided drafts were sent without an edit, counted per account, the helpdesk SHALL offer automatic public replies for that category. A rejected draft, and one a person answered in words of their own, SHALL count against it. Only an administrator SHALL turn them on.

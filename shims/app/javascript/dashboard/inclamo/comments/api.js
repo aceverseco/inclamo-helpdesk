@@ -21,6 +21,11 @@ class CommentsAPI extends ApiClient {
     return axios.patch(`${this.url}/accounts/${id}`, { enabled });
   }
 
+  // where: 'basket', 'shop' or null, for a TikTok account.
+  setWhereToBuy(id, where) {
+    return axios.patch(`${this.url}/accounts/${id}`, { where_to_buy: where });
+  }
+
   recheckAccount(id) {
     return axios.post(`${this.url}/accounts/${id}/recheck`);
   }
@@ -58,6 +63,46 @@ class CommentsAPI extends ApiClient {
   // The card beside a conversation, by its display id.
   card(conversationId) {
     return axios.get(`${this.url}/conversations/${conversationId}/card`);
+  }
+
+  // --- the AI agent in the comments ---
+
+  // The switch, the modes, the turns used and what holds it back; so does the
+  // answer of each change below.
+  agent() {
+    return axios.get(`${this.url}/agent`);
+  }
+
+  switchAgent(enabled) {
+    return axios.put(`${this.url}/agent`, { enabled });
+  }
+
+  // changes: { mode: 'auto' | 'draft' | 'team_only', automatic_replies }
+  setMode(category, changes) {
+    return axios.put(`${this.url}/agent/modes/${category}`, changes);
+  }
+
+  liftStop(id) {
+    return axios.post(`${this.url}/agent/stops/${id}/lift`);
+  }
+
+  // { turn, proposals, suggested_product } of a conversation, by its display id.
+  proposals(conversationId) {
+    return axios.get(`${this.url}/conversations/${conversationId}/agent`);
+  }
+
+  // Those that wait for a person, the oldest first.
+  drafts(after) {
+    return axios.get(`${this.url}/drafts`, { params: { after } });
+  }
+
+  // Without a text the draft goes as the agent wrote it.
+  sendDraft(id, text) {
+    return axios.post(`${this.url}/drafts/${id}/send`, text === undefined ? {} : { text });
+  }
+
+  rejectDraft(id) {
+    return axios.post(`${this.url}/drafts/${id}/reject`);
   }
 
   // --- the product of a post ---

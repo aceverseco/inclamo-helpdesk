@@ -71,3 +71,57 @@ export const draft = (overrides = {}) => ({
 });
 
 export const refusal = (message, extra = {}, status = 422) => Object.assign(new Error('refused'), { response: { status, data: { error: 'code', message, ...extra } } });
+
+// --- the AI agent in the comments ---
+
+export const proposal = (overrides = {}) => ({
+  id: 31,
+  state: 'draft',
+  action: 'reply',
+  category: 'product_question',
+  language: 'en',
+  comment_id: 7,
+  message_id: 70,
+  conversation_id: 12,
+  platform: 'facebook',
+  post: { id: 5, caption: 'Three lamps for a long evening' },
+  author_name: 'Maya Example',
+  comment: { text: 'How much is the lamp?', attachment_type: null, written_at: '2026-12-20T10:00:00Z' },
+  text: 'It is £49 and in stock.',
+  sent_text: null,
+  edited: false,
+  introduction: null,
+  marker: '(AI assistant)',
+  product: null,
+  reason: null,
+  refusal: null,
+  decided_by: null,
+  decided_at: null,
+  created_at: '2026-12-20T10:01:00Z',
+  ...overrides,
+});
+
+export const agentMode = (overrides = {}) => ({
+  category: 'praise',
+  mode: 'auto',
+  automatic_replies: false,
+  drafts: { decided: 20, unedited: 18, needed: 50 },
+  automatic_replies_offered: false,
+  changed_by: null,
+  changed_at: null,
+  ...overrides,
+});
+
+export const agentOverview = (overrides = {}) => ({
+  enabled: true,
+  available: true,
+  changed_by: { id: 1, name: 'Nora Example' },
+  changed_at: '2026-12-19T10:00:00Z',
+  modes: [agentMode({ category: 'spam' }), agentMode(), agentMode({ category: 'complaint', mode: 'team_only' })],
+  turns: [
+    { kind: 'turns_hour', used: 12, limit: 100 },
+    { kind: 'turns_day', used: 80, limit: 500 },
+  ],
+  stops: [],
+  ...overrides,
+});

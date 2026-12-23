@@ -165,11 +165,13 @@ describe('the Comments section', () => {
     wrapper.unmount();
   });
 
-  it('has its two pages beside the conversations', () => {
+  it('has its four pages beside the conversations', () => {
     expect(conversationRoutes.routes.map(page => [page.name, page.path])).toEqual([
       ['home', '/'],
       ['inclamo_comments', '/app/accounts/:accountId/comments'],
       ['inclamo_comments_post', '/app/accounts/:accountId/comments/posts/:postId'],
+      ['inclamo_comments_drafts', '/app/accounts/:accountId/comments/drafts'],
+      ['inclamo_comments_agent', '/app/accounts/:accountId/comments/agent'],
     ]);
   });
 

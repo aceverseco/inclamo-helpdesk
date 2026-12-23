@@ -1489,6 +1489,13 @@
           "tiktok_unavailable": "TikTok did not answer, so nothing was connected. Try again in a moment.",
           "encryption_not_configured": "Encryption must be configured on this helpdesk before a TikTok account can be connected. Ask its operator."
         }
+      },
+      "WHERE_TO_BUY": {
+        "TITLE": "Where to buy, in the AI agent's replies",
+        "none": "Not chosen",
+        "basket": "The basket on the video",
+        "shop": "Shop in the profile",
+        "NOTE": "Until you choose, its replies name the price only."
       }
     },
     "POSTS": {
@@ -1581,7 +1588,11 @@
       "NO_LINK": "It is not in the online store, so a message has no link to it.",
       "PICK_TITLE": "What does this post sell?",
       "PICK_INTRO": "Find the product in the store and pick it. You can change it later.",
-      "FAILED": "The product was not saved. Try again."
+      "FAILED": "The product was not saved. Try again.",
+      "SUGGESTED": "The AI agent suggests this product. Nobody is offered it until you confirm.",
+      "SUGGESTED_UNNAMED": "A product without a name",
+      "CONFIRM": "Yes, this product",
+      "OTHER": "Choose another"
     },
     "PRIVATE_MESSAGE": {
       "TITLE": "Private message to {name}",
@@ -1606,6 +1617,221 @@
         "unknown": "{platform} did not say whether the private message arrived, so it is not sent again. Look for it there."
       },
       "OPEN": "Open the private conversation"
+    },
+    "AI": {
+      "LINK_DRAFTS": "Waiting for your decision",
+      "LINK_AGENT": "AI agent in comments",
+      "STATES": {
+        "ON": "On",
+        "OFF": "Off",
+        "STOPPED": "On, but held back",
+        "NOT_CONNECTED": "Not connected"
+      },
+      "RETRY": "Try again",
+      "FAILED": "That did not work. Check whether it was done before you try again.",
+      "DRAFTS": {
+        "TITLE": "Waiting for your decision",
+        "INTRO": "The AI agent wrote these for comments under your posts. Nothing here happens until somebody on the team sends it.",
+        "LOADING": "Loading what waits for a decision",
+        "LOAD_FAILED": "What waits for a decision could not be loaded.",
+        "NONE": "Nothing waits for a decision. A new draft of the AI agent appears here by itself.",
+        "NONE_OFF": "Nothing waits for a decision. The AI agent does not work on comments now, so the team answers them all.",
+        "MORE": "Show more",
+        "OPEN": "Open the conversation",
+        "UNDER": "Under the post: {caption}"
+      },
+      "DRAFT": {
+        "TITLE": "The AI agent suggests",
+        "NOT_LOADED": "What the AI agent did here could not be loaded.",
+        "MARK": "AI draft waits",
+        "EFFECTS": {
+          "reply": "Public reply, everybody sees it",
+          "private_message": "Private message, only this person sees it",
+          "send_product": "Private message with a product, only this person sees it",
+          "hide": "Hide the comment, it can be shown again",
+          "like": "Like the comment as the store"
+        },
+        "KIND": "Kind of comment: {name}",
+        "OPENING": "Added at the beginning: {text}",
+        "ENDING": "Added at the end: {text}",
+        "PRODUCT": "Product: {title}. Its price now and a link are added when it is sent.",
+        "PRODUCT_UNNAMED": "a product of the store",
+        "TEXT": "Text to send",
+        "ROOM": "Room left: {count}",
+        "TOO_LONG": "Too long for {platform} with the words added at the end: shorten it by {count}.",
+        "SEND": {
+          "reply": "Publish",
+          "private_message": "Send privately",
+          "send_product": "Send privately",
+          "hide": "Hide",
+          "like": "Like"
+        },
+        "EDIT": "Edit",
+        "BACK": "Leave as it was",
+        "REJECT": "Reject",
+        "REJECT_HINT": "Nothing is sent. You can still answer the comment yourself.",
+        "LAST_TRY": "The last try did not work. {reason}",
+        "BLOCKED": {
+          "comment_hidden": "The comment is hidden, so a reply cannot be published under it. Show the comment again first.",
+          "tiktok_comment_hidden": "The comment is hidden, so a reply cannot be published under it. Show the comment again first.",
+          "text_too_long": "The text is too long together with the words the helpdesk adds. Shorten it.",
+          "draft_decided": "Somebody on the team has just decided about this one, so yours was not needed.",
+          "comment_deleted": "The comment or its conversation was deleted, so there is nothing to answer."
+        }
+      },
+      "RECORD": {
+        "TITLE": "What the AI agent did",
+        "BY_AGENT": {
+          "reply": "The AI agent replied in public by itself.",
+          "private_message": "The AI agent wrote to this person privately by itself.",
+          "send_product": "The AI agent sent the product privately by itself.",
+          "hide": "The AI agent hid this comment by itself.",
+          "like": "The AI agent liked this comment by itself."
+        },
+        "BY_TEAM": {
+          "reply": "The AI agent's draft was published.",
+          "private_message": "The AI agent's private message was sent.",
+          "send_product": "The product the AI agent chose was sent privately.",
+          "hide": "The comment was hidden, as the AI agent suggested.",
+          "like": "The comment was liked, as the AI agent suggested."
+        },
+        "ON_ITS_WAY": {
+          "reply": "The reply is being published.",
+          "other": "This is being done right now."
+        },
+        "AGENT_SOON": "The AI agent's reply is published by itself in a moment. To stop it, answer the comment yourself.",
+        "FAILED": "The reply was not published. {reason} You can try again on the message in the conversation.",
+        "UNKNOWN": {
+          "reply": "{platform} did not answer, so it is not known whether the reply was published. Trying again on the message in the conversation checks this first.",
+          "other": "{platform} did not answer, so it is not known whether this was done. Look at the comment there."
+        },
+        "REJECTED": "The AI agent's suggestion was rejected, so nothing was done.",
+        "REPLACED": "The AI agent's draft was not needed: the team answered in its own words.",
+        "WITHDRAWN": "The AI agent's suggestion was taken back. {reason}",
+        "LEFT": "The AI agent left this to the team. {reason}",
+        "WORKING": "The AI agent is working on this comment.",
+        "PASSED": "This comment went straight to the team. {reason}",
+        "DECIDED": "Decision: {name}, {time}",
+        "DECIDED_EDITED": "Decision: {name}, {time}. The text was changed.",
+        "SOMEBODY": "a team member"
+      },
+      "REASONS": {
+        "team_only": "Comments of this kind are for the team only, as the AI agent's settings say.",
+        "topic_off": "This topic is turned off for the AI agent.",
+        "limit": "It has written as much as it may here for now.",
+        "paused": "Its public replies are paused on this page or account.",
+        "not_offered": "What it wanted to do is not possible for this comment.",
+        "complaint_not_hidden": "It never hides a complaint.",
+        "already_sent": "The comment already has its reply or its one private message.",
+        "too_late": "It is too late for a private message to this comment.",
+        "no_product": "It is not known which product the comment is about. Choose the product of this post, and next time it can answer.",
+        "product_not_available": "The product is sold out or no longer in the store.",
+        "link_in_text": "Its text held a web address, which its replies may not have.",
+        "contact_in_text": "Its text held an email, a phone number or an account name, which its replies may not have.",
+        "order_number_in_text": "Its text held an order number, which its replies may not have.",
+        "repeated_text": "It has published the same words within the last 7 days.",
+        "text_too_long": "The text is too long.",
+        "comment_deleted": "The comment or its conversation was deleted.",
+        "comment_hidden": "The comment is hidden.",
+        "answered": "The comment was answered by somebody else first.",
+        "switched_off": "The AI agent was turned off for comments.",
+        "mode_changed": "The settings for this kind of comment were changed.",
+        "comment_edited": "The person changed the comment after the reply was written.",
+        "taken_over": "Somebody on the team took the conversation.",
+        "platform_refused": "The platform refused it.",
+        "platform_busy": "The platform takes no more requests now. Try again later.",
+        "platform_unreachable": "The platform could not be reached.",
+        "sign_in": "The page or account is signed out or lacks a permission. An administrator connects it again in Comments.",
+        "store": "The store could not be asked about the product. Try again later.",
+        "comments_off": "Comments are turned off for this page or account.",
+        "other": "It could not be done."
+      },
+      "STOPS": {
+        "KINDS": {
+          "turns_hour": "The AI agent has taken as many comments as it may in an hour. New ones go to the team.",
+          "turns_day": "The AI agent has taken as many comments as it may in a day. New ones go to the team.",
+          "replies_post": "The AI agent has published as many replies under one post as it may in an hour. The next comments there wait for the team.",
+          "replies_account": "The AI agent has published as many replies on this page or account as it may in an hour. The next comments there wait for the team.",
+          "platform_blocked": "{platform} took something published here for spam. So that it does not get worse, the AI agent takes no comments here for a day.",
+          "platform_suppressed": "{platform} does not show several of the AI agent's last replies to other people. So that it does not get worse, the AI agent takes no comments here for a day."
+        },
+        "TITLE": "What holds the AI agent back now",
+        "NONE": "Nothing holds it back.",
+        "UNTIL": "Since {start}, ends by itself {end}.",
+        "COMMENTS": "Comments left to the team because of this: {count}",
+        "POST": "Post: {caption}",
+        "LIFT": "Let it go on now",
+        "LIFT_BY_ADMIN": "An administrator can let it go on earlier."
+      },
+      "SETTINGS": {
+        "TITLE": "AI agent in comments",
+        "INTRO": "What the AI agent does with new comments under your posts, and what it leaves to the team.",
+        "READ_ONLY": "Only an administrator can change this page.",
+        "LOADING": "Loading the AI agent's settings",
+        "LOAD_FAILED": "The AI agent's settings could not be loaded.",
+        "SAVE_FAILED": "This was not saved. Try again.",
+        "SWITCH": "AI agent answers comments",
+        "ON": "It gets every new comment and does what is chosen below. Turn it off, and all comments go to the team at once. Its drafts stay for you to decide.",
+        "OFF": "The team answers every comment. Turn it on, and the AI agent gets each new comment and does what is chosen below.",
+        "NOT_CONNECTED": "No AI agent is connected to this helpdesk, so the team answers every comment.",
+        "CONNECT": "Connect an AI agent",
+        "CONNECT_BY_ADMIN": "An administrator can connect one.",
+        "SAVING": "Saving",
+        "CHANGED": "Last change: {name}, {time}",
+        "TURNS": "Comments given to the AI agent",
+        "TURNS_INTRO": "When a limit is reached, new comments go to the team.",
+        "TURN_KINDS": {
+          "turns_hour": "In the last hour: {used} of {limit}",
+          "turns_day": "In the last 24 hours: {used} of {limit}"
+        },
+        "MODES_TITLE": "What it does with each kind of comment",
+        "MODES_INTRO": "Public replies start as drafts. When at least 95 % of the last {count} drafts of one kind were published without a change, you can let the AI agent publish such replies by itself.",
+        "MODE_OF": "What to do with: {name}",
+        "MODES": {
+          "auto": "By itself",
+          "draft": "Asks the team first",
+          "team_only": "Leaves it to the team"
+        },
+        "TEAM_ONLY": "It does nothing here. The team answers.",
+        "REPLIES_WAIT": "Its public replies still wait for your decision.",
+        "PROGRESS": "Decided drafts: {decided} of {needed}. Published without a change: {unedited}.",
+        "OFFER": "Published without a change: {unedited} of the last {decided} drafts. The AI agent can now publish such replies by itself.",
+        "ACCEPT": "Let it publish by itself",
+        "OFFER_BY_ADMIN": "An administrator can turn this on.",
+        "AUTOMATIC": "It publishes these replies by itself, without asking.",
+        "STOP_AUTOMATIC": "Ask the team before publishing again",
+        "WHERE_TO_BUY": "A reply under a TikTok video cannot hold a link, so it says where to buy. Choose that for each TikTok account under “Pages and accounts”. Not chosen yet: {names}.",
+        "DOES": {
+          "spam": "Hides the comment.",
+          "scam": "Hides the comment and shows it to the team.",
+          "abuse": "Hides the comment.",
+          "wants_to_buy": "Sends the product privately where the platform allows it, and writes a short public reply.",
+          "product_question": "Answers from the store's catalogue.",
+          "praise": "Likes the comment where the platform has likes, and may thank the person in public.",
+          "order_question": "Asks the person privately to write to you there. Nothing about the order is public.",
+          "personal_data": "Writes to the person privately where it can, then hides the comment.",
+          "complaint": "Writes an answer. It never hides a complaint.",
+          "threat": "Hides the comment.",
+          "competitor": "Replies or hides the comment.",
+          "other_language": "Answers in that language.",
+          "other": "Replies, likes or hides, as the comment needs."
+        }
+      },
+      "CATEGORIES": {
+        "spam": "Spam",
+        "scam": "Scam",
+        "abuse": "Insults",
+        "wants_to_buy": "Wants to buy, asks the price or the stock",
+        "product_question": "Another question about a product",
+        "praise": "Praise",
+        "order_question": "Question about an order",
+        "personal_data": "Personal data, such as a phone number",
+        "complaint": "Complaint",
+        "threat": "Threat",
+        "competitor": "About a competitor",
+        "other_language": "In a language your store does not serve",
+        "other": "Everything else"
+      }
     }
   },
   "TIKTOK_SHOP": {

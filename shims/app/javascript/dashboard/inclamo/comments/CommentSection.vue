@@ -1,7 +1,7 @@
 <script setup>
 // The section of a conversation of comments in its sidebar: the post, its
-// product, the thread's comments with what may be done with each and the
-// private message. In a direct conversation that continues one, the way back.
+// product, the thread's comments with what may be done with each, what the AI
+// agent made of them, and the private message. In a direct conversation that continues one, the way back.
 import { computed, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -12,11 +12,13 @@ import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { emitter } from 'shared/helpers/mitt';
+import AgentInComment from './AgentInComment.vue';
 import PostProduct from './PostProduct.vue';
 import PostSummary from './PostSummary.vue';
 import PrivateMessageDialog from './PrivateMessageDialog.vue';
 import { commentsApi } from './api';
 import { useCommentNews } from './news';
+import { waits } from './proposals';
 import { commentConversationOf, isCommentConversation } from './state';
 import { commentText, explain, platformName } from './words';
 import { COMMENTS_POST_ROUTE } from '../routes';
@@ -46,6 +48,9 @@ const ofComments = computed(() => isCommentConversation(conversation.value));
 const continued = computed(() => commentConversationOf(conversation.value));
 
 const card = ref(null);
+// What the AI agent proposed here ({ turn, proposals }), and whether that is not known.
+const agent = ref(null);
+const agentFailed = ref(false);
 const state = ref('loading');
 const chosenId = ref(null);
 const busy = ref('');
@@ -61,24 +66,32 @@ const platform = computed(() => platformName(post.value?.platform));
 const comments = computed(() => (card.value?.comments || []).filter(comment => !comment.own));
 const chosen = computed(() => comments.value.find(comment => comment.id === chosenId.value));
 const isDeleted = comment => DELETED.includes(comment.state);
+const hasDraft = comment => waits(agent.value?.proposals, comment.id);
 const can = action => Boolean(chosen.value?.actions.includes(action));
+
+const answerOf = async call => (await call(props.conversationId)).data;
 
 // Only the latest answer for the conversation on screen is shown.
 const read = async () => {
   if (!ofComments.value) return;
   asked += 1;
   const ticket = asked;
-  try {
-    const { data } = await commentsApi.card(props.conversationId);
-    if (ticket !== asked) return;
-    card.value = data;
-    state.value = 'ready';
-    // The newest comment still on the platform, and it stays the chosen one:
-    // one that comes later must not slip under a button being pressed.
-    if (!chosen.value) chosenId.value = (comments.value.filter(comment => !isDeleted(comment)).pop() || comments.value[comments.value.length - 1])?.id;
-  } catch {
-    if (ticket === asked && !card.value) state.value = 'failed';
+  const [answer, proposed] = await Promise.allSettled([answerOf(id => commentsApi.card(id)), answerOf(id => commentsApi.proposals(id))]);
+  if (ticket !== asked) return;
+  if (proposed.value?.proposals) agent.value = proposed.value;
+  agentFailed.value = !agent.value;
+  if (!answer.value) {
+    if (!card.value) state.value = 'failed';
+    return;
   }
+  card.value = answer.value;
+  state.value = 'ready';
+  // The newest comment that waits for a decision, else the newest still on the
+  // platform, and it stays the chosen one: one that comes later must not slip
+  // under a button being pressed.
+  if (chosen.value) return;
+  const newest = test => comments.value.filter(test).pop();
+  chosenId.value = (newest(hasDraft) || newest(comment => !isDeleted(comment)) || newest(() => true))?.id;
 };
 const reload = () => {
   state.value = 'loading';
@@ -90,6 +103,8 @@ watch(
   () => {
     asked += 1;
     card.value = null;
+    agent.value = null;
+    agentFailed.value = false;
     chosenId.value = null;
     busy.value = '';
     notice.value = '';
@@ -143,6 +158,10 @@ const privateSent = comment => {
   replace(comment);
   read();
 };
+const decided = proposal => {
+  if (agent.value) agent.value = { ...agent.value, proposals: agent.value.proposals.map(one => (one.id === proposal.id ? proposal : one)) };
+  read();
+};
 const productChanged = changed => {
   if (card.value) card.value = { ...card.value, post: changed };
 };
@@ -165,6 +184,7 @@ const reasons = computed(() => {
 });
 const marksOf = comment =>
   [
+    hasDraft(comment) && t('COMMENTS.AI.DRAFT.MARK'),
     comment.state !== 'visible' && t(`COMMENTS.CARD.STATES.${comment.state}`),
     comment.liked && t('COMMENTS.CARD.LIKED'),
     comment.edited_at && t('COMMENTS.CARD.EDITED'),
@@ -224,6 +244,22 @@ const marksOf = comment =>
             </component>
           </li>
         </ul>
+
+        <!-- One for each comment, so that words written for one never stand under another. -->
+        <AgentInComment
+          v-if="agent"
+          :key="chosen.id"
+          :comment="chosen"
+          :agent="agent"
+          :platform="post.platform"
+          :pending="conversation?.status === 'pending'"
+          @decided="decided"
+          @stale="read"
+        />
+        <div v-else-if="agentFailed" role="alert" class="flex flex-wrap items-baseline gap-2 text-xs text-n-slate-11" data-testid="inclamo-ai-comment-failed">
+          <span>{{ t('COMMENTS.AI.DRAFT.NOT_LOADED') }}</span>
+          <button type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-ai-comment-retry" @click="read">{{ t('COMMENTS.AI.RETRY') }}</button>
+        </div>
 
         <div v-if="chosen.private_message" class="flex flex-col gap-1 rounded-md bg-n-alpha-2 px-2 py-1.5 text-xs" data-testid="inclamo-private-state" :data-private-state="chosen.private_message.state">
           <span>{{ t(`COMMENTS.PRIVATE_MESSAGE.STATES.${chosen.private_message.state}`, { platform }) }}</span>

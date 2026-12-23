@@ -3,12 +3,17 @@
 // (dashboard/inclamo/teamQueues). Chatwoot guards these routes by its saved
 // folders; a queue the user may open passes, anything else is left to
 // Chatwoot's own guard. The Comments section (dashboard/inclamo/comments) has its
-// two addresses here too.
+// addresses here too.
 import {
   isTeamQueueId,
   teamQueueAvailable,
 } from 'dashboard/inclamo/teamQueues';
-import { COMMENTS_ROUTE, COMMENTS_POST_ROUTE } from 'dashboard/inclamo/routes';
+import {
+  COMMENTS_ROUTE,
+  COMMENTS_AGENT_ROUTE,
+  COMMENTS_DRAFTS_ROUTE,
+  COMMENTS_POST_ROUTE,
+} from 'dashboard/inclamo/routes';
 import { frontendURL } from 'dashboard/helper/URLHelper';
 import chatwoot from './conversation.routes.chatwoot';
 
@@ -22,7 +27,7 @@ const openingTeamQueues = guard => async (to, from, next) => {
 
 // Whoever may open a conversation may open the section; what is in it is the
 // helpdesk's answer to that member.
-const comments = (name, path) => ({
+const comments = (name, path, view) => ({
   path: frontendURL(`accounts/:accountId/comments${path}`),
   name,
   meta: {
@@ -35,7 +40,7 @@ const comments = (name, path) => ({
     ],
   },
   component: () => import('dashboard/inclamo/comments/CommentsPage.vue'),
-  props: ({ params, query }) => ({ ...params, tiktok: query.tiktok }),
+  props: ({ params, query }) => ({ ...params, view, tiktok: query.tiktok }),
 });
 
 export default {
@@ -48,5 +53,7 @@ export default {
     ),
     comments(COMMENTS_ROUTE, ''),
     comments(COMMENTS_POST_ROUTE, '/posts/:postId'),
+    comments(COMMENTS_DRAFTS_ROUTE, '/drafts', 'drafts'),
+    comments(COMMENTS_AGENT_ROUTE, '/agent', 'agent'),
   ],
 };

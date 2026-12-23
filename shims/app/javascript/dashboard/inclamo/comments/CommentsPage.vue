@@ -1,6 +1,7 @@
 <script setup>
 // The Comments section: the posts with their counters and, for the post that is
-// open (`postId`), its commenters' conversations. A conversation opens in
+// open (`postId`), its commenters' conversations; or, in their place, the AI
+// agent's drafts or its settings (`view`). A conversation opens in
 // Chatwoot's own view, with CommentSection beside it.
 import { computed, onMounted, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
@@ -8,10 +9,14 @@ import { useAccount } from 'dashboard/composables/useAccount';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ActivityTime from '../workspace/ActivityTime.vue';
+import AgentLinks from './AgentLinks.vue';
+import AgentSettings from './AgentSettings.vue';
 import CommentAccounts from './CommentAccounts.vue';
+import DraftList from './DraftList.vue';
 import PostConversations from './PostConversations.vue';
 import PostPreview from './PostPreview.vue';
 import TiktokConnect from './TiktokConnect.vue';
+import { loadAgent } from './agent';
 import { commentsApi } from './api';
 import { useCommentNews } from './news';
 import { usePages } from './pages';
@@ -22,6 +27,8 @@ import { t } from '../i18n';
 const props = defineProps({
   accountId: { type: [Number, String], required: true },
   postId: { type: [Number, String], default: undefined },
+  // 'drafts', 'agent' or none.
+  view: { type: String, default: undefined },
   // How the way through TikTok's sign-in ended, on the first page after it.
   tiktok: { type: String, default: undefined },
 });
@@ -38,6 +45,7 @@ const { items: posts, cursor, state, adding, addingFailed, load, refresh, more, 
 
 onMounted(() => {
   loadComments(props.accountId);
+  loadAgent(props.accountId);
   load();
 });
 watch(chosenAccount, load);
@@ -45,12 +53,14 @@ watch(
   () => props.accountId,
   id => {
     loadComments(id);
+    loadAgent(id);
     if (chosenAccount.value) chosenAccount.value = '';
     else load();
   }
 );
 useCommentNews(() => {
   loadComments(props.accountId);
+  loadAgent(props.accountId);
   refresh();
 }, useStore());
 
@@ -62,12 +72,13 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
 
 <template>
   <section class="inclamo-ref flex h-full w-full min-w-0 text-n-slate-12" data-testid="inclamo-comments">
-    <div class="flex h-full w-full min-w-0 flex-col border-e border-n-weak lg:w-96 lg:shrink-0" :class="{ 'hidden lg:flex': postId }">
+    <div class="flex h-full w-full min-w-0 flex-col border-e border-n-weak lg:w-96 lg:shrink-0" :class="{ 'hidden lg:flex': postId || view }">
       <header class="flex flex-col gap-3 border-b border-n-weak px-4 py-4">
         <div>
           <h1 class="text-base font-medium">{{ t('COMMENTS.POSTS.TITLE') }}</h1>
           <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.POSTS.INTRO') }}</p>
         </div>
+        <AgentLinks :view="view" />
         <CommentAccounts />
         <TiktokConnect v-if="canConnectTiktok || tiktokOutcome" :outcome="tiktokOutcome" />
         <select
@@ -136,7 +147,9 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
       </div>
     </div>
 
-    <PostConversations v-if="postId" :key="postId" :post-id="postId" class="min-w-0 flex-1" @changed="replace" />
+    <DraftList v-if="view === 'drafts'" :key="accountId" :account-id="accountId" class="min-w-0 flex-1" />
+    <AgentSettings v-else-if="view === 'agent'" :key="accountId" :account-id="accountId" class="min-w-0 flex-1" />
+    <PostConversations v-else-if="postId" :key="postId" :post-id="postId" class="min-w-0 flex-1" @changed="replace" />
     <div v-else class="hidden flex-1 items-center justify-center p-8 text-sm text-n-slate-11 lg:flex" data-testid="inclamo-comments-choose">
       {{ t('COMMENTS.POSTS.CHOOSE') }}
     </div>

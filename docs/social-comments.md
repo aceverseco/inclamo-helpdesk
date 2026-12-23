@@ -153,9 +153,8 @@ replies are offered for it, and an administrator may turn them on.
 
 A comment under a TikTok video gets no private message, so the public reply says
 where to buy: the basket on the video, or Shop in the profile. An administrator
-says for each TikTok account which of them it has
-(`PATCH …/inclamo/comments/accounts/{id}` with `where_to_buy`); until then the
-reply holds the price only.
+chooses that on the account, under "Pages and accounts" in the Comments section;
+until then the reply holds the price only.
 
 Every public text that began as the agent's ends with "(AI assistant)" in the
 comment's language, also after a person edited it, and holds no link, contact or
@@ -178,6 +177,14 @@ A comment above a limit goes to the team, and the section says why. An
 administrator can end a pause, or let the agent go on after a ceiling of comments.
 During a pause the agent gets no comments of that Page, Instagram or TikTok account.
 A reply that TikTok shows after all counts no more, but a pause it led to stays.
+
+All of this stands in the Comments section. "AI agent in comments" has the switch,
+what holds the agent back, the comments it took and what it does with each kind of
+comment, with who changed it last; a member who is no administrator reads it.
+"Waiting for your decision" lists the drafts of every post, each with its comment,
+and the card beside a conversation has the drafts of that comment and what the
+agent did by itself. A member of the inbox publishes a draft, changes it first or
+rejects it, and confirms the product the agent suggests for a post.
 
 Turning the switch off gives every comment the agent had to the team at once. Its
 drafts stay, for the team to send or reject.
