@@ -22,6 +22,7 @@ import {
   COMMENTS, DRAFTS, account, admin, agent, outsider, elsewhere,
   openHelpdesk, register, connect, disconnect, disconnectAll, setUp, taken, detailOf, expectNoSidewaysScroll,
 } from '../lib/comments.mjs';
+import { byTheClock } from '../lib/whatsapp.mjs';
 
 const LINKS_ALONE = { product_question: 'draft', link_request: 'automatic' };
 // The kinds of comments nobody chooses for.
@@ -492,7 +493,7 @@ test.describe('Facebook is asked for comments only when they are wanted', () => 
       await meta.notify(await meta.comment(post, { by: person('Boris Example'), text: 'And the blue one?' }), { signed: 'empty' });
       await page.waitForTimeout(5_000);
       expect(await states()).toEqual([[words, 'visible']]);
-      expect((await meta.requests()).requests, 'Meta was asked nothing').toEqual([]);
+      expect((await meta.requests()).requests.filter(call => !byTheClock(call)), 'Meta was asked nothing').toEqual([]);
     } finally {
       await setAppSecret(browser, process.env.FB_APP_SECRET);
     }

@@ -51,6 +51,8 @@ async function inbox(name, memberIds) {
   const made = existing || (await admin.post('/inboxes', { name, channel: { type: 'api', webhook_url: '' } })).body;
   // Exactly these members: "admin only" must stay closed to the agent.
   await admin.patch('/inbox_members', { inbox_id: made.id, user_ids: memberIds });
+  // Whoever still counts as online from an earlier test would get the conversations.
+  await admin.patch(`/inboxes/${made.id}`, { enable_auto_assignment: false });
   return made;
 }
 
