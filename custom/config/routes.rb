@@ -130,6 +130,8 @@ namespace :api, defaults: { format: 'json' } do
             end
           end
           get 'conversations/:conversation_id/sla', to: '/api/v1/accounts/inclamo/conversation_slas#show'
+          # Whether a shopper of Messenger or Instagram may be answered now (capability meta-human-agent).
+          get 'conversations/:conversation_id/reply_window', to: '/api/v1/accounts/inclamo/reply_windows#show'
           # The timers of a page of a conversation list, for the SLA badge.
           get 'conversation_slas', to: '/api/v1/accounts/inclamo/conversation_sla_batches#index'
           # A finished call of the AI phone agent (docs/ai-connector-calls.md).
@@ -180,7 +182,7 @@ namespace :api, defaults: { format: 'json' } do
           end
           # Published posts and Reels of the account's Facebook Pages and Instagram
           # accounts, the product or link bound to each, and their comments: what
-          # Meta allows and what an administrator set up.
+          # Meta allows, what an administrator set up, and the comments themselves.
           namespace :meta do
             get 'publications', to: '/api/v1/accounts/inclamo/meta_publications#index'
             post 'publications/more', to: '/api/v1/accounts/inclamo/meta_publications#more'
@@ -193,6 +195,13 @@ namespace :api, defaults: { format: 'json' } do
             post 'comments', to: '/api/v1/accounts/inclamo/meta_comments#create'
             post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
             post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
+            get 'comment-threads', to: '/api/v1/accounts/inclamo/meta_comment_threads#index'
+            post 'comment-threads/refresh', to: '/api/v1/accounts/inclamo/meta_comment_threads#refresh'
+            get 'comment-threads/:id', to: '/api/v1/accounts/inclamo/meta_comment_threads#show'
+            post 'comment-items/:id/replies', to: '/api/v1/accounts/inclamo/meta_comment_items#reply'
+            post 'comment-items/:id/hide', to: '/api/v1/accounts/inclamo/meta_comment_items#hide'
+            post 'comment-items/:id/show', to: '/api/v1/accounts/inclamo/meta_comment_items#unhide'
+            delete 'comment-items/:id', to: '/api/v1/accounts/inclamo/meta_comment_items#destroy'
           end
           # Message templates of the account's WhatsApp Cloud API numbers.
           resource :whatsapp_templates, only: [:create, :destroy] do

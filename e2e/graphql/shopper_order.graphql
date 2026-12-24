@@ -2,7 +2,9 @@ query shopper_order($id: ID!) {
   order(id: $id) {
     id
     name
-    statusPageUrl
+    # The link the store sends its customers: without this argument the page may
+    # hide the address and the contact behind a sign-in.
+    statusPageUrl(audience: CUSTOMERVIEW)
     cancelledAt
     currentTotalPriceSet { shopMoney { amount currencyCode } }
     totalOutstandingSet { shopMoney { amount currencyCode } }

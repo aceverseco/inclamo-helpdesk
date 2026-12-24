@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/meta_access_stubs')
 
 RSpec.describe Inclamo::Meta::Comments do
   def offered(accounts)
@@ -16,9 +17,10 @@ RSpec.describe Inclamo::Meta::Comments do
     expect(offered('*')).to eq([true, true, true])
   end
 
-  it 'has no receiver outside the end-to-end environment, whatever is set' do
-    ready = [%w[1 1], [nil, '1'], ['1', nil], [nil, nil]].map do |e2e, receiver|
-      with_modified_env(INCLAMO_E2E: e2e, INCLAMO_META_COMMENT_RECEIVER: receiver) { described_class.receiver_ready? }
+  it 'can take comments in with a Facebook app and its secret, and not without either' do
+    ready = [{}, { secret: nil }, { id: nil }, { secret: '' }].map do |app|
+      use_facebook_app(**app)
+      described_class.receiver_ready?
     end
 
     expect(ready).to eq([true, false, false, false])
