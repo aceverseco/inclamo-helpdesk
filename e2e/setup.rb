@@ -34,6 +34,30 @@ setup_account = Account.find_or_create_by!(name: 'E2E Setup')
 admin = User.find_by!(email: ENV.fetch('STAND_ADMIN_EMAIL'))
 AccountUser.find_or_create_by!(account: setup_account, user: admin) { |member| member.role = :administrator }
 
+# An account with two Facebook Pages for the gallery of published posts. The
+# agent works in the inbox of the first Page only, and the second
+# administrator is an agent here, with no inbox: who sees which Page is under
+# test. The Pages, the Instagram account and the tokens are invented; the
+# stand-in Meta is told the same ones (e2e/lib/meta.mjs).
+meta_account = Account.find_or_create_by!(name: 'E2E Meta')
+agent = User.find_by!(email: ENV.fetch('STAND_AGENT_EMAIL'))
+{ admin => :administrator, agent => :agent, second => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: meta_account, user: user) { |member| member.role = role }
+end
+[
+  { page_id: '118000000000901', instagram_id: '17841400000000901', name: 'E2E Lamps', members: [agent] },
+  { page_id: '118000000000902', instagram_id: nil, name: 'E2E Outlet', members: [] }
+].each do |page|
+  token = "e2e-page-token-#{page[:page_id]}"
+  channel = meta_account.facebook_pages.find_or_initialize_by(page_id: page[:page_id])
+  # A new Page inbox subscribes the Page to webhooks at Facebook once it is
+  # saved; an invented token has nothing to ask there.
+  channel.define_singleton_method(:subscribe) { true }
+  channel.update!(instagram_id: page[:instagram_id], page_access_token: token, user_access_token: token)
+  inbox = Inbox.find_or_create_by!(account: meta_account, channel: channel) { |made| made.name = page[:name] }
+  page[:members].each { |user| InboxMember.find_or_create_by!(inbox: inbox, user: user) }
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)

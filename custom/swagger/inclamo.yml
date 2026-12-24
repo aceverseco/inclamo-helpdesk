@@ -99,6 +99,12 @@ tags:
     description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
   - name: TikTok Shop panel
     description: The TikTok Shop section of a conversation, and the cards a member sends to the buyer.
+  - name: Posts and Reels
+    description: |
+      The published posts and Reels of the Facebook Pages the account connected
+      and of the Instagram accounts linked to them, each with the one product or
+      link the team bound to it. A member works with the sources of the inboxes
+      assigned to them. Meta is only read.
 x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
@@ -110,6 +116,8 @@ x-tagGroups:
     tags: [AI agent connection, AI policies, AI proposals, AI agent connector]
   - name: TikTok Shop
     tags: [TikTok Shop connection, TikTok Shop panel]
+  - name: Facebook and Instagram
+    tags: [Posts and Reels]
 
 paths:
   # ───────────────────────────── Instance ─────────────────────────────
@@ -3823,6 +3831,354 @@ paths:
         '422':
           $ref: '#/components/responses/TiktokShopCardRefused'
 
+  # ──────────────────────────── Posts and Reels ────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/meta/publications:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaPublications
+      summary: Published posts and Reels, newest first
+      description: |
+        At most 24 an answer, from every source of the member or from one. The
+        same post twice (also with the same text and picture) is two
+        publications, and a Reel that Meta lists among the posts too is one.
+        Scheduled and unpublished ones, stories and ads are left out.
+
+        A source that could not be read says so in its `status`; the others are
+        answered all the same. What Meta answered is remembered for a minute,
+        a limit it set too, and any other failure that may pass for 15 seconds.
+        One answer makes a limited number of calls to Meta, so it may hold fewer
+        publications than there are, or none, and still have `page.has_more`.
+      parameters:
+        - name: source
+          in: query
+          description: The `id` of one of `sources`; without it, all of them.
+          schema:
+            type: string
+            examples: ['facebook:100000000000001']
+        - name: binding
+          in: query
+          description: What is bound to the publications.
+          schema:
+            type: string
+            enum: [all, unbound, product, link]
+            default: all
+        - name: query
+          in: query
+          description: A part of the text, of the bound link or of the bound product's title, in any case.
+          schema:
+            type: string
+        - name: fresh
+          in: query
+          description: '`1` asks Meta and the store even for what is remembered.'
+          schema:
+            type: string
+            enum: ['1']
+      responses:
+        '200':
+          description: A part of the list. Without any source to show, the lists are empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationGallery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationSourceNotFound'
+        '422':
+          description: '`invalid_filter`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/publications/more:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaPublicationsMore
+      summary: The same list further on
+      description: |
+        Goes on where the previous answer stopped. It changes nothing; it is a
+        `POST` because a cursor is often longer than an address may be.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cursor]
+              properties:
+                cursor:
+                  type: string
+                  description: The `page.cursor` of the previous answer.
+                source:
+                  type: string
+                  description: As in the first question, like the two below.
+                  examples: ['facebook:100000000000001']
+                binding:
+                  type: string
+                  enum: [all, unbound, product, link]
+                  default: all
+                query:
+                  type: string
+      responses:
+        '200':
+          description: The next part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationGallery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationSourceNotFound'
+        '422':
+          description: '`invalid_filter` or `invalid_cursor`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaProductsSearch
+      summary: Search the store's catalogue for a product to bind
+      description: |
+        The search of a conversation's order panel (`inclamoProductsSearch`),
+        with its answers and refusals, for a member who works with the source.
+        No conversation is needed.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          description: The source of the publication the product is for.
+          schema:
+            type: string
+        - name: query
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: after
+          in: query
+          description: The `page.cursor` of the previous answer.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products, page]
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: '`source_not_found`, or `not_connected`: no store is connected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`connection_broken`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`missing_scope` with `missing_scopes`, or a refusal of the store.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/StoreRefusalGateway'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/bindings:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingsChanged
+      summary: What was bound or cleared since a time
+      description: |
+        For the sources of the member, the oldest first, at most 200 an answer.
+        Ask next from `checked_at`: a binding written about then may come twice
+        and none is missed.
+      parameters:
+        - name: since
+          in: query
+          required: true
+          description: ISO 8601 with a time zone; the `checked_at` of the previous answer or of the publications.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The bindings as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bindings, has_more, checked_at]
+                properties:
+                  bindings:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, publication_id, binding]
+                      properties:
+                        source:
+                          type: string
+                        publication_id:
+                          type: string
+                          description: The `id` of the publication.
+                        binding:
+                          $ref: '#/components/schemas/PublicationBinding'
+                  has_more:
+                    type: boolean
+                  checked_at:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: '`invalid_since`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/binding:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingShow
+      summary: What is bound to a publication
+      parameters:
+        - $ref: '#/components/parameters/PublicationRef'
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationNotFound'
+    put:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingReplace
+      summary: Bind a product or a link to a publication
+      description: |
+        Exactly one of `product_id` and `url`; it takes the place of what was
+        bound. The choice that is there already answers `200` and changes
+        nothing, not even the revision. The connected store is asked for the
+        product; a link is only recorded and never opened, and needs no store.
+        Nothing is sent to anyone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publication, revision]
+              properties:
+                publication:
+                  type: string
+                  description: The `ref` of the publication.
+                revision:
+                  type: integer
+                  minimum: 0
+                  description: The `revision` of the binding last seen; 0 when nothing was ever bound.
+                product_id:
+                  type: string
+                  examples: ['gid://shopify/Product/1']
+                url:
+                  type: string
+                  description: |
+                    An absolute `http` or `https` address without a user name or
+                    a password, stored in the form browsers send: at most 2048
+                    characters of it. A host with an invisible character or one
+                    no browser would open is refused.
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: '`publication_not_found`, or for a product `not_connected`: no store is connected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`binding_conflict` with the `binding` as it is now, or for a product `connection_broken`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PublicationBindingConflict'
+                  - $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: |
+            `one_choice_required`, `invalid_url`, `invalid_product`,
+            `invalid_revision`, `product_not_found` (the connected store does not
+            have it), `product_unavailable` (a draft, archived or a gift card),
+            `missing_scope` with `missing_scopes`, or a refusal of the store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/StoreRefusalGateway'
+    delete:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingClear
+      summary: Bind nothing to a publication
+      description: The revision goes on, so an editor left open cannot bring the old choice back.
+      parameters:
+        - $ref: '#/components/parameters/PublicationRef'
+        - name: revision
+          in: query
+          required: true
+          description: The `revision` of the binding last seen.
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationNotFound'
+        '409':
+          description: '`binding_conflict`, with the `binding` as it is now.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationBindingConflict'
+        '422':
+          description: '`invalid_revision`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
 components:
   securitySchemes:
     userApiKey:
@@ -3947,6 +4303,13 @@ components:
       required: true
       schema:
         type: integer
+    PublicationRef:
+      name: publication
+      in: query
+      required: true
+      description: The `ref` of a publication, as the helpdesk gave it for this account.
+      schema:
+        type: string
     TiktokShopProductQuery:
       name: query
       in: query
@@ -4310,6 +4673,28 @@ components:
                 items:
                   type: string
 
+    PublicationSourceNotFound:
+      description: '`source_not_found`: not a source the member works with now, for whatever reason.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    PublicationNotFound:
+      description: '`publication_not_found`: not a publication of a source the member works with now, for whatever reason.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    PublicationBinding:
+      description: The binding as it is now.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [binding]
+            properties:
+              binding:
+                $ref: '#/components/schemas/PublicationBinding'
     NotTiktokShop:
       description: '`not_tiktok_shop`: the conversation is not a TikTok Shop conversation.'
       content:
@@ -6241,3 +6626,160 @@ components:
           format: date-time
           description: When the seller's authorization ends, after which the shop must be connected again; null once stopped.
       additionalProperties: true
+    PublicationGallery:
+      type: object
+      required: [publications, page, sources, catalogue, checked_at]
+      properties:
+        publications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Publication'
+        page:
+          type: object
+          required: [has_more, cursor, searched_to]
+          properties:
+            has_more:
+              type: boolean
+            cursor:
+              type: [string, 'null']
+            searched_to:
+              type: [string, 'null']
+              format: date-time
+              description: Down to which date publications were looked at, when the answer stopped before it was full; otherwise null.
+        sources:
+          type: array
+          description: Every source the member works with, also when one was asked for.
+          items:
+            $ref: '#/components/schemas/PublicationSource'
+        catalogue:
+          type: object
+          required: [available, error, missing_scopes]
+          description: Whether products can be chosen, as far as the store connection shows; the store is not asked.
+          properties:
+            available:
+              type: boolean
+            error:
+              type: [string, 'null']
+              enum: [not_connected, connection_broken, missing_scope, null]
+            missing_scopes:
+              type: array
+              items:
+                type: string
+        checked_at:
+          type: string
+          format: date-time
+          description: The `since` for the bindings that change from now on.
+    PublicationSource:
+      type: object
+      required: [id, network, inbox_id, name, status, missing]
+      properties:
+        id:
+          type: string
+          examples: ['facebook:100000000000001', 'instagram:17840000000000001']
+        network:
+          type: string
+          enum: [facebook, instagram]
+        inbox_id:
+          type: integer
+          description: The inbox of the Page, for its Instagram account too.
+        name:
+          type: string
+        status:
+          type: [string, 'null']
+          description: |
+            How reading its posts, or its Instagram media, went: `reconnect`
+            when the Page must be connected again, `permission` when the
+            connection may not read them, `rate_limited` and `unavailable` when
+            it may work later. Null when this answer did not read them: what an
+            earlier answer to the same question said still holds.
+          enum: [ok, reconnect, permission, rate_limited, unavailable, null]
+        missing:
+          type: [array, 'null']
+          description: |
+            `reels` when the Reels of a Page could not be read, whether or not
+            its posts could. Null when this answer did not read the
+            Reels (of an Instagram account, when it did not read the account):
+            what an earlier answer to the same question said still holds.
+          items:
+            type: string
+            enum: [reels]
+    Publication:
+      type: object
+      required: [ref, id, source, network, type, caption, account_name, permalink, preview_url, published_at, bindable, binding]
+      properties:
+        ref:
+          type: [string, 'null']
+          description: What the other calls name it by. Null when it is not `bindable`.
+        id:
+          type: string
+          description: Meta's id; unique within the source.
+        source:
+          type: string
+        network:
+          type: string
+          enum: [facebook, instagram]
+        type:
+          type: string
+          enum: [post, reel]
+        caption:
+          type: [string, 'null']
+        account_name:
+          type: string
+        permalink:
+          type: [string, 'null']
+        preview_url:
+          type: [string, 'null']
+          description: A picture at Meta. Its address stops working after a while; a fresh answer has a new one.
+        published_at:
+          type: string
+          format: date-time
+        bindable:
+          type: boolean
+          description: False for a Reel whose post Meta has not named yet.
+        binding:
+          $ref: '#/components/schemas/PublicationBinding'
+    PublicationBinding:
+      type: object
+      required: [revision, product, url, updated_at, updated_by]
+      description: A product, a link or nothing.
+      properties:
+        revision:
+          type: integer
+          description: Raised by every change, clearing too; 0 when nothing was ever bound.
+        product:
+          type: [object, 'null']
+          required: [id, title, image_url, online_store_url, state]
+          properties:
+            id:
+              type: string
+            title:
+              type: [string, 'null']
+            image_url:
+              type: [string, 'null']
+            online_store_url:
+              type: [string, 'null']
+            state:
+              type: string
+              description: |
+                As the connected store has it now: `active` can be offered,
+                `inactive` is a draft, archived or a gift card, `missing` is not
+                in the store, `unknown` when the store could not be asked. The
+                title is null for the last two.
+              enum: [active, inactive, missing, unknown]
+        url:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+        updated_by:
+          $ref: '#/components/schemas/PersonRef'
+    PublicationBindingConflict:
+      type: object
+      required: [error, message, binding]
+      properties:
+        error:
+          const: binding_conflict
+        message:
+          type: string
+        binding:
+          $ref: '#/components/schemas/PublicationBinding'

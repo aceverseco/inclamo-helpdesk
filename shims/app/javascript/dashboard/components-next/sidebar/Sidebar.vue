@@ -16,6 +16,7 @@ import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import extensionSettingsPages from 'dashboard/inclamo/settingsPages';
+import extensionAccountPages from 'dashboard/inclamo/accountPages';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import WorkspaceNavigation from 'dashboard/inclamo/workspace/Navigation.vue';
@@ -800,6 +801,14 @@ const menuItems = computed(() => {
         },
       ],
     },
+    ...extensionAccountPages
+      .filter(page => page.visible(inboxes.value))
+      .map(page => ({
+        name: page.name,
+        label: page.label(),
+        icon: page.icon,
+        to: accountScopedRoute(page.name),
+      })),
     {
       name: 'Settings',
       label: t('SIDEBAR.SETTINGS'),

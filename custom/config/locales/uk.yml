@@ -36,6 +36,22 @@ uk:
       cards:
         product: "Картка товару: %{title}"
         order: "Картка замовлення: %{id}"
+    # Published posts and Reels and what is bound to them, as
+    # custom/config/locales/en.yml has them.
+    meta_publications:
+      errors:
+        source_not_found: Ця сторінка або акаунт Instagram вам недоступні.
+        publication_not_found: Ця публікація вам недоступна. Оновіть список.
+        invalid_filter: "Виберіть один із фільтрів: усі, без прив'язки, товар або посилання."
+        invalid_cursor: Список не можна продовжити з цього місця. Оновіть його.
+        invalid_since: Укажіть час останньої перевірки.
+        invalid_revision: Відкрийте публікацію знову, щоб побачити поточний вибір.
+        one_choice_required: Виберіть товар або введіть посилання, щось одне.
+        invalid_url: "Введіть повну вебадресу, що починається з https:// або http://, без пробілів, імені користувача та пароля."
+        invalid_product: Це не товар магазину.
+        product_not_found: У підключеному магазині немає цього товару.
+        product_unavailable: Цей товар зараз не можна пропонувати. Він у чернетках, в архіві або це подарункова картка.
+        binding_conflict: Хтось інший змінив вибір для цієї публікації. Нічого не збережено; перевірте поточний вибір.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

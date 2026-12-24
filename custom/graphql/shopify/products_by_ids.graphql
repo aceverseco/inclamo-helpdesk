@@ -1,0 +1,16 @@
+# Products chosen earlier, by their ids: how they are called and shown now and
+# whether they can be offered. An id the store does not know answers null.
+query products_by_ids($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Product {
+      id
+      title
+      status
+      isGiftCard
+      onlineStoreUrl
+      featuredMedia {
+        preview { image { url } }
+      }
+    }
+  }
+}

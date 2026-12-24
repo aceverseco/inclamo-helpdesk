@@ -313,6 +313,22 @@ en:
         invalid_state: This authorization did not start from the helpdesk, or the address was changed. In the helpdesk, open Settings, then TikTok Shop, and press Connect.
         not_configured: TikTok Shop is not set up on this installation.
         open_helpdesk: Open the helpdesk
+    # Published posts and Reels and what is bound to them;
+    # custom/config/locales/uk.yml has the same keys.
+    meta_publications:
+      errors:
+        source_not_found: This Page or Instagram account is not available to you.
+        publication_not_found: This publication is not available to you. Refresh the list.
+        invalid_filter: "Choose one of the filters: all, unbound, product or link."
+        invalid_cursor: The list cannot be continued from here. Refresh it.
+        invalid_since: Name the time of the last check.
+        invalid_revision: Open the publication again to see its current choice.
+        one_choice_required: Choose a product or enter a link, one of the two.
+        invalid_url: "Enter a full web address that starts with https:// or http://, without spaces, a user name or a password."
+        invalid_product: This is not a product of the store.
+        product_not_found: The connected store does not have this product.
+        product_unavailable: This product cannot be offered now. It is a draft, archived or a gift card.
+        binding_conflict: Someone else changed the choice for this publication. Nothing was saved; check the current choice.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

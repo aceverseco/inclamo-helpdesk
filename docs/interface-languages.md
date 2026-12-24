@@ -176,7 +176,13 @@ Where Chatwoot's Ukrainian translation uses several words for one thing, the mos
 | suggested intent (website widget) | пропоноване запитання | |
 | verify an email | підтвердити електронну адресу | «перевірити» stays for customer identity |
 | message delivery | надсилання | «доставка» is shipping only |
+| post (on Facebook or Instagram) | допис (1 допис, 2 дописи, 5 дописів) | «пост» is not used |
+| publication (a post or a Reel) | публікація | |
+| caption (of a post) | текст (допису) | |
+| link (web address) | посилання | |
+| to bind / unbind (a product or link to a publication), binding | прив’язати / відв’язати, прив’язка | the English screens say «choose», «choice»: «вибрати», «вибір» where the person is choosing |
+| Page (Facebook) | сторінка | |
 
 ### Left untranslated
 
-Shopify, Inclamo, SLA, CSAT, API, Dev Dashboard, Admin API, scope names (`read_orders`), domains, code samples, currency codes.
+Shopify, Inclamo, Facebook, Instagram, Meta, Reel (plural Reels), SLA, CSAT, API, Dev Dashboard, Admin API, scope names (`read_orders`), domains, code samples, currency codes.
