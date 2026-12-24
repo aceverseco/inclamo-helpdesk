@@ -135,6 +135,15 @@ store however many people are working, and only when store data is needed.
 The key is stored encrypted, deleted when the account is suspended, and never
 logged or returned by an endpoint.
 
+**The addresses the app allows.** An app's settings in Shopify's Dev Dashboard
+can hold a list of the addresses that may call a store with the app's keys.
+When there is such a list, the address this server calls out from must be on
+it, and a new server's address must be added before the move: Shopify answers
+403 to a good key that comes from any other address, and the Orders section
+then works for no store. The log says which it was. Every refusal is one line,
+`[inclamo shopify] <store> answered 403: <Shopify's own words>`; the key is
+never in it.
+
 **The app's address.** The app may name an address for each store in its
 provisioning request (`store_access_url`); the helpdesk keeps the latest one
 and uses it for that store. A store without one uses `INCLAMO_APP_URL`. With
