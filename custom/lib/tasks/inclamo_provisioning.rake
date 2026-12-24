@@ -9,5 +9,13 @@ namespace :inclamo do
     rescue Inclamo::Provisioning::LinkRefused => e
       abort "Not linked: #{e.message}"
     end
+
+    desc 'Once after the upgrade: give storefront chats made before it the settings a new one starts with, where their team changed nothing'
+    task storefront_chat_settings: :environment do
+      Inclamo::ProvisionedAccount.where.not(storefront_inbox_id: nil).find_each do |row|
+        changed = Inclamo::Provisioning::StorefrontChatSettings.complete!(row.storefront_inbox)
+        puts "#{row.shop_domain}: #{changed.any? ? changed.join(', ') : 'nothing to change'}"
+      end
+    end
   end
 end

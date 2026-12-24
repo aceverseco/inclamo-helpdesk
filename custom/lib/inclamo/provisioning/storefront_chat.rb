@@ -8,8 +8,9 @@ module Inclamo
     # extension. Which inbox it is is kept on the store's row, so the team may
     # rename it and keep website inboxes of their own.
     #
-    # The inbox is an ordinary website inbox with Chatwoot's defaults. Nothing
-    # of it is changed after it is made, and no agent bot is attached here: an
+    # The inbox is an ordinary website inbox: Chatwoot's defaults, but for the
+    # few of StorefrontChatSettings. No request of the app changes anything of
+    # it after it is made, and no agent bot is attached here: an
     # inbox made while the account's AI agent is connected is then given to the
     # agent by Inclamo::Ai::ChangeInboxes (capability agent-inbox-selection).
     class StorefrontChat
@@ -36,8 +37,9 @@ module Inclamo
       # `website_url` is the storefront's address; the store's own Shopify
       # address when none is given.
       def self.create!(row, account, website_url = nil)
-        channel = Channel::WebWidget.create!(account_id: account.id, website_url: website_url.presence || "https://#{row.shop_domain}")
-        inbox = account.inboxes.create!(name: account.name, channel: channel)
+        channel = Channel::WebWidget.create!(account_id: account.id, website_url: website_url.presence || "https://#{row.shop_domain}",
+                                             **StorefrontChatSettings.of_channel)
+        inbox = account.inboxes.create!(name: account.name, channel: channel, **StorefrontChatSettings.of_inbox(account))
         # People conversations can be assigned to; whom else to add is the team's choice.
         inbox.add_members(account.administrators.pluck(:id))
         row.update!(storefront_inbox: inbox)
