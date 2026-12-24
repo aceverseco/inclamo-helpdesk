@@ -52,7 +52,11 @@ test.beforeAll(async ({ playwright }) => {
 test.beforeEach(() => whatsapp.forget());
 
 test.afterEach(async () => {
-  for (const [api, inbox] of connected.splice(0)) await api.delete(`/inboxes/${inbox}`);
+  const numbers = connected.splice(0);
+  for (const [api, inbox] of numbers) await api.delete(`/inboxes/${inbox}`);
+  // A number is removed in the background, and Meta is told of it then: left
+  // to itself, that call would stand in the next test's record.
+  for (const [api, inbox] of numbers) await eventually(() => inboxes(api), all => all.every(one => one.id !== inbox), { timeout: 45_000 });
 });
 
 // --- helpers of this file ---------------------------------------------------
