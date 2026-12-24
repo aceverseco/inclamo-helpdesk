@@ -75,6 +75,34 @@ end
   members.each { |user, role| AccountUser.find_or_create_by!(account: comments_account, user: user) { |member| member.role = role } }
 end
 
+# Shoppers of a Page who last wrote some days ago, each in a conversation of one
+# test (e2e/tests/meta-human-agent.spec.mjs): Chatwoot asks Meta itself who wrote,
+# so no message of theirs can come in, and none can be made older. They are
+# written past Chatwoot's callbacks, which would send the bot's one at once.
+late_account = Account.find_or_create_by!(name: 'E2E Late Replies')
+{ admin => :administrator, agent => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: late_account, user: user) { |member| member.role = role }
+end
+late_page = late_account.facebook_pages.find_or_initialize_by(page_id: '118000000000903')
+late_page.define_singleton_method(:subscribe) { true }
+late_page.update!(page_access_token: 'e2e-page-token-118000000000903', user_access_token: 'e2e-page-token-118000000000903')
+late_inbox = Inbox.find_or_create_by!(account: late_account, channel: late_page) { |made| made.name = 'E2E Kettles' }
+InboxMember.find_or_create_by!(inbox: late_inbox, user: agent)
+late_bot = AgentBot.find_or_create_by!(account: late_account, name: 'E2E Late Bot')
+{ 'Two Days Ago' => 2.days, 'Approval Lost' => 2.days, 'Eight Days Ago' => 8.days, 'Answered By A Bot' => 2.days }.each_with_index do |(name, age), index|
+  contact = Contact.find_or_create_by!(account: late_account, name: name)
+  contact_inbox = ContactInbox.find_or_create_by!(contact: contact, inbox: late_inbox, source_id: "11800000000091#{index}")
+  next if contact_inbox.conversations.exists?
+
+  conversation = Conversation.create!(account: late_account, inbox: late_inbox, contact: contact, contact_inbox: contact_inbox, assignee: agent)
+  row = { account_id: late_account.id, inbox_id: late_inbox.id, conversation_id: conversation.id, updated_at: Time.current }
+  Message.insert!({ **row, message_type: :incoming, content: 'Where is my parcel?', sender_type: 'Contact', sender_id: contact.id, created_at: age.ago })
+  next unless name == 'Answered By A Bot'
+
+  Message.insert!({ **row, message_type: :outgoing, content: 'An automatic answer', sender_type: 'AgentBot', sender_id: late_bot.id, status: :failed,
+                    content_attributes: { external_error: 'Facebook did not answer' }, created_at: age.ago + 1.minute })
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)

@@ -61,6 +61,7 @@ const FILES = {
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
+  'meta-human-agent': ['meta-human-agent.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
