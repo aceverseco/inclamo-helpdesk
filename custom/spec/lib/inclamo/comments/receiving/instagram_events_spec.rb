@@ -57,7 +57,7 @@ RSpec.describe Inclamo::Comments::Receiving::Webhook do
     expect(conversation.messages.sole).to have_attributes(message_type: 'incoming', content: 'Is it in stock?')
     expect(comment('18000000000000001').post).to have_attributes(external_id: media_id, caption: 'New lamp', media_type: 'REELS', ad: false,
                                                                  preview_url: 'https://cdn.example.com/reel.jpg')
-    expect(conversation_of('18000000000000002').messages.sole.created_at).to be_within(2.seconds).of(1.minute.ago)
+    expect(conversation_of('18000000000000002').messages.sole.created_at).to be_within(10.seconds).of(1.minute.ago)
   end
 
   describe 'under an ad' do

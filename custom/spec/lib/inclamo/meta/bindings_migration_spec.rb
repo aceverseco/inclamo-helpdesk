@@ -42,7 +42,7 @@ RSpec.describe 'The publication bindings migration' do # rubocop:disable RSpec/D
 
   it 'refuses two choices, an unknown network and a revision that never was' do
     expect { insert_row(product_gid: 'gid://shopify/Product/1', url: 'https://example.com/') }.to raise_error(ActiveRecord::StatementInvalid, /one_choice/)
-    expect { insert_row(network: 'tiktok') }.to raise_error(ActiveRecord::StatementInvalid, /network/)
+    expect { insert_row(network: 'threads') }.to raise_error(ActiveRecord::StatementInvalid, /network/)
     expect { insert_row(revision: 0) }.to raise_error(ActiveRecord::StatementInvalid, /revision/)
   end
 
