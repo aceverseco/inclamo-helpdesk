@@ -509,6 +509,16 @@ who has the conversation: a reply composed before a take-over and sent through
 it is posted after the take-over. Private notes, typing, labels, priority,
 team assignment and resolving are not covered by this call.
 
+`201` means posted in the helpdesk, not delivered to the shopper. In a WhatsApp
+conversation the channel can still refuse the message later (more than 24 hours
+since the shopper last wrote, Meta's refusal, no answer from WhatsApp). The
+helpdesk then marks the message as failed and gives the conversation to the
+team, once, with the same hand-over as `toggle_status open`. You get
+`message_updated` for the message, with the reason in
+`content_attributes.external_error`, and `conversation_status_changed`: stop,
+and do not send the message again. Other channels show the failed message to
+the team and leave the conversation as it is.
+
 ### 5.5 TikTok Shop conversations
 
 An account may connect TikTok Shop shops ([tiktok-shop-channel.md](tiktok-shop-channel.md)). Each
@@ -605,6 +615,7 @@ Created at connection; an existing label of the same title is left alone.
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
+| WhatsApp does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -682,7 +693,9 @@ agent does not support personas, and the conversation attribute
 `inclamo_persona` (§2.3) is one it may ignore. TikTok Shop conversations
 (§5.5) are a fifth: an AI service that does not know them reads `channel` and
 `inclamo_channel` as fields it ignores, and answers them as any other
-conversation.
+conversation. The hand-over of a WhatsApp conversation in which a message of
+the agent was not delivered (§5.4, §7) is a sixth: an AI service sees it as any
+other take-over by the team.
 
 ## 10. Event examples
 

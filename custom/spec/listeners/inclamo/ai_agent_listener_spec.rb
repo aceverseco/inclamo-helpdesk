@@ -97,6 +97,85 @@ RSpec.describe Inclamo::AiAgentListener do
       .with(Events::Types::CONVERSATION_BOT_HANDOFF, anything, hash_including(conversation: conversation)).once
   end
 
+  describe 'a message WhatsApp did not deliver' do
+    let(:number) do
+      create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+    end
+    let(:whatsapp) { create(:conversation, account: account, inbox: number) }
+
+    before do
+      create(:agent_bot_inbox, inbox: number, agent_bot: bot)
+      record.update!(inbox_ids: [website.id, number.id])
+      allow(Rails.configuration.dispatcher).to receive(:dispatch).and_call_original
+    end
+
+    def fail_message(message, times: 1)
+      message.update!(status: :failed, external_error: '131031: Locked')
+      event = Events::Base.new('message.updated', Time.zone.now, message: message, previous_changes: message.previous_changes)
+      times.times { listener.message_updated(event) }
+    end
+
+    def by(sender, conv: whatsapp, **attributes)
+      create(:message, conversation: conv, account: account, inbox: conv.inbox, message_type: :outgoing, sender: sender, **attributes)
+    end
+
+    it "opens the agent's conversation for people, once for all of them" do
+      by(bot).then { |message| fail_message(message, times: 2) }
+      fail_message(by(bot))
+
+      expect(whatsapp.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil)
+      expect(Rails.configuration.dispatcher).to have_received(:dispatch)
+        .with(Events::Types::CONVERSATION_BOT_HANDOFF, anything, hash_including(conversation: whatsapp)).once
+    end
+
+    # Each of several failed messages has a job of its own, and they may run at once.
+    it 'holds the conversation while it is handed over' do
+      message = by(bot).tap { |one| one.update!(status: :failed) }
+      event = Events::Base.new('message.updated', Time.zone.now, message: message, previous_changes: message.previous_changes)
+      read = []
+      reader = ->(*, payload) { read << payload[:sql] if payload[:sql].start_with?('SELECT "conversations"') }
+      ActiveSupport::Notifications.subscribed(reader, 'sql.active_record') { listener.message_updated(event) }
+
+      expect(read.first).to include('"status" = ').and(end_with('FOR UPDATE'))
+      expect(whatsapp.reload.status).to eq('open')
+    end
+
+    it 'does not open a conversation the agent has got again when the old message changes' do
+      old = by(bot).tap { |message| fail_message(message) }
+      whatsapp.reload.update!(status: :pending)
+      old.update!(content_attributes: old.content_attributes.merge(translated: true))
+      listener.message_updated(Events::Base.new('message.updated', Time.zone.now, message: old, previous_changes: old.previous_changes))
+
+      expect(whatsapp.reload.status).to eq('pending')
+    end
+
+    it 'changes nothing for a private note, a message of another sender, one that was delivered, and another channel' do
+      other = create(:agent_bot, account: account)
+      [by(bot, private: true), by(other), by(nil)].each { |message| fail_message(message) }
+      delivered = by(bot).tap { |message| message.update!(status: :delivered) }
+      listener.message_updated(Events::Base.new('message.updated', Time.zone.now, message: delivered, previous_changes: delivered.previous_changes))
+      fail_message(by(bot, conv: conversation))
+
+      expect([whatsapp, conversation].map { |one| one.reload.status }).to eq(%w[pending pending])
+    end
+
+    it "changes nothing in an inbox that is not the agent's" do
+      message = by(bot)
+      AgentBotInbox.where(inbox: number).delete_all
+      record.update!(inbox_ids: [website.id])
+      fail_message(message)
+
+      expect(whatsapp.reload.status).to eq('pending')
+    end
+
+    it 'is heard of through the job that carries every change of a message' do
+      message = by(bot)
+      perform_enqueued_jobs(only: EventDispatcherJob) { message.update!(status: :failed, external_error: '131031: Locked') }
+
+      expect(whatsapp.reload.status).to eq('open')
+    end
+  end
+
   # agent-inbox-selection, design D7: whether the inbox is the agent's is
   # read from its bot link, once for the event.
   it 'asks for the bot links of the inboxes once on the path of an event' do

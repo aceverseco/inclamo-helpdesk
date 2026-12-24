@@ -4,9 +4,12 @@ module Inclamo
   # The published posts and Reels of the Facebook Pages an account connected,
   # and of the Instagram accounts linked to those Pages, each with the one
   # product or link the team chose for it (capability meta-post-bindings);
-  # and what Meta lets the helpdesk do with the comments under them
-  # (capability meta-comment-access). Of Meta's side only a Page's subscription
-  # is ever written: nothing is published, answered or imported.
+  # and the comments shoppers write under them: what Meta lets the helpdesk do
+  # with them (meta-comment-access), how they come in (meta-comment-intake),
+  # where the team reads them (meta-comment-workspace) and what it does about
+  # them (meta-comment-actions). Two things are ever written at Meta: a Page's
+  # subscription, and what a person does to one comment. No post is published
+  # and nothing is answered by itself.
   module Meta
     GRAPH_URL = 'https://graph.facebook.com'
     GRAPH_VERSION = 'v25.0'

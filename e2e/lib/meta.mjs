@@ -1,8 +1,8 @@
 // Meta's side of the end-to-end tests: the stand-in for the Graph API of
 // e2e/stand-in-meta/server.mjs, told of the Pages e2e/setup.rb or a test
-// connected, of what is published on them and of what their tokens may do;
-// Facebook's login window; and builders of posts, Reels and Instagram media in
-// Meta's own shape.
+// connected, of what is published on them, of the comments people write there
+// and of what the tokens may do; Facebook's login window; and builders of posts,
+// Reels and Instagram media in Meta's own shape.
 import { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest } from '../stand-in-meta/server.mjs';
 
 export { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest };
@@ -24,7 +24,7 @@ async function control(method, path, body) {
 
 // The Pages of the "E2E Meta" account (e2e/setup.rb): the agent works in the
 // inbox of the first; only the administrator sees the second.
-export const LAMPS = { page: '118000000000901', instagram: '17841400000000901' };
+export const LAMPS = { page: '118000000000901', instagram: '17841400000000901', username: 'e2e.lamps' };
 export const OUTLET = { page: '118000000000902' };
 // A source as the helpdesk names it.
 export const facebook = ({ page }) => `facebook:${page}`;
@@ -55,16 +55,20 @@ export const meta = {
   },
   // Adds what the builders below made to the lists Meta shows it in.
   async publish(...made) {
-    const changed = new Set();
+    const changed = new Map();
     for (const { id, list, item } of made.flatMap(one => one.lists)) {
-      published.get(`${id}/${list}`).items.push(item);
-      changed.add(`${id}/${list}`);
+      const key = `${id}/${list}`;
+      if (!published.has(key)) published.set(key, { items: [] });
+      published.get(key).items.push(item);
+      changed.set(key, { id, list });
     }
-    for (const [id, list] of LISTS.filter(entry => changed.has(entry.join('/')))) await control('POST', 'lists', { id, list, ...published.get(`${id}/${list}`) });
+    for (const [key, place] of changed) await control('POST', 'lists', { ...place, ...published.get(key) });
   },
   // How a list, or a call about a Page ('debug_token', 'subscribed_apps',
-  // 'subscribe'), is answered from now on: 'token', 'permission', 'rate_limit',
-  // 'outage', or null for what is published and true.
+  // 'subscribe') or about comments ('comments', 'reply', 'hide', 'delete'), is
+  // answered from now on: 'token', 'permission', 'rate_limit', 'outage', or null
+  // for what is published and true. What is written can also be 'refused', or
+  // 'lost': it is done, and no answer comes.
   answers: (id, list, answer) => control('POST', 'failing', { id, list, answer }),
   // { requests: [{ method, path, query, form, access, outcome, code }], methods: { GET: n } }
   requests: () => control('GET', 'requests'),
@@ -72,10 +76,27 @@ export const meta = {
 
   // A new Page with an Instagram account linked to it, and its first token.
   async page(name) {
-    const page = { name: `${name} ${stamp}`, page: `118${nextId()}`, instagram: `1784${nextId()}`, token: nextToken('page') };
-    await control('POST', 'pages', { id: page.page, token: page.token, instagram_id: page.instagram });
+    const page = { name: `${name} ${stamp}`, page: `118${nextId()}`, instagram: `1784${nextId()}`, username: `e2e.shop.${nextId()}`, token: nextToken('page') };
+    await control('POST', 'pages', { id: page.page, token: page.token, instagram_id: page.instagram, name: page.name, username: page.username });
     return page;
   },
+
+  // A comment under a publication, from another application than the helpdesk:
+  // { by, text, under, written_at, attachment, names }, `by` a person(), 'store'
+  // or, left out, someone Meta does not name. Answers its id. Meta dates a
+  // comment by the second, so one written now waits for the next: it is newer
+  // than everything that happened before it.
+  async comment({ id: on }, { by, ...comment }) {
+    if (!comment.written_at) await new Promise(resolve => setTimeout(resolve, 1_005 - (Date.now() % 1_000)));
+    return (await control('POST', 'comments', { on, by, ...comment })).id;
+  },
+  // What stands under a publication now: [{ id, under, by, text, hidden }], the oldest first.
+  comments: async ({ id }) => (await control('GET', `comments?on=${id}`)).comments,
+  change: (id, changes) => control('POST', 'comments/change', { id, ...changes }),
+  remove: id => control('POST', 'comments/remove', { id }),
+  // Meta's notice of that comment to the helpdesk: { verb, sent_at, source,
+  // signed }. Answers the status the helpdesk gave.
+  notify: async (id, notice = {}) => (await control('POST', 'deliveries', { id, ...notice })).status,
   // What a Page's token may do from now on: { scopes, targets, is_valid }.
   grant: (token, grants) => control('POST', 'grants', { token, ...grants }),
   // What a person's Facebook login gives, Page by Page: { on, scopes, targets,
@@ -121,6 +142,8 @@ const stamp = String(Date.now()).slice(-9);
 let sequence = 0;
 const nextId = () => `7${stamp}${String((sequence += 1)).padStart(4, '0')}`;
 const nextToken = whose => `e2e-${whose}-token-${nextId()}`;
+// Someone who comments. Two of one name are two people.
+export const person = name => ({ id: `24${nextId()}`, name });
 // Published a moment after the one made before, all within the last hour.
 const start = Date.now() - 3_600_000;
 let moments = 0;
@@ -155,11 +178,11 @@ export function reel({ caption, image = 'reel', on = LAMPS, published: isPublish
 }
 
 // `product` is Meta's media_product_type: FEED, REELS, STORY or AD.
-export function instagramPost({ caption, image = 'photo', on = LAMPS, product = 'FEED' }) {
+export function instagramPost({ caption, image = 'photo', on = LAMPS, product = 'FEED', date = nextDate() }) {
   const id = `1790${nextId()}`;
   const link = `https://www.instagram.com/p/e2e${id}/`;
   const item = {
-    id, caption, media_type: 'IMAGE', media_product_type: product, media_url: picture(image), permalink: link, timestamp: metaTime(nextDate()), username: 'e2e.lamps',
+    id, caption, media_type: 'IMAGE', media_product_type: product, media_url: picture(image), permalink: link, timestamp: metaTime(date), username: on.username,
   };
   return { key: `${instagram(on)}/${id}`, source: instagram(on), id, caption, link, lists: [{ id: on.instagram, list: 'media', item }] };
 }

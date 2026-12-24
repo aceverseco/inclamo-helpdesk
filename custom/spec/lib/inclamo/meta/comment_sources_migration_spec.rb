@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/db/migrate/20261223200000_create_inclamo_meta_comment_sources')
+require Rails.root.join('custom/db/migrate/20261224100000_create_inclamo_meta_comments')
 
 # The table holds its rules by itself, whatever writes to it.
 RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/DescribeClass
@@ -23,11 +24,11 @@ RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/Descri
     ActiveRecord::Migration.suppress_messages(&)
   end
 
-  it 'runs down and up again' do
-    quietly { CreateInclamoMetaCommentSources.new.migrate(:down) }
+  it 'runs down and up again, after the comments that belong to the sources' do
+    quietly { [CreateInclamoMetaComments, CreateInclamoMetaCommentSources].each { |one| one.new.migrate(:down) } }
     expect(connection.table_exists?(table)).to be(false)
 
-    quietly { CreateInclamoMetaCommentSources.new.migrate(:up) }
+    quietly { [CreateInclamoMetaCommentSources, CreateInclamoMetaComments].each { |one| one.new.migrate(:up) } }
     expect(connection.index_exists?(table, [:account_id, :network, :source_id], unique: true)).to be(true)
   end
 

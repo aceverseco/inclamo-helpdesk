@@ -98,7 +98,8 @@ jobs:
           spec/requests/devise_overrides/sessions_controller_spec.rb spec/controllers/super_admin/devise/sessions_controller_spec.rb:13
           spec/controllers/devise/passwords_controller_spec.rb spec/controllers/devise_overrides/sessions_controller_spec.rb
           spec/requests/api/v1/profile/mfa_controller_spec.rb spec/services/mfa
-          spec/controllers/public/api/v1/inbox
+          spec/controllers/public/api/v1/inbox spec/services/csat_survey_service_spec.rb
+          spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
         env:
           # Throwaway keys: the store connection is refused without encryption.
           ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ci-only-primary-key-0000000000000000
@@ -141,7 +142,7 @@ jobs:
       - name: The stand-in TikTok Shop signs and refuses as TikTok Shop's pages say
         run: node --test e2e/stand-in-tiktok/server.test.mjs
       - name: The stand-in Meta pages and refuses as Meta's pages say
-        run: node --test e2e/stand-in-meta/server.test.mjs
+        run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/whatsapp.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot
@@ -196,4 +197,5 @@ jobs:
           app/javascript/dashboard/helper/specs/validations.spec.js app/javascript/dashboard/routes/dashboard/settings/macros
           app/javascript/dashboard/routes/dashboard/settings/automation app/javascript/dashboard/routes/dashboard/commands/specs/commandbar.spec.js
           app/javascript/dashboard/helper/specs/editorHelper.spec.js app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js app/javascript/dashboard/helper/specs/automationHelper.spec.js
+          app/javascript/dashboard/routes/dashboard/settings/inbox app/javascript/dashboard/routes/dashboard/settings/templates
 

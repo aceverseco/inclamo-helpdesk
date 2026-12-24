@@ -9,6 +9,8 @@ RSpec.describe Inclamo::Meta::SubscriptionRepairJob do
 
   around { |example| offering_comments { example.run } }
 
+  before { use_facebook_app }
+
   # A setup of a Page of its own.
   def page(number, status:, checked: 1.hour.ago, **facts)
     inbox = create_page_inbox(facts.delete(:account) || account, page_id: number.to_s, instagram_id: "9#{number}")
@@ -47,13 +49,13 @@ RSpec.describe Inclamo::Meta::SubscriptionRepairJob do
   it 'finds all of them when the helpdesk no longer takes comments in' do
     page(1, status: 'active')
     page(2, status: 'pending')
+    use_facebook_app(secret: nil)
 
-    offering_comments(receiver: nil) { expect(repaired).to eq(['1']) }
+    expect(repaired).to eq(['1'])
   end
 
   # The operator's way back: the account is taken out of the variable.
   it 'ends the comments of such a Page and keeps its messages' do
-    use_facebook_app
     setup = page(MetaStubs::PAGE_ID, status: 'active')
     subscription = stub_subscription([*MetaAccessStubs::MESSAGES, 'feed'])
 

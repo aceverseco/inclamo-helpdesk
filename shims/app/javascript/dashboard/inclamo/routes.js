@@ -9,6 +9,7 @@ export const TEAM_QUEUES_ROUTE = 'inclamo_team_queues';
 export const TIKTOK_SHOP_ROUTE = 'inclamo_tiktok_shop';
 export const PUBLICATIONS_ROUTE = 'inclamo_publications';
 export const META_COMMENTS_ROUTE = 'inclamo_meta_comments';
+export const COMMENT_THREADS_ROUTE = 'inclamo_comments';
 // Chatwoot's own folder routes; a team queue opens on them (design D4).
 export const FOLDER_ROUTE = 'folder_conversations';
 export const FOLDER_CONVERSATION_ROUTE = 'conversations_through_folders';

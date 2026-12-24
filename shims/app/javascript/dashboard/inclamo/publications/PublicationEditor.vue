@@ -22,7 +22,8 @@ const props = defineProps({
   // One publication as the gallery lists it.
   publication: { type: Object, required: true },
   // Whether the store's catalogue can be searched: { available, error, missing_scopes }.
-  catalogue: { type: Object, required: true },
+  // Where that is not known, the search itself says why it cannot be.
+  catalogue: { type: Object, default: () => ({ available: true }) },
 });
 // changed: (publication, binding), each time the helpdesk tells the choice.
 const emit = defineEmits(['changed', 'close']);
