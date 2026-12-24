@@ -212,6 +212,8 @@ RSpec.describe Whatsapp::SendOnWhatsappService do
   end
 
   describe 'a campaign' do
+    around { |example| with_modified_env(INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS: '*') { example.run } }
+
     let(:label) { create(:label, account: account) }
 
     def run_campaign(name, body: { '1' => '1042' })

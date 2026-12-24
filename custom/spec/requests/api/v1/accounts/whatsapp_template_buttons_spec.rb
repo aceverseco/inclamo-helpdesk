@@ -76,8 +76,10 @@ RSpec.describe 'The buttons of a WhatsApp template', type: :request do
     stub_whatsapp_send(channel)
     label = create(:label, account: account)
     create(:contact, :with_phone_number, account: account).update_labels([label.title])
-    made = ask('campaigns', campaign: { title: 'Autumn', message: 'Hello', inbox_id: channel.inbox.id, scheduled_at: 1.day.from_now,
-                                        audience: [{ type: 'Label', id: label.id }], template_params: params(filled) })
+    made = with_modified_env(INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS: '*') do
+      ask('campaigns', campaign: { title: 'Autumn', message: 'Hello', inbox_id: channel.inbox.id, scheduled_at: 1.day.from_now,
+                                   audience: [{ type: 'Label', id: label.id }], template_params: params(filled) })
+    end
     Whatsapp::OneoffCampaignService.new(campaign: account.campaigns.find_by!(display_id: made['id'])).perform_batch(0)
 
     expect_sent(['url', 1, '1042'], ['copy_code', 3, 'AUTUMN'])

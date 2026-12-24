@@ -107,6 +107,8 @@ uk:
         app_secret_mismatch: Цей App secret не належить застосунку Meta, який видав токен доступу. Скопіюйте його з того застосунку, розділ App settings, Basic.
         number_in_business_app: Цей номер використовується в застосунку WhatsApp Business. Візьміть інший номер.
         meta_unavailable: Meta не відповіла, тому перевірити номер не вдалося. Нічого не змінено. Спробуйте ще раз за хвилину.
+      campaigns:
+        closed: Кампанії через WhatsApp недоступні в цьому обліковому записі.
       # Stored in the conversation in place of what cannot be shown, as
       # custom/config/locales/en.yml has it.
       incoming:

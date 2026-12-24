@@ -32,6 +32,8 @@ RSpec.describe 'Secrets of a WhatsApp inbox', type: :request do
   end
 
   describe 'everything that shows an inbox' do
+    around { |example| with_modified_env(INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS: '*') { example.run } }
+
     # The templates that render Chatwoot's inbox partial. A new one, after an
     # update of Chatwoot, has to be asked below or named here with a reason.
     asked = %w[_campaign accounts/inboxes/index accounts/inboxes/show accounts/inboxes/create accounts/inboxes/update

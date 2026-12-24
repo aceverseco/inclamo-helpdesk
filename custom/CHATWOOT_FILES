@@ -68,6 +68,7 @@ f0bc12b859197bc0317778584aa67a66d6b76c56 app/javascript/dashboard/composables/ch
 b9c0f01dafc52665b8bf1faf090aaa1ca7f84529 app/javascript/dashboard/routes/dashboard/settings/settings.routes.js
 087a96948e82c80ebc690a95b59f1c2007c09f1b app/javascript/dashboard/routes/dashboard/settings/inbox/inbox.routes.js
 d58617f302eb29986da809d8fdb8ca257964dba9 app/javascript/dashboard/routes/dashboard/conversation/conversation.routes.js
+84624fcd33970e0d6ca890bb9a69fe59c354bfb8 app/javascript/dashboard/routes/dashboard/campaigns/campaigns.routes.js
 dc844201c7c178779497c2f4ff50351f3e4e1819 app/javascript/dashboard/components-next/sidebar/provider.js
 
 # Entry points of the workspace theme: ours renders or imports Chatwoot's and

@@ -198,24 +198,34 @@ The helpdesk asks only for an inbox of the connection's list (§1.2, §1.4)
 whose widget offers voice, and only from a page of the inbox's own website;
 otherwise it refuses the visitor itself and does not call.
 
+The page is the `page_origin` the widget sends, so the check of the website
+keeps the widget from offering voice when it is embedded on another site. It
+is not a protection against abuse: a direct request can name the inbox's own
+website. What bounds direct requests on the helpdesk's side is its limit per
+address and website (`docs/website-widget.md`, Voice): 6 requests from one
+address for one website token in 10 minutes by default, answered `429` before
+the AI service is called. That number is a first guess, to be checked against
+real traffic.
+
 Like the calls of §1.2 to §1.4, it goes through Chatwoot's SSRF filter and
 does not follow a redirect.
 
 | Answer | Meaning |
 | --- | --- |
-| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is taken as not answered |
+| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is malformed (`malformed` in the helpdesk's log): voice is not available |
 | `404`, `405` or `501` | the AI service has no voice: the widget says voice is not available |
 | `401` | not the connection's bot: voice is not available |
+| `400 { "error": "invalid_request" \| "unsupported_contract", "message": "…" }` or `413 { "error": "invalid_request", "message": "…" }` | the AI service could not take the request (not JSON, a field it cannot read, another contract, a body over its size limit): voice is not available. The helpdesk logs the `error`, or `refused_400` or `refused_413` without one |
 | `403 { "error": "inbox_not_connected" }` | the inbox is not in the connection's list: voice is not available |
 | `409 { "error": "not_served" \| "no_agent", "message": "…" }` | not now: voice is not available |
 | `429 { "error": "…", "retry_after": 120 }` | a cap was reached: the widget says when to try again. `retry_after` is in seconds; without it the `Retry-After` header is read, then 60 s is assumed. It is kept between 1 s and one hour |
-| anything else, or nothing within 15 s | not answered: voice is not available |
+| anything else, or nothing within 13 s | not answered: voice is not available |
 
 What the AI service has to do:
 
-- Answer within 15 s. The widget's visitor is waiting on the press.
-- Keep any limit on sessions per merchant or per address itself and answer it
-  `429`. The helpdesk counts nothing.
+- Answer within 13 s. The widget's visitor is waiting on the press.
+- Keep any limit on sessions per merchant, and any overall one, itself and
+  answer it `429`. The helpdesk counts only requests per address and website.
 - Keep the visitor's address and zone out of its logs. The helpdesk's own
   lines about a session name the inbox, the account and the outcome only.
 
@@ -651,7 +661,7 @@ connection and switches their personas as an AI service would: the handoff
 persona and the last persona on besides it stay on, and the voice agent's
 cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
 be switched to refuse a change or to answer `404` as a service without the
-calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
+calls. The scenarios are in `e2e/tests/ai-agent-personas.spec.mjs` and, for the
 starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
 service both skip what only the stand-in's personas can show.
 

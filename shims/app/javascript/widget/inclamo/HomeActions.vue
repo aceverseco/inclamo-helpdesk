@@ -2,14 +2,13 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
-import { useI18n } from 'vue-i18n';
 import { PERSONA_ATTRIBUTE, personaOf, selectStarter } from './starters';
-import { voiceWords } from './voiceWords';
+import { useWidgetWords } from './i18n';
 import { orbColorOf } from './orbColor';
 
 const store = useStore();
 const router = useRouter();
-const { t, locale } = useI18n();
+const { t } = useWidgetWords();
 const config = computed(() => {
   const value = window.chatwootWebChannel.inclamoWidget;
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -37,7 +36,6 @@ const links = computed(() =>
 // (Inclamo::WebsiteWidget::Voice). The panel, the media client and the orb
 // are a chunk of their own, fetched on the first press and not before.
 const voice = computed(() => config.value.voice === true);
-const voiceText = computed(() => voiceWords(locale?.value));
 // The colour of the voice button's mic: the orb's colour, so the button and
 // the call it opens look like one thing.
 const voiceColor = computed(() =>
@@ -146,7 +144,7 @@ function openLink(entry) {
       type="button"
       class="inclamo-voice-button"
       :disabled="voiceLoading"
-      :aria-label="voiceText.TALK"
+      :aria-label="t('INCLAMO_VOICE.TALK')"
       aria-describedby="inclamo-voice-hint"
       :style="{ '--voice-orb': voiceColor }"
       @click="talk"
@@ -166,15 +164,15 @@ function openLink(entry) {
         </svg>
       </span>
       <span class="voice-words">
-        <span class="voice-title">{{ voiceText.TALK }}</span>
+        <span class="voice-title">{{ t('INCLAMO_VOICE.TALK') }}</span>
         <span id="inclamo-voice-hint" class="voice-hint">
-          {{ voiceText.TALK_HINT }}
+          {{ t('INCLAMO_VOICE.TALK_HINT') }}
         </span>
       </span>
       <span aria-hidden="true" class="voice-wave"> <i /><i /><i /><i /> </span>
     </button>
     <p v-if="voiceFailed" role="alert" class="text-sm text-n-ruby-10">
-      {{ voiceText.UNAVAILABLE }}
+      {{ t('INCLAMO_VOICE.UNAVAILABLE') }}
     </p>
     <button
       v-for="entry in starters"

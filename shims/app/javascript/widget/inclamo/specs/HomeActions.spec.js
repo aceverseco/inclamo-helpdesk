@@ -1,7 +1,19 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { config, mount, flushPromises } from '@vue/test-utils';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { createI18n } from 'vue-i18n';
 import HomeActions from '../HomeActions.vue';
 import { takeStarter, takeStarterPersona } from '../starters';
+
+// The widget's dictionary as the widget starts it, in English, here without
+// Chatwoot's texts: the home actions add the overlay's own words.
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: {},
+  missingWarn: false,
+  fallbackWarn: false,
+});
+config.global.plugins = [i18n];
 const mocks = vi.hoisted(() => ({
   dispatch: vi.fn(),
   push: vi.fn(),
@@ -30,8 +42,8 @@ vi.mock('../VoicePanel.vue', async () => {
   };
 });
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 beforeEach(() => {
+  i18n.global.locale.value = 'en';
   mocks.getters = { 'conversationAttributes/getConversationParams': {} };
   mocks.dispatch.mockResolvedValue(true);
   mocks.push.mockResolvedValue();
@@ -239,6 +251,21 @@ describe('Customer home actions', () => {
     expect(
       wrapper.findAll('button').map(button => button.attributes('aria-label'))
     ).toEqual(['Talk to us']);
+  });
+  it("says its voice words in the widget's language, and in English where the overlay has none", () => {
+    window.chatwootWebChannel.inclamoWidget = { voice: true };
+    i18n.global.locale.value = 'uk';
+    const ukrainian = mount(HomeActions).find('.inclamo-voice-button');
+    expect(ukrainian.find('.voice-title').text()).toBe('Поговорити голосом');
+    expect(ukrainian.find('.voice-hint').text()).toBe(
+      'Голосовий дзвінок з AI-агентом'
+    );
+    i18n.global.locale.value = 'pt_BR';
+    const fallback = mount(HomeActions).find('.inclamo-voice-button');
+    expect(fallback.find('.voice-title').text()).toBe('Talk to us');
+    expect(fallback.find('.voice-hint').text()).toBe(
+      'Voice call with our AI agent'
+    );
   });
   it('in the editor preview, tells the editor and loads nothing', async () => {
     window.inclamoWidgetPreview = true;

@@ -111,6 +111,9 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
+# A website visitor's request for a voice session: the page and the time zone
+# (Api::V1::Widget::Inclamo::VoiceSessionsController). Whole names only.
+Rails.application.config.filter_parameters |= [/\Apage_origin\z/, /\Atime_zone\z/]
 # TikTok Shop: the seller's tokens and authorization code (the callback's
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
@@ -128,6 +131,9 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.instal
 # A staff member's entry has limits of its own, after those
 # (Inclamo::Provisioning::EntryLimits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.install }
+# The website widget's requests for a voice session have one of their own
+# (Inclamo::WebsiteWidget::VoiceLimit).
+Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.install }
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
 # Chatwoot's webhook sender has no extension hook, so it is prepended here,
@@ -187,9 +193,9 @@ end
 
 # WhatsApp Cloud API numbers (Inclamo::WhatsappCloud): events only with Meta's
 # signature, the app secret asked for and proved when a number is connected,
-# numbers of the WhatsApp Business app and Embedded Signup refused, Meta's
-# reasons on the health page, and no secret in what a refused request leaves
-# behind. These classes have no extension hook of their own; prepended again
+# numbers of the WhatsApp Business app, Embedded Signup and campaigns refused,
+# Meta's reasons on the health page, and no secret in what a refused request
+# leaves behind. These classes have no extension hook of their own; prepended again
 # after every reload.
 Rails.application.config.to_prepare do
   Webhooks::WhatsappController.prepend(Inclamo::WhatsappCloud::SignedEvents)
@@ -201,6 +207,8 @@ Rails.application.config.to_prepare do
   Api::V1::Accounts::Whatsapp::AuthorizationsController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::Guard)
   Whatsapp::ChannelCreationService.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::ChannelCreation)
   DashboardController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::DashboardConfig)
+  Campaign.prepend(Inclamo::WhatsappCloud::Campaigns::Guard)
+  DashboardController.prepend(Inclamo::WhatsappCloud::Campaigns::DashboardConfig)
   Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::Health)
   Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::SafeErrors::HealthReader)
   Whatsapp::BusinessProfileService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProfileReader)
