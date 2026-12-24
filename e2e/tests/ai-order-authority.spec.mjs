@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { signIn, openOrders, apiAs, proxy, bench, runTag, users } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, apiAs, proxy, bench, runTag, users, shopperSees } from '../lib/helpdesk.mjs';
 import { standIn, websiteInbox } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 const account = process.env.E2E_ACCOUNT_ID || '1';
@@ -94,7 +94,7 @@ test('Confirm with the right permission', async ({ page, browser }, info) => {
   await expect.poll(async () => (await held()).shippingAddress.address1).toBe('21 AI Review Street');
   await page.screenshot({ path: info.outputPath('ai-staff-approved.png'), fullPage: true });
   const customer = await browser.newContext();
-  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await expect(view.getByText('21 AI Review Street', { exact: false }).first()).toBeVisible(); await view.screenshot({ path: info.outputPath('ai-shopper-address.png'), fullPage: true }); }
+  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await shopperSees(view, '21 AI Review Street'); await view.screenshot({ path: info.outputPath('ai-shopper-address.png'), fullPage: true }); }
   finally { await customer.close(); }
   const verified = await held();
   writeFileSync(info.outputPath('shopify-ai-verification.json'), JSON.stringify({ action: 'address', order_id: verified.id, shipping_address: verified.shippingAddress, shopper_view_verified: true }, null, 2));
