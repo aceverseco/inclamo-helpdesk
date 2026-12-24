@@ -24,6 +24,9 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
 - Access to the comments under those posts, given and set up separately for each
   Page and Instagram account. Comments themselves do not come in yet
   ([guide](docs/meta-comments.md)).
+- A store's own WhatsApp number through Meta's WhatsApp Cloud API: setup by hand,
+  signed messages only, message templates and the health of the number
+  ([guide](docs/whatsapp.md)).
 - Separate staff rights per operation, reviewed AI proposals and explicitly
   bounded autonomous actions, with an action journal and recovery behavior.
 - A setup flow, order-aware templates/macros/rules and SLA timers.

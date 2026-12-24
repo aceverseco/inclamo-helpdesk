@@ -24,7 +24,7 @@ Every Chatwoot file the overlay stands in for is listed there with its blob id a
 | Renders Chatwoot's | Renders `<name>.chatwoot.vue` unchanged, with a theme label or scope around it. | `App.vue`, `SettingsHeader.vue`, `menuItem.vue` |
 | Hands over | Mounts a component of `inclamo/workspace/` wherever Chatwoot mounts its own. | `ContactPanel.vue`, `ConversationCard.vue` |
 | Carried whole | Chatwoot's file with the workspace's drawing inside it. Used for screens the workspace redraws; each must be merged by hand when Chatwoot changes its file. | `Sidebar.vue`, `ChatList.vue`, `Message.vue`, `Button.vue` |
-| Template | A copy under `custom/app/views/`, found before Chatwoot's. | SuperAdmin sign-in, widget page |
+| Template | A copy under `custom/app/views/`, found before Chatwoot's. | SuperAdmin sign-in, widget page, an inbox's JSON |
 | Image | Ours under Chatwoot's file name. | favicons, logos |
 
 A module that extends from outside names every export of Chatwoot's module explicitly (`export { a, b } from './x.chatwoot'`); `export *` beside an override is not used, because the test runner resolves it to Chatwoot's name. `inclamo/specs/StandInModules.spec.js` fails when a name is missing.

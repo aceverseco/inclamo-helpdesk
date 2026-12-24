@@ -7,7 +7,8 @@
 # TikTok Shop channel's calls and sends its webhook notifications
 # (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta's Graph API lists
 # the published posts of the test Pages and answers for their access and
-# subscriptions (e2e/stand-in-meta/server.mjs). Never for an instance that
+# subscriptions, and knows WhatsApp numbers and takes their messages
+# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). Never for an instance that
 # serves real customers: the proxy sees the store's access token, the stand-in
 # app creates accounts for whoever reaches it, and Chatwoot is let reach private
 # addresses so that it can call the stand-in.
@@ -63,6 +64,10 @@ x-e2e: &e2e
     # (docs/posts-and-reels.md): the stand-in Meta (honoured only with
     # INCLAMO_E2E=1).
     - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+    # Where WhatsApp numbers are connected, read and written to
+    # (docs/whatsapp.md): the stand-in too. Chatwoot itself reads this one; its
+    # services with Meta's address in their code follow it only with INCLAMO_E2E=1.
+    - WHATSAPP_CLOUD_BASE_URL=http://stand-in-meta:8093
     # The Facebook app of this stack, invented: e2e/setup.rb writes its id and
     # its secret, FB_APP_SECRET of the stack's env file, where Chatwoot keeps them.
     - FB_APP_ID=118000000000990
@@ -120,10 +125,10 @@ services:
     volumes:
       - ../e2e/stand-in-tiktok:/tiktok:ro
     restart: unless-stopped
-  # Meta's Graph API as the gallery of published posts and the comments page
-  # see it. The browser loads the previews from it too. It knows the app the
-  # helpdesk asks with; without the secret of the stack's env file it says
-  # nothing of a Page's access.
+  # Meta's Graph API as the gallery of published posts, the comments page and
+  # the WhatsApp numbers see it. The browser loads the previews from it too. It
+  # knows the app the helpdesk asks with; without the secret of the stack's env
+  # file it says nothing of a Page's access.
   stand-in-meta:
     image: node:24-alpine
     command: node /meta/server.mjs
@@ -157,6 +162,9 @@ services:
       - INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS=
       - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
       - INCLAMO_META_COMMENT_ACCOUNTS=*
+      # Every account may connect a number in Meta's own window here
+      # (docs/whatsapp.md); in the helpdesk above nobody may, as by default.
+      - INCLAMO_WHATSAPP_EMBEDDED_SIGNUP_ACCOUNTS=*
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

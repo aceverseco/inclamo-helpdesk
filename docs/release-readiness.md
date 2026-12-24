@@ -20,6 +20,9 @@ that a hosted service or its external dependencies are operational.
 - [Comments](meta-comments.md) on Facebook and Instagram are not taken in by this
   source revision. Access to them can be given in the accounts the operator
   names; it is tested against the same stand-in and not verified with Meta.
+- [WhatsApp](whatsapp.md) numbers use the store's own business account and Meta app.
+  The tests run them against the same stand-in; validate the setup, an incoming
+  message and a template with your own number.
 - A Phone inbox does not enable telephony. Finished-call ingestion, automated
   hosted provisioning, Shopify OAuth and Shopify sign-in are not provided by
   this source revision.

@@ -68,6 +68,7 @@
 import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { withWhatsapp } from './whatsapp.mjs';
 
 export const VERSION = 'v25.0';
 const LIMIT_MAX = 100; // "limit above 100 returns an error" (published_posts)
@@ -364,7 +365,8 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     });
   });
 
-  return { server };
+  // WhatsApp's calls are played in a file of their own.
+  return { server: withWhatsapp(server, { digest, send }) };
 }
 
 // What a Page's token may do; without `scopes`, what Chatwoot's login gives.
