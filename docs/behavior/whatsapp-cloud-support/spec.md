@@ -180,6 +180,15 @@ The Account Health tab of a number SHALL say whether it can send messages, as Me
 - **WHEN** Meta says that the number's business account cannot send because its payment method failed
 - **THEN** the tab says that the number cannot send, names the account, the reason, the code and the remedy, and links to the account in WhatsApp Manager
 
+### Requirement: An administrator can give a number to the AI agent
+
+An administrator MAY give the inbox of a WhatsApp number to the AI agent in Settings > AI agent; without that choice the agent SHALL NOT answer there. The agent SHALL answer there before the team and, like the team, only within 24 hours of the customer's latest message. It SHALL be told that the channel of such a conversation is WhatsApp.
+
+#### Scenario: Customer answered by the AI agent
+
+- **WHEN** an administrator gives a number's inbox to the AI agent in Settings > AI agent and a customer then writes to the number
+- **THEN** the agent is told that the channel is WhatsApp, its answer reaches the customer once, and the conversation is Pending with the agent
+
 ### Requirement: The team learns when the AI agent did not get through
 
 When WhatsApp does not deliver a message of the AI agent, for whatever reason, its conversation SHALL be handed to the team once: opened, with the agent told and the message shown as failed. Other conversations of the agent SHALL stay with it.

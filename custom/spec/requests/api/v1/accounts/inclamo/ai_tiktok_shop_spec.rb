@@ -28,6 +28,10 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
     response.parsed_body
   end
 
+  it 'names the channel in the history' do
+    expect(call(:get, 'messages')).to include('id' => conversation.display_id, 'channel' => 'tiktok_shop')
+  end
+
   describe 'the orders' do
     before { stub_tiktok_after_sales }
 

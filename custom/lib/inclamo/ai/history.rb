@@ -7,8 +7,9 @@ module Inclamo
     # files the shopper sent in all of it. Private notes, activity messages and
     # Chatwoot's own template messages are left out. `channel` is
     # "tiktok_shop" for a TikTok Shop conversation (docs/ai-connector.md
-    # §5.5), else nil.
+    # §5.5), "whatsapp" for one of a WhatsApp number (§5.7), else nil.
     class History
+      WHATSAPP = 'whatsapp'
       DEFAULT_LIMIT = 30
       MAX_LIMIT = 100
 
@@ -21,7 +22,7 @@ module Inclamo
       def as_json(*)
         {
           id: @conversation.display_id,
-          channel: Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation) ? Inclamo::TiktokShop::CHANNEL : nil,
+          channel: channel,
           status: @conversation.status,
           inbox_id: @conversation.inbox_id,
           priority: @conversation.priority,
@@ -32,6 +33,16 @@ module Inclamo
       end
 
       private
+
+      # A WhatsApp number of either provider Chatwoot knows, Meta's Cloud API or
+      # 360dialog: the 24-hour window, the formatting and the hand-over of an
+      # undelivered message (Inclamo::AiAgentListener) go by the same type.
+      # WhatsApp through Twilio is an inbox of another type and has no hand-over.
+      def channel
+        return Inclamo::TiktokShop::CHANNEL if Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+
+        WHATSAPP if @conversation.inbox.channel_type == 'Channel::Whatsapp'
+      end
 
       def public_messages
         @conversation.messages.where(message_type: %i[incoming outgoing], private: false)

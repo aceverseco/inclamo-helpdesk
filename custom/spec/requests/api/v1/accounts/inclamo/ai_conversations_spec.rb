@@ -135,6 +135,44 @@ RSpec.describe 'Inclamo AI agent endpoints', type: :request do
     end
   end
 
+  # docs/ai-connector.md §5.1, §5.7; a TikTok Shop conversation is in ai_tiktok_shop_spec.rb.
+  describe 'the channel of the conversation' do
+    def channel_in(inbox)
+      create(:agent_bot_inbox, inbox: inbox, agent_bot: bot) unless inbox == website
+      record.update!(inbox_ids: [website.id, inbox.id].uniq)
+      get path(create(:conversation, account: account, inbox: inbox)), headers: bot_headers, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(body).to have_key('channel')
+      body['channel']
+    end
+
+    def whatsapp_number(provider)
+      create(:channel_whatsapp, account: account, provider: provider, sync_templates: false, validate_provider_config: false).inbox
+    end
+
+    it "is whatsapp for a number of Meta's Cloud API and of 360dialog" do
+      expect(%w[whatsapp_cloud default].map { |provider| channel_in(whatsapp_number(provider)) }).to eq(%w[whatsapp whatsapp])
+    end
+
+    it 'goes by the inbox, not by an attribute of the conversation' do
+      conversation.update!(custom_attributes: { inclamo_channel: 'whatsapp' })
+      get path, headers: bot_headers, as: :json
+
+      expect(body).to include('channel' => nil)
+    end
+
+    it 'stays null for a website, Facebook, email, API and Twilio inbox' do
+      stub_request(:post, %r{\Ahttps://graph\.facebook\.com/v[\d.]+/me/subscribed_apps}).to_return(status: 200, body: '{}')
+      page = create(:channel_facebook_page, account: account, inbox: nil)
+      inboxes = [website, create(:inbox, account: account, channel: page), create(:channel_email, account: account).inbox,
+                 create(:channel_api, account: account).inbox, create(:channel_twilio_sms, :whatsapp, account: account).inbox]
+
+      expect(inboxes.to_h { |inbox| [inbox.reload.channel_type, channel_in(inbox)] }).to eq(
+        'Channel::WebWidget' => nil, 'Channel::FacebookPage' => nil, 'Channel::Email' => nil, 'Channel::Api' => nil, 'Channel::TwilioSms' => nil
+      )
+    end
+  end
+
   describe 'POST labels' do
     before do
       create(:label, account: account, title: 'vip')
