@@ -48,7 +48,10 @@ export const standIn = {
   // The latest connection made with a code, or with `accountId` that account's
   // latest (the store app's connections are made with pairing tokens).
   connection: accountId => control('GET', accountId ? `connection?account_id=${accountId}` : 'connection'),
-  orderTool: (conversationId, tool, payload, proposalId) => control('POST', 'order-tool', { conversation_id: Number(conversationId), tool, payload, proposal_id: proposalId }),
+  // A store order call as the agent makes it; with `accountId`, as that
+  // account's latest connection.
+  orderTool: (conversationId, tool, payload, proposalId, accountId) =>
+    control('POST', 'order-tool', { conversation_id: Number(conversationId), tool, payload, proposal_id: proposalId, account_id: accountId }),
   // What the agent reads of a conversation, through the helpdesk's endpoint;
   // with `accountId`, as that account's latest connection.
   read: (conversationId, limit, accountId) => control('POST', 'read', { conversation_id: conversationId, limit, account_id: accountId }),
@@ -58,6 +61,19 @@ export const standIn = {
   inboxSwitch: setting => control('POST', 'inboxes', setting || {}),
   // The changes of the inboxes the stand-in was asked for, of one account.
   inboxChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'inbox_change' && entry.account_id === accountId),
+  // How a request for a voice session is answered from now on
+  // (docs/ai-connector.md §1.5): { mode: 'capped' | 'unknown' | 'no_agent',
+  // retry_after }; null gives sessions again.
+  voiceSwitch: setting => control('POST', 'voice', setting || {}),
+  // The requests for a voice session the stand-in received, of one inbox.
+  voiceSessions: async inboxId => (await standIn.log()).filter(entry => entry.kind === 'voice_session' && entry.inbox_id === inboxId),
+  // How the persona calls are answered from now on (docs/ai-connector.md
+  // §1.6): { mode: 'refuse' | 'unknown', status, error, message }; null
+  // answers by the rules again. `resetPersonas` also puts every persona back on.
+  personaSwitch: setting => control('POST', 'personas', setting || {}),
+  resetPersonas: () => control('POST', 'personas', { reset: true }),
+  // The changes of the personas the stand-in was asked for, of one account.
+  personaChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'persona_change' && entry.account_id === accountId),
   // A reply with the credentials the stand-in holds, even after a disconnection:
   // through Chatwoot's message call, or the protected reply with `protected`.
   reply: (conversationId, { content, protected: isProtected = false, accountId } = {}) =>

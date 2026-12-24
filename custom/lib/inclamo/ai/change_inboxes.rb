@@ -9,7 +9,10 @@ module Inclamo
     #      empty list allowed and the agent's own inboxes not "another bot";
     #      the list the agent already has returns at once and asks nobody;
     #   2. tell the AI service the whole wanted list; when it refuses, has no
-    #      such call or does not answer, this raises and nothing has changed;
+    #      such call or does not answer, this raises and nothing has changed
+    #      here. An AI service that did not answer may still have taken the
+    #      list and only its answer been lost or late: it is asked once, best
+    #      effort, to take the earlier list back, so both sides end on it;
     #   3. hand every Pending conversation of the removed inboxes to the team
     #      with Chatwoot's own handover, while the bot is still attached;
     #   4. in one transaction: detach the bot from the removed inboxes, attach
@@ -25,6 +28,12 @@ module Inclamo
     # `inbox_ids` is the wanted list, or a callable given the current list and
     # answering the wanted one, read under the lock.
     class ChangeInboxes
+      # After the AI service did not answer within TIME_LIMIT, the earlier list
+      # is sent back within this many seconds, so the administrator's request
+      # still ends before the web server's own limit (Rack::Timeout, 15 s by
+      # default in production).
+      TAKE_BACK_TIME_LIMIT = 3
+
       def self.call(...)
         new(...).call
       end
@@ -71,9 +80,16 @@ module Inclamo
         wanted = InboxChoice.inboxes!(@account, chosen, phone_inbox_id: record.phone_inbox_id, allow_empty: true, own_bot_id: bot.id)
         return record if wanted.map(&:id).sort == current.sort
 
-        tell(record, bot, wanted.map(&:id))
+        tell_change(record, bot, current, wanted.map(&:id))
         apply(record, bot, current, wanted)
         record
+      end
+
+      def tell_change(record, bot, current, wanted_ids)
+        tell(record, bot, wanted_ids)
+      rescue Error::NotAnswered => e
+        take_back_unanswered(record, bot, current, e)
+        raise e
       end
 
       def tell(record, bot, inbox_ids, time_limit: TIME_LIMIT)
@@ -129,6 +145,24 @@ module Inclamo
         kept = told ? 'not_applied' : 'not_applied_service_not_told'
         Inclamo::AiConnection.where(id: record.id).update_all(inbox_change_error: kept, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
         record.reload
+      end
+
+      # The AI service did not answer the new list, and the helpdesk changed
+      # nothing. A service that committed the list and whose answer was lost
+      # or came too late would serve other inboxes than the helpdesk, and drop
+      # the turns of an inbox the helpdesk still holds for the agent: it is
+      # asked once, best effort, to take the earlier list back. Whatever it
+      # answers, the administrator is told it did not answer, and the outcome
+      # is written to the log. Never asked again.
+      def take_back_unanswered(record, bot, earlier, error)
+        outcome = begin
+          tell(record, bot, earlier, time_limit: TAKE_BACK_TIME_LIMIT)
+          'taken back'
+        rescue StandardError => e
+          "not taken back, #{e.class}"
+        end
+        Rails.logger.warn("[inclamo] the AI agent's inboxes of account #{@account.id} were not changed: #{error.message}; " \
+                          "the AI service was asked to keep #{earlier}: #{outcome}")
       end
 
       def changed_by

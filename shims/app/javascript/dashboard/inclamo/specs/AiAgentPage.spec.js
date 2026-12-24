@@ -9,6 +9,8 @@ vi.mock('../api', () => ({
     connectAi: vi.fn(),
     changeAiInboxes: vi.fn(),
     disconnectAi: vi.fn(),
+    getAiPersonas: vi.fn(),
+    switchAiPersonas: vi.fn(),
   },
 }));
 
@@ -55,7 +57,10 @@ const mountPage = async data => {
 };
 const find = (wrapper, id) => wrapper.find(`[data-testid="${id}"]`);
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  InclamoAPI.getAiPersonas.mockResolvedValue({ data: { supported: false, agents: [] } });
+});
 
 describe('AiAgentPage without a connection', () => {
   it('describes the agent, links to where it is obtained and lists the inboxes', async () => {
@@ -67,6 +72,8 @@ describe('AiAgentPage without a connection', () => {
     expect(find(wrapper, 'inclamo-ai-code').exists()).toBe(true);
     expect(find(wrapper, 'inclamo-ai-inbox-3').attributes('data-selectable')).toBe('true');
     expect(find(wrapper, 'inclamo-ai-disconnect').exists()).toBe(false);
+    expect(find(wrapper, 'inclamo-ai-personas').exists()).toBe(false);
+    expect(InclamoAPI.getAiPersonas).not.toHaveBeenCalled();
   });
 
   it('shows an inbox with another bot or Dialogflow and does not let it be picked', async () => {
@@ -154,6 +161,9 @@ describe('AiAgentPage with a connection', () => {
     expect(find(wrapper, 'inclamo-ai-last-reply').text()).not.toBe('No reply yet');
     expect(find(wrapper, 'inclamo-ai-last-error').text()).toBe('None');
     expect(find(wrapper, 'inclamo-ai-code').exists()).toBe(false);
+    // The personas are read from the AI service, under the inboxes.
+    expect(InclamoAPI.getAiPersonas).toHaveBeenCalledTimes(1);
+    expect(find(wrapper, 'inclamo-ai-personas-unsupported').exists()).toBe(true);
   });
 
   it('shows a failing connection with the kind and time of the last failure', async () => {

@@ -179,6 +179,35 @@ recreating or upgrading the containers loses none. Choose where at install:
 - `ACTIVE_STORAGE_SERVICE=local`: a volume on the machine. The nightly backup
   carries it too.
 
+## Late replies in Messenger and Instagram
+
+Meta lets a store write to a person for 24 hours after that person's last
+message. Its Human Agent permission adds time until the seventh day for a reply
+that a person writes about the same request. The behavior is described in
+[behavior/meta-human-agent/spec.md](behavior/meta-human-agent/spec.md).
+
+`INCLAMO_META_HUMAN_AGENT_ACCOUNTS` in the instance's environment file names the
+accounts that may use it: ids separated by commas, or `*` for all. Empty, the
+default, leaves everybody the 24 hours. Request Human Agent for your Facebook app
+from Meta first, and name accounts once it is approved: until then Meta refuses
+such a reply to everybody without a role in the app. After changing the variable,
+create the containers anew; `restart` would keep the old value:
+
+```sh
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml up -d
+```
+
+- It covers Messenger, and Instagram connected through a Facebook Page. There it
+  replaces Chatwoot's switch `ENABLE_MESSENGER_CHANNEL_HUMAN_AGENT`, which no
+  longer changes anything. An Instagram account connected with its own login
+  keeps `ENABLE_INSTAGRAM_CHANNEL_HUMAN_AGENT`.
+- Only a reply typed in the dashboard by a signed-in person is sent late. An
+  automation rule, a macro, an AI agent, a satisfaction survey and a program with
+  an access token have the 24 hours, also when the token is a person's.
+- Taking an account out of the variable, in the same way, is the way back. A
+  reply that waits to be sent then fails with the reason.
+
 ## What the instance does not report
 
 The instance sends nothing about itself to Chatwoot's hub or to any other

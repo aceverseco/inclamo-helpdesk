@@ -4,6 +4,7 @@ services:
     environment:
       FRONTEND_URL: http://localhost:3197
       SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true'
+      INCLAMO_WIDGET_VOICE_ACCOUNTS: '*'
   sidekiq:
     environment:
       FRONTEND_URL: http://localhost:3197

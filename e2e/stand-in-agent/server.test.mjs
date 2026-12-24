@@ -15,6 +15,22 @@ const calls = [];
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
 
+// The helpdesk's answers in the TikTok Shop conversations 61 to 64: the
+// buyer's one order, another buyer's order answered as unknown, a product
+// that is not live refused, and any other card sent.
+function tiktokAnswer(method, url, body) {
+  const match = url.match(/\/inclamo\/ai\/conversations\/(6[1-4])\/(.*)$/);
+  if (!match) return null;
+  const [, , rest] = match;
+  if (method === 'GET' && rest === 'messages') return [200, { channel: 'tiktok_shop', shopper_files: 0, messages: [{ id: 1, role: 'shopper', text: 'Hello', files: [] }] }];
+  if (method === 'GET' && rest === 'tiktok/orders') return [200, { orders: [{ id: '576000000000000101', status: 'IN_TRANSIT' }] }];
+  if (method === 'GET' && rest.startsWith('tiktok/orders/')) return [404, { error: 'order_not_found', message: 'No such order of the buyer.' }];
+  if (method === 'POST' && rest === 'tiktok/cards' && body?.type === 'product') return [422, { error: 'product_not_live', message: 'Not live.' }];
+  if (method === 'POST' && rest === 'tiktok/cards') return [201, { id: 905 }];
+  if (method === 'POST' && rest === 'reply') return [201, { id: 906 }];
+  return null;
+}
+
 before(async () => {
   // A helpdesk that records what the stand-in asks of it.
   helpdesk = createServer((request, response) => {
@@ -26,6 +42,13 @@ before(async () => {
       if (request.url.endsWith('/inclamo/ai/conversations/88/reply')) {
         response.writeHead(409, { 'Content-Type': 'application/json' });
         response.end(JSON.stringify({ error: 'conversation_not_pending', status: 'open' }));
+        return;
+      }
+      // Conversations 61 to 64 are TikTok Shop conversations (docs/ai-connector.md §5.5).
+      const tiktok = tiktokAnswer(request.method, request.url, body ? JSON.parse(body) : null);
+      if (tiktok) {
+        response.writeHead(tiktok[0], { 'Content-Type': 'application/json' });
+        response.end(JSON.stringify(tiktok[1]));
         return;
       }
       response.writeHead(200, { 'Content-Type': 'application/json' });
@@ -176,6 +199,35 @@ test('ends the turn when its protected reply is refused: no retry, no hand-over,
   const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
   assert.ok(log.some(entry => entry.kind === 'turn_ended' && entry.conversation_id === 88 && entry.reason === 'conversation_not_pending'));
   assert.ok(!log.some(entry => entry.kind === 'turn_failed' && entry.conversation_id === 88));
+});
+
+test('in a TikTok Shop conversation answers from the buyer\'s TikTok orders with a card, never from another buyer\'s, and with no link', async () => {
+  const { connection_id: id } = await connect();
+  calls.length = 0;
+  const tiktok = (conversationId, content) =>
+    event({ content, conversation: { id: conversationId, inbox_id: 3, status: 'pending', custom_attributes: { inclamo_channel: 'tiktok_shop' } } });
+  for (const body of [tiktok(61, 'Where is my order?'), tiktok(62, 'Where is order 576000000000000999?'), tiktok(63, 'Do you have product 1729000000000000999?'), tiktok(64, 'I want a refund')]) {
+    const raw = JSON.stringify(body);
+    assert.equal((await post(`/webhooks/${id}`, raw, signed(raw))).status, 200);
+  }
+  await agent.idle();
+
+  const path = (conversation, rest) => `/api/v1/accounts/1/inclamo/ai/conversations/${conversation}/${rest}`;
+  const replies = conversation => calls.filter(call => call.url === path(conversation, 'reply')).map(call => call.body.content);
+  const cards = conversation => calls.filter(call => call.url === path(conversation, 'tiktok/cards')).map(call => call.body);
+  const intro = 'Hi, I am the AI assistant of this shop. ';
+  assert.deepEqual(replies(61), [`${intro}Your order 576000000000000101 is in transit.`]);
+  assert.deepEqual(cards(61), [{ type: 'order', order_id: '576000000000000101' }]);
+  assert.deepEqual(replies(62), [`${intro}I can only see the orders of this TikTok account.`]);
+  assert.deepEqual(cards(62), []);
+  assert.ok(calls.some(call => call.url === path(62, 'tiktok/orders/576000000000000999')));
+  assert.deepEqual(cards(63), [{ type: 'product', product_id: '1729000000000000999' }]);
+  assert.deepEqual(replies(63), [`${intro}That product is not available in this shop on TikTok now.`]);
+  assert.match(replies(64)[0], /in TikTok/);
+  for (const text of [61, 62, 63, 64].flatMap(replies)) assert.doesNotMatch(text, /https?:|www\.|@|\.com\b/);
+  assert.ok(!calls.some(call => /\/conversations\/6[1-4]\/(orders|proposals)/.test(call.url)), 'no store order call in a TikTok Shop conversation');
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log;
+  assert.ok(log.some(entry => entry.kind === 'tiktok_channel' && entry.conversation_id === 61 && entry.channel === 'tiktok_shop'));
 });
 
 test('takes no turn for its own replies, private notes, other inboxes or a conversation that is not pending', async () => {
@@ -335,6 +387,104 @@ test('accepts a change late when told to', async () => {
 
   assert.equal(answer.status, 204);
   assert.ok(Date.now() - started >= 190, 'the answer came at once');
+});
+
+test("gives a voice session for an inbox of the connection, with the bot's token, and can be switched to refuse it", async () => {
+  const { connection_id: id } = await connect();
+  const ask = (body, bearerToken = token) => post(`/connections/${id}/voice-sessions`, body, { Authorization: `Bearer ${bearerToken}` });
+  const request = { contract: 1, inbox_id: 3, visitor: { ip: '203.0.113.7', time_zone: 'Europe/Kyiv' } };
+
+  const given = await ask(request);
+  const stranger = await ask(request, 'another-token');
+  const otherInbox = await ask({ ...request, inbox_id: 4 });
+  const invalid = await ask({ contract: 1, inbox_id: 3, visitor: {} });
+  await post('/__e2e/voice', { mode: 'capped', retry_after: 45 });
+  const capped = await ask(request);
+  await post('/__e2e/voice', { mode: 'unknown' });
+  const unknown = await ask(request);
+  await post('/__e2e/voice', { mode: 'no_agent' });
+  const noAgent = await ask(request);
+  await post('/__e2e/voice', {});
+
+  assert.equal(given.status, 201);
+  assert.match(given.body.server_url, /^ws:\/\/127\.0\.0\.1:\d+\/media$/);
+  assert.match(given.body.participant_token, /^e2e-participant-/);
+  assert.match(given.body.room, /^e2e-voice-/);
+  assert.deepEqual([stranger.status, otherInbox.status, otherInbox.body.error, invalid.status], [401, 403, 'inbox_not_connected', 400]);
+  assert.deepEqual([capped.status, capped.body.retry_after], [429, 45]);
+  assert.deepEqual([unknown.status, noAgent.status, noAgent.body.error], [404, 409, 'no_agent']);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'voice_session' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => entry.outcome), ['session', 'inbox_not_connected', 'capped', 'unknown', 'no_agent']);
+  assert.deepEqual([log[0].inbox_id, log[0].ip_given, log[0].time_zone], [3, true, 'Europe/Kyiv']);
+  assert.ok(!JSON.stringify(log).includes('203.0.113.7'), 'the log keeps the visitor address');
+});
+
+test("lists and switches the personas of the connection's agents by the AI service's rules, with the bot's token", async () => {
+  const { connection_id: id } = await connect();
+  const auth = (bearerToken = token) => ({ Authorization: `Bearer ${bearerToken}` });
+  const read = async (bearerToken = token) => {
+    const response = await fetch(`${agentUrl}/connections/${id}/personas`, { headers: auth(bearerToken) });
+    return { status: response.status, body: await json(response) };
+  };
+  const change = async (agentId, enabled) => {
+    const response = await fetch(`${agentUrl}/connections/${id}/personas`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ contract: 1, agent_id: agentId, enabled }),
+    });
+    return { status: response.status, body: await json(response) };
+  };
+  const state = (agent, slug) => agent.personas.find(persona => persona.slug === slug);
+
+  const listed = await read();
+  assert.equal(listed.status, 200);
+  assert.equal(listed.body.contract, 1);
+  const [chat, voice] = listed.body.agents;
+  assert.deepEqual([chat.channel, voice.channel], ['chat', 'voice']);
+  assert.deepEqual(state(chat, 'order_status'), { slug: 'order_status', name: 'Order status', description: 'Finds an order and says where it is.', enabled: true, starts: true, switchable: true });
+  assert.deepEqual([state(chat, 'handoff').switchable, state(voice, 'parts_finder').switchable], [false, false]);
+  assert.equal((await read('another-token')).status, 401);
+
+  const off = await change(chat.agent_id, { order_status: false });
+  assert.equal(off.status, 200);
+  assert.deepEqual([off.body.agent_id, state(off.body, 'order_status').enabled, state(off.body, 'returns').starts, state(off.body, 'returns').switchable], [chat.agent_id, false, true, false]);
+  const refusals = [
+    await change(chat.agent_id, { returns: false }),
+    await change(chat.agent_id, { handoff: false }),
+    await change(voice.agent_id, { parts_finder: false }),
+    await change(chat.agent_id, { nothing: true }),
+    await change('another-agent', { returns: true }),
+  ];
+  assert.deepEqual(refusals.map(answer => [answer.status, answer.body.error]), [
+    [422, 'no_persona_left'], [422, 'persona_locked'], [422, 'persona_locked'], [422, 'unknown_persona'], [422, 'unknown_agent'],
+  ]);
+  assert.ok(refusals.every(answer => typeof answer.body.message === 'string' && answer.body.message));
+  assert.equal((await change(chat.agent_id, {})).status, 400);
+
+  await post('/__e2e/personas', { mode: 'refuse', message: 'Not now.' });
+  const refused = await change(chat.agent_id, { order_status: true });
+  await post('/__e2e/personas', { mode: 'unknown' });
+  const unknown = [await read(), await change(chat.agent_id, { order_status: true })];
+  await post('/__e2e/personas', { reset: true });
+  const after = await read();
+
+  assert.deepEqual([refused.status, refused.body.message], [422, 'Not now.']);
+  assert.deepEqual(unknown.map(answer => answer.status), [404, 404]);
+  assert.equal(state(after.body.agents[0], 'order_status').enabled, true);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'persona_change' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => entry.outcome), ['accepted', 'refused', 'refused', 'refused', 'refused', 'refused', 'refused', 'unknown']);
+  assert.deepEqual(log[0].enabled, { order_status: false });
+});
+
+test('logs the persona a delivery opens the conversation in', async () => {
+  const { connection_id: id } = await connect();
+  const raw = JSON.stringify(event({ id: 931, conversation: { id: 93, inbox_id: 3, status: 'pending', custom_attributes: { inclamo_persona: 'returns' } } }));
+  const plain = JSON.stringify(event({ id: 932, conversation: { id: 94, inbox_id: 3, status: 'pending' } }));
+
+  await post(`/webhooks/${id}`, raw, signed(raw));
+  await post(`/webhooks/${id}`, plain, signed(plain));
+  await agent.idle();
+
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'delivery' && entry.connection_id === id);
+  assert.deepEqual(log.map(entry => [entry.conversation_id, entry.persona]), [[93, 'returns'], [94, null]]);
 });
 
 test('keeps no token or secret in its log', async () => {

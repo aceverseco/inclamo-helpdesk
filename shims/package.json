@@ -85,6 +85,7 @@
     "json-logic-js": "^2.0.5",
     "lettersanitizer": "^1.0.8",
     "libphonenumber-js": "^1.11.9",
+    "livekit-client": "2.26.3",
     "lucide-vue-next": "0.468.0",
     "markdown-it": "^14.3.2",
     "markdown-it-link-attributes": "^4.0.1",

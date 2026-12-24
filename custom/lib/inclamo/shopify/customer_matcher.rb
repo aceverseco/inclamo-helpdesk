@@ -19,6 +19,10 @@ module Inclamo
 
       def call
         return Result.new(state: 'limited', candidates: []) if @limited
+        # A TikTok Shop buyer is the one TikTok names and is never linked to a
+        # store's customer (capability tiktok-shop-channel), not even by a
+        # choice an agent made: TikTok gives no email or phone to match by.
+        return Result.new(state: 'no_identifier', candidates: []) if self.class.tiktok_shop_buyer?(@contact)
 
         remembered = @contact.custom_attributes.to_h[REMEMBERED]
         return Result.new(state: 'matched', customer_id: remembered, candidates: []) if remembered.present?
@@ -33,6 +37,13 @@ module Inclamo
         attributes = contact.custom_attributes.to_h
         customer_id.present? ? attributes[REMEMBERED] = customer_id : attributes.delete(REMEMBERED)
         contact.update!(custom_attributes: attributes)
+      end
+
+      # Whether the contact writes in a TikTok Shop inbox (Inclamo::TiktokShop::Mapping).
+      def self.tiktok_shop_buyer?(contact)
+        return false unless contact&.id
+
+        Inclamo::TiktokShopConnection.exists?(inbox_id: ContactInbox.where(contact_id: contact.id).select(:inbox_id))
       end
 
       def self.candidate(node)

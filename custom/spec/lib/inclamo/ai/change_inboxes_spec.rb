@@ -185,10 +185,9 @@ RSpec.describe Inclamo::Ai::ChangeInboxes do
   describe 'a change the AI service does not accept' do
     {
       'refuses' => [{ status: 422, body: { error: 'plan_limit', message: 'One inbox on this plan.' } }, Inclamo::Ai::Error::Refused],
-      'does not know the call' => [{ status: 404, body: '' }, Inclamo::Ai::Error::ChangeUnsupported],
-      'does not answer' => [{ status: 503, body: '' }, Inclamo::Ai::Error::NotAnswered]
+      'does not know the call' => [{ status: 404, body: '' }, Inclamo::Ai::Error::ChangeUnsupported]
     }.each do |what, (answer, error)|
-      it "changes nothing when the AI service #{what}" do
+      it "changes nothing and asks nothing more when the AI service #{what}" do
         stub_ai_inbox_change(**answer, told: told)
         create(:conversation, account: account, inbox: website)
         create(:conversation, account: account, inbox: website, status: :open, assignee: person)
@@ -200,13 +199,81 @@ RSpec.describe Inclamo::Ai::ChangeInboxes do
         expect(state_of_everything).to eq(before)
       end
     end
+  end
 
-    it 'changes nothing when the AI service is silent past the time limit' do
-      stub_request(:put, "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/inboxes").to_timeout
+  # The AI service may have taken the list and only its answer been lost or
+  # late: it is asked once to keep the earlier list, so it does not drop the
+  # turns of an inbox the helpdesk still holds for the agent.
+  describe 'a change the AI service does not answer' do
+    let(:url) { "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/inboxes" }
+
+    before do
+      create(:conversation, account: account, inbox: website)
+      create(:conversation, account: account, inbox: website, status: :open, assignee: person)
+      allow(Rails.logger).to receive(:warn).and_call_original
+    end
+
+    it 'changes nothing, asks the AI service once to take the earlier list back and logs that it did' do
+      stub_ai_inbox_change(status: [503, 204], told: told)
       before = state_of_everything
 
       expect { change([email]) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+
+      expect(told).to eq([[email.id], [website.id]])
       expect(state_of_everything).to eq(before)
+      expect(Rails.logger).to have_received(:warn)
+        .with("[inclamo] the AI agent's inboxes of account #{account.id} were not changed: the AI service answered 503; " \
+              "the AI service was asked to keep [#{website.id}]: taken back")
+    end
+
+    it 'asks only once when the earlier list gets no answer either, and logs that it was not taken back' do
+      stub_ai_inbox_change(status: 503, told: told)
+      before = state_of_everything
+
+      expect { change([email]) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+
+      expect(told).to eq([[email.id], [website.id]])
+      expect(state_of_everything).to eq(before)
+      expect(Rails.logger).to have_received(:warn).with(/asked to keep \[#{website.id}\]: not taken back, Inclamo::Ai::Error::NotAnswered\z/)
+    end
+
+    it 'changes nothing and takes the earlier list back when the AI service is silent past the time limit' do
+      stub_request(:put, url).to_timeout.then.to_return(status: 204)
+      before = state_of_everything
+
+      expect { change([email]) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+
+      expect(state_of_everything).to eq(before)
+      expect(a_request(:put, url).with(body: { contract: 1, inbox_ids: [email.id] })).to have_been_made.once
+      expect(a_request(:put, url).with(body: { contract: 1, inbox_ids: [website.id] })).to have_been_made.once
+    end
+
+    it 'gives the earlier list a shorter wait, so the request ends before the web server gives up' do
+      calls = []
+      client = instance_double(Inclamo::Ai::ServiceClient)
+      allow(client).to receive(:change_inboxes) do |**call|
+        calls << call.slice(:inbox_ids, :time_limit)
+        raise Inclamo::Ai::Error::NotAnswered, 'the AI service did not answer: Timeout::Error'
+      end
+
+      expect do
+        described_class.call(account: account, user: admin, inbox_ids: [email.id], client: client)
+      end.to raise_error(Inclamo::Ai::Error::NotAnswered)
+
+      expect(calls).to eq([{ inbox_ids: [email.id], time_limit: Inclamo::Ai::TIME_LIMIT },
+                           { inbox_ids: [website.id], time_limit: described_class::TAKE_BACK_TIME_LIMIT }])
+      expect(Inclamo::Ai::TIME_LIMIT + described_class::TAKE_BACK_TIME_LIMIT).to be < 15
+    end
+
+    it 'takes back an empty list too' do
+      record.update!(inbox_ids: [])
+      AgentBotInbox.where(agent_bot_id: bot.id).destroy_all
+      stub_ai_inbox_change(status: [503, 204], told: told)
+
+      expect { change([email]) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+
+      expect(told).to eq([[email.id], []])
+      expect(record.reload.inbox_ids).to eq([])
     end
   end
 

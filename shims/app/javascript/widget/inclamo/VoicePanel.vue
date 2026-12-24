@@ -1,0 +1,338 @@
+<script setup>
+// The voice call of the widget's home screen. Loaded as a chunk of its own
+// when the visitor presses "Talk to us" (HomeActions.vue), never before. In
+// order: the helpdesk is asked for a session, the media server is joined with
+// it, and only then is the microphone turned on, so the browser asks for it
+// after the press. The orb (VoiceOrb.vue) is the call's button, as on
+// inclamo.com: pressed during the call it ends it, pressed after the call it
+// calls again. Every refusal is said in words.
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { Room, RoomEvent, Track } from 'livekit-client';
+import { requestSession } from './voiceSession';
+import { voiceWords, fill } from './voiceWords';
+import VoiceOrb from './VoiceOrb.vue';
+import { FALLBACK_COLOR, orbColorOf } from './orbColor';
+
+const emit = defineEmits(['close']);
+const { locale } = useI18n();
+const words = computed(() => voiceWords(locale.value));
+// connecting | live | ended | microphone_blocked | unavailable | too_many
+const state = ref('connecting');
+const retryAfter = ref(0);
+const speaking = ref(false);
+const level = ref(0);
+const BLOCKED = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'];
+const panel = ref(null);
+const orbColor = ref(FALLBACK_COLOR);
+let room = null;
+let meter = null;
+let left = false;
+const players = [];
+
+const message = computed(() => {
+  if (state.value === 'too_many')
+    return fill(words.value.TOO_MANY, { seconds: retryAfter.value });
+  return {
+    ended: words.value.ENDED,
+    microphone_blocked: words.value.MICROPHONE_BLOCKED,
+    unavailable: words.value.UNAVAILABLE,
+  }[state.value];
+});
+const active = computed(() => ['connecting', 'live'].includes(state.value));
+const orbState = computed(() => {
+  if (state.value === 'connecting') return 'connecting';
+  if (state.value !== 'live') return 'idle';
+  return speaking.value ? 'speaking' : 'listening';
+});
+const status = computed(() => {
+  if (state.value === 'connecting') return words.value.CONNECTING;
+  return speaking.value ? words.value.SPEAKING : words.value.LISTENING;
+});
+
+function stopMeter() {
+  if (meter) clearInterval(meter);
+  meter = null;
+}
+
+// The agent's voice level, for the orb.
+function listen() {
+  const agents = room ? [...room.remoteParticipants.values()] : [];
+  speaking.value = agents.some(participant => participant.isSpeaking);
+  level.value = Math.min(
+    1,
+    Math.max(0, ...agents.map(participant => participant.audioLevel || 0))
+  );
+}
+
+async function leave(next) {
+  if (next && active.value) state.value = next;
+  left = true;
+  stopMeter();
+  players.splice(0).forEach(element => element.remove());
+  const current = room;
+  room = null;
+  if (current) await current.disconnect().catch(() => {});
+}
+
+async function start() {
+  const answer = await requestSession();
+  if (left) return;
+  if (answer.refusal) {
+    retryAfter.value = answer.retryAfter || 0;
+    state.value = answer.refusal;
+    return;
+  }
+  room = new Room();
+  room.on(RoomEvent.TrackSubscribed, track => {
+    if (track.kind !== Track.Kind.Audio) return;
+    const element = track.attach();
+    element.hidden = true;
+    document.body.append(element);
+    players.push(element);
+  });
+  room.on(RoomEvent.Disconnected, () => {
+    if (!left) leave('ended');
+  });
+  try {
+    await room.connect(
+      answer.session.server_url,
+      answer.session.participant_token
+    );
+  } catch {
+    await leave('unavailable');
+    return;
+  }
+  if (left) return;
+  try {
+    await room.localParticipant.setMicrophoneEnabled(true);
+  } catch (error) {
+    await leave(
+      BLOCKED.includes(error?.name) ? 'microphone_blocked' : 'unavailable'
+    );
+    return;
+  }
+  if (left) return;
+  await room.startAudio().catch(() => {});
+  state.value = 'live';
+  meter = setInterval(listen, 100);
+}
+
+function again() {
+  if (active.value) return;
+  left = false;
+  level.value = 0;
+  speaking.value = false;
+  state.value = 'connecting';
+  start();
+}
+
+function press() {
+  if (active.value) leave('ended');
+  else again();
+}
+
+function close() {
+  leave('ended');
+  emit('close');
+}
+
+onMounted(() => {
+  if (panel.value && typeof getComputedStyle === 'function')
+    orbColor.value = orbColorOf(
+      getComputedStyle(panel.value).getPropertyValue('--widget-color')
+    );
+  start();
+});
+onBeforeUnmount(() => leave());
+</script>
+
+<template>
+  <section ref="panel" class="inclamo-voice-panel" :aria-label="words.PANEL">
+    <button
+      v-if="active || state === 'ended'"
+      type="button"
+      class="inclamo-voice-orb"
+      :class="{ connecting: state === 'connecting', speaking }"
+      :style="{ '--level': level }"
+      :aria-label="active ? words.END : words.AGAIN"
+      :aria-pressed="active"
+      @click="press"
+    >
+      <span class="orb-plate" aria-hidden="true" />
+      <span class="orb-light" aria-hidden="true">
+        <VoiceOrb :state="orbState" :level="level" :color="orbColor" />
+      </span>
+      <span class="orb-glyph" aria-hidden="true">
+        <svg
+          v-if="state === 'connecting'"
+          class="spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+        </svg>
+        <svg
+          v-else-if="active"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+        >
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </svg>
+        <svg
+          v-else
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+          <line x1="12" x2="12" y1="19" y2="22" />
+        </svg>
+      </span>
+    </button>
+    <template v-if="active">
+      <p role="status" aria-live="polite" class="voice-status">{{ status }}</p>
+      <p class="voice-hint">{{ words.TAP_TO_END }}</p>
+    </template>
+    <template v-else>
+      <p role="alert" class="voice-message">{{ message }}</p>
+      <button type="button" class="voice-close" @click="close">
+        {{ words.CLOSE }}
+      </button>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.inclamo-voice-panel {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  padding: 14px 14px 16px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(34, 42, 53, 0.08),
+    0 12px 28px -18px rgba(50, 50, 93, 0.35);
+  text-align: center;
+  font-size: 14px;
+}
+.inclamo-voice-orb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 148px;
+  height: 148px;
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+.inclamo-voice-orb:hover {
+  transform: scale(1.03);
+}
+.inclamo-voice-orb:active {
+  transform: scale(0.98);
+}
+.inclamo-voice-orb:focus-visible {
+  outline: 2px solid var(--widget-color, #1f93ff);
+  outline-offset: 3px;
+}
+.orb-plate {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(34, 42, 53, 0.08),
+    0 30px 45px -30px rgba(50, 50, 93, 0.18);
+}
+.orb-light {
+  position: absolute;
+  inset: 6px;
+  overflow: hidden;
+  border-radius: 50%;
+  mask-image: radial-gradient(circle, #000 60%, transparent 72%);
+}
+.orb-glyph {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  color: #1f2937;
+  box-shadow:
+    0 0 0 1px rgba(34, 42, 53, 0.06),
+    0 6px 14px -6px rgba(50, 50, 93, 0.3);
+  backdrop-filter: blur(4px);
+}
+.inclamo-voice-orb:hover .orb-glyph {
+  background: #fff;
+}
+.orb-glyph svg {
+  width: 18px;
+  height: 18px;
+}
+.spin {
+  animation: inclamo-voice-spin 0.9s linear infinite;
+}
+@keyframes inclamo-voice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+  .inclamo-voice-orb {
+    transition: none;
+  }
+}
+.voice-status {
+  font-size: 15px;
+  font-weight: 500;
+  color: #1f2937;
+}
+.voice-hint {
+  font-size: 12px;
+  color: #6b7280;
+}
+.voice-message {
+  max-width: 300px;
+  color: #374151;
+}
+.voice-close {
+  margin-top: 6px;
+  border: 1px solid
+    color-mix(in srgb, var(--widget-color, #1f93ff) 28%, transparent);
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--widget-color, #1f93ff) 7%, transparent);
+  color: inherit;
+}
+.voice-close:hover {
+  background: color-mix(in srgb, var(--widget-color, #1f93ff) 15%, transparent);
+}
+.voice-close:focus-visible {
+  outline: 2px solid var(--widget-color, #1f93ff);
+  outline-offset: 2px;
+}
+</style>

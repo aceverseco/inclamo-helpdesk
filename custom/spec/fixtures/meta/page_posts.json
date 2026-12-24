@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "id": "100000000000001_1001",
+      "message": "Winter boots are back",
+      "created_time": "2026-12-20T10:00:00+0000",
+      "permalink_url": "https://www.facebook.com/100000000000001/posts/1001",
+      "full_picture": "https://scontent.example.com/boots.jpg"
+    },
+    {
+      "id": "100000000000001_1002",
+      "message": "Which colour would you wear?",
+      "created_time": "2026-12-18T10:00:00+0000",
+      "permalink_url": "https://www.facebook.com/100000000000001/posts/1002"
+    },
+    {
+      "id": "100000000000001_1003",
+      "message": "Winter boots are back",
+      "created_time": "2026-12-16T10:00:00+0000",
+      "permalink_url": "/100000000000001/posts/1003",
+      "full_picture": "https://scontent.example.com/boots.jpg"
+    },
+    {
+      "id": "100000000000001_1004",
+      "created_time": "2026-12-10T10:00:00+0000",
+      "permalink_url": "https://www.facebook.com.example.com/100000000000001/posts/1004",
+      "full_picture": "https://scontent.example.com/window.jpg"
+    }
+  ],
+  "paging": {
+    "cursors": { "before": "POSTS1", "after": "POSTS2" },
+    "next": "https://graph.facebook.com/v25.0/100000000000001/published_posts?access_token=page-token-for-specs&limit=50&after=POSTS2"
+  }
+}

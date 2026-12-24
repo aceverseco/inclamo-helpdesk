@@ -6,6 +6,8 @@
 # reached is a bad gateway, an agent without the role is forbidden, anything
 # else cannot be processed.
 module Api::V1::Accounts::Inclamo::StoreAnswers
+  CATALOGUE_REFUSALS = { 'not_connected' => :not_found, 'connection_broken' => :conflict, 'missing_scope' => :unprocessable_entity }.freeze
+
   private
 
   # Renders what the block returns, or why there is nothing to render.
@@ -18,5 +20,15 @@ module Api::V1::Accounts::Inclamo::StoreAnswers
              else :unprocessable_entity
              end
     render json: { error: refused[:refusal], message: refused[:message], reason: refused[:reason] }.compact, status: status
+  end
+
+  # The same for a read of the store's products, which needs a working
+  # connection with the scope for it. The block is given the catalogue.
+  def answer_from_catalogue
+    catalogue = ::Inclamo::Shopify::Catalogue.new(Current.account.id)
+    return answer_from_store { yield catalogue } unless catalogue.error
+
+    refusal = { error: catalogue.error, missing_scopes: catalogue.missing_scopes.presence }.compact
+    render json: refusal, status: CATALOGUE_REFUSALS.fetch(catalogue.error)
   end
 end

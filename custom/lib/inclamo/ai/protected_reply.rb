@@ -17,10 +17,13 @@ module Inclamo
       # The conversation's status as read under the lock.
       attr_reader :status
 
-      def initialize(conversation:, bot:, content:)
+      # `content_attributes` are the message's own, for a reply that is a card
+      # (a TikTok Shop product or order card, docs/ai-connector.md §5.5).
+      def initialize(conversation:, bot:, content:, content_attributes: nil)
         @conversation_id = conversation.id
         @bot = bot
         @content = content
+        @content_attributes = content_attributes
       end
 
       # The new message, or nil when the conversation is no longer Pending.
@@ -37,7 +40,9 @@ module Inclamo
       private
 
       def build(conversation, content)
-        Messages::MessageBuilder.new(@bot, conversation, { content: content, message_type: 'outgoing' }.with_indifferent_access).perform
+        params = { content: content, message_type: 'outgoing' }
+        params[:content_attributes] = @content_attributes if @content_attributes.present?
+        Messages::MessageBuilder.new(@bot, conversation, params.with_indifferent_access).perform
       end
 
       # Chatwoot renders Liquid in an outgoing message before it is created

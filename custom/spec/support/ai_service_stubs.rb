@@ -35,6 +35,20 @@ module AiServiceStubs
     end
   end
 
+  # The merchant's personas (docs/ai-connector.md §1.6): the read answers
+  # `body`; each change the AI service is told is pushed to `told`.
+  def stub_ai_personas(status: 200, body: { contract: 1, agents: [] }, connection_id: 'conn-1')
+    stub_request(:get, "#{AI_SERVICE_URL}/connections/#{connection_id}/personas")
+      .to_return(status: status, body: body.is_a?(String) ? body : body.to_json, headers: AI_JSON_HEADERS)
+  end
+
+  def stub_ai_persona_change(status: 200, body: {}, connection_id: 'conn-1', told: [])
+    stub_request(:put, "#{AI_SERVICE_URL}/connections/#{connection_id}/personas").to_return do |request|
+      told << JSON.parse(request.body)
+      { status: status, body: body.is_a?(String) ? body : body.to_json, headers: AI_JSON_HEADERS }
+    end
+  end
+
   # An account connected the way Inclamo::Ai::Connect leaves it, without the
   # AI service: the bot attached to `inboxes`, a Phone inbox, the record.
   def connect_ai_agent(account, inboxes, webhook_url: "#{AI_SERVICE_URL}/webhooks/conn-1")

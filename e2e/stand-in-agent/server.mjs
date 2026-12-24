@@ -7,6 +7,16 @@
 //     /__e2e/inboxes makes that call refuse with a message, stay silent past
 //     the helpdesk's time limit, answer 404 as an AI service without the
 //     call, or accept only after a delay;
+//   - answers a request for a voice session (§1.5) with a session on a media
+//     address of its own (`ws://…/media`, which serves no media), for an
+//     inbox of the connection's list; a switch under /__e2e/voice makes it
+//     answer a cap (429), as an AI service without voice (404), or with no
+//     agent (409);
+//   - lists the personas of a connection's two agents and switches them on
+//     and off (§1.6) by the AI service's rules, and logs the conversation
+//     attribute inclamo_persona a delivery carries; a switch under
+//     /__e2e/personas makes those calls refuse with a message or answer 404
+//     as an AI service without them, and puts every persona back on;
 //   - checks each delivery's signature, refuses a timestamp older than five
 //     minutes, drops a delivery id it has seen, answers 200 at once and then
 //     takes its turn through the helpdesk's API with the bot's token,
@@ -29,6 +39,8 @@
 // /__e2e/release (or for 60 s, or what /__e2e/slow set), as a model that is
 // still thinking; a message with files gets a reply naming the files it
 // received and the shopper's files in the conversation; anything else a reply.
+// A TikTok Shop conversation (custom attribute inclamo_channel "tiktok_shop",
+// docs/ai-connector.md §5.5) has rules of its own, described at tiktokTurn.
 //
 // It never logs or answers a token or a secret. No dependencies: node >= 20.
 import { createServer } from 'node:http';
@@ -36,6 +48,35 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export const MAX_AGE_SECONDS = 300;
+// The channel of a TikTok Shop conversation (docs/ai-connector.md §5.5).
+const TIKTOK_SHOP = 'tiktok_shop';
+
+// The personas of every connection's agents (§1.6), invented: a chat agent
+// whose classifier moves the conversation between its personas, and a voice
+// agent without one, whose personas cannot be switched.
+const HANDOFF = 'handoff';
+export const PERSONAS = [
+  {
+    agent_id: 'e2e-chat-agent',
+    channel: 'chat',
+    switching: true,
+    personas: [
+      { slug: 'order_status', name: 'Order status', description: 'Finds an order and says where it is.' },
+      { slug: 'returns', name: 'Returns', description: 'Takes a return or an exchange.' },
+      { slug: HANDOFF, name: 'Handoff', description: 'Passes the conversation to the team.' },
+    ],
+  },
+  {
+    agent_id: 'e2e-voice-agent',
+    channel: 'voice',
+    switching: false,
+    personas: [
+      { slug: 'parts_finder', name: 'Parts finder', description: 'Finds the part that fits the car.' },
+      { slug: 'order_status', name: 'Order status', description: 'Finds an order and says where it is.' },
+      { slug: HANDOFF, name: 'Handoff', description: '' },
+    ],
+  },
+];
 
 export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = {}) {
   const state = {
@@ -55,6 +96,15 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // message, delay_ms, account_id }; with account_id only that account's
     // connections are switched.
     inboxSwitch: null,
+    // How a request for a voice session is answered: null (a session), or
+    // { mode: 'capped' | 'unknown' | 'no_agent', retry_after }.
+    voiceSwitch: null,
+    // The personas switched off, by connection and agent: "<connection>:<agent>"
+    // -> Set of slugs.
+    personasOff: new Map(),
+    // How the persona calls are answered: null (by the rules), or
+    // { mode: 'refuse' | 'unknown', status, error, message }.
+    personaSwitch: null,
   };
   const say = (...args) => quiet || console.log('stand-in:', ...args);
   const record = entry => {
@@ -116,6 +166,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     const label = names => act(connection, id, 'labels', () => helpdesk(connection, 'POST', `/inclamo/ai/conversations/${id}/labels`, { add: names }));
     const status = value => act(connection, id, `status_${value}`, () => helpdesk(connection, 'POST', `${conv}/toggle_status`, { status: value }));
 
+    if (event.conversation?.custom_attributes?.inclamo_channel === TIKTOK_SHOP) return tiktokTurn(connection, id, text, { reply, note, label, status });
     if (/\b(person|human)\b/.test(text)) {
       await note('The shopper asked for a person.');
       await label(['inclamo_handover']);
@@ -148,6 +199,65 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       await reply(`I received ${files} file${files === 1 ? '' : 's'} in this message, ${shopperFiles} from you in this conversation.`);
     } else {
       await reply('Hello, I am the AI agent. How can I help?');
+    }
+  }
+
+  // A turn in a TikTok Shop conversation (docs/ai-connector.md §5.5), by its
+  // own rules: the agent reads the conversation first (and logs the channel
+  // the helpdesk names), answers only from the buyer's TikTok Shop orders,
+  // sends TikTok cards instead of links, writes no address or contact, and
+  // introduces itself as the store's AI assistant in its first reply.
+  // "person" or "human" hands over; "product <id>" sends that product's card,
+  // or says it is not available when the helpdesk refuses it; a long number
+  // is an order id, answered with its status and card only when the helpdesk
+  // gives it; "refund" says where the buyer starts it in TikTok; "where" with
+  // "order" answers from the newest order; anything else a reply.
+  async function tiktokTurn(connection, id, text, { reply, note, label, status }) {
+    const root = `/inclamo/ai/conversations/${id}`;
+    const history = await act(connection, id, 'history', () => helpdesk(connection, 'GET', `${root}/messages`));
+    record({ kind: 'tiktok_channel', connection_id: connection.id, conversation_id: id, channel: history.body?.channel ?? null });
+    const answered = (history.body?.messages || []).some(message => message.role === 'agent');
+    const intro = answered ? '' : 'Hi, I am the AI assistant of this shop. ';
+    const card = async body => {
+      const result = await act(connection, id, `tiktok_card_${body.type}`, () => helpdesk(connection, 'POST', `${root}/tiktok/cards`, body));
+      if (result.status === 409 && result.body?.error === 'conversation_not_pending') {
+        record({ kind: 'turn_ended', conversation_id: id, reason: 'conversation_not_pending', status: result.body.status });
+        throw new TurnEnded();
+      }
+      return result;
+    };
+    const words = value => String(value || 'unknown').toLowerCase().replace(/_/g, ' ');
+    const productId = text.match(/\bproduct\s+(\d{6,20})\b/)?.[1];
+    const orderId = text.match(/\b(\d{12,20})\b/)?.[1];
+
+    if (/\b(person|human)\b/.test(text)) {
+      await note('The buyer asked for a person.');
+      await label(['inclamo_handover']);
+      await status('open');
+    } else if (productId) {
+      const sent = await card({ type: 'product', product_id: productId });
+      if (sent.status !== 201) await reply(`${intro}That product is not available in this shop on TikTok now.`);
+    } else if (orderId) {
+      const found = await act(connection, id, 'tiktok_order', () => helpdesk(connection, 'GET', `${root}/tiktok/orders/${orderId}`));
+      if (found.status === 200 && found.body?.order) {
+        await reply(`${intro}Your order ${found.body.order.id} is ${words(found.body.order.status)}.`);
+        await card({ type: 'order', order_id: found.body.order.id });
+      } else {
+        await reply(`${intro}I can only see the orders of this TikTok account.`);
+      }
+    } else if (/\brefund\b/.test(text)) {
+      await reply(`${intro}A refund is asked for in TikTok: open the order in your TikTok Shop orders and choose Return or refund.`);
+    } else if (/\bwhere\b/.test(text) && /\border\b/.test(text)) {
+      const list = await act(connection, id, 'tiktok_orders', () => helpdesk(connection, 'GET', `${root}/tiktok/orders`));
+      const latest = list.body?.orders?.[0];
+      if (latest) {
+        await reply(`${intro}Your order ${latest.id} is ${words(latest.status)}.`);
+        await card({ type: 'order', order_id: latest.id });
+      } else {
+        await reply(`${intro}I see no TikTok Shop order on this account.`);
+      }
+    } else {
+      await reply(`${intro}How can I help with your TikTok Shop order?`);
     }
   }
 
@@ -251,6 +361,109 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     return accept();
   }
 
+  // POST /connections/{id}/voice-sessions: a session for a website visitor
+  // (§1.5). The log keeps that an address and a zone came, never the address.
+  function voiceSession(request, id, raw, response) {
+    const connection = state.connections.get(id);
+    if (!connection || connection.removed || bearer(request) !== connection.bot.access_token) return send(response, 401, { error: 'unauthorized', message: 'Unknown connection.' });
+    const data = parse(raw);
+    const visitor = data?.visitor;
+    if (!data || data.contract !== 1 || !Number.isInteger(data.inbox_id) || typeof visitor?.ip !== 'string' || !visitor.ip) {
+      return send(response, 400, { error: 'invalid', message: 'The request is not one of contract 1.' });
+    }
+    const entry = { kind: 'voice_session', connection_id: id, account_id: connection.account_id, inbox_id: data.inbox_id, ip_given: true, time_zone: visitor.time_zone ?? null };
+    if (!connection.inbox_ids.includes(data.inbox_id)) {
+      record({ ...entry, outcome: 'inbox_not_connected' });
+      return send(response, 403, { error: 'inbox_not_connected', message: 'The inbox is not one of the connection.' });
+    }
+    const setting = state.voiceSwitch || {};
+    if (setting.mode === 'capped') {
+      record({ ...entry, outcome: 'capped' });
+      return send(response, 429, { error: 'merchant_capped', retry_after: setting.retry_after ?? 90 });
+    }
+    if (setting.mode === 'unknown') {
+      record({ ...entry, outcome: 'unknown' });
+      return send(response, 404, { error: 'not_found' });
+    }
+    if (setting.mode === 'no_agent') {
+      record({ ...entry, outcome: 'no_agent' });
+      return send(response, 409, { error: 'no_agent', message: 'No call agent answers for this merchant.' });
+    }
+    state.sequence += 1;
+    const room = `e2e-voice-${state.sequence}`;
+    record({ ...entry, outcome: 'session', room });
+    return send(response, 201, { server_url: `${publicUrl.replace(/^http/, 'ws')}/media`, participant_token: `e2e-participant-${randomBytes(6).toString('hex')}`, room });
+  }
+
+  // An agent as the AI service lists it (§1.6): the first persona on besides
+  // the handoff opens conversations; a switch the service would refuse is
+  // marked not switchable.
+  function listed(connection, agent) {
+    const off = state.personasOff.get(`${connection.id}:${agent.agent_id}`) || new Set();
+    const answering = agent.personas.filter(persona => persona.slug !== HANDOFF && !off.has(persona.slug));
+    return {
+      agent_id: agent.agent_id,
+      channel: agent.channel,
+      personas: agent.personas.map(persona => {
+        const enabled = !off.has(persona.slug);
+        return {
+          ...persona,
+          enabled,
+          starts: persona.slug === answering[0]?.slug,
+          switchable: agent.switching && persona.slug !== HANDOFF && !(enabled && answering.length <= 1),
+        };
+      }),
+    };
+  }
+
+  // GET and PUT /connections/{id}/personas (§1.6), by the AI service's rules:
+  // the handoff persona stays on, an agent without a classifier switches
+  // nothing, and one persona besides the handoff stays on.
+  function personas(request, id, raw, response) {
+    const connection = state.connections.get(id);
+    if (!connection || connection.removed || bearer(request) !== connection.bot.access_token) return send(response, 401, { error: 'invalid_token', message: 'Unknown connection.' });
+    const entry = { kind: request.method === 'GET' ? 'persona_read' : 'persona_change', connection_id: id, account_id: connection.account_id };
+    const setting = state.personaSwitch || {};
+    if (setting.mode === 'unknown') {
+      record({ ...entry, outcome: 'unknown' });
+      return send(response, 404, { error: 'not_found' });
+    }
+    if (request.method === 'GET') {
+      record({ ...entry, outcome: 'read' });
+      return send(response, 200, { contract: 1, agents: PERSONAS.map(agent => listed(connection, agent)) });
+    }
+    const data = parse(raw);
+    const enabled = data?.enabled;
+    if (!data || data.contract !== 1 || typeof data.agent_id !== 'string' || !enabled || typeof enabled !== 'object' || Array.isArray(enabled) ||
+        Object.keys(enabled).length === 0 || !Object.values(enabled).every(on => typeof on === 'boolean')) {
+      return send(response, 400, { error: 'invalid_request', message: 'The change is not one of contract 1.' });
+    }
+    const change = { ...entry, agent_id: data.agent_id, enabled };
+    const refuse = (error, message, status = 422) => {
+      record({ ...change, outcome: 'refused', error });
+      return send(response, status, { error, message });
+    };
+    if (setting.mode === 'refuse') return refuse(setting.error || 'refused', setting.message || 'Refused.', setting.status || 422);
+    const agent = PERSONAS.find(item => item.agent_id === data.agent_id);
+    if (!agent) return refuse('unknown_agent', 'The AI service has no such agent for this store.');
+    const unknown = Object.keys(enabled).find(slug => !agent.personas.some(persona => persona.slug === slug));
+    if (unknown) return refuse('unknown_persona', `The agent has no persona ${unknown}.`);
+    const locked = Object.entries(enabled).find(([slug, on]) => !on && (slug === HANDOFF || !agent.switching));
+    if (locked) {
+      return refuse('persona_locked', locked[0] === HANDOFF
+        ? 'The handoff persona cannot be switched off: the topics of every persona that is off go to it.'
+        : `The persona ${locked[0]} cannot be switched off: this agent has no classifier and handoff persona.`);
+    }
+    const key = `${connection.id}:${agent.agent_id}`;
+    const off = new Set(state.personasOff.get(key) || []);
+    Object.entries(enabled).forEach(([slug, on]) => (on ? off.delete(slug) : off.add(slug)));
+    if (agent.personas.every(persona => persona.slug === HANDOFF || off.has(persona.slug))) return refuse('no_persona_left', 'At least one persona besides handoff must stay on.');
+    state.personasOff.set(key, off);
+    record({ ...change, outcome: 'accepted' });
+    say(`connection ${id}: personas of ${agent.agent_id} switched ${JSON.stringify(enabled)}`);
+    return send(response, 200, listed(connection, agent));
+  }
+
   function delivery(request, id, raw, response) {
     const connection = state.connections.get(id);
     const deliveryId = request.headers['x-chatwoot-delivery'];
@@ -268,6 +481,8 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       conversation_id: event.conversation?.id ?? event.id,
       conversation_status: event.conversation?.status ?? event.status,
       changed: event.changed_attributes ? event.changed_attributes.flatMap(change => Object.keys(change)) : undefined,
+      // The persona a website widget's starter opened the conversation in (§2.3).
+      persona: event.conversation?.custom_attributes?.inclamo_persona ?? null,
     };
     if (!connection || connection.removed) return reply(404, 'unknown_connection');
     state.raw.push({ conversation_id: entry.conversation_id, event: event.event, body: event });
@@ -328,6 +543,19 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     if (request.method === 'POST' && path === '/__e2e/inboxes') {
       state.inboxSwitch = data.mode ? data : null;
       return send(response, 200, { inboxes: state.inboxSwitch });
+    }
+    // How a request for a voice session is answered from now on; an empty
+    // body gives sessions again.
+    if (request.method === 'POST' && path === '/__e2e/voice') {
+      state.voiceSwitch = data.mode ? data : null;
+      return send(response, 200, { voice: state.voiceSwitch });
+    }
+    // How the persona calls are answered from now on; an empty body answers by
+    // the rules again. With `reset`, every persona of every connection is on.
+    if (request.method === 'POST' && path === '/__e2e/personas') {
+      state.personaSwitch = data.mode ? data : null;
+      if (data.reset) state.personasOff.clear();
+      return send(response, 200, { personas: state.personaSwitch });
     }
     if (request.method === 'POST' && path === '/__e2e/fail') {
       state.failWith = data.status ? Number(data.status) : null;
@@ -393,6 +621,10 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
           if (request.method === 'DELETE' && removing) return removal(request, decodeURIComponent(removing[1]), response);
           const changing = path.match(/^\/connections\/([^/]+)\/inboxes$/);
           if (request.method === 'PUT' && changing) return inboxChange(request, decodeURIComponent(changing[1]), raw, response);
+          const voice = path.match(/^\/connections\/([^/]+)\/voice-sessions$/);
+          if (request.method === 'POST' && voice) return voiceSession(request, decodeURIComponent(voice[1]), raw, response);
+          const persona = path.match(/^\/connections\/([^/]+)\/personas$/);
+          if ((request.method === 'GET' || request.method === 'PUT') && persona) return personas(request, decodeURIComponent(persona[1]), raw, response);
           const hook = path.match(/^\/webhooks\/([^/]+)$/);
           if (request.method === 'POST' && hook) return delivery(request, hook[1], raw, response);
           record({ kind: 'unknown_request', method: request.method, path });

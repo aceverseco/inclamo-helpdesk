@@ -15,6 +15,8 @@ import {
   UsersRound,
   ChevronDown,
   BookOpen,
+  LayoutGrid,
+  MessageSquareText,
   CircleHelp,
   Settings2,
   MoreHorizontal,
@@ -49,7 +51,12 @@ import {
   isTeamQueueId,
   notifyTeamQueueUnavailable,
 } from '../teamQueues';
-import { FOLDER_ROUTE, FOLDER_CONVERSATION_ROUTE } from '../routes';
+import {
+  COMMENT_THREADS_ROUTE,
+  FOLDER_ROUTE,
+  FOLDER_CONVERSATION_ROUTE,
+  PUBLICATIONS_ROUTE,
+} from '../routes';
 const props = defineProps({
   items: { type: Array, required: true },
   collapsed: Boolean,
@@ -83,6 +90,8 @@ const group = name => props.items.find(item => item.name === name);
 const first = name => leaves(group(name) ? [group(name)] : [])[0];
 const customers = computed(() => first('Contacts'));
 const knowledge = computed(() => first('Portals'));
+const publications = computed(() => first(PUBLICATIONS_ROUTE));
+const comments = computed(() => first(COMMENT_THREADS_ROUTE));
 const inbox = computed(() => first('Inbox'));
 const queues = computed(() =>
   filterItemsByPermission(
@@ -106,7 +115,14 @@ const activeQueue = computed(
 const extraGroups = computed(() =>
   props.items
     .filter(
-      item => !['Conversation', 'Contacts', 'Portals'].includes(item.name)
+      item =>
+        ![
+          'Conversation',
+          'Contacts',
+          'Portals',
+          PUBLICATIONS_ROUTE,
+          COMMENT_THREADS_ROUTE,
+        ].includes(item.name)
     )
     .map(item => ({ ...item, links: leaves([item]) }))
     .filter(item => item.links.length)
@@ -244,6 +260,30 @@ function selectQueue(key) {
     >
       <BookOpen />
       <span>{{ t('WORKSPACE.KNOWLEDGE') }}</span>
+    </RouterLink>
+    <RouterLink
+      v-if="publications"
+      :to="publications.to"
+      class="nav-row standalone"
+      :class="{ selected: route.name === PUBLICATIONS_ROUTE }"
+      :aria-current="route.name === PUBLICATIONS_ROUTE ? 'page' : undefined"
+      :title="publications.label"
+      data-testid="inclamo-nav-publications"
+    >
+      <LayoutGrid />
+      <span>{{ publications.label }}</span>
+    </RouterLink>
+    <RouterLink
+      v-if="comments"
+      :to="comments.to"
+      class="nav-row standalone"
+      :class="{ selected: route.name === COMMENT_THREADS_ROUTE }"
+      :aria-current="route.name === COMMENT_THREADS_ROUTE ? 'page' : undefined"
+      :title="comments.label"
+      data-testid="inclamo-nav-comments"
+    >
+      <MessageSquareText />
+      <span>{{ comments.label }}</span>
     </RouterLink>
     <div class="nav-heading channel-heading">
       {{ t('WORKSPACE.CHANNELS') }}

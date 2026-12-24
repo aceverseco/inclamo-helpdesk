@@ -34,7 +34,7 @@ The helpdesk SHALL create a working Messenger inbox when the Instagram permissio
 
 ### Requirement: Reauthorization requests the same permissions as connection
 
-When an administrator reauthorizes an existing Page inbox, the helpdesk SHALL request the same permission set as a new connection, whether or not the inbox already has an Instagram account.
+When an administrator reauthorizes an existing Page inbox, the helpdesk SHALL request the same permission set as a new connection, whether or not the inbox already has an Instagram account. Only the login of the comments page asks for more ([meta-comment-access](../meta-comment-access/spec.md)).
 
 #### Scenario: Instagram added after the first connection
 

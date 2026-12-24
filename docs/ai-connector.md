@@ -134,7 +134,7 @@ does not follow a redirect.
 | any `2xx` | accepted: the helpdesk hands the agent's Pending conversations of the removed inboxes to the team (Open, as in §1.3), detaches the bot from the removed inboxes and attaches it to the added ones. The body is not read |
 | `404`, `405` or `501` | the AI service has no such call: nothing changes, the administrator is told to reconnect instead |
 | another `4xx { "error": "…", "message": "…" }` | refused: `message` is shown to the administrator, nothing changes |
-| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
+| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes in the helpdesk, which then sends the earlier list back (below) |
 
 What the AI service has to do:
 
@@ -161,11 +161,137 @@ What the AI service has to do:
 
 If the helpdesk cannot apply a change the AI service accepted, it calls this
 address again with the earlier list, best effort, and shows the administrator
-that the change was not completed. So a second call with a different list
-shortly after the first is normal.
+that the change was not completed. It does the same when the AI service did
+not answer the change: the AI service may have taken the list and only its
+answer been lost or late, and would then serve other inboxes than the
+helpdesk. That call waits at most 3 s, so the administrator's request still
+ends within the web server's time, and whatever it gets, the administrator
+is told the AI service did not answer. The earlier list is sent once, never
+again. So a second call with a different list shortly after the first is
+normal, and it is the list the helpdesk keeps.
 
 The bot, its token, its secret, the webhook address and `connection_id` are
 the same before and after a change.
+
+### 1.5 A voice session
+
+An addition to contract 1 (§9). An AI service that does not implement it
+keeps working: the website widget then says voice is not available, and the
+chat goes on as before.
+
+When an inbox's widget offers voice (`docs/website-widget.md`, Voice) and a
+visitor presses "Talk to us", the helpdesk asks the AI service for a session
+for that visitor in that inbox:
+
+```
+POST {service_url}/connections/{connection_id}/voice-sessions
+Authorization: Bearer {the bot's access token}
+Content-Type: application/json
+
+{ "contract": 1, "inbox_id": 17, "visitor": { "ip": "203.0.113.7", "time_zone": "Europe/Kyiv" } }
+```
+
+`ip` is the visitor's address as the helpdesk reads it behind its own proxy.
+`time_zone` is the browser's IANA zone; it is left out when the browser gave
+none or one the helpdesk does not know. Nothing else of the visitor is sent.
+The helpdesk asks only for an inbox of the connection's list (§1.2, §1.4)
+whose widget offers voice, and only from a page of the inbox's own website;
+otherwise it refuses the visitor itself and does not call.
+
+Like the calls of §1.2 to §1.4, it goes through Chatwoot's SSRF filter and
+does not follow a redirect.
+
+| Answer | Meaning |
+| --- | --- |
+| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is taken as not answered |
+| `404`, `405` or `501` | the AI service has no voice: the widget says voice is not available |
+| `401` | not the connection's bot: voice is not available |
+| `403 { "error": "inbox_not_connected" }` | the inbox is not in the connection's list: voice is not available |
+| `409 { "error": "not_served" \| "no_agent", "message": "…" }` | not now: voice is not available |
+| `429 { "error": "…", "retry_after": 120 }` | a cap was reached: the widget says when to try again. `retry_after` is in seconds; without it the `Retry-After` header is read, then 60 s is assumed. It is kept between 1 s and one hour |
+| anything else, or nothing within 15 s | not answered: voice is not available |
+
+What the AI service has to do:
+
+- Answer within 15 s. The widget's visitor is waiting on the press.
+- Keep any limit on sessions per merchant or per address itself and answer it
+  `429`. The helpdesk counts nothing.
+- Keep the visitor's address and zone out of its logs. The helpdesk's own
+  lines about a session name the inbox, the account and the outcome only.
+
+### 1.6 Personas
+
+An addition to contract 1 (§9). An AI service that does not implement it
+keeps working: the **AI agent** page then says the agent does not support
+personas, and the website widget's starters offer no persona.
+
+An agent may answer in several personas, each a role with its own manner and
+tools, and move the conversation between them. The AI service holds them and
+decides which exist; on the **AI agent** page an administrator only switches
+them on and off. Each time the page is opened, and when the website widget's
+editor offers personas for its starters, the helpdesk reads them:
+
+```
+GET {service_url}/connections/{connection_id}/personas
+Authorization: Bearer {the bot's access token}
+```
+
+```json
+{
+  "contract": 1,
+  "agents": [
+    {
+      "agent_id": "agent-chat-1",
+      "channel": "chat",
+      "personas": [
+        { "slug": "order_status", "name": "Order status", "description": "Finds an order and says where it is.",
+          "enabled": true, "starts": true, "switchable": true },
+        { "slug": "handoff", "name": "Handoff", "description": "",
+          "enabled": true, "starts": false, "switchable": false }
+      ]
+    }
+  ]
+}
+```
+
+`channel` is `chat` or `voice`. `starts` marks the persona the conversation
+opens in. `switchable` is false where the AI service will refuse a switch (the
+handoff persona, the last persona on besides it); the page shows such a switch
+locked. `description` is one line, empty when there is none; a missing `name`
+is shown as the slug. A slug matches `^[a-z][a-z0-9_]{0,63}$`; a persona
+of another shape is left out. The helpdesk reads at most 20 agents of 50
+personas each and keeps nothing of the answer.
+
+A switch is saved at once:
+
+```
+PUT {service_url}/connections/{connection_id}/personas
+Authorization: Bearer {the bot's access token}
+Content-Type: application/json
+
+{ "contract": 1, "agent_id": "agent-chat-1", "enabled": { "order_status": false } }
+```
+
+The personas `enabled` names take the given state; the others keep theirs.
+The answer is the agent after the change, the same shape as one entry of
+`agents`, without a wrapper.
+
+Like the calls of §1.2 to §1.5, both go through Chatwoot's SSRF filter and do
+not follow a redirect.
+
+| Answer | Meaning |
+| --- | --- |
+| `200` with the body above | read, or changed: the page shows the answer |
+| `404`, `405` or `501` | the AI service has no such call: the page says the agent does not support personas |
+| another `4xx { "error": "…", "message": "…" }` | refused (a locked persona, the last one on, an unknown agent or persona): `message` is shown to the administrator, nothing changes |
+| anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
+
+The website widget's starters may name a persona of the chat agent
+(`docs/website-widget.md`). The widget then sets the conversation attribute
+`inclamo_persona` to its slug when it creates the conversation, before the
+starter's message (§2.3). The visitor's browser sets it, so the AI service
+checks it: a persona that is off, gone or of another shape opens the
+conversation as any other. Read it on the conversation's first turn only.
 
 ## 2. Events
 
@@ -232,6 +358,13 @@ display id every call takes), `inbox_id`, `status`, `priority`, `labels`,
 `meta.assignee_type`, `meta.team`, and **only its last message**: read the
 history through §5.1.
 
+`custom_attributes.inclamo_persona`: the slug of the chat agent's persona the
+conversation was opened in from a website widget's starter (§1.6). The
+widget sets it when it creates the conversation, so the event of the first
+message carries it; it is absent otherwise. The visitor's browser sets it:
+check its shape and that the persona is on, and read it on the first turn
+only.
+
 ## 3. Files
 
 The widget sends each file as a message of its own, **with no text**
@@ -292,6 +425,7 @@ GET …/messages?limit=30        (at most 100)
 
 ```json
 {
+  "channel": null,
   "status": "pending",
   "inbox_id": 3,
   "priority": null,
@@ -312,6 +446,9 @@ Private notes, activity messages and Chatwoot's template messages are left
 out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
+`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
+`"whatsapp"` for a conversation of a WhatsApp number (§5.7) and `null` for
+every other conversation.
 
 ### 5.2 Labels
 
@@ -373,6 +510,128 @@ who has the conversation: a reply composed before a take-over and sent through
 it is posted after the take-over. Private notes, typing, labels, priority,
 team assignment and resolving are not covered by this call.
 
+`201` means posted in the helpdesk, not delivered to the shopper. In a WhatsApp
+conversation the channel can still refuse the message later (more than 24 hours
+since the shopper last wrote, Meta's refusal, no answer from WhatsApp). The
+helpdesk then marks the message as failed and gives the conversation to the
+team, once, with the same hand-over as `toggle_status open`. You get
+`message_updated` for the message, with the reason in
+`content_attributes.external_error`, and `conversation_status_changed`: stop,
+and do not send the message again. Other channels show the failed message to
+the team and leave the conversation as it is.
+
+### 5.5 TikTok Shop conversations
+
+An account may connect TikTok Shop shops ([tiktok-shop-channel.md](tiktok-shop-channel.md)). Each
+shop has an API inbox of its own, and each buyer's TikTok conversation is a
+conversation of that inbox. Such a conversation carries the custom attribute
+`inclamo_channel` = `"tiktok_shop"` from its creation (in the events' custom
+attributes, §2.3), and §5.1 answers `"channel": "tiktok_shop"`. The helpdesk
+decides that a conversation is a TikTok Shop conversation by its inbox, not
+by that attribute; the calls below refuse any other conversation with
+`409 {"error": "not_tiktok_shop", "message": "…"}`.
+
+```
+GET  …/tiktok/orders                    the buyer's orders
+GET  …/tiktok/orders/{order_id}         one of them, with tracking
+GET  …/tiktok/products?query=…          the shop's live products
+POST …/tiktok/cards                     send a product or order card
+```
+
+| Call | Answers |
+| --- | --- |
+| `GET …/tiktok/orders` | `200 {"orders": [Order]}`: only the conversation buyer's orders of this shop, newest first, at most 10 |
+| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both |
+| `GET …/tiktok/products?query=` | `200 {"products": [Product]}`: only products live in the shop's TikTok listing (`ACTIVATE`), by title or SKU, at most 10 |
+| `POST …/tiktok/cards` `{"type": "product", "product_id": "…"}` or `{"type": "order", "order_id": "…"}` | `201 {"id": 905}` sent, only while the conversation is Pending, under the same lock as §5.4; `409 {"error": "conversation_not_pending", "status": "open"}` nothing was sent; `422 {"error": "product_not_live"}` the product is not live on TikTok; `404 {"error": "order_not_found"}`; `422 {"error": "invalid_request"}` neither a product nor an order named |
+
+```json
+Order:   {"id": "576461413038785752", "status": "IN_TRANSIT",
+          "created_at": "2026-12-01T09:00:00Z", "updated_at": "2026-12-02T10:00:00Z",
+          "total": {"amount": "24.90", "currency": "GBP"},
+          "items": [{"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp", "quantity": 1}],
+          "packages": [{"id": "1152321127278713001", "status": "FULFILLING", "carrier": "Royal Mail", "tracking_number": "TT000000001GB"}],
+          "after_sales": [{"id": "4035318504086604100", "type": "RETURN_AND_REFUND", "status": "AWAITING_BUYER_SHIP"}]}
+Product: {"product_id": "1729582718312380000", "sku_id": "1729582718312380001", "title": "Desk lamp",
+          "price": {"amount": "24.90", "currency": "GBP"}, "stock": 12, "status": "ACTIVATE"}
+```
+
+Statuses are TikTok Shop's own words. `after_sales` lists the order's
+cancellation, return and refund requests, newest first, as TikTok Shop's
+Return and Refund API names them: `id` is TikTok's cancellation or return id;
+`type` is `BUYER_CANCEL` (the buyer asked to cancel) or `CANCEL` (cancelled
+by the seller or TikTok) for a cancellation, and `REFUND` (refund without
+return), `RETURN_AND_REFUND`, `REPLACEMENT` or `EXCHANGE` for a return;
+`status` is TikTok's `cancel_status` (for example
+`CANCELLATION_REQUEST_PENDING`) or `return_status` (for example
+`RETURN_OR_REFUND_REQUEST_PENDING`, `AWAITING_BUYER_SHIP`). `[]` means the
+order has none. `after_sales` is `null` when TikTok did not answer for them:
+the order itself was read, its requests are unknown. A product's price
+and stock are TikTok's. A card is a message of the conversation like a reply;
+the buyer sees TikTok's product or order card, never a link. Only
+`POST …/tiktok/cards` sends one: a card named in `content_attributes` through
+Chatwoot's messages API was not checked for the buyer, and is marked failed
+without being sent.
+
+Each call answers `409 {"error": "not_connected", "message": "…"}` when the
+shop is no longer connected (or the installation offers no TikTok Shop), and
+`502 {"error": "tiktok_unavailable", "reason": "…", "message": "…"}` when
+TikTok did not answer; `reason` names what went wrong (for example
+`throttled`, `unavailable`, `unauthorized`). Neither sends anything.
+
+A TikTok Shop buyer's orders are TikTok's: in such a conversation the store's
+order calls (`GET …/orders`, the proposals of the governed Shopify actions)
+answer `409 {"error": "tiktok_shop_conversation"}`, and no store customer is
+matched for the buyer.
+
+A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
+with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare
+domains and email addresses are removed, and a text longer than 2,000
+characters is sent as several messages split at sentence boundaries. A
+person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
+writes in TikTok's Seller Center arrives as the team's and hands the
+conversation over.
+
+### 5.7 WhatsApp conversations
+
+An administrator may give a WhatsApp inbox to the agent like any other
+([whatsapp.md](whatsapp.md)). §5.1 answers `"channel": "whatsapp"` for its
+conversations. The helpdesk decides it by the inbox: one of Meta's Cloud API or
+of 360dialog. A WhatsApp number connected through Twilio answers `null`, and
+what §5.4 and §7 say of an undelivered WhatsApp message does not hold for it:
+the conversation stays as it is.
+
+- **Text only**, through §5.4. That call sends no message templates, the texts
+  WhatsApp approves beforehand. Do not send one through Chatwoot's
+  `POST …/messages` either: templates are the team's.
+- **24 hours.** WhatsApp takes a text only within 24 hours of the customer's
+  latest message in the conversation. Each new message of theirs starts the 24
+  hours again.
+- **A text that is not delivered**, because the 24 hours are over or WhatsApp
+  refused it, was still answered `201`. What follows is in §5.4 and §7: the
+  message is marked as failed and the team gets the conversation. Do not send
+  it again.
+- **Length.** A text has [at most 4096 characters](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages).
+  The helpdesk does not check, shorten or split a longer one; expect WhatsApp to
+  refuse it.
+- **Formatting.** Write ordinary Markdown; the helpdesk turns it into WhatsApp's
+  marks. Bold, italic and simple lists arrive as such. A link arrives as its bare
+  address without its words. Do not write headings, tables, or lists inside
+  lists: a heading after an empty line arrives with its `#` marks, a table with
+  its `|` marks, and a numbered list with bullets inside it can lose its numbers.
+  Do not write WhatsApp's own marks: `*word*` is italic in Markdown and arrives
+  as italic.
+- **Typing.** The typing indicator of §4 does not reach the customer.
+- **A customer may have no phone number**, when WhatsApp names them by an id
+  only. `phone_number` in the events is then `null`, and no store customer is
+  found by it. A number of the Cloud API reaches them all the same.
+- **Files of the customer** come one in a message, with the caption, if there is
+  one, as the text of that message. `file_type` is `audio` for a voice message,
+  which has no text. A file that could not be loaded is missing from `files`, and
+  the text then ends with a sentence in square brackets that says so. The customer
+  did not write that sentence: it is the helpdesk's, in the account's language or
+  in English. A message the helpdesk cannot show has one of the same kind.
+
 ## 6. Labels
 
 Created at connection; an existing label of the same title is left alone.
@@ -397,6 +656,7 @@ Created at connection; an existing label of the same title is left alone.
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
+| WhatsApp does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -426,6 +686,15 @@ For §1.4 the stand-in keeps the list it was last told, takes no turn outside
 it, and can be switched to refuse the change, to stay silent and to answer
 `404` as a service without the call; the scenarios are in
 `e2e/tests/agent-inbox-selection.spec.mjs`.
+
+For §1.6 the stand-in lists the same invented chat and voice agents for every
+connection and switches their personas as an AI service would: the handoff
+persona and the last persona on besides it stay on, and the voice agent's
+cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
+be switched to refuse a change or to answer `404` as a service without the
+calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
+starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
+service both skip what only the stand-in's personas can show.
 
 The tests assert what the helpdesk shows and stores, never the agent's words.
 The same file runs against the AI service:
@@ -457,7 +726,19 @@ Additions that change no existing field or call keep the number. The
 protected reply (§5.4) is one: an AI service written before it keeps working
 through `POST …/messages`, without its protection. Changing the inboxes
 (§1.4) is another: an AI service without that call answers it `404`, and the
-administrator changes the inboxes by disconnecting and connecting again.
+administrator changes the inboxes by disconnecting and connecting again. A
+voice session (§1.5) is a third: an AI service without it answers `404`, and
+the website widget says voice is not available. Personas (§1.6) are a fourth:
+an AI service without their calls answers `404`, the AI agent page says the
+agent does not support personas, and the conversation attribute
+`inclamo_persona` (§2.3) is one it may ignore. TikTok Shop conversations
+(§5.5) are a fifth: an AI service that does not know them reads `channel` and
+`inclamo_channel` as fields it ignores, and answers them as any other
+conversation. The hand-over of a WhatsApp conversation in which a message of
+the agent was not delivered (§5.4, §7) is a sixth: an AI service sees it as any
+other take-over by the team. The `channel` `"whatsapp"` (§5.1, §5.7) is a
+seventh: an AI service that does not know the value ignores it, and answers as
+in any other conversation.
 
 ## 10. Event examples
 

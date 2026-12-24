@@ -114,6 +114,16 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
+# TikTok Shop: the seller's tokens and authorization code (the callback's
+# `code` is hidden above, its single-use `state` here, as a whole name), the
+# app's secret, and the content of a buyer's message in TikTok's webhook.
+Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# What Meta's webhook says of a comment under a post: its text and its author.
+Rails.application.config.filter_parameters |= ['changes.value']
+
+# WhatsApp: the two-step PIN Chatwoot sets when it registers a number. The token
+# and the app secret are hidden by the names above.
+Rails.application.config.filter_parameters |= [:verification_pin, :api_key]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -127,6 +137,117 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.i
 # again after every code reload.
 Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
+end
+
+# A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
+# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
+# no extension hook, so it is prepended here, again after every code reload.
+Rails.application.config.to_prepare do
+  SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
+end
+
+# The dashboard's page says whether this installation has a TikTok Shop app
+# (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
+# Comments under posts and Reels: the dashboard's page says whether this
+# installation offers them (Inclamo::Meta::DashboardConfig), and the one
+# subscription a Page has at Meta stays right when Chatwoot writes it
+# (Inclamo::Meta::ConnectedPage). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::Meta::DashboardConfig)
+  Channel::FacebookPage.prepend(Inclamo::Meta::ConnectedPage)
+end
+
+# The comments among what Meta delivers to the two addresses of its private
+# messages (Inclamo::Meta::CommentEvents). The facebook-messenger library is
+# not reloaded with the code, so its server keeps the first module it was
+# given: a second one would take every comment twice.
+Rails.application.config.to_prepare do
+  server = Facebook::Messenger::Server
+  server.prepend(Inclamo::Meta::FacebookCommentHook) if server.ancestors.none? { |one| one.name == 'Inclamo::Meta::FacebookCommentHook' }
+  Webhooks::InstagramController.prepend(Inclamo::Meta::InstagramCommentHook)
+end
+
+# Replies to Messenger, and to Instagram through a Page, after the ordinary 24
+# hours (Inclamo::Meta::LateReplies). None of these classes has an extension
+# hook that can replace a method, so they are prepended here, again after
+# every reload.
+Rails.application.config.to_prepare do
+  late = Inclamo::Meta::LateReplies
+  Api::V1::Accounts::Conversations::MessagesController.prepend(late::Request)
+  Api::V1::Accounts::ConversationsController.prepend(late::NewConversation)
+  Messages::MessageBuilder.prepend(late::Building)
+  Facebook::SendOnFacebookService.prepend(late::Sending)
+  Instagram::Messenger::SendOnInstagramService.prepend(late::Sending)
+  Conversation.prepend(late::Composer)
+  Conversations::MessageWindowService.prepend(late::Automatic)
+  CsatSurveyService.prepend(late::AutomaticMessage)
+  MessageTemplates::Template::AutoResolve.prepend(late::AutomaticMessage)
+end
+
+# WhatsApp Cloud API numbers (Inclamo::WhatsappCloud): events only with Meta's
+# signature, the app secret asked for and proved when a number is connected,
+# numbers of the WhatsApp Business app, Embedded Signup and campaigns refused,
+# Meta's reasons on the health page, and no secret in what a refused request
+# leaves behind. These classes have no extension hook of their own; prepended again
+# after every reload.
+Rails.application.config.to_prepare do
+  Webhooks::WhatsappController.prepend(Inclamo::WhatsappCloud::SignedEvents)
+  Webhooks::WhatsappEventsJob.prepend(Inclamo::WhatsappCloud::Coexistence::IgnoredEchoes)
+  Whatsapp::WebhookSetupService.prepend(Inclamo::WhatsappCloud::Coexistence::Subscription)
+  Api::V1::Accounts::Whatsapp::ManualSetupController.prepend(Inclamo::WhatsappCloud::ManualSetup::Controller)
+  Whatsapp::ManualSetupValidationService.prepend(Inclamo::WhatsappCloud::ManualSetup::Validation)
+  Whatsapp::ManualSetupService.prepend(Inclamo::WhatsappCloud::ManualSetup::Service)
+  Api::V1::Accounts::Whatsapp::AuthorizationsController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::Guard)
+  Whatsapp::ChannelCreationService.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::ChannelCreation)
+  DashboardController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::DashboardConfig)
+  Campaign.prepend(Inclamo::WhatsappCloud::Campaigns::Guard)
+  DashboardController.prepend(Inclamo::WhatsappCloud::Campaigns::DashboardConfig)
+  Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::Health)
+  Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::SafeErrors::HealthReader)
+  Whatsapp::BusinessProfileService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProfileReader)
+  Whatsapp::FacebookApiClient.prepend(Inclamo::WhatsappCloud::SafeErrors::GraphClient)
+  Whatsapp::Providers::WhatsappCloudService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProviderCheck)
+end
+
+# In the end-to-end environment the services with Meta's address in their code
+# ask the stand-in Meta (Inclamo::WhatsappCloud::GraphAddress).
+Rails.application.config.to_prepare { Inclamo::WhatsappCloud::GraphAddress.install }
+
+# Sending to WhatsApp (Inclamo::WhatsappCloud): a template is checked before it
+# goes out (Custom::Whatsapp::SendOnWhatsappService), a message without an
+# answer is failed and not sent again by itself, the values of a template's
+# buttons stand at the places of their buttons, and the log of a file that was
+# not handed over holds no secret. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Whatsapp::TemplateParameterConverterService.prepend(Inclamo::WhatsappCloud::ButtonValues)
+  Whatsapp::SendOnWhatsappService.prepend(Custom::Whatsapp::SendOnWhatsappService)
+  Whatsapp::Providers::WhatsappCloudService.prepend(Inclamo::WhatsappCloud::NoAnswer)
+  Whatsapp::Providers::Whatsapp360DialogService.prepend(Inclamo::WhatsappCloud::NoAnswer)
+  Whatsapp::Providers::WhatsappCloudContactInfoRequestService.prepend(Inclamo::WhatsappCloud::NoAnswer::ContactInfo)
+  Whatsapp::MediaUploadService.prepend(Inclamo::WhatsappCloud::SafeUploadLog)
+end
+
+# The satisfaction survey's template in WhatsApp: only an administrator makes
+# one, the one in use stays until the new one is made
+# (Inclamo::WhatsappCloud::SurveyTemplate), and a refusal of Meta's holds no
+# secret. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Whatsapp::CsatTemplateService.prepend(Inclamo::WhatsappCloud::SafeErrors::SurveyTemplates)
+  CsatTemplateManagementService.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Replacement)
+  Api::V1::Accounts::InboxCsatTemplatesController.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Guard)
+end
+
+# Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
+# contact is named there by TikTok's buyer id, which is not a secret
+# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
+    Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
+  end
 end
 
 # Locales of the overlay's backend messages.
@@ -161,6 +282,25 @@ if defined?(Sidekiq::Cron::Job)
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')
+    # TikTok Shop (docs/tiktok-shop-channel.md): messages the webhook missed,
+    # access tokens that run out soon, the shops' products. Each does nothing
+    # on an installation without the TikTok Shop app.
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_reconcile_job', cron: '*/10 * * * *',
+                              class: 'Inclamo::TiktokShop::ReconcileJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_token_refresh_job', cron: '15 * * * *',
+                              class: 'Inclamo::TiktokShop::TokenRefreshJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_catalog_sync_job', cron: '30 2 * * *',
+                              class: 'Inclamo::TiktokShop::CatalogSyncJob', queue: 'scheduled_jobs')
+    # Pages whose subscription to comments at Meta is not known to be right
+    # (docs/meta-comments.md), once an hour.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *',
+                              class: 'Inclamo::Meta::SubscriptionRepairJob', queue: 'scheduled_jobs')
+    # New comments under posts, every two minutes, and Meta's notices of
+    # comments older than a week, removed once a day.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_refresh_job', cron: '*/2 * * * *',
+                              class: 'Inclamo::Meta::CommentRefreshAllJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_event_cleanup_job', cron: '50 3 * * *',
+                              class: 'Inclamo::Meta::CommentEventCleanupJob', queue: 'scheduled_jobs')
   end
 end
 

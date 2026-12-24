@@ -49,6 +49,10 @@ conversations = [
     conversation.messages.create!(account: account, inbox: inbox, sender: contact, message_type: :incoming, content: 'Thanks! The new address is 24 Maple Street, Brooklyn, NY 11201. Really appreciate your help!', created_at: fixture_time + 240)
   end
   conversation.update_columns(display_id: index + 1, created_at: fixture_time, last_activity_at: fixture_time)
+  # The screenshots freeze the page's clock at 9 November and were recorded on the 12th: a contact
+  # keeps that day, or "Created in ..." grows with the date of the run. The last one stays the newest.
+  contact_time = Time.utc(2026, 11, 12, 12) + index * 60
+  contact.update_columns(created_at: contact_time, last_activity_at: contact_time)
   { id: conversation.display_id, contactId: contact.id }
 end
 widget = Channel::WebWidget.find_or_create_by!(account: account, website_token: 'synthetic-theme-widget') do |channel|

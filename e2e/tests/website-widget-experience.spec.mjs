@@ -1,13 +1,16 @@
 // What a visitor of the merchant's site gets from the configured website
 // widget: launcher, suggested intents, the native conversation rules, help
-// links, page visibility, language, small screens and native transport. The
-// tests use a website inbox of their own and a Help Center of the test account.
+// links, page visibility, language, small screens, native transport, voice and
+// the persona a starter opens the conversation in.
+// The tests use a website inbox of their own and a Help Center of the test
+// account.
 import { test, expect } from '@playwright/test';
-import { signIn, apiAs, users } from '../lib/helpdesk.mjs';
+import { signIn, apiAs, users, eventually } from '../lib/helpdesk.mjs';
 import {
   websiteInbox, widgetConfig, publish, published, baseline, starter, counts, messagesOf, visitor,
-  conversationCreated, countCreates, openEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
+  conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
 } from '../lib/website.mjs';
+import { standIn, againstAiService } from '../lib/agent.mjs';
 
 test.use(storeBrowser);
 
@@ -123,7 +126,9 @@ test('Visitor chooses an intent', async ({ browser }) => {
   const seen = countCreates(shopper.page);
   await shopper.open();
   await expect(shopper.widget.getByRole('button', { name: /Hidden starter/ })).toHaveCount(0);
-  const buttons = await shopper.widget.locator('.inclamo-home-actions button').allInnerTexts();
+  const actions = shopper.widget.locator('.inclamo-home-actions button');
+  await actions.first().waitFor();
+  const buttons = await actions.allInnerTexts();
   expect(buttons.slice(0, 2).map(text => text.trim())).toEqual(['Where is my order?', 'Start a return']);
 
   // A quick double click is one request.
@@ -149,6 +154,35 @@ test('No intents are configured', async ({ browser }) => {
   await shopper.open();
   await expect(shopper.widget.getByRole('button', { name: 'Start Conversation', exact: true })).toBeVisible();
   await expect(shopper.widget.locator('.inclamo-home-actions')).toHaveCount(0);
+  await shopper.close();
+});
+
+test('A fourth intent is enabled', async ({ page, browser }) => {
+  const exchange = starter('exchange', 'Exchange an item', 'I would like to exchange an item.');
+  await published(admin, inbox.id, baseline({ starters: [order, returns, exchange, hidden] }));
+
+  // The helpdesk refuses a fourth enabled intent sent to it.
+  const refused = await publish(admin, inbox.id, value => {
+    value.settings.starters[3].enabled = true;
+  });
+  expect([refused.status, refused.body?.error]).toEqual([422, 'Enable at most three starters']);
+
+  // The editor offers no way to enable it or to add one.
+  await signIn(page, users.admin);
+  await openEditor(page, account, inbox.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const entries = page.locator('article.widget-entry').filter({ has: page.getByLabel('Message to send') });
+  await expect(entries.nth(3).getByRole('checkbox', { name: 'Enabled' })).toBeDisabled();
+  await expect(entries.nth(2).getByRole('checkbox', { name: 'Enabled' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Add button', exact: true })).toBeDisabled();
+
+  const shopper = await visitor(browser, inbox);
+  await shopper.open();
+  const actions = shopper.widget.locator('.inclamo-home-actions button');
+  await actions.first().waitFor();
+  const buttons = await actions.allInnerTexts();
+  expect(buttons.slice(0, 3).map(text => text.trim())).toEqual(['Where is my order?', 'Start a return', 'Exchange an item']);
+  await expect(shopper.widget.getByRole('button', { name: /Hidden starter/ })).toHaveCount(0);
   await shopper.close();
 });
 
@@ -441,4 +475,292 @@ test('Visitor returns to the site', async ({ browser }) => {
   await expect(shopper.widget.getByText('Please help me track my order.', { exact: true })).toBeVisible();
   expect(seen.creates).toBe(1);
   await shopper.close();
+});
+
+// --- Voice from the home screen ------------------------------------------------
+// The test installation offers voice to every account. The AI agent of the
+// test account answers in two inboxes of these tests: one whose website is the
+// address the store page is served from, and one of another site. A third,
+// on the same address, is not the agent's. The AI service is the stand-in
+// agent: it answers a session with a media address of its own that serves no
+// media, so a test sees the widget ask for the session and try to join it, and
+// then tell the visitor voice is not available.
+
+const SESSIONS = '/api/v1/widget/inclamo/voice_sessions';
+const UNAVAILABLE = 'Voice is not available now. You can still write to us in the chat.';
+const NOT_ANSWERED = 'The AI agent does not answer in this website, so visitors do not see the button. Choose this website on the AI agent page.';
+const voice = {};
+
+// The inboxes of the voice tests, in the AI agent's list until the file ends;
+// the list is given back as it was found.
+async function voiceReady() {
+  test.skip(againstAiService, 'only the stand-in agent answers a request for a voice session');
+  if (voice.restore) return;
+  voice.inbox = await websiteInbox(admin, 'E2E Widget Voice', { website_url: helpdeskUrl() });
+  voice.elsewhere = await websiteInbox(admin, 'E2E Widget Voice Elsewhere');
+  voice.unanswered = await websiteInbox(admin, 'E2E Widget Voice Unanswered', { website_url: helpdeskUrl() });
+  const wanted = [voice.inbox.id, voice.elsewhere.id];
+  const current = (await admin.get('/inclamo/ai/connection')).body;
+  if (current.connected) {
+    const before = current.connection.inbox_ids;
+    const answer = await admin.patch('/inclamo/ai/connection', { inbox_ids: [...new Set([...before, ...wanted])] });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    voice.restore = () => admin.patch('/inclamo/ai/connection', { inbox_ids: before });
+  } else {
+    const answer = await admin.post('/inclamo/ai/connection', { connection_code: await standIn.code(), inbox_ids: wanted });
+    expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+    voice.restore = () => admin.delete('/inclamo/ai/connection');
+  }
+}
+
+test.afterAll(async () => {
+  await standIn.voiceSwitch(null).catch(() => {});
+  if (voice.restore) await voice.restore();
+});
+
+const voiceSetting = (target, on = true) => published(admin, target.id, value => {
+  baseline()(value);
+  value.settings.voice = on;
+});
+
+// A visitor on the store page, with what the page fetched for voice (the
+// voice part and the session) and the addresses of the websockets it opened.
+async function voiceVisitor(browser, target, options = {}) {
+  const fetched = [];
+  const sockets = [];
+  const shopper = await visitor(browser, target, {
+    ...options,
+    beforeLoad: page => {
+      page.on('request', request => {
+        const url = request.url();
+        if (/VoicePanel|livekit/i.test(url) || new URL(url).pathname === SESSIONS) fetched.push(url);
+      });
+      page.on('websocket', socket => sockets.push(socket.url()));
+    },
+  });
+  await shopper.launcher.click();
+  await toHome(shopper);
+  return {
+    ...shopper,
+    fetched,
+    sockets,
+    talk: shopper.widget.getByRole('button', { name: 'Talk to us', exact: true }),
+    said: shopper.widget.locator('.inclamo-voice-panel').getByRole('alert'),
+  };
+}
+
+// Presses "Talk to us"; answers the helpdesk's answer to the widget.
+async function press(shopper) {
+  const answered = shopper.page.waitForResponse(response => new URL(response.url()).pathname === SESSIONS && response.request().method() === 'POST');
+  await shopper.talk.click();
+  return answered;
+}
+
+test('Visitor talks to the agent by voice', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  const before = (await standIn.voiceSessions(voice.inbox.id)).length;
+  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'Europe/Kyiv' });
+  await expect(shopper.talk).toBeVisible();
+  // Nothing of voice before the press, the voice part included.
+  expect(shopper.fetched).toEqual([]);
+
+  const answer = await press(shopper);
+  expect(answer.status()).toBe(201);
+  const session = await answer.json();
+  expect(Object.keys(session).sort()).toEqual(['participant_token', 'room', 'server_url']);
+  expect(shopper.fetched.some(url => /VoicePanel|livekit/i.test(url))).toBe(true);
+  const asked = await standIn.voiceSessions(voice.inbox.id);
+  expect(asked).toHaveLength(before + 1);
+  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'Europe/Kyiv', ip_given: true });
+  // The widget joins the session's media server, which serves no media here.
+  await expect.poll(() => shopper.sockets.some(url => url.startsWith(session.server_url))).toBe(true);
+  await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
+  await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+  await shopper.close();
+});
+
+test('Voice is not offered', async ({ browser }) => {
+  await voiceReady();
+  // The switch off where the AI agent answers, and on where it does not.
+  for (const [target, on] of [[voice.inbox, false], [voice.unanswered, true]]) {
+    await voiceSetting(target, on);
+    const shopper = await voiceVisitor(browser, target);
+    await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+    await expect(shopper.talk).toHaveCount(0);
+    expect(shopper.fetched).toEqual([]);
+    await shopper.close();
+  }
+});
+
+test('Visitor presses on another website', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.elsewhere);
+  const before = (await standIn.voiceSessions(voice.elsewhere.id)).length;
+  // The store page is served from the helpdesk's address, not the inbox's site.
+  const shopper = await voiceVisitor(browser, voice.elsewhere);
+  const answer = await press(shopper);
+  expect(answer.status()).toBe(403);
+  expect((await answer.json()).error).toBe('foreign_site');
+  await expect(shopper.said).toHaveText(UNAVAILABLE);
+  expect(await standIn.voiceSessions(voice.elsewhere.id)).toHaveLength(before);
+  await shopper.close();
+});
+
+test('Too many calls', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  await standIn.voiceSwitch({ mode: 'capped', retry_after: 90 });
+  try {
+    const shopper = await voiceVisitor(browser, voice.inbox);
+    const answer = await press(shopper);
+    expect(answer.status()).toBe(429);
+    expect(answer.headers()['retry-after']).toBe('90');
+    await expect(shopper.said).toHaveText('Too many calls right now. Try again in 90 s.');
+    expect(shopper.fetched.filter(url => !/VoicePanel|livekit/i.test(url))).toHaveLength(1);
+    expect(shopper.sockets.filter(url => !url.includes('/cable'))).toEqual([]);
+    await expect(shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible();
+    await shopper.close();
+  } finally {
+    await standIn.voiceSwitch(null);
+  }
+});
+
+test('The AI service has no voice', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  await standIn.voiceSwitch({ mode: 'unknown' });
+  try {
+    const shopper = await voiceVisitor(browser, voice.inbox);
+    const answer = await press(shopper);
+    expect(answer.status()).toBe(503);
+    expect((await answer.json()).error).toBe('voice_unavailable');
+    await expect(shopper.said).toHaveText(UNAVAILABLE);
+    // The chat still works.
+    await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
+    await expect(shopper.widget.locator('#chat-input')).toBeVisible();
+    await shopper.close();
+  } finally {
+    await standIn.voiceSwitch(null);
+  }
+});
+
+test('Administrator turns voice on', async ({ page, browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox, false);
+  await signIn(page, users.admin);
+  await openEditor(page, account, voice.inbox.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const control = page.getByRole('checkbox', { name: 'Show the “Talk to us” button' });
+  await expect(control).not.toBeChecked();
+  await expect(page.getByText(NOT_ANSWERED)).toHaveCount(0);
+  await control.check();
+  await saveEditor(page);
+  expect((await widgetConfig(admin, voice.inbox.id)).settings.voice).toBe(true);
+
+  const shopper = await voiceVisitor(browser, voice.inbox);
+  await expect(shopper.talk).toBeVisible();
+  expect(shopper.fetched).toEqual([]);
+  await shopper.close();
+
+  // Where the AI agent does not answer, the editor says why no button shows.
+  await openEditor(page, account, voice.unanswered.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Show the “Talk to us” button' })).toBeVisible();
+  await expect(page.getByText(NOT_ANSWERED)).toBeVisible();
+});
+
+// --- A starter's persona ---------------------------------------------------------
+// The intents of these tests name a persona of the stand-in agent's chat agent
+// (docs/ai-connector.md §1.6: Order status, Returns and Handoff, all on at the
+// start of each test). They use the first inbox of the voice tests, which the
+// AI agent answers in.
+
+async function agentInbox() {
+  test.skip(againstAiService, "the tests know only the stand-in agent's personas");
+  await voiceReady();
+  await standIn.resetPersonas();
+  return voice.inbox;
+}
+const withPersona = (entry, persona) => ({ ...entry, persona });
+const intentEntries = page => page.locator('article.widget-entry').filter({ has: page.getByLabel('Message to send') });
+const PERSONA = 'Persona that answers first';
+
+test('Administrator gives an intent a persona', async ({ page }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [order, returns] }));
+  await signIn(page, users.admin);
+  await openEditor(page, account, target.id);
+  await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+  const choice = intentEntries(page).nth(1).getByLabel(PERSONA);
+  await expect(choice.locator('option')).toHaveText(['The agent decides', 'Order status', 'Returns']);
+  await choice.selectOption('returns');
+  await saveEditor(page);
+
+  const saved = await widgetConfig(admin, target.id);
+  expect(saved.settings.starters.map(entry => entry.persona ?? null)).toEqual([null, 'returns']);
+  expect(saved.public.starters.map(entry => entry.persona ?? null)).toEqual([null, 'returns']);
+});
+
+test('Visitor chooses an intent with a persona', async ({ browser }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  const shopper = await visitor(browser, target);
+  await shopper.open();
+  const created = conversationCreated(shopper.page);
+  await shopper.widget.getByRole('button', { name: /Start a return/ }).click();
+  const conversation = await (await created).json();
+  expect(conversation.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+  await expect(shopper.widget.getByText('I would like help with a return.', { exact: true })).toBeVisible();
+
+  // The team's conversation carries it, and the AI service got it with the first message.
+  expect((await admin.get(`/conversations/${conversation.id}`)).body.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+  const first = await eventually(
+    () => standIn.deliveries(conversation.id, entry => entry.event === 'message_created' && entry.message_type === 'incoming'),
+    list => list.length > 0
+  );
+  expect(first[0].persona).toBe('returns');
+  await shopper.close();
+});
+
+test('Intent with a persona behind the pre-chat form', async ({ browser }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  await admin.patch(`/inboxes/${target.id}`, { channel: preChat });
+  try {
+    const shopper = await visitor(browser, target);
+    await shopper.open();
+    await shopper.widget.getByRole('button', { name: /Start a return/ }).click();
+    await expect(shopper.widget.locator('textarea')).toHaveValue('I would like help with a return.');
+    await shopper.widget.getByLabel('Email address', { exact: false }).fill(`persona-${Date.now()}@example.test`);
+    const created = conversationCreated(shopper.page);
+    await shopper.widget.getByRole('button', { name: 'Start Conversation', exact: true }).click();
+    const conversation = await (await created).json();
+    expect(conversation.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+    expect((await admin.get(`/conversations/${conversation.id}`)).body.custom_attributes).toMatchObject({ inclamo_persona: 'returns' });
+    await shopper.close();
+  } finally {
+    await admin.patch(`/inboxes/${target.id}`, { channel: { pre_chat_form_enabled: false } });
+  }
+});
+
+test("The intent's persona is switched off", async ({ page }) => {
+  const target = await agentInbox();
+  await published(admin, target.id, baseline({ starters: [withPersona(returns, 'returns'), order] }));
+  const chat = (await admin.get('/inclamo/ai/connection/personas')).body.agents.find(agent => agent.channel === 'chat');
+  const off = await admin.put('/inclamo/ai/connection/personas', { agent_id: chat.agent_id, enabled: { returns: false } });
+  expect(off.status, JSON.stringify(off.body)).toBe(200);
+  try {
+    await signIn(page, users.admin);
+    await openEditor(page, account, target.id);
+    await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
+    const entries = intentEntries(page);
+    const kept = entries.nth(0).getByLabel(PERSONA);
+    await expect(kept).toHaveValue('returns');
+    await expect(kept.locator('option:checked')).toHaveText('Returns (switched off)');
+    await expect(entries.nth(0)).toContainText('A persona that is switched off or gone does not answer first');
+    await expect(entries.nth(1).getByLabel(PERSONA).locator('option')).toHaveText(['The agent decides', 'Order status']);
+  } finally {
+    await standIn.resetPersonas();
+  }
 });

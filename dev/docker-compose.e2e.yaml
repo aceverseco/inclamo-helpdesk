@@ -3,13 +3,22 @@
 # AI service answers for the AI agent (e2e/stand-in-agent/server.mjs). A
 # stand-in for the store app signs the provisioning calls with the stack's own
 # secret and serves a storefront page with the chat widget
-# (e2e/stand-in-app/server.mjs). Never for an instance that serves real
-# customers: the proxy sees the store's access token, the stand-in app creates
-# accounts for whoever reaches it, and Chatwoot is let reach private addresses
-# so that it can call the stand-in.
+# (e2e/stand-in-app/server.mjs). A stand-in for TikTok Shop answers the
+# TikTok Shop channel's calls and sends its webhook notifications
+# (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta's Graph API lists
+# the published posts of the test Pages and answers for their access and
+# subscriptions, and knows WhatsApp numbers and takes their messages
+# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). Never for an instance that
+# serves real customers: the proxy sees the store's access token, the stand-in
+# app creates accounts for whoever reaches it, and Chatwoot is let reach private
+# addresses so that it can call the stand-in.
 #
 #   docker compose -f dev/docker-compose.yaml -f dev/docker-compose.e2e.yaml up -d
 x-e2e: &e2e
+  # Chatwoot's own calls to Meta have a fixed address. They end here: no test
+  # reaches Meta itself.
+  extra_hosts:
+    - 'graph.facebook.com:127.0.0.1'
   environment:
     - NODE_ENV=production
     - RAILS_ENV=production
@@ -39,6 +48,34 @@ x-e2e: &e2e
     # A shopper's data is deleted a minute and a half after the ticket, not
     # 14 days (honoured only with INCLAMO_E2E=1).
     - INCLAMO_SHOPPER_ERASURE_WAIT_SECONDS=90
+    # Every account may offer voice in its website widget; the setting of each
+    # inbox and the AI agent connection still decide (docs/website-widget.md).
+    - INCLAMO_WIDGET_VOICE_ACCOUNTS=*
+    # The TikTok Shop app of this stack (docs/tiktok-shop-channel.md): its
+    # open API and authorization server are the stand-in TikTok Shop
+    # (honoured only with INCLAMO_E2E=1). The app's secret,
+    # TIKTOK_SHOP_APP_SECRET, is made for the stack and comes with its env
+    # file; the helpdesk without provisioning has no key, so no TikTok Shop.
+    - TIKTOK_SHOP_APP_KEY=e2e-tiktok-shop-app
+    - TIKTOK_SHOP_SERVICE_ID=7000000000000000990
+    - INCLAMO_TIKTOK_SHOP_API_URL=http://stand-in-tiktok:8092
+    - INCLAMO_TIKTOK_SHOP_AUTH_URL=http://stand-in-tiktok:8092/auth
+    # Where the published posts and Reels of a connected Page are read
+    # (docs/posts-and-reels.md): the stand-in Meta (honoured only with
+    # INCLAMO_E2E=1).
+    - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+    # Where WhatsApp numbers are connected, read and written to
+    # (docs/whatsapp.md): the stand-in too. Chatwoot itself reads this one; its
+    # services with Meta's address in their code follow it only with INCLAMO_E2E=1.
+    - WHATSAPP_CLOUD_BASE_URL=http://stand-in-meta:8093
+    # The Facebook app of this stack, invented: e2e/setup.rb writes its id and
+    # its secret, FB_APP_SECRET of the stack's env file, where Chatwoot keeps them.
+    - FB_APP_ID=118000000000990
+    # Every account may set comments up (docs/meta-comments.md).
+    - INCLAMO_META_COMMENT_ACCOUNTS=*
+    # People of every account may answer Messenger and Instagram late
+    # (docs/install.md); the helpdesk without provisioning lets nobody.
+    - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*
 
 services:
   rails:
@@ -74,11 +111,43 @@ services:
     volumes:
       - ../e2e/stand-in-app:/app:ro
     restart: unless-stopped
+  # TikTok Shop as the channel sees it: signs with TIKTOK_SHOP_APP_SECRET of
+  # the stack's env file, the one the helpdesk reads; without it every call
+  # is refused. Its notifications go to the helpdesk's webhook.
+  stand-in-tiktok:
+    image: node:24-alpine
+    command: node /tiktok/server.mjs
+    environment:
+      - PORT=8092
+      - HELPDESK_URL=http://rails:3000
+      - TIKTOK_SHOP_APP_KEY=e2e-tiktok-shop-app
+      - TIKTOK_SHOP_SERVICE_ID=7000000000000000990
+      - TIKTOK_SHOP_APP_SECRET=${TIKTOK_SHOP_APP_SECRET:-}
+    volumes:
+      - ../e2e/stand-in-tiktok:/tiktok:ro
+    restart: unless-stopped
+  # Meta's Graph API as the gallery of published posts, the comments page and
+  # the WhatsApp numbers see it. The browser loads the previews from it too. It
+  # knows the app the helpdesk asks with; without the secret of the stack's env
+  # file it says nothing of a Page's access.
+  stand-in-meta:
+    image: node:24-alpine
+    command: node /meta/server.mjs
+    environment:
+      - PORT=8093
+      - FB_APP_ID=118000000000990
+      - FB_APP_SECRET=${FB_APP_SECRET:-}
+    volumes:
+      - ../e2e/stand-in-meta:/meta:ro
+    restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
-  # secret (every self-hosted one), on the same database. Started only when it
-  # is asked for by name or by its profile; e2e/run.sh does.
+  # secret (every self-hosted one), on the same database. It has no approval for
+  # late replies. Started only when it is asked for by name or by its profile;
+  # e2e/run.sh does.
   rails-unprovisioned:
     profiles: ['unprovisioned']
+    extra_hosts:
+      - 'graph.facebook.com:127.0.0.1'
     image: ${HELPDESK_IMAGE:-chatwoot/chatwoot:v4.19.1-ce}
     env_file: ${HELPDESK_ENV_FILE:-.env}
     environment:
@@ -92,6 +161,12 @@ services:
       - SAFE_FETCH_ALLOW_PRIVATE_NETWORK=true
       - INCLAMO_APP_PROVISIONING_SECRET=
       - INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS=
+      - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+      # Every account may connect a number in Meta's own window and send
+      # campaigns over WhatsApp here (docs/whatsapp.md); in the helpdesk above
+      # nobody may, as by default.
+      - INCLAMO_WHATSAPP_EMBEDDED_SIGNUP_ACCOUNTS=*
+      - INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS=*
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

@@ -25,7 +25,11 @@ class Inclamo::WebsiteWidget::Configuration
       portals: @inbox.account.portals.order(:name).map { |portal| portal.attributes.slice('id', 'name', 'slug', 'config') },
       articles: @inbox.account.articles.published.order(:title).map { |article| article.attributes.slice('id', 'title', 'portal_id', 'slug') },
       locales: I18n.available_locales.map(&:to_s),
-      channel: channel_preview
+      channel: channel_preview,
+      voice: voice,
+      # Whether the account's AI agent answers in this inbox: only then does
+      # the editor offer its chat personas for the starters.
+      agent: { answers: Inclamo::WebsiteWidget::Voice.connection_for(@inbox).present? }
     }
   end
 
@@ -50,6 +54,9 @@ class Inclamo::WebsiteWidget::Configuration
       validate_native!(channel)
       record.account = @inbox.account
       record.inbox = @inbox # Validate article choices against the portal in this publication.
+      # Refused settings answer in their own words, as the other refusals of a
+      # publication do; the record's validation would prefix them.
+      Inclamo::WebsiteWidget::Settings.validate!(data['settings'], inbox: @inbox)
       record.settings = data['settings']
       record.validate!
       @inbox.validate!
@@ -81,6 +88,16 @@ class Inclamo::WebsiteWidget::Configuration
   end
 
   private
+
+  # For the editor: whether the installation offers voice to this account
+  # (only then is the switch shown), and whether the AI agent answers in this
+  # inbox (without it the switch is saved but the widget shows no button).
+  def voice
+    {
+      rollout: Inclamo::WebsiteWidget::Voice.rollout?(@inbox.account_id),
+      connected: Inclamo::WebsiteWidget::Voice.connection_for(@inbox).present?
+    }
+  end
 
   def revision(record)
     # Fingerprint shared values, not updated_at: background image analysis touches

@@ -21,6 +21,7 @@ de13de212b98465358108df2fdee17922c5ceab7 app/views/super_admin/application/_stan
 84a6384f42ce0bdf59874b04537c06b1104eab11 app/views/layouts/super_admin/application.html.erb custom/app/views/layouts/super_admin/application.html.erb
 d967dbc1cad5f055ebf6e444661a3164ddc351e3 app/views/widgets/show.html.erb custom/app/views/widgets/show.html.erb
 8d3d9e267384d3ca511223d0d1b634410ae23fed app/views/installation/onboarding/index.html.erb custom/app/views/installation/onboarding/index.html.erb
+a4732a13d7e42da83daf772aa6173055b620c245 app/views/api/v1/models/_inbox.json.jbuilder custom/app/views/api/v1/models/_inbox.json.jbuilder
 
 # Brand images. The icons keep Chatwoot's names, so its pages, web manifest
 # and notification badge show ours (scripts/render-brand-icons.mjs).
@@ -63,8 +64,11 @@ f0bc12b859197bc0317778584aa67a66d6b76c56 app/javascript/dashboard/composables/ch
 9a11f204eaf6f105de49a2faff21f1648a32243c app/javascript/dashboard/helper/automationHelper.js
 956852e596eb8e8c57c7ce9c4fe0032d2e11bf57 app/javascript/dashboard/helper/validations.js
 755b3f4657fa48aea23bff28e351b06d41d22e59 app/javascript/dashboard/helper/facebookScopes.js
+7d960f1c49ae6740ee8928b3145c98dee672997f app/javascript/dashboard/helper/CacheHelper/version.js
 b9c0f01dafc52665b8bf1faf090aaa1ca7f84529 app/javascript/dashboard/routes/dashboard/settings/settings.routes.js
+087a96948e82c80ebc690a95b59f1c2007c09f1b app/javascript/dashboard/routes/dashboard/settings/inbox/inbox.routes.js
 d58617f302eb29986da809d8fdb8ca257964dba9 app/javascript/dashboard/routes/dashboard/conversation/conversation.routes.js
+84624fcd33970e0d6ca890bb9a69fe59c354bfb8 app/javascript/dashboard/routes/dashboard/campaigns/campaigns.routes.js
 dc844201c7c178779497c2f4ff50351f3e4e1819 app/javascript/dashboard/components-next/sidebar/provider.js
 
 # Entry points of the workspace theme: ours renders or imports Chatwoot's and
@@ -79,7 +83,7 @@ de055f659b9ae35a054c5c23d3b7dfcde9ebdaeb app/javascript/entrypoints/superadmin.s
 9dcfbeb8cc4faab3d265ad63f5e93aba2047f39b theme/colors.js
 8ce450250ef270009fcc4e94a1bba6265c0498b0 tailwind.superadmin.config.js
 
-# The package manifest with the overlay's five dependencies, and its lock file
+# The package manifest with the overlay's six dependencies, and its lock file
 # (regenerate both from Chatwoot's when it changes: pnpm install --lockfile-only).
 3687089aceab9776280081e1bb1e1acd60a0ed56 package.json
 131e7688f04892fb1c08b831e4d711d6675156b5 pnpm-lock.yaml
@@ -88,6 +92,8 @@ de055f659b9ae35a054c5c23d3b7dfcde9ebdaeb app/javascript/entrypoints/superadmin.s
 1e0cc94f57a8f4182843b4218e89aca1d69387ae app/javascript/dashboard/composables/useMacroExecution.js
 108da3889eb11eb5b91a491492dd5db75d6e7eac app/javascript/dashboard/assets/scss/_base.scss
 4ec17e75382bbf210d7ba74199f62836a2cadbf2 app/javascript/dashboard/composables/spec/useFacebookPageConnect.spec.js
+ed2e3fe883e006b1bd7d075456d674f24c6ffb9c app/javascript/dashboard/routes/dashboard/settings/inbox/channels/WhatsappManualSetup.vue
+f5fd2b7fbe564949dd114d67c949251a097a5dfd app/javascript/dashboard/routes/dashboard/settings/templates/Index.vue
 
 # Components that only gain a label for the workspace theme: ours renders
 # Chatwoot's, passing everything through, with the label on its root.
@@ -95,6 +101,17 @@ de055f659b9ae35a054c5c23d3b7dfcde9ebdaeb app/javascript/entrypoints/superadmin.s
 6474ab27615350bbe7961a3992f3cc2694c615ca app/javascript/dashboard/routes/dashboard/settings/SettingsWrapper.vue
 89b01cb8d85c1866e08eaefd3359dd63171c2a6d app/javascript/dashboard/components/widgets/conversation/ConversationSidebar.vue
 c2bb7dc9de5aec85c7d0a93ac610a2a1ed368b57 app/javascript/dashboard/components/widgets/conversation/contextMenu/menuItem.vue
+
+# Setup and settings of a WhatsApp number (dashboard/inclamo/whatsapp): ours
+# mounts its own screen or notice and renders Chatwoot's component for the rest.
+# Chatwoot's specs of them go on running against Chatwoot's component.
+f4712c1543fa10289233907a504f33f14df94454 app/javascript/dashboard/routes/dashboard/settings/inbox/settingsPage/ConfigurationPage.vue
+63ddfef58adcfc85d6f5c45d9118c2f45667eef1 app/javascript/dashboard/routes/dashboard/settings/inbox/components/AccountHealth.vue
+8ab95b9e9b2c0ae7366b2c515b9a2a5851016e4f app/javascript/dashboard/routes/dashboard/settings/inbox/settingsPage/specs/ConfigurationPage.spec.js
+0b2518d9270f22ded743b5dc2c7d7543b6dc2f31 app/javascript/dashboard/routes/dashboard/settings/inbox/components/specs/AccountHealth.spec.js
+e998e5d380d68fdee097092d6a4a4d14dcab5df0 app/javascript/dashboard/routes/dashboard/settings/inbox/channels/Whatsapp.vue
+329b634f488e993d22a1a778aedbbc853925bacf app/javascript/dashboard/routes/dashboard/settings/inbox/FinishSetup.vue
+246dd3f4ad52f234d71312f39f4c43d570698861 app/javascript/dashboard/routes/dashboard/settings/inbox/specs/FinishSetup.spec.js
 
 # Screens the workspace redraws, carried whole: each is Chatwoot's component
 # with the workspace's drawing in it (docs/inclamo-product-design.md).

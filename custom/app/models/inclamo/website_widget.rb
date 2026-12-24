@@ -12,7 +12,7 @@ class Inclamo::WebsiteWidget < ApplicationRecord
     {
       'position' => 'right', 'type' => 'standard', 'launcher_title' => '', 'icon' => 'chat',
       'offset_x' => 20, 'offset_y' => 20, 'theme' => 'light', 'language_mode' => 'fixed', 'locale' => locale,
-      'visibility' => { 'mode' => 'all', 'rules' => [] }, 'starters' => [], 'links' => []
+      'visibility' => { 'mode' => 'all', 'rules' => [] }, 'starters' => [], 'links' => [], 'voice' => false
     }
   end
 
@@ -28,7 +28,12 @@ class Inclamo::WebsiteWidget < ApplicationRecord
         link
       end
     end
-    value['starters'] = value['starters'].select { |entry| entry['enabled'] }
+    # At most three, in the saved order, even from settings saved with more;
+    # a starter's persona only when it has one.
+    value['starters'] = value['starters'].select { |entry| entry['enabled'] }.first(Inclamo::WebsiteWidget::Settings::MAX_STARTERS)
+                                         .map { |entry| entry['persona'].present? ? entry : entry.except('persona') }
+    # The button only where someone can answer it (Inclamo::WebsiteWidget::Voice).
+    value['voice'] = Inclamo::WebsiteWidget::Voice.connection_offering(inbox, value).present?
     if launcher_image.attached?
       value['icon_url'] = Inclamo::WebsiteWidget::Image.url(launcher_image)
     end
@@ -39,7 +44,7 @@ class Inclamo::WebsiteWidget < ApplicationRecord
     record = find_by(inbox_id: inbox.id)
     return {} unless record
 
-    Inclamo::WebsiteWidget::Settings.validate!(record.settings, inbox: inbox, check_articles: false)
+    Inclamo::WebsiteWidget::Settings.validate!(record.settings, inbox: inbox, check_articles: false, saved: true)
     record.public_config
   rescue Inclamo::WebsiteWidget::Settings::Invalid
     {}

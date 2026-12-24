@@ -156,4 +156,152 @@ RSpec.describe Inclamo::Ai::ServiceClient do
       expect(stub).not_to have_been_requested
     end
   end
+
+  # A voice session for a website visitor; docs/ai-connector.md §1.5.
+  describe '#voice_session' do
+    let(:url) { "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/voice-sessions" }
+    let(:visitor) { { ip: '203.0.113.7', time_zone: 'Europe/Kyiv' } }
+    let(:session) { { server_url: 'wss://media.example.test', participant_token: 'session-token-for-specs', room: 'web-room-1' } }
+
+    def ask
+      client.voice_session(service_url: "#{AiServiceStubs::AI_SERVICE_URL}/", connection_id: 'conn-1', token: 'bot-token', inbox_id: 17,
+                           visitor: visitor, time_limit: 15)
+    end
+
+    def answer(status, body = {}, headers = {})
+      stub_request(:post, url)
+        .to_return(status: status, body: body.is_a?(String) ? body : body.to_json, headers: AiServiceStubs::AI_JSON_HEADERS.merge(headers))
+    end
+
+    it "posts the inbox and the visitor with the bot's token and reads the session of a 201" do
+      stub = answer(201, session)
+
+      expect(ask).to have_attributes(session)
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token', 'Content-Type' => 'application/json' },
+                       body: { contract: 1, inbox_id: 17, visitor: visitor }.to_json)).to have_been_requested
+    end
+
+    it 'takes a 201 without a WSS media server, a token or a room as no session' do
+      [session.merge(server_url: 'https://media.example.test'), session.merge(server_url: 'ws://media.example.test'),
+       session.except(:participant_token), session.merge(room: ''), session.merge(participant_token: 'x' * 8193)].each do |body|
+        answer(201, body)
+
+        expect { ask }.to raise_error(Inclamo::Ai::Error::VoiceUnavailable) { |error| expect(error.reason).to eq('malformed') }
+      end
+    end
+
+    it 'takes WS where private networks are allowed (a test stack)' do
+      allow(Inclamo::Ai).to receive(:private_network_allowed?).and_return(true)
+      answer(201, session.merge(server_url: 'ws://stand-in:8090/media'))
+
+      expect(ask.server_url).to eq('ws://stand-in:8090/media')
+    end
+
+    it 'passes a 429 on with the seconds to wait: from the body, the header, or a minute, at most an hour' do
+      { [{ retry_after: 120 }, {}] => 120, [{ retry_after: 2.5 }, {}] => 3, [{}, { 'Retry-After' => '30' }] => 30,
+        [{}, {}] => 60, [{ retry_after: 86_400 }, {}] => 3600, [{ retry_after: 0 }, {}] => 1 }.each do |(body, headers), seconds|
+        answer(429, body, headers)
+
+        expect { ask }.to raise_error(Inclamo::Ai::Error::VoiceCapped) { |error| expect(error.retry_after).to eq(seconds) }
+      end
+    end
+
+    it 'says why there is no session for every other 4xx' do
+      { [404, {}] => 'unsupported', [405, {}] => 'unsupported', [501, {}] => 'unsupported', [401, {}] => 'unauthorized',
+        [403, { error: 'inbox_not_connected' }] => 'inbox_not_connected', [409, { error: 'not_served', message: 'No plan.' }] => 'not_served',
+        [409, { error: 'no_agent' }] => 'no_agent', [409, '<html>'] => 'refused_409',
+        [400, { error: 'Bad Thing' }] => 'refused_400' }.each do |(status, body), reason|
+        answer(status, body)
+
+        expect { ask }.to raise_error(Inclamo::Ai::Error::VoiceUnavailable) { |error| expect(error.reason).to eq(reason) }
+      end
+    end
+
+    it 'takes a 5xx, another 2xx, a timeout and a redirect as no answer' do
+      [500, 503, 200].each do |status|
+        answer(status, session)
+        expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      stub_request(:post, url).to_timeout
+      expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      stub_request(:post, url).to_return(status: 307, headers: { 'Location' => 'https://elsewhere.example.com/voice-sessions' })
+      expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      expect(a_request(:post, 'https://elsewhere.example.com/voice-sessions')).not_to have_been_made
+    end
+  end
+
+  # The merchant's personas; docs/ai-connector.md §1.6.
+  describe '#personas and #change_personas' do
+    let(:url) { "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/personas" }
+    let(:place) { { service_url: "#{AiServiceStubs::AI_SERVICE_URL}/", connection_id: 'conn-1', token: 'bot-token' } }
+    let(:persona) { { slug: 'order_status', name: 'Order status', description: 'Where an order is.', enabled: true, starts: false, switchable: true } }
+    let(:agent) { { agent_id: 'auto_parts_chat_m42', channel: 'chat', personas: [persona] } }
+
+    def answer(method, status, body)
+      stub_request(method, url).to_return(status: status, body: body.is_a?(String) ? body : body.to_json, headers: AiServiceStubs::AI_JSON_HEADERS)
+    end
+
+    def change(enabled = { 'order_status' => false })
+      client.change_personas(**place, agent_id: 'auto_parts_chat_m42', enabled: enabled)
+    end
+
+    it "reads the agents with the bot's token and passes on only what reads" do
+      stub = answer(:get, 200, contract: 1, agents: [
+                      agent.merge(extra: 'kept out',
+                                  personas: [persona.merge(task: 'never read'), persona.merge(slug: 'Bad Slug'), persona.merge(enabled: 'yes'),
+                                             persona.merge(slug: 'handoff', name: ' ', description: nil)]),
+                      agent.merge(channel: 'sms'), agent.except(:agent_id), 'not an agent'
+                    ])
+      listed = persona.transform_keys(&:to_s)
+
+      expect(client.personas(**place)).to eq([{ 'agent_id' => 'auto_parts_chat_m42', 'channel' => 'chat',
+                                                'personas' => [listed, listed.merge('slug' => 'handoff', 'name' => 'handoff', 'description' => '')] }])
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token' })).to have_been_requested
+    end
+
+    it "puts the agent and the personas whose state it sets with the bot's token, and reads the agent after the change" do
+      stub = answer(:put, 200, agent.merge(personas: [persona.merge(enabled: false)]))
+
+      expect(change['personas'].first).to include('slug' => 'order_status', 'enabled' => false)
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token', 'Content-Type' => 'application/json' },
+                       body: { contract: 1, agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } }.to_json)).to have_been_requested
+    end
+
+    it 'takes 404, 405 and 501 as an AI service without the calls' do
+      [404, 405, 501].each do |status|
+        answer(:get, status, { error: 'not_found' })
+        answer(:put, status, { error: 'not_found' })
+
+        expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+        expect { change }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+      end
+    end
+
+    it "turns another 4xx into a refusal with the AI service's message, or its own words without one" do
+      answer(:put, 422, { error: 'persona_locked', message: 'The handoff persona cannot be switched off.' })
+      expect { change('handoff' => false) }.to raise_error(Inclamo::Ai::Error::Refused, 'The handoff persona cannot be switched off.') { |error|
+        expect(error.service_error).to eq('persona_locked')
+      }
+
+      answer(:get, 401, '<html>')
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::Refused,
+                                                         I18n.t('inclamo.ai_connection.errors.refused_personas_without_message'))
+    end
+
+    it 'takes a 200 without agents, another status, a timeout and a redirect as no answer' do
+      [[200, { contract: 1 }], [200, '<html>'], [500, {}], [204, '']].each do |status, body|
+        answer(:get, status, body)
+        expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      [[200, { agent_id: 'auto_parts_chat_m42' }], [503, {}]].each do |status, body|
+        answer(:put, status, body)
+        expect { change }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      stub_request(:get, url).to_timeout
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      stub_request(:get, url).to_return(status: 307, headers: { 'Location' => 'https://elsewhere.example.com/personas' })
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      expect(a_request(:get, 'https://elsewhere.example.com/personas')).not_to have_been_made
+    end
+  end
 end

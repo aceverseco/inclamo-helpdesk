@@ -291,3 +291,16 @@ export async function openStoreMenu(section) {
 
 // The run tag of this test run: every store record the tests create carries it.
 export const runTag = suffix => `${process.env.E2E_RUN || 'local'}${suffix}`;
+
+// Waits for a text on the store's own order page, as the shopper sees it. The
+// page is Shopify's and may change: a failure tells what it shows instead. Its
+// address holds the key to the order, so it is never printed.
+export async function shopperSees(page, text) {
+  const found = page.getByText(text, { exact: false }).first();
+  try {
+    await found.waitFor({ state: 'visible', timeout: 20_000 });
+  } catch {
+    const shown = (await page.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 800);
+    throw new Error(`the shopper's order page does not show ${text}; it shows "${await page.title()}": ${shown}`);
+  }
+}

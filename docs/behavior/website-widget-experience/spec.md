@@ -18,7 +18,7 @@ Administrators SHALL be able to choose a supplied launcher icon or upload a vali
 
 ### Requirement: Ordered suggested intents
 
-Administrators SHALL be able to add, edit, enable, disable, remove and reorder up to six enabled suggested-intent buttons with stable identities, labels up to 60 characters and plain-text starter messages up to 500 characters. Visitors SHALL see only enabled entries in the saved order. These buttons SHALL request assistance through ordinary messages and SHALL NOT imply completion of a business operation.
+Administrators SHALL be able to add, edit, enable, disable, remove and reorder up to three enabled suggested-intent buttons with stable identities, labels up to 60 characters and plain-text starter messages up to 500 characters. Visitors SHALL see only enabled entries in the saved order. Settings saved earlier with more enabled entries SHALL keep working: visitors see the first three enabled in the saved order, and the editor asks to switch the rest off before the next save. These buttons SHALL request assistance through ordinary messages and SHALL NOT imply completion of a business operation.
 
 #### Scenario: Visitor chooses an intent
 
@@ -29,6 +29,35 @@ Administrators SHALL be able to add, edit, enable, disable, remove and reorder u
 
 - **WHEN** a website inbox has no enabled suggested intents
 - **THEN** its home screen retains the standard option to start a conversation without an empty intent section
+
+#### Scenario: A fourth intent is enabled
+
+- **WHEN** an administrator with three enabled intents tries to enable a fourth
+- **THEN** the editor offers no way to enable it or to add one, the helpdesk refuses a fourth enabled intent sent to it, and visitors see the three
+
+### Requirement: A starter opens the conversation in a persona of the AI agent
+
+While the account's AI agent answers in the inbox, the editor SHALL offer for each suggested intent the AI chat agent's personas that are on, other than the handoff persona, read from the AI service (`docs/ai-connector.md` §1.6), and "The agent decides" for none. A saved persona that is later switched off SHALL be shown as switched off. Only the persona's shape SHALL be checked on save, without a call to the AI service. When a visitor's intent with a persona creates the conversation, directly or after the pre-chat form, the widget SHALL set the conversation attribute `inclamo_persona` to the persona's slug with the conversation, so that the AI service gets it with the first message. In an existing conversation the widget SHALL set nothing.
+
+#### Scenario: Administrator gives an intent a persona
+
+- **WHEN** an administrator of an inbox the AI agent answers in chooses a persona for an intent and saves
+- **THEN** the editor offers the chat agent's personas that are on and not the handoff persona, and the saved settings and the website's configuration carry the persona of that intent
+
+#### Scenario: Visitor chooses an intent with a persona
+
+- **WHEN** a visitor with no conversation selects an intent with a persona
+- **THEN** the conversation is created with the attribute `inclamo_persona` set to it, and the AI service gets the first message with the attribute
+
+#### Scenario: Intent with a persona behind the pre-chat form
+
+- **WHEN** a new visitor selects an intent with a persona while required pre-chat fields are enabled, and submits the form
+- **THEN** the conversation the form creates carries the attribute `inclamo_persona` set to the intent's persona
+
+#### Scenario: The intent's persona is switched off
+
+- **WHEN** the persona of a saved intent is switched off on the "AI agent" page and the administrator opens the editor
+- **THEN** the intent still names the persona, marked as switched off, and the persona is not offered for the other intents
 
 ### Requirement: Starters preserve native conversation rules
 
@@ -103,3 +132,47 @@ The widget SHALL retain native message delivery, uploads, session continuity and
 
 - **WHEN** an identified or anonymous visitor reloads the website after a conversation
 - **THEN** native history and identity handling continue working with the configured home screen
+
+### Requirement: Voice from the home screen
+
+The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default, only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents, marked as a voice call (a microphone, the words “Voice call with our AI agent” under its title and a moving sound wave), only when the switch is on, the account is listed and the account's live AI agent connection answers in the inbox. The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. During the call the panel SHALL show an animated orb in the widget's colour (the Inclamo blue when that colour is grey or dark) that moves with the agent's voice; the orb SHALL be the call's button: pressing it ends the call, and pressing it after the call starts a new one. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
+
+#### Scenario: Visitor talks to the agent by voice
+
+- **WHEN** voice is on for an inbox whose AI agent answers in it, and a visitor on the inbox's website presses “Talk to us”
+- **THEN** the voice part is fetched only then, the AI service is asked for a session for that inbox with the visitor's time zone, and the widget joins the session's media server
+
+#### Scenario: Voice is not offered
+
+- **WHEN** the switch is off, or the switch is on and the AI agent does not answer in the inbox
+- **THEN** the widget shows no “Talk to us” button and fetches no voice part
+
+#### Scenario: Visitor presses on another website
+
+- **WHEN** the widget of an inbox runs on a page whose origin is neither the inbox's website (with or without `www.`) nor one of its allowed domains, and the visitor presses “Talk to us”
+- **THEN** the helpdesk refuses with `foreign_site`, the AI service is not called and the widget says voice is not available
+
+#### Scenario: Too many calls
+
+- **WHEN** the AI service answers the request for a session with a cap and `retry_after` 90
+- **THEN** the widget says there are too many calls and to try again in 90 seconds, and the chat keeps working
+
+#### Scenario: The AI service has no voice
+
+- **WHEN** the AI service answers the request for a session with 404
+- **THEN** the widget says voice is not available and the visitor can still write in the chat
+
+#### Scenario: Visitor blocks the microphone
+
+- **WHEN** the browser asks for the microphone after the widget joined the session and the visitor refuses it
+- **THEN** the widget says the microphone is blocked, leaves the session and the visitor can still write in the chat
+
+#### Scenario: Administrator turns voice on
+
+- **WHEN** an administrator of a listed account turns the switch on for an inbox and saves
+- **THEN** the next page load of that inbox's widget shows “Talk to us” where the AI agent answers in the inbox, and the editor of an inbox the AI agent does not answer in says that visitors do not see the button
+
+#### Scenario: Account is not in the rollout
+
+- **WHEN** an account is not listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS`
+- **THEN** its editor shows no voice switch, its widgets show no “Talk to us” button even with the setting saved on, and the helpdesk refuses a request for a session with `voice_off`

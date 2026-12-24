@@ -4,7 +4,8 @@
 # routes (see custom/config/overlay.rb). What belongs to an account lives under
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
-# the instance's health, signed widget images, the signed support intake.
+# the instance's health, signed widget images, the signed support intake,
+# TikTok Shop's signed webhook and authorization callback.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -45,6 +46,11 @@ end
 # Signed delivery of validated website-widget images.
 get '/inclamo/widget-images/:id', to: 'inclamo/widget_images#show'
 
+# TikTok Shop (docs/tiktok-shop-channel.md): TikTok's signed webhook, and the
+# address TikTok sends the seller's browser back to after authorizing the app.
+post '/inclamo/tiktok-shop/webhooks', to: 'inclamo/tiktok_shop/webhooks#create', format: false
+get '/inclamo/tiktok-shop/callback', to: 'inclamo/tiktok_shop/callbacks#show', format: false
+
 scope '/inclamo/support/v1', controller: 'inclamo/support/intake', defaults: { format: 'json' } do
   post 'register', action: :register
   post 'submissions', action: :submit
@@ -58,6 +64,13 @@ end
 
 namespace :api, defaults: { format: 'json' } do
   namespace :v1 do
+    # The website widget's own calls, with its website and visitor tokens:
+    # a voice session (docs/ai-connector.md §1.5).
+    namespace :widget do
+      namespace :inclamo do
+        resources :voice_sessions, only: [:create]
+      end
+    end
     resources :accounts, only: [] do
       scope module: :accounts do
         namespace :inclamo do
@@ -117,6 +130,8 @@ namespace :api, defaults: { format: 'json' } do
             end
           end
           get 'conversations/:conversation_id/sla', to: '/api/v1/accounts/inclamo/conversation_slas#show'
+          # Whether a shopper of Messenger or Instagram may be answered now (capability meta-human-agent).
+          get 'conversations/:conversation_id/reply_window', to: '/api/v1/accounts/inclamo/reply_windows#show'
           # The timers of a page of a conversation list, for the SLA badge.
           get 'conversation_slas', to: '/api/v1/accounts/inclamo/conversation_sla_batches#index'
           # A finished call of the AI phone agent (docs/ai-connector-calls.md).
@@ -132,6 +147,9 @@ namespace :api, defaults: { format: 'json' } do
           end
           namespace :ai do
             resource :connection, only: [:show, :create, :update, :destroy], controller: '/api/v1/accounts/inclamo/ai_connections'
+            # The merchant's personas, read and switched through the AI service (docs/ai-connector.md §1.6).
+            get 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#show'
+            put 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#update'
             scope 'conversations/:conversation_id', controller: '/api/v1/accounts/inclamo/ai_conversations' do
               get 'messages', action: :messages
               post 'reply', action: :reply
@@ -141,6 +159,53 @@ namespace :api, defaults: { format: 'json' } do
               get 'proposals/:id', action: :proposal
               post 'proposals/:id/execute', action: :execute
             end
+            # A TikTok Shop conversation's orders, products and cards (docs/ai-connector.md §5.5).
+            scope 'conversations/:conversation_id/tiktok' do
+              get 'orders', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_orders#index'
+              get 'orders/:order_id', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_orders#show'
+              get 'products', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_products#index'
+              post 'cards', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_cards#create'
+            end
+          end
+          # The account's TikTok Shop connections and a TikTok Shop conversation's
+          # section (docs/tiktok-shop-channel.md).
+          namespace :tiktok_shop do
+            get 'connections', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#index'
+            post 'connections/connect', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#connect'
+            delete 'connections/:id', to: '/api/v1/accounts/inclamo/tiktok_shop_connections#destroy'
+            scope 'conversations/:conversation_id' do
+              get 'panel', to: '/api/v1/accounts/inclamo/tiktok_shop_panels#show'
+              get 'orders/:order_id', to: '/api/v1/accounts/inclamo/tiktok_shop_panels#order'
+              get 'products', to: '/api/v1/accounts/inclamo/tiktok_shop_products#index'
+              post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
+            end
+          end
+          # Published posts and Reels of the account's Facebook Pages and Instagram
+          # accounts, the product or link bound to each, and their comments: what
+          # Meta allows, what an administrator set up, and the comments themselves.
+          namespace :meta do
+            get 'publications', to: '/api/v1/accounts/inclamo/meta_publications#index'
+            post 'publications/more', to: '/api/v1/accounts/inclamo/meta_publications#more'
+            get 'products', to: '/api/v1/accounts/inclamo/meta_products#index'
+            get 'bindings', to: '/api/v1/accounts/inclamo/meta_bindings#index'
+            get 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#show'
+            put 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#update'
+            delete 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#destroy'
+            get 'comments', to: '/api/v1/accounts/inclamo/meta_comments#index'
+            post 'comments', to: '/api/v1/accounts/inclamo/meta_comments#create'
+            post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
+            post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
+            get 'comment-threads', to: '/api/v1/accounts/inclamo/meta_comment_threads#index'
+            post 'comment-threads/refresh', to: '/api/v1/accounts/inclamo/meta_comment_threads#refresh'
+            get 'comment-threads/:id', to: '/api/v1/accounts/inclamo/meta_comment_threads#show'
+            post 'comment-items/:id/replies', to: '/api/v1/accounts/inclamo/meta_comment_items#reply'
+            post 'comment-items/:id/hide', to: '/api/v1/accounts/inclamo/meta_comment_items#hide'
+            post 'comment-items/:id/show', to: '/api/v1/accounts/inclamo/meta_comment_items#unhide'
+            delete 'comment-items/:id', to: '/api/v1/accounts/inclamo/meta_comment_items#destroy'
+          end
+          # Message templates of the account's WhatsApp Cloud API numbers.
+          resource :whatsapp_templates, only: [:create, :destroy] do
+            post :refresh
           end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do

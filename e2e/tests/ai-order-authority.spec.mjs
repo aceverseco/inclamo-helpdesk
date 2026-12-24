@@ -1,13 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { signIn, openOrders, apiAs, proxy, bench, runTag, users } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, apiAs, proxy, bench, runTag, users, shopperSees } from '../lib/helpdesk.mjs';
 import { standIn, websiteInbox } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 const account = process.env.E2E_ACCOUNT_ID || '1';
 let admin, agent, store, conversation, order, paidOrder, foreignOrder, refundOrder, sequence = 0;
+// A failed test starts a new worker, which loads this file again: its requests
+// must not carry the ids of the earlier ones.
+const loaded = Date.now().toString(36);
 const permissions = ['address', 'refund', 'cancel', 'edit_items'];
 const propose = async (overrides = {}) => {
-  const payload = { request_id: `${runTag('authority')}-${++sequence}`, action_name: 'address', order_id: order.id, address: { address1: '21 AI Review Street', city: 'Kyiv', country_code: 'UA', zip: '01030' }, ...overrides };
+  const payload = { request_id: `${runTag('authority')}-${loaded}-${++sequence}`, action_name: 'address', order_id: order.id, address: { address1: '21 AI Review Street', city: 'Kyiv', country_code: 'UA', zip: '01030' }, ...overrides };
   if (payload.action_name !== 'address') delete payload.address;
   const result = await standIn.orderTool(conversation.id, 'propose', payload);
   expect(result.status, JSON.stringify(result.body)).toBe(201);
@@ -70,7 +73,7 @@ test('Refuse incomplete autonomous policy', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('ai-policy-validation.png'), fullPage: true });
 });
 test("Another customer's order", async () => {
-  const answer = await standIn.orderTool(conversation.id, 'propose', { request_id: `${runTag('other')}-${++sequence}`, action_name: 'address', order_id: foreignOrder.id, address: { address1: 'Forbidden', city: 'Kyiv', country_code: 'UA' } });
+  const answer = await standIn.orderTool(conversation.id, 'propose', { request_id: `${runTag('other')}-${loaded}-${++sequence}`, action_name: 'address', order_id: foreignOrder.id, address: { address1: 'Forbidden', city: 'Kyiv', country_code: 'UA' } });
   expect(answer.body.error).toBe('not_customers_target');
 });
 test('Human takes over', async () => {
@@ -91,14 +94,14 @@ test('Confirm with the right permission', async ({ page, browser }, info) => {
   await expect.poll(async () => (await held()).shippingAddress.address1).toBe('21 AI Review Street');
   await page.screenshot({ path: info.outputPath('ai-staff-approved.png'), fullPage: true });
   const customer = await browser.newContext();
-  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await expect(view.getByText('21 AI Review Street', { exact: false }).first()).toBeVisible(); await view.screenshot({ path: info.outputPath('ai-shopper-address.png'), fullPage: true }); }
+  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await shopperSees(view, '21 AI Review Street'); await view.screenshot({ path: info.outputPath('ai-shopper-address.png'), fullPage: true }); }
   finally { await customer.close(); }
   const verified = await held();
   writeFileSync(info.outputPath('shopify-ai-verification.json'), JSON.stringify({ action: 'address', order_id: verified.id, shipping_address: verified.shippingAddress, shopper_view_verified: true }, null, 2));
 });
 test('Stale review or revoked permission', async () => {
   const proposal = await propose({ address: { address1: '22 Refreshed Street', city: 'Kyiv', country_code: 'UA' } });
-  await admin.act(conversation.id, { action_id: `${runTag('intervening')}-${++sequence}`, action_name: 'address', order_id: order.id, address: { address1: 'Merchant intervened', city: 'Kyiv', country_code: 'UA' } });
+  await admin.act(conversation.id, { action_id: `${runTag('intervening')}-${loaded}-${++sequence}`, action_name: 'address', order_id: order.id, address: { address1: 'Merchant intervened', city: 'Kyiv', country_code: 'UA' } });
   expect((await review(proposal)).body.error).toBe('review_changed');
   const refreshed = (await review(proposal, 'refresh')).body;
   expect(refreshed.review_digest).not.toBe(proposal.review_digest);

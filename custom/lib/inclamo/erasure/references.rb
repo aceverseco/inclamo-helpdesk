@@ -28,6 +28,15 @@ module Inclamo
         'inclamo_discount_presets' => { 'account_id' => :cascade },
         # The erasures' own record: it outlives what it names (KEPT).
         'inclamo_erasure_requests' => { 'account_id' => :none, 'conversation_id' => :none, 'order_ids' => :none },
+        # What the team set up for comments and bound to its own posts:
+        # nothing of a shopper's.
+        'inclamo_meta_comment_sources' => { 'account_id' => :cascade },
+        # Comments under those posts go with the account. Their authors are
+        # known by Meta's ids only, never by an email, a phone or a customer of
+        # the store, so a request about one shopper cannot name them. One of
+        # their own is carried out by Erasure::Commenter.
+        'inclamo_meta_comment_threads' => { 'account_id' => :cascade },
+        'inclamo_meta_post_bindings' => { 'account_id' => :cascade },
         'inclamo_order_actions' => {
           'account_id' => :cascade, 'conversation_id' => :nullify, 'order_id' => :none, 'order_number' => :none, 'customer_id' => :none
         },
@@ -43,6 +52,10 @@ module Inclamo
         'inclamo_support_central_requests' => { 'conversation_id' => :cascade },
         'inclamo_support_requests' => { 'account_id' => :cascade },
         'inclamo_team_queues' => { 'account_id' => :cascade },
+        # A TikTok Shop's tokens go with the account; its products go with it
+        # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
+        # ids only.
+        'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }
       }.freeze

@@ -2,7 +2,8 @@
 import { t } from '../i18n';
 const props = defineProps({ saved: { type: Object, required: true } });
 const draft = defineModel('draft', { type: Object, required: true });
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import InclamoAPI from '../api';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 const articles = computed(() =>
@@ -10,6 +11,56 @@ const articles = computed(() =>
     a => a.portal_id === Number(draft.value.native.portal_id)
   )
 );
+// At most three enabled starters; links keep six. Settings saved before may
+// hold more: the widget shows the first three, and the editor asks to switch
+// the rest off before the next save.
+const MAX_STARTERS = 3;
+const enabledStarters = computed(
+  () => draft.value.settings.starters.filter(e => e.enabled).length
+);
+// The persona a starter opens the conversation in: one of the AI chat
+// agent's personas that are on, other than `handoff`, read from the AI
+// service while its agent answers in this website. A persona saved earlier
+// and now off or gone is shown as such; none means the agent decides.
+const personas = ref(null);
+let reading = 0;
+async function loadPersonas(answers) {
+  reading += 1;
+  const mine = reading;
+  personas.value = null;
+  if (!answers) return;
+  try {
+    const { data } = await InclamoAPI.getAiPersonas();
+    if (mine !== reading) return;
+    const chat = (data.agents || []).find(agent => agent.channel === 'chat');
+    personas.value = data.supported !== false && chat ? chat.personas : null;
+  } catch {
+    if (mine === reading) personas.value = null;
+  }
+}
+watch(() => props.saved.agent?.answers === true, loadPersonas, {
+  immediate: true,
+});
+const offered = computed(() =>
+  (personas.value || []).filter(p => p.enabled && p.slug !== 'handoff')
+);
+const personaShown = entry => offered.value.length > 0 || !!entry.persona;
+const unavailable = entry =>
+  !!entry.persona && !offered.value.some(p => p.slug === entry.persona);
+function savedPersona(slug) {
+  const known = (personas.value || []).find(p => p.slug === slug);
+  if (known)
+    return known.enabled
+      ? known.name
+      : t('WEBSITE_WIDGET.STARTER_PERSONA_OFF', { name: known.name });
+  return personas.value
+    ? t('WEBSITE_WIDGET.STARTER_PERSONA_GONE', { slug })
+    : slug;
+}
+function choosePersona(entry, value) {
+  if (value) entry.persona = value;
+  else delete entry.persona;
+}
 function add(kind) {
   draft.value.settings[kind].push({
     id: crypto.randomUUID(),
@@ -58,6 +109,21 @@ function move(list, i, direction) {
         </option>
       </select>
     </label>
+    <template v-if="saved.voice?.rollout">
+      <div class="widget-section-heading">
+        <div>
+          <h3>{{ t('WEBSITE_WIDGET.VOICE') }}</h3>
+          <p>{{ t('WEBSITE_WIDGET.VOICE_HELP') }}</p>
+        </div>
+      </div>
+      <label class="widget-voice-switch">
+        <input v-model="draft.settings.voice" type="checkbox" />
+        {{ t('WEBSITE_WIDGET.VOICE_BUTTON') }}
+      </label>
+      <p v-if="!saved.voice.connected" class="widget-empty">
+        {{ t('WEBSITE_WIDGET.VOICE_NOT_CONNECTED') }}
+      </p>
+    </template>
     <div class="widget-section-heading">
       <div>
         <h3>{{ t('WEBSITE_WIDGET.SUGGESTED_INTENTS') }}</h3>
@@ -71,12 +137,15 @@ function move(list, i, direction) {
       </div>
       <Button
         variant="outline"
-        :disabled="draft.settings.starters.filter(e => e.enabled).length >= 6"
+        :disabled="enabledStarters >= MAX_STARTERS"
         @click="add('starters')"
       >
         {{ t('WEBSITE_WIDGET.ADD_BUTTON') }}
       </Button>
     </div>
+    <p v-if="enabledStarters > MAX_STARTERS" role="alert" class="widget-error">
+      {{ t('WEBSITE_WIDGET.TOO_MANY_STARTERS') }}
+    </p>
     <p v-if="!draft.settings.starters.length" class="widget-empty">
       {{
         t(
@@ -108,9 +177,35 @@ function move(list, i, direction) {
           "
         />
       </label>
+      <label v-if="personaShown(entry)" class="widget-field">
+        {{ t('WEBSITE_WIDGET.STARTER_PERSONA') }}
+        <select
+          :value="entry.persona || ''"
+          @change="choosePersona(entry, $event.target.value)"
+        >
+          <option value="">{{ t('WEBSITE_WIDGET.STARTER_PERSONA_ANY') }}</option>
+          <option
+            v-for="persona in offered"
+            :key="persona.slug"
+            :value="persona.slug"
+          >
+            {{ persona.name }}
+          </option>
+          <option v-if="unavailable(entry)" :value="entry.persona">
+            {{ savedPersona(entry.persona) }}
+          </option>
+        </select>
+        <small v-if="unavailable(entry) && personas">
+          {{ t('WEBSITE_WIDGET.STARTER_PERSONA_OFF_HINT') }}
+        </small>
+      </label>
       <div class="widget-entry-actions">
         <label>
-          <input v-model="entry.enabled" type="checkbox" />
+          <input
+            v-model="entry.enabled"
+            type="checkbox"
+            :disabled="!entry.enabled && enabledStarters >= MAX_STARTERS"
+          />
           {{ t('WEBSITE_WIDGET.ENABLED') }}
         </label>
         <Button
@@ -223,7 +318,7 @@ function move(list, i, direction) {
     <small>
       {{
         t(
-          'WEBSITE_WIDGET.UP_TO_SIX_ENABLED_BUTTONS_AND_SIX_LINKS_TEXT_APPEARS_IN_THE_LANGU'
+          'WEBSITE_WIDGET.UP_TO_THREE_ENABLED_BUTTONS_AND_SIX_LINKS_TEXT_APPEARS_IN_THE_LAN'
         )
       }}
     </small>

@@ -3,8 +3,10 @@
 module Inclamo
   module Ai
     # The calls the helpdesk makes to the AI service: registering a
-    # connection, removing it (design D3, D4; docs/ai-connector.md §1) and
-    # changing its inboxes (capability agent-inbox-selection, §1.4).
+    # connection, removing it (design D3, D4; docs/ai-connector.md §1),
+    # changing its inboxes (capability agent-inbox-selection, §1.4), asking
+    # for a voice session for a website visitor (§1.5) and reading and
+    # switching the merchant's personas (capability agent-personas, §1.6).
     #
     # All go through Chatwoot's SSRF filter the way SafeFetch sends a webhook
     # (lib/safe_fetch/fetcher.rb): private and internal addresses are refused
@@ -13,10 +15,24 @@ module Inclamo
     # body carries the message for the administrator. Redirects are not followed.
     class ServiceClient
       Registration = Data.define(:connection_id, :webhook_url)
+      VoiceSession = Data.define(:server_url, :participant_token, :room)
       MAX_MESSAGE = 500
       MAX_URL = 2000
-      # The answers of an AI service that has no call to change the inboxes.
+      MAX_SESSION_TOKEN = 8192
+      MAX_ROOM = 200
+      # A 429 without a usable time to wait; and the longest wait passed on.
+      RETRY_AFTER = 60
+      MAX_RETRY_AFTER = 3600
+      # The answers of an AI service that has no such call.
       UNKNOWN_CALL = [404, 405, 501].freeze
+      # A persona's slug, as the AI service writes it; the longest agent id
+      # and persona text read, and how many agents and personas are kept.
+      PERSONA_SLUG = /\A[a-z][a-z0-9_]{0,63}\z/
+      MAX_AGENT_ID = 128
+      MAX_PERSONA_TEXT = 500
+      MAX_AGENTS = 20
+      MAX_PERSONAS = 50
+      CHANNELS = %w[chat voice].freeze
 
       # How host names are resolved; replaced in specs.
       def self.resolver
@@ -58,7 +74,131 @@ module Inclamo
         raise Error::NotAnswered, "the AI service answered #{status}"
       end
 
+      # POST {service_url}/connections/{id}/voice-sessions with the bot's token,
+      # the inbox and the visitor (`ip`, and `time_zone` when known). A 201
+      # with the session is the session; 429 is a cap with the seconds to
+      # wait; another 4xx says why there is none; anything else, or nothing
+      # within `time_limit` seconds, is no answer.
+      def voice_session(service_url:, connection_id:, token:, inbox_id:, visitor:, time_limit: TIME_LIMIT)
+        body = { contract: CONTRACT, inbox_id: inbox_id, visitor: visitor }.to_json
+        response = request(:post, "#{connection_url(service_url, connection_id)}/voice-sessions", token: token, body: body, time_limit: time_limit)
+        status = response.code.to_i
+        return voice_session_from(response) if status == 201
+        raise Error::VoiceCapped.new('the AI service answered 429', retry_after: retry_after_from(response)) if status == 429
+        # 501 is a refusal too: the AI service has no voice (UNKNOWN_CALL).
+        raise Error::NotAnswered, "the AI service answered #{status}" unless (400..499).cover?(status) || UNKNOWN_CALL.include?(status)
+
+        raise Error::VoiceUnavailable.new("the AI service answered #{status}", reason: voice_refusal(status, response))
+      end
+
+      # GET {service_url}/connections/{id}/personas with the bot's token: the
+      # merchant's agents, each with its personas. A 200 without a list of
+      # agents is no answer; an agent or a persona that does not read is left
+      # out. Other answers as #change_personas.
+      def personas(service_url:, connection_id:, token:, time_limit: TIME_LIMIT)
+        response = request(:get, "#{connection_url(service_url, connection_id)}/personas", token: token, time_limit: time_limit)
+        status = response.code.to_i
+        return agents_from(response) if status == 200
+
+        raise persona_failure(status, response)
+      end
+
+      # PUT {service_url}/connections/{id}/personas with the bot's token, the
+      # agent and the personas whose state it sets: the agent as the change
+      # leaves it. 404, 405 and 501 say the AI service has no such call;
+      # another 4xx is a refusal with the AI service's message; anything else,
+      # or nothing in time, is no answer.
+      def change_personas(service_url:, connection_id:, token:, agent_id:, enabled:, time_limit: TIME_LIMIT)
+        body = { contract: CONTRACT, agent_id: agent_id, enabled: enabled }.to_json
+        response = request(:put, "#{connection_url(service_url, connection_id)}/personas", token: token, body: body, time_limit: time_limit)
+        status = response.code.to_i
+        if status == 200
+          agent = agent_from(parse(response))
+          return agent if agent
+
+          raise Error::NotAnswered, 'the AI service answered 200 without the agent'
+        end
+        raise persona_failure(status, response)
+      end
+
       private
+
+      def persona_failure(status, response)
+        return Error::PersonasUnsupported.new("the AI service answered #{status}") if UNKNOWN_CALL.include?(status)
+        return refusal_from(response, 'refused_personas_without_message') if (400..499).cover?(status)
+
+        Error::NotAnswered.new("the AI service answered #{status}")
+      end
+
+      def agents_from(response)
+        agents = parse(response)['agents']
+        raise Error::NotAnswered, 'the AI service answered 200 without agents' unless agents.is_a?(Array)
+
+        agents.first(MAX_AGENTS).filter_map { |agent| agent_from(agent) }
+      end
+
+      # An agent as the helpdesk passes it on: its id, opaque, its channel and
+      # its personas; nil when it does not read.
+      def agent_from(value)
+        return unless value.is_a?(Hash)
+
+        agent_id, channel, personas = value.values_at('agent_id', 'channel', 'personas')
+        return unless text?(agent_id, MAX_AGENT_ID) && CHANNELS.include?(channel) && personas.is_a?(Array)
+
+        { 'agent_id' => agent_id, 'channel' => channel, 'personas' => personas.first(MAX_PERSONAS).filter_map { |persona| persona_from(persona) } }
+      end
+
+      # A persona without a name is shown by its slug, one without a
+      # description with none.
+      def persona_from(value)
+        return unless value.is_a?(Hash) && value['slug'].is_a?(String) && value['slug'].match?(PERSONA_SLUG)
+
+        flags = value.values_at('enabled', 'starts', 'switchable')
+        return unless flags.all? { |flag| [true, false].include?(flag) }
+
+        name = value['name'].is_a?(String) && value['name'].strip.present? ? value['name'].strip.first(MAX_PERSONA_TEXT) : value['slug']
+        description = value['description'].is_a?(String) ? value['description'].strip.first(MAX_PERSONA_TEXT) : ''
+        { 'slug' => value['slug'], 'name' => name, 'description' => description, 'enabled' => flags[0], 'starts' => flags[1], 'switchable' => flags[2] }
+      end
+
+      def voice_session_from(response)
+        data = parse(response)
+        server_url, token, room = data.values_at('server_url', 'participant_token', 'room')
+        valid = media_url?(server_url) && text?(token, MAX_SESSION_TOKEN) && text?(room, MAX_ROOM)
+        raise Error::VoiceUnavailable.new('the AI service answered 201 without a session', reason: 'malformed') unless valid
+
+        VoiceSession.new(server_url: server_url, participant_token: token, room: room)
+      end
+
+      # The media server: WSS, or WS where Chatwoot may reach private networks (a test stack).
+      def media_url?(value)
+        return false unless text?(value, MAX_URL)
+
+        uri = URI.parse(value)
+        uri.host.present? && (uri.scheme == 'wss' || (uri.scheme == 'ws' && Ai.private_network_allowed?))
+      rescue URI::InvalidURIError
+        false
+      end
+
+      def text?(value, limit)
+        value.is_a?(String) && value.present? && value.length <= limit
+      end
+
+      def voice_refusal(status, response)
+        return 'unsupported' if UNKNOWN_CALL.include?(status)
+        return 'unauthorized' if status == 401
+
+        error = parse(response)['error']
+        error.is_a?(String) && error.match?(/\A[a-z0-9_]{1,50}\z/) ? error : "refused_#{status}"
+      end
+
+      def retry_after_from(response)
+        [parse(response)['retry_after'], response['Retry-After']].each do |value|
+          seconds = Integer(value.is_a?(Float) ? value.ceil : value, exception: false)
+          return seconds.clamp(1, MAX_RETRY_AFTER) if seconds
+        end
+        RETRY_AFTER
+      end
 
       def connection_url(service_url, connection_id)
         "#{service_url.to_s.chomp('/')}/connections/#{ERB::Util.url_encode(connection_id.to_s)}"
