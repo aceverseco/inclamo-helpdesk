@@ -28,7 +28,9 @@ module Inclamo
         'inclamo_discount_presets' => { 'account_id' => :cascade },
         # The erasures' own record: it outlives what it names (KEPT).
         'inclamo_erasure_requests' => { 'account_id' => :none, 'conversation_id' => :none, 'order_ids' => :none },
-        # What the team bound to its own posts: nothing of a shopper's.
+        # What the team set up for comments and bound to its own posts:
+        # nothing of a shopper's.
+        'inclamo_meta_comment_sources' => { 'account_id' => :cascade },
         'inclamo_meta_post_bindings' => { 'account_id' => :cascade },
         'inclamo_order_actions' => {
           'account_id' => :cascade, 'conversation_id' => :nullify, 'order_id' => :none, 'order_number' => :none, 'customer_id' => :none

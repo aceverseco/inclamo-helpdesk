@@ -29,6 +29,15 @@ RSpec.describe Inclamo::Meta::Client do
            )).to have_been_made.once
   end
 
+  it 'makes no call with a token that is empty or cannot stand in a header' do
+    ['', ' ', "two\nlines", "two\rlines"].each do |token|
+      [-> { client.object('me', token: token) }, -> { client.post('me', params: {}, token: token) }].each do |call|
+        expect(&call).to raise_error(Inclamo::Meta::Error) { |error| expect(error.status).to eq('reconnect') }
+      end
+    end
+    expect(a_request(:any, /graph\.facebook\.com/)).not_to have_been_made
+  end
+
   it "proves that it holds the app's secret, when there is one" do
     stub_meta(path)
 
@@ -117,5 +126,50 @@ RSpec.describe Inclamo::Meta::Client do
     read
 
     expect(http.max_retries).to eq(0)
+  end
+
+  describe 'an answer that is not a list' do
+    let(:client) { described_class.new(app_secret: 'app-secret-for-specs') }
+    let(:proof) { OpenSSL::HMAC.hexdigest('SHA256', 'app-secret-for-specs', MetaStubs::PAGE_TOKEN) }
+
+    it 'is given as it is, read with the token in a header and its proof' do
+      stub_meta('1/subscribed_apps', { data: [{ id: '2' }] })
+
+      expect(client.object('1/subscribed_apps', token: MetaStubs::PAGE_TOKEN)).to eq('data' => [{ 'id' => '2' }])
+      expect(a_request(:get, "#{MetaStubs::GRAPH}/1/subscribed_apps").with(
+               query: { 'appsecret_proof' => proof }, headers: { 'Authorization' => "Bearer #{MetaStubs::PAGE_TOKEN}" }
+             )).to have_been_made.once
+    end
+
+    it 'is asked for by the app itself without a proof, and by nobody without a token' do
+      stub_meta('debug_token', { data: {} })
+      client.object('debug_token', params: { input_token: 'x' }, token: '1|app-secret-for-specs')
+      client.object('debug_token', params: { input_token: 'y' })
+
+      expect(a_request(:get, "#{MetaStubs::GRAPH}/debug_token").with(
+               query: { 'input_token' => 'x' }, headers: { 'Authorization' => 'Bearer 1|app-secret-for-specs' }
+             )).to have_been_made.once
+      anonymous = a_request(:get, "#{MetaStubs::GRAPH}/debug_token").with(query: { 'input_token' => 'y' })
+      expect(anonymous.with { |request| !request.headers.key?('Authorization') }).to have_been_made.once
+    end
+
+    it 'follows a POST, whose parameters and proof are in the body' do
+      stub_request(:post, "#{MetaStubs::GRAPH}/1/subscribed_apps").to_return(status: 200, body: '{"success":true}')
+
+      expect(client.post('1/subscribed_apps', params: { subscribed_fields: 'feed' }, token: MetaStubs::PAGE_TOKEN)).to eq('success' => true)
+      expect(a_request(:post, "#{MetaStubs::GRAPH}/1/subscribed_apps").with(
+               body: { 'subscribed_fields' => 'feed', 'appsecret_proof' => proof }, headers: { 'Authorization' => "Bearer #{MetaStubs::PAGE_TOKEN}" }
+             )).to have_been_made.once
+    end
+
+    it 'is an error when Meta says so, whatever the status, without its words' do
+      refusal = { error: { message: "No, #{MetaStubs::PAGE_TOKEN}", code: 200 } }.to_json
+      [200, 403].each do |status|
+        stub_request(:post, "#{MetaStubs::GRAPH}/1/subscribed_apps").to_return(status: status, body: refusal)
+
+        expect { client.post('1/subscribed_apps', params: {}, token: MetaStubs::PAGE_TOKEN) }
+          .to raise_error(an_instance_of(Inclamo::Meta::Error).and(have_attributes(status: 'permission', message: 'Meta: permission 200')))
+      end
+    end
   end
 end

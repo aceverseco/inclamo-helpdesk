@@ -29,6 +29,29 @@ RSpec.describe Inclamo::Meta::Http do
     expect(seen).to be_empty
   end
 
+  it 'sends the form of a POST past it too' do
+    address = URI('https://graph.facebook.com/v25.0/1/subscribed_apps')
+    seen = []
+    recorder = Module.new do
+      define_method(:request) do |request, body = nil, &block|
+        seen << request.body
+        super(request, body, &block)
+      end
+    end
+    allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *arguments|
+      original.call(*arguments).tap { |http| http.singleton_class.prepend(recorder) }
+    end
+    stub = stub_request(:post, address.to_s).with(body: { 'subscribed_fields' => 'messages,feed' })
+                                            .to_return(status: 200, body: '{"success":true}')
+
+    answer = described_class.post(address, form: { subscribed_fields: 'messages,feed' }, headers: { 'Accept' => 'application/json' },
+                                           time_limit: 5)
+
+    expect(answer).to eq([200, '{"success":true}'])
+    expect(stub).to have_been_requested.once
+    expect(seen).to be_empty
+  end
+
   # Over a real connection, which WebMock would stand in for.
   describe 'the time limit' do
     around do |example|
