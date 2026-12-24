@@ -2,10 +2,11 @@
 
 # A Facebook Page, an Instagram or a TikTok account whose comments the helpdesk receives
 # (capability social-comments, docs/social-comments.md). A helpdesk account has
-# one row for each it connected. Its comments go to one of them in the whole
-# installation: the one the platform confirmed as the owner's (`confirmed_at`), by
-# the Page's own token or by TikTok's authorization. The unique indexes hold both,
-# whatever the application does.
+# one row for each. A Page's or an Instagram account's is made once an
+# administrator set its comments up (#setup). Comments go to one row in the whole
+# installation, the one with `confirmed_at`: of the accounts that set the same Page
+# up the first, or the one TikTok's authorization names. The unique indexes hold
+# both, whatever the application does.
 #
 # `inbox` is the API inbox that carries the comments, `direct_inbox` the
 # Page's own inbox with its Messenger and Instagram messages. Meta's token is
@@ -42,12 +43,12 @@ class Inclamo::CommentAccount < ApplicationRecord
   after_commit :give_inbox_to_agent, on: %i[create update], if: -> { saved_change_to_inbox_id? && inbox_id }
 
   # The accounts whose comments are received now on the platform: the
-  # installation's switch and its trial list count too, and that the store did not
+  # installation's switch and its list count too, and that the store did not
   # remove the app, which suspends its account.
   def self.receiving(platform)
     return none unless Inclamo::Comments.enabled?(platform)
 
-    listed = Inclamo::Comments.trial_accounts
+    listed = Inclamo::Comments.accounts_of(platform)
     scope = on_platform(platform).working.where(account_id: Account.active.select(:id))
     listed == :all ? scope : scope.where(account_id: listed)
   end
@@ -68,16 +69,21 @@ class Inclamo::CommentAccount < ApplicationRecord
     self.class.confirmed.where(platform: platform, external_id: external_id).where.not(id: id).first
   end
 
-  # The platform confirmed the token. False when another helpdesk account was
-  # confirmed first.
+  # Makes this the row that receives. False when another helpdesk account's is.
   def confirm!
-    transaction(requires_new: true) do
-      update!(confirmed_at: Time.current, subscription_error: nil, subscription_checked_at: nil)
-    end
+    transaction(requires_new: true) { update!(confirmed_at: Time.current) }
     true
   rescue ActiveRecord::RecordNotUnique
     reload
     false
+  end
+
+  # What an administrator set up for this Page or Instagram account
+  # (Inclamo::MetaCommentSource), or nil.
+  def setup
+    return if platform == Inclamo::Comments::TIKTOK
+
+    Inclamo::MetaCommentSource.find_by(account_id: account_id, network: platform, source_id: external_id)
   end
 
   # What the platform allows (Inclamo::Comments::Platform).
@@ -116,7 +122,8 @@ class Inclamo::CommentAccount < ApplicationRecord
   end
 
   # Since when this account's comments are not being read, or nil. A refused
-  # subscription counts from the check that found it.
+  # subscription of TikTok's counts from the check that found it; a Page's is on
+  # its setup, and its comments are read without it.
   def unread_since
     return stopped_at if stopped_reason
     return read_failing_since if read_failures >= READ_FAILURES_SHOWN

@@ -53,15 +53,14 @@ RSpec.describe 'The actions on a comment' do
   describe 'on Instagram' do
     let(:platform) { 'instagram' }
 
-    it 'hides, likes and deletes by its own calls' do
+    it 'hides and deletes by its own calls, and has no like' do
       succeeds(:post, comment.external_id)
-      succeeds(:post, "#{store.external_id}/likes")
       succeeds(:delete, comment.external_id)
 
       expect(call(:post, 'hide')['comment']).to include('state' => 'hidden')
-      expect(call(:post, 'like')['comment']).to include('liked' => true)
+      expect(call(:post, 'like')['error']).to eq('unsupported')
       expect(call(:delete)['comment']).to include('state' => 'deleted_by_store')
-      expect(seen.map { |request| graph_query(request).slice('hide', 'comment_id') }).to eq([{ 'hide' => 'true' }, { 'comment_id' => comment.external_id }, {}])
+      expect(seen.map { |request| graph_query(request).slice('hide', 'comment_id') }).to eq([{ 'hide' => 'true' }, {}])
     end
   end
 

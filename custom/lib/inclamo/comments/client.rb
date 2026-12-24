@@ -20,9 +20,9 @@ module Inclamo
     # #comments, which follows the pages. Nothing is retried: a reply that timed
     # out may have been published. The errors are Inclamo::Comments::Error's.
     #
-    # Every call carries `appsecret_proof`, the HMAC-SHA256 of the token with the
-    # app's secret, as Chatwoot sends it for Instagram's messages: an app may be
-    # set to refuse calls without it.
+    # The token travels in a header, as Meta::Client sends it, and every call
+    # carries `appsecret_proof`, the HMAC-SHA256 of the token with the app's
+    # secret: an app may be set to refuse calls without it.
     class Client
       DEFAULT_TIME_LIMIT = 10 # seconds
       # A post with more comments than this is read as far as here, newest
@@ -53,17 +53,15 @@ module Inclamo
         end
       end
 
-      def initialize(account_id:, page_id:, access_token:, app_secret: Comments.app_secret, version: Comments.graph_version,
-                     base_url: Comments.graph_base_url, time_limit: DEFAULT_TIME_LIMIT)
+      def initialize(account_id:, page_id:, access_token:, app_secret: Meta.app_secret, time_limit: DEFAULT_TIME_LIMIT)
         raise Error::NotConfigured, 'Meta is not configured on this installation' if app_secret.blank?
-        raise Error::NotConfigured, 'the Page holds no access token' if access_token.blank?
+        # A token with a line break cannot travel in a header.
+        raise Error::NotConfigured, 'the Page holds no access token' if access_token.blank? || access_token.match?(/[\r\n]/)
 
         @account_id = segment(account_id)
         @page_id = segment(page_id)
         @access_token = access_token
         @app_secret = app_secret
-        @version = version
-        @base_url = base_url
         @time_limit = time_limit
       end
 
@@ -145,10 +143,11 @@ module Inclamo
       end
 
       def request(method, path, query: {}, form: nil, json: nil)
-        uri = URI.parse("#{@base_url}/#{@version}/#{path}")
-        uri.query = URI.encode_www_form(query.compact.merge(access_token: @access_token, appsecret_proof: proof))
+        uri = URI.parse("#{Meta.graph_url}/#{path}")
+        uri.query = URI.encode_www_form(query.compact.merge(appsecret_proof: proof))
         body, type = form ? [URI.encode_www_form(form), 'application/x-www-form-urlencoded'] : [json&.to_json, 'application/json']
-        response = Http.request(method, uri, headers: body ? { 'content-type' => type } : {}, body: body, time_limit: @time_limit)
+        headers = { 'authorization' => "Bearer #{@access_token}", 'content-type' => (type if body) }.compact
+        response = Http.request(method, uri, headers: headers, body: body, time_limit: @time_limit)
         answer_of(response)
       end
 

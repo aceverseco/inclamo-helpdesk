@@ -41,7 +41,7 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
     end
 
     it 'gives direct messages to the library as before, on or off, also beside a comment' do
-      [{}, { INCLAMO_COMMENTS_FACEBOOK: nil }].each do |env|
+      [{}, { INCLAMO_META_COMMENT_ACCOUNTS: nil }].each do |env|
         with_comments_on(**env) { deliver({ 'id' => page_id, 'messaging' => messaging }, { 'id' => page_id, 'changes' => [comment_change] }) }
       end
 
@@ -61,7 +61,7 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
     it 'counts and drops comments while the platform is off' do
       record = create(:inclamo_comment_account, external_id: page_id)
 
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) do
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) do
         expect { deliver({ 'id' => page_id, 'changes' => [comment_change, comment_change] }) }.not_to have_enqueued_job(Inclamo::Comments::EventsJob)
       end
 
@@ -90,7 +90,7 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
     it 'counts and drops them while the platform is off' do
       record = create(:inclamo_comment_account, :instagram, external_id: instagram_id)
 
-      with_comments_on(INCLAMO_COMMENTS_INSTAGRAM: nil) do
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) do
         expect { Webhooks::InstagramEventsJob.perform_now([{ 'id' => instagram_id, 'changes' => [instagram_change] }]) }
           .not_to have_enqueued_job(Inclamo::Comments::EventsJob)
       end
@@ -186,26 +186,23 @@ RSpec.describe 'The hooks of the Comments section' do # rubocop:disable RSpec/De
     end
 
     it 'says whether comments are on, and nothing of the app or the list' do
-      with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '424242') do
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: '424242') do
         expect(global_config['INCLAMO_COMMENTS']).to be(true)
         expect(global_config.to_json).not_to match(/#{MetaCommentsStubs::META_APP_SECRET}|424242/)
       end
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil, INCLAMO_COMMENTS_INSTAGRAM: nil) { expect(global_config['INCLAMO_COMMENTS']).to be(false) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { expect(global_config['INCLAMO_COMMENTS']).to be(false) }
     end
   end
 
   describe 'an inbox' do
     let(:account) { create(:account) }
 
-    it "asks for a new Page's accounts of comments only where comments are offered" do
-      with_comments_on { expect { connect_page(account) }.to have_enqueued_job(Inclamo::Comments::SyncInboxJob).once }
-      with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0') do
-        expect { connect_page(account, page_id: '2') }.not_to have_enqueued_job(Inclamo::Comments::SyncInboxJob)
+    it 'asks for no accounts of comments when a Page is connected, and for its own once they are set up' do
+      inbox = nil
+      with_comments_on do
+        expect { inbox = connect_page(account) }.not_to have_enqueued_job(Inclamo::Comments::SyncInboxJob)
+        expect { set_up_comments(inbox) }.to have_enqueued_job(Inclamo::Comments::SyncInboxJob).with(inbox.id).once
       end
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil, INCLAMO_COMMENTS_INSTAGRAM: nil) do
-        expect { connect_page(account, page_id: '3') }.not_to have_enqueued_job(Inclamo::Comments::SyncInboxJob)
-      end
-      with_comments_on { expect { create(:channel_api, account: account) }.not_to have_enqueued_job(Inclamo::Comments::SyncInboxJob) }
     end
 
     it 'tells the section before it is deleted' do

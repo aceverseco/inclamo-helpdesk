@@ -12,30 +12,23 @@ module Inclamo
   # calls to Meta go through Client; what a platform can do and its limits are
   # said by Platform.
   #
-  # Off by default, per platform, for the whole installation. A platform
-  # switched off has no menu entry, no subscription to comments and no polls,
-  # and the platform's direct messages are untouched.
+  # Off by default for the whole installation. A platform that is off has no menu
+  # entry and no polls, and its direct messages are untouched. Who may have a
+  # Page's or an Instagram account's comments, what Meta must allow for them, the
+  # sign-in, the Page's subscription and the setup itself are Inclamo::Meta's
+  # (capability meta-comment-access): the section receives what was set up there.
   module Comments
     FACEBOOK = 'facebook'
     INSTAGRAM = 'instagram'
     TIKTOK = 'tiktok'
     PLATFORMS = [FACEBOOK, INSTAGRAM, TIKTOK].freeze
 
-    # The installation's switch of each platform: `true` or `1` turns it on.
-    SWITCHES = { FACEBOOK => 'INCLAMO_COMMENTS_FACEBOOK', INSTAGRAM => 'INCLAMO_COMMENTS_INSTAGRAM', TIKTOK => 'INCLAMO_COMMENTS_TIKTOK' }.freeze
-    # The accounts that may use the section and are asked Meta's permissions for
-    # comments: account ids separated by commas, or `*` for every account once
-    # Meta granted the permissions to the installation's app.
-    TRIAL_ACCOUNTS_VARIABLE = 'INCLAMO_COMMENTS_TRIAL_ACCOUNTS'
-
-    # What Meta asks for reading and answering comments, beside the permissions
-    # of direct messages.
-    PERMISSIONS = {
-      FACEBOOK => %w[pages_read_user_content pages_manage_engagement],
-      INSTAGRAM => %w[instagram_manage_comments instagram_manage_engagement]
-    }.freeze
-
-    GRAPH_BASE_URL = 'https://graph.facebook.com'
+    # TikTok's switch: `true` or `1` turns it on. Facebook and Instagram have none
+    # beside the list of accounts that may set comments up
+    # (Meta::Comments::ACCOUNTS_VARIABLE).
+    TIKTOK_SWITCH = 'INCLAMO_COMMENTS_TIKTOK'
+    # The accounts that may have TikTok's comments: ids separated by commas, or `*`.
+    TIKTOK_ACCOUNTS_VARIABLE = 'INCLAMO_COMMENTS_TRIAL_ACCOUNTS'
 
     # An action the helpdesk or the platform does not allow, said to the person
     # who asked: `code` is a key of inclamo.comments.errors, `reason` the
@@ -73,11 +66,14 @@ module Inclamo
 
     class << self
       # Whether comments of the platform are on for the installation. Without
-      # the platform's app and its secret they stay off whatever the switch says:
+      # the platform's app and its secret they stay off whatever else is set:
       # the library that takes Messenger's webhooks accepts unsigned events then.
       def enabled?(platform)
-        name = SWITCHES[platform.to_s]
-        name.present? && %w[1 true].include?(env(name)&.downcase) && app_for?(platform)
+        case platform.to_s
+        when TIKTOK then %w[1 true].include?(ENV.fetch(TIKTOK_SWITCH, '').strip.downcase) && Tiktok.configured?
+        when FACEBOOK, INSTAGRAM then Meta::Comments.any_offered? && Meta::Comments.receiver_ready? && Meta.app_token.present?
+        else false
+        end
       end
 
       # The platforms that are on.
@@ -85,65 +81,27 @@ module Inclamo
         PLATFORMS.select { |platform| enabled?(platform) }
       end
 
-      # The ids of TRIAL_ACCOUNTS_VARIABLE, or :all.
-      def trial_accounts
-        value = env(TRIAL_ACCOUNTS_VARIABLE)
-        return :all if value == '*'
-
-        value.to_s.split(',').filter_map { |id| Integer(id.strip, 10, exception: false) }
-      end
-
-      # Whether the section is offered to the account at all.
-      def listed?(account_id)
-        accounts = trial_accounts
-        accounts == :all || accounts.include?(account_id)
+      # The ids of the accounts that may have the platform's comments, or :all.
+      def accounts_of(platform)
+        listed = platform.to_s == TIKTOK ? ENV.fetch(TIKTOK_ACCOUNTS_VARIABLE, '').split(',').map(&:strip) : Meta::Comments.offered
+        listed.include?('*') ? :all : listed.filter_map { |id| Integer(id, 10, exception: false) }
       end
 
       def offered_to?(account_id, platform)
-        enabled?(platform) && listed?(account_id)
+        return false unless enabled?(platform)
+
+        accounts = accounts_of(platform)
+        accounts == :all || accounts.include?(account_id)
       end
 
-      # Meta's permissions to ask for when the account connects a Page, beside
-      # those of direct messages: none for an account outside the list.
-      def permissions_for(account_id)
-        return [] unless listed?(account_id)
-
-        platforms.flat_map { |platform| PERMISSIONS.fetch(platform, []) }
-      end
-
-      # Meta's app and the version of its Graph API, as Chatwoot has them.
-      def app_id
-        GlobalConfigService.load('FB_APP_ID', '').presence
-      end
-
-      def app_secret
-        GlobalConfigService.load('FB_APP_SECRET', '').presence
-      end
-
-      def graph_version
-        GlobalConfigService.load('FACEBOOK_API_VERSION', 'v18.0').presence || 'v18.0'
-      end
-
-      # Where Meta is called. In the end-to-end environment a stand-in the tests
-      # control may take its place; both variables must be set.
-      def graph_base_url
-        value = env('INCLAMO_META_GRAPH_URL')
-        value && ENV['INCLAMO_E2E'] == '1' ? value : GRAPH_BASE_URL
+      # The platforms the section has for the account; it is there with one of them.
+      def platforms_for(account_id)
+        PLATFORMS.select { |platform| offered_to?(account_id, platform) }
       end
 
       # A NotAllowed as every call of the section answers it.
       def refusal_body(refused)
         { error: refused.code, message: I18n.t("inclamo.comments.errors.#{refused.code}"), reason: refused.reason }.compact
-      end
-
-      private
-
-      def app_for?(platform)
-        platform.to_s == TIKTOK ? Tiktok.configured? : app_id.present? && app_secret.present?
-      end
-
-      def env(name)
-        ENV.fetch(name, '').strip.presence
       end
     end
   end

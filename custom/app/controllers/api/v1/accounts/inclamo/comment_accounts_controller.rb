@@ -14,7 +14,7 @@ class Api::V1::Accounts::Inclamo::CommentAccountsController < Api::V1::Accounts:
   # GET .../comments/accounts
   def index
     render json: {
-      platforms: ::Inclamo::Comments.platforms, permissions: ::Inclamo::Comments.permissions_for(Current.account.id), connectable: connectable,
+      platforms: platforms, connectable: connectable,
       accounts: comment_accounts.includes(:inbox, :direct_inbox).order(:platform, :name, :id).map { |record| ::Inclamo::Comments::Presenter.account(record) }
     }
   end
@@ -38,9 +38,10 @@ class Api::V1::Accounts::Inclamo::CommentAccountsController < Api::V1::Accounts:
   private
 
   # The platforms whose accounts the member connects in the section itself: a Page
-  # is connected in the settings of the inboxes.
+  # is connected in the settings of the inboxes, and its comments are set up on
+  # the settings' page for that.
   def connectable
-    Current.account_user&.administrator? ? ::Inclamo::Comments.platforms & [::Inclamo::Comments::TIKTOK] : []
+    Current.account_user&.administrator? ? platforms & [::Inclamo::Comments::TIKTOK] : []
   end
 
   def where_to_buy_known?

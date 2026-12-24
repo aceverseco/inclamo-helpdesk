@@ -16,65 +16,15 @@ RSpec.describe Inclamo::Comments::FacebookClient do
   let(:comment_id) { '10_20' }
   let(:seen) { [] }
 
-  describe "the Page's subscription" do
-    let(:messages) { %w[messages messaging_postbacks] }
-
-    # Meta answers what the Page has at that moment, for every app it sends events to.
-    def stub_subscriptions(*answers)
-      stub_request(:get, %r{/#{page}/subscribed_apps\?}).to_return(
-        *answers.map do |fields|
-          ours = { id: MetaCommentsStubs::META_APP_ID, subscribed_fields: fields }
-          { status: 200, body: { data: [{ id: '1', subscribed_fields: ['feed'] }, (ours if fields)].compact }.to_json }
-        end
-      )
-    end
-
-    it "keeps the Page's present fields when it adds the feed, and answers what the Page has then" do
-      stub_subscriptions(messages, [*messages, 'feed'])
-      stub_graph(:post, "#{page}/subscribed_apps", { success: true }, seen: seen)
-
-      expect(client.subscribe_to_feed).to eq([*messages, 'feed'])
-      expect(graph_form(seen.first)).to eq('subscribed_fields' => 'messages,messaging_postbacks,feed')
-    end
-
-    it 'sends nothing when the feed is there already, or when the present fields cannot be read' do
-      change = stub_graph(:post, "#{page}/subscribed_apps", { success: true })
-      stub_subscriptions(['feed'])
-      expect(client.subscribe_to_feed).to eq(['feed'])
-
-      stub_graph(:get, "#{page}/subscribed_apps", graph_error(200), status: 403)
-      expect { client.subscribe_to_feed }.to raise_error(Inclamo::Comments::Error::PermissionMissing)
-      expect(change).not_to have_been_requested
-    end
-
-    it 'asks for direct messages too when the Page sends this app nothing' do
-      stub_subscriptions(nil)
-      stub_graph(:post, "#{page}/subscribed_apps", { success: true }, seen: seen)
-
-      client.subscribe_to_feed
-
-      expect(graph_form(seen.first)['subscribed_fields'].split(',')).to eq(
-        %w[messages message_deliveries message_echoes message_reads standby messaging_handovers messaging_postbacks feed]
-      )
-    end
-
-    it 'takes the feed out and keeps the rest' do
-      stub_subscriptions([*messages, 'feed'], messages)
-      stub_graph(:post, "#{page}/subscribed_apps", { success: true }, seen: seen)
-
-      expect(client.unsubscribe_from_feed).to eq(messages)
-      expect(graph_form(seen.first)['subscribed_fields']).to eq('messages,messaging_postbacks')
-    end
-  end
-
   describe 'reading' do
     it "sends the Page's token with its proof and names the fields it wants" do
       stub_graph(:get, "#{page}/published_posts", { data: [], paging: {} }, seen: seen)
 
       client.posts
 
+      expect(graph_token(seen.first)).to eq(MetaCommentsStubs::PAGE_TOKEN)
+      expect(seen.first.uri.to_s).not_to include(MetaCommentsStubs::PAGE_TOKEN)
       expect(graph_query(seen.first)).to include(
-        'access_token' => MetaCommentsStubs::PAGE_TOKEN,
         'appsecret_proof' => OpenSSL::HMAC.hexdigest('SHA256', MetaCommentsStubs::META_APP_SECRET, MetaCommentsStubs::PAGE_TOKEN),
         'fields' => 'id,message,story,created_time,updated_time,permalink_url,full_picture,status_type,is_published', 'limit' => '50'
       )
@@ -260,7 +210,7 @@ RSpec.describe Inclamo::Comments::FacebookClient do
 
     expect(record.client).to be_a(described_class)
     record.client.comment(comment_id)
-    expect(graph_query(seen.first)['access_token']).to eq(MetaCommentsStubs::PAGE_TOKEN)
+    expect(graph_token(seen.first)).to eq(MetaCommentsStubs::PAGE_TOKEN)
 
     record.update!(direct_inbox: nil)
     expect { record.client }.to raise_error(Inclamo::Comments::Error::NotConfigured)

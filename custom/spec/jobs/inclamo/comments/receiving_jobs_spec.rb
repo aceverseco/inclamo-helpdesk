@@ -73,7 +73,7 @@ RSpec.describe 'The jobs that receive comments' do # rubocop:disable RSpec/Descr
     end
 
     it 'counts what comes after the platform was switched off' do
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { described_class.perform_now('facebook', [entry(change('10_1'))]) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { described_class.perform_now('facebook', [entry(change('10_1'))]) }
 
       expect(comment_account.reload.dropped_events).to eq(1)
       expect(Inclamo::Comment.count).to eq(0)
@@ -99,15 +99,15 @@ RSpec.describe 'The jobs that receive comments' do # rubocop:disable RSpec/Descr
       expect(due_after(nil)).to contain_exactly(comment_account.id, instagram.id)
       expect(due_after(10.minutes - 3.seconds)).to contain_exactly(comment_account.id, instagram.id)
 
-      trial = { INCLAMO_COMMENTS_TRIAL_ACCOUNTS: account.id.to_s }
+      trial = { INCLAMO_META_COMMENT_ACCOUNTS: account.id.to_s }
       expect(due_after(5.minutes - 3.seconds)).to be_empty
       expect(due_after(5.minutes - 3.seconds, **trial)).to eq([instagram.id])
       expect(due_after(2.minutes, **trial)).to be_empty
     end
 
     it 'starts none for a platform that is off, an account switched off or stopped, or outside the list' do
-      expect(due_after(1.hour, INCLAMO_COMMENTS_FACEBOOK: nil)).to eq([instagram.id])
-      expect(due_after(1.hour, INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0')).to be_empty
+      expect(due_after(1.hour, INCLAMO_META_COMMENT_ACCOUNTS: nil)).to be_empty
+      expect(due_after(1.hour, INCLAMO_META_COMMENT_ACCOUNTS: '0')).to be_empty
       comment_account.update!(enabled: false)
       instagram.update!(stopped_reason: 'page_sign_in')
       expect(due_after(1.hour)).to be_empty

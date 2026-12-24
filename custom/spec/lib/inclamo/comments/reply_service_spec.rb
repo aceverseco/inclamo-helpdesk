@@ -241,7 +241,7 @@ RSpec.describe Inclamo::Comments::ReplyService do
       expect(answer(written(**chosen)).external_error).to eq('This comment is deleted on the platform.')
 
       comment.update!(state: 'visible')
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { expect(answer(written).external_error).to start_with('Comments of this account are turned off') }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { expect(answer(written).external_error).to start_with('Comments of this account are turned off') }
       store.update!(enabled: false)
       expect(answer(written).external_error).to start_with('Comments of this account are turned off')
       page_inbox.destroy!

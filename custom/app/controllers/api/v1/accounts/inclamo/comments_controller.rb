@@ -16,12 +16,16 @@ class Api::V1::Accounts::Inclamo::CommentsController < Api::V1::Accounts::BaseCo
   private
 
   def require_comments
-    refuse(:comments_off, :not_found) unless ::Inclamo::Comments.platforms.any? && ::Inclamo::Comments.listed?(Current.account.id)
+    refuse(:comments_off, :not_found) if platforms.empty?
   end
 
-  # The accounts of comments the member may see, on the platforms that are on.
+  def platforms
+    @platforms ||= ::Inclamo::Comments.platforms_for(Current.account.id)
+  end
+
+  # The accounts of comments the member may see, on the platforms the account has.
   def comment_accounts
-    scope = ::Inclamo::CommentAccount.where(account_id: Current.account.id, platform: ::Inclamo::Comments.platforms)
+    scope = ::Inclamo::CommentAccount.where(account_id: Current.account.id, platform: platforms)
     Current.account_user&.administrator? ? scope : scope.where(inbox_id: Current.user.assigned_inboxes.select(:id))
   end
 

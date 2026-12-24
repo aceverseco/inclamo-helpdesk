@@ -25,6 +25,9 @@ class Inclamo::MetaCommentSource < ApplicationRecord
     where(inbox_id: Inbox.where(channel_type: 'Channel::FacebookPage', channel_id: pages.select(:id)).select(:id))
   }
 
+  # Its comments are taken in from here on (capability social-comments).
+  after_create_commit { Inclamo::Comments::SyncInboxJob.perform_later(inbox_id) }
+
   # Records that `source` (Inclamo::Meta::Source) starts now. Nil when it was
   # set up already, by whoever was first.
   def self.start(account, source, modes:, user:)

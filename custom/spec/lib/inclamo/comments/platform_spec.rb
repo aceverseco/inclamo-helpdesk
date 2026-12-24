@@ -55,6 +55,14 @@ RSpec.describe Inclamo::Comments::Platform do
     expect(facebook.refusal(:public_reply, comment(state: 'hidden'))).to be_nil
   end
 
+  it "has no likes on Instagram while the sign-in does not ask for Instagram's permission" do
+    actions = %i[like unlike].map { |action| [instagram.offers?(action), instagram.refusal(action, comment)] }
+    expect(actions).to eq([[false, :unsupported]] * 2)
+
+    stub_const('Inclamo::Meta::Comments::PERMISSIONS', ['instagram_manage_engagement'])
+    expect(instagram.refusal(:like, comment)).to be_nil
+  end
+
   it 'measures a private message in characters on Facebook and in bytes on Instagram' do
     expect(facebook.private_text_refusal('é' * 2_000)).to be_nil
     expect(facebook.private_text_refusal('é' * 2_001)).to eq(:text_too_long)
@@ -64,7 +72,7 @@ RSpec.describe Inclamo::Comments::Platform do
   end
 
   it 'reads Instagram more often until Meta sends its events' do
-    with_modified_env(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '7') { expect([facebook.poll_every, instagram.poll_every]).to eq([10.minutes, 5.minutes]) }
-    with_modified_env(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '*') { expect(instagram.poll_every).to eq(10.minutes) }
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: '7') { expect([facebook.poll_every, instagram.poll_every]).to eq([10.minutes, 5.minutes]) }
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: '*') { expect(instagram.poll_every).to eq(10.minutes) }
   end
 end

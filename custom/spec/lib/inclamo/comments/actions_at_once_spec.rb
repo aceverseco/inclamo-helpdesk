@@ -17,9 +17,9 @@ RSpec.describe 'Actions on a comment at the same moment' do
   let(:answer_now) { Queue.new }
   let(:threads) { [] }
 
-  # The client is made once first: Chatwoot writes the installation's settings
+  # The app is asked for once first: Chatwoot writes the installation's settings
   # into its table when they are first read, and that is not what is tried here.
-  before { comment.comment_account.client }
+  before { Inclamo::Meta.app_token }
 
   after do
     3.times { answer_now << true }

@@ -2,20 +2,17 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/meta_comments_stubs')
-require Rails.root.join('custom/spec/support/page_subscription_stub')
 
 # The Pages and Instagram accounts with comments: who sees them, and the
 # administrator's switch and check (capability social-comments).
 RSpec.describe 'The accounts of the Comments section' do
   include MetaCommentsStubs
-  include PageSubscriptionStub
 
   let(:account) { create(:account) }
   let(:agent) { create(:user, account: account, role: :agent) }
   let(:administrator) { create(:user, account: account, role: :administrator) }
   let(:schema) { YAML.load_file(Rails.root.join('custom/swagger/inclamo.yml')).dig('components', 'schemas', 'CommentAccount', 'properties').keys }
-  let!(:subscription) { stub_page_subscription }
-  let!(:inbox) { connect_page(account) }
+  let!(:inbox) { connect_page(account).tap { |inbox| set_up_everything(inbox) } }
   let(:record) { Inclamo::CommentAccount.find_by!(platform: 'facebook') }
 
   around { |example| with_comments_on { example.run } }
@@ -36,8 +33,7 @@ RSpec.describe 'The accounts of the Comments section' do
     body = call(:get, '')
 
     expect(response).to have_http_status(:ok)
-    expect(body).to include('platforms' => %w[facebook instagram],
-                            'permissions' => %w[pages_read_user_content pages_manage_engagement instagram_manage_comments instagram_manage_engagement])
+    expect(body).to include('platforms' => %w[facebook instagram], 'connectable' => [])
     expect(body['accounts'].map { |one| one.slice('platform', 'name', 'receiving', 'direct_inbox_id') }).to eq(
       [{ 'platform' => 'facebook', 'name' => 'Example Store', 'receiving' => true, 'direct_inbox_id' => inbox.id },
        { 'platform' => 'instagram', 'name' => 'example.store', 'receiving' => true, 'direct_inbox_id' => inbox.id }]
@@ -59,12 +55,9 @@ RSpec.describe 'The accounts of the Comments section' do
     expect(call(:get, '')['accounts']).to all(include('receiving' => false, 'stopped_reason' => 'inbox_deleted', 'unread_since' => '2026-12-20T10:00:00.000Z'))
   end
 
-  it 'are turned off and on by an administrator, and the feed with them' do
-    expect(call(:patch, "/#{record.id}", enabled: false)).to include('id' => record.id, 'enabled' => false, 'receiving' => false, 'subscription' => nil)
-    expect(subscription.fields).to eq(PageSubscriptionStub::MESSAGES)
-
+  it 'are turned off and on by an administrator' do
+    expect(call(:patch, "/#{record.id}", enabled: false)).to include('id' => record.id, 'enabled' => false, 'receiving' => false)
     expect(call(:patch, "/#{record.id}", enabled: true)).to include('enabled' => true, 'receiving' => true, 'subscription' => 'subscribed')
-    expect(subscription.fields).to include('feed')
   end
 
   it 'refuse a change that does not say on or off' do
@@ -75,10 +68,15 @@ RSpec.describe 'The accounts of the Comments section' do
     expect(record.reload).to be_enabled
   end
 
-  it 'are checked again when an administrator asks, and tell what Facebook said' do
-    refuse_page_subscription(200)
+  it "tell what is wrong with the Page's subscription, which its setup keeps, and have it seen to when an administrator asks" do
+    { 'permission' => 'permission_missing', 'rate_limited' => 'platform_busy', 'unavailable' => 'platform_unreachable' }.each do |problem, code|
+      record.setup.update!(subscription_status: 'failed', subscription_problem: problem)
+      # The comments are read all the same.
+      expect(call(:get, '')['accounts'].first).to include('subscription' => 'refused', 'subscription_error' => code, 'receiving' => true, 'unread_since' => nil)
+    end
 
-    expect(call(:post, "/#{record.id}/recheck")).to include('subscription' => 'refused', 'subscription_error' => 'permission_missing', 'unread_since' => be_present)
+    expect { call(:post, "/#{record.id}/recheck") }.to have_enqueued_job(Inclamo::Meta::SubscriptionJob).with(MetaCommentsStubs::PAGE_ID)
+    expect(response).to have_http_status(:ok)
   end
 
   it 'are changed by administrators of the same account only' do

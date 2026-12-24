@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# A Page has just been connected: its accounts of comments are made and
-# subscribed (Inclamo::Comments::Connections) without waiting for the next run
-# of SyncConnectionsJob.
+# The comments of a Page or of its Instagram account were just set up: they
+# are received (Inclamo::Comments::Connections) without waiting for the next
+# run of SyncConnectionsJob.
 class Inclamo::Comments::SyncInboxJob < ApplicationJob
   queue_as :default
 

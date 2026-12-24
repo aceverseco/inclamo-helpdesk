@@ -16,12 +16,12 @@ RSpec.describe Inclamo::Meta::Comments do
     expect(offered('*')).to eq([true, true, true])
   end
 
-  it 'has no receiver outside the end-to-end environment, whatever is set' do
-    ready = [%w[1 1], [nil, '1'], ['1', nil], [nil, nil]].map do |e2e, receiver|
+  it 'has a receiver, unless the end-to-end environment says that it is missing' do
+    ready = [%w[1 0], [nil, '0'], ['1', nil], [nil, nil]].map do |e2e, receiver|
       with_modified_env(INCLAMO_E2E: e2e, INCLAMO_META_COMMENT_RECEIVER: receiver) { described_class.receiver_ready? }
     end
 
-    expect(ready).to eq([true, false, false, false])
+    expect(ready).to eq([false, true, true, true])
   end
 
   it 'says what happens to every kind of comment, two of which are chosen for' do

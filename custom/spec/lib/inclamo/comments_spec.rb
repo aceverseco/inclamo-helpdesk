@@ -8,50 +8,37 @@ RSpec.describe Inclamo::Comments do
   include MetaCommentsStubs
 
   it 'is off on an installation that says nothing' do
-    with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil, INCLAMO_COMMENTS_INSTAGRAM: nil, INCLAMO_COMMENTS_TRIAL_ACCOUNTS: nil) do
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) do
       expect(described_class.platforms).to eq([])
       expect(described_class.offered_to?(1, 'facebook')).to be(false)
-      expect(described_class.permissions_for(1)).to eq([])
     end
-  end
-
-  it 'turns each platform on by its own switch' do
-    with_comments_on(INCLAMO_COMMENTS_INSTAGRAM: 'false') { expect(described_class.platforms).to eq(['facebook']) }
-    with_comments_on(INCLAMO_COMMENTS_FACEBOOK: 'off', INCLAMO_COMMENTS_INSTAGRAM: '1') { expect(described_class.platforms).to eq(['instagram']) }
-    with_comments_on { expect(described_class.enabled?('another')).to be(false) }
   end
 
   # The library that takes Messenger's webhooks accepts unsigned events then.
   it "stays off without the Meta app's id or its secret" do
     with_comments_on(FB_APP_SECRET: nil) { expect(described_class.platforms).to eq([]) }
     with_comments_on(FB_APP_ID: nil) { expect(described_class.platforms).to eq([]) }
+    with_comments_on { expect([described_class.platforms, described_class.enabled?('another')]).to eq([%w[facebook instagram], false]) }
   end
 
-  it "offers comments, and asks Meta's permissions for them, only to the accounts on the list" do
-    with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '7, 12,nonsense') do
-      expect(described_class.trial_accounts).to eq([7, 12])
+  it 'offers the comments of Facebook and Instagram to the accounts that may set them up' do
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: '7, 12,nonsense') do
+      expect(described_class.accounts_of('facebook')).to eq([7, 12])
       expect([7, 12, 13].map { |id| described_class.offered_to?(id, 'facebook') }).to eq([true, true, false])
-      expect(described_class.permissions_for(7)).to eq(%w[pages_read_user_content pages_manage_engagement instagram_manage_comments
-                                                          instagram_manage_engagement])
-      expect(described_class.permissions_for(13)).to eq([])
+      expect([7, 13].map { |id| described_class.platforms_for(id) }).to eq([%w[facebook instagram], []])
     end
-    with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: nil) { expect(described_class.listed?(7)).to be(false) }
-    with_comments_on { expect(described_class.listed?(7)).to be(true) }
+    with_comments_on { expect(described_class.accounts_of('instagram')).to eq(:all) }
   end
 
-  it 'asks the permissions of the platforms that are on only' do
-    with_comments_on(INCLAMO_COMMENTS_INSTAGRAM: nil) do
-      expect(described_class.permissions_for(7)).to eq(%w[pages_read_user_content pages_manage_engagement])
-    end
-  end
+  it "has TikTok beside them with a switch and a list of its own" do
+    tiktok = { INCLAMO_COMMENTS_TIKTOK: '1', INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '13', TIKTOK_BUSINESS_APP_ID: 'app', TIKTOK_BUSINESS_APP_SECRET: 'secret' }
 
-  it 'calls Meta itself unless the end-to-end environment names a stand-in' do
-    with_comments_on(INCLAMO_META_GRAPH_URL: 'http://stand-in:4000', INCLAMO_E2E: nil) do
-      expect(described_class.graph_base_url).to eq('https://graph.facebook.com')
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: '7', **tiktok) do
+      expect(described_class.platforms).to eq(%w[facebook instagram tiktok])
+      expect([7, 13, 14].map { |id| described_class.platforms_for(id) }).to eq([%w[facebook instagram], %w[tiktok], []])
     end
-    with_comments_on(INCLAMO_META_GRAPH_URL: 'http://stand-in:4000', INCLAMO_E2E: '1') do
-      expect(described_class.graph_base_url).to eq('http://stand-in:4000')
-    end
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil, **tiktok) { expect(described_class.platforms).to eq(%w[tiktok]) }
+    with_comments_on(**tiktok, INCLAMO_COMMENTS_TIKTOK: 'off') { expect(described_class.platforms).to eq(%w[facebook instagram]) }
   end
 
   it 'tells a failed call to the platform to the person who asked' do

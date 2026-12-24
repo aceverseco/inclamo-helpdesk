@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require Rails.root.join('custom/spec/support/meta_access_stubs')
+
 # Meta's Graph API as the specs of the Comments section see it (capability
 # social-comments): the installation's app and switches, a connected Page with
 # its Instagram account, and Meta's answers in its own shape. Every id, name,
@@ -9,15 +11,14 @@
 #   around { |example| with_comments_on { example.run } }
 module MetaCommentsStubs
   GRAPH = 'https://graph.facebook.com'
-  GRAPH_VERSION = 'v18.0'
+  GRAPH_VERSION = 'v25.0'
   META_APP_ID = '900000000000001'
   META_APP_SECRET = 'meta-app-secret-for-specs'
   PAGE_ID = '100000000000001'
   INSTAGRAM_ID = '17840000000000001'
   PAGE_TOKEN = 'page-token-for-specs'
   META_COMMENTS_ENV = {
-    INCLAMO_COMMENTS_FACEBOOK: 'true', INCLAMO_COMMENTS_INSTAGRAM: 'true', INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '*',
-    FB_APP_ID: META_APP_ID, FB_APP_SECRET: META_APP_SECRET, FACEBOOK_API_VERSION: GRAPH_VERSION
+    INCLAMO_META_COMMENT_ACCOUNTS: '*', FB_APP_ID: META_APP_ID, FB_APP_SECRET: META_APP_SECRET
   }.freeze
 
   # The installation with comments on. Chatwoot copies such settings to its
@@ -30,7 +31,7 @@ module MetaCommentsStubs
   end
 
   def forget_meta_settings
-    InstallationConfig.where(name: %w[FB_APP_ID FB_APP_SECRET FACEBOOK_API_VERSION]).delete_all
+    InstallationConfig.where(name: %w[FB_APP_ID FB_APP_SECRET]).delete_all
     GlobalConfig.clear_cache
   end
 
@@ -39,18 +40,20 @@ module MetaCommentsStubs
   def connect_page(account, page_id: PAGE_ID, instagram_id: INSTAGRAM_ID, token: (page_id == PAGE_ID ? PAGE_TOKEN : "#{PAGE_TOKEN}-#{page_id}"),
                    name: 'Example Store')
     stub_chatwoot_subscription
-    stub_token_owner({ token => page_id }.merge(@token_owners || {}))
     channel = Channel::FacebookPage.create!(account: account, page_id: page_id, instagram_id: instagram_id, page_access_token: token,
                                             user_access_token: 'user-token-for-specs')
     account.inboxes.create!(name: name, channel: channel)
   end
 
-  # Whose token each is, as Meta answers `me`; PAGE_ID for any other.
-  def stub_token_owner(owners = {})
-    @token_owners = (@token_owners || {}).merge(owners)
-    stub_request(:get, %r{\A#{GRAPH}/#{GRAPH_VERSION}/me\?}).to_return do |request|
-      { status: 200, body: { id: @token_owners.fetch(graph_query(request)['access_token'], PAGE_ID) }.to_json }
-    end
+  # What an administrator set up for the Page and its Instagram account, now.
+  def set_up_everything(inbox, **facts)
+    networks = ['facebook', ('instagram' if inbox.channel.instagram_id)].compact
+    networks.map { |network| set_up_comments(inbox, network: network, activated_at: Time.current, subscription_status: 'active', **facts) }
+  end
+
+  # The name an Instagram account answers of itself.
+  def stub_instagram_name(name = 'example.store', instagram_id: INSTAGRAM_ID)
+    stub_graph(:get, instagram_id, { username: name, id: instagram_id })
   end
 
   def stub_chatwoot_subscription
@@ -72,6 +75,10 @@ module MetaCommentsStubs
 
   def graph_query(request)
     URI.decode_www_form(request.uri.query.to_s).to_h
+  end
+
+  def graph_token(request)
+    request.headers['Authorization'].to_s.delete_prefix('Bearer ')
   end
 
   def graph_form(request)

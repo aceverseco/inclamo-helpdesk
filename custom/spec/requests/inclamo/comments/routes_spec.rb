@@ -37,11 +37,10 @@ RSpec.describe 'The addresses of the Comments section' do
   end
 
   it 'are not there where comments are not offered' do
-    with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0') do
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: '0') do
       addresses.each { |verb, path| expect(call(verb, path, user: administrator)).to eq([404, 'comments_off']), "#{verb} #{path}" }
     end
-    with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil, INCLAMO_COMMENTS_INSTAGRAM: nil) { expect(call(:get, 'accounts')).to eq([404, 'comments_off']) }
-    with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { expect(call(:get, 'accounts')).not_to eq([404, 'comments_off']) }
+    with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { expect(call(:get, 'accounts')).to eq([404, 'comments_off']) }
   end
 
   it 'answer only a member of the account' do
@@ -73,7 +72,7 @@ RSpec.describe 'The addresses of the Comments section' do
     end
 
     it 'are not those of a platform that is off' do
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { expect { seen_by(administrator) }.to raise_error(ActiveRecord::RecordNotFound) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { expect { seen_by(administrator) }.to raise_error(ActiveRecord::RecordNotFound) }
     end
   end
 end

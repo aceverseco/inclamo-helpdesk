@@ -6,8 +6,17 @@ module Inclamo
       # Comments under the posts, reels and ads of an Instagram professional
       # account linked to a Facebook Page.
       class Instagram < Platform
+        # Instagram takes a like only with a permission the sign-in does not ask
+        # for (Meta::Comments::PERMISSIONS), so there is none until it does.
+        LIKE_PERMISSION = 'instagram_manage_engagement'
+        LIKES = %i[like unlike].freeze
+
         def name
           INSTAGRAM
+        end
+
+        def offers?(action)
+          super && (LIKES.exclude?(action.to_sym) || Meta::Comments::PERMISSIONS.include?(LIKE_PERMISSION))
         end
 
         # Instagram takes replies under first-level comments only: a reply to a
@@ -46,9 +55,9 @@ module Inclamo
         # Until Meta grants the app Advanced Access Instagram sends no events of
         # comments, so polls bring them all: every 5 minutes then, and every 10
         # beside the events afterwards. An installation that serves every
-        # account has the grant (Comments::TRIAL_ACCOUNTS_VARIABLE).
+        # account has the grant (Meta::Comments::ACCOUNTS_VARIABLE).
         def poll_every
-          Comments.trial_accounts == :all ? 10.minutes : 5.minutes
+          Comments.accounts_of(name) == :all ? 10.minutes : 5.minutes
         end
 
         private

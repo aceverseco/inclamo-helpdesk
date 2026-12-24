@@ -32,7 +32,7 @@ RSpec.describe 'The schedule of the Comments section' do # rubocop:disable RSpec
   end
 
   it 'gives jobs that do nothing while comments are off' do
-    with_modified_env(INCLAMO_COMMENTS_FACEBOOK: nil, INCLAMO_COMMENTS_INSTAGRAM: nil) do
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: nil) do
       expect { [Inclamo::Comments::SyncConnectionsJob, Inclamo::Comments::PollJob, Inclamo::Comments::Agent::SettleJob].each(&:perform_now) }.not_to have_enqueued_job
     end
   end
