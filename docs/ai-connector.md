@@ -559,8 +559,9 @@ Private notes, activity messages and Chatwoot's template messages are left
 out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
-`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5) and
-`null` for every other conversation.
+`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
+`"whatsapp"` for a conversation of a WhatsApp number (§5.7) and `null` for
+every other conversation.
 
 ### 5.2 Labels
 
@@ -621,6 +622,16 @@ Send every reply to the shopper through this call. Chatwoot's
 who has the conversation: a reply composed before a take-over and sent through
 it is posted after the take-over. Private notes, typing, labels, priority,
 team assignment and resolving are not covered by this call.
+
+`201` means posted in the helpdesk, not delivered to the shopper. In a WhatsApp
+conversation the channel can still refuse the message later (more than 24 hours
+since the shopper last wrote, Meta's refusal, no answer from WhatsApp). The
+helpdesk then marks the message as failed and gives the conversation to the
+team, once, with the same hand-over as `toggle_status open`. You get
+`message_updated` for the message, with the reason in
+`content_attributes.external_error`, and `conversation_status_changed`: stop,
+and do not send the message again. Other channels show the failed message to
+the team and leave the conversation as it is.
 
 ### 5.5 TikTok Shop conversations
 
@@ -952,6 +963,46 @@ connected AI agent cannot answer comments, and private messages go on as before.
 The helpdesk tries again an hour later by itself, so an AI service that learns the
 call needs no new connection.
 
+### 5.7 WhatsApp conversations
+
+An administrator may give a WhatsApp inbox to the agent like any other
+([whatsapp.md](whatsapp.md)). §5.1 answers `"channel": "whatsapp"` for its
+conversations. The helpdesk decides it by the inbox: one of Meta's Cloud API or
+of 360dialog. A WhatsApp number connected through Twilio answers `null`, and
+what §5.4 and §7 say of an undelivered WhatsApp message does not hold for it:
+the conversation stays as it is.
+
+- **Text only**, through §5.4. That call sends no message templates, the texts
+  WhatsApp approves beforehand. Do not send one through Chatwoot's
+  `POST …/messages` either: templates are the team's.
+- **24 hours.** WhatsApp takes a text only within 24 hours of the customer's
+  latest message in the conversation. Each new message of theirs starts the 24
+  hours again.
+- **A text that is not delivered**, because the 24 hours are over or WhatsApp
+  refused it, was still answered `201`. What follows is in §5.4 and §7: the
+  message is marked as failed and the team gets the conversation. Do not send
+  it again.
+- **Length.** A text has [at most 4096 characters](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages).
+  The helpdesk does not check, shorten or split a longer one; expect WhatsApp to
+  refuse it.
+- **Formatting.** Write ordinary Markdown; the helpdesk turns it into WhatsApp's
+  marks. Bold, italic and simple lists arrive as such. A link arrives as its bare
+  address without its words. Do not write headings, tables, or lists inside
+  lists: a heading after an empty line arrives with its `#` marks, a table with
+  its `|` marks, and a numbered list with bullets inside it can lose its numbers.
+  Do not write WhatsApp's own marks: `*word*` is italic in Markdown and arrives
+  as italic.
+- **Typing.** The typing indicator of §4 does not reach the customer.
+- **A customer may have no phone number**, when WhatsApp names them by an id
+  only. `phone_number` in the events is then `null`, and no store customer is
+  found by it. A number of the Cloud API reaches them all the same.
+- **Files of the customer** come one in a message, with the caption, if there is
+  one, as the text of that message. `file_type` is `audio` for a voice message,
+  which has no text. A file that could not be loaded is missing from `files`, and
+  the text then ends with a sentence in square brackets that says so. The customer
+  did not write that sentence: it is the helpdesk's, in the account's language or
+  in English. A message the helpdesk cannot show has one of the same kind.
+
 ## 6. Labels
 
 Created at connection; an existing label of the same title is left alone.
@@ -976,6 +1027,7 @@ Created at connection; an existing label of the same title is left alone.
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
+| WhatsApp does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -1098,7 +1150,11 @@ agent does not support personas, and the conversation attribute
 (§5.5) are a fifth: an AI service that does not know them reads `channel` and
 `inclamo_channel` as fields it ignores, and answers them as any other
 conversation. Comments under posts (§1.7, §5.6) are a sixth: an AI service
-without the call answers `404`, and the comments are the team's.
+without the call answers `404`, and the comments are the team's. The hand-over of
+a WhatsApp conversation in which a message of the agent was not delivered (§5.4,
+§7) is a seventh: an AI service sees it as any other take-over by the team. The
+`channel` `"whatsapp"` (§5.1, §5.7) is an eighth: an AI service that does not know
+the value ignores it, and answers as in any other conversation.
 
 ## 10. Event examples
 

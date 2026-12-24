@@ -724,6 +724,12 @@
       "anyone": "anyone, once per buyer"
     }
   },
+  "REPLY_WINDOW": {
+    "late": "Only a person's own reply about this request is allowed, until {time}. Automatic messages are not sent.",
+    "not_approved": "The 24-hour window is closed. Wait for a new message from the customer.",
+    "too_late": "More than 7 days have passed. Wait for a new message from the customer.",
+    "never_wrote": "The customer has not written yet. You can send messages once they write."
+  },
   "SLA": {
     "TITLE": "SLA",
     "LOADING": "Loading the timer…",
@@ -2121,6 +2127,134 @@
     "ERRORS": {
       "no_answer": "The helpdesk did not answer, so it is not known whether this was done. Check the internet connection and try again: it will not be done twice.",
       "other": "That did not work. Try again."
+    }
+  },
+  "WHATSAPP": {
+    "ACCESS_TOKEN": "Access token",
+    "ACCESS_TOKEN_HINT": "A permanent token of a system user, from Meta Business settings.",
+    "APP_SECRET": "App secret",
+    "APP_SECRET_HINT": "From the Meta app that issued the access token. In that app, open App settings > Basic.",
+    "SAVED": "Saved",
+    "NOT_SET": "Not set",
+    "NO_APP_SECRET": "Incoming messages are refused until the App secret is entered. Without it the helpdesk cannot tell whether a message really comes from Meta.",
+    "ACCESS_LOST": "WhatsApp no longer accepts the access this number was connected with. Enter an access token and the App secret of your own Meta app.",
+    "OPEN_CONFIGURATION": "Go to Configuration",
+    "OPEN_MANAGER": "Open WhatsApp Manager",
+    "SETUP": {
+      "TITLE": "Before you connect a number",
+      "BILLING": "Meta bills your business directly for WhatsApp messages. Add a payment method in WhatsApp Manager.",
+      "NUMBER": "Use a number that is not used in the WhatsApp Business app."
+    },
+    "ERRORS": {
+      "app_secret_required": "Enter the App secret of the Meta app that issued the access token. Without it incoming messages cannot be accepted.",
+      "app_secret_mismatch": "This App secret does not belong to the Meta app that issued the access token. Copy it from that app.",
+      "number_in_business_app": "This number is used in the WhatsApp Business app. Use another number.",
+      "meta_unavailable": "Meta did not answer, so nothing could be checked. Nothing has changed. Try again in a minute.",
+      "invalid_token": "WhatsApp did not confirm that this access token works for the number. Nothing has changed. Check the token, or try again in a minute.",
+      "saved_token_refused": "WhatsApp did not confirm the saved access token, so the App secret was not saved. The token may have expired: enter a new one together with the App secret.",
+      "no_answer": "The helpdesk did not answer. Check the internet connection and try again.",
+      "other": "That did not work. Try again."
+    },
+    "CONFIGURATION": {
+      "ACCESS": "Access to WhatsApp",
+      "ACCESS_HINT": "What is saved is never shown again. Leave a field empty to keep what is saved.",
+      "NOTHING_ENTERED": "Enter a new access token or a new App secret first.",
+      "SAVE": "Save",
+      "SAVING": "Saving…",
+      "SAVED": "The new access is saved.",
+      "RECEIVING_FAILED": "The new access is saved, but the address for incoming messages could not be set at Meta. Until it is set, messages from customers may not arrive here.",
+      "RECEIVING_RETRY": "Try again",
+      "RECEIVING_RETRYING": "Trying…",
+      "RECEIVING_SET": "The address for incoming messages is set.",
+      "WEBHOOK": "Webhook",
+      "WEBHOOK_HINT": "Meta sends incoming messages to this address. The helpdesk sets it up by itself when a number is connected or given a new access. Enter these values in Meta by hand only if messages do not arrive.",
+      "CALLBACK_URL": "Callback URL",
+      "VERIFY_TOKEN": "Verify token",
+      "TEMPLATES_HINT": "Reads the list of templates at Meta again.",
+      "TEMPLATES_LINK": "Create or delete templates"
+    },
+    "HEALTH": {
+      "LABEL": "Sending from this number",
+      "SENDING": {
+        "AVAILABLE": "This number can send messages.",
+        "LIMITED": "This number can send messages, but with limits.",
+        "BLOCKED": "This number cannot send messages."
+      },
+      "COEXISTENCE": "This number is used in the WhatsApp Business app. Messages written on the phone do not appear here. Use another number.",
+      "ENTITIES": {
+        "PHONE_NUMBER": "Phone number",
+        "WABA": "WhatsApp Business account",
+        "BUSINESS": "Business",
+        "APP": "Meta app"
+      },
+      "CODE": "(code {code})",
+      "WHAT_TO_DO": "What to do:",
+      "NO_REASON": "Meta gave no reason here. WhatsApp Manager shows what it asks for."
+    },
+    "TEMPLATES": {
+      "HEADING": "Message templates",
+      "INTRO": "The message templates of your WhatsApp numbers. Create one here: Meta checks it, and once it is approved it can be sent at any time.",
+      "CREATE": "Create template",
+      "INBOX": "Inbox",
+      "NAME": "Name",
+      "NAME_HINT": "Only you see it. Small Latin letters, digits and underscores, for example order_shipped.",
+      "LANGUAGE": "Language",
+      "CATEGORY": "Category",
+      "CATEGORIES": {
+        "UTILITY": "Utility",
+        "MARKETING": "Marketing"
+      },
+      "CATEGORY_HINTS": {
+        "UTILITY": "About something the customer already did: an order, a delivery, a refund.",
+        "MARKETING": "Everything else: offers, news, invitations to buy."
+      },
+      "BODY": "Text",
+      "BODY_HINT": "Up to 1024 characters. Write {first}, {second} and so on where a name, a number or a date will stand.",
+      "SAMPLES": "Examples",
+      "SAMPLES_HINT": "What may stand in each place. Meta checks the template with these examples. Do not use the data of a real customer.",
+      "CANCEL": "Cancel",
+      "SEND": "Send to Meta",
+      "SENDING": "Sending…",
+      "CREATED": "The template {name} is sent to Meta. You can use it once Meta approves it.",
+      "NOT_DONE": "{name}: {reason}",
+      "REFRESH": "Refresh templates",
+      "REFRESHING": "Refreshing…",
+      "REFRESHED": "The list of templates is up to date.",
+      "REFRESH_FAILED": "{inbox}: {reason}",
+      "NOT_REFRESHED": "Meta did not answer. The list stays as it was. Try again in a minute.",
+      "DELETE": "Delete",
+      "DELETE_NAMED": "Delete {name}",
+      "DELETE_TITLE": "Delete this template?",
+      "DELETE_EFFECT": "It is deleted at Meta too, and nobody can send it any more.",
+      "DELETE_NAME": "Meta keeps the name of a deleted approved template blocked for 30 days. Until then a new template cannot have this name.",
+      "DELETE_SURVEY": "The satisfaction survey of an inbox uses this template. Without it the survey is sent only within 24 hours of the customer's last message.",
+      "DELETED": "{name} is deleted.",
+      "REJECTED": "Meta rejected this template: {reason}",
+      "REJECTED_PLAIN": "Meta rejected this template and gave no reason. WhatsApp Manager may say more.",
+      "REASONS": {
+        "ABUSIVE_CONTENT": "the text may offend or threaten somebody.",
+        "INCORRECT_CATEGORY": "the category does not fit the text.",
+        "INVALID_FORMAT": "the text or its variables are not written the way Meta needs.",
+        "SCAM": "it looks like fraud.",
+        "TAG_CONTENT_MISMATCH": "the text does not fit the chosen language or category."
+      },
+      "ERRORS": {
+        "BODY_EMPTY": "Write the text of the template.",
+        "BODY_NUMBERS": "Number the variables in order, without gaps: {first}, {second} and so on.",
+        "BODY_EDGES": "The text cannot begin or end with a variable. Add words before the first one and after the last one.",
+        "NAME_RESERVED": "Names that begin like this are kept for the satisfaction survey. Choose another one.",
+        "invalid_name": "Use only small Latin letters, digits and underscores in the name.",
+        "invalid_language": "Meta does not take templates in this language. Choose another one.",
+        "invalid_category": "Choose the category.",
+        "invalid_body": "Write a text of up to 1024 characters, with words before the first variable and after the last one.",
+        "invalid_samples": "Give one example for each variable.",
+        "duplicate_name": "A template with this name in this language already exists or is being made right now. Refresh the list or choose another name.",
+        "not_found": "This inbox or template is not there any more. Refresh the list.",
+        "forbidden": "Only an administrator can do this.",
+        "not_whatsapp_cloud": "Templates can be managed here only for a number connected through Meta's WhatsApp Cloud API.",
+        "refused_by_meta": "Meta did not accept this and gave no reason.",
+        "unavailable": "Meta did not answer. Refresh the list to see whether the change was made before you try again."
+      }
     }
   }
 }

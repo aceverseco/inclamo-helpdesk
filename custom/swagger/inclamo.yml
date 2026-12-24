@@ -81,6 +81,8 @@ tags:
     description: Conversation queues shared by the whole account.
   - name: SLA
     description: SLA policies, their summary and the timers of conversations.
+  - name: Late replies
+    description: Until when a shopper of Messenger or Instagram may be answered.
   - name: AI agent connection
     description: Connecting the AI agent and choosing its inboxes. Administrators only.
   - name: AI policies
@@ -116,6 +118,11 @@ tags:
       The comments themselves, a thread for each shopper under each post, and
       what is done with one of them in public. For every member of the
       source's inbox, in the accounts the installation offers comments to.
+  - name: WhatsApp templates
+    description: |
+      Message templates of the inboxes connected through the WhatsApp Cloud API:
+      what may be sent when 24 hours have passed since the customer's last
+      message. Administrators only.
 x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
@@ -129,6 +136,8 @@ x-tagGroups:
     tags: [TikTok Shop connection, TikTok Shop panel]
   - name: Facebook and Instagram
     tags: [Posts and Reels, Comments, Comment threads]
+  - name: WhatsApp
+    tags: [WhatsApp templates]
 
 paths:
   # ───────────────────────────── Instance ─────────────────────────────
@@ -2538,6 +2547,48 @@ paths:
                       - type: 'null'
                   pending:
                     type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/conversations/{conversation_id}/reply_window:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Late replies]
+      operationId: inclamoConversationReplyWindow
+      summary: Whether the shopper of a conversation may be answered now
+      description: |
+        For Messenger, and Instagram connected through a Facebook Page; every
+        field is null in another channel. `open`: 24 hours have not passed since
+        the shopper's last message. `late`: seven days have not, and a signed-in
+        member may still send a reply typed in the dashboard. A message sent
+        with an access token is refused then, with the reason, as every message
+        is when the window is `closed`.
+      responses:
+        '200':
+          description: The window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, reason, until, seconds_left]
+                properties:
+                  state:
+                    type: [string, 'null']
+                    enum: [open, late, closed, null]
+                  reason:
+                    type: [string, 'null']
+                    description: Why it is closed. `not_approved` is an account the installation does not list for late replies.
+                    enum: [never_wrote, not_approved, too_late, null]
+                  until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: When the state ends, unless the shopper writes.
+                  seconds_left:
+                    type: [integer, 'null']
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -5041,6 +5092,178 @@ paths:
         '502':
           $ref: '#/components/responses/CommentMetaUnavailable'
 
+  /api/v1/accounts/{account_id}/inclamo/whatsapp_templates:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [WhatsApp templates]
+      operationId: inclamoWhatsappTemplateCreate
+      summary: Create a message template at Meta
+      description: |
+        A template of a text with numbered variables; headers, buttons and files
+        are made in WhatsApp Manager. Meta reviews it: it can be sent once its
+        `status` is `APPROVED`. It is in the templates of the inbox at once, and
+        in those of the account's other inboxes of the same WhatsApp Business
+        Account. A second request with the same name and language makes no second
+        template.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inbox_id, name, language, category, body]
+              properties:
+                inbox_id:
+                  type: integer
+                  description: An inbox connected through the WhatsApp Cloud API.
+                name:
+                  type: string
+                  pattern: '^[a-z0-9_]{1,512}$'
+                  description: Cannot start with `customer_satisfaction_survey`, the name of the satisfaction survey's own templates.
+                  examples: [order_shipped]
+                language:
+                  type: string
+                  description: Meta's code of a language.
+                  examples: [en, pt_BR]
+                category:
+                  type: string
+                  enum: [UTILITY, MARKETING]
+                body:
+                  type: string
+                  maxLength: 1024
+                  description: |
+                    Its variables are `{{1}}`, `{{2}}` and so on, numbered in the
+                    order they first appear, none at the start or the end.
+                  examples: ['Hello {{1}}, your order {{2}} is on its way.']
+                samples:
+                  type: array
+                  description: One example of a value for each variable, for Meta's review. No customer's real data.
+                  items:
+                    type: string
+                  examples: [[Anna, '#1001']]
+      responses:
+        '201':
+          description: Meta took the template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template]
+                properties:
+                  template:
+                    $ref: '#/components/schemas/WhatsappTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/WhatsappTemplateNotFound'
+        '409':
+          description: '`duplicate_name`: a template with this name in this language exists or is being created. Nothing was made.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: |
+            `not_whatsapp_cloud`, `invalid_name`, `invalid_language`,
+            `invalid_category`, `invalid_body` or `invalid_samples`: Meta was not
+            asked. `refused_by_meta`: the message is Meta's own.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/WhatsappTemplatesUnavailable'
+    delete:
+      tags: [WhatsApp templates]
+      operationId: inclamoWhatsappTemplateDelete
+      summary: Delete a message template at Meta
+      description: |
+        In this language only. Meta keeps the name of a deleted approved
+        template blocked for 30 days. The parameters may be sent in a JSON body
+        as well.
+      x-required-role: administrator
+      parameters:
+        - name: inbox_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: id
+          in: query
+          required: true
+          description: The template's `id`.
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: true
+          description: The template's `name`.
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted at Meta and gone from the templates of the inbox.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/WhatsappTemplateNotFound'
+        '422':
+          $ref: '#/components/responses/WhatsappTemplatesRefused'
+        '502':
+          $ref: '#/components/responses/WhatsappTemplatesUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/whatsapp_templates/refresh:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [WhatsApp templates]
+      operationId: inclamoWhatsappTemplatesRefresh
+      summary: Read an inbox's message templates from Meta again
+      description: |
+        Meta is read before the answer. What it has replaces what the helpdesk
+        had, an empty list too; when any part of it cannot be read, the helpdesk
+        keeps what it had and the answer is a refusal.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [inbox_id]
+              properties:
+                inbox_id:
+                  type: integer
+      responses:
+        '200':
+          description: The templates as Meta has them, those made elsewhere too.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WhatsappTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/WhatsappTemplateNotFound'
+        '422':
+          $ref: '#/components/responses/WhatsappTemplatesRefused'
+        '502':
+          $ref: '#/components/responses/WhatsappTemplatesUnavailable'
+
 components:
   securitySchemes:
     userApiKey:
@@ -5649,6 +5872,29 @@ components:
             $ref: '#/components/schemas/OverlayError'
     CommentMetaUnavailable:
       description: '`meta_unavailable`: Meta did not say what the access allows; or `rate_limited`. Nothing was sent or changed.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    WhatsappTemplateNotFound:
+      description: '`not_found`: the account has no such inbox, or the inbox no such template.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    WhatsappTemplatesRefused:
+      description: |
+        `not_whatsapp_cloud`: the inbox is not connected through the WhatsApp
+        Cloud API. `refused_by_meta`: the message is Meta's own. Nothing was
+        changed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    WhatsappTemplatesUnavailable:
+      description: |
+        `unavailable`: Meta did not answer or takes no more calls now. A change
+        that was asked for may still have been made; `refresh` shows it.
       content:
         application/json:
           schema:
@@ -7322,8 +7568,8 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          enum: [tiktok_shop, null]
-          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), otherwise null.'
+          enum: [tiktok_shop, whatsapp, null]
+          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), otherwise null.'
         status:
           type: string
         inbox_id:
@@ -8122,3 +8368,29 @@ components:
             text:
               type: [string, 'null']
               description: Of a reply.
+    WhatsappTemplate:
+      type: object
+      required: [id, name, language, category, status, rejected_reason, body]
+      properties:
+        id:
+          type: string
+          description: Meta's id.
+        name:
+          type: string
+        language:
+          type: string
+        category:
+          type: string
+          description: Meta's word; it may differ from the one asked for.
+          examples: [UTILITY, MARKETING, AUTHENTICATION]
+        status:
+          type: string
+          description: Meta's word.
+          examples: [PENDING, APPROVED, REJECTED, PAUSED, DISABLED]
+        rejected_reason:
+          type: [string, 'null']
+          description: Meta's word for why it rejected the template.
+          examples: [INCORRECT_CATEGORY, INVALID_FORMAT, ABUSIVE_CONTENT, null]
+        body:
+          type: [string, 'null']
+          description: The text; null for a template without one.

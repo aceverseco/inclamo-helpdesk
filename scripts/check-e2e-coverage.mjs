@@ -68,6 +68,8 @@ const FILES = {
   'meta-comment-drafts': ['meta-comment-drafts.spec.mjs'],
   'meta-comment-dispatch': ['meta-comment-dispatch.spec.mjs'],
   'meta-comment-handoff': ['meta-comment-handoff.spec.mjs'],
+  'meta-human-agent': ['meta-human-agent.spec.mjs'],
+  'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each

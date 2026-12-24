@@ -26,6 +26,9 @@ that a hosted service or its external dependencies are operational.
   This was run only with the included stand-ins, which write no text: how good a
   model's answers are, how much Meta takes from one Page, and how the checks of
   its texts do with real comments have not been established. Begin with drafts.
+- [WhatsApp](whatsapp.md) numbers use the store's own business account and Meta app.
+  The tests run them against the same stand-in; validate the setup, an incoming
+  message and a template with your own number.
 - A Phone inbox does not enable telephony. Finished-call ingestion, automated
   hosted provisioning, Shopify OAuth and Shopify sign-in are not provided by
   this source revision.
