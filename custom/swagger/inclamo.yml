@@ -3490,9 +3490,10 @@ paths:
       operationId: inclamoAiCallFile
       summary: File a finished call of the AI phone agent
       description: |
-        Files the call as a resolved conversation of the account's Phone inbox
-        on the caller's contact: the turns as messages, the record as a
-        private note (docs/ai-connector-calls.md). The same `call_id` again
+        Files the call as a conversation of the account's Phone inbox on the
+        caller's contact, open when the call needs the team and resolved
+        otherwise: the turns as messages, the record as a private note
+        (docs/ai-connector-calls.md). The same `call_id` again
         answers `200` with the conversation filed before. Card numbers are
         masked; a refusal never repeats a part of the call.
       security:
@@ -7302,6 +7303,7 @@ components:
           pattern: '^[a-z0-9_]{1,50}$'
         needs_team:
           type: boolean
+          description: '`true`: the conversation is open and waits for the team; `false`: it is resolved.'
         priority:
           type: [string, 'null']
           enum: [low, medium, high, urgent, null]
