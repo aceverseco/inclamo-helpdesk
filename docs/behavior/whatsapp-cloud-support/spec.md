@@ -100,6 +100,20 @@ Connecting a number in Meta's own window (Embedded Signup) SHALL be offered only
 - **WHEN** an administrator of a named account chooses WhatsApp
 - **THEN** Meta's window is offered with the setup by hand beside it, and an agent is refused both
 
+### Requirement: Campaigns over WhatsApp are closed unless the operator opens them
+
+A campaign over WhatsApp sends one template to every contact with a label. It SHALL be available only in the accounts the operator names, none by default. In every other account the dashboard SHALL show no way to one, the address of its pages SHALL lead to the live chat campaigns, and the server SHALL refuse to make or change one, also by a direct call. A campaign made while the account was named SHALL NOT be sent when its time comes in an account that no longer is; it SHALL stay visible to the API and deletable, and one that is already being sent SHALL be finished. Live chat and SMS campaigns, templates and single template messages SHALL NOT depend on it.
+
+#### Scenario: Account without campaigns over WhatsApp
+
+- **WHEN** an administrator of an account the operator did not name looks for WhatsApp campaigns, opens their address and calls the API
+- **THEN** the menu holds the live chat and SMS campaigns only, the address leads to the live chat campaigns, and the call is refused with the reason
+
+#### Scenario: Account with campaigns over WhatsApp
+
+- **WHEN** an administrator of a named account looks for WhatsApp campaigns
+- **THEN** the menu leads to them, their page opens, and one can be planned and deleted
+
 ### Requirement: What a customer sends is not lost
 
 Every message of an event SHALL be saved once, in Meta's order and with the customer who sent it, however many messages, customers or repeats the event holds. A file that cannot be loaded SHALL leave its message, with the caption and a sentence that asks the customer to send the file again. A message the helpdesk cannot show SHALL be saved as a sentence that says so; an order from the store's WhatsApp catalogue SHALL be written out with its products, quantities and note.

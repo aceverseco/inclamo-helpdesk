@@ -10,7 +10,7 @@
 // "E2E WhatsApp" of e2e/setup.rb and removes it afterwards; the two numbers that
 // have to be there before come from the same file.
 import { test, expect } from '@playwright/test';
-import { signIn, apiAs, bench, eventually, openOrders, proxy, runTag, users } from '../lib/helpdesk.mjs';
+import { signIn, apiAs, bench, eventually, openOrders, proxy, runTag, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { accountNamed, helpdeskUrl, pngBytes, within } from '../lib/website.mjs';
 import { unprovisionedUrl } from '../lib/app.mjs';
 import { messagesOf, standIn } from '../lib/agent.mjs';
@@ -596,6 +596,54 @@ test.describe("Meta's own window is offered only where the operator says", () =>
     for (const way of ['authorization', 'manual/connect']) {
       expect((await person.post(`${unprovisionedUrl()}/api/v1/accounts/${account}/whatsapp/${way}`, viaMeta)).status).toBe(401);
     }
+  });
+});
+
+// --- Campaigns over WhatsApp are closed unless the operator opens them --------
+
+test.describe('Campaigns over WhatsApp are closed unless the operator opens them', () => {
+  const pages = (path, host = '') => `${host}/app/accounts/${account}/campaigns/${path}`;
+  // Where the links of the menu to campaigns lead.
+  const inTheMenu = page =>
+    withWorkspaceTools(page, menu => menu.locator('a[href*="/campaigns/"]').evaluateAll(all => all.map(link => link.getAttribute('href').split('/campaigns/')[1])));
+  const autumn = shop => ({
+    campaign: { title: 'Autumn', message: 'Hello', inbox_id: shop.inbox, scheduled_at: new Date(Date.now() + 86_400_000).toISOString(), audience: [], template_params: { name: 'order_shipped', language: 'en_US' } },
+  });
+
+  test('Account without campaigns over WhatsApp', async ({ page }) => {
+    const shop = await connect('No campaigns');
+    await signIn(page, users.admin);
+    for (const path of ['whatsapp', 'whatsapp/new', 'whatsapp/1', 'whatsapp/1/analytics']) {
+      await page.goto(pages(path));
+      await expect(page).toHaveURL(new RegExp(`${pages('live_chat')}$`), { timeout: 45_000 });
+    }
+    expect(await inTheMenu(page)).toEqual(['live_chat', 'sms']);
+
+    const refused = await admin.post('/campaigns', autumn(shop));
+    expect(refused).toMatchObject({ status: 422, body: { message: expect.stringContaining('Campaigns over WhatsApp are not available in this account.') } });
+    expect((await admin.get('/campaigns')).body).toEqual([]);
+  });
+
+  test('Account with campaigns over WhatsApp', async ({ page }) => {
+    // The second helpdesk process of the stack names every account (dev/docker-compose.e2e.yaml).
+    const shop = await connect('With campaigns');
+    const there = `${unprovisionedUrl()}/api/v1/accounts/${account}/campaigns`;
+    const made = await main.post(there, autumn(shop));
+    expect(made, JSON.stringify(made.body)).toMatchObject({ status: 200, body: { title: 'Autumn' } });
+
+    await signIn(page, users.admin);
+    const [session] = await page.context().cookies();
+    await page.context().addCookies([{ name: session.name, value: session.value, url: unprovisionedUrl() }]);
+    await page.goto(pages('live_chat', unprovisionedUrl()));
+    expect(await inTheMenu(page)).toEqual(['live_chat', 'sms', 'whatsapp']);
+    await withWorkspaceTools(page, async menu => {
+      await menu.locator('a[href$="/campaigns/whatsapp"]').click();
+      await expect(page).toHaveURL(pages('whatsapp', unprovisionedUrl()));
+    });
+    await expect(page.getByText('Autumn', { exact: true })).toBeVisible({ timeout: 45_000 });
+
+    expect((await main.delete(`${there}/${made.body.id}`)).status).toBe(200);
+    expect((await admin.get('/campaigns')).body).toEqual([]);
   });
 });
 

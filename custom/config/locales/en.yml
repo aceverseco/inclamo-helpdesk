@@ -354,6 +354,8 @@ en:
         app_secret_mismatch: This App secret does not belong to the Meta app that issued the access token. Copy it from that app, under App settings, Basic.
         number_in_business_app: This number is used in the WhatsApp Business app. Use another number.
         meta_unavailable: Meta did not answer, so the number could not be checked. Nothing was changed. Try again in a minute.
+      campaigns:
+        closed: Campaigns over WhatsApp are not available in this account.
       # Stored in the conversation in place of what a customer sent and the
       # helpdesk cannot show, in the account's language.
       incoming:

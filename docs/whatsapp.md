@@ -139,6 +139,20 @@ A number connected in that window keeps working when its account is taken out of
 the variable. When its access ends, the administrator enters a token and an App
 secret of the store's own app on the Configuration tab.
 
+### Campaigns
+
+A campaign over WhatsApp sends one template to every contact with a label. Such
+campaigns are closed: **Campaigns** shows live chat and SMS only, and the server
+refuses one over WhatsApp. Open them for the accounts named in
+`INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS`, in the same way as above: ids separated by
+commas, or `*` for all. Meta wants the consent of everybody a store writes to
+first; the helpdesk does not check it.
+
+When an account is taken out, a campaign that is being sent is finished, and a
+planned one is not sent. If the account is named again within three days after
+the planned time, it is sent then: delete the ones that are no longer wanted
+through the API first.
+
 ### Upgrading: every message needs a signature
 
 Before this version a number connected by hand took messages without a signature

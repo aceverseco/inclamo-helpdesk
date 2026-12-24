@@ -18,6 +18,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import extensionSettingsPages from 'dashboard/inclamo/settingsPages';
 import extensionAccountPages from 'dashboard/inclamo/accountPages';
 import { useCommentsOffered } from 'dashboard/inclamo/comments/useCommentsOffered';
+import { offersWhatsappCampaigns } from 'dashboard/inclamo/whatsapp/campaigns';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import WorkspaceNavigation from 'dashboard/inclamo/workspace/Navigation.vue';
@@ -753,11 +754,15 @@ const menuItems = computed(() => {
           label: t('SIDEBAR.SMS'),
           to: accountScopedRoute('campaigns_sms_index'),
         },
-        {
-          name: 'WhatsApp',
-          label: t('SIDEBAR.WHATSAPP'),
-          to: accountScopedRoute('campaigns_whatsapp_index'),
-        },
+        ...(offersWhatsappCampaigns()
+          ? [
+              {
+                name: 'WhatsApp',
+                label: t('SIDEBAR.WHATSAPP'),
+                to: accountScopedRoute('campaigns_whatsapp_index'),
+              },
+            ]
+          : []),
       ],
     },
     {
