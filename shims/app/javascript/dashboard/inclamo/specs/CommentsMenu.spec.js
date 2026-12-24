@@ -1,4 +1,5 @@
-// Whether the settings menu offers the comments page, and what is asked for it.
+// Whether the menu offers comments, and what is asked for it. Which lines a
+// member gets of it: PublicationsNavigation.spec.js.
 import { ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { useCommentsOffered } from '../comments/useCommentsOffered';
@@ -13,13 +14,12 @@ let get;
 let wrapper;
 let offered;
 let accountId;
-let role;
 let inboxes;
 
 const start = async () => {
   wrapper = mount({
     setup() {
-      offered = useCommentsOffered({ accountId, role, inboxes });
+      offered = useCommentsOffered({ accountId, inboxes });
       return () => null;
     },
   });
@@ -29,7 +29,6 @@ const start = async () => {
 beforeEach(() => {
   window.globalConfig = { INCLAMO_META_COMMENTS: true };
   accountId = ref(1);
-  role = ref('administrator');
   inboxes = ref([CHAT, PAGE]);
   get = vi.fn().mockResolvedValue({ data: { meta_comments: true } });
   vi.stubGlobal('axios', { get });
@@ -40,8 +39,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('the line of the comments page', () => {
-  it('is there for an account that comments are offered to', async () => {
+describe('the lines of the comments', () => {
+  it('are there for an account that comments are offered to', async () => {
     await start();
 
     expect(get.mock.calls).toEqual([['/api/v1/accounts/1/inclamo/status']]);
@@ -51,7 +50,7 @@ describe('the line of the comments page', () => {
   it.each([
     ['of another account', { meta_comments: false }],
     ['of a helpdesk that does not know of comments', { overlay_version: '0.1.0' }],
-  ])('is not there after the answer %s', async (_, data) => {
+  ])('are not there after the answer %s', async (_, data) => {
     get.mockResolvedValue({ data });
     await start();
 
@@ -63,8 +62,7 @@ describe('the line of the comments page', () => {
     ['the installation offers comments to nobody', () => { window.globalConfig = {}; }],
     ['the page has no settings of the installation', () => { window.globalConfig = undefined; }],
     ['the account has no Facebook Page', () => { inboxes.value = [CHAT]; }],
-    ['an agent looks, who cannot open the page', () => { role.value = 'agent'; }],
-  ])('is not there, and nothing is asked, when %s', async (_, arrange) => {
+  ])('are not there, and nothing is asked, when %s', async (_, arrange) => {
     arrange();
     await start();
 
@@ -72,7 +70,7 @@ describe('the line of the comments page', () => {
     expect(offered.value).toBe(false);
   });
 
-  it('is asked about once, whatever happens to the inboxes', async () => {
+  it('are asked about once, whatever happens to the inboxes', async () => {
     inboxes.value = [];
     const answered = later();
     get.mockReturnValue(answered.promise);
@@ -93,7 +91,7 @@ describe('the line of the comments page', () => {
     expect(offered.value).toBe(false);
   });
 
-  it('is asked about for each account, and an answer counts for its own', async () => {
+  it('are asked about for each account, and an answer counts for its own', async () => {
     const first = later();
     get.mockReturnValueOnce(first.promise);
     get.mockResolvedValueOnce({ data: { meta_comments: false } });
@@ -114,7 +112,7 @@ describe('the line of the comments page', () => {
   it.each([
     ['a Page is connected', () => inboxes.value.push({ ...PAGE, id: 5 })],
     ['the inboxes are read again', () => { inboxes.value = [CHAT, PAGE]; }],
-  ])('is asked about again after no answer, when %s', async (_, change) => {
+  ])('are asked about again after no answer, when %s', async (_, change) => {
     get.mockRejectedValueOnce(new Error('offline'));
     await start();
     expect(offered.value).toBe(false);
@@ -125,7 +123,7 @@ describe('the line of the comments page', () => {
     expect(offered.value).toBe(true);
   });
 
-  it('is asked about again after no answer, when the account is opened anew', async () => {
+  it('are asked about again after no answer, when the account is opened anew', async () => {
     get.mockRejectedValueOnce(new Error('offline'));
     await start();
     expect(offered.value).toBe(false);

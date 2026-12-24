@@ -175,6 +175,10 @@ class InclamoAPI extends ApiClient {
     return axios.get(`${this.url}/conversations/${conversationId}/sla`);
   }
 
+  getReplyWindow(conversationId) {
+    return axios.get(`${this.url}/conversations/${conversationId}/reply_window`);
+  }
+
   // The timers of several conversations (at most 100 display ids).
   getConversationSlas(ids) {
     return axios.get(`${this.url}/conversation_slas`, { params: { ids: ids.join(',') } });

@@ -7,6 +7,7 @@
 <script>
 import { ref } from 'vue';
 import ComposerRecipient from 'dashboard/inclamo/workspace/ComposerRecipient.vue';
+import ReplyWindowNotice from 'dashboard/inclamo/components/ReplyWindowNotice.vue';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useTrack } from 'dashboard/composables';
@@ -23,11 +24,15 @@ export default {
     NextButton,
     EditorModeToggle,
     ComposerRecipient,
+    ReplyWindowNotice,
     CopilotMenuBar,
   },
   directives: {
     OnClickOutside: vOnClickOutside,
   },
+  // ReplyBox listens to an event never emitted here, and a component with two
+  // root elements has nowhere to pass that on to.
+  inheritAttrs: false,
   props: {
     mode: {
       type: String,
@@ -78,6 +83,13 @@ export default {
     const handleNoteClick = () => {
       setReplyMode(REPLY_EDITOR_MODES.NOTE);
     };
+    // Changing the mode drops the attached files: a note keeps them. While an AI
+    // agent has the conversation the composer is a note in reply mode.
+    const handleWindowClosed = () => {
+      if (props.mode === REPLY_EDITOR_MODES.REPLY && !props.isReplyRestricted) {
+        handleNoteClick();
+      }
+    };
     const handleModeToggle = () => {
       const newMode =
         props.mode === REPLY_EDITOR_MODES.REPLY
@@ -126,6 +138,7 @@ export default {
       handleModeToggle,
       handleReplyClick,
       handleNoteClick,
+      handleWindowClosed,
       REPLY_EDITOR_MODES,
       captainTasksEnabled,
       handleCopilotAction,
@@ -159,6 +172,7 @@ export default {
 </script>
 
 <template>
+  <ReplyWindowNotice @closed="handleWindowClosed" />
   <div
     class="inclamo-composer-heading flex justify-between gap-2 h-[3.25rem] items-center ltr:pl-3 ltr:pr-2 rtl:pr-3 rtl:pl-2"
   >

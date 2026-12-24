@@ -337,7 +337,7 @@ en:
         not_offered: Comments are not available in this account.
         source_not_found: This Page or Instagram account is not available to you.
         invalid_modes: Choose what happens to questions about a product and to requests for a link.
-        receiver_not_ready: This helpdesk does not take comments in yet, so they cannot be set up.
+        receiver_not_ready: This installation has no Facebook app, or the app's secret is missing, so comments cannot be set up.
         permission_missing: Facebook does not let the helpdesk receive comments here. Give access first. Nothing was set up.
         already_set_up: Someone else has already set up comments here with other choices. Nothing was changed.
         meta_unavailable: Facebook did not answer. Nothing was changed; try again in a minute.
@@ -346,6 +346,83 @@ en:
         page_not_offered: This login does not give access to the Page. Nothing was changed. Log in as a person who manages the Page and leave the Page selected.
         fewer_permissions: This login allows less than the access the Page has now, so the earlier access was kept. Log in again and allow everything.
         not_set_up: Comments are not set up here.
+    # The comments themselves: the list, a thread and what is done with one
+    # comment in public; custom/config/locales/uk.yml has the same keys.
+    meta_comment_threads:
+      errors:
+        not_offered: Comments are not available in this account.
+        not_found: This is not available to you. Refresh the list of comments.
+        invalid_filter: "Choose one of the filters: all, needs reply, answered or hidden."
+        invalid_cursor: The list cannot be continued from here. Refresh it.
+        invalid_operation: Open the comment again and send the reply from there.
+        text_empty: Write the reply first.
+        text_too_long: "This is longer than %{network} allows. Shorten the reply."
+        text_variables: The reply has a variable in curly brackets. Variables are not filled in here, because everyone sees the reply. Write the words themselves.
+        text_contact_details: The reply has an email address or a phone number, and everyone would see it. Take it out.
+        text_order: The reply has an order number, and everyone would see it. Take it out.
+        comment_deleted: "This comment is no longer on %{network}."
+        under_hidden: "%{network} takes no reply under a hidden comment. Show the first comment of this discussion, then send the reply."
+        answered_meanwhile: The store has written to this person since you opened the comments. Read that first, and send your reply again if it is still needed.
+        permission_missing: "%{network} does not let the helpdesk do this here. Nothing was done. An administrator can renew the access in the settings of comments."
+        reconnect: "The access to %{network} has ended. Nothing was done. An administrator can renew it in the settings of comments."
+        rate_limited: "%{network} is limiting the helpdesk for now. Nothing was done; try again in a few minutes."
+        meta_refused: "%{network} did not accept this. Nothing was done."
+        meta_unavailable: "%{network} did not answer. Nothing was done; try again in a minute."
+        outcome_unknown: "%{network} did not answer in time, so this may have been done already. Refresh the comments and look before you try again."
+        already_sending: Something is being done with this comment right now. Wait a moment.
+    # Replies to Messenger and Instagram after the ordinary 24 hours
+    # (Inclamo::Meta::ReplyWindow); custom/config/locales/uk.yml has the same keys.
+    meta_replies:
+      never_wrote: The customer has not written yet. You can send messages once they write.
+      not_approved: The 24-hour window is closed. Wait for a new message from the customer.
+      too_late: More than 7 days have passed. Wait for a new message from the customer.
+      typed_only: The 24-hour window is closed. Only a reply a person types in the helpdesk can be sent now, not an automatic message.
+    # Why a WhatsApp number cannot be connected (Inclamo::WhatsappCloud::SetupError);
+    # custom/config/locales/uk.yml has the same keys.
+    whatsapp_cloud:
+      setup:
+        app_secret_required: Enter the App secret of the Meta app that issued the access token. You find it in the Meta app under App settings, Basic. Without it incoming messages cannot be accepted.
+        app_secret_mismatch: This App secret does not belong to the Meta app that issued the access token. Copy it from that app, under App settings, Basic.
+        number_in_business_app: This number is used in the WhatsApp Business app. Use another number.
+        meta_unavailable: Meta did not answer, so the number could not be checked. Nothing was changed. Try again in a minute.
+      campaigns:
+        closed: Campaigns over WhatsApp are not available in this account.
+      # Stored in the conversation in place of what a customer sent and the
+      # helpdesk cannot show, in the account's language.
+      incoming:
+        file_unavailable: "[The customer sent a photo or file that could not be loaded. Ask them to send it again.]"
+        unavailable: "[The customer sent a message that cannot be shown here. Ask them to send it in another way.]"
+        order: "Order from the WhatsApp catalogue:"
+        order_item: "%{product} × %{quantity}"
+        order_note: "Note: %{note}"
+      # Why a message did not go out to WhatsApp, stored on the message.
+      send_errors:
+        refused: "WhatsApp did not accept the message (HTTP %{code})"
+        no_answer: No answer from WhatsApp. Check whether the message arrived before sending it again.
+        template_missing: "The template %{name} (%{language}) is not in this inbox's list, so nothing was sent. Choose another template, or ask an administrator to refresh the templates of this inbox."
+        template_not_approved: "WhatsApp does not allow the template %{name} now (status: %{status}), so nothing was sent. Choose another template, or ask an administrator to refresh the templates of this inbox."
+        template_value_missing: "The template %{name} needs a value for %{place}, so nothing was sent. Choose the template again and fill in every value."
+        template_bad_value: "A value of the template %{name} cannot be sent (%{reason}), so nothing was sent. Choose the template again and correct the value."
+        places:
+          body: "%{variable} in the text"
+          header: "%{variable} in the header"
+          file: the file in the header
+          button: "the button %{button}"
+    # Message templates of WhatsApp numbers (Inclamo::WhatsappCloud::Templates);
+    # custom/config/locales/uk.yml has the same keys.
+    whatsapp_templates:
+      errors:
+        not_found: This inbox or template was not found. Refresh the list.
+        forbidden: Only administrators can manage message templates.
+        not_whatsapp_cloud: Templates can be managed here only for an inbox connected through the WhatsApp Cloud API.
+        invalid_name: Use only lowercase Latin letters, digits and underscores in the name, up to 512 characters. It cannot start with customer_satisfaction_survey, which the satisfaction survey uses.
+        invalid_body: "Enter a text of up to 1024 characters. Number its variables in order, {{1}}, {{2}} and so on, with words before the first one and after the last one."
+        invalid_samples: Enter one sample for each variable of the text.
+        invalid_language: Choose the language of the template.
+        invalid_category: "Choose the category: Utility or Marketing."
+        duplicate_name: A template with this name in this language already exists or is being created. Refresh the list or choose another name.
+        refused_by_meta: Meta did not accept the request and gave no reason. Check the access token of this inbox.
+        unavailable: Meta did not answer. Refresh the list to see whether the change was made before you try again.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

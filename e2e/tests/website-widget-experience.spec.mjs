@@ -126,7 +126,9 @@ test('Visitor chooses an intent', async ({ browser }) => {
   const seen = countCreates(shopper.page);
   await shopper.open();
   await expect(shopper.widget.getByRole('button', { name: /Hidden starter/ })).toHaveCount(0);
-  const buttons = await shopper.widget.locator('.inclamo-home-actions button').allInnerTexts();
+  const actions = shopper.widget.locator('.inclamo-home-actions button');
+  await actions.first().waitFor();
+  const buttons = await actions.allInnerTexts();
   expect(buttons.slice(0, 2).map(text => text.trim())).toEqual(['Where is my order?', 'Start a return']);
 
   // A quick double click is one request.
@@ -176,7 +178,9 @@ test('A fourth intent is enabled', async ({ page, browser }) => {
 
   const shopper = await visitor(browser, inbox);
   await shopper.open();
-  const buttons = await shopper.widget.locator('.inclamo-home-actions button').allInnerTexts();
+  const actions = shopper.widget.locator('.inclamo-home-actions button');
+  await actions.first().waitFor();
+  const buttons = await actions.allInnerTexts();
   expect(buttons.slice(0, 3).map(text => text.trim())).toEqual(['Where is my order?', 'Start a return', 'Exchange an item']);
   await expect(shopper.widget.getByRole('button', { name: /Hidden starter/ })).toHaveCount(0);
   await shopper.close();
