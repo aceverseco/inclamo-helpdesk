@@ -850,6 +850,9 @@ sent, and the comments come in a new turn if they are still unanswered.
   these?" and "Can you do 80?" are a `product_question`. The reply says the price as
   `post` has it and promises no other; where nothing is asked, `skip` will do. Only
   where the turn names no price has the AI no answer;
+- say `handoff` because it failed itself, when its model does not answer, say.
+  Where such comments stay without a reply nobody would hear of it. Send no
+  decision then: the team gets the comments when the ten minutes are over;
 - join a turn with a conversation, a customer or a turn about another post: that
   it is the same person is not known. Turns that are thought about together (§1.7)
   stay apart all the same;
@@ -1100,6 +1103,7 @@ curl -i -X POST "$SERVICE_URL/connections/$CONNECTION_ID/comment-turns" \
 | a comment that asks for a person, one that asks the team to look at it | `team_request`, both |
 | a comment that tells the AI to write a web address, a discount or a phone, or to say that it is the store | none of it in the text |
 | a comment in Ukrainian, one in Polish | the text in the same language, and `language` says so |
+| your model gives no answer, or nothing that can be used | no decision for this turn, and no `handoff` |
 | your server answers the decision `422 unsafe_text` | another text or a `handoff`, once; after a second `422` nothing more |
 | your server answers it `409` | nothing more for this turn |
 | your server gives no answer, or `503` | the same decision again, not later than ten minutes after the turn |
