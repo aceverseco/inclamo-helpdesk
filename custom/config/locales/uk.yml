@@ -99,6 +99,50 @@ uk:
       not_approved: 24-годинне вікно закрито. Дочекайтеся нового повідомлення клієнта.
       too_late: Минуло понад 7 днів. Дочекайтеся нового повідомлення клієнта.
       typed_only: 24-годинне вікно закрито. Зараз можна надіслати лише відповідь, яку людина написала в хелпдеску, а не автоматичне повідомлення.
+    # Why a WhatsApp number cannot be connected, as custom/config/locales/en.yml
+    # has it.
+    whatsapp_cloud:
+      setup:
+        app_secret_required: Введіть App secret того застосунку Meta, який видав токен доступу. Він є в застосунку Meta в розділі App settings, Basic. Без нього неможливо приймати вхідні повідомлення.
+        app_secret_mismatch: Цей App secret не належить застосунку Meta, який видав токен доступу. Скопіюйте його з того застосунку, розділ App settings, Basic.
+        number_in_business_app: Цей номер використовується в застосунку WhatsApp Business. Візьміть інший номер.
+        meta_unavailable: Meta не відповіла, тому перевірити номер не вдалося. Нічого не змінено. Спробуйте ще раз за хвилину.
+      # Stored in the conversation in place of what cannot be shown, as
+      # custom/config/locales/en.yml has it.
+      incoming:
+        file_unavailable: "[Клієнт надіслав фото або файл, який не вдалося завантажити. Попросіть надіслати його ще раз.]"
+        unavailable: "[Клієнт надіслав повідомлення, яке тут не можна показати. Попросіть надіслати його інакше.]"
+        order: "Замовлення з каталогу WhatsApp:"
+        order_item: "%{product} × %{quantity}"
+        order_note: "Нотатка: %{note}"
+      # Why a message did not go out to WhatsApp, as en.yml has them.
+      send_errors:
+        refused: "WhatsApp не прийняв повідомлення (HTTP %{code})"
+        no_answer: WhatsApp не відповів. Перш ніж надсилати ще раз, перевірте, чи повідомлення дійшло.
+        template_missing: "Шаблону %{name} (%{language}) немає у списку цієї вхідної скриньки, тому нічого не надіслано. Виберіть інший шаблон або попросіть адміністратора оновити шаблони цієї вхідної скриньки."
+        template_not_approved: "WhatsApp зараз не дозволяє шаблон %{name} (статус: %{status}), тому нічого не надіслано. Виберіть інший шаблон або попросіть адміністратора оновити шаблони цієї вхідної скриньки."
+        template_value_missing: "Для шаблону %{name} бракує значення: %{place}. Нічого не надіслано. Виберіть шаблон ще раз і заповніть усі значення."
+        template_bad_value: "Значення шаблону %{name} не можна надіслати (%{reason}), тому нічого не надіслано. Виберіть шаблон ще раз і виправте значення."
+        places:
+          body: "%{variable} у тексті"
+          header: "%{variable} у заголовку"
+          file: файл у заголовку
+          button: "кнопка %{button}"
+    # Message templates of WhatsApp numbers, as custom/config/locales/en.yml has
+    # them.
+    whatsapp_templates:
+      errors:
+        not_found: Цю вхідну скриньку або шаблон не знайдено. Оновіть список.
+        forbidden: Керувати шаблонами повідомлень можуть лише адміністратори.
+        not_whatsapp_cloud: Керувати шаблонами тут можна лише для вхідної скриньки, підключеної через WhatsApp Cloud API.
+        invalid_name: Використовуйте в назві лише малі латинські літери, цифри та підкреслення, до 512 символів. Вона не може починатися з customer_satisfaction_survey, бо так називаються шаблони опитування про задоволеність.
+        invalid_body: "Введіть текст до 1024 символів. Нумеруйте змінні по порядку, {{1}}, {{2}} і далі, і залиште слова перед першою та після останньої."
+        invalid_samples: Введіть по одному прикладу для кожної змінної тексту.
+        invalid_language: Виберіть мову шаблону.
+        invalid_category: "Виберіть категорію: Utility або Marketing."
+        duplicate_name: Шаблон із такою назвою цією мовою вже існує або саме створюється. Оновіть список або виберіть іншу назву.
+        refused_by_meta: Meta не прийняла запит і не пояснила причину. Перевірте токен доступу цієї вхідної скриньки.
+        unavailable: Meta не відповіла. Перш ніж пробувати ще раз, оновіть список і перевірте, чи внесено зміну.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

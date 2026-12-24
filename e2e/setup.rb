@@ -103,6 +103,45 @@ late_bot = AgentBot.find_or_create_by!(account: late_account, name: 'E2E Late Bo
                     content_attributes: { external_error: 'Facebook did not answer' }, created_at: age.ago + 1.minute })
 end
 
+# An account for WhatsApp numbers. Its tests connect numbers of their own
+# (e2e/tests/whatsapp-cloud-support.spec.mjs), except two that have to be here
+# before: one with a conversation from two days ago, and one connected without
+# an App secret, as before the helpdesk asked for it. The numbers, ids, tokens and
+# secrets are invented; the stand-in Meta is told the same ones (e2e/lib/whatsapp.mjs).
+whatsapp_account = Account.find_or_create_by!(name: 'E2E WhatsApp')
+{ admin => :administrator, agent => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: whatsapp_account, user: user) { |member| member.role = role }
+end
+boots, = [{ digits: '901', name: 'E2E Boots', app_secret: 'e2e-secret-of-app-901' }, { digits: '902', name: 'E2E Socks' }].map do |number|
+  channel = whatsapp_account.whatsapp_channels.find_or_initialize_by(phone_number: "+380440000#{number[:digits]}")
+  # A number that is saved asks Meta about itself; nobody answers for it yet.
+  channel.define_singleton_method(:sync_templates) { true }
+  channel.assign_attributes(
+    provider: 'whatsapp_cloud',
+    provider_config: { api_key: "EAAe2eTokenOfNumber#{number[:digits]}", app_secret: number[:app_secret], phone_number_id: "1020000000000#{number[:digits]}",
+                       business_account_id: "1010000000000#{number[:digits]}", webhook_verify_token: "e2e-verify-#{number[:digits]}", source: 'manual_setup_v2' }.compact
+  )
+  channel.save!(validate: false)
+  Inbox.find_or_create_by!(account: whatsapp_account, channel: channel) { |made| made.name = number[:name] }.tap do |inbox|
+    InboxMember.find_or_create_by!(inbox: inbox, user: agent)
+  end
+end
+
+olena = whatsapp_account.contacts.find_or_create_by!(phone_number: '+380500000901') { |made| made.name = 'Olena Example' }
+of_boots = ContactInbox.find_or_create_by!(contact: olena, inbox: boots, source_id: '380500000901')
+earlier = Conversation.find_or_create_by!(account: whatsapp_account, inbox: boots, contact: olena, contact_inbox: of_boots)
+earlier.messages.find_or_create_by!(account: whatsapp_account, inbox: boots, message_type: :incoming, sender: olena, source_id: 'wamid.E2Etwodaysago') do |made|
+  made.content = 'Do you have the brown boots in size 38?'
+end
+earlier.messages.update_all(created_at: 2.days.ago)
+earlier.update_columns(created_at: 2.days.ago, last_activity_at: 2.days.ago)
+
+# The installation's own Meta app for connecting a number in Meta's window: set
+# up, and offered to nobody in this helpdesk (docs/whatsapp.md).
+{ 'WHATSAPP_APP_ID' => '118000000000991', 'WHATSAPP_CONFIGURATION_ID' => '118000000000992' }.each do |name, value|
+  InstallationConfig.find_or_initialize_by(name: name).update!(value: value)
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)

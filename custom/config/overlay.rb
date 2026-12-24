@@ -118,6 +118,10 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
+# WhatsApp: the two-step PIN Chatwoot sets when it registers a number. The token
+# and the app secret are hidden by the names above.
+Rails.application.config.filter_parameters |= [:verification_pin, :api_key]
+
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.install }
@@ -179,6 +183,57 @@ Rails.application.config.to_prepare do
   Conversations::MessageWindowService.prepend(late::Automatic)
   CsatSurveyService.prepend(late::AutomaticMessage)
   MessageTemplates::Template::AutoResolve.prepend(late::AutomaticMessage)
+end
+
+# WhatsApp Cloud API numbers (Inclamo::WhatsappCloud): events only with Meta's
+# signature, the app secret asked for and proved when a number is connected,
+# numbers of the WhatsApp Business app and Embedded Signup refused, Meta's
+# reasons on the health page, and no secret in what a refused request leaves
+# behind. These classes have no extension hook of their own; prepended again
+# after every reload.
+Rails.application.config.to_prepare do
+  Webhooks::WhatsappController.prepend(Inclamo::WhatsappCloud::SignedEvents)
+  Webhooks::WhatsappEventsJob.prepend(Inclamo::WhatsappCloud::Coexistence::IgnoredEchoes)
+  Whatsapp::WebhookSetupService.prepend(Inclamo::WhatsappCloud::Coexistence::Subscription)
+  Api::V1::Accounts::Whatsapp::ManualSetupController.prepend(Inclamo::WhatsappCloud::ManualSetup::Controller)
+  Whatsapp::ManualSetupValidationService.prepend(Inclamo::WhatsappCloud::ManualSetup::Validation)
+  Whatsapp::ManualSetupService.prepend(Inclamo::WhatsappCloud::ManualSetup::Service)
+  Api::V1::Accounts::Whatsapp::AuthorizationsController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::Guard)
+  Whatsapp::ChannelCreationService.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::ChannelCreation)
+  DashboardController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::DashboardConfig)
+  Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::Health)
+  Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::SafeErrors::HealthReader)
+  Whatsapp::BusinessProfileService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProfileReader)
+  Whatsapp::FacebookApiClient.prepend(Inclamo::WhatsappCloud::SafeErrors::GraphClient)
+  Whatsapp::Providers::WhatsappCloudService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProviderCheck)
+end
+
+# In the end-to-end environment the services with Meta's address in their code
+# ask the stand-in Meta (Inclamo::WhatsappCloud::GraphAddress).
+Rails.application.config.to_prepare { Inclamo::WhatsappCloud::GraphAddress.install }
+
+# Sending to WhatsApp (Inclamo::WhatsappCloud): a template is checked before it
+# goes out (Custom::Whatsapp::SendOnWhatsappService), a message without an
+# answer is failed and not sent again by itself, the values of a template's
+# buttons stand at the places of their buttons, and the log of a file that was
+# not handed over holds no secret. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Whatsapp::TemplateParameterConverterService.prepend(Inclamo::WhatsappCloud::ButtonValues)
+  Whatsapp::SendOnWhatsappService.prepend(Custom::Whatsapp::SendOnWhatsappService)
+  Whatsapp::Providers::WhatsappCloudService.prepend(Inclamo::WhatsappCloud::NoAnswer)
+  Whatsapp::Providers::Whatsapp360DialogService.prepend(Inclamo::WhatsappCloud::NoAnswer)
+  Whatsapp::Providers::WhatsappCloudContactInfoRequestService.prepend(Inclamo::WhatsappCloud::NoAnswer::ContactInfo)
+  Whatsapp::MediaUploadService.prepend(Inclamo::WhatsappCloud::SafeUploadLog)
+end
+
+# The satisfaction survey's template in WhatsApp: only an administrator makes
+# one, the one in use stays until the new one is made
+# (Inclamo::WhatsappCloud::SurveyTemplate), and a refusal of Meta's holds no
+# secret. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Whatsapp::CsatTemplateService.prepend(Inclamo::WhatsappCloud::SafeErrors::SurveyTemplates)
+  CsatTemplateManagementService.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Replacement)
+  Api::V1::Accounts::InboxCsatTemplatesController.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Guard)
 end
 
 # Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's

@@ -43,9 +43,10 @@ RSpec.describe 'Chatwoot files the overlay stands in for' do # rubocop:disable R
     lookup = ApplicationController.new.lookup_context
 
     views.each do |_blob, path, ours|
-      prefix, name = path.delete_prefix('app/views/').sub(/\.html\.erb\z/, '').then { |logical| [File.dirname(logical), File.basename(logical)] }
+      logical, format = path.delete_prefix('app/views/').match(/\A(.+)\.(html|json)\.\w+\z/).captures
+      name = File.basename(logical)
       partial = name.start_with?('_')
-      template = lookup.find(name.delete_prefix('_'), [prefix], partial)
+      template = lookup.find(name.delete_prefix('_'), [File.dirname(logical)], partial, [], formats: [format.to_sym])
 
       expect(template.identifier).to eq(Rails.root.join(ours).to_s)
     end

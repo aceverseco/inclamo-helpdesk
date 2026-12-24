@@ -21,6 +21,9 @@ that a hosted service or its external dependencies are operational.
   in the accounts the operator names, and are tested against the same stand-in.
   The guide says which calls were checked with Meta itself and which were not:
   the delivery of comments by Meta's webhooks was not.
+- [WhatsApp](whatsapp.md) numbers use the store's own business account and Meta app.
+  The tests run them against the same stand-in; validate the setup, an incoming
+  message and a template with your own number.
 - A Phone inbox does not enable telephony. Finished-call ingestion, automated
   hosted provisioning, Shopify OAuth and Shopify sign-in are not provided by
   this source revision.

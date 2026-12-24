@@ -203,6 +203,10 @@ namespace :api, defaults: { format: 'json' } do
             post 'comment-items/:id/show', to: '/api/v1/accounts/inclamo/meta_comment_items#unhide'
             delete 'comment-items/:id', to: '/api/v1/accounts/inclamo/meta_comment_items#destroy'
           end
+          # Message templates of the account's WhatsApp Cloud API numbers.
+          resource :whatsapp_templates, only: [:create, :destroy] do
+            post :refresh
+          end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do
               post :recheck
