@@ -115,6 +115,8 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# What Meta's webhook says of a comment under a post: its text and its author.
+Rails.application.config.filter_parameters |= ['changes.value']
 
 # WhatsApp: the two-step PIN Chatwoot sets when it registers a number. The token
 # and the app secret are hidden by the names above.
@@ -154,6 +156,33 @@ end
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::Meta::DashboardConfig)
   Channel::FacebookPage.prepend(Inclamo::Meta::ConnectedPage)
+end
+
+# The comments among what Meta delivers to the two addresses of its private
+# messages (Inclamo::Meta::CommentEvents). The facebook-messenger library is
+# not reloaded with the code, so its server keeps the first module it was
+# given: a second one would take every comment twice.
+Rails.application.config.to_prepare do
+  server = Facebook::Messenger::Server
+  server.prepend(Inclamo::Meta::FacebookCommentHook) if server.ancestors.none? { |one| one.name == 'Inclamo::Meta::FacebookCommentHook' }
+  Webhooks::InstagramController.prepend(Inclamo::Meta::InstagramCommentHook)
+end
+
+# Replies to Messenger, and to Instagram through a Page, after the ordinary 24
+# hours (Inclamo::Meta::LateReplies). None of these classes has an extension
+# hook that can replace a method, so they are prepended here, again after
+# every reload.
+Rails.application.config.to_prepare do
+  late = Inclamo::Meta::LateReplies
+  Api::V1::Accounts::Conversations::MessagesController.prepend(late::Request)
+  Api::V1::Accounts::ConversationsController.prepend(late::NewConversation)
+  Messages::MessageBuilder.prepend(late::Building)
+  Facebook::SendOnFacebookService.prepend(late::Sending)
+  Instagram::Messenger::SendOnInstagramService.prepend(late::Sending)
+  Conversation.prepend(late::Composer)
+  Conversations::MessageWindowService.prepend(late::Automatic)
+  CsatSurveyService.prepend(late::AutomaticMessage)
+  MessageTemplates::Template::AutoResolve.prepend(late::AutomaticMessage)
 end
 
 # WhatsApp Cloud API numbers (Inclamo::WhatsappCloud): events only with Meta's
@@ -263,6 +292,12 @@ if defined?(Sidekiq::Cron::Job)
     # (docs/meta-comments.md), once an hour.
     Sidekiq::Cron::Job.create(name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *',
                               class: 'Inclamo::Meta::SubscriptionRepairJob', queue: 'scheduled_jobs')
+    # New comments under posts, every two minutes, and Meta's notices of
+    # comments older than a week, removed once a day.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_refresh_job', cron: '*/2 * * * *',
+                              class: 'Inclamo::Meta::CommentRefreshAllJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_event_cleanup_job', cron: '50 3 * * *',
+                              class: 'Inclamo::Meta::CommentEventCleanupJob', queue: 'scheduled_jobs')
   end
 end
 

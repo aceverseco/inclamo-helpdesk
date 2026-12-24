@@ -71,10 +71,11 @@ x-e2e: &e2e
     # The Facebook app of this stack, invented: e2e/setup.rb writes its id and
     # its secret, FB_APP_SECRET of the stack's env file, where Chatwoot keeps them.
     - FB_APP_ID=118000000000990
-    # Every account may set comments up, and this helpdesk takes them in
-    # (docs/meta-comments.md; the second is honoured only with INCLAMO_E2E=1).
+    # Every account may set comments up (docs/meta-comments.md).
     - INCLAMO_META_COMMENT_ACCOUNTS=*
-    - INCLAMO_META_COMMENT_RECEIVER=1
+    # People of every account may answer Messenger and Instagram late
+    # (docs/install.md); the helpdesk without provisioning lets nobody.
+    - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*
 
 services:
   rails:
@@ -140,9 +141,9 @@ services:
       - ../e2e/stand-in-meta:/meta:ro
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
-  # secret (every self-hosted one), on the same database. It offers comments and
-  # does not take them in, as every installation until its helpdesk can. Started
-  # only when it is asked for by name or by its profile; e2e/run.sh does.
+  # secret (every self-hosted one), on the same database. It has no approval for
+  # late replies. Started only when it is asked for by name or by its profile;
+  # e2e/run.sh does.
   rails-unprovisioned:
     profiles: ['unprovisioned']
     extra_hosts:
@@ -161,7 +162,6 @@ services:
       - INCLAMO_APP_PROVISIONING_SECRET=
       - INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS=
       - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
-      - INCLAMO_META_COMMENT_ACCOUNTS=*
       # Every account may connect a number in Meta's own window and send
       # campaigns over WhatsApp here (docs/whatsapp.md); in the helpdesk above
       # nobody may, as by default.
