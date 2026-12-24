@@ -94,8 +94,10 @@ async function start() {
     document.body.append(element);
     players.push(element);
   });
+  // The client says "disconnected" for a join that failed too, before the join
+  // itself is refused: a call that never began has not ended.
   room.on(RoomEvent.Disconnected, () => {
-    if (!left) leave('ended');
+    if (!left) leave(state.value === 'live' ? 'ended' : 'unavailable');
   });
   try {
     await room.connect(

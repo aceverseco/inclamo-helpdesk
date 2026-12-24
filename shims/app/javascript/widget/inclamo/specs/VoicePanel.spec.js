@@ -24,6 +24,7 @@ const fake = vi.hoisted(() => {
     calls: [],
     rooms: [],
     connect: null,
+    disconnectedFirst: false,
     microphone: null,
     beforeMicrophone: null,
   };
@@ -48,7 +49,10 @@ const fake = vi.hoisted(() => {
 
     async connect(url, token) {
       state.calls.push(['connect', url, token]);
-      if (state.connect) throw state.connect;
+      if (state.connect) {
+        if (state.disconnectedFirst) this.handlers.Disconnected?.();
+        throw state.connect;
+      }
     }
 
     async startAudio() {
@@ -85,6 +89,7 @@ beforeEach(() => {
   fake.state.calls = [];
   fake.state.rooms = [];
   fake.state.connect = null;
+  fake.state.disconnectedFirst = false;
   fake.state.microphone = null;
   fake.state.beforeMicrophone = null;
   i18n.global.locale.value = 'en';
@@ -197,6 +202,27 @@ describe('Voice panel of the widget', () => {
     expect(wrapper.find('[role="alert"]').text()).toContain(
       'Voice is not available now'
     );
+  });
+
+  it('says voice is not available when the room reports a failed join as a disconnection', async () => {
+    fake.state.connect = new Error('could not reach the media server');
+    fake.state.disconnectedFirst = true;
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Voice is not available now'
+    );
+    expect(fake.state.calls.some(call => call[0] === 'microphone')).toBe(false);
+  });
+
+  it('says the call has ended when a call under way is cut off', async () => {
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    fake.state.rooms[0].handlers.Disconnected();
+    await flushPromises();
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
   });
 
   it('ends the call with the orb, calls again with it, and leaves the call when the panel goes away', async () => {
