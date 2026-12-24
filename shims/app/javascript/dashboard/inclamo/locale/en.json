@@ -724,6 +724,12 @@
       "anyone": "anyone, once per buyer"
     }
   },
+  "REPLY_WINDOW": {
+    "late": "Only a person's own reply about this request is allowed, until {time}. Automatic messages are not sent.",
+    "not_approved": "The 24-hour window is closed. Wait for a new message from the customer.",
+    "too_late": "More than 7 days have passed. Wait for a new message from the customer.",
+    "never_wrote": "The customer has not written yet. You can send messages once they write."
+  },
   "SLA": {
     "TITLE": "SLA",
     "LOADING": "Loading the timer…",
