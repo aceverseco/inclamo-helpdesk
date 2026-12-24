@@ -2,6 +2,8 @@
 // posts or those of its Instagram account: Facebook's login, asking for what a
 // new connection asks for, then Chatwoot's own renewal of the inbox's access.
 // The inbox is not marked as broken: its messages may be arriving all the same.
+// The comments page logs in the same way, for more permissions and with a
+// renewal of its own.
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { useAlert } from 'dashboard/composables';
 import { useStore } from 'dashboard/composables/store';
@@ -19,7 +21,11 @@ export const needsReconnecting = ({ status }) => Boolean(LOGINS[status]);
 // needed: a ref, whether a source on screen waits for this person's login;
 // connected: called with the inbox once Facebook has given a new access; reads
 // its Page again and answers whether that is still refused.
-export function usePageReconnect({ needed, connected }) {
+// Another page gives instead of `connected` what differs there: `scopes`, the
+// permissions to ask for; `renew(token, source)`, which gives the Page its new
+// access and answers what is to be said, if anything; `explain(error)`, the
+// words for its failure; `say(text, source)`, where the words go.
+export function usePageReconnect({ needed, connected, scopes = buildFacebookLoginScopes(), renew, explain = () => t('PUBLICATIONS.RECONNECT.FAILED'), say = text => useAlert(text) }) {
   const store = useStore();
   const { fbAppId, fbApiVersion } = window.chatwootConfig || {};
   // The inbox being connected: a Page and its Instagram account share it.
@@ -54,13 +60,19 @@ export function usePageReconnect({ needed, connected }) {
   // the token of an earlier login: only reading the Page shows what it is worth.
   const login = authType =>
     new Promise(resolve => {
-      window.FB.login(({ status, authResponse }) => resolve((status === 'connected' && authResponse?.accessToken) || null), { scope: buildFacebookLoginScopes(), auth_type: authType });
+      window.FB.login(({ status, authResponse }) => resolve((status === 'connected' && authResponse?.accessToken) || null), { scope: scopes, auth_type: authType });
     });
+
+  const renewInbox = async (omniauthToken, { inbox_id: inboxId }) => {
+    await store.dispatch('inboxes/reauthorizeFacebookPage', { omniauthToken, inboxId });
+    const refused = !left && (await connected(inboxId));
+    return t(refused ? 'PUBLICATIONS.RECONNECT.STILL_REFUSED' : 'PUBLICATIONS.RECONNECT.DONE');
+  };
 
   // Facebook's SDK never answers when the browser stopped its window: the page
   // then keeps the focus that an open window would have taken. An answer that
   // comes after all still counts, unless another login was begun.
-  const watchForBlocked = () => {
+  const watchForBlocked = source => {
     clearInterval(watching);
     let seconds = 0;
     watching = setInterval(() => {
@@ -68,34 +80,33 @@ export function usePageReconnect({ needed, connected }) {
       if (seconds < WINDOW_OPENS_IN || !document.hasFocus()) return;
       clearInterval(watching);
       connecting.value = null;
-      useAlert(t('PUBLICATIONS.RECONNECT.BLOCKED'));
+      say(t('PUBLICATIONS.RECONNECT.BLOCKED'), source);
     }, 1000);
   };
 
-  const reconnect = async ({ inbox_id: inboxId, status }) => {
+  const reconnect = async source => {
     if (connecting.value) return;
     if (!loaded) {
-      useAlert(t('PUBLICATIONS.RECONNECT.NOT_LOADED'));
+      say(t('PUBLICATIONS.RECONNECT.NOT_LOADED'), source);
       return;
     }
     logins += 1;
     const mine = logins;
-    connecting.value = inboxId;
-    watchForBlocked();
+    connecting.value = source.inbox_id;
+    watchForBlocked(source);
     try {
-      const omniauthToken = await login(LOGINS[status]);
+      const token = await login(LOGINS[source.status]);
       if (mine !== logins) return;
       clearInterval(watching);
-      if (!omniauthToken) {
-        useAlert(t('PUBLICATIONS.RECONNECT.NOT_FINISHED'));
+      if (!token) {
+        say(t('PUBLICATIONS.RECONNECT.NOT_FINISHED'), source);
         return;
       }
-      connecting.value = inboxId;
-      await store.dispatch('inboxes/reauthorizeFacebookPage', { omniauthToken, inboxId });
-      const refused = !left && (await connected(inboxId));
-      useAlert(t(refused ? 'PUBLICATIONS.RECONNECT.STILL_REFUSED' : 'PUBLICATIONS.RECONNECT.DONE'));
+      connecting.value = source.inbox_id;
+      const words = await (renew || renewInbox)(token, source);
+      if (words) say(words, source);
     } catch (error) {
-      if (mine === logins) useAlert(t('PUBLICATIONS.RECONNECT.FAILED'));
+      if (mine === logins) say(explain(error), source);
     } finally {
       if (mine === logins) connecting.value = null;
     }

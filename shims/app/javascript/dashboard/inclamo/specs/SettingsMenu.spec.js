@@ -3,16 +3,22 @@ import Sidebar from 'dashboard/components-next/sidebar/Sidebar.vue';
 import settingsRoutes from 'dashboard/routes/dashboard/settings/settings.routes';
 import WorkspaceNavigation from '../workspace/Navigation.vue';
 import settingsPages from '../settingsPages';
+import { flush } from './helpers';
 
+const { store } = vi.hoisted(() => ({ store: {} }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('vuex', () => ({ useStore: () => ({ dispatch: vi.fn() }) }));
 vi.mock('dashboard/composables/store', async () => {
   const { ref } = await import('vue');
-  const values = { getCurrentAccountId: 1, getCurrentUserID: 1, 'accounts/isRTL': false, 'globalConfig/isACustomBrandedInstance': true };
-  const lists = ['inboxes/getInboxes', 'labels/getLabelsOnSidebar', 'teams/getMyTeams', 'customViews/getContactCustomViews', 'customViews/getConversationCustomViews'];
+  const values = { getCurrentAccountId: 1, getCurrentUserID: 1, getCurrentRole: 'administrator', 'accounts/isRTL': false, 'globalConfig/isACustomBrandedInstance': true };
+  const lists = ['labels/getLabelsOnSidebar', 'teams/getMyTeams', 'customViews/getContactCustomViews', 'customViews/getConversationCustomViews'];
   return {
     useMapGetter: name => {
       if (name in values) return ref(values[name]);
+      if (name === 'inboxes/getInboxes') {
+        store.inboxes = ref([]);
+        return store.inboxes;
+      }
       return ref(lists.includes(name) ? [] : () => undefined);
     },
   };
@@ -31,30 +37,42 @@ vi.mock('dashboard/routes/dashboard/settings/settings.routes.chatwoot', () => ({
 vi.mock('dashboard/routes/dashboard/settings/SettingsWrapper.vue', () => ({ default: { name: 'SettingsWrapper' } }));
 
 // The overlay's lines of the menu, as the navigation receives them.
-const menu = () => {
+// As in the application, the account's inboxes arrive after the sidebar.
+const menu = async (inboxes = []) => {
   const wrapper = mount(Sidebar, { shallow: true });
+  store.inboxes.value = inboxes;
+  await flush();
   const settings = wrapper.findComponent(WorkspaceNavigation).props('items').find(item => item.name === 'Settings');
   wrapper.unmount();
   return settings.children.map(item => item.to?.name).filter(name => settingsPages.some(page => page.name === name));
 };
-const allButTiktokShop = settingsPages.map(page => page.name).filter(name => name !== 'inclamo_tiktok_shop');
+const always = settingsPages.map(page => page.name).filter(name => !['inclamo_tiktok_shop', 'inclamo_meta_comments'].includes(name));
 
 describe('the settings menu', () => {
   const globalConfig = window.globalConfig;
   afterEach(() => {
     window.globalConfig = globalConfig;
+    vi.unstubAllGlobals();
   });
 
-  it('offers TikTok Shop on an installation with its app', () => {
+  it('offers TikTok Shop on an installation with its app', async () => {
     window.globalConfig = { INCLAMO_TIKTOK_SHOP: true };
 
-    expect(menu()).toEqual([...allButTiktokShop, 'inclamo_tiktok_shop']);
+    expect(await menu()).toEqual([...always, 'inclamo_tiktok_shop']);
   });
 
-  it.each([[{ INCLAMO_TIKTOK_SHOP: false }], [{}], [undefined]])('does not offer TikTok Shop on an installation without it (%o), and offers every other page', config => {
+  it.each([[{ INCLAMO_TIKTOK_SHOP: false }], [{}], [undefined]])('does not offer TikTok Shop on an installation without it (%o), and offers every other page', async config => {
     window.globalConfig = config;
 
-    expect(menu()).toEqual(allButTiktokShop);
+    expect(await menu()).toEqual(always);
+  });
+
+  // When it is asked for: CommentsMenu.spec.js.
+  it('offers comments to an account that has them', async () => {
+    window.globalConfig = { INCLAMO_META_COMMENTS: true };
+    vi.stubGlobal('axios', { get: vi.fn().mockResolvedValue({ data: { meta_comments: true } }) });
+
+    expect(await menu([{ id: 3, channel_type: 'Channel::FacebookPage' }])).toEqual([...always, 'inclamo_meta_comments']);
   });
 
   // Opened there, the page itself says TikTok Shop is not set up (TikTokShopPage.spec.js).
