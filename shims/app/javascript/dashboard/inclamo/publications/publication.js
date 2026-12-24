@@ -10,12 +10,13 @@ export const choiceOf = binding => {
 };
 
 const NAME_LENGTH = 80;
-// A publication has no title: it is called by the beginning of its caption.
-export const nameOf = ({ caption }) => {
-  const letters = [...(caption || '').replace(/\s+/g, ' ').trim()];
-  if (!letters.length) return t('PUBLICATIONS.NO_CAPTION');
+// The beginning of a text, in one line; '' when there is none.
+export const beginningOf = text => {
+  const letters = [...(text || '').replace(/\s+/g, ' ').trim()];
   return letters.length > NAME_LENGTH ? `${letters.slice(0, NAME_LENGTH).join('').trimEnd()}…` : letters.join('');
 };
+// A publication has no title: it is called by the beginning of its caption.
+export const nameOf = ({ caption }) => beginningOf(caption) || t('PUBLICATIONS.NO_CAPTION');
 
 // The store's title may be unknown: the store did not answer, or no longer has the product.
 export const productName = product => product.title || t('PUBLICATIONS.PRODUCT.UNNAMED');

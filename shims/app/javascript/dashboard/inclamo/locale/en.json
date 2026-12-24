@@ -1689,8 +1689,7 @@
     "RELOAD": "Try again",
     "EMPTY": "No Facebook Page is connected as an inbox yet. Its comments, and those of its Instagram account, are set up here.",
     "NOTES": {
-      "NO_RECEIVER": "This helpdesk does not take comments in yet.",
-      "AHEAD": "You can already give it access, so that it is ready when it does.",
+      "NO_RECEIVER": "This installation has no Facebook app, or the app’s secret is missing. Until whoever runs the installation adds them, comments do not come in and cannot be set up.",
       "NO_APP": "This installation has no Facebook app set up, so it cannot get access to comments. That has to be done first."
     },
     "STATES": {
@@ -1703,7 +1702,6 @@
       "unread": "Not checked"
     },
     "TEXT": {
-      "ready": "The helpdesk has all the access it needs.",
       "no_access": "The helpdesk is not allowed to receive comments, reply to them or moderate them.",
       "no_receive": "The helpdesk is not allowed to receive comments.",
       "no_answer": "The helpdesk is not allowed to reply to comments or moderate them yet, only to receive them.",
@@ -1786,7 +1784,7 @@
       "fewer_permissions": "The earlier access was kept, because the new login allows less.",
       "not_configured": "This installation has no Facebook app set up. That has to be done first.",
       "meta_unavailable": "Meta did not answer. Nothing has changed. Try again a little later.",
-      "receiver_not_ready": "This helpdesk does not take comments in yet. Nothing has changed.",
+      "receiver_not_ready": "This installation has no Facebook app, or the app’s secret is missing, so comments cannot be set up. Nothing has changed.",
       "permission_missing": "Comments were not turned on: the helpdesk is not allowed to receive them any more.",
       "already_set_up": "Someone else has set this up before you. Their choice is kept.",
       "not_set_up": "These comments are not set up any more.",
@@ -1794,6 +1792,136 @@
       "not_offered": "Comments are not available in this account yet.",
       "forbidden": "Only an administrator can do this.",
       "no_answer": "The helpdesk did not answer. Check the internet connection and try again.",
+      "other": "That did not work. Try again."
+    }
+  },
+  "COMMENT_THREADS": {
+    "TITLE": "Comments",
+    "LIST": "Shoppers who commented",
+    "COUNT": "Shoppers in this list",
+    "FILTER": "Filter by status",
+    "FILTERS": {
+      "all": "All",
+      "needs_reply": "Needs reply",
+      "answered": "Answered",
+      "hidden": "Hidden"
+    },
+    "STATUSES": {
+      "needs_reply": "Needs reply",
+      "answered": "Answered",
+      "hidden": "Hidden"
+    },
+    "SEARCH": "Find a comment",
+    "SEARCH_LABEL": "Search by name, comment or caption",
+    "LOADING": "Loading comments…",
+    "FAILED": "The comments could not be loaded.",
+    "MORE_FAILED": "More comments could not be loaded. Try again.",
+    "REFRESH_FAILED": "Meta could not be asked for new comments. Try again a little later.",
+    "THREAD_FAILED": "These comments could not be loaded.",
+    "GONE": "These comments are no longer available to you.",
+    "CHOOSE": "Choose a shopper to see the comments.",
+    "BACK": "Back to the list",
+    "NO_NAME": "Name not shown",
+    "STORE_SAID": "Store: {text}",
+    "DELETED": "Comment deleted",
+    "ATTACHMENTS": {
+      "photo": "Photo",
+      "video": "Video",
+      "sticker": "Sticker",
+      "other": "Attachment"
+    },
+    "EMPTY": {
+      "NOTHING_YET": "No comments yet. New comments under your posts and Reels will appear here.",
+      "NOTHING_FOUND": "No comments match these filters.",
+      "NOT_SET_UP": "Comments are not set up for any Facebook Page or Instagram account yet.",
+      "NOT_SET_UP_AGENT": "Comments are not set up for any account you work with. Ask an administrator to set them up.",
+      "LOST": "The comments you worked with are no longer available to you. If you still need them, ask an administrator.",
+      "SET_UP": "Set up comments"
+    },
+    "PROBLEMS": {
+      "permission": "{network} does not let the helpdesk read the comments of “{name}”, so new ones do not come in.",
+      "reconnect": "{network} no longer accepts the access of “{name}”, so new comments do not come in.",
+      "rate_limited": "{network} limits how often “{name}” can be asked for comments. New ones will come in a little later.",
+      "unavailable": "{network} did not give the comments of “{name}”. The helpdesk will ask again by itself."
+    },
+    "RENEW": "Renew the access",
+    "NOT_ALLOWED": {
+      "permission": "The helpdesk is not allowed to reply to these comments or moderate them.",
+      "reconnect": "Facebook no longer accepts the access it gave to the helpdesk, so replies and moderation do not work."
+    },
+    "POST": "Publication",
+    "BIND": "Add product or link",
+    "CHANGE_CHOICE": "change the product or link",
+    "COMMENTS": "Comments",
+    "PUBLIC": "Public",
+    "ASIDE": "Between shoppers",
+    "ELSEWHERE": "Answers a comment that is not among these.",
+    "HIDDEN": "Hidden",
+    "NO_TARGET": "There is no comment to reply to.",
+    "ACTIONS": {
+      "reply": "Reply",
+      "chosen": "Replying",
+      "hide": "Hide",
+      "show": "Show",
+      "delete": "Delete",
+      "doing_hide": "Hiding…",
+      "doing_show": "Showing…",
+      "doing_delete": "Deleting…"
+    },
+    "PENDING": {
+      "sending": {
+        "reply": "A reply is being published: “{text}”",
+        "hide": "The comment is being hidden.",
+        "show": "The comment is being shown again.",
+        "delete": "The comment is being deleted."
+      },
+      "unknown": {
+        "reply": "Meta did not say whether it published the reply “{text}”.",
+        "hide": "Meta did not say whether it hid the comment.",
+        "show": "Meta did not say whether it shows the comment again.",
+        "delete": "Meta did not say whether it deleted the comment."
+      }
+    },
+    "COMPOSER": {
+      "LABEL": "Public reply",
+      "PLACEHOLDER": "Everyone will see this reply",
+      "AUDIENCE": "Public · from {account} · everyone will see this under the comment “{text}”",
+      "PLACE": "{network} will place it under “{text}”.",
+      "PLACE_FIRST": "{network} will place it under the first comment of that discussion.",
+      "PREFIX": "It will begin with {name}.",
+      "LOST": "This comment can no longer be answered. Your text is kept: copy it, or choose another comment.",
+      "UNDER_HIDDEN": "{network} takes no reply under a hidden comment. Show the first comment of this discussion, and the reply can be sent.",
+      "UNKNOWN": "An earlier reply to this comment may have been published. Refresh to see before you write another one.",
+      "STILL_UNKNOWN": "It is still not known whether the earlier reply was published. Look at the post itself before you send one more.",
+      "NOT_LOOKED": "The comments could not be read now, so it is still not known whether the earlier reply was published. Refresh again a little later.",
+      "REFRESHING": "Refreshing…",
+      "SEND": "Send",
+      "SENDING": "Sending…",
+      "SEND_AGAIN": "Send once more"
+    },
+    "DISCARD": {
+      "TITLE": "Leave without sending?",
+      "TEXT": "This reply has not been sent. If you leave, it will be lost.",
+      "YES": "Discard the reply",
+      "NO": "Keep writing"
+    },
+    "DISCARD_UNKNOWN": {
+      "TITLE": "Discard this text?",
+      "TEXT": "This reply may already be published. If you leave, only the text here is lost.",
+      "YES": "Discard the text",
+      "NO": "Stay here"
+    },
+    "DELETION": {
+      "TITLE": "Delete this comment?",
+      "TEXT": {
+        "facebook": "Deletes it on Facebook for everyone. This cannot be undone.",
+        "instagram": "Deletes it on Instagram for everyone. This cannot be undone."
+      },
+      "WITH_REPLIES": "All replies under it are deleted with it, other people’s too.",
+      "NO": "Cancel"
+    },
+    "ERRORS": {
+      "no_answer": "The helpdesk did not answer, so it is not known whether this was done. Check the internet connection and try again: it will not be done twice.",
       "other": "That did not work. Try again."
     }
   }
