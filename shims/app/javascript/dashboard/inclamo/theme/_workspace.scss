@@ -52,6 +52,8 @@ body.inclamo-dashboard-theme {
   .resolve-actions > :first-child [data-inclamo-variant=solid] { background:rgb(var(--inclamo-brand)); color:rgb(var(--inclamo-action-text)); }
   .inclamo-conversation-heading .header-actions-wrap { gap:.25rem; }
   .inclamo-message { margin-bottom:1.125rem; }
+  // Why a message failed is a sentence; Chatwoot breaks it inside words.
+  .inclamo-message .group > .break-all { word-break:normal; overflow-wrap:anywhere; }
   .inclamo-message [class*="grid-area:avatar"] { align-items:flex-start; padding-top:.125rem; }
   .inclamo-message-heading { display:flex; align-items:center; gap:.5rem; margin-bottom:.375rem; font-size:.625rem; color:rgb(var(--slate-10)); }
   .inclamo-message-heading strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.6875rem; font-weight:500; color:rgb(var(--slate-12)); }
@@ -75,6 +77,9 @@ body.inclamo-dashboard-theme {
   .reply-box .reply-box__bottom { padding:.4375rem .625rem .625rem; }
   .reply-box .left-wrap button { background:transparent; color:rgb(var(--slate-10)); width:1.625rem; height:1.5625rem; }
   .reply-box .right-wrap button { font-size:.75rem; height:1.75rem; }
+  // Chatwoot gives a banner the height of one line, and on a phone the text about the reply window needs several.
+  .woot-banner { height:auto; min-height:3rem; }
+  .woot-banner .banner-message { display:block; min-width:0; }
   .inclamo-customer-sidebar { background:rgb(var(--surface-1)); }
   .inclamo-contact-panel .list-group { padding:0; }
   .inclamo-contact-panel .list-group > * { border-bottom:1px solid rgb(var(--border-weak)); }
@@ -103,6 +108,8 @@ body.inclamo-dashboard-theme {
     .inclamo-workspace-user > span, .inclamo-workspace-breadcrumb > span { display:none; }
     .inclamo-workbench { border:0; border-radius:0; }
     .inclamo-conversation-list[data-inclamo-layout=condensed] { width:100%; }
+    // The tabs of an inbox would make its whole page as wide as they are.
+    .settings.grid { grid-template-columns:minmax(0, 1fr); }
     .reply-box { margin:.5rem; }
     .inclamo-conversation-heading { padding:.75rem; }
   }
