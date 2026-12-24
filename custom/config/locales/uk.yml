@@ -69,6 +69,13 @@ uk:
         page_not_offered: Цей вхід не дає доступу до сторінки. Нічого не змінено. Увійдіть як людина, що керує сторінкою, і залиште сторінку вибраною.
         fewer_permissions: Цей вхід дозволяє менше, ніж сторінка має зараз, тому попередній доступ збережено. Увійдіть ще раз і дозвольте все.
         not_set_up: Коментарі тут не налаштовано.
+    # Replies to Messenger and Instagram after the ordinary 24 hours, as
+    # custom/config/locales/en.yml has them.
+    meta_replies:
+      never_wrote: Клієнт ще не писав. Надсилати повідомлення можна буде, коли він напише.
+      not_approved: 24-годинне вікно закрито. Дочекайтеся нового повідомлення клієнта.
+      too_late: Минуло понад 7 днів. Дочекайтеся нового повідомлення клієнта.
+      typed_only: 24-годинне вікно закрито. Зараз можна надіслати лише відповідь, яку людина написала в хелпдеску, а не автоматичне повідомлення.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

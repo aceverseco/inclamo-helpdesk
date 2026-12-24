@@ -81,6 +81,8 @@ tags:
     description: Conversation queues shared by the whole account.
   - name: SLA
     description: SLA policies, their summary and the timers of conversations.
+  - name: Late replies
+    description: Until when a shopper of Messenger or Instagram may be answered.
   - name: AI agent connection
     description: Connecting the AI agent and choosing its inboxes. Administrators only.
   - name: AI policies
@@ -2533,6 +2535,48 @@ paths:
                       - type: 'null'
                   pending:
                     type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/conversations/{conversation_id}/reply_window:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Late replies]
+      operationId: inclamoConversationReplyWindow
+      summary: Whether the shopper of a conversation may be answered now
+      description: |
+        For Messenger, and Instagram connected through a Facebook Page; every
+        field is null in another channel. `open`: 24 hours have not passed since
+        the shopper's last message. `late`: seven days have not, and a signed-in
+        member may still send a reply typed in the dashboard. A message sent
+        with an access token is refused then, with the reason, as every message
+        is when the window is `closed`.
+      responses:
+        '200':
+          description: The window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, reason, until, seconds_left]
+                properties:
+                  state:
+                    type: [string, 'null']
+                    enum: [open, late, closed, null]
+                  reason:
+                    type: [string, 'null']
+                    description: Why it is closed. `not_approved` is an account the installation does not list for late replies.
+                    enum: [never_wrote, not_approved, too_late, null]
+                  until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: When the state ends, unless the shopper writes.
+                  seconds_left:
+                    type: [integer, 'null']
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':

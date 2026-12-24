@@ -130,6 +130,8 @@ namespace :api, defaults: { format: 'json' } do
             end
           end
           get 'conversations/:conversation_id/sla', to: '/api/v1/accounts/inclamo/conversation_slas#show'
+          # Whether a shopper of Messenger or Instagram may be answered now (capability meta-human-agent).
+          get 'conversations/:conversation_id/reply_window', to: '/api/v1/accounts/inclamo/reply_windows#show'
           # The timers of a page of a conversation list, for the SLA badge.
           get 'conversation_slas', to: '/api/v1/accounts/inclamo/conversation_sla_batches#index'
           # A finished call of the AI phone agent (docs/ai-connector-calls.md).
