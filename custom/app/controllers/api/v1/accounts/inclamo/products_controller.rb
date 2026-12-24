@@ -8,14 +8,8 @@ class Api::V1::Accounts::Inclamo::ProductsController < Api::V1::Accounts::Conver
 
   # GET .../products?query=...&after=...
   def index
-    connection = ::Inclamo::ShopifyConnection.find_by(account_id: Current.account.id)
-    return render json: { error: 'not_connected' }, status: :not_found unless connection
-    return render json: { error: 'connection_broken' }, status: :conflict if connection.broken?
-
-    search = ::Inclamo::Shopify::ProductSearch.new(connection)
-    missing = search.missing_scopes
-    return render json: { error: 'missing_scope', missing_scopes: missing }, status: :unprocessable_entity if missing.any?
-
-    answer_from_store { search.call(params[:query], after: params[:after]) }
+    answer_from_catalogue do |catalogue|
+      ::Inclamo::Shopify::ProductSearch.new(catalogue.connection).call(params[:query], after: params[:after])
+    end
   end
 end

@@ -507,13 +507,19 @@ test.describe('The AI service agrees to the new list before anything changes', (
   test('The AI service does not answer', async ({ page }) => {
     const shop = made.agrees;
     await standIn.inboxSwitch({ mode: 'silent', delay_ms: 15_000, account_id: shop.accountId });
+    const asked = (await changesOf(shop)).length;
     const started = Date.now();
 
     const view = await tryToAdd(page, shop);
 
+    // Ten seconds for the change, then at most three for the earlier list sent back.
     await expect(view.getByTestId('inclamo-ai-error')).toContainText('did not answer', { timeout: 30_000 });
     expect(Date.now() - started).toBeLessThan(25_000);
     await expectUnchanged(view, shop);
+    expect((await changesOf(shop)).slice(asked)).toEqual([
+      [sorted([shop.chat.inbox_id, shop.email.id]), 'silent'],
+      [[shop.chat.inbox_id], 'silent'],
+    ]);
   });
 
   test('The AI service does not know the call', async ({ page }) => {

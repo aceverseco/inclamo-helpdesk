@@ -10,7 +10,7 @@ import WidgetHost from '../widgets/WidgetHost.vue';
 import SupportLauncher from '../support/SupportLauncher.vue';
 import { clearCommerce } from '../widgets/commerce';
 import { forgetOrderState } from '../orderState';
-import { FOLDER_ROUTE, FOLDER_CONVERSATION_ROUTE } from '../routes';
+import { FOLDER_ROUTE, FOLDER_CONVERSATION_ROUTE, PUBLICATIONS_ROUTE } from '../routes';
 import { resolveTeamQueue } from '../teamQueues';
 const currentUser = useMapGetter('getCurrentUser');
 watch(() => currentUser.value?.id, () => { clearCommerce(); forgetOrderState(); });
@@ -20,6 +20,7 @@ const section = computed(() => {
   if (route.path.includes('/settings')) return nativeT('SIDEBAR.SETTINGS');
   if (route.path.includes('/contacts')) return nativeT('SIDEBAR.CONTACTS');
   if (route.path.includes('/reports')) return nativeT('SIDEBAR.REPORTS');
+  if (route.name === PUBLICATIONS_ROUTE) return inclamoT('PUBLICATIONS.TITLE');
   return inclamoT('WORKSPACE.INBOX');
 });
 const isInbox = computed(() =>

@@ -559,7 +559,9 @@
     "MORE": "More products",
     "UNAVAILABLE": "The store did not answer. Try again.",
     "MISSING_SCOPE": "The connected app lacks access: {scopes}.",
-    "UNAVAILABLE_VARIANT": "Not available"
+    "UNAVAILABLE_VARIANT": "Not available",
+    "NOT_CONNECTED": "No Shopify store is connected. An administrator can connect one.",
+    "CONNECTION_BROKEN": "The store connection needs attention: Shopify no longer accepts it. An administrator can reconnect it."
   },
   "NEW_ORDER": {
     "OPEN": "New order",
@@ -1419,5 +1421,380 @@
     "HEADING": "Team queues",
     "COUNT": "Open conversations in this queue",
     "NOT_AVAILABLE": "This queue is not available. Showing all conversations."
+  },
+  "TIKTOK_SHOP": {
+    "SETTINGS": {
+      "MENU": "TikTok Shop",
+      "TITLE": "TikTok Shop",
+      "INTRO": "Answer your TikTok Shop buyers' messages here, together with your team and the AI agent.",
+      "LOADING": "Loading your TikTok Shops…",
+      "FAILED": "Your TikTok Shops could not be loaded. Reload the page to try again.",
+      "NOT_CONFIGURED": "TikTok Shop is not set up on this helpdesk. Its operator can set it up; until then there is nothing to connect.",
+      "NO_ENCRYPTION": "Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator.",
+      "CONNECT": "Connect a TikTok Shop",
+      "CONNECT_NOTE": "TikTok Shop opens in this tab: sign in with the shop's seller account and authorize the helpdesk. Nothing has to be copied. Each shop you authorize gets an inbox of its own.",
+      "CONNECT_AGAIN": "Connect again",
+      "CONNECT_FAILED": "TikTok Shop's authorization page could not be opened. Try again.",
+      "NONE": "No TikTok Shop is connected yet.",
+      "STATUS": {
+        "connected": "Connected",
+        "expired": "Authorization expired",
+        "revoked": "Authorization cancelled or refused by TikTok",
+        "disconnected": "Disconnected"
+      },
+      "INBOX": "Inbox: {name}",
+      "AI_AGENT": "The AI agent answers here; your team takes over when needed.",
+      "TEAM": "Your team answers here.",
+      "AI_AGENT_LINK": "Give this inbox to the AI agent",
+      "EXPIRES": "TikTok's authorization of this shop ends on {date}. Connect it again before then to keep it running.",
+      "STOPPED": "Nothing is received or sent for this shop any more. Its conversations stay in the inbox; connect it again to continue there.",
+      "DISCONNECT": "Disconnect",
+      "DISCONNECT_CONFIRM": "Disconnect {shop}? Nothing more is received or sent for it, and the conversations the AI agent holds there go to your team.",
+      "DISCONNECT_FAILED": "The shop could not be disconnected. Try again.",
+      "RESULTS": {
+        "connected": "TikTok Shop connected. Shops connected now: {count}.",
+        "ELSEWHERE_TOO": "Shops left out because they are connected to another account of this helpdesk: {count}.",
+        "connected_elsewhere": "This shop is already connected to another account of this helpdesk, so nothing was connected here. Disconnect it there first.",
+        "denied": "The authorization was declined in TikTok Shop, so nothing was connected.",
+        "expired": "The authorization took too long, or came back to another browser. Press Connect again in this browser.",
+        "forbidden": "Only an administrator can connect a TikTok Shop.",
+        "not_seller": "The authorization came from a TikTok account that is not a seller. Sign in with the shop's seller account and connect again.",
+        "no_shops": "The authorization named no shop. Choose the shop in TikTok Shop and connect again.",
+        "authorization_failed": "TikTok Shop did not accept the authorization. Connect again.",
+        "tiktok_unavailable": "TikTok Shop did not answer, so nothing was connected. Try again in a moment.",
+        "encryption_not_configured": "Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator."
+      }
+    },
+    "PANEL": {
+      "TITLE": "TikTok Shop",
+      "ORDERS": "Orders",
+      "LOADING": "Reading the buyer's TikTok Shop orders",
+      "UNAVAILABLE": "TikTok did not answer, so the buyer's orders could not be read.",
+      "RETRY": "Try again",
+      "REFRESH": "Refresh the orders",
+      "NOT_CONNECTED": "This TikTok Shop is no longer connected. An administrator can connect it again in Settings.",
+      "NO_BUYER": "TikTok did not name the buyer of this conversation, so no orders are shown.",
+      "NO_ORDERS": "The buyer has no orders in this shop.",
+      "READ_ONLY": "The buyer's orders in TikTok Shop, read only: orders, returns and refunds are handled in TikTok Shop.",
+      "CARD_ORDER": "The order of the buyer's order card",
+      "ORDER": "Order {id}",
+      "TOTAL": "Total {total}",
+      "PACKAGE": "Package {id}",
+      "TRACKING_NUMBER": "Tracking number {number}",
+      "SHOW_TRACKING": "Show tracking",
+      "HIDE_TRACKING": "Hide tracking",
+      "TRACKING_LOADING": "Reading the tracking",
+      "TRACKING_FAILED": "The tracking could not be read.",
+      "NO_TRACKING": "The carrier has no tracking events yet.",
+      "SEND_ORDER_CARD": "Send order card",
+      "ORDER_CARD_SENT": "The order card was sent to the buyer.",
+      "STATUS": {
+        "UNPAID": "Not paid",
+        "ON_HOLD": "On hold",
+        "AWAITING_SHIPMENT": "Awaiting shipment",
+        "PARTIALLY_SHIPPING": "Partly shipped",
+        "AWAITING_COLLECTION": "Awaiting collection",
+        "IN_TRANSIT": "In transit",
+        "DELIVERED": "Delivered",
+        "COMPLETED": "Completed",
+        "CANCELLED": "Cancelled"
+      },
+      "PACKAGE_STATUS": {
+        "TO_FULFILL": "Not shipped yet",
+        "PROCESSING": "Waiting for the carrier",
+        "FULFILLING": "With the carrier",
+        "COMPLETED": "Delivered",
+        "CANCELLED": "Cancelled"
+      },
+      "AFTER_SALES_UNAVAILABLE": "TikTok did not answer, so this order's cancellation, return and refund requests are not shown.",
+      "AFTER_SALES": {
+        "TYPE": {
+          "BUYER_CANCEL": "Cancellation requested by the buyer",
+          "CANCEL": "Cancellation by the shop or TikTok",
+          "REFUND": "Refund without return",
+          "RETURN_AND_REFUND": "Return and refund",
+          "REPLACEMENT": "Replacement",
+          "EXCHANGE": "Exchange"
+        },
+        "STATUS": {
+          "CANCELLATION_REQUEST_PENDING": "awaiting review",
+          "CANCELLATION_REQUEST_SUCCESS": "accepted",
+          "CANCELLATION_REQUEST_CANCEL": "closed",
+          "CANCELLATION_REQUEST_COMPLETE": "cancelled, the buyer is refunded",
+          "RETURN_OR_REFUND_REQUEST_PENDING": "awaiting review",
+          "REFUND_OR_RETURN_REQUEST_REJECT": "rejected",
+          "AWAITING_BUYER_SHIP": "approved, the buyer has not sent the items yet",
+          "BUYER_SHIPPED_ITEM": "the buyer sent the items",
+          "REJECT_RECEIVE_PACKAGE": "the shop rejected the returned items",
+          "RETURN_OR_REFUND_REQUEST_SUCCESS": "approved, the buyer will be refunded",
+          "RETURN_OR_REFUND_REQUEST_CANCEL": "closed",
+          "RETURN_OR_REFUND_REQUEST_COMPLETE": "the buyer is refunded",
+          "REPLACEMENT_REQUEST_PENDING": "awaiting review",
+          "REPLACEMENT_REQUEST_REJECT": "rejected",
+          "REPLACEMENT_REQUEST_REFUND_SUCCESS": "refunded instead of replaced",
+          "REPLACEMENT_REQUEST_CANCEL": "withdrawn by the buyer",
+          "REPLACEMENT_REQUEST_COMPLETE": "approved, TikTok makes a new order",
+          "AWAITING_BUYER_RESPONSE": "waiting for the buyer to answer the shop's offer",
+          "EXCHANGE_REQUEST_PENDING": "awaiting review",
+          "EXCHANGE_REQUEST_REFUND_SUCCESS": "refunded instead of exchanged",
+          "EXCHANGE_REQUEST_CANCEL": "withdrawn by the buyer",
+          "EXCHANGE_REQUEST_COMPLETE": "approved, TikTok makes a new order"
+        }
+      },
+      "ERRORS": {
+        "product_not_live": "This product is not live in the shop on TikTok, so it cannot be sent.",
+        "order_not_found": "This is not one of the buyer's orders.",
+        "not_connected": "This TikTok Shop is no longer connected.",
+        "not_configured": "TikTok Shop is not set up on this installation.",
+        "tiktok_unavailable": "TikTok did not answer. Try again in a moment.",
+        "invalid_request": "Choose a product or an order to send.",
+        "other": "The card could not be sent. Try again in a moment."
+      }
+    },
+    "PRODUCTS": {
+      "TITLE": "Products",
+      "SEARCH_PLACEHOLDER": "Product title or SKU",
+      "OPEN": "Send a product card",
+      "INTRO": "Only products live in the shop on TikTok are listed, with TikTok's price and stock. The buyer receives TikTok's product card, never a link.",
+      "LABEL": "Search the shop's TikTok products",
+      "SEARCHING": "Searching",
+      "NONE": "No live product on TikTok matches.",
+      "UNAVAILABLE": "The products could not be read. Try again in a moment.",
+      "STOCK": "In stock: {stock}",
+      "SEND": "Send card",
+      "SENDING": "Sending",
+      "SENT": "The product card was sent to the buyer."
+    }
+  },
+  "PUBLICATIONS": {
+    "TITLE": "Posts & Reels",
+    "SOURCE": "Facebook Page or Instagram account",
+    "ALL_SOURCES": "All accounts",
+    "SOURCE_LOST": "This account is no longer available to you. All your accounts are shown.",
+    "NETWORKS": {
+      "facebook": "Facebook",
+      "instagram": "Instagram"
+    },
+    "ORIGINAL": {
+      "facebook": "Open on Facebook",
+      "instagram": "Open on Instagram"
+    },
+    "REEL": "Reel",
+    "FILTER": "Filter by choice",
+    "FILTERS": {
+      "all": "All",
+      "unbound": "Nothing chosen",
+      "product": "With a product",
+      "link": "With a link"
+    },
+    "SEARCH": "Find a post",
+    "SEARCH_LABEL": "Search posts by caption, product or link",
+    "CLEAR_FILTERS": "Clear filters",
+    "REFRESH": "Refresh",
+    "LOADING": "Loading posts…",
+    "FAILED": "The posts could not be loaded.",
+    "RETRY": "Try again",
+    "MORE": "Show more",
+    "MORE_FAILED": "More posts could not be loaded. Try again, or refresh the list.",
+    "SEARCHED_TO": "Posts published since {date} have been searched so far.",
+    "SEARCH_FURTHER": "Search older posts",
+    "NO_CAPTION": "No caption",
+    "NO_PREVIEW": "No picture",
+    "EMPTY": {
+      "NO_SOURCES": "No Facebook Page is connected as an inbox yet. Its posts, and those of its Instagram account, will appear here.",
+      "NO_SOURCES_AGENT": "You are not a member of any Facebook Page inbox. Ask an administrator to add you to one.",
+      "CONNECT": "Connect a Page",
+      "NOTHING_FOUND": "No posts match these filters.",
+      "NOTHING_READ": "No posts to show. Not every account could be read.",
+      "NOTHING_PUBLISHED": "Nothing has been published yet."
+    },
+    "PROBLEMS": {
+      "reconnect": "“{name}” has to be connected again: {network} no longer accepts the helpdesk’s access, so its posts are not shown.",
+      "permission": "{network} does not let the helpdesk read the posts of “{name}”. It has to be connected again with every permission.",
+      "rate_limited": "{network} limits how often “{name}” can be read. Refresh a little later.",
+      "unavailable": "{network} did not give the posts of “{name}”. Refresh a little later.",
+      "reels": "The Reels of “{name}” could not be read. Its posts are shown.",
+      "ASK_ADMINISTRATOR": "Ask an administrator to do it."
+    },
+    "RECONNECT": {
+      "CONNECT": "Connect again",
+      "CONNECTING": "Connecting…",
+      "DONE": "The Page is connected again.",
+      "STILL_REFUSED": "Facebook still does not give access to the posts. Connect again and accept every permission it asks for.",
+      "BLOCKED": "Facebook’s window did not open. Allow pop-ups for this site and try again.",
+      "NOT_FINISHED": "The Facebook login was not finished. Nothing has changed.",
+      "NOT_LOADED": "Facebook’s login has not loaded yet. Try again in a moment. If that does not help, turn off ad blockers for this site and reload the page.",
+      "FAILED": "The Page was not connected. Log in to Facebook as someone who manages it, and allow access to it.",
+      "NO_APP": "This installation has no Facebook app set up; that has to be done first."
+    },
+    "CARD": {
+      "OPEN": "Choose a product or link for “{name}”",
+      "ORIGINAL": "{where}: “{name}”",
+      "BIND": "Product or link",
+      "CHOICE_FOR": "for “{name}”",
+      "NOT_BINDABLE": "Meta has not given all the details of this Reel yet, so nothing can be chosen for it. Refresh later."
+    },
+    "PRODUCT": {
+      "UNNAMED": "Product",
+      "inactive": "Not on sale in the store",
+      "missing": "Not found in the connected store",
+      "unknown": "Store details are unavailable now"
+    },
+    "EDITOR": {
+      "TITLE": "Publication settings",
+      "ABOUT": "Publication",
+      "CHOICE": "Product or link",
+      "KIND": "What to choose",
+      "PRODUCT": "Shopify product",
+      "LINK": "Link",
+      "READING": "Loading the current choice…",
+      "CHOSEN": "Chosen product",
+      "LINK_STILL_WORKS": "You can still save a link.",
+      "URL_LABEL": "Link to a product or collection",
+      "URL_PLACEHOLDER": "https://shop.example/collection",
+      "URL_HINT": "A link does not tell the price or the stock.",
+      "NOTE": "The choice applies to the whole publication. Saving sends nothing to anyone.",
+      "REMOVE": "Remove the choice",
+      "REMOVING": "Removing…",
+      "CANCEL": "Cancel",
+      "SAVE": "Save",
+      "SAVING": "Saving…"
+    },
+    "CONFLICT": {
+      "BY": "{name} changed this choice while you were editing.",
+      "BY_SOMEONE": "Someone else changed this choice while you were editing.",
+      "NOW": "Now it is: {choice}.",
+      "NOW_NOTHING": "Now nothing is chosen.",
+      "WHAT_NOW": "Your change is not saved. Repeat it to replace theirs, or cancel to keep it."
+    },
+    "SAVED": "Saved. Nothing was sent to anyone.",
+    "REMOVED": "The choice was removed. Nothing was sent to anyone.",
+    "NOT_SAVED": "The change to the publication was not saved. Open it again to check.",
+    "ERRORS": {
+      "invalid_url": "Enter the full address, starting with https:// or http://, without spaces.",
+      "link_with_password": "The address must not hold a user name or a password.",
+      "link_too_long": "The address is too long.",
+      "one_choice_required": "Choose a product from the catalogue, or give a link instead.",
+      "product_not_found": "The store does not have this product. Choose another one.",
+      "product_unavailable": "This product is not on sale: it is archived, a draft or a gift card. Choose another one.",
+      "publication_not_found": "This publication is no longer available to you. Close it and refresh the list.",
+      "other": "That did not work. Try again."
+    }
+  },
+  "COMMENTS": {
+    "TITLE": "Comments",
+    "INTRO": "New comments under your posts and Reels on Facebook and Instagram. Private messages keep their own settings. Comments written before the start are not taken in.",
+    "LOADING": "Loading the comments settings…",
+    "FAILED": "The comments settings could not be loaded.",
+    "RELOAD": "Try again",
+    "EMPTY": "No Facebook Page is connected as an inbox yet. Its comments, and those of its Instagram account, are set up here.",
+    "NOTES": {
+      "NO_RECEIVER": "This helpdesk does not take comments in yet.",
+      "AHEAD": "You can already give it access, so that it is ready when it does.",
+      "NO_APP": "This installation has no Facebook app set up, so it cannot get access to comments. That has to be done first."
+    },
+    "STATES": {
+      "off": "Off",
+      "on": "On since {date}",
+      "waiting": "Not started yet",
+      "no_access": "No access",
+      "stopped": "Stopped",
+      "failed": "Did not start",
+      "unread": "Not checked"
+    },
+    "TEXT": {
+      "ready": "The helpdesk has all the access it needs.",
+      "no_access": "The helpdesk is not allowed to receive comments, reply to them or moderate them.",
+      "no_receive": "The helpdesk is not allowed to receive comments.",
+      "no_answer": "The helpdesk is not allowed to reply to comments or moderate them yet, only to receive them.",
+      "stopped": "New comments do not come in.",
+      "private": "Private messages are not affected.",
+      "reconnect": "Facebook no longer accepts the access it gave to the helpdesk.",
+      "reconnect_stopped": "New comments do not come in: Facebook no longer accepts the access it gave to the helpdesk. Connecting again keeps the choices below.",
+      "failed": "Everything is set up, but Meta did not start sending comments.",
+      "waiting": "Meta has not confirmed yet that it sends comments. This can take a few minutes.",
+      "unread": "Meta did not say what the helpdesk is allowed to do. This usually passes by itself."
+    },
+    "ACTIONS": {
+      "SET_UP": "Set up",
+      "GIVE_ACCESS": "Give access",
+      "CONNECT": "Connect again",
+      "CONNECTING": "Connecting…",
+      "RETRY": "Try again",
+      "RETRYING": "Trying…",
+      "CHECK": "Check again",
+      "CHECKING": "Checking…"
+    },
+    "CATEGORIES": {
+      "product_question": "Questions about a product",
+      "link_request": "Requests for a link",
+      "complaint": "Complaints",
+      "criticism": "Criticism",
+      "insult": "Insults",
+      "spam": "Spam"
+    },
+    "MODES": {
+      "draft": "A draft, a person sends it",
+      "automatic": "The AI sends the reply by itself",
+      "staff": "Your team answers",
+      "skip": "Skipped"
+    },
+    "WIZARD": {
+      "TITLE": "Set up comments",
+      "STEP": "Step {step} of 2",
+      "WHO": "Who sends the replies?",
+      "WAYS": {
+        "draft": "A person checks first",
+        "automatic": "The AI sends by itself"
+      },
+      "HINTS": {
+        "draft": "Replies the AI prepares stay drafts until a person sends them.",
+        "automatic": "Replies the AI prepares are sent without a check, but only for the comments you choose."
+      },
+      "WHICH": "Which comments may it answer without a check?",
+      "CHOOSE": "Tick at least one kind of comment, or let a person check first.",
+      "REVIEW": "Check your choice",
+      "PRIVATE": "The settings of private messages stay as they are.",
+      "BACK": "Back",
+      "CANCEL": "Cancel",
+      "NEXT": "Continue",
+      "START": "Start receiving comments",
+      "STARTING": "Starting…"
+    },
+    "STARTED": "New comments come in from now on.",
+    "GIVEN": "The helpdesk has the access to comments now.",
+    "STILL_REFUSED": "Facebook did not allow everything. Try again and accept every permission it asks for.",
+    "NOT_SAID": "The new access is saved, but Meta has not said yet what it allows. Check again a little later.",
+    "STILL_FAILED": "Meta still does not send comments. Try again a little later.",
+    "STILL_UNREAD": "Meta still gives no answer. Try again a little later.",
+    "LOST": "The new login did not allow the helpdesk to: {abilities}.",
+    "ABILITIES": {
+      "pages_manage_metadata": "receive new messages and comments",
+      "business_management": "use Pages that belong to a business",
+      "pages_messaging": "write in Messenger",
+      "pages_show_list": "see the list of Pages",
+      "pages_read_engagement": "read posts on Facebook",
+      "pages_read_user_content": "read comments on Facebook",
+      "pages_manage_engagement": "reply to comments on Facebook and moderate them",
+      "instagram_basic": "read posts on Instagram",
+      "instagram_manage_messages": "write in Instagram Direct",
+      "instagram_manage_comments": "read comments on Instagram, reply to them and moderate them"
+    },
+    "ERRORS": {
+      "login_refused": "Facebook did not accept this login. Nothing has changed. Try again.",
+      "page_not_offered": "This login does not include the Page. Log in to Facebook as someone who manages it, and choose it when Facebook asks for which Pages. Nothing has changed.",
+      "fewer_permissions": "The earlier access was kept, because the new login allows less.",
+      "not_configured": "This installation has no Facebook app set up. That has to be done first.",
+      "meta_unavailable": "Meta did not answer. Nothing has changed. Try again a little later.",
+      "receiver_not_ready": "This helpdesk does not take comments in yet. Nothing has changed.",
+      "permission_missing": "Comments were not turned on: the helpdesk is not allowed to receive them any more.",
+      "already_set_up": "Someone else has set this up before you. Their choice is kept.",
+      "not_set_up": "These comments are not set up any more.",
+      "source_not_found": "This account is no longer connected to the helpdesk.",
+      "not_offered": "Comments are not available in this account yet.",
+      "forbidden": "Only an administrator can do this.",
+      "no_answer": "The helpdesk did not answer. Check the internet connection and try again.",
+      "other": "That did not work. Try again."
+    }
   }
 }

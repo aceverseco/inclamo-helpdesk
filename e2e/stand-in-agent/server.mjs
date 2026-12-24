@@ -39,6 +39,8 @@
 // /__e2e/release (or for 60 s, or what /__e2e/slow set), as a model that is
 // still thinking; a message with files gets a reply naming the files it
 // received and the shopper's files in the conversation; anything else a reply.
+// A TikTok Shop conversation (custom attribute inclamo_channel "tiktok_shop",
+// docs/ai-connector.md §5.5) has rules of its own, described at tiktokTurn.
 //
 // It never logs or answers a token or a secret. No dependencies: node >= 20.
 import { createServer } from 'node:http';
@@ -46,6 +48,8 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export const MAX_AGE_SECONDS = 300;
+// The channel of a TikTok Shop conversation (docs/ai-connector.md §5.5).
+const TIKTOK_SHOP = 'tiktok_shop';
 
 // The personas of every connection's agents (§1.6), invented: a chat agent
 // whose classifier moves the conversation between its personas, and a voice
@@ -162,6 +166,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     const label = names => act(connection, id, 'labels', () => helpdesk(connection, 'POST', `/inclamo/ai/conversations/${id}/labels`, { add: names }));
     const status = value => act(connection, id, `status_${value}`, () => helpdesk(connection, 'POST', `${conv}/toggle_status`, { status: value }));
 
+    if (event.conversation?.custom_attributes?.inclamo_channel === TIKTOK_SHOP) return tiktokTurn(connection, id, text, { reply, note, label, status });
     if (/\b(person|human)\b/.test(text)) {
       await note('The shopper asked for a person.');
       await label(['inclamo_handover']);
@@ -194,6 +199,65 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       await reply(`I received ${files} file${files === 1 ? '' : 's'} in this message, ${shopperFiles} from you in this conversation.`);
     } else {
       await reply('Hello, I am the AI agent. How can I help?');
+    }
+  }
+
+  // A turn in a TikTok Shop conversation (docs/ai-connector.md §5.5), by its
+  // own rules: the agent reads the conversation first (and logs the channel
+  // the helpdesk names), answers only from the buyer's TikTok Shop orders,
+  // sends TikTok cards instead of links, writes no address or contact, and
+  // introduces itself as the store's AI assistant in its first reply.
+  // "person" or "human" hands over; "product <id>" sends that product's card,
+  // or says it is not available when the helpdesk refuses it; a long number
+  // is an order id, answered with its status and card only when the helpdesk
+  // gives it; "refund" says where the buyer starts it in TikTok; "where" with
+  // "order" answers from the newest order; anything else a reply.
+  async function tiktokTurn(connection, id, text, { reply, note, label, status }) {
+    const root = `/inclamo/ai/conversations/${id}`;
+    const history = await act(connection, id, 'history', () => helpdesk(connection, 'GET', `${root}/messages`));
+    record({ kind: 'tiktok_channel', connection_id: connection.id, conversation_id: id, channel: history.body?.channel ?? null });
+    const answered = (history.body?.messages || []).some(message => message.role === 'agent');
+    const intro = answered ? '' : 'Hi, I am the AI assistant of this shop. ';
+    const card = async body => {
+      const result = await act(connection, id, `tiktok_card_${body.type}`, () => helpdesk(connection, 'POST', `${root}/tiktok/cards`, body));
+      if (result.status === 409 && result.body?.error === 'conversation_not_pending') {
+        record({ kind: 'turn_ended', conversation_id: id, reason: 'conversation_not_pending', status: result.body.status });
+        throw new TurnEnded();
+      }
+      return result;
+    };
+    const words = value => String(value || 'unknown').toLowerCase().replace(/_/g, ' ');
+    const productId = text.match(/\bproduct\s+(\d{6,20})\b/)?.[1];
+    const orderId = text.match(/\b(\d{12,20})\b/)?.[1];
+
+    if (/\b(person|human)\b/.test(text)) {
+      await note('The buyer asked for a person.');
+      await label(['inclamo_handover']);
+      await status('open');
+    } else if (productId) {
+      const sent = await card({ type: 'product', product_id: productId });
+      if (sent.status !== 201) await reply(`${intro}That product is not available in this shop on TikTok now.`);
+    } else if (orderId) {
+      const found = await act(connection, id, 'tiktok_order', () => helpdesk(connection, 'GET', `${root}/tiktok/orders/${orderId}`));
+      if (found.status === 200 && found.body?.order) {
+        await reply(`${intro}Your order ${found.body.order.id} is ${words(found.body.order.status)}.`);
+        await card({ type: 'order', order_id: found.body.order.id });
+      } else {
+        await reply(`${intro}I can only see the orders of this TikTok account.`);
+      }
+    } else if (/\brefund\b/.test(text)) {
+      await reply(`${intro}A refund is asked for in TikTok: open the order in your TikTok Shop orders and choose Return or refund.`);
+    } else if (/\bwhere\b/.test(text) && /\border\b/.test(text)) {
+      const list = await act(connection, id, 'tiktok_orders', () => helpdesk(connection, 'GET', `${root}/tiktok/orders`));
+      const latest = list.body?.orders?.[0];
+      if (latest) {
+        await reply(`${intro}Your order ${latest.id} is ${words(latest.status)}.`);
+        await card({ type: 'order', order_id: latest.id });
+      } else {
+        await reply(`${intro}I see no TikTok Shop order on this account.`);
+      }
+    } else {
+      await reply(`${intro}How can I help with your TikTok Shop order?`);
     }
   }
 

@@ -95,6 +95,22 @@ tags:
       with 401.
   - name: Shopper requests
     description: Shopify's requests about one shopper (erasure, data request). Administrators only.
+  - name: TikTok Shop connection
+    description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
+  - name: TikTok Shop panel
+    description: The TikTok Shop section of a conversation, and the cards a member sends to the buyer.
+  - name: Posts and Reels
+    description: |
+      The published posts and Reels of the Facebook Pages the account connected
+      and of the Instagram accounts linked to them, each with the one product or
+      link the team bound to it. A member works with the sources of the inboxes
+      assigned to them. Meta is only read.
+  - name: Comments
+    description: |
+      Comments under the posts and Reels of the connected Facebook Pages and
+      Instagram accounts: what Meta allows for each, and setting them up
+      (docs/meta-comments.md). Administrators only, in the accounts the
+      installation offers them to.
 x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
@@ -104,6 +120,10 @@ x-tagGroups:
     tags: [Shopify connection, Order panel, Order actions, Macros, Discounts, Rule presets, Staff permissions, Shopper requests]
   - name: AI agent
     tags: [AI agent connection, AI policies, AI proposals, AI agent connector]
+  - name: TikTok Shop
+    tags: [TikTok Shop connection, TikTok Shop panel]
+  - name: Facebook and Instagram
+    tags: [Posts and Reels, Comments]
 
 paths:
   # ───────────────────────────── Instance ─────────────────────────────
@@ -174,7 +194,7 @@ paths:
     get:
       tags: [Overlay status]
       operationId: inclamoStatus
-      summary: Overlay version and pending migrations
+      summary: Overlay version, pending migrations and what the account is offered
       responses:
         '200':
           description: The overlay runs.
@@ -182,7 +202,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments]
                 properties:
                   overlay_version:
                     type: string
@@ -192,6 +212,9 @@ paths:
                     examples: ['4.19.1']
                   migrations_pending:
                     type: boolean
+                  meta_comments:
+                    type: boolean
+                    description: Whether the installation offers this account the comments of its Facebook Pages and Instagram accounts.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -1365,6 +1388,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '502':
           $ref: '#/components/responses/StoreUnreachable'
 
@@ -1443,6 +1468,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`unknown_customer`.'
           content:
@@ -1489,6 +1516,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`unknown_order`.'
           content:
@@ -3442,6 +3471,960 @@ paths:
               schema:
                 $ref: '#/components/schemas/CallRefusal'
 
+  # ──────────────────────────── TikTok Shop ────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopOrders
+      summary: The TikTok Shop buyer's orders
+      description: |
+        Only the conversation's buyer's orders of the conversation's shop,
+        newest first, at most 10 (docs/ai-connector.md §5.5). `after_sales`
+        lists each order's cancellation, return and refund requests in TikTok's
+        words, or is null when TikTok did not answer for them.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      responses:
+        '200':
+          description: The buyer's orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [orders]
+                properties:
+                  orders:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: '#/components/schemas/TiktokShopOrder'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders/{order_id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/TiktokShopOrderId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopOrder
+      summary: One of the buyer's TikTok Shop orders, with its tracking
+      description: |
+        An order of another buyer is answered exactly as an order that does
+        not exist (`404 order_not_found`).
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/TiktokShopOrderDetail'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopProducts
+      summary: The shop's live products, by title or SKU
+      description: Only products TikTok lists as live (`ACTIVATE`), at most 10.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TiktokShopProductQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/TiktokShopProducts'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/cards:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [AI agent connector]
+      operationId: inclamoAiTiktokShopCard
+      summary: Send a product or order card, only while the conversation is Pending
+      description: |
+        Checked and saved under the conversation's lock, as the protected
+        reply (docs/ai-connector.md §5.4). A product card names a live
+        product of the shop; an order card names one of the buyer's orders.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        $ref: '#/components/requestBodies/TiktokShopCard'
+      responses:
+        '201':
+          $ref: '#/components/responses/TiktokShopCardPosted'
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '403':
+          $ref: '#/components/responses/AiAgentForbidden'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          description: '`not_tiktok_shop`; `not_connected` (the shop is no longer connected, or the installation offers no TikTok Shop); or `conversation_not_pending` with the conversation''s `status`. Nothing was sent.'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        examples: [open]
+        '422':
+          $ref: '#/components/responses/TiktokShopCardRefused'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopConnections
+      summary: The account's TikTok Shop connections
+      description: |
+        Every member may read them: every shop the account connected, the
+        stopped ones too, connected first. No answer carries a token or the
+        shop's cipher.
+      responses:
+        '200':
+          description: The connections, and whether the installation offers TikTok Shop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TiktokShopConnections'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections/connect:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopConnect
+      summary: Start connecting a shop
+      description: |
+        Answers the address of TikTok's authorization page, with a `state`
+        signed for this account and administrator that can be used once within
+        30 minutes. The answer also sets an HttpOnly cookie for the callback
+        path: TikTok's callback connects the shop only in the browser that
+        pressed Connect. The seller authorizes the app on TikTok's page; TikTok
+        then sends the browser back to the installation's callback, which
+        connects every shop the seller authorized, each with an API inbox of
+        its own, and returns to the TikTok Shop settings page with the result.
+        Nothing is copied by hand.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The authorization address.
+          headers:
+            Set-Cookie:
+              description: The callback's cookie (`inclamo_tiktok_shop_connect`, HttpOnly, SameSite=Lax, path `/inclamo/tiktok-shop/callback`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '422':
+          description: '`not_configured` (the installation has no TikTok Shop app) or `encryption_not_configured`, with a message.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/TiktokShopConnectionId'
+    delete:
+      tags: [TikTok Shop connection]
+      operationId: inclamoTiktokShopDisconnect
+      summary: Disconnect a shop
+      description: |
+        The shop's tokens are erased and its inbox stops receiving and
+        sending. Conversations the AI agent holds there are handed to the team.
+        The connection and the inbox stay, with their conversations; Connect
+        brings the shop back to the same inbox. A shop of another account is
+        not found.
+      x-required-role: administrator
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/panel:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanel
+      summary: The TikTok Shop section of a conversation
+      description: |
+        The buyer's orders of the conversation's shop, newest first, at most
+        10, and the order of the buyer's newest order card with its tracking.
+        Read only. TikTok that did not answer is the state `unavailable`, not
+        an error, so the section can say so.
+      responses:
+        '200':
+          description: The section.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, connection, orders, card_order]
+                properties:
+                  state:
+                    type: string
+                    enum: [ready, no_buyer, not_connected, unavailable]
+                    description: |
+                      `ready`: the orders were read. `no_buyer`: TikTok named no
+                      buyer for the conversation. `not_connected`: the shop is no
+                      longer connected, or the installation offers no TikTok
+                      Shop. `unavailable`: TikTok did not answer (`reason`).
+                  reason:
+                    type: string
+                    description: For `unavailable`, what went wrong (for example `throttled`, `unavailable`, `unauthorized`).
+                  connection:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                      shop_name:
+                        type: [string, 'null']
+                      shop_region:
+                        type: [string, 'null']
+                  orders:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: '#/components/schemas/TiktokShopOrder'
+                  card_order:
+                    description: The order of the newest order card in the conversation, when it is one of the buyer's.
+                    oneOf:
+                      - $ref: '#/components/schemas/TiktokShopOrderDetail'
+                      - type: 'null'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/NotTiktokShop'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/orders/{order_id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/TiktokShopOrderId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelOrder
+      summary: One of the buyer's orders, with its tracking
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/TiktokShopOrderDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelProducts
+      summary: The shop's live products, by title or SKU
+      parameters:
+        - $ref: '#/components/parameters/TiktokShopProductQuery'
+      responses:
+        '200':
+          $ref: '#/components/responses/TiktokShopProducts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/tiktok_shop/conversations/{conversation_id}/cards:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [TikTok Shop panel]
+      operationId: inclamoTiktokShopPanelCard
+      summary: Send a product or order card to the buyer
+      requestBody:
+        $ref: '#/components/requestBodies/TiktokShopCard'
+      responses:
+        '201':
+          $ref: '#/components/responses/TiktokShopCardPosted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TiktokShopOrderNotFound'
+        '409':
+          $ref: '#/components/responses/TiktokShopConflict'
+        '502':
+          $ref: '#/components/responses/TiktokShopUnavailable'
+        '422':
+          $ref: '#/components/responses/TiktokShopCardRefused'
+
+  # ──────────────────────────── Posts and Reels ────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/meta/publications:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaPublications
+      summary: Published posts and Reels, newest first
+      description: |
+        At most 24 an answer, from every source of the member or from one. The
+        same post twice (also with the same text and picture) is two
+        publications, and a Reel that Meta lists among the posts too is one.
+        Scheduled and unpublished ones, stories and ads are left out.
+
+        A source that could not be read says so in its `status`; the others are
+        answered all the same. What Meta answered is remembered for a minute,
+        a limit it set too, and any other failure that may pass for 15 seconds.
+        One answer makes a limited number of calls to Meta, so it may hold fewer
+        publications than there are, or none, and still have `page.has_more`.
+      parameters:
+        - name: source
+          in: query
+          description: The `id` of one of `sources`; without it, all of them.
+          schema:
+            type: string
+            examples: ['facebook:100000000000001']
+        - name: binding
+          in: query
+          description: What is bound to the publications.
+          schema:
+            type: string
+            enum: [all, unbound, product, link]
+            default: all
+        - name: query
+          in: query
+          description: A part of the text, of the bound link or of the bound product's title, in any case.
+          schema:
+            type: string
+        - name: fresh
+          in: query
+          description: '`1` asks Meta and the store even for what is remembered.'
+          schema:
+            type: string
+            enum: ['1']
+      responses:
+        '200':
+          description: A part of the list. Without any source to show, the lists are empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationGallery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationSourceNotFound'
+        '422':
+          description: '`invalid_filter`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/publications/more:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaPublicationsMore
+      summary: The same list further on
+      description: |
+        Goes on where the previous answer stopped. It changes nothing; it is a
+        `POST` because a cursor is often longer than an address may be.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cursor]
+              properties:
+                cursor:
+                  type: string
+                  description: The `page.cursor` of the previous answer.
+                source:
+                  type: string
+                  description: As in the first question, like the two below.
+                  examples: ['facebook:100000000000001']
+                binding:
+                  type: string
+                  enum: [all, unbound, product, link]
+                  default: all
+                query:
+                  type: string
+      responses:
+        '200':
+          description: The next part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationGallery'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationSourceNotFound'
+        '422':
+          description: '`invalid_filter` or `invalid_cursor`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/products:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaProductsSearch
+      summary: Search the store's catalogue for a product to bind
+      description: |
+        The search of a conversation's order panel (`inclamoProductsSearch`),
+        with its answers and refusals, for a member who works with the source.
+        No conversation is needed.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          description: The source of the publication the product is for.
+          schema:
+            type: string
+        - name: query
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: after
+          in: query
+          description: The `page.cursor` of the previous answer.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products, page]
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  page:
+                    $ref: '#/components/schemas/Page'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: '`source_not_found`, or `not_connected`: no store is connected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`connection_broken`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`missing_scope` with `missing_scopes`, or a refusal of the store.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/StoreRefusalGateway'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/bindings:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingsChanged
+      summary: What was bound or cleared since a time
+      description: |
+        For the sources of the member, the oldest first, at most 200 an answer.
+        Ask next from `checked_at`: a binding written about then may come twice
+        and none is missed.
+      parameters:
+        - name: since
+          in: query
+          required: true
+          description: ISO 8601 with a time zone; the `checked_at` of the previous answer or of the publications.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The bindings as they are now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bindings, has_more, checked_at]
+                properties:
+                  bindings:
+                    type: array
+                    items:
+                      type: object
+                      required: [source, publication_id, binding]
+                      properties:
+                        source:
+                          type: string
+                        publication_id:
+                          type: string
+                          description: The `id` of the publication.
+                        binding:
+                          $ref: '#/components/schemas/PublicationBinding'
+                  has_more:
+                    type: boolean
+                  checked_at:
+                    type: string
+                    format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: '`invalid_since`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/binding:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingShow
+      summary: What is bound to a publication
+      parameters:
+        - $ref: '#/components/parameters/PublicationRef'
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationNotFound'
+    put:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingReplace
+      summary: Bind a product or a link to a publication
+      description: |
+        Exactly one of `product_id` and `url`; it takes the place of what was
+        bound. The choice that is there already answers `200` and changes
+        nothing, not even the revision. The connected store is asked for the
+        product; a link is only recorded and never opened, and needs no store.
+        Nothing is sent to anyone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publication, revision]
+              properties:
+                publication:
+                  type: string
+                  description: The `ref` of the publication.
+                revision:
+                  type: integer
+                  minimum: 0
+                  description: The `revision` of the binding last seen; 0 when nothing was ever bound.
+                product_id:
+                  type: string
+                  examples: ['gid://shopify/Product/1']
+                url:
+                  type: string
+                  description: |
+                    An absolute `http` or `https` address without a user name or
+                    a password, stored in the form browsers send: at most 2048
+                    characters of it. A host with an invisible character or one
+                    no browser would open is refused.
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: '`publication_not_found`, or for a product `not_connected`: no store is connected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`binding_conflict` with the `binding` as it is now, or for a product `connection_broken`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PublicationBindingConflict'
+                  - $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: |
+            `one_choice_required`, `invalid_url`, `invalid_product`,
+            `invalid_revision`, `product_not_found` (the connected store does not
+            have it), `product_unavailable` (a draft, archived or a gift card),
+            `missing_scope` with `missing_scopes`, or a refusal of the store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/StoreRefusalGateway'
+    delete:
+      tags: [Posts and Reels]
+      operationId: inclamoMetaBindingClear
+      summary: Bind nothing to a publication
+      description: The revision goes on, so an editor left open cannot bring the old choice back.
+      parameters:
+        - $ref: '#/components/parameters/PublicationRef'
+        - name: revision
+          in: query
+          required: true
+          description: The `revision` of the binding last seen.
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicationBinding'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/PublicationNotFound'
+        '409':
+          description: '`binding_conflict`, with the `binding` as it is now.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationBindingConflict'
+        '422':
+          description: '`invalid_revision`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  # ──────────────────────────────── Comments ────────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/meta/comments:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comments]
+      operationId: inclamoMetaComments
+      summary: What Meta allows for the comments of each source, and what is set up
+      description: |
+        Every Facebook Page of the account and the Instagram account linked to
+        it. `access` is what Meta itself says of the Page's token, remembered
+        for a minute, or for 15 seconds when Meta did not answer. A source Meta
+        says nothing of never fails the others. No answer holds a token.
+      x-required-role: administrator
+      parameters:
+        - name: fresh
+          in: query
+          description: '`1` asks Meta even for what is remembered.'
+          schema:
+            type: string
+            enum: ['1']
+      responses:
+        '200':
+          description: The sources; none when the account has no Page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [app, receiver, sources]
+                properties:
+                  app:
+                    type: boolean
+                    description: Whether the installation has a Facebook app. Without one Meta is not asked and every `access` is `unavailable`.
+                  receiver:
+                    type: boolean
+                    description: Whether this helpdesk takes comments in. While it does not, nothing can be set up; access can be given.
+                  sources:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommentSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotOffered'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsSetUp
+      summary: Set up the comments of one source
+      description: |
+        The last step of the wizard. Comments are taken in from this moment,
+        which the server records once; nothing older ever is. The same choice
+        again changes nothing. The Page's subscription at Meta is brought in
+        order in the same request; when Meta refuses that, the source stays set
+        up and `setup.subscription` says so. The settings of private messages
+        are not touched.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, modes]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+                  examples: ['facebook:100000000000001']
+                modes:
+                  type: object
+                  description: The choice for the two kinds of comments that have one.
+                  required: [product_question, link_request]
+                  additionalProperties: false
+                  properties:
+                    product_question:
+                      $ref: '#/components/schemas/CommentChoice'
+                    link_request:
+                      $ref: '#/components/schemas/CommentChoice'
+      responses:
+        '200':
+          description: The source was set up with the same choice before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '201':
+          description: The source is set up now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '409':
+          description: '`already_set_up`: with other choices, which `source` has. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceRefusal'
+        '422':
+          description: |
+            `invalid_modes`; `receiver_not_ready`: this helpdesk does not take
+            comments in; or `permission_missing` with the `source`: Meta does
+            not let its comments be received. Nothing was set up.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CommentSourceRefusal'
+                  - $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/MetaUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comments/access:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsAccess
+      summary: Take a Facebook login for the Page of a source
+      description: |
+        The login's token is exchanged for a lasting one, the Page is looked for
+        among all the Pages the login gives, and what its token may do is
+        compared with what the stored one may. A login that could do less for
+        this Page is refused and the stored access is kept. Nothing is written
+        before all of that is known. What is set up stays as it is.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, user_token]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`; the access is that of its Page, for both networks.
+                user_token:
+                  type: string
+                  description: The token the Facebook login gave the browser. It is never logged or answered.
+                  writeOnly: true
+      responses:
+        '200':
+          description: The new access is stored. It may still lack a permission the person did not grant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    description: The sources of this inbox.
+                    items:
+                      $ref: '#/components/schemas/CommentSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: |
+            `login_refused`: Meta does not accept the login. `page_not_offered`:
+            the person does not manage this Page or left it out.
+            `fewer_permissions` with `lost`: the login could do less than the
+            stored access. `not_configured`: the installation has no Facebook
+            app. The stored access was kept.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      lost:
+                        type: array
+                        description: For `fewer_permissions`, Meta's names of what the login lacks.
+                        items:
+                          type: string
+                          examples: [instagram_manage_messages]
+        '502':
+          $ref: '#/components/responses/MetaUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comments/subscription:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsSubscription
+      summary: Try the subscription of a source again
+      description: |
+        Has Meta send the comments of a source that is set up. The result is in
+        `setup.subscription`; Meta's refusal is not an error of this call. While
+        someone else is at the same Page, the answer is how it stands.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+      responses:
+        '200':
+          description: The source as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: '`not_set_up`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
 components:
   securitySchemes:
     userApiKey:
@@ -3552,6 +4535,35 @@ components:
       schema:
         type: integer
 
+    TiktokShopOrderId:
+      name: order_id
+      in: path
+      required: true
+      description: TikTok's order id.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{1,64}$'
+    TiktokShopConnectionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    PublicationRef:
+      name: publication
+      in: query
+      required: true
+      description: The `ref` of a publication, as the helpdesk gave it for this account.
+      schema:
+        type: string
+    TiktokShopProductQuery:
+      name: query
+      in: query
+      description: Words of the product's title, or its SKU. Without it, the first live products.
+      schema:
+        type: string
+        maxLength: 200
+
   requestBodies:
     OrderPreview:
       required: true
@@ -3566,6 +4578,12 @@ components:
               params:
                 type: object
                 additionalProperties: true
+    TiktokShopCard:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TiktokShopCard'
 
   responses:
     Unauthorized:
@@ -3860,7 +4878,7 @@ components:
           schema:
             $ref: '#/components/schemas/ChatwootError'
     AiProposalRefused:
-      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`).
+      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, or `tiktok_shop_conversation` in a TikTok Shop conversation, whose orders are TikTok's).
       content:
         application/json:
           schema:
@@ -3900,6 +4918,111 @@ components:
                 type: array
                 items:
                   type: string
+
+    PublicationSourceNotFound:
+      description: '`source_not_found`: not a source the member works with now, for whatever reason.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    PublicationNotFound:
+      description: '`publication_not_found`: not a publication of a source the member works with now, for whatever reason.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    PublicationBinding:
+      description: The binding as it is now.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [binding]
+            properties:
+              binding:
+                $ref: '#/components/schemas/PublicationBinding'
+    CommentsNotOffered:
+      description: '`not_offered`: the installation does not offer comments to this account.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentSourceNotFound:
+      description: '`source_not_found`: not a source of the account, for whatever reason; or `not_offered`: the installation does not offer comments to this account.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    MetaUnavailable:
+      description: '`meta_unavailable`: Meta did not say what was needed. Nothing was changed.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    NotTiktokShop:
+      description: '`not_tiktok_shop`: the conversation is not a TikTok Shop conversation.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopConversation:
+      description: '`tiktok_shop_conversation`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is linked to it.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopConflict:
+      description: |
+        `not_tiktok_shop`: the conversation is not a TikTok Shop conversation.
+        `not_connected`: the shop is no longer connected (the dashboard's
+        answer adds the connection's `status`). `not_configured` (dashboard
+        only): the installation offers no TikTok Shop; the AI agent is
+        answered `not_connected`. TikTok was not asked.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopUnavailable:
+      description: '`tiktok_unavailable`: TikTok did not answer or refused the shop''s token; `reason` names what went wrong (for example `throttled`, `unavailable`, `unauthorized`).'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopOrderNotFound:
+      description: '`order_not_found`: no such order, or not one of the buyer''s.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    TiktokShopProducts:
+      description: The live products found, at most 10.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [products]
+            properties:
+              products:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: '#/components/schemas/TiktokShopProduct'
+    TiktokShopCardPosted:
+      description: Sent; the id of the card's message in the conversation.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id:
+                type: integer
+    TiktokShopCardRefused:
+      description: '`product_not_live` (the product is not live on TikTok), or `invalid_request`.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
 
   schemas:
     ChatwootError:
@@ -4815,7 +5938,8 @@ components:
           type: boolean
         state:
           type: string
-          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched]
+          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched, tiktok_shop]
+          description: '`tiktok_shop`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is read for it.'
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -5504,6 +6628,10 @@ components:
         id:
           type: integer
           description: The conversation's display id.
+        channel:
+          type: ['string', 'null']
+          enum: [tiktok_shop, null]
+          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), otherwise null.'
         status:
           type: string
         inbox_id:
@@ -5623,3 +6751,407 @@ components:
           type: string
         message:
           type: string
+    TiktokShopOrder:
+      type: object
+      description: A TikTok Shop order, as docs/ai-connector.md §5.5 names its fields.
+      required: [id, status, created_at, updated_at, total, items, packages, after_sales]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          description: TikTok's order status (for example `AWAITING_SHIPMENT`, `IN_TRANSIT`, `DELIVERED`).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        total:
+          $ref: '#/components/schemas/Money'
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: {type: string}
+              sku_id: {type: string}
+              title: {type: string}
+              quantity: {type: integer}
+        packages:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string}
+              status: {type: ['string', 'null']}
+              carrier: {type: ['string', 'null']}
+              tracking_number: {type: ['string', 'null']}
+        after_sales:
+          type: ['array', 'null']
+          description: |
+            The order's cancellation, return and refund requests, newest first,
+            as TikTok's Return and Refund API names them; `[]` for none, null
+            when TikTok did not answer for them.
+          items:
+            type: object
+            properties:
+              id:
+                type: ['string', 'null']
+                description: TikTok's cancellation or return id.
+              type:
+                type: string
+                description: TikTok's `cancel_type` (`BUYER_CANCEL`, `CANCEL`) or `return_type` (`REFUND`, `RETURN_AND_REFUND`, `REPLACEMENT`, `EXCHANGE`).
+              status:
+                type: string
+                description: TikTok's `cancel_status` or `return_status` (for example `CANCELLATION_REQUEST_PENDING`, `AWAITING_BUYER_SHIP`).
+    TiktokShopOrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/TiktokShopOrder'
+        - type: object
+          required: [tracking]
+          properties:
+            tracking:
+              type: array
+              description: The carrier's events, newest first.
+              items:
+                type: object
+                properties:
+                  time: {type: ['string', 'null'], format: date-time}
+                  description: {type: string}
+    TiktokShopProduct:
+      type: object
+      required: [product_id, sku_id, title, price, stock, status]
+      properties:
+        product_id: {type: string}
+        sku_id: {type: string}
+        title: {type: string}
+        price:
+          $ref: '#/components/schemas/Money'
+        stock:
+          type: [integer, 'null']
+        status:
+          type: string
+          examples: [ACTIVATE]
+    TiktokShopCard:
+      oneOf:
+        - type: object
+          required: [type, product_id]
+          properties:
+            type:
+              const: product
+            product_id:
+              type: string
+            sku_id:
+              type: string
+        - type: object
+          required: [type, order_id]
+          properties:
+            type:
+              const: order
+            order_id:
+              type: string
+    TiktokShopConnections:
+      type: object
+      required: [configured, encryption_configured, connections]
+      properties:
+        configured:
+          type: boolean
+          description: Whether this installation offers TikTok Shop at all.
+        encryption_configured:
+          type: boolean
+          description: Whether a shop can be connected here; its tokens are stored encrypted.
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiktokShopConnection'
+    TiktokShopConnection:
+      type: object
+      required: [id, shop_id, shop_name, shop_region, status, reason, inbox_id, inbox_name, ai_agent, connected_at, disconnected_at, authorization_expires_at]
+      properties:
+        id: {type: integer}
+        shop_id: {type: string}
+        shop_name: {type: ['string', 'null']}
+        shop_region: {type: ['string', 'null']}
+        status:
+          type: string
+          description: '`expired` when the authorization ran out, `revoked` when the seller cancelled it or TikTok refused its renewal, `disconnected` by an administrator or a deleted inbox.'
+          enum: [connected, expired, revoked, disconnected]
+        reason:
+          type: ['string', 'null']
+          description: Why a stopped shop stopped, a short code (for example `seller_deauthorization`, `refresh_refused`, `inbox_deleted`); null while connected.
+        inbox_id: {type: ['integer', 'null']}
+        inbox_name: {type: ['string', 'null']}
+        ai_agent:
+          type: boolean
+          description: Whether the account's AI agent answers in the shop's inbox; otherwise the team does.
+        connected_at: {type: ['string', 'null'], format: date-time}
+        disconnected_at: {type: ['string', 'null'], format: date-time}
+        authorization_expires_at:
+          type: ['string', 'null']
+          format: date-time
+          description: When the seller's authorization ends, after which the shop must be connected again; null once stopped.
+      additionalProperties: true
+    PublicationGallery:
+      type: object
+      required: [publications, page, sources, catalogue, checked_at]
+      properties:
+        publications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Publication'
+        page:
+          type: object
+          required: [has_more, cursor, searched_to]
+          properties:
+            has_more:
+              type: boolean
+            cursor:
+              type: [string, 'null']
+            searched_to:
+              type: [string, 'null']
+              format: date-time
+              description: Down to which date publications were looked at, when the answer stopped before it was full; otherwise null.
+        sources:
+          type: array
+          description: Every source the member works with, also when one was asked for.
+          items:
+            $ref: '#/components/schemas/PublicationSource'
+        catalogue:
+          type: object
+          required: [available, error, missing_scopes]
+          description: Whether products can be chosen, as far as the store connection shows; the store is not asked.
+          properties:
+            available:
+              type: boolean
+            error:
+              type: [string, 'null']
+              enum: [not_connected, connection_broken, missing_scope, null]
+            missing_scopes:
+              type: array
+              items:
+                type: string
+        checked_at:
+          type: string
+          format: date-time
+          description: The `since` for the bindings that change from now on.
+    PublicationSource:
+      type: object
+      required: [id, network, inbox_id, name, status, missing]
+      properties:
+        id:
+          type: string
+          examples: ['facebook:100000000000001', 'instagram:17840000000000001']
+        network:
+          type: string
+          enum: [facebook, instagram]
+        inbox_id:
+          type: integer
+          description: The inbox of the Page, for its Instagram account too.
+        name:
+          type: string
+        status:
+          type: [string, 'null']
+          description: |
+            How reading its posts, or its Instagram media, went: `reconnect`
+            when the Page must be connected again, `permission` when the
+            connection may not read them, `rate_limited` and `unavailable` when
+            it may work later. Null when this answer did not read them: what an
+            earlier answer to the same question said still holds.
+          enum: [ok, reconnect, permission, rate_limited, unavailable, null]
+        missing:
+          type: [array, 'null']
+          description: |
+            `reels` when the Reels of a Page could not be read, whether or not
+            its posts could. Null when this answer did not read the
+            Reels (of an Instagram account, when it did not read the account):
+            what an earlier answer to the same question said still holds.
+          items:
+            type: string
+            enum: [reels]
+    Publication:
+      type: object
+      required: [ref, id, source, network, type, caption, account_name, permalink, preview_url, published_at, bindable, binding]
+      properties:
+        ref:
+          type: [string, 'null']
+          description: What the other calls name it by. Null when it is not `bindable`.
+        id:
+          type: string
+          description: Meta's id; unique within the source.
+        source:
+          type: string
+        network:
+          type: string
+          enum: [facebook, instagram]
+        type:
+          type: string
+          enum: [post, reel]
+        caption:
+          type: [string, 'null']
+        account_name:
+          type: string
+        permalink:
+          type: [string, 'null']
+        preview_url:
+          type: [string, 'null']
+          description: A picture at Meta. Its address stops working after a while; a fresh answer has a new one.
+        published_at:
+          type: string
+          format: date-time
+        bindable:
+          type: boolean
+          description: False for a Reel whose post Meta has not named yet.
+        binding:
+          $ref: '#/components/schemas/PublicationBinding'
+    PublicationBinding:
+      type: object
+      required: [revision, product, url, updated_at, updated_by]
+      description: A product, a link or nothing.
+      properties:
+        revision:
+          type: integer
+          description: Raised by every change, clearing too; 0 when nothing was ever bound.
+        product:
+          type: [object, 'null']
+          required: [id, title, image_url, online_store_url, state]
+          properties:
+            id:
+              type: string
+            title:
+              type: [string, 'null']
+            image_url:
+              type: [string, 'null']
+            online_store_url:
+              type: [string, 'null']
+            state:
+              type: string
+              description: |
+                As the connected store has it now: `active` can be offered,
+                `inactive` is a draft, archived or a gift card, `missing` is not
+                in the store, `unknown` when the store could not be asked. The
+                title is null for the last two.
+              enum: [active, inactive, missing, unknown]
+        url:
+          type: [string, 'null']
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+        updated_by:
+          $ref: '#/components/schemas/PersonRef'
+    PublicationBindingConflict:
+      type: object
+      required: [error, message, binding]
+      properties:
+        error:
+          const: binding_conflict
+        message:
+          type: string
+        binding:
+          $ref: '#/components/schemas/PublicationBinding'
+    CommentChoice:
+      type: string
+      enum: [draft, automatic]
+      description: '`draft`: a person checks the reply first; `automatic`: it is sent by itself.'
+    CommentSource:
+      type: object
+      required: [id, network, inbox_id, name, access, setup]
+      description: A Facebook Page, or the Instagram account linked to one.
+      properties:
+        id:
+          type: string
+          examples: ['facebook:100000000000001']
+        network:
+          type: string
+          enum: [facebook, instagram]
+        inbox_id:
+          type: integer
+        name:
+          type: string
+          description: The name of the Page's inbox.
+        access:
+          type: object
+          required: [status, missing, receive, answer, private_messages]
+          properties:
+            status:
+              type: string
+              enum: [ok, permission, reconnect, rate_limited, unavailable]
+              description: |
+                `permission`: some of `missing` was not granted, or was taken
+                back. `reconnect`: Meta does not accept the access for this
+                Page, or no longer does. The last two: Meta did not say.
+            missing:
+              type: array
+              description: Meta's names of the permissions that are missing, for `permission`.
+              items:
+                type: string
+            receive:
+              type: [boolean, 'null']
+              description: Whether comments can come in; null when Meta did not say.
+            answer:
+              type: [boolean, 'null']
+              description: Whether they can be answered and hidden; null when Meta did not say.
+            private_messages:
+              type: [boolean, 'null']
+              description: |
+                Whether this access still has what the private messages of the
+                source need; null when Meta did not say.
+        setup:
+          type: [object, 'null']
+          description: Null until an administrator sets the source up; no comments come in before.
+          required: [activated_at, activated_by, modes, subscription]
+          properties:
+            activated_at:
+              type: string
+              format: date-time
+              description: Nothing older is taken in.
+            activated_by:
+              $ref: '#/components/schemas/PersonRef'
+            modes:
+              type: object
+              description: What happens to each kind of comment; the last four are fixed.
+              required: [product_question, link_request, complaint, criticism, insult, spam]
+              properties:
+                product_question:
+                  $ref: '#/components/schemas/CommentChoice'
+                link_request:
+                  $ref: '#/components/schemas/CommentChoice'
+                complaint:
+                  const: staff
+                criticism:
+                  const: staff
+                insult:
+                  const: staff
+                spam:
+                  const: skip
+            subscription:
+              type: object
+              description: What Meta said last of sending the comments.
+              required: [status, problem, checked_at]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, active, failed]
+                problem:
+                  type: [string, 'null']
+                  enum: [permission, reconnect, rate_limited, unavailable, null]
+                checked_at:
+                  type: [string, 'null']
+                  format: date-time
+    CommentSourceAnswer:
+      type: object
+      required: [source]
+      properties:
+        source:
+          $ref: '#/components/schemas/CommentSource'
+    CommentSourceRefusal:
+      type: object
+      required: [error, message, source]
+      properties:
+        error:
+          type: string
+          enum: [already_set_up, permission_missing]
+        message:
+          type: string
+        source:
+          $ref: '#/components/schemas/CommentSource'

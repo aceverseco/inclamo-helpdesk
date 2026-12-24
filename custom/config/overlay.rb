@@ -114,6 +114,10 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # A website visitor's request for a voice session: the page and the time zone
 # (Api::V1::Widget::Inclamo::VoiceSessionsController). Whole names only.
 Rails.application.config.filter_parameters |= [/\Apage_origin\z/, /\Atime_zone\z/]
+# TikTok Shop: the seller's tokens and authorization code (the callback's
+# `code` is hidden above, its single-use `state` here, as a whole name), the
+# app's secret, and the content of a buyer's message in TikTok's webhook.
+Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -130,6 +134,37 @@ Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.i
 # again after every code reload.
 Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
+end
+
+# A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
+# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
+# no extension hook, so it is prepended here, again after every code reload.
+Rails.application.config.to_prepare do
+  SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
+end
+
+# The dashboard's page says whether this installation has a TikTok Shop app
+# (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
+# Comments under posts and Reels: the dashboard's page says whether this
+# installation offers them (Inclamo::Meta::DashboardConfig), and the one
+# subscription a Page has at Meta stays right when Chatwoot writes it
+# (Inclamo::Meta::ConnectedPage). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::Meta::DashboardConfig)
+  Channel::FacebookPage.prepend(Inclamo::Meta::ConnectedPage)
+end
+
+# Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
+# contact is named there by TikTok's buyer id, which is not a secret
+# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
+    Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
+  end
 end
 
 # Locales of the overlay's backend messages.
@@ -164,6 +199,19 @@ if defined?(Sidekiq::Cron::Job)
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')
+    # TikTok Shop (docs/tiktok-shop-channel.md): messages the webhook missed,
+    # access tokens that run out soon, the shops' products. Each does nothing
+    # on an installation without the TikTok Shop app.
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_reconcile_job', cron: '*/10 * * * *',
+                              class: 'Inclamo::TiktokShop::ReconcileJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_token_refresh_job', cron: '15 * * * *',
+                              class: 'Inclamo::TiktokShop::TokenRefreshJob', queue: 'scheduled_jobs')
+    Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_catalog_sync_job', cron: '30 2 * * *',
+                              class: 'Inclamo::TiktokShop::CatalogSyncJob', queue: 'scheduled_jobs')
+    # Pages whose subscription to comments at Meta is not known to be right
+    # (docs/meta-comments.md), once an hour.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *',
+                              class: 'Inclamo::Meta::SubscriptionRepairJob', queue: 'scheduled_jobs')
   end
 end
 

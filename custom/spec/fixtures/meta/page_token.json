@@ -1,0 +1,38 @@
+{
+  "data": {
+    "app_id": "900000000000001",
+    "type": "PAGE",
+    "application": "Example Helpdesk",
+    "data_access_expires_at": 0,
+    "expires_at": 0,
+    "is_valid": true,
+    "issued_at": 1766480400,
+    "profile_id": "100000000000001",
+    "scopes": [
+      "pages_show_list",
+      "business_management",
+      "pages_messaging",
+      "instagram_basic",
+      "instagram_manage_comments",
+      "instagram_manage_messages",
+      "pages_read_engagement",
+      "pages_manage_metadata",
+      "pages_read_user_content",
+      "pages_manage_engagement",
+      "public_profile"
+    ],
+    "granular_scopes": [
+      { "scope": "pages_show_list" },
+      { "scope": "business_management", "target_ids": ["500000000000001"] },
+      { "scope": "pages_messaging", "target_ids": ["100000000000001"] },
+      { "scope": "instagram_basic" },
+      { "scope": "instagram_manage_comments", "target_ids": ["17840000000000001"] },
+      { "scope": "instagram_manage_messages" },
+      { "scope": "pages_read_engagement", "target_ids": ["100000000000001", "100000000000009"] },
+      { "scope": "pages_manage_metadata", "target_ids": ["100000000000001"] },
+      { "scope": "pages_read_user_content" },
+      { "scope": "pages_manage_engagement" }
+    ],
+    "user_id": "300000000000001"
+  }
+}

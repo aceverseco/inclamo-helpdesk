@@ -20,9 +20,19 @@ RSpec.describe 'Inclamo overlay status', type: :request do
     expect(response.parsed_body).to eq(
       'overlay_version' => Inclamo::Overlay.version,
       'chatwoot_version' => Inclamo::Overlay.chatwoot_version,
-      'migrations_pending' => false
+      'migrations_pending' => false,
+      'meta_comments' => false
     )
     expect(Inclamo::Overlay.chatwoot_version).to eq("v#{Chatwoot.config[:version]}")
+  end
+
+  it 'says whether the installation offers comments to this account' do
+    offered = ["#{account.id}0", account.id.to_s, '*'].map do |accounts|
+      with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts) { get path, headers: agent.create_new_auth_token, as: :json }
+      response.parsed_body['meta_comments']
+    end
+
+    expect(offered).to eq([false, true, true])
   end
 
   it 'does not answer a user of another account' do

@@ -3,16 +3,6 @@
 module Inclamo
   module Shopify
     module Actions
-      # The store said no: nothing was changed.
-      class Refused < StandardError
-        attr_reader :code
-
-        def initialize(code, message = nil)
-          super(message || code)
-          @code = code
-        end
-      end
-
       # One order action. `call` returns :accepted or :running, raises Refused
       # when the store or the order does not allow it, and lets errors of the
       # store connection through. It must be safe to call again with the same

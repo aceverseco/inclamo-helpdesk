@@ -245,6 +245,107 @@ en:
         invalid_label: Labels of the AI agent start with inclamo_ and hold only lower case letters, digits, _ and -.
         conversation_not_pending: The conversation is no longer the AI agent's. Nothing was posted; do not send this reply again.
         empty_reply: A reply needs text.
+        # TikTok Shop conversations (docs/ai-connector.md §5.5).
+        not_tiktok_shop: This conversation is not a TikTok Shop conversation.
+        order_not_found: The buyer has no such order in this shop.
+        product_not_live: The product is not live in this shop on TikTok, so it cannot be sent as a card.
+        invalid_request: Name a product or an order to send as a card.
+        not_connected: This TikTok Shop is no longer connected, so nothing can be read or sent for this conversation.
+        tiktok_unavailable: TikTok did not answer. Try again later.
+    # TikTok Shop (docs/tiktok-shop-channel.md). buyer_name is stored as a
+    # contact's name, so it is written in the account's language;
+    # custom/config/locales/uk.yml has it too.
+    tiktok_shop:
+      buyer_name: TikTok Shop buyer
+      # Why a reply did not leave for TikTok Shop
+      # (Inclamo::TiktokShop::SendService): stored on the message as its
+      # error, in the account's language; uk.yml has them too.
+      send_errors:
+        not_connected: This TikTok Shop is not connected, so the reply was not sent. An administrator can connect it again.
+        not_configured: TikTok Shop is not set up on this installation, or the shop holds no authorization, so the reply was not sent.
+        no_conversation: This conversation is not linked to a TikTok Shop conversation, so the reply was not sent.
+        nothing_left: Nothing is left to send once links, web addresses and email addresses are taken out. TikTok Shop does not allow links in messages; send a product or order card instead.
+        unsupported_content: TikTok Shop cannot show this kind of message, so it was not sent.
+        card_not_checked: This card was not checked against TikTok Shop, so it was not sent. Send product and order cards from the conversation's TikTok Shop panel.
+        unsupported_attachment: TikTok Shop takes only images (JPG, PNG, GIF or WebP) of at most 10 MB, so the reply was not sent.
+        conversation_closed: "TikTok Shop does not allow messages in this conversation now, so the reply was not sent (%{reason})."
+        refused: "TikTok Shop refused the reply (%{reason})."
+        unauthorized: "TikTok Shop did not accept the shop's authorization, so the reply was not sent. An administrator may need to connect the shop again (%{reason})."
+        throttled: "TikTok Shop is taking too many requests now, so the reply was not sent. Retry later (%{reason})."
+        unreachable: TikTok Shop could not be reached, so the reply was not sent. Retry in a moment.
+        outcome_unknown: "TikTok Shop did not confirm the reply (%{reason}). It may have reached the buyer: check in TikTok Shop before you retry."
+        unexpected: The reply could not be sent to TikTok Shop. Retry in a moment.
+        partly_sent: "%{sent} of %{total} messages of this reply were sent; Retry sends the rest."
+      errors:
+        forbidden: Only an administrator can connect or disconnect a TikTok Shop.
+        not_configured: TikTok Shop is not set up on this installation.
+        encryption_not_configured: Encryption must be configured on this installation before a TikTok Shop can be connected.
+        not_tiktok_shop: This conversation is not a TikTok Shop conversation.
+        not_connected: This TikTok Shop is no longer connected. An administrator can connect it again.
+        order_not_found: The buyer has no such order in this shop.
+        product_not_live: The product is not live in this shop on TikTok, so it cannot be sent as a card.
+        tiktok_unavailable: TikTok did not answer. Try again in a moment.
+        invalid_request: Name a product or an order to send as a card.
+      # The text of a card's message in the conversation, for the team: the
+      # buyer receives TikTok's own card. In the account's language;
+      # custom/config/locales/uk.yml has it too.
+      cards:
+        product: "Product card: %{title}"
+        order: "Order card: %{id}"
+      # What a TikTok Shop message that is not plain text shows in the
+      # conversation (Inclamo::TiktokShop::Inbound::Content), written in the
+      # account's language; custom/config/locales/uk.yml has the same keys.
+      inbound:
+        product_card: "Product card: TikTok product %{id}"
+        buyer_enter_from_product: "The buyer came from TikTok product %{id}"
+        order_card: "Order card: TikTok order %{id}"
+        buyer_enter_from_order: "The buyer came from TikTok order %{id}"
+        logistics_card: "Delivery card: TikTok order %{id}"
+        return_refund_card: "Return or refund card: TikTok order %{id}"
+        coupon_card: "Coupon card: TikTok coupon %{id}"
+        video: "[A video. It can be watched in TikTok Shop Seller Center.]"
+        image_unavailable: "[An image that could not be copied. It can be seen in TikTok Shop Seller Center.]"
+        unsupported: "[A message the helpdesk cannot show. It can be seen in TikTok Shop Seller Center.]"
+      # The page of the authorization callback when it names no account of
+      # this installation (Inclamo::TiktokShop::CallbacksController).
+      callback:
+        title: TikTok Shop
+        invalid_state: This authorization did not start from the helpdesk, or the address was changed. In the helpdesk, open Settings, then TikTok Shop, and press Connect.
+        not_configured: TikTok Shop is not set up on this installation.
+        open_helpdesk: Open the helpdesk
+    # Published posts and Reels and what is bound to them;
+    # custom/config/locales/uk.yml has the same keys.
+    meta_publications:
+      errors:
+        source_not_found: This Page or Instagram account is not available to you.
+        publication_not_found: This publication is not available to you. Refresh the list.
+        invalid_filter: "Choose one of the filters: all, unbound, product or link."
+        invalid_cursor: The list cannot be continued from here. Refresh it.
+        invalid_since: Name the time of the last check.
+        invalid_revision: Open the publication again to see its current choice.
+        one_choice_required: Choose a product or enter a link, one of the two.
+        invalid_url: "Enter a full web address that starts with https:// or http://, without spaces, a user name or a password."
+        invalid_product: This is not a product of the store.
+        product_not_found: The connected store does not have this product.
+        product_unavailable: This product cannot be offered now. It is a draft, archived or a gift card.
+        binding_conflict: Someone else changed the choice for this publication. Nothing was saved; check the current choice.
+    # Comments under posts and Reels: what Meta allows and what is set up;
+    # custom/config/locales/uk.yml has the same keys.
+    meta_comments:
+      errors:
+        forbidden: Only administrators can set up comments.
+        not_offered: Comments are not available in this account.
+        source_not_found: This Page or Instagram account is not available to you.
+        invalid_modes: Choose what happens to questions about a product and to requests for a link.
+        receiver_not_ready: This helpdesk does not take comments in yet, so they cannot be set up.
+        permission_missing: Facebook does not let the helpdesk receive comments here. Give access first. Nothing was set up.
+        already_set_up: Someone else has already set up comments here with other choices. Nothing was changed.
+        meta_unavailable: Facebook did not answer. Nothing was changed; try again in a minute.
+        not_configured: This installation has no Facebook app.
+        login_refused: Facebook did not accept the login. Nothing was changed; log in again.
+        page_not_offered: This login does not give access to the Page. Nothing was changed. Log in as a person who manages the Page and leave the Page selected.
+        fewer_permissions: This login allows less than the access the Page has now, so the earlier access was kept. Log in again and allow everything.
+        not_set_up: Comments are not set up here.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

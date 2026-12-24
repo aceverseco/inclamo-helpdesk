@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+# The comments of one Facebook Page or Instagram account that an administrator
+# set up (capability meta-comment-access): what happens to each kind of comment,
+# and since when they are taken in. No row means that they are off. The row
+# goes with the inbox, so a Page connected anew is set up anew.
+class Inclamo::MetaCommentSource < ApplicationRecord
+  NETWORKS = %w[facebook instagram].freeze
+  SUBSCRIPTION_STATUSES = %w[pending active failed].freeze
+  CHECKED_EVERY = 1.day
+
+  belongs_to :account
+  belongs_to :inbox
+  belongs_to :activated_by, class_name: 'User', optional: true
+
+  validates :network, inclusion: { in: NETWORKS }
+  validates :source_id, :activated_at, presence: true
+  validates :subscription_status, inclusion: { in: SUBSCRIPTION_STATUSES }
+  validate :known_modes
+
+  # Those of the inboxes of a Page, whichever accounts connected it: the
+  # Page's own and those of the Instagram accounts linked to it.
+  scope :of_page, lambda { |page_id|
+    pages = Channel::FacebookPage.where(page_id: page_id)
+    where(inbox_id: Inbox.where(channel_type: 'Channel::FacebookPage', channel_id: pages.select(:id)).select(:id))
+  }
+
+  # Records that `source` (Inclamo::Meta::Source) starts now. Nil when it was
+  # set up already, by whoever was first.
+  def self.start(account, source, modes:, user:)
+    transaction(requires_new: true) do
+      create!(account: account, inbox: source.inbox, network: source.network, source_id: source.external_id,
+              modes: modes, activated_at: Time.current, activated_by: user)
+    end
+  rescue ActiveRecord::RecordNotUnique
+    nil
+  end
+
+  # As Inclamo::Meta::Source#id.
+  def source
+    "#{network}:#{source_id}"
+  end
+
+  # Whether comments are to come in: the operator may stop offering them to
+  # the account, which keeps what was set up.
+  def wanted?
+    Inclamo::Meta::Comments.receiver_ready? && Inclamo::Meta::Comments.offered_to?(account_id)
+  end
+
+  # Whether the subscription at Meta has to be looked at.
+  def subscription_due?
+    return true if subscription_checked_at.nil?
+    return subscription_status != 'pending' unless wanted?
+
+    subscription_status != 'active' || subscription_checked_at < CHECKED_EVERY.ago
+  end
+
+  private
+
+  def known_modes
+    chosen = modes.slice(*Inclamo::Meta::Comments::CHOSEN) if modes.is_a?(Hash)
+    errors.add(:modes, 'must say what happens to every kind of comment') if chosen.nil? || Inclamo::Meta::Comments.modes(chosen) != modes
+  end
+end

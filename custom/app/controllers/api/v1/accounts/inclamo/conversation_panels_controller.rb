@@ -4,6 +4,10 @@
 # agent chose for the contact, and lookup of an order by its number. Open to
 # every member who may see the conversation.
 class Api::V1::Accounts::Inclamo::ConversationPanelsController < Api::V1::Accounts::Conversations::BaseController
+  # A TikTok Shop buyer is never linked to the store's customers or orders
+  # (capability tiktok-shop-channel): their orders are TikTok's.
+  before_action :refuse_tiktok_shop_conversation, only: %i[choose_customer lookup mark_order]
+
   def show
     render json: panel.as_json(after: params[:after].presence)
   end
@@ -89,5 +93,11 @@ class Api::V1::Accounts::Inclamo::ConversationPanelsController < Api::V1::Accoun
 
   def connection
     ::Inclamo::ShopifyConnection.working.find_by(account_id: Current.account.id)
+  end
+
+  def refuse_tiktok_shop_conversation
+    return unless ::Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+
+    render json: { error: 'tiktok_shop_conversation' }, status: :conflict
   end
 end

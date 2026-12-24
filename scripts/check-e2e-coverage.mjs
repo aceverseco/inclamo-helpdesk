@@ -58,6 +58,9 @@ const FILES = {
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
+  'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
+  'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
+  'meta-comment-access': ['meta-comment-access.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -112,7 +115,7 @@ const ELSEWHERE = {
   'meta-page-connection › Page connection requests Instagram messaging permissions › First-time client connects a Page with a linked Instagram account':
     'the permission set requested is covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js; receiving and answering Instagram direct messages needs a real Meta login, which the tests cannot perform; no automated test covers it, and it is checked by hand on a live instance before release',
   'meta-page-connection › Page connection requests Instagram messaging permissions › Connection from the onboarding form':
-    'the test installation has no Meta app, so the form cannot start the login; covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js (the settings screen and the onboarding form take the login from one flow, and that flow requests the Page and Instagram permissions)',
+    "after the login the form goes on through Chatwoot's own calls to graph.facebook.com, which the test installation does not reach; covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js (the settings screen and the onboarding form take the login from one flow, and that flow requests the Page and Instagram permissions)",
   'meta-page-connection › Messenger works without Instagram › Administrator declines the Instagram permissions':
     "declining permissions in Meta's dialog and Messenger delivery need a real Meta login, which the tests cannot perform; no automated test covers them, and they are checked by hand on a live instance before release",
   'meta-page-connection › Messenger works without Instagram › Page without Instagram':
@@ -169,11 +172,20 @@ for (const dir of specsDirs) {
 if (scenarios.length === 0) throw new Error('No behavior scenarios found');
 
 const tests = {};
+// A mapped file that does not exist is a problem of its capability only: its
+// scenarios are then reported without a test, and the other capabilities are
+// still checked.
+const missingFiles = [];
 for (const [capability, files] of Object.entries(FILES)) {
   tests[capability] = [];
   for (const name of files) {
+    const path = join(root, 'e2e', 'tests', name);
+    if (!existsSync(path)) {
+      missingFiles.push(`${capability}: the end-to-end file e2e/tests/${name} does not exist`);
+      continue;
+    }
     let requirement = null;
-    for (const line of readFileSync(join(root, 'e2e', 'tests', name), 'utf8').split('\n')) {
+    for (const line of readFileSync(path, 'utf8').split('\n')) {
       const describe = line.match(/^test\.describe\((['"`])(.+)\1,/);
       const test = line.match(/^\s*test\((['"`])(.+?)\1,/);
       if (describe) requirement = describe[2];
@@ -183,7 +195,7 @@ for (const [capability, files] of Object.entries(FILES)) {
   }
 }
 
-const problems = [];
+const problems = [...missingFiles];
 const key = entry => `${entry.capability} › ${entry.requirement} › ${entry.scenario}`;
 for (const entry of scenarios) {
   if (ELSEWHERE[key(entry)]) continue;

@@ -34,7 +34,7 @@ What each scope is for:
 | `read_orders` | showing orders | the store cannot be connected |
 | `write_orders` | cancelling, refunding, changing the shipping address | those three actions are unavailable |
 | `write_draft_orders` | sending a free replacement; a new order with a payment link | the replacement and the new order are unavailable |
-| `read_products` | sending a free replacement; searching the catalogue for a new order | the replacement and the new order are unavailable |
+| `read_products` | sending a free replacement; searching the catalogue for a new order, and for the product of a post in [Posts & Reels](posts-and-reels.md) | the replacement and the new order are unavailable; a post can be given only a link |
 | `read_locations` | putting refunded items back in stock | a refund still works; the items stay out of stock |
 | `read_merchant_managed_fulfillment_orders` | putting refunded items back in stock | a refund still works; the items stay out of stock |
 | `write_customers` | changing a customer's tags and note | the customer's tags and note are shown but cannot be changed |
