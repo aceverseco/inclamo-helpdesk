@@ -1,8 +1,8 @@
 <script setup>
 // The Pages, Instagram and TikTok accounts of the Comments section
 // (docs/social-comments.md): whether the comments of each are received and, when
-// not, why and since when. An administrator turns one on or off, signs the Page
-// in again and has it checked, and says where to buy for a TikTok account. One that needs attention is always on screen, the
+// not, why and since when. An administrator turns one on or off and has it
+// checked, goes to the setup of comments, where the Page is signed in again, and says where to buy for a TikTok account. One that needs attention is always on screen, the
 // others are a click away.
 import { computed, ref } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
@@ -12,15 +12,17 @@ import { t, has } from '../i18n';
 import { dateTime } from '../format';
 import { commentsApi } from './api';
 import { commentAccounts, isConnectedTiktok, loadComments } from './state';
-import PageSignIn from './PageSignIn';
 import TiktokDisconnect from './TiktokDisconnect.vue';
 import WhereToBuy from './WhereToBuy.vue';
+import { META_COMMENTS_ROUTE } from '../routes';
 
-// Instagram's own sign-in gives no comments; the installation's switch is not
-// the store's, and neither is what another store holds; a disconnected TikTok account is connected again (TiktokConnect).
-const NO_SWITCH = ['instagram_sign_in', 'not_offered', 'held_elsewhere', 'disconnected'];
-// Signing the Page in again, with the permission for comments, takes these away.
-const SIGN_IN_HELPS = ['page_sign_in', 'permission_missing'];
+// What the switch does not decide: the installation's own switch, a Page nobody
+// has set up, one that another store holds, and a disconnected TikTok account,
+// which is connected again (TiktokConnect).
+const NO_SWITCH = ['not_offered', 'not_set_up', 'held_elsewhere', 'disconnected'];
+// The setup of comments takes these away: a Page is set up there, and signed in
+// again with the permission for comments.
+const SETUP_HELPS = ['not_set_up', 'page_sign_in', 'permission_missing', 'instagram_unlinked'];
 
 const { accountId, accountScopedRoute } = useAccount();
 const { isAdmin } = useAdmin();
@@ -32,9 +34,9 @@ const opened = ref(false);
 const trouble = account => {
   if (!account.enabled) return null;
   if (account.stopped_reason || !account.receiving) return { group: 'STOPPED', code: account.stopped_reason };
-  if (!account.unread_since) return null;
-  if (account.read_error) return { group: 'NOT_READ', code: account.read_error };
-  return { group: 'NOT_SUBSCRIBED', code: account.subscription_error };
+  if (account.unread_since && account.read_error) return { group: 'NOT_READ', code: account.read_error };
+  if (account.unread_since || account.subscription === 'refused') return { group: 'NOT_SUBSCRIBED', code: account.subscription_error };
+  return null;
 };
 const state = account => {
   if (!account.enabled) return 'OFF';
@@ -52,8 +54,8 @@ const listed = computed(() => (opened.value ? commentAccounts.value : commentAcc
 const canSwitch = account => !NO_SWITCH.includes(account.stopped_reason);
 const isTiktok = account => account.platform === 'tiktok';
 const canCheck = account => account.enabled && (Boolean(account.direct_inbox_id) || isTiktok(account)) && canSwitch(account);
-const canSignIn = account => Boolean(account.direct_inbox_id) && canCheck(account) && [account.stopped_reason, account.subscription_error, account.read_error].some(code => SIGN_IN_HELPS.includes(code));
-const canConnect = account => account.enabled && ['inbox_deleted', 'instagram_sign_in'].includes(account.stopped_reason);
+const canSetUp = account => !isTiktok(account) && SETUP_HELPS.includes(trouble(account)?.code);
+const canConnect = account => account.enabled && account.stopped_reason === 'inbox_deleted';
 
 // Each answers once the platform was asked, so the list is read again after it.
 const run = async (account, call) => {
@@ -122,7 +124,9 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
           <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
             {{ account.enabled ? t('SOCIAL_COMMENTS.ACCOUNTS.TURN_OFF') : t('SOCIAL_COMMENTS.ACCOUNTS.TURN_ON') }}
           </button>
-          <PageSignIn v-if="canSignIn(account)" :inbox="{ id: account.direct_inbox_id }" @done="check(account)" />
+          <router-link v-if="canSetUp(account)" :to="accountScopedRoute(META_COMMENTS_ROUTE)" class="text-n-blue-text" data-testid="inclamo-comment-account-setup">
+            {{ t('SOCIAL_COMMENTS.ACCOUNTS.OPEN_SETUP') }}
+          </router-link>
           <router-link v-if="canConnect(account)" :to="accountScopedRoute('settings_inbox_new')" class="text-n-blue-text" data-testid="inclamo-comment-account-connect">
             {{ t('SOCIAL_COMMENTS.ACCOUNTS.CONNECT_PAGE') }}
           </router-link>

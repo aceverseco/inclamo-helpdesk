@@ -22,7 +22,6 @@ vi.mock('dashboard/composables/useAccount', async () => {
   const { ref } = await import('vue');
   return { useAccount: () => ({ accountId: ref(1), accountScopedRoute: name => ({ name, params: { accountId: 1 } }) }) };
 });
-vi.mock('../comments/PageSignIn', () => ({ default: { template: '<i />' } }));
 
 const SECTION = '/app/accounts/1/comments';
 const ON = { platforms: ['tiktok'], permissions: [], connectable: ['tiktok'], accounts: [] };

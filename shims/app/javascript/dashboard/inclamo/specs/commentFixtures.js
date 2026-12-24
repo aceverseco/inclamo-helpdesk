@@ -1,4 +1,8 @@
 // Made-up posts, comments and answers of the Comments section.
+
+// What is chosen for a post, as its publication keeps it.
+const unbound = { revision: 0, product: null, url: null, updated_at: null, updated_by: null };
+
 export const post = (overrides = {}) => ({
   id: 5,
   platform: 'facebook',
@@ -11,7 +15,7 @@ export const post = (overrides = {}) => ({
   preview_url: 'https://cdn.example.com/5.jpg',
   posted_at: '2026-12-01T10:00:00Z',
   active_at: '2026-12-20T10:00:00Z',
-  product: null,
+  binding: unbound,
   counts: { waiting: 2, received: 7, hidden: 1, older: 0 },
   ...overrides,
 });
@@ -19,11 +23,18 @@ export const post = (overrides = {}) => ({
 export const lamp = {
   id: 'gid://shopify/Product/11',
   title: 'Desk lamp',
-  url: 'https://example-store.com/products/desk-lamp',
+  online_store_url: 'https://example-store.com/products/desk-lamp',
   image_url: null,
-  confirmed_at: '2026-12-02T10:00:00Z',
-  confirmed_by: { id: 1, name: 'Nora Example' },
+  state: 'active',
 };
+
+export const bound = (choice = { product: lamp }) => ({
+  ...unbound,
+  revision: 1,
+  updated_at: '2026-12-02T10:00:00Z',
+  updated_by: { id: 1, name: 'Nora Example' },
+  ...choice,
+});
 
 export const comment = (overrides = {}) => ({
   id: 7,

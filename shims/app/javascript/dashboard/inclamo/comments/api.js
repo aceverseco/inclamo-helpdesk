@@ -12,7 +12,7 @@ class CommentsAPI extends ApiClient {
 
   // --- Pages, Instagram and TikTok accounts ---
 
-  // { platforms, permissions, connectable, accounts }
+  // { platforms, connectable, accounts }
   accounts() {
     return axios.get(`${this.url}/accounts`);
   }
@@ -112,12 +112,15 @@ class CommentsAPI extends ApiClient {
     return axios.get(`${this.url}/products`, { params: question });
   }
 
-  confirmProduct(postId, productId) {
-    return axios.put(`${this.url}/posts/${postId}/product`, { product_id: productId });
+  // The choice is the publication's (publications/publications.js), so both
+  // changes say which revision of it the person saw; another one meanwhile
+  // answers 409 binding_conflict with the choice as it now stands.
+  confirmProduct(postId, productId, revision) {
+    return axios.put(`${this.url}/posts/${postId}/product`, { product_id: productId, revision });
   }
 
-  removeProduct(postId) {
-    return axios.delete(`${this.url}/posts/${postId}/product`);
+  removeProduct(postId, revision) {
+    return axios.delete(`${this.url}/posts/${postId}/product`, { params: { revision } });
   }
 
   // --- one comment, by the helpdesk's id ---

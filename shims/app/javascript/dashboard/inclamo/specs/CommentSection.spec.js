@@ -5,7 +5,7 @@ import { LocalStorage } from 'shared/helpers/localStorage';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { DialogStub, flush } from './helpers';
-import { card, comment, draft, lamp, post, refusal } from './commentFixtures';
+import { bound, card, comment, draft, post, refusal } from './commentFixtures';
 
 const conversations = vi.hoisted(() => ({}));
 const onAction = vi.hoisted(() => ({ current: null }));
@@ -75,7 +75,7 @@ describe('the card beside a conversation of comments', () => {
         hide: { code: 'already_hidden', message: 'This comment is hidden already.' },
       },
     });
-    cardIs(card({ post: post({ product: lamp }), comments: [hidden] }));
+    cardIs(card({ post: post({ binding: bound() }), comments: [hidden] }));
     await show(13);
     expect(buttons()).toEqual(['private', 'show', 'unlike', 'delete']);
     expect(at('inclamo-comment-private').text()).toBe('Send the product privately');
@@ -258,7 +258,7 @@ describe('the card beside a conversation of comments', () => {
       const answered = comment({ private_message: { state: 'sent', at: null, conversation_id: 20 }, actions: ['public_reply'], refusals: {} });
       vi.spyOn(commentsApi, 'sendPrivately').mockImplementation(() => answers({ comment: answered, action: {} }));
       vi.spyOn(commentsApi, 'privateDraft').mockImplementation(() => answers(draft()));
-      cardIs(card({ post: post({ product: lamp }) }));
+      cardIs(card({ post: post({ binding: bound() }) }));
     });
 
     it("starts from the product's draft, which the person changes before sending", async () => {

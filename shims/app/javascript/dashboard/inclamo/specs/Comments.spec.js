@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { commentsApi } from '../comments/api';
-import { commentConversationOf, commentPermissions, commentsOffered, isCommentConversation, loadComments } from '../comments/state';
+import { commentConversationOf, commentsOffered, isCommentConversation, loadComments } from '../comments/state';
 import sidebarSections from '../sidebarSections';
 import Navigation from '../workspace/Navigation.vue';
 import conversationRoutes from 'dashboard/routes/dashboard/conversation/conversation.routes';
@@ -32,7 +32,7 @@ const settle = async () => {
   });
   await nextTick();
 };
-const answer = { platforms: ['facebook'], permissions: ['pages_read_user_content'], accounts: [{ id: 3, platform: 'facebook', name: 'Example Store' }] };
+const answer = { platforms: ['facebook'], accounts: [{ id: 3, platform: 'facebook', name: 'Example Store' }] };
 
 describe('the Comments section', () => {
   const calls = { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() };
@@ -59,9 +59,9 @@ describe('the Comments section', () => {
     commentsApi.conversations(5, { filter: 'hidden' });
     commentsApi.waiting();
     commentsApi.card(12);
-    commentsApi.products('lamp');
-    commentsApi.confirmProduct(5, 'gid://shopify/Product/1');
-    commentsApi.removeProduct(5);
+    commentsApi.products({ query: 'lamp', after: undefined });
+    commentsApi.confirmProduct(5, 'gid://shopify/Product/1', 2);
+    commentsApi.removeProduct(5, 3);
     commentsApi.hide(7);
     commentsApi.showAgain(7);
     commentsApi.like(7);
@@ -86,9 +86,9 @@ describe('the Comments section', () => {
       ['post', 'items/7/hide'],
       ['post', 'items/7/like'],
       ['post', 'items/7/private_message', { private_text: 'Here it is', product_id: 'gid://shopify/Product/1' }],
-      ['put', 'posts/5/product', { product_id: 'gid://shopify/Product/1' }],
+      ['put', 'posts/5/product', { product_id: 'gid://shopify/Product/1', revision: 2 }],
       ['patch', 'accounts/3', { enabled: false }],
-      ['delete', 'posts/5/product'],
+      ['delete', 'posts/5/product', { params: { revision: 3 } }],
       ['delete', 'items/7/hide'],
       ['delete', 'items/7/like'],
       ['delete', 'items/7'],
@@ -102,14 +102,12 @@ describe('the Comments section', () => {
 
     expect(calls.get).not.toHaveBeenCalled();
     expect(commentsOffered.value).toBe(false);
-    expect(commentPermissions()).toEqual([]);
   });
 
   it('is offered to an account that has something to read, and only to that one', async () => {
     calls.get.mockResolvedValue({ data: answer });
     await loadComments(1);
     expect(commentsOffered.value).toBe(true);
-    expect(commentPermissions()).toEqual(['pages_read_user_content']);
 
     calls.get.mockRejectedValue(new Error('404'));
     await loadComments(2);

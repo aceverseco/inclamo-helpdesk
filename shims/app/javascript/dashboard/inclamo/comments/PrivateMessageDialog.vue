@@ -69,7 +69,7 @@ const open = answered => {
   problem.value = '';
   unread.value = '';
   dialog.value.open();
-  if (props.post.product) prepare(props.post.product.id);
+  if (props.post.binding.product) prepare(props.post.binding.product.id);
 };
 
 const withoutProduct = () => {

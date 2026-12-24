@@ -6,7 +6,7 @@ import { loadComments } from '../comments/state';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
 import { DialogStub, flush } from './helpers';
-import { conversation, lamp, post, refusal } from './commentFixtures';
+import { bound, conversation, lamp, post, refusal } from './commentFixtures';
 
 const onAction = vi.hoisted(() => ({ current: null }));
 vi.mock('dashboard/composables/store', () => ({
@@ -20,7 +20,6 @@ vi.mock('dashboard/composables/store', () => ({
 vi.mock('dashboard/composables/useAccount', () => ({ useAccount: () => ({ accountId: { value: 1 }, accountScopedRoute: (name, params) => ({ name, params }) }) }));
 vi.mock('dashboard/composables/useAdmin', () => ({ useAdmin: () => ({ isAdmin: { value: false } }) }));
 // Chatwoot's sign-in window; its own test is CommentAccounts.spec.js.
-vi.mock('../comments/PageSignIn', () => ({ default: { template: '<i />' } }));
 
 const RouterLink = { props: ['to'], template: '<a :data-route="to.name" :data-params="JSON.stringify(to.params || {})"><slot /></a>' };
 const stubs = { RouterLink, Dialog: DialogStub, Avatar: true, Spinner: true };
@@ -164,7 +163,7 @@ describe('the page of posts with comments', () => {
   describe('with a post open', () => {
     it('shows the post, its product and its commenters, each with a way into the conversation', async () => {
       const wordless = { ...conversation().last_comment, text: null, attachment_type: 'photo' };
-      commentsApi.post.mockImplementation(() => answers(post({ product: lamp, counts: { waiting: 1, received: 3, hidden: 1, older: 4 } })));
+      commentsApi.post.mockImplementation(() => answers(post({ binding: bound(), counts: { waiting: 1, received: 3, hidden: 1, older: 4 } })));
       commentsApi.conversations.mockImplementation(() =>
         answers({
           conversations: [conversation({ comments: 3, hidden: 1, assignee: { id: 1, name: 'Nora Example' } }), conversation({ id: 13, status: 'resolved', last_comment: wordless })],
@@ -219,7 +218,7 @@ describe('the page of posts with comments', () => {
     it('takes the product a person picks in the catalogue, and gives it up again', async () => {
       const variant = { id: 'v1', title: 'White', price: { amount: '49.0', currency: 'USD' }, available_for_sale: false };
       vi.spyOn(commentsApi, 'products').mockImplementation(() =>
-        answers({ products: [{ id: lamp.id, title: 'Desk lamp', image_url: null, online_store_url: lamp.url, variants: [variant] }], page })
+        answers({ products: [{ id: lamp.id, title: 'Desk lamp', image_url: null, online_store_url: lamp.online_store_url, variants: [variant] }], page })
       );
       vi.spyOn(commentsApi, 'confirmProduct').mockRejectedValueOnce(refusal('The store did not answer. Try again.', {}, 502));
       vi.spyOn(commentsApi, 'removeProduct').mockImplementation(() => answers(post()));
@@ -236,17 +235,17 @@ describe('the page of posts with comments', () => {
       await flush();
       expect(at('inclamo-post-product-problem').text()).toBe('The store did not answer. Try again.');
 
-      commentsApi.confirmProduct.mockImplementation(() => answers(post({ product: lamp })));
+      commentsApi.confirmProduct.mockImplementation(() => answers(post({ binding: bound() })));
       await at('inclamo-product-choice').trigger('click');
       await flush();
-      expect(commentsApi.confirmProduct).toHaveBeenLastCalledWith(5, 'gid://shopify/Product/11');
+      expect(commentsApi.confirmProduct).toHaveBeenLastCalledWith(5, 'gid://shopify/Product/11', 0);
       expect(at('inclamo-post-product').text()).toContain('Confirmed by Nora Example');
       expect(at('inclamo-post-product-name').attributes('href')).toBe('https://example-store.com/products/desk-lamp');
       expect(at('inclamo-post-product-dialog').exists()).toBe(false);
 
       await at('inclamo-post-product-remove').trigger('click');
       await flush();
-      expect(commentsApi.removeProduct).toHaveBeenCalledWith(5);
+      expect(commentsApi.removeProduct).toHaveBeenCalledWith(5, 1);
       expect(at('inclamo-post-product-choose').exists()).toBe(true);
     });
   });

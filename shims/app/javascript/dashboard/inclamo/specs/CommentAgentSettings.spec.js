@@ -16,7 +16,6 @@ vi.mock('dashboard/composables/useAdmin', async () => {
   const { computed } = await import('vue');
   return { useAdmin: () => ({ isAdmin: computed(() => role.admin) }) };
 });
-vi.mock('../comments/PageSignIn', () => ({ default: { template: '<i />' } }));
 vi.mock('../../routes/dashboard/conversation/conversation.routes.chatwoot', () => ({ default: { routes: [] } }));
 
 const RouterLink = { props: ['to'], template: '<a :data-route="to.name"><slot /></a>' };

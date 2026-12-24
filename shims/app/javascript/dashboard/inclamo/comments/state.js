@@ -1,11 +1,10 @@
 // What the account may use of comments, asked once per account from the
-// helpdesk: the menu entry, the sign-in window of a Page and the screens read it
-// here. An installation without comments (window.globalConfig.INCLAMO_COMMENTS)
+// helpdesk: the menu entry and the screens read it here. An installation without comments (window.globalConfig.INCLAMO_COMMENTS)
 // is asked nothing.
 import { computed, getCurrentInstance, reactive } from 'vue';
 import { commentsApi } from './api';
 
-const NOTHING = { platforms: [], permissions: [], connectable: [], accounts: [] };
+const NOTHING = { platforms: [], connectable: [], accounts: [] };
 const state = reactive({ accountId: null, ...NOTHING });
 
 export const commentsOn = () => window.globalConfig?.INCLAMO_COMMENTS === true;
@@ -21,7 +20,6 @@ export async function loadComments(accountId) {
     if (state.accountId !== asked) return;
     Object.assign(state, {
       platforms: data.platforms || [],
-      permissions: data.permissions || [],
       connectable: data.connectable || [],
       accounts: data.accounts || [],
     });
@@ -41,8 +39,6 @@ export const canConnectTiktok = computed(() => state.connectable.includes('tikto
 // The section is there once the account has a Page, an Instagram or a TikTok
 // account with comments, and before that for whoever may connect one in it.
 export const commentsOffered = computed(() => state.accounts.length > 0 || canConnectTiktok.value);
-// Meta's permissions to ask for beside those of direct messages.
-export const commentPermissions = () => [...state.permissions];
 
 const CHANNELS = ['facebook_comment', 'instagram_comment', 'tiktok_comment'];
 export const isCommentConversation = conversation => CHANNELS.includes(conversation?.custom_attributes?.inclamo_channel);

@@ -1,5 +1,5 @@
 <script setup>
-// Settings → Comments: for each Facebook Page and linked Instagram account,
+// Settings → Comments setup: for each Facebook Page and linked Instagram account,
 // whether its new comments come in, and what is needed for it. Access is given
 // through Facebook's login and changes nothing in a setup; a setup changes
 // nothing in private messages. An operator opens this to some accounts only.

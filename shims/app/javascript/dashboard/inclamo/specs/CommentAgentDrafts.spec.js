@@ -8,7 +8,7 @@ import { setLanguage } from '../i18n';
 import { commentsApi } from '../comments/api';
 import { draftsWaiting, loadAgent } from '../comments/agent';
 import { DialogStub, flush } from './helpers';
-import { agentOverview, card, comment, lamp, post, proposal, refusal } from './commentFixtures';
+import { agentOverview, bound, card, comment, lamp, post, proposal, refusal } from './commentFixtures';
 
 const conversations = vi.hoisted(() => ({}));
 vi.mock('dashboard/composables/store', () => ({
@@ -385,7 +385,7 @@ describe('the product the AI agent suggests for a post', () => {
   const suggested = { id: lamp.id, variant_id: null, title: 'Desk lamp', suggested_at: '2026-12-20T10:00:00Z' };
 
   it('is confirmed by a person, or another one is chosen', async () => {
-    vi.spyOn(commentsApi, 'confirmProduct').mockImplementation(() => answers(post({ product: lamp })));
+    vi.spyOn(commentsApi, 'confirmProduct').mockImplementation(() => answers(post({ binding: bound() })));
     wrapper = mount(PostProduct, { props: { post: post({ suggested_product: suggested }) }, global: { stubs: { ...stubs, ProductSearch: true } } });
     expect(text('inclamo-post-product-suggested-name')).toBe('Desk lamp');
     expect(text('inclamo-post-product-suggested')).toContain('Nobody is offered it until you confirm.');
@@ -393,13 +393,46 @@ describe('the product the AI agent suggests for a post', () => {
     await press('inclamo-post-product-other');
     expect(at('inclamo-post-product-dialog').exists()).toBe(true);
     await press('inclamo-post-product-confirm');
-    expect(commentsApi.confirmProduct).toHaveBeenCalledWith(5, lamp.id);
-    expect(wrapper.emitted('changed')[0][0].product).toEqual(lamp);
+    expect(commentsApi.confirmProduct).toHaveBeenCalledWith(5, lamp.id, 0);
+    expect(wrapper.emitted('changed')[0][0].binding.product).toEqual(lamp);
   });
 
   it('gives way to the confirmed one', () => {
-    wrapper = mount(PostProduct, { props: { post: post({ product: lamp, suggested_product: suggested }) }, global: { stubs } });
+    wrapper = mount(PostProduct, { props: { post: post({ binding: bound(), suggested_product: suggested }) }, global: { stubs } });
     expect(at('inclamo-post-product-suggested').exists()).toBe(false);
+  });
+
+  it('gives way to a choice someone else made meanwhile, which is shown and not written over', async () => {
+    const theirs = bound({ url: 'https://example.com/spring%20sale' });
+    vi.spyOn(commentsApi, 'confirmProduct').mockRejectedValue(refusal('Someone else changed it.', { error: 'binding_conflict', binding: theirs }, 409));
+    wrapper = mount(PostProduct, { props: { post: post({ suggested_product: suggested }) }, global: { stubs } });
+
+    await press('inclamo-post-product-confirm');
+    expect(text('inclamo-post-product-problem')).toBe('Someone else changed it.');
+    const [[changed]] = wrapper.emitted('changed');
+    expect(changed.binding).toEqual(theirs);
+
+    await wrapper.setProps({ post: changed });
+    expect(at('inclamo-post-product-suggested').exists()).toBe(false);
+    expect(text('inclamo-post-product-name')).toBe('example.com/spring sale');
+    expect(at('inclamo-post-product-name').attributes('href')).toBe('https://example.com/spring%20sale');
+    expect(text('inclamo-post-product-note')).toContain('A link instead of a product.');
+  });
+
+  it.each([
+    [{ state: 'inactive' }, 'Not on sale in the store'],
+    [{ state: 'missing', title: null, online_store_url: null }, 'Not found in the connected store'],
+    [{ online_store_url: null }, 'It is not in the online store, so a message has no link to it.'],
+  ])('says what the store tells of the confirmed one: %o', (facts, words) => {
+    wrapper = mount(PostProduct, { props: { post: post({ binding: bound({ product: { ...lamp, ...facts } }) }) }, global: { stubs } });
+    expect(text('inclamo-post-product-note')).toBe(words);
+  });
+
+  it('says in the words of the catalogue why the store cannot be asked', async () => {
+    vi.spyOn(commentsApi, 'confirmProduct').mockRejectedValue({ response: { status: 404, data: { error: 'not_connected' } } });
+    wrapper = mount(PostProduct, { props: { post: post({ suggested_product: suggested }) }, global: { stubs } });
+    await press('inclamo-post-product-confirm');
+    expect(text('inclamo-post-product-problem')).toBe(en.PRODUCTS.NOT_CONNECTED);
   });
 });
 

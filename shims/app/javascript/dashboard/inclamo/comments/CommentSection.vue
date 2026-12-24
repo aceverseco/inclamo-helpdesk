@@ -282,7 +282,7 @@ const marksOf = comment =>
         <Button
           v-if="can('private_message')"
           sm
-          :label="post.product ? t('SOCIAL_COMMENTS.CARD.PRIVATE_WITH_PRODUCT') : t('SOCIAL_COMMENTS.CARD.PRIVATE')"
+          :label="post.binding.product ? t('SOCIAL_COMMENTS.CARD.PRIVATE_WITH_PRODUCT') : t('SOCIAL_COMMENTS.CARD.PRIVATE')"
           :disabled="Boolean(busy)"
           data-testid="inclamo-comment-private"
           @click="privateDialog.open(chosen)"
