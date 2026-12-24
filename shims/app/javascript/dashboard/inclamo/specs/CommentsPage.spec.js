@@ -124,13 +124,20 @@ describe('a source on the comments page', () => {
 });
 
 describe('the comments page', () => {
-  it('says what a helpdesk that takes no comments in can already have', async () => {
+  // Without the app or its secret nobody can ask Meta what an access allows.
+  it('says that the Facebook app or its secret is missing, once, and offers nothing that needs them', async () => {
+    await show([facebook({ access: unread('unavailable') }), instagram({ access: unread('unavailable'), setup: setup() })], { app: false, receiver: false });
+
+    const notes = allById(wrapper, 'comments-note').map(note => note.text());
+    expect(notes).toEqual([en.COMMENTS.NOTES.NO_RECEIVER]);
+    expect(notes[0]).toMatch(/no Facebook app, or the app’s secret is missing.*do not come in and cannot be set up/s);
+    expect(wrapper.findAll('[data-testid="comments-source"] button')).toHaveLength(0);
+  });
+
+  it('offers no setup while the helpdesk takes no comments in', async () => {
     await show([facebook(), instagram({ access: REFUSED })], { receiver: false });
 
-    expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([`${en.COMMENTS.NOTES.NO_RECEIVER} ${en.COMMENTS.NOTES.AHEAD}`]);
     expect(byId(wrapper, 'comments-setup').exists()).toBe(false);
-    expect(row(wrapper, FACEBOOK).text()).toContain('all the access it needs');
-    expect(buttonsOf(row(wrapper, INSTAGRAM))).toEqual(['Give access']);
   });
 
   it('does not say that comments come in while the helpdesk takes none in', async () => {
@@ -145,12 +152,6 @@ describe('the comments page', () => {
 
     expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([en.COMMENTS.NOTES.NO_APP]);
     expect(wrapper.findAll('[data-testid="comments-source"] button')).toHaveLength(0);
-  });
-
-  it('does not promise access ahead of time where there is no Facebook app', async () => {
-    await show([facebook({ access: unread('unavailable') })], { app: false, receiver: false });
-
-    expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([en.COMMENTS.NOTES.NO_RECEIVER, en.COMMENTS.NOTES.NO_APP]);
   });
 
   it('leads to connecting a Page when there is none', async () => {

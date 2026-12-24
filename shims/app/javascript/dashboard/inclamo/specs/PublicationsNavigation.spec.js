@@ -2,10 +2,16 @@ import { mount } from '@vue/test-utils';
 import Sidebar from 'dashboard/components-next/sidebar/Sidebar.vue';
 import Navigation from '../workspace/Navigation.vue';
 import WorkspaceHeader from '../components/WorkspaceHeader.vue';
-import { RouterLinkStub } from './helpers';
+import accountPages from '../accountPages';
+import settingsPages from '../settingsPages';
+import { flush, RouterLinkStub } from './helpers';
 import { byId } from './publicationHelpers';
 
-const { route, inboxes } = vi.hoisted(() => ({ route: { name: 'home', path: '/app/accounts/1/dashboard', params: {}, query: {} }, inboxes: { list: [] } }));
+const { route, inboxes, access } = vi.hoisted(() => ({
+  route: { name: 'home', path: '/app/accounts/1/dashboard', params: {}, query: {} },
+  inboxes: { list: [] },
+  access: { isAllowed: () => true },
+}));
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: () => {} }) }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('vuex', () => ({ useStore: () => ({ dispatch: () => {} }) }));
@@ -16,7 +22,7 @@ vi.mock('../workspace/useQueueCounts', async () => {
 });
 vi.mock('dashboard/components-next/sidebar/provider', async original => ({
   ...(await original()),
-  useSidebarContext: () => ({ isAllowed: () => true, resolvePath: () => '' }),
+  useSidebarContext: () => ({ isAllowed: to => access.isAllowed(to), resolvePath: () => '' }),
 }));
 vi.mock('dashboard/composables/store', async () => {
   const { ref } = await import('vue');
@@ -26,7 +32,10 @@ vi.mock('dashboard/composables/store', async () => {
     useStore: () => ({}),
     useMapGetter: name => {
       if (name in values) return ref(values[name]);
-      if (name === 'inboxes/getInboxes') return ref(inboxes.list);
+      if (name === 'inboxes/getInboxes') {
+        inboxes.ref = ref(inboxes.list);
+        return inboxes.ref;
+      }
       return ref(lists.includes(name) ? [] : () => undefined);
     },
   };
@@ -88,5 +97,80 @@ describe('the way to the publications', () => {
 
     expect(header.find('.inclamo-workspace-breadcrumb').text()).toContain('Posts & Reels');
     expect(header.find('.inclamo-workspace-breadcrumb').text()).not.toContain('All conversations');
+  });
+});
+
+describe('the way to the comments', () => {
+  const { globalConfig } = window;
+  let get;
+
+  // The menu once the helpdesk has said whether comments are offered, for a
+  // member whose routes are those of the role. As in the application, the
+  // account's inboxes arrive after the sidebar.
+  const showFor = async (role, list = [page]) => {
+    access.isAllowed = to => [...accountPages, ...settingsPages].find(one => one.name === to.name)?.permissions.includes(role) ?? true;
+    inboxes.list = [];
+    const sidebar = mount(Sidebar, { shallow: true });
+    inboxes.ref.value = list;
+    await flush();
+    return mount(Navigation, { props: { items: sidebar.findComponent(Navigation).props('items') }, global: { stubs: { ...opened, RouterLink: RouterLinkStub } } });
+  };
+  const linesOf = wrapper => ['inclamo_comments', 'inclamo_meta_comments'].filter(name => wrapper.find(`[data-route="${name}"]`).exists());
+
+  beforeEach(() => {
+    window.globalConfig = { INCLAMO_META_COMMENTS: true };
+    get = vi.fn().mockResolvedValue({ data: { meta_comments: true } });
+    vi.stubGlobal('axios', { get });
+  });
+  afterEach(() => {
+    access.isAllowed = () => true;
+    window.globalConfig = globalConfig;
+    vi.unstubAllGlobals();
+  });
+
+  it('stands under the posts for everyone, and the way to their settings only for an administrator', async () => {
+    const wrapper = await showFor('administrator');
+    expect(linesOf(wrapper)).toEqual(['inclamo_comments', 'inclamo_meta_comments']);
+    expect(byId(wrapper, 'inclamo-nav-comments').text()).toBe('Comments');
+    expect(byId(wrapper, 'inclamo-nav-publications').element.nextElementSibling).toBe(byId(wrapper, 'inclamo-nav-comments').element);
+
+    expect(linesOf(await showFor('agent'))).toEqual(['inclamo_comments']);
+  });
+
+  it('comes into a sidebar that had the inboxes from the start, which goes on changing with them', async () => {
+    inboxes.list = [chat, page];
+    const sidebar = mount(Sidebar, { shallow: true });
+    const lines = () => sidebar.findComponent(Navigation).props('items').map(line => line.name).filter(name => name.startsWith('inclamo_'));
+    await flush();
+    expect(lines()).toEqual(['inclamo_publications', 'inclamo_comments']);
+
+    // Together with a change of the sidebar itself, and drawn once more after it.
+    inboxes.ref.value = [chat, { ...chat, id: 3 }, { ...chat, id: 4 }];
+    await sidebar.setProps({ isMobileSidebarOpen: true });
+    await sidebar.setProps({ isMobileSidebarOpen: false });
+    expect(lines()).toEqual([]);
+    expect(sidebar.find('aside').exists()).toBe(true);
+  });
+
+  it('is not there for an account that comments are not offered to, nor in the menu of everything else', async () => {
+    get.mockResolvedValue({ data: { meta_comments: false } });
+
+    expect(linesOf(await showFor('administrator'))).toEqual([]);
+  });
+
+  it('is not there without a Facebook Page inbox', async () => {
+    expect(linesOf(await showFor('agent', [chat]))).toEqual([]);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('is marked while the page is open, and named in its header', async () => {
+    expect(byId(await showFor('agent'), 'inclamo-nav-comments').attributes('aria-current')).toBeUndefined();
+
+    Object.assign(route, { name: 'inclamo_comments', path: '/app/accounts/1/comments' });
+    const line = byId(await showFor('agent'), 'inclamo-nav-comments');
+    expect(line.attributes('aria-current')).toBe('page');
+    expect(line.classes()).toContain('selected');
+    const header = mount(WorkspaceHeader, { global: { stubs: { Avatar: true, WorkspaceTools: true, WidgetHost: true, SupportLauncher: true } } });
+    expect(header.find('.inclamo-workspace-breadcrumb').text()).toMatch(/Comments$/);
   });
 });

@@ -37,5 +37,27 @@ namespace :inclamo do
              "(erased #{line['completed_at']}): #{one.erased} contact(s) erased again#{ticket}"
       end
     end
+
+    desc "Delete the helpdesk's copy of what one person wrote under the stores' posts. " \
+         "Find them: LINK='<comment or post>' NAME='<name or username>'; then erase: THREAD=<number> CONFIRM=yes"
+    task commenter: :environment do
+      commenter = Inclamo::Erasure::Commenter
+      if ENV['THREAD'].present?
+        thread = Inclamo::MetaCommentThread.find_by(id: ENV['THREAD']) || abort('No such thread.')
+        abort 'Add CONFIRM=yes: this cannot be undone.' unless ENV['CONFIRM'] == 'yes'
+
+        puts "Erased: #{commenter.erase(thread)} thread(s). The comments themselves are still on Facebook or Instagram."
+        next
+      end
+
+      found = commenter.find(link: ENV.fetch('LINK', nil), name: ENV.fetch('NAME', nil)).to_a
+      abort 'Nobody found. Give the link to the comment, or the name with or without the link to the post.' if found.empty?
+
+      found.each do |one|
+        times = one.comments.reject(&:store?).filter_map(&:written_at).minmax.map { |time| time&.utc&.iso8601 }
+        puts "THREAD=#{one.id} account #{one.account_id}, #{one.source.network}, #{one.author_name || 'name not shown'}, " \
+             "comments from #{times.first} to #{times.last}, under #{one.post.permalink}"
+      end
+    end
   end
 end

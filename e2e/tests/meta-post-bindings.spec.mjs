@@ -17,6 +17,7 @@ import { test, expect } from '@playwright/test';
 import { signIn, apiAs, proxy, bench, runTag, users } from '../lib/helpdesk.mjs';
 import { accountNamed, helpdeskUrl, within } from '../lib/website.mjs';
 import { openStore } from '../lib/store.mjs';
+import { card, editor, pickProduct, save, writeLink } from '../lib/publications.mjs';
 import { meta, facebookPost, reel, instagramPost, facebook, instagram, LAMPS, OUTLET } from '../lib/meta.mjs';
 
 const run = runTag('mpb');
@@ -112,8 +113,6 @@ async function choose(api, publication, choice) {
 }
 
 const cards = page => page.getByTestId('publication-card');
-const card = (page, publication) => page.locator(`[data-testid="publication-card"][data-publication="${publication.key}"]`);
-const editor = page => page.getByTestId('publication-editor');
 const problem = (page, source) => page.locator(`[data-testid="publications-source-problem"][data-source="${source}"]`);
 
 // Waits until the gallery shows its answer to what `act` asks for. Refresh does
@@ -148,33 +147,6 @@ async function anotherPerson(browser, user, open = openGallery) {
 async function openEditor(page, publication) {
   await card(page, publication).getByTestId('publication-bind').click();
   await expect(editor(page)).toBeVisible();
-}
-
-async function save(page) {
-  await page.getByTestId('publication-save').click();
-}
-
-async function writeLink(page, url) {
-  await editor(page).getByTestId('publication-kind-link').click();
-  await editor(page).getByTestId('publication-url').fill(url);
-}
-
-// The store's search shows a product it has just made only after a moment:
-// the search is made again until it finds the product.
-async function pickProduct(page, product) {
-  const query = editor(page).getByTestId('inclamo-product-query');
-  const choice = editor(page).locator(`[data-testid="inclamo-product-choice"][data-product-id="${product.id}"]`);
-  await expect(async () => {
-    const found = page.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname.endsWith('/inclamo/meta/products') && url.searchParams.get('query') === product.sku;
-    }, { timeout: 30_000 });
-    await query.fill('');
-    await query.fill(product.sku);
-    await found;
-    await expect(choice).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 120_000, intervals: [3_000] });
-  await choice.click();
 }
 
 // Nothing is wider than the window, neither the page nor what scrolls inside it.

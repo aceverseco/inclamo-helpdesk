@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { signIn, openOrders, orderCard, apiAs, proxy, bench, runTag, users, chooseQueue } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, orderCard, apiAs, proxy, bench, runTag, users, chooseQueue, shopperSees } from '../lib/helpdesk.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const account = process.env.E2E_ACCOUNT_ID || '1';
@@ -121,7 +121,7 @@ test('An address change is visible in Shopify and in the shopper order view', as
   try {
     const shopper = await context.newPage();
     await shopper.goto(order.statusPageUrl, { waitUntil: 'domcontentloaded' });
-    await expect(shopper.getByText('2 Example Avenue', { exact: false }).first()).toBeVisible();
+    await shopperSees(shopper, '2 Example Avenue');
     await shopper.screenshot({ path: info.outputPath('05-shopper-address.png'), fullPage: true });
     keepOrder(info, 'address', order);
   } finally {

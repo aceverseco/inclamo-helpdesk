@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signIn, openOrders, orderCard, apiAs, proxy, bench, runTag, users } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, orderCard, apiAs, proxy, bench, runTag, users, shopperSees } from '../lib/helpdesk.mjs';
 import { openStore } from '../lib/store.mjs';
 const account = process.env.E2E_ACCOUNT_ID || '1';
 let admin, agent, store, conversation, order, cancelOrder;
@@ -35,7 +35,7 @@ test('Address-only staff member', async ({ page, browser }, info) => {
   await expect.poll(async () => (await held()).shippingAddress.address1).toBe('19 Permission Avenue');
   await page.screenshot({ path: info.outputPath('staff-address-only.png'), fullPage: true });
   const customer = await browser.newContext();
-  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await expect(view.getByText('19 Permission Avenue', { exact: false }).first()).toBeVisible(); await view.screenshot({ path: info.outputPath('staff-shopper-address.png'), fullPage: true }); }
+  try { const view = await customer.newPage(); await view.goto((await held()).statusPageUrl); await shopperSees(view, '19 Permission Avenue'); await view.screenshot({ path: info.outputPath('staff-shopper-address.png'), fullPage: true }); }
   finally { await customer.close(); }
 });
 test('Another account and non-admin cannot grant', async () => {

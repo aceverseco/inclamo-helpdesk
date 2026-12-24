@@ -5,7 +5,15 @@
   carry their change over into this one.
 -->
 <script setup>
-import { h, ref, computed, onMounted, watch } from 'vue';
+import {
+  h,
+  ref,
+  computed,
+  onMounted,
+  shallowRef,
+  watch,
+  watchEffect,
+} from 'vue';
 import { provideSidebarContext, useSidebarResize } from './provider';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useConfig } from 'dashboard/composables/useConfig';
@@ -225,11 +233,7 @@ useEventListener(document, 'touchmove', onResizeMove, { passive: false });
 useEventListener(document, 'touchend', onResizeEnd);
 
 const inboxes = useMapGetter('inboxes/getInboxes');
-const commentsOffered = useCommentsOffered({
-  accountId,
-  role: useMapGetter('getCurrentRole'),
-  inboxes,
-});
+const commentsOffered = useCommentsOffered({ accountId, inboxes });
 const labels = useMapGetter('labels/getLabelsOnSidebar');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
@@ -808,7 +812,9 @@ const menuItems = computed(() => {
       ],
     },
     ...extensionAccountPages
-      .filter(page => page.visible(inboxes.value))
+      .filter(page =>
+        page.visible(inboxes.value, { comments: commentsOffered.value })
+      )
       .map(page => ({
         name: page.name,
         label: page.label(),
@@ -996,6 +1002,14 @@ const menuItems = computed(() => {
     },
   ];
 });
+
+// Put together before the sidebar is drawn, not while it is: Vue would take the
+// icons made with h() for nodes of the sidebar itself, and the next drawing
+// would fail and take the navigation away.
+const menu = shallowRef([]);
+watchEffect(() => {
+  menu.value = menuItems.value;
+});
 </script>
 
 <template>
@@ -1048,7 +1062,7 @@ const menuItems = computed(() => {
       </div>
     </section>
     <WorkspaceNavigation
-      :items="menuItems"
+      :items="menu"
       :collapsed="isEffectivelyCollapsed"
       @help="emit('openKeyShortcutModal')"
     />
