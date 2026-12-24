@@ -83,6 +83,36 @@ and appear after a refresh.
 Deleting a template deletes it at Meta too, in that one language. Meta keeps the
 name of an approved template blocked for 30 days.
 
+### The AI agent
+
+The AI agent answers in WhatsApp only when an administrator chooses the number's
+inbox. Open **Settings → AI agent**, tick the inbox under **Inboxes the agent
+answers in** and press **Save**. If the agent is not connected yet, paste its
+**Connection code** on the same page and press **Connect** instead.
+
+- **It answers first.** This holds for conversations that begin after you chose
+  the inbox; those already open stay with your team. The conversations it handles
+  are under **Pending** in the conversation list.
+- **Taking over.** Reply to the customer, assign the conversation to a person, or
+  press **Take over** above the message field. The conversation moves to **Open**
+  and the agent stops. A private note does not stop it.
+- **After 24 hours it cannot answer either.** What it writes later than 24 hours
+  after the customer's last message is not sent. The message is marked as failed
+  and your team gets the conversation, under **Open**. The agent does not send
+  templates; your team can.
+- **Say that it is automated.** Tell your customers that an automated assistant
+  answers them. If your agent does not say so in its first message, say it
+  yourself: turn on **Enable channel greeting** on the **Settings** tab of the
+  inbox and write it there.
+- **What Meta charges.** An ordinary answer that is not a template is a "service
+  message" to Meta, whether a person or the AI agent wrote it. On 24 December 2026
+  [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)
+  said: service messages are charged since 1 October 2026, for each message
+  delivered. Every number has 1,000 of them free each month, and Meta charges from
+  the 1,001st. The price depends on the country code of the customer's number.
+  Without a payment method Meta does not deliver them once the free ones are used.
+  The page also names the exceptions and has the prices.
+
 ### What the settings say
 
 | Where | What it says | What to do |

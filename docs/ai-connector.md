@@ -446,8 +446,9 @@ Private notes, activity messages and Chatwoot's template messages are left
 out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
-`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5) and
-`null` for every other conversation.
+`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
+`"whatsapp"` for a conversation of a WhatsApp number (§5.7) and `null` for
+every other conversation.
 
 ### 5.2 Labels
 
@@ -591,6 +592,46 @@ person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
 writes in TikTok's Seller Center arrives as the team's and hands the
 conversation over.
 
+### 5.7 WhatsApp conversations
+
+An administrator may give a WhatsApp inbox to the agent like any other
+([whatsapp.md](whatsapp.md)). §5.1 answers `"channel": "whatsapp"` for its
+conversations. The helpdesk decides it by the inbox: one of Meta's Cloud API or
+of 360dialog. A WhatsApp number connected through Twilio answers `null`, and
+what §5.4 and §7 say of an undelivered WhatsApp message does not hold for it:
+the conversation stays as it is.
+
+- **Text only**, through §5.4. That call sends no message templates, the texts
+  WhatsApp approves beforehand. Do not send one through Chatwoot's
+  `POST …/messages` either: templates are the team's.
+- **24 hours.** WhatsApp takes a text only within 24 hours of the customer's
+  latest message in the conversation. Each new message of theirs starts the 24
+  hours again.
+- **A text that is not delivered**, because the 24 hours are over or WhatsApp
+  refused it, was still answered `201`. What follows is in §5.4 and §7: the
+  message is marked as failed and the team gets the conversation. Do not send
+  it again.
+- **Length.** A text has [at most 4096 characters](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages).
+  The helpdesk does not check, shorten or split a longer one; expect WhatsApp to
+  refuse it.
+- **Formatting.** Write ordinary Markdown; the helpdesk turns it into WhatsApp's
+  marks. Bold, italic and simple lists arrive as such. A link arrives as its bare
+  address without its words. Do not write headings, tables, or lists inside
+  lists: a heading after an empty line arrives with its `#` marks, a table with
+  its `|` marks, and a numbered list with bullets inside it can lose its numbers.
+  Do not write WhatsApp's own marks: `*word*` is italic in Markdown and arrives
+  as italic.
+- **Typing.** The typing indicator of §4 does not reach the customer.
+- **A customer may have no phone number**, when WhatsApp names them by an id
+  only. `phone_number` in the events is then `null`, and no store customer is
+  found by it. A number of the Cloud API reaches them all the same.
+- **Files of the customer** come one in a message, with the caption, if there is
+  one, as the text of that message. `file_type` is `audio` for a voice message,
+  which has no text. A file that could not be loaded is missing from `files`, and
+  the text then ends with a sentence in square brackets that says so. The customer
+  did not write that sentence: it is the helpdesk's, in the account's language or
+  in English. A message the helpdesk cannot show has one of the same kind.
+
 ## 6. Labels
 
 Created at connection; an existing label of the same title is left alone.
@@ -695,7 +736,9 @@ agent does not support personas, and the conversation attribute
 `inclamo_channel` as fields it ignores, and answers them as any other
 conversation. The hand-over of a WhatsApp conversation in which a message of
 the agent was not delivered (§5.4, §7) is a sixth: an AI service sees it as any
-other take-over by the team.
+other take-over by the team. The `channel` `"whatsapp"` (§5.1, §5.7) is a
+seventh: an AI service that does not know the value ignores it, and answers as
+in any other conversation.
 
 ## 10. Event examples
 

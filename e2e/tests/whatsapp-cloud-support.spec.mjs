@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test';
 import { signIn, apiAs, bench, eventually, openOrders, proxy, runTag, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { accountNamed, helpdeskUrl, pngBytes, within } from '../lib/website.mjs';
 import { unprovisionedUrl } from '../lib/app.mjs';
-import { messagesOf, standIn } from '../lib/agent.mjs';
+import { fromAgent, messagesOf, standIn } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 import { whatsapp, BOOTS, SOCKS, customer, deliver, digest, message, status, text } from '../lib/whatsapp.mjs';
 
@@ -901,6 +901,45 @@ test.describe('The settings say whether a number can send', () => {
     await page.reload();
     await expect(page.getByText('CONNECTED', { exact: false }).or(page.getByText('Connected', { exact: true })).first()).toBeVisible({ timeout: 45_000 });
     await expect(notice).toHaveCount(0);
+  });
+});
+
+// --- An administrator can give a number to the AI agent ------------------------
+
+test.describe('An administrator can give a number to the AI agent', () => {
+  test('Customer answered by the AI agent', async ({ page }, info) => {
+    const shop = await connect('Assistant');
+    const maya = customer('Maya');
+    await signIn(page, users.admin);
+    await page.goto(`/app/accounts/${account}/settings/ai-agent`);
+    const settings = page.getByTestId('inclamo-ai-page');
+    await settings.waitFor({ timeout: 45_000 });
+    try {
+      await settings.getByTestId('inclamo-ai-code').fill(await standIn.pairingCode());
+      await settings.getByTestId(`inclamo-ai-inbox-${shop.inbox}`).locator('input').check();
+      await settings.getByTestId('inclamo-ai-connect').click();
+      await expect(settings.getByTestId(`inclamo-ai-connected-${shop.inbox}`)).toHaveText(shop.name, { timeout: 45_000 });
+      await page.screenshot({ path: info.outputPath('whatsapp-ai-agent.png') });
+
+      const question = 'Do you have the lamp in green?';
+      const id = await writes(maya, shop, question);
+      await eventually(() => whatsapp.sent(shop), calls => calls.length > 0, { timeout: 45_000 });
+      const [answer] = await sentMessages(id);
+      expect(fromAgent(answer)).toBe(true);
+
+      // What the agent reads of the conversation names the channel.
+      expect(await standIn.read(id, undefined, account)).toMatchObject({
+        status: 200,
+        body: { channel: 'whatsapp', status: 'pending', messages: [{ role: 'shopper', text: question }, { role: 'agent', text: answer.content }] },
+      });
+      // Nothing more is sent, and nobody took the conversation from the agent.
+      await new Promise(resolve => setTimeout(resolve, 5_000));
+      expect((await whatsapp.sent(shop)).map(call => [call.outcome, call.body.to, call.body.text.body])).toEqual([['answered', maya.phone, answer.content]]);
+      expect(await settled(id, answer.content)).toMatchObject({ status: 'sent' });
+      expect(await statusOf(id)).toBe('pending');
+    } finally {
+      await admin.delete('/inclamo/ai/connection');
+    }
   });
 });
 
