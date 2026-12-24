@@ -92,6 +92,13 @@ uk:
         meta_unavailable: "%{network} не відповідає. Нічого не зроблено; спробуйте ще раз за хвилину."
         outcome_unknown: "%{network} не відповідає вчасно, тож це, можливо, уже зроблено. Оновіть коментарі й перевірте, перш ніж пробувати знову."
         already_sending: З цим коментарем саме зараз щось роблять. Зачекайте трохи.
+    # Replies to Messenger and Instagram after the ordinary 24 hours, as
+    # custom/config/locales/en.yml has them.
+    meta_replies:
+      never_wrote: Клієнт ще не писав. Надсилати повідомлення можна буде, коли він напише.
+      not_approved: 24-годинне вікно закрито. Дочекайтеся нового повідомлення клієнта.
+      too_late: Минуло понад 7 днів. Дочекайтеся нового повідомлення клієнта.
+      typed_only: 24-годинне вікно закрито. Зараз можна надіслати лише відповідь, яку людина написала в хелпдеску, а не автоматичне повідомлення.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

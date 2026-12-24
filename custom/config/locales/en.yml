@@ -370,6 +370,13 @@ en:
         meta_unavailable: "%{network} did not answer. Nothing was done; try again in a minute."
         outcome_unknown: "%{network} did not answer in time, so this may have been done already. Refresh the comments and look before you try again."
         already_sending: Something is being done with this comment right now. Wait a moment.
+    # Replies to Messenger and Instagram after the ordinary 24 hours
+    # (Inclamo::Meta::ReplyWindow); custom/config/locales/uk.yml has the same keys.
+    meta_replies:
+      never_wrote: The customer has not written yet. You can send messages once they write.
+      not_approved: The 24-hour window is closed. Wait for a new message from the customer.
+      too_late: More than 7 days have passed. Wait for a new message from the customer.
+      typed_only: The 24-hour window is closed. Only a reply a person types in the helpdesk can be sent now, not an automatic message.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

@@ -64,6 +64,7 @@ const FILES = {
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],
   'meta-comment-workspace': ['meta-comment-workspace.spec.mjs'],
   'meta-comment-actions': ['meta-comment-actions.spec.mjs'],
+  'meta-human-agent': ['meta-human-agent.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each

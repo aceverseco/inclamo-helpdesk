@@ -68,6 +68,9 @@ x-e2e: &e2e
     - FB_APP_ID=118000000000990
     # Every account may set comments up (docs/meta-comments.md).
     - INCLAMO_META_COMMENT_ACCOUNTS=*
+    # People of every account may answer Messenger and Instagram late
+    # (docs/install.md); the helpdesk without provisioning lets nobody.
+    - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*
 
 services:
   rails:
@@ -133,8 +136,9 @@ services:
       - ../e2e/stand-in-meta:/meta:ro
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
-  # secret (every self-hosted one), on the same database. Started only when it
-  # is asked for by name or by its profile; e2e/run.sh does.
+  # secret (every self-hosted one), on the same database. It has no approval for
+  # late replies. Started only when it is asked for by name or by its profile;
+  # e2e/run.sh does.
   rails-unprovisioned:
     profiles: ['unprovisioned']
     extra_hosts:

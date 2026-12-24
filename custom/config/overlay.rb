@@ -164,6 +164,23 @@ Rails.application.config.to_prepare do
   Webhooks::InstagramController.prepend(Inclamo::Meta::InstagramCommentHook)
 end
 
+# Replies to Messenger, and to Instagram through a Page, after the ordinary 24
+# hours (Inclamo::Meta::LateReplies). None of these classes has an extension
+# hook that can replace a method, so they are prepended here, again after
+# every reload.
+Rails.application.config.to_prepare do
+  late = Inclamo::Meta::LateReplies
+  Api::V1::Accounts::Conversations::MessagesController.prepend(late::Request)
+  Api::V1::Accounts::ConversationsController.prepend(late::NewConversation)
+  Messages::MessageBuilder.prepend(late::Building)
+  Facebook::SendOnFacebookService.prepend(late::Sending)
+  Instagram::Messenger::SendOnInstagramService.prepend(late::Sending)
+  Conversation.prepend(late::Composer)
+  Conversations::MessageWindowService.prepend(late::Automatic)
+  CsatSurveyService.prepend(late::AutomaticMessage)
+  MessageTemplates::Template::AutoResolve.prepend(late::AutomaticMessage)
+end
+
 # Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
 # contact is named there by TikTok's buyer id, which is not a secret
 # (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.

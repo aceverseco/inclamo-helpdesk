@@ -35,6 +35,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [meta-comment-actions](meta-comment-actions/spec.md)
 - [meta-comment-intake](meta-comment-intake/spec.md)
 - [meta-comment-workspace](meta-comment-workspace/spec.md)
+- [meta-human-agent](meta-human-agent/spec.md)
 - [meta-page-connection](meta-page-connection/spec.md)
 - [meta-post-bindings](meta-post-bindings/spec.md)
 - [order-creation](order-creation/spec.md)
