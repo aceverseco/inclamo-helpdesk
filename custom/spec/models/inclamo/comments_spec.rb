@@ -46,11 +46,11 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
     end
 
     it 'receives nothing on a platform that is off, or for an account that is not on the list' do
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { expect([record.receiving?, described_class.receiving('facebook').exists?]).to eq([false, false]) }
-      with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: '0') do
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { expect([record.receiving?, described_class.receiving('facebook').exists?]).to eq([false, false]) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: '0') do
         expect([record.receiving?, described_class.receiving('facebook').exists?]).to eq([false, false])
       end
-      with_comments_on(INCLAMO_COMMENTS_TRIAL_ACCOUNTS: record.account_id.to_s) { expect(described_class.receiving('facebook')).to eq([record]) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: record.account_id.to_s) { expect(described_class.receiving('facebook')).to eq([record]) }
     end
 
     it 'says since when its comments are not read, after two failures in a row' do
@@ -80,21 +80,62 @@ RSpec.describe 'Comments records' do # rubocop:disable RSpec/DescribeClass
     end
   end
 
+  describe Inclamo::CommentMode do
+    let(:account) { create(:account) }
+    let(:page) { connect_page(account) }
+
+    def starts(category)
+      described_class.for(account.id, category).then { |mode| [mode.mode, mode.automatic_replies] }
+    end
+
+    def choose(network, **modes)
+      set_up_comments(page, network: network).update!(modes: Inclamo::Meta::Comments.modes(modes.stringify_keys))
+    end
+
+    it 'starts as the default where nothing was set up' do
+      expect(%w[product_question wants_to_buy spam].map { |category| starts(category) }).to eq([['draft', false], ['auto', false], ['auto', false]])
+    end
+
+    it 'starts as the setup of the comments says, of several the most careful one, until an administrator changes it' do
+      choose('facebook', product_question: 'automatic', link_request: 'draft')
+      expect([starts('product_question'), starts('wants_to_buy'), starts('praise')]).to eq([['auto', true], ['draft', false], ['auto', false]])
+
+      choose('instagram', product_question: 'draft', link_request: 'draft')
+      expect(starts('product_question')).to eq(['draft', false])
+
+      create(:inclamo_comment_mode, account: account, category: 'wants_to_buy', mode: 'team_only')
+      expect(described_class.all_for(account.id).to_h { |mode| [mode.category, mode.mode] })
+        .to include('wants_to_buy' => 'team_only', 'product_question' => 'draft', 'spam' => 'auto')
+    end
+  end
+
   describe Inclamo::CommentPost do
     let(:record) { create(:inclamo_comment_post) }
-    let(:user) { create(:user, account: record.account) }
 
     it 'is held once per account of comments' do
       expect(build(:inclamo_comment_post, comment_account: record.comment_account, external_id: record.external_id)).not_to be_valid
       expect { saved_twice(record) }.to raise_error(ActiveRecord::RecordNotUnique)
     end
 
-    it 'keeps the product a person confirmed, and forgets it' do
-      record.confirm_product!({ id: 'gid://shopify/Product/1', title: 'Desk lamp', url: 'https://example.com/products/lamp', image_url: nil }, user: user)
-      expect(record).to have_attributes(product_confirmed?: true, product_title: 'Desk lamp', product_confirmed_by: user, product_confirmed_at: be_present)
+    it 'has the product or the link a person chose for the publication, whoever asks for one post or for many' do
+      bound = bind_publication(record.account, record.external_id, source_id: record.comment_account.external_id, product_gid: 'gid://shopify/Product/1')
+      other = create(:inclamo_comment_post, comment_account: record.comment_account)
+      # The same publication in another store is another one's choice.
+      bind_publication(create(:account), other.external_id, source_id: record.comment_account.external_id, url: 'https://example.com/lamp')
 
-      record.forget_product!
-      expect(record).to have_attributes(product_confirmed?: false, product_title: nil, product_confirmed_by: nil)
+      expect(record).to have_attributes(bound: bound, product_id: 'gid://shopify/Product/1', decided?: true)
+      expect(described_class.read_bound([described_class.find(record.id), other]).map(&:bound)).to eq([bound, nil])
+      expect(other).to have_attributes(product_id: nil, decided?: false)
+
+      bound.update!(product_gid: nil, url: 'https://example.com/lamp')
+      expect(record.reload).to have_attributes(product_id: nil, decided?: true)
+    end
+
+    it 'has one on TikTok too' do
+      video = create(:inclamo_comment_post, comment_account: create(:inclamo_comment_account, platform: 'tiktok'))
+      bind_publication(video.account, video.external_id, network: 'tiktok', source_id: video.comment_account.external_id, product_gid: 'gid://shopify/Product/1')
+
+      expect(video.product_id).to eq('gid://shopify/Product/1')
     end
 
     it 'is read by the polls for 30 days after its last activity' do
