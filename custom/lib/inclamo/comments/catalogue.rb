@@ -2,10 +2,9 @@
 
 module Inclamo
   module Comments
-    # The store's catalogue for the Comments section (capability
-    # social-comments): the search of every product dialog (Shopify::ProductSearch)
-    # without a conversation, and one product as it is on sale now. What cannot be
-    # answered is raised as NotAllowed, with words for the person who asked.
+    # One product of the store as it is on sale now, for the Comments section
+    # (capability social-comments). What cannot be answered is raised as
+    # NotAllowed, with words for the person who asked.
     class Catalogue
       PRODUCT_ID = %r{\Agid://shopify/Product/\d{1,20}\z}
       # An unlisted product is for sale to whoever has its address.
@@ -13,11 +12,6 @@ module Inclamo
 
       def initialize(account)
         @account = account
-      end
-
-      # As Shopify::ProductSearch#call answers.
-      def search(text, after: nil)
-        from_store { Shopify::ProductSearch.new(connection).call(text, after: after) }
       end
 
       # The product as Shopify::ProductSearch presents one, with

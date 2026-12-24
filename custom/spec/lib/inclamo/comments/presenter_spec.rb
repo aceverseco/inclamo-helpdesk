@@ -24,13 +24,16 @@ RSpec.describe Inclamo::Comments::Presenter do
       .to include('platform' => 'facebook', 'inbox_name' => 'Comments · Example Store', 'receiving' => true, 'unread_since' => nil)
   end
 
-  it 'answers a post with the product a person confirmed' do
-    expect(described(described_class.post(post, counts: { comments: 3 }), 'CommentPost')).to include('product' => nil, 'counts' => { 'comments' => 3 })
+  it 'answers a post with what a person chose for it' do
+    answer = -> { described(Inclamo::Comments::PostList.one(post), 'CommentPost') }
+    expect(answer.call).to include('binding' => include('product' => nil, 'url' => nil, 'revision' => 0), 'counts' => include('received' => 1))
 
     user = create(:user, account: post.account, name: 'Alex Example')
-    post.confirm_product!({ id: 'gid://shopify/Product/1', title: 'Desk lamp', url: 'https://example.com/products/lamp', image_url: nil }, user: user)
-    expect(described(described_class.product(post), 'CommentProduct'))
-      .to include('title' => 'Desk lamp', 'confirmed_by' => { 'id' => user.id, 'name' => 'Alex Example' })
+    bind_publication(post.account, post.external_id, source_id: post.comment_account.external_id, product_gid: 'gid://shopify/Product/1', updated_by: user)
+    post.reload
+    # No store is connected, so nothing but the id is known of the product.
+    expect(answer.call['binding']).to include('product' => include('id' => 'gid://shopify/Product/1', 'state' => 'unknown'),
+                                              'updated_by' => { 'id' => user.id, 'name' => user.available_name })
   end
 
   it 'answers a comment with what is open and why the rest is not' do

@@ -23,14 +23,21 @@ module Inclamo
       # { posts: [...], page: {...} } of the posts in `scope`.
       def page(scope, after: nil)
         commented = scope.where(id: Inclamo::Comment.where(own: false).select(:post_id))
-        posts, page = Keyset.page(commented.includes(:comment_account, :product_confirmed_by),
+        posts, page = Keyset.page(commented.includes(:comment_account),
                                   time: 'inclamo_comment_posts.active_at', id: 'inclamo_comment_posts.id', after: after, size: PAGE)
         counts = counts(posts.map(&:id))
-        { posts: posts.map { |post| Presenter.post(post, counts: counts.fetch(post.id)) }, page: page }
+        Inclamo::CommentPost.read_bound(posts)
+        bindings = bindings_of(posts)
+        { posts: posts.map { |post| Presenter.post(post, bindings: bindings, counts: counts.fetch(post.id)) }, page: page }
       end
 
       def one(post)
-        Presenter.post(post, counts: counts([post.id]).fetch(post.id))
+        Presenter.post(post, bindings: bindings_of([post]), counts: counts([post.id]).fetch(post.id))
+      end
+
+      def bindings_of(posts)
+        products = Shopify::ProductFacts.new(Shopify::Catalogue.new(posts.first&.account_id))
+        Meta::BindingPresenter.new(products, posts.filter_map(&:bound))
       end
 
       # Post id => { waiting:, received:, hidden:, older: }.

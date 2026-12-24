@@ -55,7 +55,7 @@ RSpec.describe 'The posts of the Comments section' do
 
       expect(answer('posts')['posts'].sole)
         .to include('id' => post.id, 'platform' => 'facebook', 'ad' => true, 'caption' => 'Our new desk lamp', 'preview_url' => 'https://images.example.com/lamp.jpg',
-                    'product' => nil, 'counts' => { 'waiting' => 1, 'received' => 2, 'hidden' => 1, 'older' => 1 })
+                    'binding' => include('product' => nil, 'url' => nil, 'revision' => 0), 'counts' => { 'waiting' => 1, 'received' => 2, 'hidden' => 1, 'older' => 1 })
     end
 
     it 'leaves out a post nobody commented' do
@@ -86,7 +86,7 @@ RSpec.describe 'The posts of the Comments section' do
       commented(post_of)
       answer('posts')
       few = queries { answer('posts') }
-      6.times { commented(post_of) }
+      6.times { bind_publication(account, commented(post_of).post.external_id, source_id: comment_account.external_id, url: 'https://example.com/lamp') }
 
       expect(queries { answer('posts') }).to eq(few)
       expect(response.parsed_body['posts'].size).to eq(7)
@@ -226,7 +226,7 @@ RSpec.describe 'The posts of the Comments section' do
       card(user: create(:user, account: account, role: :agent))
       expect(response).to have_http_status(:unauthorized)
 
-      with_comments_on(INCLAMO_COMMENTS_FACEBOOK: nil) { card(user: administrator) }
+      with_comments_on(INCLAMO_META_COMMENT_ACCOUNTS: nil) { card(user: administrator) }
       expect(response).to have_http_status(:not_found)
     end
   end

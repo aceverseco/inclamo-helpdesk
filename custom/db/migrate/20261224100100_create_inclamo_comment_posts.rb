@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
-# A post, a video or an ad with comments (capability social-comments), and the
-# store's product a person confirmed for it. The product is copied as it was
-# when it was confirmed, for the post's card; its price and stock are always
-# read from the store.
+# A post, a video or an ad with comments (capability social-comments). The
+# product or link a person chose for it is in inclamo_meta_post_bindings, under
+# the same ids of the platform.
 class CreateInclamoCommentPosts < ActiveRecord::Migration[7.1]
   def change
     create_table :inclamo_comment_posts do |t|
@@ -23,13 +22,6 @@ class CreateInclamoCommentPosts < ActiveRecord::Migration[7.1]
       t.datetime :active_at
       t.datetime :comments_read_at
 
-      # Shopify's global product id, and the product as it was confirmed.
-      t.string :product_id
-      t.string :product_title
-      t.text :product_url
-      t.text :product_image_url
-      t.references :product_confirmed_by, null: true, foreign_key: { to_table: :users, on_delete: :nullify }
-      t.datetime :product_confirmed_at
       # The product the AI agent suggests: shown to the team to confirm, never
       # offered to a commenter before that.
       t.string :suggested_product_id

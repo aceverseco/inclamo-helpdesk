@@ -12,7 +12,7 @@ RSpec.describe 'The products of the Comments section' do
   let(:comment) { create(:inclamo_comment) }
   let(:commented_post) { comment.post }
   let(:account) { comment.account }
-  let(:agent) { create(:user, account: account, role: :agent, name: 'Alex Example') }
+  let(:agent) { create(:user, account: account, role: :agent) }
   let(:stranger) { create(:user, account: account, role: :agent) }
   let(:root) { "/api/v1/accounts/#{account.id}/inclamo/comments" }
   let(:lamp) { 'gid://shopify/Product/1' }
@@ -52,42 +52,74 @@ RSpec.describe 'The products of the Comments section' do
   end
 
   describe 'the product of a post' do
-    it 'is what a person confirmed, read from the store, and can be changed and taken off' do
-      stub_shopify(:product_by_id, data: { product: node })
+    let(:floor_lamp) { 'gid://shopify/Product/2' }
+    let(:place) { { source_id: commented_post.comment_account.external_id } }
 
-      answer = call(:put, "posts/#{commented_post.id}/product", product_id: lamp, title: 'Another title')
-
-      expect(answer).to include('id' => commented_post.id, 'counts' => include('waiting' => 1))
-      expect(answer['product']).to include('id' => lamp, 'title' => 'Desk lamp', 'url' => 'https://shop.example.com/products/desk-lamp',
-                                           'image_url' => 'https://images.example.com/lamp.jpg', 'confirmed_by' => { 'id' => agent.id, 'name' => 'Alex Example' })
-      expect(call(:get, "conversations/#{comment.thread.conversation.display_id}/card")['post']['product']).to eq(answer['product'])
-
-      stub_shopify(:product_by_id, data: { product: node.merge(id: 'gid://shopify/Product/2', title: 'Floor lamp') })
-      expect(call(:put, "posts/#{commented_post.id}/product", product_id: 'gid://shopify/Product/2')['product']).to include('title' => 'Floor lamp')
-
-      expect(call(:delete, "posts/#{commented_post.id}/product")).to include('product' => nil)
-      expect(commented_post.reload).to have_attributes(product_id: nil, product_confirmed_by_id: nil)
+    def stub_store(id: lamp, title: 'Desk lamp', status: 'ACTIVE')
+      found = { id: id, title: title, status: status, isGiftCard: false, onlineStoreUrl: 'https://shop.example.com/products/desk-lamp', featuredMedia: nil }
+      stub_shopify(:products_by_ids, data: { nodes: [found] })
     end
 
-    it 'stays when the store has no such product or cannot be asked' do
-      commented_post.confirm_product!({ id: lamp, title: 'Desk lamp' }, user: agent)
-      stub_shopify(:product_by_id, data: { product: nil })
+    def choose(product_id, revision:, **)
+      call(:put, "posts/#{commented_post.id}/product", product_id: product_id, revision: revision, **)
+    end
 
-      expect(call(:put, "posts/#{commented_post.id}/product", product_id: 'gid://shopify/Product/9'))
-        .to include('error' => 'product_not_found', 'message' => a_string_including('no such product'))
+    it 'is what a person confirmed, as the store has it, and can be changed and taken off' do
+      stub_store
+      answer = choose(lamp, revision: 0, title: 'Another title')
+
+      expect(answer).to include('id' => commented_post.id, 'counts' => include('waiting' => 1))
+      expect(answer['binding']).to include('revision' => 1, 'url' => nil, 'updated_by' => { 'id' => agent.id, 'name' => agent.available_name },
+                                           'product' => include('id' => lamp, 'title' => 'Desk lamp', 'state' => 'active'))
+      expect(call(:get, "conversations/#{comment.thread.conversation.display_id}/card")['post']['binding']).to eq(answer['binding'])
+
+      stub_store(id: floor_lamp, title: 'Floor lamp')
+      expect(choose(floor_lamp, revision: 1)['binding']).to include('revision' => 2, 'product' => include('title' => 'Floor lamp'))
+
+      expect(call(:delete, "posts/#{commented_post.id}/product", revision: 2)['binding']).to include('revision' => 3, 'product' => nil)
+    end
+
+    it 'is the one of the page of published posts, for the same publication' do
+      stub_store
+      choose(lamp, revision: 0)
+
+      expect(Inclamo::MetaPostBinding.sole).to have_attributes(network: 'facebook', publication_id: commented_post.external_id, product_gid: lamp, **place)
+
+      Inclamo::MetaPostBinding.sole.update!(product_gid: nil, url: 'https://shop.example.com/sale', revision: 2)
+      expect(call(:get, "posts/#{commented_post.id}")['binding']).to include('product' => nil, 'url' => 'https://shop.example.com/sale', 'revision' => 2)
+    end
+
+    it 'is not written over a choice somebody made since' do
+      bind_publication(account, commented_post.external_id, **place, url: 'https://shop.example.com/sale')
+      stub_store
+
+      expect(choose(lamp, revision: 0)).to include('error' => 'binding_conflict', 'binding' => include('revision' => 1, 'url' => 'https://shop.example.com/sale'))
+      expect(response).to have_http_status(:conflict)
+      call(:delete, "posts/#{commented_post.id}/product", revision: 0)
+      expect(response).to have_http_status(:conflict)
+      expect(choose(lamp, revision: nil)).to include('error' => 'invalid_revision')
+      expect(commented_post.reload.product_id).to be_nil
+    end
+
+    it 'stays when the store does not have the product, does not sell it or cannot be asked' do
+      bind_publication(account, commented_post.external_id, **place, product_gid: lamp)
+      stub_shopify(:products_by_ids, data: { nodes: [nil] })
+      expect(choose(floor_lamp, revision: 1)).to include('error' => 'product_not_found', 'message' => be_present)
       expect(response).to have_http_status(:unprocessable_entity)
+      stub_store(id: floor_lamp, status: 'DRAFT')
+      expect(choose(floor_lamp, revision: 1)['error']).to eq('product_unavailable')
+      expect(choose('2', revision: 1)['error']).to eq('invalid_product')
 
       Inclamo::ShopifyConnection.delete_all
-      expect(call(:put, "posts/#{commented_post.id}/product", product_id: lamp)).to include('error' => 'not_connected')
-      expect(response).to have_http_status(:conflict)
-      expect(call(:get, 'products', query: 'lamp')).to include('error' => 'not_connected')
-      expect(commented_post.reload.product_title).to eq('Desk lamp')
+      expect(choose(floor_lamp, revision: 1)).to eq('error' => 'not_connected')
+      expect(call(:get, 'products', query: 'lamp')).to eq('error' => 'not_connected')
+      expect(commented_post.reload.product_id).to eq(lamp)
     end
 
     it 'is not changed by a member of other inboxes' do
-      call(:put, "posts/#{commented_post.id}/product", user: stranger, product_id: lamp)
+      choose(lamp, revision: 0, user: stranger)
       expect(response).to have_http_status(:not_found)
-      call(:delete, "posts/#{commented_post.id}/product", user: stranger)
+      call(:delete, "posts/#{commented_post.id}/product", user: stranger, revision: 0)
       expect(response).to have_http_status(:not_found)
       expect(WebMock).not_to have_requested(:any, /myshopify/)
     end

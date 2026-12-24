@@ -78,7 +78,7 @@ module Inclamo
         end
 
         def suggested(post)
-          return if post.product_confirmed? || post.suggested_product_id.nil?
+          return if post.decided? || post.suggested_product_id.nil?
 
           { id: post.suggested_product_id, variant_id: post.suggested_variant_id, title: post.suggested_product_title, suggested_at: post.suggested_product_at }
         end

@@ -28,11 +28,10 @@ module Inclamo
         private
 
         def post
-          confirmed = @post.product_confirmed?
           {
             id: @post.id.to_s, kind: kind, caption: @post.caption.to_s, url: @post.permalink,
-            product: (Product.shown(@post.account, @post.product_id) if confirmed),
-            suggested_product: (Product.shown(@post.account, @post.suggested_product_id, @post.suggested_variant_id) unless confirmed)
+            product: Product.shown(@post.account, @post.product_id),
+            suggested_product: (Product.shown(@post.account, @post.suggested_product_id, @post.suggested_variant_id) unless @post.decided?)
           }
         end
 

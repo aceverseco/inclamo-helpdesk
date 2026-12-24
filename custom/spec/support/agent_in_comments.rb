@@ -111,10 +111,16 @@ RSpec.shared_context 'with the AI agent in the comments' do
                    variants: { pageInfo: { hasNextPage: false },
                                nodes: [{ id: "gid://shopify/ProductVariant/#{number}", title: 'Default Title', sku: "LAMP-#{number}", price: price, availableForSale: available }] }
                  } })
+    stub_shopify(:products_by_ids, data: { nodes: [{ id: id, title: title, status: 'ACTIVE', isGiftCard: false, featuredMedia: nil,
+                                                     onlineStoreUrl: 'https://shop.example.com/products/desk-lamp' }] })
   end
 
   def confirm_lamp(post = commented_post)
-    post.confirm_product!({ id: lamp_id, title: 'Desk lamp' }, user: agent)
+    bind_publication(account, post.external_id, source_id: post.comment_account.external_id, network: post.platform, product_gid: lamp_id, updated_by: agent)
+  end
+
+  def unbind_lamp
+    Inclamo::MetaPostBinding.find_by!(product_gid: lamp_id).update!(product_gid: nil)
   end
 
   # A member's or an administrator's call of the section.

@@ -11,11 +11,11 @@ module Inclamo
 
         # Answers the Product. Raises NotTaken.
         def suggest!(post, product_id, variant_id)
-          raise NotTaken.new(:product_confirmed, :conflict) if post.product_confirmed?
+          raise NotTaken.new(:product_confirmed, :conflict) if post.decided?
 
           product = Product.find(post.account, product_id, variant_id)
           post.with_lock do
-            raise NotTaken.new(:product_confirmed, :conflict) if post.product_confirmed?
+            raise NotTaken.new(:product_confirmed, :conflict) if post.decided?
 
             post.update!(suggested_product_id: product.product_id, suggested_variant_id: product.variant_id,
                          suggested_product_title: product.title.to_s.first(255), suggested_product_at: Time.current)

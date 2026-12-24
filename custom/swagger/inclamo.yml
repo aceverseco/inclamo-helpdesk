@@ -4343,20 +4343,23 @@ paths:
       operationId: inclamoCommentPostProduct
       summary: Confirm the store's product of a post
       description: |
-        The product is read from the store and copied to the post's card with who
-        confirmed it. A second confirmation replaces the first.
+        The choice is the publication's, the same as in "Posts and Reels", and is
+        written over the revision the person saw: `binding.revision` of the post.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [product_id]
+              required: [product_id, revision]
               properties:
                 product_id:
                   type: string
                   description: Shopify's global product id.
                   examples: ['gid://shopify/Product/1']
+                revision:
+                  type: integer
+                  minimum: 0
       responses:
         '200':
           description: The post with its product.
@@ -4367,23 +4370,44 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/CommentsNotFound'
-        '409':
-          description: '`not_connected` or `connection_broken`: the account has no working connection to its store.'
+          description: '`comments_off`, no such post the member may see, or `not_connected`: no store is connected.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: '`binding_conflict` with the `binding` as it is now, or `connection_broken`.'
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PublicationBindingConflict'
+                  - $ref: '#/components/schemas/OverlayError'
         '422':
-          $ref: '#/components/responses/CommentProductRefused'
+          description: |
+            `invalid_product`, `invalid_revision`, `product_not_found` (the
+            connected store does not have it), `product_unavailable` (a draft,
+            archived or a gift card), `missing_scope` with `missing_scopes`, or a
+            refusal of the store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '502':
-          $ref: '#/components/responses/CommentStoreUnavailable'
+          $ref: '#/components/responses/StoreRefusalGateway'
     delete:
       tags: [Comments]
       operationId: inclamoCommentPostProductRemove
       summary: Take the product off a post
       description: |
-        Messages already sent are not changed.
+        Takes a link chosen in "Posts and Reels" off too. Messages already sent are
+        not changed.
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          description: '`binding.revision` of the post as the person saw it.'
+          schema: {type: integer, minimum: 0}
       responses:
         '200':
           description: The post without a product.
@@ -4395,6 +4419,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentsNotFound'
+        '409':
+          description: '`binding_conflict`, with the `binding` as it is now.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationBindingConflict'
+        '422':
+          description: '`invalid_revision`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/comments/products:
     parameters:
@@ -4430,17 +4466,25 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/CommentsNotFound'
+          description: '`comments_off`, no inbox of comments the member may see, or `not_connected`: no store is connected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '409':
-          description: '`not_connected` or `connection_broken`: the account has no working connection to its store.'
+          description: '`connection_broken`: the store no longer accepts the connection.'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OverlayError'
         '422':
-          $ref: '#/components/responses/CommentProductRefused'
+          description: '`missing_scope` with `missing_scopes`, or a refusal of the store.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
         '502':
-          $ref: '#/components/responses/CommentStoreUnavailable'
+          $ref: '#/components/responses/StoreRefusalGateway'
 
   /api/v1/accounts/{account_id}/inclamo/comments/conversations/{conversation_id}/card:
     parameters:
@@ -8191,16 +8235,12 @@ components:
       additionalProperties: true
     CommentAccounts:
       type: object
-      required: [platforms, permissions, connectable, accounts]
+      required: [platforms, connectable, accounts]
       properties:
         platforms:
           type: array
           description: The platforms whose comments are on for this account.
           items: {type: string, enum: [facebook, instagram, tiktok]}
-        permissions:
-          type: array
-          description: Meta's permissions to ask for beside those of direct messages when the account connects a Page.
-          items: {type: string}
         connectable:
           type: array
           description: The platforms whose accounts this member connects in the section itself; empty for a member who is not an administrator.
@@ -8227,13 +8267,11 @@ components:
           type: ['string', 'null']
           description: |
             Why they are not although the switch is on, or null: `not_offered` (the
-            installation's switch), `inbox_deleted` (the Page's inbox),
-            `page_sign_in` (the Page needs a new sign-in), `instagram_unlinked`
-            (the Page has another Instagram account now), `instagram_sign_in`
-            (connected with Instagram's own sign-in, without a Page),
-            `held_elsewhere` (another account of the installation has its comments)
-            or `not_confirmed` (Facebook has not confirmed the Page's token yet), or of a
-            TikTok account `disconnected` (by an administrator, here),
+            installation's switch or list), `inbox_deleted` (the Page's inbox),
+            `not_set_up` (nobody has set its comments up), `page_sign_in` (the Page
+            needs a new sign-in), `instagram_unlinked` (the Page has another
+            Instagram account now) or `held_elsewhere` (another account of the
+            installation has its comments), or of a TikTok account `disconnected` (by an administrator, here),
             `authorization_revoked` (TikTok no longer takes its sign-in) or
             `authorization_expired` (its year ran out).
         subscription: {type: ['string', 'null'], description: '`subscribed`, `refused`, or null while it was not asked for.'}
@@ -8252,7 +8290,7 @@ components:
       additionalProperties: true
     CommentPost:
       type: object
-      required: [id, platform, comment_account_id, external_id, ad, caption, media_type, permalink, preview_url, posted_at, active_at, product, suggested_product]
+      required: [id, platform, comment_account_id, external_id, ad, caption, media_type, permalink, preview_url, posted_at, active_at, binding, suggested_product]
       properties:
         id: {type: integer}
         platform: {type: string, enum: [facebook, instagram, tiktok]}
@@ -8265,10 +8303,8 @@ components:
         preview_url: {type: ['string', 'null'], description: An address of the platform's own that runs out.}
         posted_at: {type: ['string', 'null'], format: date-time}
         active_at: {type: ['string', 'null'], format: date-time}
-        product:
-          oneOf:
-            - $ref: '#/components/schemas/CommentProduct'
-            - type: 'null'
+        binding:
+          $ref: '#/components/schemas/PublicationBinding'
         suggested_product:
           $ref: '#/components/schemas/CommentSuggestedProduct'
         counts:
@@ -8280,21 +8316,6 @@ components:
             hidden: {type: integer}
             older: {type: integer}
       additionalProperties: true
-    CommentProduct:
-      type: object
-      description: The product a person confirmed for the post, as it was then.
-      required: [id, title, url, image_url, confirmed_at, confirmed_by]
-      properties:
-        id: {type: string}
-        title: {type: string}
-        url: {type: ['string', 'null']}
-        image_url: {type: ['string', 'null']}
-        confirmed_at: {type: string, format: date-time}
-        confirmed_by:
-          type: ['object', 'null']
-          properties:
-            id: {type: integer}
-            name: {type: string}
     CommentCategory:
       type: string
       enum: [spam, scam, abuse, wants_to_buy, product_question, praise, order_question, personal_data, complaint, threat, competitor, other_language, other]

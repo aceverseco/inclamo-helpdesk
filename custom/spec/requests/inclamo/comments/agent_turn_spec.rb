@@ -113,7 +113,7 @@ RSpec.describe "The AI agent's turn at a comment" do
     end
 
     it 'is offered no product that nobody confirmed and the comment does not name, nor one that is sold out' do
-      commented_post.forget_product!
+      unbind_lamp
       expect(proposes(:send_product)).to eq('outcome' => 'refused', 'reason' => 'no_product')
 
       comment.update!(text: 'Do you still have the desk lamps?')
@@ -126,7 +126,7 @@ RSpec.describe "The AI agent's turn at a comment" do
     end
 
     it 'gets the product the comment itself names' do
-      commented_post.forget_product!
+      unbind_lamp
       comment.update!(text: 'Do you still have the desk lamps?')
 
       expect(proposes(:send_product)).to include('outcome' => 'done')
@@ -777,7 +777,7 @@ RSpec.describe "The AI agent's turn at a comment" do
       it 'gets no public reply' do
         above.hidden!
 
-        expect(agent_calls(:get)['allowed']).to include('reply' => false, 'like' => true)
+        expect(agent_calls(:get)['allowed']).to include('reply' => false, 'like' => false, 'hide' => true)
         expect(proposes(:reply)).to eq('outcome' => 'refused', 'reason' => 'comment_hidden')
       end
 
@@ -819,7 +819,7 @@ RSpec.describe "The AI agent's turn at a comment" do
       expect(proposes(:send_product, product_id: '1')).to eq('outcome' => 'refused', 'reason' => 'no_product')
 
       confirm_lamp
-      expect(section(:get, "posts/#{commented_post.id}")).to include('suggested_product' => nil, 'product' => include('id' => lamp_id))
+      expect(section(:get, "posts/#{commented_post.id}")).to include('suggested_product' => nil, 'binding' => include('product' => include('id' => lamp_id)))
       expect(agent_calls(:put, 'suggested-product', { product_id: '1' })).to eq('error' => 'product_confirmed')
       expect(response).to have_http_status(:conflict)
     end

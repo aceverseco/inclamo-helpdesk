@@ -6,6 +6,14 @@ module Inclamo
     # they appear (custom/swagger/inclamo.yml: CommentAccount, CommentPost,
     # Comment, CommentAction). No answer carries a token.
     module Presenter
+      # A Page's subscription is kept by its setup (Inclamo::MetaCommentSource),
+      # which has words of its own for how it stands and what is wrong with it.
+      SUBSCRIPTIONS = { 'active' => Inclamo::CommentAccount::SUBSCRIBED, 'failed' => Inclamo::CommentAccount::SUBSCRIPTION_REFUSED }.freeze
+      SUBSCRIPTION_ERRORS = {
+        Meta::Error::RECONNECT => 'page_sign_in', Meta::Error::PERMISSION => 'permission_missing',
+        Meta::Error::RATE_LIMITED => 'platform_busy', Meta::Error::UNAVAILABLE => 'platform_unreachable'
+      }.freeze
+
       module_function
 
       def account(record)
@@ -14,29 +22,29 @@ module Inclamo
           inbox_id: record.inbox_id, inbox_name: record.inbox&.name,
           direct_inbox_id: record.direct_inbox_id, direct_inbox_name: record.direct_inbox&.name,
           enabled: record.enabled, receiving: record.receiving?, stopped_reason: record.stopped_reason,
-          subscription: record.subscription, subscription_error: record.subscription_error,
+          **subscription(record),
           comments_read_at: record.comments_read_at, unread_since: record.unread_since, read_error: record.read_error,
           dropped_events: record.dropped_events, where_to_buy: record.where_to_buy
         }
       end
 
-      # `counts` is the caller's: a list counts many posts in one query.
-      def post(record, counts: nil)
+      def subscription(record)
+        setup = record.setup
+        return record.slice(:subscription, :subscription_error).symbolize_keys unless setup
+
+        { subscription: SUBSCRIPTIONS[setup.subscription_status], subscription_error: SUBSCRIPTION_ERRORS[setup.subscription_problem] }
+      end
+
+      # `counts` is the caller's: a list counts many posts in one query. So is
+      # `bindings`, the Meta::BindingPresenter that asked the store about all of
+      # their products together.
+      def post(record, bindings:, counts: nil)
         {
           id: record.id, platform: record.platform, comment_account_id: record.comment_account_id, external_id: record.external_id,
           ad: record.ad, caption: record.caption, media_type: record.media_type, permalink: record.permalink, preview_url: record.preview_url,
-          posted_at: record.posted_at, active_at: record.active_at, product: product(record),
+          posted_at: record.posted_at, active_at: record.active_at, binding: bindings.call(record.bound),
           suggested_product: Agent::Overview.suggested(record)
         }.merge(counts ? { counts: counts } : {})
-      end
-
-      def product(post)
-        return unless post.product_confirmed?
-
-        {
-          id: post.product_id, title: post.product_title, url: post.product_url, image_url: post.product_image_url,
-          confirmed_at: post.product_confirmed_at, confirmed_by: post.product_confirmed_by&.slice(:id, :name)
-        }
       end
 
       # With what may be done to the comment now, and why the rest may not:
@@ -72,7 +80,7 @@ module Inclamo
         rules = comment.platform_rules
         Platform::ACTIONS.select { |action| rules.offers?(action) }.index_with { |action| rules.refusal(action, comment) }
       end
-      private_class_method :refusals_of
+      private_class_method :refusals_of, :subscription
     end
   end
 end

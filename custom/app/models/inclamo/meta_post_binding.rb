@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 # The one product or link the team chose for a published post or Reel of a
-# Facebook Page or an Instagram account (capability meta-post-bindings). The
+# Facebook Page or an Instagram account (capability meta-post-bindings), or for
+# a post of a TikTok account in its comments (capability social-comments). The
 # product is a Shopify id only: what it is called and whether it can be sold
 # is the store's to say. A cleared choice keeps its row, so that its revision
 # never repeats and an editor left open cannot bring the old choice back.
 class Inclamo::MetaPostBinding < ApplicationRecord
-  NETWORKS = %w[facebook instagram].freeze
+  NETWORKS = %w[facebook instagram tiktok].freeze
   PRODUCT_GID = %r{\Agid://shopify/Product/\d+\z}
   # A write is stamped a moment before others can read it.
   SETTLED_IN = 10.seconds

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require Rails.root.join('custom/spec/support/page_subscription_stub')
+require Rails.root.join('custom/spec/support/meta_comments_stubs')
 require Rails.root.join('custom/spec/support/shopify_stubs')
 
 # A comment's whole way through the section, by the addresses Meta and the
@@ -9,22 +9,20 @@ require Rails.root.join('custom/spec/support/shopify_stubs')
 # text is made up.
 RSpec.describe 'A comment from the platform to its answer' do
   include MetaCommentsStubs
-  include PageSubscriptionStub
   include ActiveJob::TestHelper
 
   let(:page_id) { MetaCommentsStubs::PAGE_ID }
   let(:instagram_id) { MetaCommentsStubs::INSTAGRAM_ID }
   let(:account) { create(:account) }
-  let(:agent) { create(:user, account: account, role: :agent, name: 'Alex Example') }
+  let(:agent) { create(:user, account: account, role: :agent) }
   let!(:page_inbox) { connect_page(account).tap { |inbox| create(:inbox_member, inbox: inbox, user: agent) } }
   let(:sent) { [] }
 
   around { |example| with_comments_on { example.run } }
 
   before do
-    stub_page_subscription
     stub_instagram_name
-    Inclamo::Comments::SyncInboxJob.perform_now(page_inbox.id)
+    perform_enqueued_jobs(only: Inclamo::Comments::SyncInboxJob) { set_up_everything(page_inbox) }
     travel 1.minute
     allow(Messages::SendEmailNotificationService).to receive(:new).and_return(instance_double(Messages::SendEmailNotificationService, perform: true))
   end
@@ -69,6 +67,8 @@ RSpec.describe 'A comment from the platform to its answer' do
                      variants: { pageInfo: { hasNextPage: false },
                                  nodes: [{ id: 'gid://shopify/ProductVariant/1', title: 'Default Title', sku: 'L', price: '49.00', availableForSale: true }] }
                    } })
+      stub_shopify(:products_by_ids, data: { nodes: [{ id: lamp, title: 'Desk lamp', status: 'ACTIVE', isGiftCard: false, featuredMedia: nil,
+                                                       onlineStoreUrl: 'https://shop.example.com/products/desk-lamp' }] })
     end
 
     # Meta's signed call, and the jobs behind it.
@@ -91,7 +91,7 @@ RSpec.describe 'A comment from the platform to its answer' do
 
       # The section: the post, the commenter under it, and the card beside the conversation.
       post = comments(:get, 'posts')['posts'].sole
-      expect(post).to include('caption' => 'Our new desk lamp', 'platform' => 'facebook', 'product' => nil)
+      expect(post).to include('caption' => 'Our new desk lamp', 'platform' => 'facebook', 'binding' => include('product' => nil, 'revision' => 0))
       expect(post['counts']).to include('waiting' => 1, 'received' => 1)
       expect(comments(:get, 'waiting')).to eq('waiting' => 1)
       commenter = comments(:get, "posts/#{post['id']}/conversations")['conversations'].sole
@@ -111,8 +111,8 @@ RSpec.describe 'A comment from the platform to its answer' do
       expect(card(public_id)['comments'].map { |one| one.values_at('external_id', 'own', 'reply_external_id') }).to eq([['10_1', false, '10_2'], ['10_2', true, nil]])
 
       # The post's product, and the private message with it.
-      comments(:put, "posts/#{post['id']}/product", product_id: lamp)
-      expect(card(public_id)['post']['product']).to include('id' => lamp, 'title' => 'Desk lamp', 'confirmed_by' => include('name' => 'Alex Example'))
+      comments(:put, "posts/#{post['id']}/product", product_id: lamp, revision: 0)
+      expect(card(public_id)['post']['binding']).to include('product' => include('id' => lamp, 'title' => 'Desk lamp'), 'updated_by' => include('name' => agent.available_name))
       draft = comments(:get, "items/#{comment['id']}/private_message/draft", product_id: lamp)
       expect(draft).to include('text' => 'Hello! Here is the product you asked about: Desk lamp, £49.00.', 'link' => 'https://shop.example.com/products/desk-lamp')
       stub_graph(:post, "#{page_id}/messages", { recipient_id: jamie[:id], message_id: 'm_1' }, seen: sent)
@@ -189,7 +189,7 @@ RSpec.describe 'A comment from the platform to its answer' do
 
       item = "items/#{card(public_id)['comments'].first['id']}"
       stub_graph(:post, comment_id, { success: true })
-      expect(comments(:post, "#{item}/hide")['comment']).to include('state' => 'hidden', 'actions' => %w[private_message show like delete])
+      expect(comments(:post, "#{item}/hide")['comment']).to include('state' => 'hidden', 'actions' => %w[private_message show delete])
       hidden = comments(:get, "posts/#{card(public_id)['post']['id']}/conversations", filter: 'hidden')['conversations']
       expect(hidden.pluck('id')).to eq([public_id])
 
