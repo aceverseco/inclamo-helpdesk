@@ -330,8 +330,9 @@ RSpec.describe Inclamo::Meta::PageSubscription do
 
     it 'does the same when the helpdesk no longer takes comments in' do
       page = stub_subscription([*messages, 'feed'])
+      use_facebook_app(secret: nil)
 
-      offering_comments(receiver: nil) { reconcile }
+      reconcile
 
       expect(page.fields).to match_array(messages)
       expect(state(setup)).to eq(['pending', nil])

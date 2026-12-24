@@ -23,6 +23,10 @@ module Inclamo
         send_request(uri, request, time_limit)
       end
 
+      def self.delete(uri, headers:, time_limit:)
+        send_request(uri, Net::HTTP::Delete.new(uri.request_uri, headers), time_limit)
+      end
+
       def self.send_request(uri, request, time_limit)
         body = String.new
         # Net::HTTP allows its limit to each step anew: the connection, the

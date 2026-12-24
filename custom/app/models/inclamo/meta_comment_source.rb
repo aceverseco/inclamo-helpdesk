@@ -12,6 +12,14 @@ class Inclamo::MetaCommentSource < ApplicationRecord
   belongs_to :account
   belongs_to :inbox
   belongs_to :activated_by, class_name: 'User', optional: true
+  with_options foreign_key: :meta_comment_source_id, inverse_of: :source, dependent: :delete_all do
+    has_many :posts, class_name: 'Inclamo::MetaCommentPost'
+    has_many :threads, class_name: 'Inclamo::MetaCommentThread'
+    has_many :comments, class_name: 'Inclamo::MetaComment'
+  end
+
+  # Nothing older is ever taken in, so nothing moves it.
+  attr_readonly :activated_at
 
   validates :network, inclusion: { in: NETWORKS }
   validates :source_id, :activated_at, presence: true
