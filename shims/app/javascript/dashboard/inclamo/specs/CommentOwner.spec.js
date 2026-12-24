@@ -114,6 +114,7 @@ describe('the header', () => {
     [{ reason: 'skipped', category: 'product_question' }, 'The AI took this for a question about a product and left it without a reply.'],
     [{ reason: 'skipped', category: 'link_request' }, 'The AI took this for a request for a link and left it without a reply.'],
     [{ reason: 'skipped', category: null }, 'The AI left this without a reply.'],
+    [{ reason: 'no_answer', category: 'product_question' }, 'The AI has no answer to this. Your settings leave such comments without a reply.'],
     [{ reason: 'not_asked', category: null }, 'The AI was not asked about this, so it will not reply by itself.'],
   ])('says so when the AI has a question that it will not reply to: %o', async (left, words) => {
     await show(thread({ ai_left: left }));
@@ -147,6 +148,8 @@ describe('the header', () => {
 
     expect(owner().text()).toMatch(/Відповідає ваша команда.*Терміново.*Взяти на себе.*Повернути ШІ-агенту/s);
     expect(wrapper.html()).not.toContain('COMMENT_THREADS.');
+    await becomes(thread({ ai_left: { reason: 'no_answer', category: 'link_request' } }));
+    expect(find('comment-left-why').text()).toBe(uk.COMMENT_THREADS.LEFT.no_answer);
   });
 });
 

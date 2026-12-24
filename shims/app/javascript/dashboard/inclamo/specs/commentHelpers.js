@@ -15,7 +15,8 @@ export const unread = status => ({ status, missing: [], receive: null, answer: n
 export const setup = ({ modes, subscription, ...overrides } = {}) => ({
   activated_at: '2026-12-01T10:00:00Z',
   activated_by: { id: 5, name: 'Maya Example' },
-  modes: { product_question: 'draft', link_request: 'draft', complaint: 'staff', criticism: 'staff', insult: 'staff', spam: 'skip', ...modes },
+  modes: { product_question: 'draft', link_request: 'draft', complaint: 'staff', criticism: 'staff', insult: 'staff', team_request: 'staff', spam: 'skip', ...modes },
+  no_answer: 'staff',
   subscription: { status: 'active', problem: null, checked_at: '2026-12-23T09:00:00Z', ...subscription },
   ...overrides,
 });

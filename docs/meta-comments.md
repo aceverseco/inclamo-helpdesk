@@ -140,14 +140,27 @@ or one person.
 - **Return to the AI** gives them back. When a question still waits, the agent is
   asked anew.
 
-The team gets the comments the agent does not answer, with the reason in the
-thread: complaints, criticism and insults always; what the agent hands over or
-calls urgent; a text of it that must not be public, or names a price your store
-does not confirm; and when the agent does not answer. They are under **Handed to
-team** until somebody has answered. A complaint is marked **Urgent**.
+The team gets these comments from the agent, with the reason in the thread:
 
-Spam gets no reply and calls nobody. The thread says that the AI left it, so that
-you can answer if it was wrong.
+- complaints, criticism and insults, and those in which the shopper asks for a
+  person or for your team, always;
+- those the agent has no answer to, unless an administrator has chosen that they
+  stay without a reply;
+- what the agent calls urgent;
+- those to which it has written a text that must not be public, or that names a
+  price your store does not confirm, twice;
+- those the agent did not answer in time, or could not be asked about.
+
+They are under **Handed to team** until somebody has answered. A complaint, and
+what the agent calls urgent, is marked **Urgent**. A shopper who only bargains is
+no reason for the agent to call the team: it answers with the price of the store.
+
+Spam gets no reply and calls nobody. Neither does a comment the agent has no answer
+to, where an administrator has chosen that. Both stay the agent's and under **Needs
+reply**, and the thread says why the AI left them, so that you can answer. The
+agent does not come back to such a comment by itself, not even when the post has
+got a product since: press **Prepare a draft**, or answer it yourself. When the
+shopper writes something more, it is asked about all of it.
 
 ### Hiding and deleting
 
@@ -192,16 +205,36 @@ Private messages are safe while you try:
 
 **Set up** opens two steps. First, who sends the replies: a person checks first
 (selected every time) or the AI sends by itself, and then only for the kinds you
-tick, questions about a product or requests for a link. Second, a look at the
-whole choice: complaints, criticism and insults go to your team, spam is
-skipped. Nothing starts before **Start receiving comments**; closing the window
-earlier changes nothing.
+tick, questions about a product or requests for a link. In the same step, [what
+happens when the AI has no answer](#when-the-ai-has-no-answer). Second, a look at
+the whole choice: complaints, criticism, insults and requests for your team go to
+your team, spam is skipped. Nothing starts before **Start receiving comments**;
+closing the window earlier changes nothing.
 
 Both ways need a connected AI agent (**Settings → AI agent**). Which inboxes it
 answers in does not matter for comments, and connecting it starts no comments.
 Until an agent is connected your team answers everything; the choice is kept and
 counts from then on. The agent is asked about the comments of the last day and
 those that come after; older ones stay where they are.
+
+### When the AI has no answer
+
+A question about a product, or a request for a link, that the post, its product
+and its link do not answer is no work for the AI. Choose what happens to it:
+
+| Choice | What happens |
+| --- | --- |
+| **Give it to the team** (selected every time) | The comment is under **Handed to team**, with the reason |
+| **Leave it without a reply** | Nobody is called. The comment stays under **Needs reply**, and the thread says why the AI left it |
+
+It is the one choice you can change later: in **Settings → Comments**, on the line
+of the Page or Instagram account. It counts for what the AI decides from then on;
+what is with your team already, or was left without a reply, stays as it is.
+
+The team gets the comment whatever you choose here when it is urgent, when a member
+has asked for the draft, when the AI has left one of the shopper's questions out,
+and when it did not answer at all or wrote a text that must not be public, twice.
+Sources that were set up before there was this choice give it to the team.
 
 ### What the AI sends without a check, and what it does not
 
@@ -224,9 +257,9 @@ replies and the drafts you publish are not limited by that.
 Only comments written after the start come in. The settings of Messenger and
 Instagram Direct, and the AI agent that answers there, stay as they are.
 
-A setup cannot be changed or switched off on the page yet. It ends when the inbox
-of the Page is removed, and the comments taken in go with it; a Page connected
-again is set up again.
+Nothing else of a setup can be changed on the page yet, and it cannot be switched
+off there. It ends when the inbox of the Page is removed, and the comments taken in
+go with it; a Page connected again is set up again.
 
 ### What the page says
 
@@ -433,7 +466,8 @@ seen in the others as the store's own.
 - **Notifications.** Nobody is told of a new draft or of comments handed over;
   look at the numbers beside the filters.
 - **Changing a setup.** Who sends the replies is chosen once, when the comments
-  of a source are started.
+  of a source are started. Only what happens when the AI has no answer can be
+  changed later.
 - **Automatic replies in other languages** than English, Ukrainian and Russian:
   they are drafts.
 

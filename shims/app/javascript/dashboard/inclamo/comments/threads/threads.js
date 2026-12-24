@@ -165,8 +165,8 @@ const worded = (group, code, values) => t(`COMMENT_THREADS.${group}.${has(`COMME
 export const handedWhy = reason => worded('HANDED', reason);
 
 // Why a question that the AI has gets no reply of it: { reason: 'skipped' |
-// 'not_asked', category }, as the thread gives it. The kind of comment says
-// more than that it was skipped.
+// 'no_answer' | 'not_asked', category }, as the thread gives it. The kind of
+// comment says more than that it was skipped.
 export const leftWhy = ({ reason, category }) => worded('LEFT', reason === 'skipped' ? category : reason);
 
 // Why a reply of the AI waits and, when that is known, until when. One that

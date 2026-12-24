@@ -13,12 +13,12 @@ module Inclamo
       # A queue may be long: a thread that is in it is not put there again.
       QUEUED_FOR = 5.minutes
 
-      # Turns on this question that say something of it: none that was overtaken,
-      # and none of before the thread was returned to the AI.
-      DEALT_WITH = <<~SQL.squish
-        EXISTS (SELECT 1 FROM inclamo_meta_comment_turns turns
-                WHERE turns.thread_id = inclamo_meta_comment_threads.id AND turns.created_at >= inclamo_meta_comments.created_at
-                  AND turns.thread_revision = inclamo_meta_comment_threads.owner_revision AND COALESCE(turns.problem, '') NOT IN (:anew))
+      # Of the turns that still stand, those on this question: none of before the
+      # thread was returned to the AI.
+      ON_THIS = <<~SQL.squish
+        inclamo_meta_comment_turns.thread_id = inclamo_meta_comment_threads.id
+        AND inclamo_meta_comment_turns.created_at >= inclamo_meta_comments.created_at
+        AND inclamo_meta_comment_turns.thread_revision = inclamo_meta_comment_threads.owner_revision
       SQL
       OVERTAKEN = <<~SQL.squish
         INNER JOIN inclamo_ai_connections ON inclamo_ai_connections.account_id = inclamo_meta_comment_threads.account_id
@@ -50,11 +50,11 @@ module Inclamo
       private
 
       def found
-        anew = { anew: CommentTurns::ANEW }
+        overtaken = MetaCommentThread.sanitize_sql([OVERTAKEN, { anew: CommentTurns::ANEW }])
         questions = MetaComment.waiting.where(created_at: ..CommentTurns::GATHER.ago)
         MetaCommentThread.where(owner: 'ai').joins(:comments).merge(questions)
-                         .joins(MetaCommentThread.sanitize_sql([OVERTAKEN, anew])).merge(AiConnection.active)
-                         .where("NOT #{DEALT_WITH}", anew).where("#{SINCE} >= ? OR #{ITS_OWN}", LOOKED_FOR.ago)
+                         .joins(overtaken).merge(AiConnection.active)
+                         .where.not(MetaCommentTurn.standing.where(ON_THIS).arel.exists).where("#{SINCE} >= ? OR #{ITS_OWN}", LOOKED_FOR.ago)
                          .group(:id).order(:last_comment_at)
                          .select('inclamo_meta_comment_threads.*', "MAX(#{SINCE}) AS asked_since")
       end

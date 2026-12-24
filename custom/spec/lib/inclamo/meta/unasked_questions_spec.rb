@@ -51,6 +51,9 @@ RSpec.describe Inclamo::Meta::UnaskedQuestions do
       turn.update!(state: state)
       expect([state, asked_after(1.minute)]).to eq([state, []])
     end
+    # The AI had no answer, and nobody is to be called for that.
+    turn.update!(problem: 'no_answer')
+    expect(asked_after(1.minute)).to eq([])
   end
 
   it 'finds one whose answer something has overtaken, and has it asked anew' do
@@ -63,6 +66,63 @@ RSpec.describe Inclamo::Meta::UnaskedQuestions do
     %w[unsafe_text ai_refused].each do |problem|
       turn.update!(state: 'failed', problem: problem)
       expect([problem, asked_after(1.minute)]).to eq([problem, []])
+    end
+  end
+
+  describe 'a comment the AI has left alone, or whose draft was rejected' do
+    outcomes = [%w[skipped no_answer], ['skipped', nil], ['rejected', nil]]
+
+    def left(state, problem)
+      ai_turn(question, state: state, problem: problem, text: nil)
+    end
+
+    outcomes.each do |outcome|
+      it "is asked about anew for a person who wanted a draft since, when something has overtaken that: #{outcome.compact.join(' ')}" do
+        stub_comment_turns
+        left(*outcome)
+        expect(asked_after(1.minute)).to be_empty
+
+        wanted = Inclamo::Meta::CommentTurns.ask(thread.reload, asked_by: 'person', user: agent)
+        wanted.update!(state: 'draft', text: 'Yes, 99 EUR')
+        expect(asked_after(1.minute)).to be_empty
+        bind_link(account, 'https://shop.example.com/boots')
+        Inclamo::MetaCommentTurn.where(id: wanted.id).end_overtaken
+        expect(ending(wanted)).to eq(%w[stale binding_changed])
+        expect(asked_after(1.minute)).to eq([thread.id])
+
+        Inclamo::Meta::CommentTurns.ask_now(thread.reload)
+        expect(thread.turns.order(:id).last).to have_attributes(state: 'asked', asked_by: 'person', user: agent, covers: [question.id])
+        expect(asked_after(1.minute)).to be_empty
+      end
+    end
+
+    it 'is the team\'s, with the reason, when the AI cannot be asked for a day after that' do
+      left('skipped', 'no_answer')
+      ai_turn(question, state: 'stale', problem: 'binding_changed', asked_by: 'person', user: agent)
+
+      expect(asked_after(23.hours)).to eq([thread.id])
+      expect(asked_after(25.hours)).to be_empty
+      expect(team).to eq(%w[team binding_changed])
+    end
+
+    it 'is asked about anew when it was changed since, and what the AI made of the new words is overtaken' do
+      outcomes.each do |outcome|
+        left(*outcome)
+        ai_turn(question, state: 'stale', problem: 'product_changed')
+        expect([outcome, asked_after(1.minute)]).to eq([outcome, [thread.id]])
+      end
+    end
+
+    it 'is not asked about again because a comment that came after it is gone' do
+      outcomes.product(%w[comment_deleted comment_hidden]).each do |outcome, problem|
+        left(*outcome)
+        second = taken("1001_#{Inclamo::MetaComment.count + 1}", at: MetaCommentStubs::WRITTEN_AT + 1.minute)
+        ai_turn(second, state: 'cancelled', problem: problem, covers: [question.id, second.id])
+        expect([outcome, problem, asked_after(1.minute)]).to eq([outcome, problem, [thread.id]])
+
+        second.update!(state: problem.delete_prefix('comment_'))
+        expect([outcome, problem, asked_after(1.minute)]).to eq([outcome, problem, []])
+      end
     end
   end
 

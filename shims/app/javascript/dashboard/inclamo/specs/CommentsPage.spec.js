@@ -8,6 +8,7 @@ import CommentsPage from '../comments/CommentsPage.vue';
 import settingsPages from '../settingsPages';
 import { setLanguage } from '../i18n';
 import en from '../locale/en.json';
+import uk from '../locale/uk.json';
 import { flush, RouterLinkStub, SettingsHeaderStub } from './helpers';
 import { allById, byId, dialogStubs, FACEBOOK, INSTAGRAM, later, refusal, teachDialog } from './publicationHelpers';
 import { buttonsOf, comments, DEAD, facebook, instagram, nameOf, RECEIVES_ONLY, REFUSED, row, setup, showPage, startHelpdesk, textOf, unread } from './commentHelpers';
@@ -284,6 +285,128 @@ describe('the comments page', () => {
       await flush();
 
       expect(toasts).toEqual([en.COMMENTS.STILL_FAILED]);
+    });
+  });
+
+  describe('what happens when the AI has no answer', () => {
+    const field = (id = FACEBOOK) => row(wrapper, id).find('[data-testid="comments-no-answer"]');
+    const on = no_answer => facebook({ setup: setup({ no_answer }) });
+    // As a person does it: the list changes, then says so.
+    const pick = async value => {
+      field().element.focus();
+      field().element.value = value;
+      field().element.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    };
+
+    it('is shown on each card that is set up, and on no other', async () => {
+      await show([on('skip'), instagram(), facebook({ id: 'facebook:11', inbox_id: 4, name: 'Outlet', access: REFUSED, setup: setup() })]);
+
+      expect(field().element.value).toBe('skip');
+      expect(field().findAll('option').map(option => [option.element.value, option.text()])).toEqual([['staff', 'Give it to the team'], ['skip', 'Leave it without a reply']]);
+      expect(nameOf(field())).toBe('When the AI has no answer Facebook Example Lamps');
+      expect(field(INSTAGRAM).exists()).toBe(false);
+      // Also while no comments come in: the setup is kept.
+      expect(field('facebook:11').element.value).toBe('staff');
+    });
+
+    it.each([
+      ['skip', 'staff', 'From now on, comments the AI has no answer to stay without a reply.'],
+      ['staff', 'skip', 'From now on, your team gets the comments the AI has no answer to.'],
+    ])('is changed to %s there, and nothing else is', async (to, from, words) => {
+      const answered = later();
+      await show([on(from), instagram({ setup: setup({ no_answer: from }) })]);
+      helpdesk.axios.patch.mockReturnValue(answered.promise);
+      await pick(to);
+
+      expect(helpdesk.writes()).toEqual([['comments', { source: FACEBOOK, no_answer: to }]]);
+      expect(field().element.value).toBe(to);
+      expect(row(wrapper, FACEBOOK).find('[role="status"]').text()).toBe('Saving…');
+      expect(toasts).toEqual([]);
+      answered.resolve({ data: { source: on(to) } });
+      await flush();
+      expect(field().element.value).toBe(to);
+      expect(field(INSTAGRAM).element.value).toBe(from);
+      expect(row(wrapper, FACEBOOK).find('[role="status"]').text()).toBe('');
+      expect(toasts).toEqual([words]);
+      expect(helpdesk.readings()).toEqual([false]);
+      // The keyboard never left it.
+      expect(document.activeElement).toBe(field().element);
+      expect(field().attributes('disabled')).toBeUndefined();
+    });
+
+    it('takes no second choice while the first is being saved', async () => {
+      const answered = later();
+      await show([on('staff')]);
+      helpdesk.axios.patch.mockReturnValue(answered.promise);
+      await pick('skip');
+      expect(field().attributes('aria-disabled')).toBe('true');
+      await pick('staff');
+
+      expect(helpdesk.writes()).toHaveLength(1);
+      expect(field().element.value).toBe('skip');
+      answered.resolve({ data: { source: on('skip') } });
+      await flush();
+      expect(field().element.value).toBe('skip');
+      expect(field().attributes('aria-disabled')).toBe('false');
+    });
+
+    it('stays as it was while something else is under way on the page', async () => {
+      await show([on('staff'), instagram({ access: unread('unavailable') })]);
+      helpdesk.axios.get.mockReturnValue(later().promise);
+      await press('comments-check');
+      await pick('skip');
+
+      expect(helpdesk.writes()).toEqual([]);
+      expect(field().element.value).toBe('staff');
+    });
+
+    it.each([
+      ['the helpdesk cannot be reached', () => new Error('offline'), en.COMMENTS.ERRORS.no_answer],
+      ['the person is no administrator any more', () => refusal(403, { error: 'forbidden' }), en.COMMENTS.ERRORS.forbidden],
+      ['something unforeseen happens', () => refusal(500, {}), en.COMMENTS.ERRORS.other],
+    ])('shows what holds and says why when %s', async (_, failure, words) => {
+      await show([on('staff')]);
+      helpdesk.axios.patch.mockRejectedValue(failure());
+      await pick('skip');
+
+      expect(byId(wrapper, 'comments-notice').text()).toBe(words);
+      expect(toasts).toEqual([]);
+      // The request may have come through all the same: the page is read again.
+      expect(helpdesk.readings()).toEqual([false, false]);
+      expect(field().element.value).toBe('staff');
+      expect(document.activeElement).toBe(field().element);
+    });
+
+    it('shows the new choice when it was saved and only the answer was lost', async () => {
+      await show([on('staff')]);
+      helpdesk.axios.patch.mockRejectedValue(new Error('offline'));
+      helpdesk.axios.get.mockResolvedValue(comments([on('skip')]));
+      await pick('skip');
+
+      expect(field().element.value).toBe('skip');
+    });
+
+    it('leaves the keyboard on the source when the setup is gone', async () => {
+      await show([on('staff')]);
+      helpdesk.axios.patch.mockRejectedValue(refusal(422, { error: 'not_set_up' }));
+      helpdesk.axios.get.mockResolvedValue(comments([facebook()]));
+      await pick('skip');
+
+      expect(field().exists()).toBe(false);
+      expect(byId(wrapper, 'comments-notice').text()).toBe(en.COMMENTS.ERRORS.not_set_up);
+      expect(document.activeElement).toBe(row(wrapper, FACEBOOK).element);
+    });
+
+    it('is said in Ukrainian too', async () => {
+      setLanguage('uk');
+      await show([on('staff')]);
+      helpdesk.axios.patch.mockResolvedValue({ data: { source: on('skip') } });
+
+      expect(field().findAll('option').map(option => option.text())).toEqual(['Передати команді', 'Залишити без відповіді']);
+      await pick('skip');
+      expect(toasts).toEqual([uk.COMMENTS.NO_ANSWER.SAVED.skip]);
+      expect(row(wrapper, FACEBOOK).html()).not.toContain('COMMENTS.');
     });
   });
 

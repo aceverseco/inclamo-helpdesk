@@ -193,6 +193,7 @@ namespace :api, defaults: { format: 'json' } do
             delete 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#destroy'
             get 'comments', to: '/api/v1/accounts/inclamo/meta_comments#index'
             post 'comments', to: '/api/v1/accounts/inclamo/meta_comments#create'
+            patch 'comments', to: '/api/v1/accounts/inclamo/meta_comments#update'
             post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
             post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
             get 'comment-threads', to: '/api/v1/accounts/inclamo/meta_comment_threads#index'

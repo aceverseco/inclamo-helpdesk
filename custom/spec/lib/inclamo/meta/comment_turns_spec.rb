@@ -240,6 +240,16 @@ RSpec.describe Inclamo::Meta::CommentTurns do
       expect(reason).to eq(%w[team not_answered])
     end
 
+    it 'is the team\'s also where nobody is to be called for a question without an answer: nobody has looked at it' do
+      setup.update!(no_answer: 'skip')
+      { 403 => 'ai_refused', 404 => 'not_supported' }.each do |status, problem|
+        stub_comment_turns(status: status)
+        put
+        expect(reason).to eq(['team', problem])
+        Inclamo::Meta::ThreadOwnership.return_to_ai(thread)
+      end
+    end
+
     # The AI service may have taken the turn although its answer never came.
     it 'keeps what the AI has decided while its last call was not answered' do
       question
@@ -274,6 +284,23 @@ RSpec.describe Inclamo::Meta::CommentTurns do
       expect(ending(turn)).to eq(%w[failed not_answered])
       expect(reason).to eq(%w[team not_answered])
     end
+
+    it 'does so also where nobody is to be called for a question without an answer' do
+      setup.update!(no_answer: 'skip')
+      ask
+      travel(11.minutes) { every_minute }
+
+      expect(reason).to eq(%w[team not_answered])
+    end
+  end
+
+  it 'asks again about a question the AI had no answer to only together with the next one' do
+    ai_turn(question, state: 'skipped', problem: 'no_answer', text: nil)
+    taken('1001_2', at: MetaCommentStubs::WRITTEN_AT + 1.minute)
+
+    described_class.ask_now(thread.reload)
+
+    expect(thread.turns.order(:id).last).to have_attributes(state: 'asked', asked_by: 'comment', covers: thread.comments.order(:id).ids)
   end
 
   it 'keeps the draft that a person asked for a draft when the shopper adds a question' do

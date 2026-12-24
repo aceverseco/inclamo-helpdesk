@@ -3512,9 +3512,21 @@ paths:
               properties:
                 category:
                   type: string
-                  enum: [product_question, link_request, complaint, criticism, insult, spam]
+                  description: |
+                    What the comments are. `team_request`: the shopper asks for
+                    a person, or speaks to the store's team itself. It goes to
+                    the team whatever the disposition, as `complaint`,
+                    `criticism` and `insult` do.
+                  enum: [product_question, link_request, complaint, criticism, insult, team_request, spam]
                 disposition:
                   type: string
+                  description: |
+                    `skip`: nothing has to be said. `handoff`, of a
+                    `product_question` or a `link_request` that is not urgent:
+                    the AI has no answer. The administrator chose what happens
+                    then: the team gets the comments, or they stay without a
+                    reply and nobody is called (`skipped`). Of any other kind,
+                    or urgent: a person should answer.
                   enum: [reply, skip, handoff]
                 urgent:
                   type: boolean
@@ -4380,6 +4392,11 @@ paths:
                       $ref: '#/components/schemas/CommentChoice'
                     link_request:
                       $ref: '#/components/schemas/CommentChoice'
+                no_answer:
+                  description: Can be changed later; see the PATCH of this address.
+                  default: staff
+                  allOf:
+                    - $ref: '#/components/schemas/CommentNoAnswer'
       responses:
         '200':
           description: The source was set up with the same choice before.
@@ -4407,7 +4424,7 @@ paths:
                 $ref: '#/components/schemas/CommentSourceRefusal'
         '422':
           description: |
-            `invalid_modes`; `receiver_not_ready`: the installation has no
+            `invalid_modes`; `invalid_no_answer`; `receiver_not_ready`: the installation has no
             Facebook app, or the app's secret is missing; or
             `permission_missing` with the `source`: Meta does not let its
             comments be received. Nothing was set up.
@@ -4419,6 +4436,51 @@ paths:
                   - $ref: '#/components/schemas/OverlayError'
         '502':
           $ref: '#/components/responses/MetaUnavailable'
+
+    patch:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsNoAnswer
+      summary: Change what happens when the AI has no answer
+      description: |
+        The one choice of a source that can be changed once it is set up, at any
+        time and whatever Meta allows. It counts for what the AI service decides
+        from then on, also about comments it was asked about before; what has
+        been handed over or left without a reply stays as it is. Nothing else
+        that is sent is taken.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, no_answer]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+                  examples: ['facebook:100000000000001']
+                no_answer:
+                  $ref: '#/components/schemas/CommentNoAnswer'
+      responses:
+        '200':
+          description: The source as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: '`invalid_no_answer`, or `not_set_up`. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/meta/comments/access:
     parameters:
@@ -7683,6 +7745,14 @@ components:
       type: string
       enum: [draft, automatic]
       description: '`draft`: a person checks the reply first; `automatic`: it is sent by itself.'
+    CommentNoAnswer:
+      type: string
+      enum: [staff, skip]
+      description: |
+        What happens to a question about a product and to a request for a link
+        that the AI has no answer to. `staff`: the team gets the comments.
+        `skip`: they stay without a reply, among those that need one, and
+        nobody is called.
     CommentSource:
       type: object
       required: [id, network, inbox_id, name, access, setup]
@@ -7729,7 +7799,7 @@ components:
         setup:
           type: [object, 'null']
           description: Null until an administrator sets the source up; no comments come in before.
-          required: [activated_at, activated_by, modes, subscription]
+          required: [activated_at, activated_by, modes, no_answer, subscription]
           properties:
             activated_at:
               type: string
@@ -7739,8 +7809,8 @@ components:
               $ref: '#/components/schemas/PersonRef'
             modes:
               type: object
-              description: What happens to each kind of comment; the last four are fixed.
-              required: [product_question, link_request, complaint, criticism, insult, spam]
+              description: What happens to each kind of comment; the last five are fixed.
+              required: [product_question, link_request, complaint, criticism, insult, team_request, spam]
               properties:
                 product_question:
                   $ref: '#/components/schemas/CommentChoice'
@@ -7752,8 +7822,12 @@ components:
                   const: staff
                 insult:
                   const: staff
+                team_request:
+                  const: staff
                 spam:
                   const: skip
+            no_answer:
+              $ref: '#/components/schemas/CommentNoAnswer'
             subscription:
               type: object
               description: What Meta said last of sending the comments.
@@ -7881,10 +7955,11 @@ components:
           type: [string, 'null']
           description: |
             Why the team was given it, null for any other owner. The kind of
-            comment: `complaint`, `criticism`, `insult`. What the AI service made
-            of it: `ai_handoff`, `no_reply` (it had no draft for a person who
-            asked), `unsafe_text`, `no_product_facts`, `not_answered`,
-            `ai_refused`, `not_supported`. `outcome_unknown`: nobody knows
+            comment: `complaint`, `criticism`, `insult`, `team_request`. What the
+            AI service made of it: `ai_handoff` (it has no answer, or asks for a
+            person), `no_reply` (it had no draft for a person who asked),
+            `unsafe_text`, `no_product_facts`, `not_answered`, `ai_refused`,
+            `not_supported`. `outcome_unknown`: nobody knows
             whether a reply to the shopper, the AI's or a person's, is out. When
             the AI could not be asked for a day: `not_asked`, or what had
             overtaken its last answer, such as `product_changed`,
@@ -7909,12 +7984,14 @@ components:
               type: string
               description: |
                 `skipped`: it has left the comments alone, as `category` says or
-                was chosen for it. `not_asked`: they were here before the AI
-                service was connected and are too old to ask about.
-              enum: [skipped, not_asked]
+                was chosen for it. `no_answer`: it has no answer, and the
+                administrator wants nobody called for that. `not_asked`: they
+                were here before the AI service was connected and are too old to
+                ask about.
+              enum: [skipped, no_answer, not_asked]
             category:
               type: [string, 'null']
-              enum: [product_question, link_request, complaint, criticism, insult, spam, null]
+              enum: [product_question, link_request, complaint, criticism, insult, team_request, spam, null]
         draft:
           type: [object, 'null']
           description: The reply the AI has prepared and that is not sent yet.
@@ -7934,7 +8011,7 @@ components:
               examples: ['(AI assistant)']
             category:
               type: [string, 'null']
-              enum: [product_question, link_request, complaint, criticism, insult, spam, null]
+              enum: [product_question, link_request, complaint, criticism, insult, team_request, spam, null]
             state:
               type: string
               description: '`draft`: a person publishes or rejects it. `waiting`: it is sent by itself later.'

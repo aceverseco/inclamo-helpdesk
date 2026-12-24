@@ -47,6 +47,154 @@ RSpec.describe Inclamo::Meta::CommentDecision do
     thread.reload.slice(:owner, :handoff_reason, :urgent).values
   end
 
+  # The table of docs/ai-connector.md §5.6. The administrator lets the AI answer
+  # questions about a product by itself, and requests for a link not.
+  describe 'every decision there is' do
+    team = %w[complaint criticism insult team_request]
+    chosen = %w[product_question link_request]
+    kinds = [*chosen, *team, 'spam']
+    any = [true, false]
+    # Who asked, the kind, the disposition, whether it is urgent, and whether it is about all of the comments.
+    table = {
+      [['person'], kinds, ['reply'], any, any] => 'draft',
+      [['person'], kinds, %w[skip handoff], any, any] => 'handed',
+      [['comment'], team, %w[reply skip handoff], any, any] => 'handed',
+      [['comment'], [*chosen, 'spam'], %w[reply skip handoff], [true], any] => 'handed',
+      [['comment'], chosen, ['handoff'], [false], [true]] => :no_answer,
+      [['comment'], chosen, ['handoff'], [false], [false]] => 'handed',
+      [['comment'], ['spam'], ['handoff'], [false], any] => 'handed',
+      [['comment'], ['spam'], %w[reply skip], [false], [true]] => 'skipped',
+      [['comment'], ['spam'], %w[reply skip], [false], [false]] => 'handed',
+      [['comment'], chosen, ['skip'], [false], [true]] => 'skipped',
+      [['comment'], chosen, ['skip'], [false], [false]] => 'handed',
+      [['comment'], ['product_question'], ['reply'], [false], [true]] => 'waiting',
+      [['comment'], ['product_question'], ['reply'], [false], [false]] => 'draft',
+      [['comment'], ['link_request'], ['reply'], [false], any] => 'draft'
+    }
+    expected = table.flat_map { |(first, *others), state| first.product(*others).map { |said| [said, state] } }
+
+    it 'has one line of the table' do
+      possible = %w[person comment].product(Inclamo::MetaCommentTurn::CATEGORIES, described_class::DISPOSITIONS, any, any)
+
+      expect(expected.map(&:first)).to match_array(possible)
+    end
+
+    { 'staff' => 'handed', 'skip' => 'skipped' }.each do |setting, state|
+      it "comes to what the table says where the AI having no answer means #{setting}" do
+        send_by_itself(setup, 'product_question')
+        setup.update!(no_answer: setting)
+        both = asked_two.tap { |one| one.finish('rejected') }.covers
+
+        became = expected.map do |said, _|
+          asked_by, category, disposition, urgent, all = said
+          one = asked(asked_by: asked_by, covers: both)
+          covers = all ? both : both.first(1)
+          comes_to = decide(one, category: category, disposition: disposition, urgent: urgent, covers: covers, target: both.first)
+          owner = thread.reload.owner
+          one.reload.finish('rejected')
+          Inclamo::Meta::ThreadOwnership.return_to_ai(thread)
+          [said, comes_to, owner]
+        end
+
+        wanted = expected.map do |said, line|
+          comes_to = line == :no_answer ? state : line
+          [said, comes_to, comes_to == 'handed' ? 'team' : 'ai']
+        end
+        expect(became - wanted).to eq([])
+      end
+    end
+  end
+
+  describe 'a question the AI has no answer to' do
+    def no_answer(on = asked, **)
+      decide(on, disposition: 'handoff', text: nil, **)
+    end
+
+    it 'is the team’s, as long as no administrator has chosen otherwise' do
+      expect(no_answer).to eq('handed')
+      expect(handed).to eq(['team', 'ai_handoff', false])
+    end
+
+    it 'stays without a reply, with the reason, where nobody is to be called' do
+      setup.update!(no_answer: 'skip')
+
+      %w[product_question link_request].each do |category|
+        one = asked
+        expect(no_answer(one, category: category)).to eq('skipped')
+        expect([ending(one), one.category, one.text]).to eq([%w[skipped no_answer], category, nil])
+      end
+      expect(handed).to eq(['ai', nil, false])
+      expect(question.reload.answered_at).to be_nil
+      expect(Inclamo::Meta::CommentDispatchJob).not_to have_been_enqueued
+    end
+
+    it 'is told from a comment that needs no reply' do
+      setup.update!(no_answer: 'skip')
+      decide(disposition: 'skip', text: nil)
+
+      expect(ending(turn)).to eq(['skipped', nil])
+    end
+
+    it 'goes to the team all the same when it is urgent, when a person asked, and when it leaves a question out' do
+      setup.update!(no_answer: 'skip')
+
+      [[-> { asked }, { urgent: true }, true], [-> { asked(asked_by: 'person', user: agent) }, {}, false],
+       [-> { asked_two }, { covers: [question.id], target: question.id }, false]].each do |one, said, urgent|
+        expect(no_answer(one.call, **said)).to eq('handed')
+        expect(handed).to eq(['team', 'ai_handoff', urgent])
+        Inclamo::Meta::ThreadOwnership.return_to_ai(thread.reload)
+      end
+    end
+
+    it 'is met as the setting says when the AI answers, not when it was asked' do
+      { 'skip' => %w[skipped ai], 'staff' => %w[handed team] }.each do |setting, outcome|
+        one = asked
+        said = { category: 'product_question', disposition: 'handoff', urgent: false, covers: one.covers, target: question.id }.as_json
+        # This one has seen the setting as it was before.
+        answer = described_class.new(Inclamo::MetaCommentTurn.find(one.id).tap { |known| known.thread.source.no_answer }, said)
+        Inclamo::MetaCommentSource.find(setup.id).update!(no_answer: setting)
+
+        expect([answer.call, thread.reload.owner]).to eq(outcome)
+      end
+    end
+
+    it 'keeps what it came to when the setting is changed later' do
+      setup.update!(no_answer: 'skip')
+      no_answer(turn)
+      setup.update!(no_answer: 'staff')
+
+      expect(ending(turn)).to eq(%w[skipped no_answer])
+      expect(handed).to eq(['ai', nil, false])
+    end
+
+    it 'may be said after a text was refused, and a second refused text is the team’s to know of' do
+      setup.update!(no_answer: 'skip')
+      decide(text: 'Ask @bob')
+      expect(no_answer(turn)).to eq('skipped')
+      expect(ending(turn)).to eq(%w[skipped no_answer])
+
+      other = asked
+      2.times { decide(other, text: 'Ask @bob') }
+      expect(ending(other)).to eq(%w[failed unsafe_text])
+      expect(handed).to eq(['team', 'unsafe_text', false])
+    end
+  end
+
+  it 'decides about every kind of comment also where the comments were set up before there was one of them' do
+    setup.update_columns(modes: setup.modes.except('team_request')) # rubocop:disable Rails/SkipsModelValidations
+
+    became = Inclamo::MetaCommentTurn::CATEGORIES.index_with do |category|
+      one = asked
+      decide(one, category: category).tap do
+        one.reload.finish('rejected')
+        Inclamo::Meta::ThreadOwnership.return_to_ai(thread.reload)
+      end
+    end
+
+    expect(became).to eq('product_question' => 'draft', 'link_request' => 'draft', 'complaint' => 'handed', 'criticism' => 'handed',
+                         'insult' => 'handed', 'team_request' => 'handed', 'spam' => 'skipped')
+  end
+
   describe 'what the administrator chose' do
     it 'makes a draft of a reply that a person is to look at' do
       expect(decide).to eq('draft')
@@ -69,8 +217,8 @@ RSpec.describe Inclamo::Meta::CommentDecision do
       expect(decide(category: 'link_request')).to eq('draft')
     end
 
-    it 'gives a complaint to the team as urgent, criticism and insults as they are, whatever the AI has made of them' do
-      { 'complaint' => true, 'criticism' => false, 'insult' => false }.each do |category, urgent|
+    it 'gives a complaint to the team as urgent, criticism, insults and what is said to the team as they are, whatever the AI has made of them' do
+      { 'complaint' => true, 'criticism' => false, 'insult' => false, 'team_request' => false }.each do |category, urgent|
         described_class::DISPOSITIONS.each do |disposition|
           send_by_itself(setup)
           expect(decide(category: category, disposition: disposition)).to eq('handed')
@@ -81,6 +229,11 @@ RSpec.describe Inclamo::Meta::CommentDecision do
           turn.update!(state: 'asked', problem: nil, thread_revision: thread.reload.owner_revision)
         end
       end
+    end
+
+    it 'has whoever asks for the team urgent only when the AI says so' do
+      expect(decide(category: 'team_request', disposition: 'handoff', urgent: true, text: nil)).to eq('handed')
+      expect(handed).to eq(['team', 'team_request', true])
     end
 
     it 'answers no spam, also when the AI would' do

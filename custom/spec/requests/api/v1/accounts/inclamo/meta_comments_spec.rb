@@ -20,7 +20,7 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
   before { use_facebook_app }
 
   def ask(verb, path = '', as: administrator, **params)
-    public_send(verb, "#{url}#{path}", params: params, headers: as.create_new_auth_token, as: (:json if verb == :post))
+    public_send(verb, "#{url}#{path}", params: params, headers: as.create_new_auth_token, as: (:json unless verb == :get))
     response.parsed_body
   end
 
@@ -54,7 +54,8 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
             'setup' => {
               'activated_at' => '2026-12-01T09:00:00Z', 'activated_by' => { 'id' => administrator.id, 'name' => 'Olena' },
               'modes' => { 'product_question' => 'draft', 'link_request' => 'draft', 'complaint' => 'staff', 'criticism' => 'staff',
-                           'insult' => 'staff', 'spam' => 'skip' },
+                           'insult' => 'staff', 'team_request' => 'staff', 'spam' => 'skip' },
+              'no_answer' => 'staff',
               'subscription' => { 'status' => 'failed', 'problem' => 'permission', 'checked_at' => '2026-12-02T00:00:00Z' }
             } },
           { 'id' => instagram, 'network' => 'instagram', 'inbox_id' => inbox.id, 'name' => 'Example Boots',
@@ -63,7 +64,17 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
             'setup' => nil }
         ]
       )
-      expect(given['sources'].first['setup']['modes'].keys).to eq(%w[product_question link_request complaint criticism insult spam])
+      expect(given['sources'].first['setup']['modes'].keys).to eq(%w[product_question link_request complaint criticism insult team_request spam])
+    end
+
+    it 'has every kind of comment also of a source that was set up before there was one of them' do
+      stub_grants
+      setup = set_up_comments(inbox)
+      setup.update_columns(modes: setup.modes.except('team_request')) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(ask(:get)['sources'].first['setup']['modes']).to include('team_request' => 'staff')
+      expect(set_up['source']['setup']['modes']).to include('team_request' => 'staff')
+      expect(response).to have_http_status(:ok)
     end
 
     it 'is remembered for a minute and asked for afresh when told to' do
@@ -127,9 +138,26 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
         expect(setup).to include('activated_at' => now, 'activated_by' => { 'id' => administrator.id, 'name' => 'Olena' },
                                  'subscription' => { 'status' => 'active', 'problem' => nil, 'checked_at' => now })
         expect(setup['modes']).to include('product_question' => 'automatic', 'link_request' => 'draft', 'spam' => 'skip')
+        expect(setup['no_answer']).to eq('staff')
       end
       expect(subscription.fields).to match_array([*messages, 'feed'])
       expect(ask(:get)['sources'].to_h { |source| [source['id'], source['setup'].present?] }).to eq(page => true, instagram => false)
+    end
+
+    it 'starts with what is to happen when the AI has no answer, if that is said' do
+      stub_grants
+      stub_subscription
+
+      expect(set_up(no_answer: 'skip')['source']['setup']['no_answer']).to eq('skip')
+      expect(response).to have_http_status(:created)
+      expect(set_up(no_answer: 'skip')['source']['setup']['no_answer']).to eq('skip')
+      expect(response).to have_http_status(:ok)
+
+      # Another choice is not taken in this way, said or not.
+      [{ no_answer: 'staff' }, {}].each do |said|
+        expect(set_up(**said)['source']['setup']['no_answer']).to eq('skip')
+        expect(refused('already_set_up', 409)).to be(true)
+      end
     end
 
     it 'starts Instagram by itself, without the comments of the Page' do
@@ -196,6 +224,15 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
        { product_question: 'draft', link_request: { a: 1 } }].each do |modes|
         set_up(modes: modes)
         expect(refused('invalid_modes', 422)).to be(true)
+      end
+      expect(rows.call).to eq([])
+      expect(a_request(:any, /graph\.facebook\.com/)).not_to have_been_made
+    end
+
+    it 'takes two answers to what happens when the AI has none, and no other' do
+      [nil, '', 'draft', ['skip'], { a: 1 }, true].each do |wrong|
+        set_up(no_answer: wrong)
+        expect(refused('invalid_no_answer', 422)).to be(true)
       end
       expect(rows.call).to eq([])
       expect(a_request(:any, /graph\.facebook\.com/)).not_to have_been_made
@@ -287,6 +324,82 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
 
       expect(rows.call.size).to eq(2)
       expect(stored.call).to eq(before)
+    end
+  end
+
+  describe 'changing what happens when the AI has no answer' do
+    def change(no_answer, source: page, **)
+      ask(:patch, source: source, no_answer: no_answer, **)
+    end
+
+    it 'changes that of this source, both ways, and nothing else' do
+      stub_grants
+      set_up_comments(inbox, activated_by: administrator, subscription_status: 'active')
+      set_up_comments(inbox, network: 'instagram')
+      before = rows.call.map { |row| row.except('updated_at') }
+
+      # What cannot be changed is not, whatever else is sent.
+      given = change('skip', modes: { product_question: 'automatic', link_request: 'automatic' }, activated_at: '2020-01-01T00:00:00Z')
+      expect(response).to have_http_status(:ok)
+      expect(given['source']).to include('id' => page, 'access' => a_hash_including('status' => 'ok'))
+      expect(given['source']['setup']).to include('no_answer' => 'skip', 'activated_at' => '2026-12-01T09:00:00Z',
+                                                  'modes' => a_hash_including('product_question' => 'draft'))
+      expect(rows.call.map { |row| row.except('updated_at') }).to eq([before.first.merge('no_answer' => 'skip'), before.last])
+
+      expect(change('staff')['source']['setup']['no_answer']).to eq('staff')
+      expect(rows.call.map { |row| row.except('updated_at') }).to eq(before)
+      expect(a_request(:any, subscribed_apps)).not_to have_been_made
+    end
+
+    it 'is possible at any time: without an access, and while nothing takes the comments in' do
+      setup = set_up_comments(inbox)
+      stub_grants(answer: meta_fixture('page_token_dead'))
+      expect(change('skip')['source']['access']['status']).to eq('reconnect')
+      expect(setup.reload.no_answer).to eq('skip')
+
+      use_facebook_app(secret: nil)
+      change('staff')
+      expect(response).to have_http_status(:ok)
+      expect(setup.reload.no_answer).to eq('staff')
+    end
+
+    it 'needs no answer of Meta' do
+      setup = set_up_comments(inbox)
+      stub_request(:get, %r{/debug_token\?}).to_timeout
+
+      expect(change('skip')['source']['access']['status']).to eq('unavailable')
+      expect(response).to have_http_status(:ok)
+      expect(setup.reload.no_answer).to eq('skip')
+    end
+
+    it 'takes two answers and no other' do
+      setup = set_up_comments(inbox)
+
+      [nil, '', 'draft', 'STAFF', ['skip'], { a: 1 }, true].each do |wrong|
+        change(wrong)
+        expect(refused('invalid_no_answer', 422)).to be(true)
+      end
+      ask(:patch, source: page)
+      expect(refused('invalid_no_answer', 422)).to be(true)
+      expect(setup.reload.no_answer).to eq('staff')
+    end
+
+    it 'starts nothing where nothing is set up' do
+      change('skip')
+
+      expect(refused('not_set_up', 422)).to be(true)
+      expect(rows.call).to eq([])
+    end
+
+    it 'reaches nothing that another account set up for the same Page' do
+      stub_grants
+      theirs = set_up_comments(create_page_inbox(create(:account)))
+      change('skip')
+      expect(refused('not_set_up', 422)).to be(true)
+
+      ours = set_up_comments(inbox)
+      change('skip')
+      expect([ours, theirs].map { |setup| setup.reload.no_answer }).to eq(%w[skip staff])
     end
   end
 
@@ -409,7 +522,7 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
   describe 'who may' do
     let(:calls) do
       [[:get, '', {}], [:post, '', { source: page, modes: drafts }], [:post, '/access', { source: page, user_token: MetaAccessStubs::LOGIN }],
-       [:post, '/subscription', { source: page }]]
+       [:post, '/subscription', { source: page }], [:patch, '', { source: page, no_answer: 'skip' }]]
     end
 
     # What was set up, the access and the Page at Meta are as they were.

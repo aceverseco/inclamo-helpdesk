@@ -1,11 +1,12 @@
 <script setup>
 // The comments of one Page or Instagram account: whether they come in, what
-// stands in the way, and the one thing to do about it.
-import { computed } from 'vue';
+// stands in the way, and the one thing to do about it. Of a finished setup only
+// what happens when the AI has no answer can be changed.
+import { computed, ref } from 'vue';
 import { Button } from '../ui/button';
 import NetworkMark from '../publications/NetworkMark.vue';
 import ModeList from './ModeList.vue';
-import { CHOSEN, loginFor, stateOf } from './source';
+import { CHOSEN, loginFor, NO_ANSWER, stateOf } from './source';
 import { t } from '../i18n';
 import { date } from '../format';
 
@@ -23,8 +24,9 @@ const props = defineProps({
   // What came of the last press, when it is not what was wanted.
   notice: { type: String, default: '' },
 });
-// press: with the name of the action, one of those below.
-const emit = defineEmits(['press']);
+// press: with the name of the action, one of those below; noAnswer: with one
+// of NO_ANSWER.
+const emit = defineEmits(['press', 'noAnswer']);
 
 const id = computed(() => `inclamo-comments-${props.source.id}`);
 const state = computed(() => stateOf(props.source));
@@ -60,6 +62,19 @@ const text = computed(() => {
 });
 const chosen = computed(() => Object.fromEntries(CHOSEN.map(category => [category, setup.value?.modes[category]])));
 
+// The list shows the choice that is being saved, else the one that holds.
+const wanted = ref('');
+const saving = computed(() => props.doing === 'no_answer');
+const noAnswer = computed(() => (saving.value ? wanted.value : setup.value?.no_answer));
+const choose = ({ target }) => {
+  if (props.busy) {
+    target.value = noAnswer.value;
+    return;
+  }
+  wanted.value = target.value;
+  emit('noAnswer', wanted.value);
+};
+
 // At most one of the first three; a login may stand beside it.
 const actions = computed(() =>
   [
@@ -89,7 +104,23 @@ const actions = computed(() =>
         </span>
       </div>
       <p v-if="text" :id="`${id}-text`" class="mb-0 max-w-2xl break-words leading-5">{{ text }}</p>
-      <ModeList v-if="setup" :modes="chosen" />
+      <ModeList v-if="setup" :modes="chosen" :no-answer="noAnswer" :control="`${id}-no-answer`">
+        <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <!-- Not disabled while it works: that would drop the keyboard's focus. -->
+          <select
+            :id="`${id}-no-answer`"
+            :value="noAnswer"
+            class="!mb-0 min-w-0 truncate aria-disabled:opacity-60 sm:!w-auto"
+            :aria-disabled="busy"
+            :aria-labelledby="`${id}-no-answer-label ${id}-name ${pageNameId}`"
+            data-testid="comments-no-answer"
+            @change="choose"
+          >
+            <option v-for="way in NO_ANSWER" :key="way" :value="way">{{ t(`COMMENTS.NO_ANSWER.WAYS.${way}`) }}</option>
+          </select>
+          <span role="status">{{ saving ? t('COMMENTS.NO_ANSWER.SAVING') : '' }}</span>
+        </span>
+      </ModeList>
       <p v-if="notice" role="alert" class="mb-0 max-w-2xl break-words rounded-lg bg-n-amber-3 px-3 py-2.5 leading-5" data-testid="comments-notice">{{ notice }}</p>
     </div>
     <div v-if="actions.length" class="flex shrink-0 flex-wrap gap-2">

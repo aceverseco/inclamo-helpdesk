@@ -103,6 +103,38 @@ RSpec.describe 'Inclamo AI turns on comments API', type: :request do
       expect(shown['ai_left']).to be_nil
     end
 
+    it 'says that the AI had no answer where nobody is called for that, and is among what needs a reply, not among what was handed over' do
+      ai_turn(question, state: 'skipped', category: 'link_request', problem: 'no_answer', text: nil)
+
+      expect(shown).to include('ai_left' => { 'reason' => 'no_answer', 'category' => 'link_request' }, 'status' => 'needs_reply',
+                               'owner' => a_hash_including('kind' => 'ai'), 'handoff_reason' => nil)
+      expect(ask('comment-threads')['counts']).to include('all' => 1, 'needs_reply' => 1, 'handed' => 0)
+    end
+
+    it 'goes on saying why the AI left a comment when the next one goes again while the AI is at it' do
+      why = { 'reason' => 'no_answer', 'category' => 'product_question' }
+      ai_turn(question, state: 'skipped', problem: 'no_answer', text: nil)
+
+      %w[deleted hidden].each_with_index do |state, index|
+        second = taken("1001_#{index + 2}", at: MetaCommentStubs::WRITTEN_AT + 1.minute)
+        asked = Inclamo::Meta::CommentTurns.ask(thread.reload, asked_by: 'comment')
+        expect([state, shown['ai_left']]).to eq([state, nil])
+
+        second.update!(state: state)
+        Inclamo::MetaCommentTurn.where(id: asked.id).end_overtaken
+        expect([state, ending(asked), shown['ai_left']]).to eq([state, ['cancelled', "comment_#{state}"], why])
+      end
+    end
+
+    it 'does not say it while the AI is to be asked anew for a person, also of a comment from before the AI was connected' do
+      ai_turn(question, state: 'skipped', problem: 'no_answer', text: nil)
+      ai_turn(question, state: 'stale', problem: 'binding_changed', asked_by: 'person', user: agent)
+      expect(shown['ai_left']).to be_nil
+
+      question.update!(created_at: 2.days.ago)
+      expect(shown['ai_left']).to be_nil
+    end
+
     it 'says nothing of the kind of an answered question, or once somebody has taken the comments over' do
       ai_turn(question, state: 'skipped', category: 'spam', text: nil)
       Inclamo::Meta::ThreadOwnership.take(thread, agent)

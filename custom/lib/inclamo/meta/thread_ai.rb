@@ -12,7 +12,10 @@ module Inclamo
         @account_id = account_id
         turns = MetaCommentTurn.where(thread_id: rows.map(&:id))
         @drafts = turns.where(state: %w[draft waiting]).index_by(&:thread_id)
-        @last = turns.select('DISTINCT ON (thread_id) *').order(:thread_id, id: :desc).index_by(&:thread_id)
+        # The last one of each thread, and the last of those that still stand.
+        @last, @standing = [turns, turns.standing].map do |some|
+          some.select('DISTINCT ON (thread_id) *').order(:thread_id, id: :desc).index_by(&:thread_id)
+        end
         @asked_at = MetaComment.waiting.where(thread_id: rows.map(&:id)).group(:thread_id).maximum(:created_at)
       end
 
@@ -40,18 +43,28 @@ module Inclamo
       end
 
       # Why a question that is the AI's gets no reply of it, or nil: it has left
-      # the shopper's comments alone, or they were here before it and are not
-      # asked about any more (UnaskedQuestions).
+      # the shopper's comments alone, it had no answer and the administrator
+      # wants nobody called then, or they were here before it and are not asked
+      # about any more (UnaskedQuestions).
       def left(row)
         return unless row.owner == 'ai' && @asked_at[row.id] && connected_at
 
-        turn = @last[row.id]
-        if turn && turn.thread_revision == row.owner_revision && turn.created_at >= @asked_at[row.id]
-          return ({ reason: 'skipped', category: turn.category } if turn.state == 'skipped')
-        end
+        return left_alone(row) if on_the_question?(@last[row.id], row)
 
         came = [@asked_at[row.id], row.owned_since].compact.max
         { reason: 'not_asked', category: nil } if came < [connected_at, UnaskedQuestions::LOOKED_FOR.ago].min
+      end
+
+      # What the last turn that stands has made of the question. There is none
+      # while the AI is to be asked anew.
+      def left_alone(row)
+        turn = @standing[row.id]
+        { reason: turn.problem || 'skipped', category: turn.category } if on_the_question?(turn, row) && turn.state == 'skipped'
+      end
+
+      # Whether the turn is on all that waits now, since the AI has the thread.
+      def on_the_question?(turn, row)
+        turn.present? && turn.thread_revision == row.owner_revision && turn.created_at >= @asked_at[row.id]
       end
 
       def connected_at

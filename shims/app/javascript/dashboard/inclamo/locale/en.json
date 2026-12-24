@@ -1729,6 +1729,7 @@
       "complaint": "Complaints",
       "criticism": "Criticism",
       "insult": "Insults",
+      "team_request": "Requests for your team",
       "spam": "Spam"
     },
     "MODES": {
@@ -1738,6 +1739,23 @@
       "skip": "Skipped"
     },
     "LIMITED": "How many replies the AI may send by itself is set by whoever runs the installation. Until it is set, and whenever that many have gone out, the replies wait on the Comments page.",
+    "NO_ANSWER": {
+      "TITLE": "When the AI has no answer",
+      "WAYS": {
+        "staff": "Give it to the team",
+        "skip": "Leave it without a reply"
+      },
+      "HINTS": {
+        "staff": "Your team gets the comment, with the reason.",
+        "skip": "The AI does not reply and does not hand the comment over. It stays in the list under “Needs reply”, and says why once you open it."
+      },
+      "ALWAYS": "Complaints, criticism, insults and requests for your team go to it either way. You can change this choice later.",
+      "SAVING": "Saving…",
+      "SAVED": {
+        "staff": "From now on, your team gets the comments the AI has no answer to.",
+        "skip": "From now on, comments the AI has no answer to stay without a reply."
+      }
+    },
     "WIZARD": {
       "TITLE": "Set up comments",
       "STEP": "Step {step} of 2",
@@ -1888,6 +1906,7 @@
       "complaint": "The AI took this for a complaint. Complaints always go to your team.",
       "criticism": "The AI took this for criticism. Criticism always goes to your team.",
       "insult": "The AI took this for an insult. Insults always go to your team.",
+      "team_request": "The AI took this for a request for your team. Those always go to your team.",
       "spam": "The AI took this for spam and left it to your team.",
       "ai_handoff": "The AI agent asks your team to answer this one.",
       "no_reply": "A draft was asked for, but the AI agent sees nothing here to reply to.",
@@ -1913,6 +1932,7 @@
       "product_question": "The AI took this for a question about a product and left it without a reply.",
       "link_request": "The AI took this for a request for a link and left it without a reply.",
       "spam": "The AI took this for spam and left it without a reply.",
+      "no_answer": "The AI has no answer to this. Your settings leave such comments without a reply.",
       "not_asked": "The AI was not asked about this, so it will not reply by itself.",
       "other": "The AI left this without a reply."
     },

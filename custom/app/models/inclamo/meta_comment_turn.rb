@@ -8,7 +8,7 @@
 # action of a reply is noted by whoever sends it (Inclamo::Meta::CommentActions).
 class Inclamo::MetaCommentTurn < ApplicationRecord
   ASKED_BY = %w[comment person].freeze
-  CATEGORIES = %w[product_question link_request complaint criticism insult spam].freeze
+  CATEGORIES = [*Inclamo::Meta::Comments::CHOSEN, *Inclamo::Meta::Comments::FIXED.keys].freeze
   # Still to be answered, looked at or sent.
   OPEN = %w[asked draft waiting sending].freeze
   # Of these nothing is at Meta yet, so they can be called off.
@@ -27,6 +27,18 @@ class Inclamo::MetaCommentTurn < ApplicationRecord
 
   scope :open, -> { where(state: OPEN) }
   scope :unsent, -> { where(state: UNSENT) }
+  # Those that still say what became of their comments: overtaken neither
+  # themselves nor in a later turn for one of the same comments, which was asked
+  # because a person wanted a draft or the comment had changed. A later turn for
+  # a comment that came after them takes nothing back when that one goes again.
+  scope :standing, lambda {
+    where(<<~SQL.squish, anew: Inclamo::Meta::CommentTurns::ANEW)
+      COALESCE(inclamo_meta_comment_turns.problem, '') NOT IN (:anew) AND NOT EXISTS (
+        SELECT 1 FROM inclamo_meta_comment_turns later
+        WHERE later.thread_id = inclamo_meta_comment_turns.thread_id AND later.id > inclamo_meta_comment_turns.id AND later.problem IN (:anew)
+          AND (later.asked_by = 'person' OR inclamo_meta_comment_turns.covers @> to_jsonb(later.comment_id)))
+    SQL
+  }
   scope :of_account, ->(account_id) { where(thread_id: Inclamo::MetaCommentThread.where(account_id: account_id).select(:id)) }
   # Under the publication that this Inclamo::MetaPostBinding is for.
   scope :bound_by, lambda { |binding|

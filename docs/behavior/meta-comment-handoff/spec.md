@@ -22,12 +22,22 @@ In an account with an AI agent a thread SHALL be the agent's until a member take
 
 ### Requirement: Only human work reaches the team
 
-What the settings leave to people, what the agent hands over or calls urgent, and what it could not or may not answer SHALL be handed to the team, and the thread SHALL say why. Among the threads handed to the team SHALL be those that are not the agent's and still wait for an answer, and no others; an answer SHALL take a thread out of them. A complaint, and what the agent calls urgent, SHALL be marked as urgent as long as it waits. A thread SHALL be neither a conversation nor a contact, and SHALL start no SLA timer. What the agent has left without a reply, such as spam, SHALL NOT be handed to anybody, and the thread SHALL say that it was left and why.
+What the settings leave to people, what the agent hands over or calls urgent, and what it could not or may not answer SHALL be handed to the team, and the thread SHALL say why. A complaint, criticism, an insult and a request for a person or for the store's team SHALL go to the team whatever the agent makes of them. A question about a product or a request for a link that the agent has no answer to SHALL go to the team as well, unless an administrator has chosen for that source that it stays without a reply: then nobody SHALL be called, the thread SHALL stay the agent's and among those that need a reply, and SHALL say why it has none. That choice SHALL count for what the agent decides after it was made, also about a question put before; it SHALL NOT keep from the team what the agent calls urgent, a comment a member has asked a draft for, a question the agent has decided nothing about, or one it failed to answer. Among the threads handed to the team SHALL be those that are not the agent's and still wait for an answer, and no others; an answer SHALL take a thread out of them. A complaint, and what the agent calls urgent, SHALL be marked as urgent as long as it waits. A thread SHALL be neither a conversation nor a contact, and SHALL start no SLA timer. What the agent has left without a reply, such as spam, SHALL NOT be handed to anybody, and the thread SHALL say that it was left and why.
 
 #### Scenario: Urgent complaint
 
 - **WHEN** the agent takes a comment for a complaint and sends a reply with that, while another shopper's question is still the agent's
 - **THEN** nothing is published, the complaint alone is handed to the team as urgent, with the reason, no conversation and no timer appears, and once a member has answered it is no longer among what is handed over
+
+#### Scenario: They ask for the team
+
+- **WHEN** a shopper asks for somebody of the store, and the agent says so and sends a reply with that
+- **THEN** nothing is published, the thread is handed to the team with the reason and not as urgent, and a member can answer it
+
+#### Scenario: The AI has no answer
+
+- **WHEN** the agent has no answer to two shoppers' questions, and between its two decisions an administrator chooses in the settings of comments that such ones stay without a reply
+- **THEN** the first is with the team, which reads why, and stays there; for the second nobody is called, it is still the agent's and among those that need a reply, and says why it has none; an urgent one goes to the team all the same, and so does the next one without an answer once the choice is changed back
 
 #### Scenario: Spam
 

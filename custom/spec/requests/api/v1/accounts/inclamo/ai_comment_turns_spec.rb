@@ -30,6 +30,17 @@ RSpec.describe 'What the AI agent decides about comments', type: :request do
     expect(response.parsed_body['message']).to eq(I18n.t('inclamo.ai_agent.errors.turn_not_open'))
   end
 
+  it 'hands over what is said to the team, and leaves a question without an answer where the administrator wants that' do
+    expect(decide(category: 'team_request', disposition: 'handoff', text: nil)).to eq([201, 'handed'])
+    expect(question.thread.reload).to have_attributes(owner: 'team', handoff_reason: 'team_request', urgent: false)
+
+    Inclamo::Meta::ThreadOwnership.return_to_ai(question.thread)
+    setup.update!(no_answer: 'skip')
+    next_turn = ai_turn(question, state: 'asked', text: nil, category: nil, language: nil)
+    expect(decide(to: next_turn.uuid, disposition: 'handoff', text: nil)).to eq([201, 'skipped'])
+    expect(question.thread.reload.owner).to eq('ai')
+  end
+
   it 'says what is wrong with a decision' do
     expect(decide(category: 'praise')).to eq([422, 'invalid_decision'])
     expect(decide(text: 'It costs 5 EUR')).to eq([422, 'no_product_facts'])

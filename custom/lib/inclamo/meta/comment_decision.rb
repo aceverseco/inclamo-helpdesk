@@ -68,11 +68,19 @@ module Inclamo
       # the kind of comment.
       def fate
         return @disposition == 'reply' ? 'draft' : 'handed' if @turn.asked_by == 'person'
+        return 'skipped' if left_unanswered?
         return 'handed' if @disposition == 'handoff' || @urgent || mode == 'staff'
         # Nobody has decided about the question that is left out.
         return about_all? ? 'skipped' : 'handed' if [@disposition, mode].include?('skip')
 
         by_itself? ? 'waiting' : 'draft'
+      end
+
+      # The AI has no answer to a question of one of the kinds that are chosen for,
+      # and the administrator wants nobody called for that. The setting as it is
+      # now, not when the AI was asked.
+      def left_unanswered?
+        @disposition == 'handoff' && !@urgent && Comments::CHOSEN.include?(@category) && about_all? && @thread.source.no_answer == 'skip'
       end
 
       # A reply that leaves one of the questions open would count as an answer to
@@ -89,7 +97,7 @@ module Inclamo
 
       # As the administrator chose for this kind of comment.
       def mode
-        @thread.source.modes.fetch(@category)
+        @thread.source.every_mode.fetch(@category)
       end
 
       # Nil, or what the AI service is refused with.
@@ -99,7 +107,7 @@ module Inclamo
         @turn.update!(category: @category)
         case fate
         when 'handed' then CommentTurns.give_up(@turn, handed_for, state: 'handed', urgent: @urgent || @category == 'complaint')
-        when 'skipped' then @turn.finish('skipped')
+        when 'skipped' then @turn.finish('skipped', ('no_answer' if left_unanswered?))
         else return refused_text || keep
         end
         nil

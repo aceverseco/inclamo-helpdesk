@@ -137,7 +137,7 @@ module Inclamo
       def may_go?(turn)
         return false unless CommentTurns.current?(turn)
         return !turn.finish('cancelled', 'comments_off') unless turn.thread.source.wanted?
-        return true if turn.thread.source.modes[turn.category] == 'automatic'
+        return true if turn.thread.source.every_mode[turn.category] == 'automatic'
 
         turn.update!(state: 'draft', due_at: nil, problem: nil)
         false
