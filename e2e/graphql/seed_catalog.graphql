@@ -5,7 +5,7 @@ query seed_catalog {
     nodes {
       id
       title
-      variants(first: 3) { nodes { id title price inventoryQuantity inventoryItem { id tracked } } }
+      variants(first: 3) { nodes { id title price availableForSale inventoryQuantity inventoryItem { id tracked } } }
     }
   }
 }
