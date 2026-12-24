@@ -108,11 +108,11 @@ const { canConnect, connecting, reconnect } = usePageReconnect({
   say,
 });
 const app = computed(() => Boolean(page.value?.app) && canConnect);
-// What stands in the way of every source. Access may be given ahead of the
-// receiver, but not without an app.
-const notes = computed(() => {
-  const noReceiver = !page.value.receiver && [t('COMMENTS.NOTES.NO_RECEIVER'), app.value && t('COMMENTS.NOTES.AHEAD')].filter(Boolean).join(' ');
-  return [noReceiver, !app.value && t('COMMENTS.NOTES.NO_APP')].filter(Boolean);
+// What stands in the way of every source. The receiver is there with the
+// installation's Facebook app and its secret; a login only needs the app.
+const note = computed(() => {
+  if (!page.value.receiver) return t('COMMENTS.NOTES.NO_RECEIVER');
+  return app.value ? '' : t('COMMENTS.NOTES.NO_APP');
 });
 
 const busy = computed(() => Boolean(working.value || connecting.value));
@@ -193,7 +193,7 @@ onActivated(() => loading.value || load());
           <Button type="button" variant="outline" size="sm" class="text-n-slate-12 aria-disabled:opacity-60" :aria-disabled="loading" @click="reload">{{ t('COMMENTS.RELOAD') }}</Button>
         </div>
         <template v-if="page">
-          <p v-for="note in notes" :key="note" class="mb-0 flex items-start gap-2.5 rounded-lg bg-n-slate-3 px-3 py-2.5 leading-5" data-testid="comments-note">
+          <p v-if="note" class="mb-0 flex items-start gap-2.5 rounded-lg bg-n-slate-3 px-3 py-2.5 leading-5" data-testid="comments-note">
             <span class="i-lucide-info mt-0.5 size-4 shrink-0 text-n-slate-11" aria-hidden="true" />
             {{ note }}
           </p>

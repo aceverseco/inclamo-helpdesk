@@ -54,7 +54,6 @@ const text = computed(() => {
   if (waiting.value && props.receiver) words.push(t('COMMENTS.TEXT.waiting'));
   if (state.value === 'permission') words.push(t(answer ? 'COMMENTS.TEXT.no_receive' : 'COMMENTS.TEXT.no_access'));
   else if (answer === false) words.push(t('COMMENTS.TEXT.no_answer'));
-  else if (state.value === 'off' && !props.receiver) words.push(t('COMMENTS.TEXT.ready'));
   // The same withdrawal may have reached private messages: said only when Meta says it has not.
   if (setup.value && messages && (state.value === 'permission' || answer === false)) words.push(t('COMMENTS.TEXT.private'));
   return words.join(' ');

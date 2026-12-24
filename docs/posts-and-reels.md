@@ -33,6 +33,9 @@ A post has one choice, the same for everyone who opens it:
 - or a **link**, any `http` or `https` address without a user name or password.
   It needs no store. The helpdesk keeps the address and never opens it.
 
+Where the comments under posts come into the helpdesk ([Comments](meta-comments.md)),
+the same choice is shown and made beside them.
+
 The choice can be replaced or removed at any time. When two people edit the same
 post, the later save is refused and shows what the other has chosen. An open
 gallery takes over the others' changes by itself, every 20 seconds.
@@ -73,8 +76,8 @@ refresh.
 
 Opening the page, refreshing it and saving a choice send nothing to anyone. The
 page only reads from Meta: it publishes, changes and deletes nothing there,
-brings no comments or conversations into the helpdesk (access to comments has
-[a page of its own](meta-comments.md)), and never chooses a product by itself, not even for a post with the same words and picture as
+brings no comments or conversations into the helpdesk, and never chooses a
+product by itself, not even for a post with the same words and picture as
 another.
 
 ## 5. Limits

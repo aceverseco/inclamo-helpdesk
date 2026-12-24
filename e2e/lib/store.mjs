@@ -6,7 +6,9 @@ import { connect } from './shopify.mjs';
 const money = (amount, currencyCode) => ({ shopMoney: { amount: amount.toFixed(2), currencyCode } });
 const ADDRESS = { address1: '1 Example Street', city: 'Kyiv', countryCode: 'UA', zip: '01001' };
 // The tests refund 20 of an order of one item, so every product they order
-// costs clearly more than that.
+// costs clearly more than that. It can also be sold now: orders use up a
+// tracked stock, and the helpdesk leaves a sold-out item out of a repeated
+// order.
 const MIN_PRICE = 50;
 const CATALOG = [['E2E Mug', '120.00'], ['E2E Notebook', '185.00'], ['E2E Tote Bag', '250.00']];
 
@@ -28,7 +30,7 @@ export async function openStore(run) {
   const tags = ['e2e', `e2e-${run}`];
   let catalog = await shopify('seed_catalog');
   const currency = catalog.shop.currencyCode;
-  const variantsOf = found => found.products.nodes.flatMap(product => product.variants.nodes.slice(0, 1)).filter(variant => Number(variant.price) >= MIN_PRICE);
+  const variantsOf = found => found.products.nodes.flatMap(product => product.variants.nodes.slice(0, 1)).filter(variant => variant.availableForSale && Number(variant.price) >= MIN_PRICE);
   // A store that was just created has nothing to sell, and another may sell
   // only cheap things: give it the three products the tests order. They stay
   // as the store's catalogue.

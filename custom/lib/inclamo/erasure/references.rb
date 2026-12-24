@@ -31,6 +31,11 @@ module Inclamo
         # What the team set up for comments and bound to its own posts:
         # nothing of a shopper's.
         'inclamo_meta_comment_sources' => { 'account_id' => :cascade },
+        # Comments under those posts go with the account. Their authors are
+        # known by Meta's ids only, never by an email, a phone or a customer of
+        # the store, so a request about one shopper cannot name them. One of
+        # their own is carried out by Erasure::Commenter.
+        'inclamo_meta_comment_threads' => { 'account_id' => :cascade },
         'inclamo_meta_post_bindings' => { 'account_id' => :cascade },
         'inclamo_order_actions' => {
           'account_id' => :cascade, 'conversation_id' => :nullify, 'order_id' => :none, 'order_number' => :none, 'customer_id' => :none

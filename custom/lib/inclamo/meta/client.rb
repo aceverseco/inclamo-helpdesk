@@ -38,6 +38,14 @@ module Inclamo
                                                                time_limit: [time_limit, TIME_LIMIT].min))
       end
 
+      # Meta's answer to a DELETE, a Hash.
+      def delete(path, token:, time_limit: TIME_LIMIT)
+        uri = URI("#{Meta.graph_url}/#{path}")
+        query = proof(token)
+        uri.query = URI.encode_www_form(query) if query.any?
+        answer_of(*Http.delete(uri, headers: headers(token), time_limit: [time_limit, TIME_LIMIT].min))
+      end
+
       private
 
       # Chatwoot stores whatever token it is given. An empty one makes a call of

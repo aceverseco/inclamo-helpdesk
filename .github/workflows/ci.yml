@@ -98,7 +98,8 @@ jobs:
           spec/requests/devise_overrides/sessions_controller_spec.rb spec/controllers/super_admin/devise/sessions_controller_spec.rb:13
           spec/controllers/devise/passwords_controller_spec.rb spec/controllers/devise_overrides/sessions_controller_spec.rb
           spec/requests/api/v1/profile/mfa_controller_spec.rb spec/services/mfa
-          spec/controllers/public/api/v1/inbox
+          spec/controllers/public/api/v1/inbox spec/services/csat_survey_service_spec.rb
+          spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
         env:
           # Throwaway keys: the store connection is refused without encryption.
           ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ci-only-primary-key-0000000000000000
