@@ -214,6 +214,22 @@ test.describe("The app's request finds or makes the storefront inbox", () => {
   });
 });
 
+test.describe('A storefront inbox starts with settings a new store can keep', () => {
+  test('The chat window of a new store', async ({ browser }) => {
+    const shop = await newStore('window', { timezone: 'America/New_York' });
+    const [made] = await websiteInboxesOf(shop.account);
+    const inbox = (await shop.account.get(`/inboxes/${made.id}`)).body;
+    expect(inbox).toMatchObject({ reply_time: 'in_a_day', working_hours_enabled: true, timezone: 'America/New_York' });
+    expect(inbox.selected_feature_flags).not.toContain('end_conversation');
+
+    const shopper = await shopperOn(browser, shop.domain);
+    await writeFirstMessage(shopper, `Do you open on Saturday? ${run}`);
+    await eventually(() => conversationsOf(shop.account, inbox.id), list => list.length === 1);
+    await expect(shopper.widget.getByTitle('End Conversation', { exact: true })).toHaveCount(0);
+    await shopper.close();
+  });
+});
+
 test.describe('An account has one storefront inbox', () => {
   test('The request is repeated', async () => {
     const shop = made.maple;

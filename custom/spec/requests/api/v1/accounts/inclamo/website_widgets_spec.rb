@@ -31,6 +31,21 @@ RSpec.describe 'Website widget configuration', type: :request do
     patch url, headers: headers, params: { configuration: { revision: config['revision'], settings: config['settings'], native: config['native'] }.merge(changes) }, as: :json
   end
 
+  it 'tells the widget whether the AI agent answers in its inbox, as it is now' do
+    page = lambda do
+      get '/widget', params: { website_token: inbox.channel.website_token }
+      expect(response).to have_http_status(:ok)
+      response.body
+    end
+    expect(page.call).to include('aiAgentAnswers: false,')
+
+    connection = connect_ai_agent(account, [inbox])
+    expect(page.call).to include('aiAgentAnswers: true,')
+
+    connection.update!(state: 'disconnected')
+    expect(page.call).to include('aiAgentAnswers: false,')
+  end
+
   it 'publishes shared native and launcher settings, and rejects stale saves' do
     config = read_config
     config['settings']['position'] = 'left'

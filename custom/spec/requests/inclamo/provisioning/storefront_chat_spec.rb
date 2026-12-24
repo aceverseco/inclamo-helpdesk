@@ -59,7 +59,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
       expect(storefront_inbox.name).to eq('Renamed By The Team')
     end
 
-    it 'makes an inbox with Chatwoot\'s defaults: the one Chatwoot\'s own inbox form makes' do
+    it 'makes the inbox Chatwoot\'s own inbox form makes, but for the reply time and the button that ends a conversation' do
       post "/api/v1/accounts/#{account.id}/inboxes", headers: administrators.first.create_new_auth_token, as: :json,
                                                      params: { name: 'Made in the dashboard',
                                                                channel: { type: 'web_widget', website_url: 'https://by-hand.example' } }
@@ -71,13 +71,26 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
       own = %w[id name channel_id created_at updated_at]
       expect(made.attributes.except(*own)).to eq(by_hand.attributes.except(*own))
-      expect(made.channel.attributes.except('id', 'website_url', 'website_token', 'hmac_token', 'created_at', 'updated_at'))
-        .to eq(by_hand.channel.attributes.except('id', 'website_url', 'website_token', 'hmac_token', 'created_at', 'updated_at'))
+      own_of_channel = %w[id website_url website_token hmac_token created_at updated_at reply_time feature_flags]
+      expect(made.channel.attributes.except(*own_of_channel)).to eq(by_hand.channel.attributes.except(*own_of_channel))
+      expect(made.channel).to have_attributes(reply_time: 'in_a_day', selected_feature_flags: %i[attachments emoji_picker])
       expect(made.channel).to have_attributes(widget_color: '#1f93ff', welcome_title: nil, welcome_tagline: nil,
                                               pre_chat_form_enabled: false, hmac_mandatory: false, allowed_domains: '')
       expect(made).to have_attributes(greeting_enabled: false, greeting_message: nil, working_hours_enabled: false)
       expect(made.channel.website_token).to be_present
       expect(made.channel.hmac_token).to be_present
+    end
+
+    it 'has business hours on in the account\'s time zone, Monday to Friday from 9 to 17' do
+      account.update!(custom_attributes: { 'timezone' => 'America/New_York' })
+
+      ask_for_chat
+
+      inbox = storefront_inbox
+      expect(inbox).to have_attributes(working_hours_enabled: true, timezone: 'America/New_York')
+      travel_to(ActiveSupport::TimeZone['America/New_York'].local(2026, 3, 4, 10)) { expect(inbox).to be_working_now }
+      travel_to(ActiveSupport::TimeZone['America/New_York'].local(2026, 3, 4, 18)) { expect(inbox).to be_out_of_office }
+      travel_to(ActiveSupport::TimeZone['America/New_York'].local(2026, 3, 7, 10)) { expect(inbox).to be_out_of_office }
     end
 
     it 'makes every administrator of the account a member, and nobody else' do
@@ -203,6 +216,21 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
     let(:account) { provisioned.account }
     let(:inbox) { storefront_inbox }
+
+    it 'has the settings a new store can keep from the account\'s first minute' do
+      expect(inbox).to have_attributes(working_hours_enabled: true, timezone: 'America/New_York')
+      expect(inbox.channel).to have_attributes(reply_time: 'in_a_day', end_conversation: false)
+    end
+
+    it 'does not bring back a setting the team changed' do
+      inbox.update!(working_hours_enabled: false)
+      inbox.channel.update!(reply_time: 'in_a_few_minutes', end_conversation: true)
+
+      ask_for_chat
+
+      expect(inbox.reload.working_hours_enabled).to be(false)
+      expect(inbox.channel.reload).to have_attributes(reply_time: 'in_a_few_minutes', end_conversation: true)
+    end
 
     it 'answers with the same inbox and token, and creates nothing' do
       token = inbox.channel.website_token
