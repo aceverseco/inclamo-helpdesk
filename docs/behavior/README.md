@@ -31,6 +31,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [instance-installation](instance-installation/spec.md)
 - [interface-language](interface-language/spec.md)
 - [macro-order-actions](macro-order-actions/spec.md)
+- [meta-comment-access](meta-comment-access/spec.md)
 - [meta-page-connection](meta-page-connection/spec.md)
 - [meta-post-bindings](meta-post-bindings/spec.md)
 - [order-creation](order-creation/spec.md)

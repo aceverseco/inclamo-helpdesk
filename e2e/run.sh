@@ -20,7 +20,8 @@
 # this stack, and to a second helpdesk process that was given no such secret.
 # The TikTok Shop channel's tests talk to a stand-in TikTok Shop that signs with
 # an app secret made for this stack.
-# The gallery of published posts reads a stand-in for Meta's Graph API.
+# The gallery of published posts and the comments page ask a stand-in for Meta's
+# Graph API, with a Facebook app whose secret is made for this stack.
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 
@@ -61,6 +62,7 @@ STAND_SUPER_ADMIN_EMAIL=e2e-super-admin@example.test
 STAND_SUPER_ADMIN_PASSWORD=A$(random 14)!z
 INCLAMO_APP_PROVISIONING_SECRET=$(random 32)
 TIKTOK_SHOP_APP_SECRET=$(random 32)
+FB_APP_SECRET=$(random 16)
 ENV
 fi
 

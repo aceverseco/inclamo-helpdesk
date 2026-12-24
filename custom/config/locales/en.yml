@@ -329,6 +329,23 @@ en:
         product_not_found: The connected store does not have this product.
         product_unavailable: This product cannot be offered now. It is a draft, archived or a gift card.
         binding_conflict: Someone else changed the choice for this publication. Nothing was saved; check the current choice.
+    # Comments under posts and Reels: what Meta allows and what is set up;
+    # custom/config/locales/uk.yml has the same keys.
+    meta_comments:
+      errors:
+        forbidden: Only administrators can set up comments.
+        not_offered: Comments are not available in this account.
+        source_not_found: This Page or Instagram account is not available to you.
+        invalid_modes: Choose what happens to questions about a product and to requests for a link.
+        receiver_not_ready: This helpdesk does not take comments in yet, so they cannot be set up.
+        permission_missing: Facebook does not let the helpdesk receive comments here. Give access first. Nothing was set up.
+        already_set_up: Someone else has already set up comments here with other choices. Nothing was changed.
+        meta_unavailable: Facebook did not answer. Nothing was changed; try again in a minute.
+        not_configured: This installation has no Facebook app.
+        login_refused: Facebook did not accept the login. Nothing was changed; log in again.
+        page_not_offered: This login does not give access to the Page. Nothing was changed. Log in as a person who manages the Page and leave the Page selected.
+        fewer_permissions: This login allows less than the access the Page has now, so the earlier access was kept. Log in again and allow everything.
+        not_set_up: Comments are not set up here.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

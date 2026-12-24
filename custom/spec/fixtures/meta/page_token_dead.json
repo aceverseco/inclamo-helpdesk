@@ -1,0 +1,18 @@
+{
+  "data": {
+    "app_id": "900000000000001",
+    "type": "PAGE",
+    "application": "Example Helpdesk",
+    "data_access_expires_at": 0,
+    "error": {
+      "code": 190,
+      "message": "Error validating access token: The session has been invalidated because the user changed their password or Facebook has changed the session for security reasons.",
+      "subcode": 460
+    },
+    "expires_at": 0,
+    "is_valid": false,
+    "profile_id": "100000000000001",
+    "scopes": [],
+    "user_id": "300000000000001"
+  }
+}

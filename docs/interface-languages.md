@@ -179,10 +179,14 @@ Where Chatwoot's Ukrainian translation uses several words for one thing, the mos
 | post (on Facebook or Instagram) | допис (1 допис, 2 дописи, 5 дописів) | «пост» is not used |
 | publication (a post or a Reel) | публікація | |
 | caption (of a post) | текст (допису) | |
+| comment (under a post or a Reel) | коментар (1 коментар, 2 коментарі, 5 коментарів) | |
+| private message (Messenger, Instagram Direct) | приватне повідомлення | beside comments, which everybody sees |
+| draft (of a reply) | чернетка | |
+| to moderate (comments) | модерувати | |
 | link (web address) | посилання | |
 | to bind / unbind (a product or link to a publication), binding | прив’язати / відв’язати, прив’язка | the English screens say «choose», «choice»: «вибрати», «вибір» where the person is choosing |
 | Page (Facebook) | сторінка | |
 
 ### Left untranslated
 
-Shopify, Inclamo, Facebook, Instagram, Meta, Reel (plural Reels), SLA, CSAT, API, Dev Dashboard, Admin API, scope names (`read_orders`), domains, code samples, currency codes.
+Shopify, Inclamo, Facebook, Messenger, Instagram, Instagram Direct, Meta, Reel (plural Reels), SLA, CSAT, API, Dev Dashboard, Admin API, scope names (`read_orders`), domains, code samples, currency codes.

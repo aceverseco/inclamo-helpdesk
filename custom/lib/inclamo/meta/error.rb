@@ -56,6 +56,13 @@ module Inclamo
         code != INVALID_PARAMETER && [RATE_LIMITED, UNAVAILABLE].include?(status)
       end
 
+      # Whether Meta said nothing of what it was asked: no answer, too many
+      # calls, or a failure of its own (codes 1 and 2, or no code at all). A
+      # refusal with a code that is not known here is an answer.
+      def silent?
+        status == RATE_LIMITED || (status == UNAVAILABLE && (code.nil? || [1, 2, *500..599].include?(code)))
+      end
+
       # Whether there was no answer within the time the call had.
       def timed_out?
         cause.is_a?(Timeout::Error)

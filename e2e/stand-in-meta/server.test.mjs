@@ -1,9 +1,11 @@
 // Tests of the stand-in Meta itself: it must page, refuse and hide as Meta's
-// pages say, or the end-to-end tests of the gallery prove nothing.
+// pages say, or the end-to-end tests of the gallery and of access to comments
+// prove nothing.
 //   node --test e2e/stand-in-meta/server.test.mjs
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { VERSION, createStandIn } from './server.mjs';
+import { createHmac } from 'node:crypto';
+import { LOGIN_PERMISSIONS, MESSAGING_FIELDS, VERSION, createStandIn, digest } from './server.mjs';
 
 const PAGE = '1180000000000001';
 const TOKEN = 'token-of-the-page';
@@ -11,6 +13,8 @@ const INSTAGRAM = '17840000000000001';
 const OTHER_PAGE = '1180000000000002';
 const OTHER_TOKEN = 'token-of-the-other-page';
 const POST_FIELDS = 'id,message,created_time,permalink_url,full_picture';
+const APP = { id: '1180000000000009', secret: 'secret-of-the-app' };
+const APP_TOKEN = `${APP.id}|${APP.secret}`;
 
 let server;
 let url;
@@ -19,8 +23,8 @@ const listen = one => new Promise(resolve => one.listen(0, '127.0.0.1', () => re
 const answered = async response => ({ status: response.status, body: await response.json() });
 const control = async (method, path, body) =>
   answered(await fetch(`${url}/__e2e/${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }));
-const graph = async (path, { token = TOKEN, query = {}, method = 'GET' } = {}) =>
-  answered(await fetch(`${url}/${VERSION}/${path}?${new URLSearchParams(query)}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {} }));
+const graph = async (path, { token = TOKEN, query = {}, form, method = form ? 'POST' : 'GET' } = {}) =>
+  answered(await fetch(`${url}/${VERSION}/${path}?${new URLSearchParams(query)}`, { method, headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form && new URLSearchParams(form) }));
 const post = (number, extra = {}) => ({
   id: `${PAGE}_${number}`,
   message: `Post ${number}`,
@@ -33,7 +37,7 @@ const numbers = answer => answer.body.data.map(item => Number(item.id.split('_')
 const latest = async () => (await control('GET', 'requests')).body.requests.at(-1);
 
 before(async () => {
-  ({ server } = createStandIn({ quiet: true }));
+  ({ server } = createStandIn({ quiet: true, app: APP }));
   url = await listen(server);
 });
 after(() => server.close());
@@ -132,10 +136,10 @@ test('one list fails as it was told, the others go on', async () => {
   assert.equal((await graph(`${PAGE}/published_posts`)).status, 200);
 });
 
-test('every call is recorded with its method and without a token; only the three lists are read', async () => {
+test('every call is recorded with its method and without a token; what is not played is unknown', async () => {
   const before = (await control('GET', 'requests')).body.methods;
   await graph(`${PAGE}/published_posts`, { query: { fields: 'id', limit: '5' } });
-  assert.deepEqual({ ...(await latest()), at: null }, { at: null, method: 'GET', path: `/${VERSION}/${PAGE}/published_posts`, query: { fields: 'id', limit: '5' }, outcome: 'answered' });
+  assert.deepEqual({ ...(await latest()), at: null }, { at: null, method: 'GET', path: `/${VERSION}/${PAGE}/published_posts`, query: { fields: 'id', limit: '5' }, access: digest(TOKEN), outcome: 'answered' });
 
   assert.equal((await graph(`${PAGE}/published_posts`, { method: 'POST' })).status, 400);
   assert.equal((await graph(`${PAGE}/feed`)).status, 400);
@@ -147,6 +151,125 @@ test('every call is recorded with its method and without a token; only the three
   assert.equal(methods.POST, (before.POST || 0) + 1);
   assert.equal(methods.GET, before.GET + 4);
   assert.equal(JSON.stringify(requests).includes(TOKEN), false);
+});
+
+const debug = (token, options = {}) => graph('debug_token', { token: APP_TOKEN, query: { input_token: token }, ...options });
+const subscriptions = async (page = PAGE) => (await control('GET', 'subscriptions')).body[page];
+
+test('what a Page token may do is told to the app, with whom each permission is for', async () => {
+  const { status, body } = await debug(TOKEN);
+  assert.equal(status, 200);
+  assert.deepEqual({ ...body.data, granular_scopes: null }, { app_id: APP.id, type: 'PAGE', application: 'E2E', profile_id: PAGE, is_valid: true, expires_at: 0, data_access_expires_at: 0, scopes: LOGIN_PERMISSIONS, granular_scopes: null });
+  const targets = Object.fromEntries(body.data.granular_scopes.map(entry => [entry.scope, entry.target_ids]));
+  // One without target_ids holds for everything.
+  assert.deepEqual([targets.pages_messaging, targets.instagram_basic, targets.business_management], [[PAGE], [INSTAGRAM], undefined]);
+
+  await control('POST', 'grants', { token: TOKEN, scopes: ['pages_messaging', 'instagram_basic'], targets: { instagram_basic: ['7'] }, data_access_expires_at: 5 });
+  const narrower = (await debug(TOKEN)).body.data;
+  assert.deepEqual([narrower.scopes, narrower.granular_scopes, narrower.data_access_expires_at], [['pages_messaging', 'instagram_basic'], [{ scope: 'pages_messaging', target_ids: [PAGE] }, { scope: 'instagram_basic', target_ids: ['7'] }], 5]);
+});
+
+test('a dead token is told as an answer; a refused question is an error of its own', async () => {
+  await control('POST', 'grants', { token: TOKEN, is_valid: false });
+  const dead = await debug(TOKEN);
+  // Its permissions are still listed: only is_valid says that it is dead.
+  assert.deepEqual([dead.status, dead.body.data.is_valid, dead.body.data.error.code, dead.body.data.scopes], [200, false, 190, LOGIN_PERMISSIONS]);
+  assert.equal((await graph(`${PAGE}/published_posts`)).body.error.code, 190);
+  assert.deepEqual((await debug('unknown')).body.data, { is_valid: false, scopes: [], error: { code: 190, message: 'Invalid OAuth access token.' } });
+
+  for (const token of [`${APP.id}|other-secret`, TOKEN, null]) {
+    const refused = await debug(TOKEN, { token });
+    assert.deepEqual([refused.status, refused.body.error.code, refused.body.data], [401, 190, undefined]);
+  }
+  assert.equal((await debug(TOKEN, { query: {} })).body.error.code, 100);
+});
+
+test('a Page sends our app what the last POST named, and nothing else', async () => {
+  const listed = await graph(`${PAGE}/subscribed_apps`);
+  assert.deepEqual(listed.body.data.map(app => [app.id === APP.id, app.subscribed_fields]), [[false, ['leadgen']], [true, MESSAGING_FIELDS]]);
+
+  assert.deepEqual(await graph(`${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'messages,feed' } }), { status: 200, body: { success: true } });
+  assert.deepEqual(await subscriptions(), ['messages', 'feed']);
+  assert.deepEqual((await graph(`${PAGE}/subscribed_apps`)).body.data[1].subscribed_fields, ['messages', 'feed']);
+  assert.deepEqual(await subscriptions(OTHER_PAGE), MESSAGING_FIELDS);
+
+  await control('POST', 'subscriptions', { id: PAGE, fields: [] });
+  assert.equal((await graph(`${PAGE}/subscribed_apps`)).body.data.some(app => app.id === APP.id), false);
+});
+
+test('a subscription that is refused changes nothing', async () => {
+  const subscribe = (subscribed_fields, options = {}) => graph(`${PAGE}/subscribed_apps`, { form: { subscribed_fields }, ...options });
+  // Instagram's comments are no field of a Page.
+  for (const fields of ['messages,comments', '']) assert.equal((await subscribe(fields)).body.error.code, 100, fields);
+  assert.equal((await subscribe('feed', { token: OTHER_TOKEN })).body.error.error_subcode, 33);
+  assert.equal((await graph(`${INSTAGRAM}/subscribed_apps`)).body.error.error_subcode, 33);
+  assert.equal((await graph(`${PAGE}/subscribed_apps`, { method: 'DELETE' })).body.error.code, 100);
+
+  await control('POST', 'grants', { token: TOKEN, scopes: ['pages_manage_metadata'] });
+  assert.deepEqual([(await subscribe('messages,feed')).status, (await subscribe('messages,feed')).body.error.code], [403, 200]);
+  await control('POST', 'grants', { token: TOKEN, scopes: ['pages_messaging'] });
+  assert.equal((await subscribe('messages,feed')).body.error.code, 200);
+  assert.equal((await graph(`${PAGE}/subscribed_apps`)).body.error.code, 200);
+  assert.deepEqual(await subscriptions(), MESSAGING_FIELDS);
+});
+
+test('a login is exchanged for a lasting token, which lists its Pages one by one', async () => {
+  await control('POST', 'logins', { user_token: 'person', pages: [{ id: OTHER_PAGE, token: 'other-new' }, { id: PAGE, token: 'page-new', scopes: ['pages_messaging'] }] });
+  const trade = (query, options) => graph('oauth/access_token', { token: null, query: { grant_type: 'fb_exchange_token', client_id: APP.id, client_secret: APP.secret, fb_exchange_token: 'person', ...query }, ...options });
+  const { body: { access_token: lasting, token_type: type } } = await trade();
+  assert.equal(type, 'bearer');
+  assert.deepEqual([(await latest()).query, (await latest()).access], [{ grant_type: 'fb_exchange_token', client_id: APP.id }, digest('person')]);
+
+  const fields = 'id,access_token,instagram_business_account';
+  const first = await graph('me/accounts', { token: lasting, query: { fields } });
+  assert.deepEqual(first.body.data, [{ id: OTHER_PAGE, access_token: 'other-new' }]);
+  const second = await graph('me/accounts', { token: lasting, query: { fields, after: first.body.paging.cursors.after } });
+  assert.deepEqual([second.body.data, second.body.paging.next], [[{ id: PAGE, access_token: 'page-new', instagram_business_account: { id: INSTAGRAM } }], undefined]);
+
+  // The new token has its own rights; the earlier one keeps those it had.
+  assert.deepEqual((await debug('page-new')).body.data.scopes, ['pages_messaging']);
+  assert.deepEqual((await debug(TOKEN)).body.data.scopes, LOGIN_PERMISSIONS);
+
+  // The browser's own token lists nothing here, and a login that is none is refused.
+  assert.equal((await graph('me/accounts', { token: 'person' })).body.error.code, 190);
+  assert.equal((await trade({ fb_exchange_token: 'nobody' })).body.error.code, 190);
+  assert.equal((await trade({ client_secret: 'other' })).body.error.code, 1);
+  assert.equal((await trade({ grant_type: 'client_credentials' })).body.error.code, 100);
+});
+
+test('a call about a Page fails as it was told, the others go on', async () => {
+  const calls = { debug_token: () => debug(TOKEN), subscribed_apps: () => graph(`${PAGE}/subscribed_apps`), subscribe: () => graph(`${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'feed' } }) };
+  for (const [list, permission] of [['debug_token', 100], ['subscribed_apps', 200], ['subscribe', 200]]) {
+    for (const [answer, code] of [['token', 190], ['permission', permission], ['rate_limit', 80001], ['outage', 1]]) {
+      await control('POST', 'failing', { id: PAGE, list, answer });
+      assert.equal((await calls[list]()).body.error.code, code, `${list} ${answer}`);
+      for (const other of Object.keys(calls).filter(name => name !== list)) assert.equal((await calls[other]()).status, 200, `${other} beside ${list}`);
+    }
+    await control('POST', 'failing', { id: PAGE, list, answer: null });
+    assert.equal((await calls[list]()).status, 200);
+  }
+});
+
+test('a proof of the app secret may be missing, never wrong', async () => {
+  const proof = createHmac('sha256', APP.secret).update(TOKEN).digest('hex');
+  assert.equal((await graph(`${PAGE}/published_posts`, { query: { appsecret_proof: proof } })).status, 200);
+  assert.equal((await graph(`${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'feed', appsecret_proof: proof } })).status, 200);
+  assert.equal((await graph(`${PAGE}/published_posts`, { query: { appsecret_proof: 'abc' } })).body.error.code, 100);
+});
+
+test('no secret stands in the record, and the record can be forgotten', async () => {
+  await control('POST', 'logins', { user_token: 'person', pages: [{ id: PAGE, token: 'page-new' }] });
+  const { body: { access_token: lasting } } = await graph('oauth/access_token', { token: null, query: { grant_type: 'fb_exchange_token', client_id: APP.id, client_secret: APP.secret, fb_exchange_token: 'person' } });
+  await graph('me/accounts', { token: lasting, query: { fields: 'id,access_token' } });
+  await debug('page-new');
+  await graph(`${PAGE}/subscribed_apps`, { form: { subscribed_fields: 'feed', access_token: TOKEN, appsecret_proof: 'abc' } });
+  await fetch(`${url}/${VERSION}/me/subscribed_apps`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ access_token: TOKEN }) });
+  const record = JSON.stringify((await control('GET', 'requests')).body);
+  for (const secret of [TOKEN, 'page-new', '"person"', lasting, APP.secret, 'abc']) assert.equal(record.includes(secret), false, secret);
+  assert.deepEqual((await latest()).form, undefined);
+
+  await control('DELETE', 'log');
+  assert.deepEqual((await control('GET', 'requests')).body, { requests: [], methods: {} });
 });
 
 test('previews are small pictures; an expired one is not found', async () => {
@@ -165,6 +288,12 @@ test('a control call that makes no sense is refused', async () => {
     ['lists', { id: PAGE, list: 'published_posts', items: [{ id: '1' }] }],
     ['lists', { id: PAGE, list: 'published_posts', items: [post(1), post(1)] }],
     ['failing', { id: PAGE, list: 'published_posts', answer: 'other' }],
+    ['failing', { id: INSTAGRAM, list: 'subscribe', answer: 'outage' }],
+    ['grants', { token: 'unknown', scopes: [] }],
+    ['grants', { token: TOKEN, scopes: 'pages_messaging' }],
+    ['logins', { user_token: 'person', pages: [{ id: '999', token: 'new' }] }],
+    ['logins', { pages: [] }],
+    ['subscriptions', { id: PAGE, fields: ['comments'] }],
   ]) assert.equal((await control('POST', path, body)).status, 400, JSON.stringify(body));
   assert.equal((await control('GET', 'nothing')).status, 404);
 });

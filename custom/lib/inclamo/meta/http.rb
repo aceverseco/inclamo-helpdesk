@@ -4,17 +4,27 @@ require 'net/http'
 
 module Inclamo
   module Meta
-    # One GET with a time limit for the whole of it and a limit to the size of
-    # the answer. Redirects are not followed, and nothing is logged. The
-    # address carries the proof of the app's secret, so the request goes past
-    # whatever records HTTP calls (Uninstrumented).
+    # One request with a time limit for the whole of it and a limit to the size
+    # of the answer. Redirects are not followed, and nothing is logged. The
+    # address carries the proof of the app's secret, in some calls a token, so
+    # the request goes past whatever records HTTP calls (Uninstrumented).
     module Http
       MAX_ANSWER = 8.megabytes
 
       # [status, body]
       def self.get(uri, headers:, time_limit:)
+        send_request(uri, Net::HTTP::Get.new(uri.request_uri, headers), time_limit)
+      end
+
+      # The same for a POST of a form.
+      def self.post(uri, form:, headers:, time_limit:)
+        request = Net::HTTP::Post.new(uri.request_uri, headers)
+        request.set_form_data(form)
+        send_request(uri, request, time_limit)
+      end
+
+      def self.send_request(uri, request, time_limit)
         body = String.new
-        request = Net::HTTP::Get.new(uri.request_uri, headers)
         # Net::HTTP allows its limit to each step anew: the connection, the
         # headers, every piece of the body. This one is for all of them.
         response = Timeout.timeout(time_limit) do
@@ -43,7 +53,7 @@ module Inclamo
         body << chunk
         raise Error, Error::UNAVAILABLE if body.bytesize > MAX_ANSWER
       end
-      private_class_method :connection, :append
+      private_class_method :send_request, :connection, :append
     end
   end
 end

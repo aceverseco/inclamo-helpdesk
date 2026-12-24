@@ -105,6 +105,12 @@ tags:
       and of the Instagram accounts linked to them, each with the one product or
       link the team bound to it. A member works with the sources of the inboxes
       assigned to them. Meta is only read.
+  - name: Comments
+    description: |
+      Comments under the posts and Reels of the connected Facebook Pages and
+      Instagram accounts: what Meta allows for each, and setting them up
+      (docs/meta-comments.md). Administrators only, in the accounts the
+      installation offers them to.
 x-tagGroups:
   - name: Installation
     tags: [Instance, Overlay status, Helpdesk setup]
@@ -117,7 +123,7 @@ x-tagGroups:
   - name: TikTok Shop
     tags: [TikTok Shop connection, TikTok Shop panel]
   - name: Facebook and Instagram
-    tags: [Posts and Reels]
+    tags: [Posts and Reels, Comments]
 
 paths:
   # ───────────────────────────── Instance ─────────────────────────────
@@ -188,7 +194,7 @@ paths:
     get:
       tags: [Overlay status]
       operationId: inclamoStatus
-      summary: Overlay version and pending migrations
+      summary: Overlay version, pending migrations and what the account is offered
       responses:
         '200':
           description: The overlay runs.
@@ -196,7 +202,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments]
                 properties:
                   overlay_version:
                     type: string
@@ -206,6 +212,9 @@ paths:
                     examples: ['4.19.1']
                   migrations_pending:
                     type: boolean
+                  meta_comments:
+                    type: boolean
+                    description: Whether the installation offers this account the comments of its Facebook Pages and Instagram accounts.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -4179,6 +4188,240 @@ paths:
               schema:
                 $ref: '#/components/schemas/OverlayError'
 
+  # ──────────────────────────────── Comments ────────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/meta/comments:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Comments]
+      operationId: inclamoMetaComments
+      summary: What Meta allows for the comments of each source, and what is set up
+      description: |
+        Every Facebook Page of the account and the Instagram account linked to
+        it. `access` is what Meta itself says of the Page's token, remembered
+        for a minute, or for 15 seconds when Meta did not answer. A source Meta
+        says nothing of never fails the others. No answer holds a token.
+      x-required-role: administrator
+      parameters:
+        - name: fresh
+          in: query
+          description: '`1` asks Meta even for what is remembered.'
+          schema:
+            type: string
+            enum: ['1']
+      responses:
+        '200':
+          description: The sources; none when the account has no Page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [app, receiver, sources]
+                properties:
+                  app:
+                    type: boolean
+                    description: Whether the installation has a Facebook app. Without one Meta is not asked and every `access` is `unavailable`.
+                  receiver:
+                    type: boolean
+                    description: Whether this helpdesk takes comments in. While it does not, nothing can be set up; access can be given.
+                  sources:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CommentSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentsNotOffered'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsSetUp
+      summary: Set up the comments of one source
+      description: |
+        The last step of the wizard. Comments are taken in from this moment,
+        which the server records once; nothing older ever is. The same choice
+        again changes nothing. The Page's subscription at Meta is brought in
+        order in the same request; when Meta refuses that, the source stays set
+        up and `setup.subscription` says so. The settings of private messages
+        are not touched.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, modes]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+                  examples: ['facebook:100000000000001']
+                modes:
+                  type: object
+                  description: The choice for the two kinds of comments that have one.
+                  required: [product_question, link_request]
+                  additionalProperties: false
+                  properties:
+                    product_question:
+                      $ref: '#/components/schemas/CommentChoice'
+                    link_request:
+                      $ref: '#/components/schemas/CommentChoice'
+      responses:
+        '200':
+          description: The source was set up with the same choice before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '201':
+          description: The source is set up now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '409':
+          description: '`already_set_up`: with other choices, which `source` has. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceRefusal'
+        '422':
+          description: |
+            `invalid_modes`; `receiver_not_ready`: this helpdesk does not take
+            comments in; or `permission_missing` with the `source`: Meta does
+            not let its comments be received. Nothing was set up.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/CommentSourceRefusal'
+                  - $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/MetaUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comments/access:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsAccess
+      summary: Take a Facebook login for the Page of a source
+      description: |
+        The login's token is exchanged for a lasting one, the Page is looked for
+        among all the Pages the login gives, and what its token may do is
+        compared with what the stored one may. A login that could do less for
+        this Page is refused and the stored access is kept. Nothing is written
+        before all of that is known. What is set up stays as it is.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, user_token]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`; the access is that of its Page, for both networks.
+                user_token:
+                  type: string
+                  description: The token the Facebook login gave the browser. It is never logged or answered.
+                  writeOnly: true
+      responses:
+        '200':
+          description: The new access is stored. It may still lack a permission the person did not grant.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    description: The sources of this inbox.
+                    items:
+                      $ref: '#/components/schemas/CommentSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: |
+            `login_refused`: Meta does not accept the login. `page_not_offered`:
+            the person does not manage this Page or left it out.
+            `fewer_permissions` with `lost`: the login could do less than the
+            stored access. `not_configured`: the installation has no Facebook
+            app. The stored access was kept.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      lost:
+                        type: array
+                        description: For `fewer_permissions`, Meta's names of what the login lacks.
+                        items:
+                          type: string
+                          examples: [instagram_manage_messages]
+        '502':
+          $ref: '#/components/responses/MetaUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comments/subscription:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsSubscription
+      summary: Try the subscription of a source again
+      description: |
+        Has Meta send the comments of a source that is set up. The result is in
+        `setup.subscription`; Meta's refusal is not an error of this call. While
+        someone else is at the same Page, the answer is how it stands.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+      responses:
+        '200':
+          description: The source as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: '`not_set_up`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
 components:
   securitySchemes:
     userApiKey:
@@ -4695,6 +4938,24 @@ components:
             properties:
               binding:
                 $ref: '#/components/schemas/PublicationBinding'
+    CommentsNotOffered:
+      description: '`not_offered`: the installation does not offer comments to this account.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentSourceNotFound:
+      description: '`source_not_found`: not a source of the account, for whatever reason; or `not_offered`: the installation does not offer comments to this account.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    MetaUnavailable:
+      description: '`meta_unavailable`: Meta did not say what was needed. Nothing was changed.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
     NotTiktokShop:
       description: '`not_tiktok_shop`: the conversation is not a TikTok Shop conversation.'
       content:
@@ -6783,3 +7044,109 @@ components:
           type: string
         binding:
           $ref: '#/components/schemas/PublicationBinding'
+    CommentChoice:
+      type: string
+      enum: [draft, automatic]
+      description: '`draft`: a person checks the reply first; `automatic`: it is sent by itself.'
+    CommentSource:
+      type: object
+      required: [id, network, inbox_id, name, access, setup]
+      description: A Facebook Page, or the Instagram account linked to one.
+      properties:
+        id:
+          type: string
+          examples: ['facebook:100000000000001']
+        network:
+          type: string
+          enum: [facebook, instagram]
+        inbox_id:
+          type: integer
+        name:
+          type: string
+          description: The name of the Page's inbox.
+        access:
+          type: object
+          required: [status, missing, receive, answer, private_messages]
+          properties:
+            status:
+              type: string
+              enum: [ok, permission, reconnect, rate_limited, unavailable]
+              description: |
+                `permission`: some of `missing` was not granted, or was taken
+                back. `reconnect`: Meta does not accept the access for this
+                Page, or no longer does. The last two: Meta did not say.
+            missing:
+              type: array
+              description: Meta's names of the permissions that are missing, for `permission`.
+              items:
+                type: string
+            receive:
+              type: [boolean, 'null']
+              description: Whether comments can come in; null when Meta did not say.
+            answer:
+              type: [boolean, 'null']
+              description: Whether they can be answered and hidden; null when Meta did not say.
+            private_messages:
+              type: [boolean, 'null']
+              description: |
+                Whether this access still has what the private messages of the
+                source need; null when Meta did not say.
+        setup:
+          type: [object, 'null']
+          description: Null until an administrator sets the source up; no comments come in before.
+          required: [activated_at, activated_by, modes, subscription]
+          properties:
+            activated_at:
+              type: string
+              format: date-time
+              description: Nothing older is taken in.
+            activated_by:
+              $ref: '#/components/schemas/PersonRef'
+            modes:
+              type: object
+              description: What happens to each kind of comment; the last four are fixed.
+              required: [product_question, link_request, complaint, criticism, insult, spam]
+              properties:
+                product_question:
+                  $ref: '#/components/schemas/CommentChoice'
+                link_request:
+                  $ref: '#/components/schemas/CommentChoice'
+                complaint:
+                  const: staff
+                criticism:
+                  const: staff
+                insult:
+                  const: staff
+                spam:
+                  const: skip
+            subscription:
+              type: object
+              description: What Meta said last of sending the comments.
+              required: [status, problem, checked_at]
+              properties:
+                status:
+                  type: string
+                  enum: [pending, active, failed]
+                problem:
+                  type: [string, 'null']
+                  enum: [permission, reconnect, rate_limited, unavailable, null]
+                checked_at:
+                  type: [string, 'null']
+                  format: date-time
+    CommentSourceAnswer:
+      type: object
+      required: [source]
+      properties:
+        source:
+          $ref: '#/components/schemas/CommentSource'
+    CommentSourceRefusal:
+      type: object
+      required: [error, message, source]
+      properties:
+        error:
+          type: string
+          enum: [already_set_up, permission_missing]
+        message:
+          type: string
+        source:
+          $ref: '#/components/schemas/CommentSource'
