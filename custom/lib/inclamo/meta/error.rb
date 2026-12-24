@@ -56,11 +56,17 @@ module Inclamo
         code != INVALID_PARAMETER && [RATE_LIMITED, UNAVAILABLE].include?(status)
       end
 
+      # Whether the comment or publication that was asked for is not there, for
+      # a token that reads the rest of the source: deleted, in other words.
+      def gone?
+        code == INVALID_PARAMETER && subcode == UNREADABLE_SUBCODE
+      end
+
       # Whether Meta said nothing of what it was asked: no answer, too many
-      # calls, or a failure of its own (codes 1 and 2, or no code at all). A
-      # refusal with a code that is not known here is an answer.
+      # calls, or a failure of its own (codes 1 and 2, -1 of Instagram, or no
+      # code at all). A refusal with a code that is not known here is an answer.
       def silent?
-        status == RATE_LIMITED || (status == UNAVAILABLE && (code.nil? || [1, 2, *500..599].include?(code)))
+        status == RATE_LIMITED || (status == UNAVAILABLE && (code.nil? || [-1, 1, 2, *500..599].include?(code)))
       end
 
       # Whether there was no answer within the time the call had.

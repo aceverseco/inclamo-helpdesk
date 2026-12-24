@@ -98,7 +98,7 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
     it 'says that there is no Facebook app and no receiver, and asks Meta nothing then' do
       use_facebook_app(secret: nil)
 
-      given = offering_comments(receiver: nil) { ask(:get) }
+      given = ask(:get)
 
       expect(given).to include('app' => false, 'receiver' => false)
       unsaid = { 'status' => 'unavailable', 'missing' => [], 'receive' => nil, 'answer' => nil, 'private_messages' => nil }
@@ -202,7 +202,8 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
     end
 
     it 'is not possible while nothing takes the comments in' do
-      offering_comments(receiver: nil) { set_up }
+      use_facebook_app(secret: nil)
+      set_up
 
       expect(refused('receiver_not_ready', 422)).to be(true)
       expect(rows.call).to eq([])
@@ -361,10 +362,10 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
       expect(inbox.channel.reload.page_access_token).to eq(MetaStubs::PAGE_TOKEN)
     end
 
-    it 'is given also where nothing takes comments in yet' do
+    it 'is given also where nothing is set up, and leaves the subscription alone then' do
       stub_login
 
-      offering_comments(receiver: nil) { renew }
+      renew
 
       expect(response).to have_http_status(:ok)
       expect(a_request(:any, subscribed_apps)).not_to have_been_made

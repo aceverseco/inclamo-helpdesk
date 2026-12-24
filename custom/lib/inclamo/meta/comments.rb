@@ -54,12 +54,12 @@ module Inclamo
         ENV.fetch(ACCOUNTS_VARIABLE, '').split(',').map(&:strip).compact_blank
       end
 
-      # Whether this helpdesk has the part that takes comments in. It does not
-      # yet: until then nothing is set up and no Page is asked for its
-      # comments, which nobody would see. The end-to-end environment may say
-      # otherwise; both variables must be set.
+      # Whether this helpdesk can take comments in: Meta signs its notices with
+      # the secret of the installation's Facebook app, and says what a Page's
+      # access allows to that app alone. Without one nothing is set up and no
+      # Page is asked for its comments.
       def receiver_ready?
-        ENV['INCLAMO_E2E'] == '1' && ENV['INCLAMO_META_COMMENT_RECEIVER'] == '1'
+        Meta.app_token.present?
       end
 
       # What happens to every kind of comment after this choice for the two

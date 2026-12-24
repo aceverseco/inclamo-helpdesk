@@ -21,9 +21,9 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
 - A gallery of the published posts and Reels of connected Facebook Pages and their
   Instagram accounts, with one product or link chosen for each
   ([guide](docs/posts-and-reels.md)).
-- Access to the comments under those posts, given and set up separately for each
-  Page and Instagram account. Comments themselves do not come in yet
-  ([guide](docs/meta-comments.md)).
+- The new comments under those posts, set up separately for each Page and
+  Instagram account: read by shopper and post, answered in public, hidden and
+  deleted ([guide](docs/meta-comments.md)).
 - Separate staff rights per operation, reviewed AI proposals and explicitly
   bounded autonomous actions, with an action journal and recovery behavior.
 - A setup flow, order-aware templates/macros/rules and SLA timers.

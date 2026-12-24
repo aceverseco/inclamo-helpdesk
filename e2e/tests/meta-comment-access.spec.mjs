@@ -6,84 +6,34 @@
 // Meta is the stand-in of e2e/stand-in-meta: it says what a Page's token may
 // do, takes the Page's subscription, lists the Pages of a login and tells every
 // call it received. Facebook's login window is answered in the browser. Every
-// test connects Pages of its own in the account "E2E Comments" of e2e/setup.rb
-// and removes them afterwards, because a setup ends only with its inbox.
+// test connects Pages of its own in the account "E2E Comments" and removes them
+// afterwards (e2e/lib/comments.mjs).
 //
 // No private message can come in here: Chatwoot asks Meta itself who wrote it.
 // That they go on is seen by what they need: the fields the Page sends the app,
 // the access the helpdesk holds (the stand-in names the token of each call by a
 // digest), the inbox not waiting to be connected again, and its AI agent.
 import { test, expect } from '@playwright/test';
-import { signIn, apiAs, eventually, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
-import { accountNamed, helpdeskUrl, within } from '../lib/website.mjs';
-import { unprovisionedUrl } from '../lib/app.mjs';
+import { signIn, eventually, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
+import { helpdeskUrl } from '../lib/website.mjs';
 import { standIn } from '../lib/agent.mjs';
-import { meta, facebook, instagram, facebookLogin, digest, ALL_PERMISSIONS, LOGIN_PERMISSIONS, MESSAGING_FIELDS } from '../lib/meta.mjs';
+import { meta, facebook, instagram, facebookLogin, digest, person, facebookPost, ALL_PERMISSIONS, LOGIN_PERMISSIONS, MESSAGING_FIELDS } from '../lib/meta.mjs';
+import {
+  COMMENTS, DRAFTS, account, admin, agent, outsider, elsewhere,
+  openHelpdesk, register, connect, disconnect, disconnectAll, setUp, taken, detailOf, expectNoSidewaysScroll,
+} from '../lib/comments.mjs';
 
-const COMMENTS = '/inclamo/meta/comments';
-const DRAFTS = { product_question: 'draft', link_request: 'draft' };
 const LINKS_ALONE = { product_question: 'draft', link_request: 'automatic' };
 // The kinds of comments nobody chooses for.
 const FIXED = { complaint: 'staff', criticism: 'staff', insult: 'staff', spam: 'skip' };
 
-let account;
-let everywhere; // the administrator's API with whole addresses
-let admin;
-let agent;
-let outsider; // an agent of the account without an inbox
-let elsewhere; // the administrator in the second account
-const connected = []; // [api, inbox id] of this test
-
 test.describe.configure({ timeout: 180_000 });
 
-test.beforeAll(async ({ playwright }) => {
-  const request = await playwright.request.newContext({ baseURL: helpdeskUrl() });
-  everywhere = await apiAs(request, users.admin);
-  account = await accountNamed(everywhere, 'E2E Comments');
-  admin = within(everywhere, account);
-  elsewhere = within(everywhere, await accountNamed(everywhere, 'E2E Comments Second'));
-  agent = within(await apiAs(request, users.agent), account);
-  outsider = within(await apiAs(request, users.secondAdmin), account);
-  // What a run that broke off left on a stack that was kept.
-  await admin.delete('/inclamo/ai/connection');
-  for (const api of [admin, elsewhere]) {
-    for (const inbox of (await api.get('/inboxes')).body.payload.filter(one => one.page_id)) await disconnect(api, inbox.id);
-  }
-});
-
+test.beforeAll(({ playwright }) => openHelpdesk(playwright));
 test.beforeEach(() => meta.forget());
-
-test.afterEach(async () => {
-  for (const [api, inbox] of connected.splice(0)) await disconnect(api, inbox);
-});
+test.afterEach(() => disconnectAll());
 
 // --- helpers of this file ---------------------------------------------------
-
-// Connects the Page as Chatwoot does once a person has chosen it.
-async function register(api, shop, token) {
-  const made = await api.post('/callbacks/register_facebook_page', { page_id: shop.page, inbox_name: shop.name, page_access_token: token, user_access_token: token });
-  expect(made.status, JSON.stringify(made.body)).toBe(200);
-  connected.push([api, made.body.id]);
-  return made.body.id;
-}
-
-// A Page connected with an Instagram account, whose access holds `scopes`.
-// Chatwoot asks for the Instagram account at an address no test reaches, so it
-// comes with the login of the comments page.
-async function connect(name, scopes = LOGIN_PERMISSIONS) {
-  const shop = await meta.page(name);
-  shop.inbox = await register(admin, shop, shop.token);
-  const login = await meta.login({ on: shop, scopes, token: shop.token });
-  const linked = await admin.post(`${COMMENTS}/access`, { source: facebook(shop), user_token: login.user_token });
-  expect(linked.status, JSON.stringify(linked.body)).toBe(200);
-  expect(linked.body.sources.map(source => source.id)).toEqual([facebook(shop), instagram(shop)]);
-  return shop;
-}
-
-async function disconnect(api, inbox) {
-  await api.delete(`/inboxes/${inbox}`);
-  await eventually(async () => (await api.get('/inboxes')).body.payload, inboxes => !inboxes.some(one => one.id === inbox), { timeout: 60_000 });
-}
 
 // The comments page as the helpdesk gives it, with what Meta says now.
 async function comments(api = admin) {
@@ -93,18 +43,13 @@ async function comments(api = admin) {
 }
 const sourceOf = async (id, api = admin) => (await comments(api)).sources.find(source => source.id === id);
 
-async function setUp(id, modes, api = admin) {
-  const made = await api.post(COMMENTS, { source: id, modes });
-  expect(made.status, JSON.stringify(made.body)).toBe(201);
-  expect(made.body.source.setup.subscription).toMatchObject({ status: 'active', problem: null });
-  return made.body.source.setup;
-}
-
 // Whose access the helpdesk holds now, by the digests of the tokens.
 async function held(api = admin) {
   const before = (await meta.requests()).requests.length;
   await comments(api);
-  return (await meta.requests()).requests.slice(before).filter(call => call.path.endsWith('/debug_token')).map(call => call.access);
+  const asked = (await meta.requests()).requests.slice(before).filter(call => call.path.endsWith('/debug_token'));
+  // Each once: the helpdesk's own reading of comments, every two minutes, asks for the same.
+  return [...new Set(asked.map(call => call.access))];
 }
 
 // Private messages go on: their fields, the access named by `token`, and an
@@ -126,9 +71,9 @@ const expectState = (page, id, state) => expect(card(page, id)).toHaveAttribute(
 const kinds = where => where.locator('[data-category]').evaluateAll(all => Object.fromEntries(all.map(one => [one.dataset.category, one.dataset.mode])));
 
 // The page, showing what Meta says now: what it said within the last minute is remembered.
-async function openComments(page, base = '') {
+async function openComments(page) {
   await comments();
-  await page.goto(`${base}/app/accounts/${account}/settings/comments`);
+  await page.goto(`/app/accounts/${account}/settings/comments`);
   await expect(page.getByTestId('comments-page')).toBeVisible({ timeout: 45_000 });
 }
 
@@ -164,9 +109,29 @@ async function confirm(page) {
   await expect(wizard(page)).toBeHidden();
 }
 
-// Nothing is wider than the window.
-const expectNoSidewaysScroll = async page =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+// The secret of the Facebook app as the operator of the installation keeps it,
+// in Chatwoot's own console.
+async function setAppSecret(browser, secret) {
+  const context = await browser.newContext({ baseURL: helpdeskUrl(), viewport: { width: 1440, height: 900 } });
+  try {
+    const office = await context.newPage();
+    await office.goto('/super_admin/sign_in');
+    await office.locator('input[name="email_address"], input[type="email"]').first().fill(users.superAdmin.email);
+    await office.locator('input[type="password"]').first().fill(users.superAdmin.password);
+    await office.locator('button[type="submit"]').click();
+    await expect(office).toHaveURL(/\/super_admin(?!\/sign_in)/);
+    await office.goto('/super_admin/app_config?config=facebook');
+    const field = office.locator('#app_config_FB_APP_SECRET');
+    await field.fill(secret);
+    const saved = office.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/super_admin/app_config');
+    await office.locator('[data-form-actions] [type="submit"]').click();
+    expect((await saved).status()).toBe(302);
+    await office.reload();
+    await expect(field).toHaveValue(secret);
+  } finally {
+    await context.close();
+  }
+}
 
 // --- Comment permissions are independent ------------------------------------
 
@@ -448,7 +413,10 @@ test.describe('A source starts with explicit setup', () => {
       ];
       expect(answers.map(answer => [answer.status, answer.body.error])).toEqual(answers.map(() => [403, 'forbidden']));
     }
-    expect((await meta.requests()).requests, 'Meta was asked nothing').toEqual([]);
+    // What is left is the helpdesk's own reading of the comments set up here.
+    const { requests } = await meta.requests();
+    expect(requests.filter(call => /oauth|me\/accounts|subscribed_apps/.test(call.path)), 'Meta was asked nothing for them').toEqual([]);
+    expect(requests.map(call => call.access)).not.toContain(digest(login.user_token));
     expect((await comments()).sources).toEqual(before);
     expect(await meta.fields(shop)).toEqual(fields);
     expect(await held()).toEqual([digest(shop.token)]);
@@ -493,33 +461,48 @@ test.describe('A source starts with explicit setup', () => {
 // --- Facebook is asked for comments only when they are wanted -----------------
 
 test.describe('Facebook is asked for comments only when they are wanted', () => {
-  test('Helpdesk that does not take comments in yet', async ({ page }) => {
-    const shop = await connect('Waiting');
-    const onFacebook = facebook(shop);
-    // The second helpdesk process of the stack has no such part, as every installation now.
-    const there = path => `${unprovisionedUrl()}/api/v1/accounts/${account}${path}`;
-    const popup = await facebookLogin(page);
+  test('Helpdesk without the secret of the Facebook app', async ({ page, browser }) => {
+    const shop = await connect('Without a secret', ALL_PERMISSIONS);
+    const [onFacebook, onInstagram] = [facebook(shop), instagram(shop)];
+    await setUp(onFacebook, DRAFTS);
+    const post = facebookPost({ caption: 'A lamp nobody can ask about', on: shop });
+    await meta.publish(post);
+    const words = 'Is the lamp still there?';
+    const question = await meta.comment(post, { by: person('Anna Example'), text: words });
+    const { thread } = await taken(words, admin);
+    const fields = await meta.fields(shop);
+    const states = async () => (await detailOf(thread, admin)).comments.map(({ text, state }) => [text, state]);
+
     await signIn(page, users.admin);
-    const [session] = await page.context().cookies();
-    await page.context().addCookies([{ name: session.name, value: session.value, url: unprovisionedUrl() }]);
-    await openComments(page, unprovisionedUrl());
+    await setAppSecret(browser, '');
+    try {
+      await meta.forget();
+      await openComments(page);
+      await expect(page.getByTestId('comments-note')).toContainText('the app’s secret is missing');
+      for (const id of [onFacebook, onInstagram]) {
+        await expectState(page, id, 'unread');
+        for (const action of ['setup', 'login']) await expect(button(page, id, action)).toHaveCount(0);
+      }
+      expect((await admin.get(COMMENTS)).body).toMatchObject({ app: false, receiver: false });
+      expect(await admin.post(COMMENTS, { source: onInstagram, modes: DRAFTS })).toMatchObject({ status: 422, body: { error: 'receiver_not_ready' } });
 
-    // The access can be given already; nothing can be started with it.
-    await expect(page.getByTestId('comments-page')).toContainText('This helpdesk does not take comments in yet');
-    await expectState(page, onFacebook, 'permission');
-    const login = await meta.login({ on: shop, scopes: ALL_PERMISSIONS });
-    await logIn(page, popup, onFacebook, login.user_token);
-    for (const id of [onFacebook, instagram(shop)]) {
-      await expectState(page, id, 'off');
-      await expect(button(page, id, 'setup')).toHaveCount(0);
+      // Nobody can tell now who sends a notice. One signed with an empty secret,
+      // as anybody could sign it, takes no comment away and brings none in.
+      await meta.notify(question, { verb: 'remove', signed: 'empty' });
+      await meta.notify(await meta.comment(post, { by: person('Boris Example'), text: 'And the blue one?' }), { signed: 'empty' });
+      await page.waitForTimeout(5_000);
+      expect(await states()).toEqual([[words, 'visible']]);
+      expect((await meta.requests()).requests, 'Meta was asked nothing').toEqual([]);
+    } finally {
+      await setAppSecret(browser, process.env.FB_APP_SECRET);
     }
-    expect((await everywhere.get(there(COMMENTS))).body).toMatchObject({ app: true, receiver: false });
-    expect(await everywhere.post(there(COMMENTS), { source: onFacebook, modes: DRAFTS })).toMatchObject({ status: 422, body: { error: 'receiver_not_ready' } });
 
-    expect((await comments()).sources.map(source => source.setup)).toEqual([null, null]);
-    expect(sorted(await meta.fields(shop))).toEqual(sorted(MESSAGING_FIELDS));
-    expect(await written()).toEqual([]);
-    await expectPrivateMessages(shop, login.tokens[0]);
+    // With the secret back, everything goes on where it was.
+    expect(await states()).toEqual([[words, 'visible']]);
+    expect((await comments()).sources.map(source => Boolean(source.setup))).toEqual([true, false]);
+    expect(await meta.fields(shop)).toEqual(fields);
+    await taken('And the blue one?', admin);
+    await expectPrivateMessages(shop, shop.token);
   });
 
   test('Facebook does not start sending comments', async ({ page }) => {

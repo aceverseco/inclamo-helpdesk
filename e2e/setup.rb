@@ -66,7 +66,7 @@ end
 end
 
 # Two accounts for the comments page, both without an inbox: every test connects
-# Pages of its own (e2e/tests/meta-comment-access.spec.mjs). In the first the
+# Pages of its own (e2e/tests/meta-comment-*.spec.mjs). In the first the
 # agent and the second administrator are agents; the second account is for a
 # Page connected twice.
 { 'E2E Comments' => { admin => :administrator, agent => :agent, second => :agent },

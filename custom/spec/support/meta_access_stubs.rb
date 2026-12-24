@@ -35,13 +35,13 @@ module MetaAccessStubs
 
   def use_facebook_app(id: APP_ID, secret: APP_SECRET)
     allow(GlobalConfigService).to receive(:load).and_call_original
-    allow(GlobalConfigService).to receive(:load).with('FB_APP_ID', '').and_return(id)
-    allow(GlobalConfigService).to receive(:load).with('FB_APP_SECRET', '').and_return(secret)
+    allow(GlobalConfigService).to receive(:load).with('FB_APP_ID', anything).and_return(id)
+    allow(GlobalConfigService).to receive(:load).with('FB_APP_SECRET', anything).and_return(secret)
   end
 
-  def offering_comments(accounts: '*', receiver: '1', &)
-    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_COMMENT_RECEIVER: receiver,
-                      INCLAMO_E2E: '1', INCLAMO_META_GRAPH_URL: nil, &)
+  # The helpdesk takes comments in only with a Facebook app (use_facebook_app).
+  def offering_comments(accounts: '*', &)
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_GRAPH_URL: nil, &)
   end
 
   # `targets`: { permission => ids } of the permissions given for these only.
