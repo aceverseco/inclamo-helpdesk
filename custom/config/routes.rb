@@ -5,7 +5,8 @@
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
-# TikTok Shop's signed webhook and authorization callback.
+# TikTok Shop's signed webhook and authorization callback, and those of the
+# comments under TikTok videos.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -50,6 +51,12 @@ get '/inclamo/widget-images/:id', to: 'inclamo/widget_images#show'
 # address TikTok sends the seller's browser back to after authorizing the app.
 post '/inclamo/tiktok-shop/webhooks', to: 'inclamo/tiktok_shop/webhooks#create', format: false
 get '/inclamo/tiktok-shop/callback', to: 'inclamo/tiktok_shop/callbacks#show', format: false
+
+# Comments under TikTok videos (docs/social-comments.md): TikTok's signed webhook,
+# and the address its authorization page sends the browser back to. TikTok wants
+# that one with a slash at its end, which Rails takes for the same address.
+post '/inclamo/comments/tiktok/webhook', to: 'inclamo/comments/tiktok/webhooks#create', format: false
+get '/inclamo/comments/tiktok/callback', to: 'inclamo/comments/tiktok/callbacks#show', format: false
 
 scope '/inclamo/support/v1', controller: 'inclamo/support/intake', defaults: { format: 'json' } do
   post 'register', action: :register
@@ -164,6 +171,13 @@ namespace :api, defaults: { format: 'json' } do
               get 'products', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_products#index'
               post 'cards', to: '/api/v1/accounts/inclamo/ai_tiktok_shop_cards#create'
             end
+            # The comment the agent has, and what it proposes for it (docs/ai-connector.md §5.6).
+            scope 'conversations/:conversation_id/comment' do
+              get '', to: '/api/v1/accounts/inclamo/ai_comments#show'
+              post 'actions', to: '/api/v1/accounts/inclamo/ai_comments#act'
+              post 'finish', to: '/api/v1/accounts/inclamo/ai_comments#finish'
+              put 'suggested-product', to: '/api/v1/accounts/inclamo/ai_comments#suggest_product'
+            end
           end
           # The account's TikTok Shop connections and a TikTok Shop conversation's
           # section (docs/tiktok-shop-channel.md).
@@ -176,6 +190,41 @@ namespace :api, defaults: { format: 'json' } do
               get 'orders/:order_id', to: '/api/v1/accounts/inclamo/tiktok_shop_panels#order'
               get 'products', to: '/api/v1/accounts/inclamo/tiktok_shop_products#index'
               post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
+            end
+          end
+          # Comments under Facebook, Instagram and TikTok posts (docs/social-comments.md).
+          # The task of each address is its controller's; `items` are comments.
+          scope 'comments' do
+            get 'accounts', to: '/api/v1/accounts/inclamo/comment_accounts#index'
+            patch 'accounts/:id', to: '/api/v1/accounts/inclamo/comment_accounts#update'
+            post 'accounts/:id/recheck', to: '/api/v1/accounts/inclamo/comment_accounts#recheck'
+            post 'tiktok/connect', to: '/api/v1/accounts/inclamo/comment_tiktok#connect'
+            delete 'tiktok/accounts/:id', to: '/api/v1/accounts/inclamo/comment_tiktok#destroy'
+            get 'waiting', to: '/api/v1/accounts/inclamo/comment_posts#waiting'
+            get 'posts', to: '/api/v1/accounts/inclamo/comment_posts#index'
+            get 'posts/:id', to: '/api/v1/accounts/inclamo/comment_posts#show'
+            get 'posts/:post_id/conversations', to: '/api/v1/accounts/inclamo/comment_conversations#index'
+            put 'posts/:post_id/product', to: '/api/v1/accounts/inclamo/comment_products#update'
+            delete 'posts/:post_id/product', to: '/api/v1/accounts/inclamo/comment_products#destroy'
+            get 'products', to: '/api/v1/accounts/inclamo/comment_products#index'
+            get 'conversations/:conversation_id/card', to: '/api/v1/accounts/inclamo/comment_cards#show'
+            # The AI agent in the comments: its switch and modes, and its drafts.
+            get 'conversations/:conversation_id/agent', to: '/api/v1/accounts/inclamo/comment_agents#conversation'
+            get 'agent', to: '/api/v1/accounts/inclamo/comment_agents#show'
+            put 'agent', to: '/api/v1/accounts/inclamo/comment_agents#update'
+            put 'agent/modes/:category', to: '/api/v1/accounts/inclamo/comment_agents#mode'
+            post 'agent/stops/:id/lift', to: '/api/v1/accounts/inclamo/comment_agents#lift'
+            get 'drafts', to: '/api/v1/accounts/inclamo/comment_drafts#index'
+            post 'drafts/:id/send', to: '/api/v1/accounts/inclamo/comment_drafts#send_out'
+            post 'drafts/:id/reject', to: '/api/v1/accounts/inclamo/comment_drafts#reject'
+            scope 'items/:comment_id' do
+              post 'hide', to: '/api/v1/accounts/inclamo/comment_actions#hide'
+              delete 'hide', to: '/api/v1/accounts/inclamo/comment_actions#show_again'
+              post 'like', to: '/api/v1/accounts/inclamo/comment_actions#like'
+              delete 'like', to: '/api/v1/accounts/inclamo/comment_actions#unlike'
+              delete '', to: '/api/v1/accounts/inclamo/comment_actions#destroy'
+              post 'private_message', to: '/api/v1/accounts/inclamo/comment_private_messages#create'
+              get 'private_message/draft', to: '/api/v1/accounts/inclamo/comment_message_drafts#show'
             end
           end
           # Published posts and Reels of the account's Facebook Pages and Instagram

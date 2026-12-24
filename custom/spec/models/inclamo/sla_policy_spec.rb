@@ -77,6 +77,19 @@ RSpec.describe Inclamo::SlaPolicy do
     expect(record.covers?(create(:inbox, account: account).id)).to be(true)
   end
 
+  it 'leaves an inbox of comments out of all inboxes, unless it is chosen' do
+    comments = create(:inclamo_comment_account, :with_inbox, account: account).inbox
+    all = policy
+    conversation = create(:conversation, account: account, inbox: comments)
+
+    expect([all.covers?(comments.id), all.covers?(inbox.id)]).to eq([false, true])
+    expect(Inclamo::Sla::Timers.apply!(conversation)).to be_nil
+
+    chosen = policy(name: 'Comments', all_inboxes: false, inbox_ids: [comments.id])
+    later = create(:conversation, account: account, inbox: comments)
+    expect(described_class.covering(later)).to eq(chosen)
+  end
+
   it 'is placed last in the list, and the list can be reordered' do
     first = policy(name: 'A')
     second = policy(name: 'B')

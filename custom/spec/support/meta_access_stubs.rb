@@ -39,8 +39,9 @@ module MetaAccessStubs
     allow(GlobalConfigService).to receive(:load).with('FB_APP_SECRET', '').and_return(secret)
   end
 
-  def offering_comments(accounts: '*', receiver: '1', &)
-    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_COMMENT_RECEIVER: receiver,
+  # `receiver`: false for a helpdesk without the part that takes comments in.
+  def offering_comments(accounts: '*', receiver: true, &)
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_COMMENT_RECEIVER: (receiver ? nil : '0'),
                       INCLAMO_E2E: '1', INCLAMO_META_GRAPH_URL: nil, &)
   end
 

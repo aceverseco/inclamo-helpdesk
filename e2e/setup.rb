@@ -58,6 +58,19 @@ end
   page[:members].each { |user| InboxMember.find_or_create_by!(inbox: inbox, user: user) }
 end
 
+# The store of the comments under posts (e2e/lib/comments.mjs): one Page with its
+# Instagram account, whose inbox the administrator and the agent work in. The
+# tests set its comments up themselves, as an administrator does.
+commented_account = Account.find_or_create_by!(name: 'E2E Social Comments')
+{ admin => :administrator, agent => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: commented_account, user: user) { |member| member.role = role }
+end
+commented = commented_account.facebook_pages.find_or_initialize_by(page_id: '118000000000990')
+commented.define_singleton_method(:subscribe) { true }
+commented.update!(instagram_id: '17841400000000990', page_access_token: 'e2e-page-token-118000000000990', user_access_token: 'e2e-user-token')
+commented_inbox = Inbox.find_or_create_by!(account: commented_account, channel: commented) { |made| made.name = 'E2E Comments Page' }
+[admin, agent].each { |user| InboxMember.find_or_create_by!(inbox: commented_inbox, user: user) }
+
 # The installation's Facebook app, the one the stand-in Meta knows
 # (dev/docker-compose.e2e.yaml). The empty rows Chatwoot is installed with would
 # win over the environment.

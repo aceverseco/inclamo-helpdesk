@@ -31,6 +31,7 @@ import {
   Puzzle,
   Undo2,
   ListFilter,
+  MessagesSquare,
 } from 'lucide-vue-next';
 import { Button } from '../ui/button';
 import {
@@ -50,7 +51,15 @@ import {
   isTeamQueueId,
   notifyTeamQueueUnavailable,
 } from '../teamQueues';
-import { FOLDER_ROUTE, FOLDER_CONVERSATION_ROUTE, PUBLICATIONS_ROUTE } from '../routes';
+import {
+  COMMENTS_ROUTE,
+  FOLDER_ROUTE,
+  FOLDER_CONVERSATION_ROUTE,
+  PUBLICATIONS_ROUTE,
+  isCommentsRoute,
+} from '../routes';
+import { commentsOffered, loadComments } from '../comments/state';
+import { useWaitingComments } from '../comments/useWaitingComments';
 const props = defineProps({
   items: { type: Array, required: true },
   collapsed: Boolean,
@@ -163,6 +172,10 @@ watch(
     router.push(accountScopedRoute('home'));
   }
 );
+// Comments under the account's posts: an entry of their own, only for an account
+// that has some to read.
+watch(accountId, id => loadComments(id), { immediate: true });
+const waitingComments = useWaitingComments(accountId);
 function selectQueue(key) {
   router.push({ ...accountScopedRoute('home'), query: { queue: key } });
 }
@@ -227,6 +240,20 @@ function selectQueue(key) {
         </span>
       </RouterLink>
     </div>
+    <RouterLink
+      v-if="commentsOffered"
+      :to="accountScopedRoute(COMMENTS_ROUTE)"
+      class="nav-row standalone"
+      :class="{ selected: isCommentsRoute(route.name) }"
+      :title="t('SOCIAL_COMMENTS.MENU')"
+      data-testid="inclamo-comments-entry"
+    >
+      <MessagesSquare />
+      <span>{{ t('SOCIAL_COMMENTS.MENU') }}</span>
+      <span v-if="waitingComments !== null" class="nav-count" :title="t('SOCIAL_COMMENTS.POSTS.WAITING_HINT')" data-testid="inclamo-comments-waiting">
+        {{ waitingComments }}
+      </span>
+    </RouterLink>
     <RouterLink
       v-if="customers"
       :to="customers.to"

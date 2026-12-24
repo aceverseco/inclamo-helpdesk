@@ -42,6 +42,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [reply-order-variables](reply-order-variables/spec.md)
 - [shopify-connection](shopify-connection/spec.md)
 - [sla-timers](sla-timers/spec.md)
+- [social-comments](social-comments/spec.md), [the AI agent in the comments](social-comments/agent.md)
 - [staff-action-permissions](staff-action-permissions/spec.md)
 - [store-data-rules](store-data-rules/spec.md)
 - [team-queues](team-queues/spec.md)

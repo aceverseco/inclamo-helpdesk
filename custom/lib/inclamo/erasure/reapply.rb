@@ -60,14 +60,16 @@ module Inclamo
       end
 
       # The account's contacts, made before the erasure was completed, whose
-      # email or phone has one of the digests.
+      # email or phone has one of the digests, and the other contacts of the same
+      # person.
       def digested(account, completed_at, email_digest, phone_digest)
         return [] if email_digest.blank? && phone_digest.blank?
 
-        Contact.where(account_id: account.id).where(created_at: ..completed_at).find_each.select do |contact|
+        found = Contact.where(account_id: account.id).where(created_at: ..completed_at).find_each.select do |contact|
           (email_digest.present? && Shoppers.digest(Shoppers.email(contact.email)) == email_digest) ||
             (phone_digest.present? && Shoppers.digest(Shoppers.digits(contact.phone_number)) == phone_digest)
         end
+        Contact.where(account_id: account.id, id: Comments::SamePerson.contact_ids(account.id, found.map(&:id))).to_a
       end
 
       def finish_restored(line, account, completed_at)

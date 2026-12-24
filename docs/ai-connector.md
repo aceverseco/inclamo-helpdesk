@@ -107,9 +107,10 @@ cannot be changed and the administrator disconnects and connects again.
 
 While connected, the administrator may change which inboxes the agent answers
 in on the **AI agent** page. The helpdesk makes the same change by itself in
-one case: when a store's storefront chat inbox is made again after the team
+two cases: when a store's storefront chat inbox is made again after the team
 deleted it (`app-storefront-chat.md` §6), the new inbox is added to the
-agent's list. Before changing anything of its own the helpdesk calls:
+agent's list, and the inboxes of comments follow a switch of their own (§5.6).
+Before changing anything of its own the helpdesk calls:
 
 ```
 PUT {service_url}/connections/{connection_id}/inboxes
@@ -327,7 +328,9 @@ status (`app/listeners/agent_bot_listener.rb`,
 `app/models/concerns/message_filter_helpers.rb:8-10`): the shopper's, its own
 replies, the team's replies **and the team's private notes**. It also gets
 `conversation_opened`, `conversation_resolved`, `conversation_status_changed`,
-`conversation_updated` and `webwidget_triggered`.
+`conversation_updated` and `webwidget_triggered`, and one event of the helpdesk's
+own, `inclamo_comment_draft_sent` (§5.6), which has no message and asks for no
+turn.
 
 Take a turn only for a `message_created` where:
 - `message_type` is `incoming` (only the shopper's messages are; the
@@ -446,8 +449,9 @@ Private notes, activity messages and Chatwoot's template messages are left
 out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
-`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5) and
-`null` for every other conversation.
+`channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
+`"facebook_comment"`, `"instagram_comment"` or `"tiktok_comment"` for one of
+public comments (§5.6) and `null` for every other conversation.
 
 ### 5.2 Labels
 
@@ -530,7 +534,7 @@ POST …/tiktok/cards                     send a product or order card
 | Call | Answers |
 | --- | --- |
 | `GET …/tiktok/orders` | `200 {"orders": [Order]}`: only the conversation buyer's orders of this shop, newest first, at most 10 |
-| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both |
+| `GET …/tiktok/orders/{order_id}` | `200 {"order": Order + "tracking": [{"time", "description"}]}`; `404 {"error": "order_not_found"}` for an order that does not exist **and** for another buyer's order, the same answer for both, and only then: TikTok refusing to answer is `502` (below) |
 | `GET …/tiktok/products?query=` | `200 {"products": [Product]}`: only products live in the shop's TikTok listing (`ACTIVATE`), by title or SKU, at most 10 |
 | `POST …/tiktok/cards` `{"type": "product", "product_id": "…"}` or `{"type": "order", "order_id": "…"}` | `201 {"id": 905}` sent, only while the conversation is Pending, under the same lock as §5.4; `409 {"error": "conversation_not_pending", "status": "open"}` nothing was sent; `422 {"error": "product_not_live"}` the product is not live on TikTok; `404 {"error": "order_not_found"}`; `422 {"error": "invalid_request"}` neither a product nor an order named |
 
@@ -565,8 +569,11 @@ without being sent.
 Each call answers `409 {"error": "not_connected", "message": "…"}` when the
 shop is no longer connected (or the installation offers no TikTok Shop), and
 `502 {"error": "tiktok_unavailable", "reason": "…", "message": "…"}` when
-TikTok did not answer; `reason` names what went wrong (for example
-`throttled`, `unavailable`, `unauthorized`). Neither sends anything.
+TikTok did not answer or refused to; `reason` names what went wrong (for example
+`throttled`, `unavailable`, `unauthorized`, or `refused`: TikTok turned the
+request down, as it does while the shop's authorization lacks a permission).
+Neither sends anything, and a `502` says nothing about the order or the product
+asked for: it is never a reason to tell the buyer that there is no such order.
 
 A TikTok Shop buyer's orders are TikTok's: in such a conversation the store's
 order calls (`GET …/orders`, the proposals of the governed Shopify actions)
@@ -575,11 +582,250 @@ matched for the buyer.
 
 A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
 with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare
-domains and email addresses are removed, and a text longer than 2,000
-characters is sent as several messages split at sentence boundaries. A
+domains, email addresses, account names (`@name`) and phone numbers are
+removed, and a text longer than 2,000 characters is sent as several messages
+split at sentence boundaries. A
 person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
 writes in TikTok's Seller Center arrives as the team's and hands the
 conversation over.
+
+### 5.6 Comment conversations
+
+An account may receive the public comments under the posts of its Facebook
+Page, Instagram account and TikTok account
+([social-comments.md](social-comments.md)). They have inboxes of their own, one
+for each Page, Instagram or TikTok account, and a conversation of such an inbox is one commenter under one post. It carries the
+custom attribute `inclamo_channel` = `"facebook_comment"`,
+`"instagram_comment"` or `"tiktok_comment"` from its creation (in the events' custom attributes,
+§2.3), and §5.1 answers the same value in `channel`. The helpdesk decides by
+the inbox, not by that attribute; the calls below refuse any other
+conversation with `409 {"error": "not_comment", "message": "…"}`.
+
+A comments inbox is given to the agent only by the store's switch "AI answers
+comments", which is off until an administrator turns it on. Turning it on or
+off, and an inbox of comments made while it is on, is a change of §1.4. So an
+AI service that does not know this section never gets such a conversation
+unless a store turns the switch on for it.
+
+A reply to a comment is public, so the agent does not reply there: **it
+proposes, and the helpdesk decides**. In a comment conversation the protected
+reply (§5.4), the store's orders and the proposals of the governed Shopify
+actions answer `409 {"error": "comment_conversation", "message": "…"}` and do
+nothing. History (§5.1), labels (§5.2), private notes and the hand-over (§4)
+work as everywhere. The helpdesk publishes nothing else that is written into
+such a conversation, a reply posted through Chatwoot's `POST …/messages`
+included.
+
+The helpdesk counts the agent's turns and its replies. Above its ceilings a new
+comment goes to the team at once and no turn begins; the same for a comment
+without words, only a picture or a sticker. While public AI replies of the
+account are paused, only `reply` is refused (`paused`). The AI service has
+nothing to count.
+
+```
+GET  …/comment                          the comment to answer, its post and thread
+POST …/comment/actions                  propose one action for it
+POST …/comment/finish                   the turn is over
+PUT  …/comment/suggested-product        the product the post shows, for a person to confirm
+```
+
+#### What the turn reads
+
+`GET …/comment` answers `200`:
+
+```json
+{
+  "platform": "instagram",
+  "post": {
+    "id": "31", "kind": "post", "caption": "New oak side table is in", "url": "https://…",
+    "product": null,
+    "suggested_product": { "product_id": "gid://shopify/Product/8123", "variant_id": null, "title": "Oak side table",
+                           "price": { "amount": "89.00", "currency": "GBP" }, "available": true }
+  },
+  "comment": { "id": "905", "text": "how much?", "author": "anna_k", "created_at": "2026-12-22T10:00:00Z", "attachment": null },
+  "thread": [
+    { "id": "904", "author": "person", "text": "so pretty", "created_at": "2026-12-22T09:58:00Z", "state": "visible", "waiting": true, "attachment": null },
+    { "id": "905", "author": "person", "text": "how much?", "created_at": "2026-12-22T10:00:00Z", "state": "visible", "waiting": true, "attachment": null }
+  ],
+  "allowed": { "reply": true, "send_product": true, "private_message": true, "hide": true, "like": true },
+  "where_to_buy": null
+}
+```
+
+- `post.kind` is `post`, `video` or `ad`. `post.product` is the product a
+  person confirmed for the post; `post.suggested_product` is the agent's
+  earlier suggestion that nobody confirmed yet, and only that: it may not be
+  offered to the commenter. Both come from the store's catalogue at the time
+  of the call, and are `null` when the store does not answer.
+- `comment` is the person's newest comment that waits for the agent. `thread`
+  is the last 30 comments of the conversation, oldest first, `comment` among
+  them. `thread[].author` is `person`, `store` (the team, here or in the
+  platform's own app) or `agent`; `state` is `visible`, `hidden` or `deleted`,
+  whose text is empty. `waiting` is `true` for a comment that was given to the
+  agent and whose turn has not ended, `comment` among them: `finish` ends those
+  written before `comment` with it, so act on each of them too, by its own `id`.
+  `attachment` is what came with the words, in the platform's term (`photo`,
+  `video`, `sticker` and others), or `null`: the agent does not see the picture.
+- `allowed` is what the platform and the time still permit for this comment.
+  Do not offer the model what is `false`. The store's mode is not in it. Under a
+  TikTok video `send_product` and `private_message` are always `false`: TikTok
+  takes no private message to a commenter here.
+- `where_to_buy` says where a public reply sends a buyer to where no private
+  message can carry the product (TikTok): `"basket"`, the basket on the video, or
+  `"shop"`, Shop in the store's profile. It is `null` where a private message can,
+  and while the store has not said which: then say no more than the price.
+
+| Answer | Meaning |
+| --- | --- |
+| `404 {"error": "no_comment"}` | no comment of this person waits for the agent; the turn ends without an action |
+| `410 {"error": "comment_deleted"}` | its author deleted the comment; the turn ends without an action |
+
+#### What the turn does
+
+`POST …/comment/actions`, one action a call:
+
+```json
+{ "comment_id": "905", "category": "wants_to_buy", "language": "en", "action": "send_product",
+  "product_id": "gid://shopify/Product/8123", "variant_id": null, "text": "Here it is.", "introduction": "…" }
+{ "comment_id": "905", "category": "wants_to_buy", "language": "en", "action": "reply", "text": "…" }
+{ "comment_id": "905", "category": "order_question", "language": "en", "action": "private_message", "text": "…", "introduction": "…" }
+{ "comment_id": "905", "category": "spam", "language": "en", "action": "hide" }
+{ "comment_id": "905", "category": "praise", "language": "en", "action": "like" }
+```
+
+- `category` is one of `spam`, `scam`, `abuse`, `wants_to_buy`,
+  `product_question`, `praise`, `order_question`, `personal_data`,
+  `complaint`, `threat`, `competitor`, `other_language`, `other`. A comment
+  has one: name the same in every action for it. When it was named several, in
+  a refused action too, the strictest of them holds: a complaint stays visible
+  under any other name, what is the team's under one stays the team's, and there
+  is no public reply where one of them has none.
+- `language` is the comment's language, BCP 47.
+- `text` holds no address, contact or order number: the helpdesk refuses one
+  that does. It is plain text: markdown is taken out first, and what is left is
+  what is checked, shown to the team and sent. The helpdesk adds the AI marker
+  to a public text, in that language, and the product's title, price and link to
+  `send_product`, whose `text` may be left out.
+- `introduction` is the store's usual AI introduction in that language. The
+  helpdesk puts it first in the private message.
+- `product_id` is the confirmed product, or one the comment itself names, as
+  Shopify's number or its global id.
+
+| Answer | Meaning |
+| --- | --- |
+| `200 {"outcome": "done", "id": "…"}` | the helpdesk carries it out: it is sent, hidden or liked, or the public reply is on its way. Do not do it again |
+| `200 {"outcome": "draft", "id": "…"}` | kept for the team; nothing is public |
+| `200 {"outcome": "refused", "reason": "…"}` | nothing happened; the reason is below |
+| `404 {"error": "no_comment"}` | the comment's turn is over, or it never had one |
+| `409 {"error": "conversation_not_pending", "status": "open"}` | the conversation is no longer the agent's; the turn ends as in §5.4 |
+| `410 {"error": "comment_deleted"}` | as above |
+| `422 {"error": "invalid_request"}` | a field is missing or unknown |
+| `502 {"error": "platform_unavailable"}` | the platform or the store did not answer, so it is not known whether anything happened. Hand over with a note and do not repeat it |
+
+| Reason | Why |
+| --- | --- |
+| `team_only` | the store keeps this category for the team |
+| `topic_off` | the store switched the topic off (the persona of §1.6 the category belongs to) |
+| `not_offered` | the platform has no such action for this comment, or the category has no such answer: spam, abuse, an order question and personal data have no public one |
+| `complaint_not_hidden` | a complaint is never hidden |
+| `limit` | a limit of the store's pace is reached; the comment is the team's |
+| `paused` | public AI replies of this account are paused, because the platform objected |
+| `already_sent` | the comment has its reply, or its private message, from somebody |
+| `too_late` | the platform's time for a private message is over |
+| `comment_hidden` | a hidden comment gets no public reply |
+| `link_in_text`, `contact_in_text`, `order_number_in_text` | what the text may not hold |
+| `repeated_text` | the account said the same in public within 7 days, or a draft says it |
+| `text_too_long` | longer than the platform takes, a public text counted with the AI marker: 1,200 characters on TikTok, where an emoji counts as two |
+| `no_product` | the product is neither confirmed for the post nor named by the comment |
+| `product_not_available` | sold out, or not for sale |
+
+After `link_in_text`, `contact_in_text`, `order_number_in_text`,
+`repeated_text` and `text_too_long` the agent may try once more with another
+text. After any other refusal, one it does not know included, it does not
+repeat the action: it takes another one or hands over.
+
+One turn may take several actions for the same comment, one after another: the
+product in private and then the public line, or a private message and then the
+hide. So **an action never moves the conversation**, which stays Pending
+whatever the outcome. The same action twice for one comment answers the first
+one's outcome and does nothing; an action that was refused may be proposed
+again.
+
+An automatic public reply leaves at least 20 seconds after the account's last
+one, so `done` may come before the reply is under the post. When the comment
+was deleted, hidden or answered by then, it does not leave at all. Nor does it
+when the comment was edited since, the store changed the category's mode, public
+replies were paused or the switch was turned off: the comment is then the
+team's. The same when a person took the conversation by then, also one who has
+resolved it again: they changed its state or its assignee, answered there, or
+wrote to the commenter privately. The same when the agent
+handed it over: a turn whose reply should still leave ends with `finish`, not
+with a hand-over. When the platform refuses the reply, the conversation goes to
+the team.
+
+#### How the turn ends
+
+`POST …/comment/finish {"comment_id": "905"}` answers
+`200 {"status": "resolved"}`, `"open"` or `"pending"`. Call it once at the end
+of every turn that did not hand over, also after one whose every action was
+refused. The helpdesk then sets the conversation's state:
+
+| State | When |
+| --- | --- |
+| Open, with the team | a draft waits; nothing was done or drafted for one of the comments the turn covers; or what was done leaves something to a person: a scam was hidden, personal data was hidden without a private message or is still in public, an action was refused with `team_only`, `topic_off`, `limit` or `paused`, or it is not known whether one was carried out |
+| Resolved | something was done with each of them and nothing waits |
+| Pending | the person wrote another comment during the turn, whose own turn follows |
+
+The turn covers the comments the person wrote before `comment_id` too, those
+that still waited; one its author deleted needs nothing.
+`404 {"error": "no_comment"}` means the comment never had a turn. Asked again,
+the call answers how the conversation stands.
+
+A turn that never says that it is over is settled 10 minutes after its last
+call, by the same rule; one that never began goes to the team 40 minutes after
+the comment came. Never set the state of a comment conversation otherwise,
+except by a hand-over: a private note with the reason, then Open, as in every
+channel, and nothing in public. **Do not quote the comment in the note**, nor
+name its author. When the author deletes the comment, the helpdesk erases the
+words of every note the agent wrote in the conversation since the comment came.
+
+#### The product of a post
+
+`PUT …/comment/suggested-product {"product_id": "…", "variant_id": null}`
+keeps the product the agent believes the post shows, for a person to confirm:
+`200 {"suggested_product": Product}`. `409 {"error": "product_confirmed"}`
+says that a person chose one already, `404 {"error": "product_not_found"}`
+that the store sells no such product, and `502 {"error": "platform_unavailable"}`
+that the store did not answer.
+
+#### Events of a comment conversation
+
+- A comment comes as the incoming `message_created` of §2.2, with the same
+  rule for a turn. A failed delivery opens the conversation to the team
+  (§2.1), as in any channel.
+- When a person sends one of the agent's drafts, as it was or edited, the
+  outgoing `message_created` of the published reply or of the private message
+  carries `content_attributes.inclamo_comment` =
+  `{"action_id": "…", "from_draft": true, "conversation_id": 42}`; the agent's
+  own carries `"from_draft": false`. `action_id` is the `id` of the action's
+  answer, `conversation_id` the comment's conversation, by its display id: a
+  private message stands in the person's direct conversation, which is another
+  one. The event asks for no turn.
+- That event comes only from a connected inbox, and a private message may be
+  written into one that is not; when the platform's echo was faster, the mark
+  comes in a `message_updated`. So each time a person sends one of the agent's
+  **private** drafts, the helpdesk also delivers, as in §2.1:
+  `{"event": "inclamo_comment_draft_sent", "account": {"id": 1, "name": "…"},
+  "conversation": {"id": 42, "inbox_id": 7}, "comment_id": "905", "action":
+  "private_message", "inclamo_comment": {"action_id": "…", "from_draft": true,
+  "conversation_id": 42}}`. `conversation` is the comment's; `action` may be
+  `send_product`. It comes once the platform took the message, not when it is
+  unknown whether it did. It asks for no turn. Count by `action_id`: the message
+  may bring the same mark.
+- When its author deletes a comment, `message_updated` carries
+  `content_attributes.deleted` = `true` and a line in place of the text, for the
+  comment's message and for each of the agent's notes erased with it. A service
+  that keeps the texts of its turns erases those messages'.
 
 ## 6. Labels
 
@@ -682,7 +928,9 @@ agent does not support personas, and the conversation attribute
 `inclamo_persona` (§2.3) is one it may ignore. TikTok Shop conversations
 (§5.5) are a fifth: an AI service that does not know them reads `channel` and
 `inclamo_channel` as fields it ignores, and answers them as any other
-conversation.
+conversation. Comment conversations (§5.6) are a sixth: an AI service gets
+none until a store turns "AI answers comments" on, and one that does not know
+them has its replies there refused.
 
 ## 10. Event examples
 

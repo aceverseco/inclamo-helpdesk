@@ -11,6 +11,10 @@ module Inclamo
     # email or a phone, is not found. The tickets' own contact is never a
     # shopper.
     #
+    # Somebody who commented under a post of the store and wrote to its Page
+    # afterwards is two contacts with one id of the platform; with one of them the
+    # other is found (Inclamo::Comments::SamePerson).
+    #
     # A request's email and phone are kept readable only while its ticket is
     # open; afterwards only their keyed digests are (`digest`), which is also
     # how a repeated request finds the earlier one.
@@ -53,7 +57,8 @@ module Inclamo
         conditions << 'LOWER(contacts.email) = :email' if email
         conditions << "regexp_replace(COALESCE(contacts.phone_number, ''), '[^0-9]', '', 'g') = :digits" if digits
         own = Inclamo::DataRequestInbox.where(account_id: account.id).where.not(contact_id: nil).select(:contact_id)
-        Contact.where(account_id: account.id).where("(#{conditions.join(' OR ')})", email: email, digits: digits).where.not(id: own)
+        found = Contact.where(account_id: account.id).where("(#{conditions.join(' OR ')})", email: email, digits: digits).where.not(id: own)
+        Contact.where(account_id: account.id, id: Comments::SamePerson.contact_ids(account.id, found.pluck(:id)))
       end
 
       # How many conversations the contacts have.

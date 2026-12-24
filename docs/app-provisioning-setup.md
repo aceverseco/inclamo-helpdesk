@@ -344,6 +344,9 @@ contacts whose email is the same without regard to letter case, and contacts
 whose phone has the same digits. Nothing else is searched, so a conversation
 the same person started under another email or on a channel without an email
 or a phone is not found; an administrator can delete such a contact by hand.
+One exception: somebody who commented under a post of the store and wrote to its
+Page afterwards is two contacts with the platform's one id, and with one of them
+the other is found too.
 
 When it finds any, it makes a **ticket** for the account's administrators and
 answers the app with its state; the request itself deletes nothing.

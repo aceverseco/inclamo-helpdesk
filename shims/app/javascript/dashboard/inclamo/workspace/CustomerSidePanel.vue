@@ -51,6 +51,7 @@ const {
   isOnExpandedLayout,
 } = useUISettings();
 
+const COMMENTS = 'inclamo_comments';
 const dragging = ref(false);
 const extensionSection = name =>
   extensionSections.find(section => section.name === name);
@@ -166,6 +167,13 @@ onMounted(() => {
         <OrdersSection :conversation-id="conversationId" :contact-id="contactId" :account-id="$route.params.accountId" />
       </template>
       <template #labels>
+        <!-- A comment is answered with its post in sight: first of all, not under Manage. -->
+        <section v-if="isExtensionSectionShown(COMMENTS)" class="reference-customer-tags" data-testid="inclamo-comments-card">
+          <div class="px-3">
+            <div class="section-title"><h4>{{ extensionSection(COMMENTS).title() }}</h4></div>
+            <component :is="extensionSection(COMMENTS).component" :conversation-id="conversationId" :contact-id="contactId" />
+          </div>
+        </section>
         <section class="reference-customer-tags">
           <div class="section-title"><h4>{{ $t('CONVERSATION_SIDEBAR.ACCORDION.CONVERSATION_LABELS') }}</h4></div>
           <ConversationLabels />
@@ -387,7 +395,7 @@ onMounted(() => {
               </div>
               <div
                 v-else-if="
-                  element.name !== 'inclamo_orders' &&
+                  !['inclamo_orders', COMMENTS].includes(element.name) &&
                   extensionSection(element.name)
                 "
               >

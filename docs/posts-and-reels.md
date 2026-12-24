@@ -73,8 +73,9 @@ refresh.
 
 Opening the page, refreshing it and saving a choice send nothing to anyone. The
 page only reads from Meta: it publishes, changes and deletes nothing there,
-brings no comments or conversations into the helpdesk (access to comments has
-[a page of its own](meta-comments.md)), and never chooses a product by itself, not even for a post with the same words and picture as
+brings no comments or conversations into the helpdesk (comments have
+[a section of their own](social-comments.md), which shows and changes the same
+choice for a post), and never chooses a product by itself, not even for a post with the same words and picture as
 another.
 
 ## 5. Limits

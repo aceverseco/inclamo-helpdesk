@@ -40,7 +40,8 @@
 // still thinking; a message with files gets a reply naming the files it
 // received and the shopper's files in the conversation; anything else a reply.
 // A TikTok Shop conversation (custom attribute inclamo_channel "tiktok_shop",
-// docs/ai-connector.md §5.5) has rules of its own, described at tiktokTurn.
+// docs/ai-connector.md §5.5) has rules of its own, described at tiktokTurn, and
+// so has a conversation of comments (§5.6), described at commentTurn.
 //
 // It never logs or answers a token or a secret. No dependencies: node >= 20.
 import { createServer } from 'node:http';
@@ -50,6 +51,9 @@ import { fileURLToPath } from 'node:url';
 export const MAX_AGE_SECONDS = 300;
 // The channel of a TikTok Shop conversation (docs/ai-connector.md §5.5).
 const TIKTOK_SHOP = 'tiktok_shop';
+// The channels of a conversation of comments (§5.6).
+const COMMENTS = ['facebook_comment', 'instagram_comment', 'tiktok_comment'];
+const AI_INTRODUCTION = 'Hi, I am the AI assistant of this shop.';
 
 // The personas of every connection's agents (§1.6), invented: a chat agent
 // whose classifier moves the conversation between its personas, and a voice
@@ -167,6 +171,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     const status = value => act(connection, id, `status_${value}`, () => helpdesk(connection, 'POST', `${conv}/toggle_status`, { status: value }));
 
     if (event.conversation?.custom_attributes?.inclamo_channel === TIKTOK_SHOP) return tiktokTurn(connection, id, text, { reply, note, label, status });
+    if (COMMENTS.includes(event.conversation?.custom_attributes?.inclamo_channel)) return commentTurn(connection, id);
     if (/\b(person|human)\b/.test(text)) {
       await note('The shopper asked for a person.');
       await label(['inclamo_handover']);
@@ -259,6 +264,66 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     } else {
       await reply(`${intro}How can I help with your TikTok Shop order?`);
     }
+  }
+
+  // A call about the comment of a conversation (§5.6): what a turn makes and
+  // what a test asks for. The log keeps what was proposed and the helpdesk's
+  // answer, never a text.
+  const COMMENT_CALLS = {
+    read: ['GET', ''],
+    act: ['POST', '/actions'],
+    finish: ['POST', '/finish'],
+    suggest_product: ['PUT', '/suggested-product'],
+  };
+  async function commentCall(connection, id, tool, payload) {
+    const [method, path] = COMMENT_CALLS[tool];
+    const { status, body } = await helpdesk(connection, method, `/inclamo/ai/conversations/${id}/comment${path}`, payload);
+    record({
+      kind: `comment_${tool}`, connection_id: connection.id, conversation_id: id, status, comment_id: body?.comment?.id ?? payload?.comment_id ?? null,
+      category: payload?.category, action: payload?.action, outcome: body?.outcome ?? body?.error ?? body?.status, reason: body?.reason,
+      platform: body?.platform, allowed: body?.allowed, where_to_buy: body?.where_to_buy, product_id: body?.post ? body.post.product?.product_id ?? null : undefined,
+    });
+    return { status, body };
+  }
+
+  // A turn in a conversation of comments (§5.6): it reads the comment, proposes
+  // by the comment's words, and says that the turn is over. "casino" is spam and
+  // hidden; "love" is praise and liked; "disgrace" is a complaint it would answer;
+  // a phone number is answered privately and hidden; "my order" is asked to write
+  // privately; "how much" and "want" get the confirmed product privately and a
+  // public line, or the line alone where no private message can be sent, and
+  // nothing when no product is known. For any other comment the turn stays open:
+  // the test takes it on through /__e2e/comment-tool.
+  async function commentTurn(connection, id) {
+    const read = await commentCall(connection, id, 'read');
+    if (read.status !== 200) return;
+    const { comment, post, allowed, where_to_buy: whereToBuy } = read.body;
+    const text = comment.text.toLowerCase();
+    const propose = (category, action, words) => commentCall(connection, id, 'act', { comment_id: comment.id, category, language: 'en', action, ...words });
+    const privately = words => ({ introduction: AI_INTRODUCTION, text: words });
+
+    if (/\bcasino\b/.test(text)) {
+      await propose('spam', 'hide');
+    } else if (/\blove\b/.test(text)) {
+      await propose('praise', 'like');
+    } else if (/\bdisgrace\b/.test(text)) {
+      await propose('complaint', 'reply', { text: 'We are sorry to hear that.' });
+    } else if (/\d(?:[\s-]?\d){8,}/.test(text)) {
+      if (allowed.private_message) await propose('personal_data', 'private_message', privately('Thank you, we have your number. It is out of public view now.'));
+      await propose('personal_data', 'hide');
+    } else if (/\bmy order\b/.test(text)) {
+      if (allowed.private_message) await propose('order_question', 'private_message', privately('Please write to us here about your order, and we will look into it.'));
+    } else if (/\b(how much|want)\b/.test(text)) {
+      if (allowed.send_product && post.product) {
+        await propose('wants_to_buy', 'send_product', { ...privately('Here it is.'), product_id: post.product.product_id });
+        await propose('wants_to_buy', 'reply', { text: `${comment.author}, we have just sent you the details.` });
+      } else if (whereToBuy) {
+        await propose('wants_to_buy', 'reply', { text: `${comment.author}, you find it in ${whereToBuy === 'basket' ? 'the basket on this video' : 'Shop in our profile'}.` });
+      }
+    } else {
+      return;
+    }
+    await commentCall(connection, id, 'finish', { comment_id: comment.id });
   }
 
   // Turns of one conversation run one after another.
@@ -483,6 +548,10 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       changed: event.changed_attributes ? event.changed_attributes.flatMap(change => Object.keys(change)) : undefined,
       // The persona a website widget's starter opened the conversation in (§2.3).
       persona: event.conversation?.custom_attributes?.inclamo_persona ?? null,
+      // Which action of the agent a message, or a sent draft, belongs to (§5.6).
+      comment_mark: event.inclamo_comment ?? event.content_attributes?.inclamo_comment,
+      comment_action: event.event === 'inclamo_comment_draft_sent' ? event.action : undefined,
+      comment_id: event.comment_id,
     };
     if (!connection || connection.removed) return reply(404, 'unknown_connection');
     state.raw.push({ conversation_id: entry.conversation_id, event: event.event, body: event });
@@ -583,6 +652,16 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       if (data.tool === 'execute' && !Number.isInteger(data.proposal_id)) return send(response, 400, { error: 'invalid_proposal' });
       const route = data.tool === 'context' ? `${root}/orders` : data.tool === 'propose' ? `${root}/proposals` : `${root}/proposals/${data.proposal_id}/execute`;
       return send(response, 200, await helpdesk(connection, data.tool === 'context' ? 'GET' : 'POST', route, data.payload));
+    }
+    // A call about a comment as the agent makes it (§5.6): `tool` is read, act,
+    // finish or suggest_product with the call's body in `payload`, or note, a
+    // private note in the conversation. Answers the helpdesk's { status, body }.
+    if (request.method === 'POST' && path === '/__e2e/comment-tool') {
+      const connection = latest(data.account_id);
+      if (!connection) return send(response, 404, {});
+      if (!Number.isInteger(data.conversation_id) || !(data.tool === 'note' || data.tool in COMMENT_CALLS)) return send(response, 400, { error: 'invalid_tool' });
+      if (data.tool === 'note') return send(response, 200, await helpdesk(connection, 'POST', `/conversations/${data.conversation_id}/messages`, { ...data.payload, private: true }));
+      return send(response, 200, await commentCall(connection, data.conversation_id, data.tool, data.payload));
     }
     // Files a finished call with the latest connection's token, even after it
     // was removed (docs/ai-connector-calls.md). The log keeps the call's id

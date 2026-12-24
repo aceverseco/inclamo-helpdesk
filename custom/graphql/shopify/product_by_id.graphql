@@ -1,0 +1,24 @@
+# One product by its id, as it is on sale now: what the search of the catalogue
+# answers, and whether it is for sale. More variants than are asked for only
+# matter for the lowest price, which is then said to be "from".
+query product_by_id($id: ID!) {
+  product(id: $id) {
+    id
+    title
+    status
+    onlineStoreUrl
+    featuredMedia {
+      preview { image { url } }
+    }
+    variants(first: 100) {
+      pageInfo { hasNextPage }
+      nodes {
+        id
+        title
+        sku
+        price
+        availableForSale
+      }
+    }
+  }
+}

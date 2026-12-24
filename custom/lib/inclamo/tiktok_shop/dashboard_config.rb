@@ -5,7 +5,9 @@ module Inclamo
     # DashboardController: whether this installation has a TikTok Shop app, among
     # the installation's settings every dashboard page carries
     # (window.globalConfig), so that the settings menu offers the channel only
-    # then. A yes or no, nothing of the app itself. Prepended in
+    # then. A yes or no, nothing of the app itself. In the same way, whether
+    # comments of any platform are on (capability social-comments): only then
+    # does the dashboard ask what the account may use of them. Prepended in
     # custom/config/overlay.rb.
     module DashboardConfig
       private
@@ -13,6 +15,7 @@ module Inclamo
       def set_global_config
         super
         @global_config['INCLAMO_TIKTOK_SHOP'] = TiktokShop.configured?
+        @global_config['INCLAMO_COMMENTS'] = Inclamo::Comments.platforms.any?
       end
     end
   end

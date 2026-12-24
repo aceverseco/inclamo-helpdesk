@@ -5,6 +5,9 @@
 //
 // Contracts ship with this source revision and do not require internal plans.
 //
+// A capability is a directory: its spec.md, and the pages beside it (such as
+// social-comments/agent.md), are read alike.
+//
 //   node scripts/check-e2e-coverage.mjs [directory with <capability>/spec.md]
 //   E2E_COVERAGE_ROOT=<dir> overrides the repository root (used to try the check itself)
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -59,6 +62,7 @@ const FILES = {
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
+  'social-comments': ['social-comments.spec.mjs', 'social-comments-tiktok.spec.mjs', 'social-comments-agent.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
 };
@@ -122,6 +126,20 @@ const ELSEWHERE = {
     'connecting a real Page and Messenger delivery need a real Meta login, which the tests cannot perform; no automated test covers them, and they are checked by hand on a live instance before release',
   'meta-page-connection › Reauthorization requests the same permissions as connection › Instagram added after the first connection':
     'the permission set requested is covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js (reauthorizing requests the same set as connecting, with or without a stored Instagram account); Instagram messages arriving afterwards need a real Meta login, which the tests cannot perform; no automated test covers them, and they are checked by hand on a live instance before release',
+  'social-comments › Nothing automatic is published by accident › Auto-resolve':
+    'the shortest auto-resolve time is ten minutes of silence, which the tests do not wait for; covered by custom/spec/lib/inclamo/comments/reply_service_spec.rb ("is an auto-resolve text, a greeting, an out-of-office text and a survey, on Retry too")',
+  'social-comments › Comments can be switched off without touching messages › The switch is turned off':
+    'the list is a variable of the installation, which runs with every account in it for the other scenarios; covered by custom/spec/lib/inclamo/comments/connections_spec.rb ("comes when the store leaves the list, and it starts anew when it is back"), custom/spec/lib/inclamo/comments/hooks_spec.rb ("counts and drops comments while the platform is off" and "gives direct messages to the library as before, on or off, also beside a comment") and custom/spec/lib/inclamo/comments/reply_service_spec.rb (no reply is sent when comments are off)',
+  'social-comments › Comments can be switched off without touching messages › The switch is turned on again':
+    'the list is a variable of the installation, which runs with every account in it for the other scenarios; covered by custom/spec/lib/inclamo/comments/connections_spec.rb ("comes when the store leaves the list, and it starts anew when it is back")',
+  'social-comments › A reply TikTok does not show is shown as such › TikTok takes a reply for spam':
+    'a reply counts as kept from the public 15 minutes after TikTok took it, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/comments/tiktok/actions_spec.rb ("counts as suppressed after 15 minutes and is shown as such, once")',
+  'social-comments › A comment conversation shows who has it › The agent stops in the middle':
+    'a turn is settled ten minutes after its last call, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/comments/agent/turns_spec.rb ("is settled ten minutes after its last action, by the same rule")',
+  "social-comments › Comments do not use up the agent › The day's turns are used up":
+    'the ceiling is five hundred comments in a day, and a hundred in an hour, which no run writes; covered by custom/spec/lib/inclamo/comments/agent/turns_spec.rb ("give the comment after the five hundredth turn of a day to the team") and, for what the section says, by shims/app/javascript/dashboard/inclamo/specs/CommentAgentSettings.spec.js',
+  'social-comments › Public AI replies pause when a platform objects › TikTok does not show the replies':
+    'each of the three replies counts 15 minutes after TikTok took it, and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo/comments/tiktok/agent_spec.rb ("pause public AI replies after the third: the next one is refused, and a reply that waited stays"); what a pause does and says is shown end to end by "The platform calls a reply spam"',
   'instance-installation › Health is visible from outside and failures reach the operator › Alarm after three failures':
     'the monitor is a service outside the machine and outside this repository; covered by the checklist for each new machine in docs/install.md (the health page is failed on purpose and the alarm is awaited in the operator\'s chat)',
   'instance-installation › The machine is closed except for the web and ssh › Password login refused':
@@ -157,14 +175,15 @@ const ELSEWHERE = {
 const scenarios = [];
 for (const dir of specsDirs) {
   for (const capability of readdirSync(dir)) {
-    const file = join(dir, capability, 'spec.md');
-    if (!existsSync(file)) continue;
-    let requirement = null;
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
-      const req = line.match(/^### Requirement: (.+)$/);
-      const scenario = line.match(/^#### Scenario: (.+)$/);
-      if (req) requirement = req[1].trim();
-      if (scenario) scenarios.push({ capability, requirement, scenario: scenario[1].trim() });
+    if (!existsSync(join(dir, capability, 'spec.md'))) continue;
+    for (const page of readdirSync(join(dir, capability)).filter(name => name.endsWith('.md'))) {
+      let requirement = null;
+      for (const line of readFileSync(join(dir, capability, page), 'utf8').split('\n')) {
+        const req = line.match(/^### Requirement: (.+)$/);
+        const scenario = line.match(/^#### Scenario: (.+)$/);
+        if (req) requirement = req[1].trim();
+        if (scenario) scenarios.push({ capability, requirement, scenario: scenario[1].trim() });
+      }
     }
   }
 }

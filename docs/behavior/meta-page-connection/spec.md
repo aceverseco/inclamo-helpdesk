@@ -6,7 +6,7 @@ What a workspace administrator is asked to grant, and what the inbox can do, whe
 
 ### Requirement: Page connection requests Instagram messaging permissions
 
-When an administrator starts connecting a Facebook Page, the helpdesk SHALL request from Meta, in one login dialog, the Page messaging permissions and the Instagram messaging permissions `instagram_basic` and `instagram_manage_messages`. The request SHALL be the same from the inbox settings and from the onboarding inbox form.
+When an administrator starts connecting a Facebook Page, the helpdesk SHALL request from Meta, in one login dialog, the Page messaging permissions and the Instagram messaging permissions `instagram_basic` and `instagram_manage_messages`. The request SHALL be the same from the inbox settings and from the onboarding inbox form. An account on the installation's trial list for comments SHALL be asked for the permissions of comments beside them ([social-comments](../social-comments/spec.md)); no other account SHALL be.
 
 #### Scenario: First-time client connects a Page with a linked Instagram account
 

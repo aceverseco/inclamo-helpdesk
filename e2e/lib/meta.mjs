@@ -1,8 +1,9 @@
 // Meta's side of the end-to-end tests: the stand-in for the Graph API of
 // e2e/stand-in-meta/server.mjs, told of the Pages e2e/setup.rb or a test
 // connected, of what is published on them and of what their tokens may do;
-// Facebook's login window; and builders of posts, Reels and Instagram media in
-// Meta's own shape.
+// what people write under the posts of the Comments section's own Page, with the
+// events Meta sends for it; Facebook's login window; and builders of posts,
+// Reels and Instagram media in Meta's own shape.
 import { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest } from '../stand-in-meta/server.mjs';
 
 export { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest };
@@ -26,6 +27,10 @@ async function control(method, path, body) {
 // inbox of the first; only the administrator sees the second.
 export const LAMPS = { page: '118000000000901', instagram: '17841400000000901' };
 export const OUTLET = { page: '118000000000902' };
+// The connected Page of the Comments section's tests and its Instagram account
+// (e2e/lib/comments.mjs), in an account of their own.
+export const COMMENTS_ACCOUNT = 'E2E Social Comments';
+export const COMMENTED = { page: '118000000000990', instagram: '17841400000000990', token: 'e2e-page-token-118000000000990' };
 // A source as the helpdesk names it.
 export const facebook = ({ page }) => `facebook:${page}`;
 export const instagram = account => `instagram:${account.instagram}`;
@@ -90,6 +95,35 @@ export const meta = {
   // The fields the Page sends the app, and what makes it send others.
   fields: async ({ page }) => (await control('GET', 'subscriptions'))[page],
   subscribe: ({ page }, fields) => control('POST', 'subscriptions', { id: page, fields }),
+
+  // --- what people write under posts (e2e/stand-in-meta/comments.mjs) ---
+
+  // { pages, configured }: whether the stand-in holds the stack's app secret.
+  status: () => control('GET', 'status'),
+  // The Page of the Comments section's tests, with every permission the comments page asks for.
+  async commented() {
+    const { page: id, instagram: account, token } = COMMENTED;
+    await control('POST', 'pages', { id, token, instagram_id: account, name: 'E2E Comments Page', username: 'e2e.comments' });
+    await meta.grant(token, { scopes: ALL_PERMISSIONS });
+  },
+  // A post of that Page, or a media of its Instagram account; `ad` was never published as a post: its id.
+  post: async (platform, text, { ad = false } = {}) =>
+    (await control('POST', 'posts', { account_id: platform === 'facebook' ? COMMENTED.page : COMMENTED.instagram, text, is_published: !ad })).id,
+  // A comment under it: { id, status }. The account's own without `from`;
+  // options: parent_id, created_at, deliver (false: only a poll finds it).
+  comment: (postId, from, text, options = {}) => control('POST', 'comments', { post_id: postId, from, text, ...options }),
+  // The same event again; `ad` ({ id, media_id }) as Instagram sends it for a post that runs as an ad.
+  redeliver: (commentId, ad) => control('POST', 'redeliver', { comment_id: commentId, ad }),
+  // Its author deleted it.
+  remove: commentId => control('POST', 'remove', { comment_id: commentId }),
+  // The person answered the private message.
+  writesBack: (commentId, text) => control('POST', 'answers', { comment_id: commentId, text }),
+  // How actions are taken from now on: { refuse: { code, message, count } | null, silent: number }.
+  actions: setting => control('POST', 'actions', setting),
+  // Whether posts and comments can be read: { code, message } of the refusal, or null.
+  reading: refuse => control('POST', 'reading', { refuse }),
+  // What stands under a post now: [{ id, parent_id, from, own, text, hidden, liked, private_reply }].
+  comments: async postId => (await control('GET', `comments?post_id=${postId}`)).comments,
 };
 
 // Facebook's own script and its login window, for `page`: the window answers at
@@ -120,6 +154,8 @@ if (window.fbAsyncInit) window.fbAsyncInit();`;
 const stamp = String(Date.now()).slice(-9);
 let sequence = 0;
 const nextId = () => `7${stamp}${String((sequence += 1)).padStart(4, '0')}`;
+// People are ids on Meta too.
+export const person = name => ({ id: `5${nextId()}`, name });
 const nextToken = whose => `e2e-${whose}-token-${nextId()}`;
 // Published a moment after the one made before, all within the last hour.
 const start = Date.now() - 3_600_000;

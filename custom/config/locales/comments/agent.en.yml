@@ -1,0 +1,25 @@
+en:
+  inclamo:
+    comments:
+      # The AI agent in the comments (Inclamo::Comments::Agent): why a change of
+      # its settings or a decision about its draft is refused.
+      errors:
+        agent_forbidden: Only an administrator can change what the AI agent does in the comments.
+        agent_not_connected: No AI agent is connected to this account. Connect one on the AI agent page first.
+        agent_busy: The connection of the AI agent is being changed right now. Try again in a moment.
+        agent_inbox_has_bot: An inbox of comments has another bot. Take that bot off the inbox first.
+        agent_refused: The AI agent did not take the comments. Nothing was changed.
+        agent_not_answered: The AI agent did not answer, so it was not given the comments. Try again.
+        unknown_category: There is no such category of comments.
+        unknown_mode: Choose what the AI agent does with these comments.
+        not_earned: Automatic replies are offered once at least 95 % of the last 50 drafts of this category were sent without an edit.
+        stop_ends_by_itself: This limit of replies ends by itself.
+        draft_decided: Somebody has decided about this draft already.
+        text_not_taken: Hiding or liking a comment takes no text.
+        link_in_text: An AI reply holds no web address. Take it out, or write a reply of your own.
+        contact_in_text: An AI reply holds no email address, phone number or account name. Take it out, or write a reply of your own.
+        order_number_in_text: An AI reply holds no order number. Take it out, or write a reply of your own.
+    ai_agent:
+      errors:
+        comment_conversation: This conversation holds comments. Use the calls for comments.
+        not_comment: This conversation holds no comments.

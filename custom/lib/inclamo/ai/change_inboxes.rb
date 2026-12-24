@@ -76,13 +76,21 @@ module Inclamo
 
       def change(record, bot)
         current = record.answering_inbox_ids
-        chosen = @inbox_ids.respond_to?(:call) ? @inbox_ids.call(current) : @inbox_ids
-        wanted = InboxChoice.inboxes!(@account, chosen, phone_inbox_id: record.phone_inbox_id, allow_empty: true, own_bot_id: bot.id)
+        wanted = wanted_inboxes(record, bot, current)
         return record if wanted.map(&:id).sort == current.sort
 
         tell_change(record, bot, current, wanted.map(&:id))
         apply(record, bot, current, wanted)
         record
+      end
+
+      # The inboxes of comments are neither offered nor taken away here: the
+      # Comments section gives them to the agent (Inclamo::Comments::Agent::Inboxes).
+      def wanted_inboxes(record, bot, current)
+        comments = Inclamo::CommentAccount.where(inbox_id: current).pluck(:inbox_id)
+        chosen = @inbox_ids.respond_to?(:call) ? @inbox_ids.call(current - comments) : @inbox_ids
+        InboxChoice.inboxes!(@account, chosen, phone_inbox_id: record.phone_inbox_id, allow_empty: true, own_bot_id: bot.id) +
+          @account.inboxes.where(id: comments).to_a
       end
 
       def tell_change(record, bot, current, wanted_ids)

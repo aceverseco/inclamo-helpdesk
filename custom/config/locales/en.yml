@@ -264,7 +264,7 @@ en:
         not_connected: This TikTok Shop is not connected, so the reply was not sent. An administrator can connect it again.
         not_configured: TikTok Shop is not set up on this installation, or the shop holds no authorization, so the reply was not sent.
         no_conversation: This conversation is not linked to a TikTok Shop conversation, so the reply was not sent.
-        nothing_left: Nothing is left to send once links, web addresses and email addresses are taken out. TikTok Shop does not allow links in messages; send a product or order card instead.
+        nothing_left: Nothing is left to send once links and contact details (email addresses, phone numbers, account names) are taken out. TikTok Shop does not allow links or contact details in messages; send a product or order card instead.
         unsupported_content: TikTok Shop cannot show this kind of message, so it was not sent.
         card_not_checked: This card was not checked against TikTok Shop, so it was not sent. Send product and order cards from the conversation's TikTok Shop panel.
         unsupported_attachment: TikTok Shop takes only images (JPG, PNG, GIF or WebP) of at most 10 MB, so the reply was not sent.
@@ -273,9 +273,19 @@ en:
         unauthorized: "TikTok Shop did not accept the shop's authorization, so the reply was not sent. An administrator may need to connect the shop again (%{reason})."
         throttled: "TikTok Shop is taking too many requests now, so the reply was not sent. Retry later (%{reason})."
         unreachable: TikTok Shop could not be reached, so the reply was not sent. Retry in a moment.
-        outcome_unknown: "TikTok Shop did not confirm the reply (%{reason}). It may have reached the buyer: check in TikTok Shop before you retry."
+        outcome_unknown: "TikTok Shop did not confirm the reply (%{reason}). It may have reached the buyer. Retry looks for it in TikTok Shop first, and sends it only when it is not there."
+        earlier_outcome_unknown: It is not known whether an earlier attempt at this reply reached the buyer, as TikTok Shop has not confirmed it, so nothing was sent again. Retry in a minute, or look at the conversation in TikTok Shop.
         unexpected: The reply could not be sent to TikTok Shop. Retry in a moment.
         partly_sent: "%{sent} of %{total} messages of this reply were sent; Retry sends the rest."
+      # The private note under a person's reply that reached the buyer without
+      # something they wrote (Inclamo::TiktokShop::SendService), in the
+      # account's language; uk.yml has the same keys.
+      removed:
+        note: "TikTok Shop does not allow links or contact details in messages. Removed from this reply before the buyer received it: %{kinds}."
+        link: links
+        email: email addresses
+        handle: account names
+        phone: phone numbers
       errors:
         forbidden: Only an administrator can connect or disconnect a TikTok Shop.
         not_configured: TikTok Shop is not set up on this installation.

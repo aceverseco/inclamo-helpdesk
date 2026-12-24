@@ -1,7 +1,10 @@
 // A stand-in for Meta's Graph API, for the end-to-end tests of the gallery of
-// published posts (docs/posts-and-reels.md) and of access to comments
-// (docs/meta-comments.md). It plays what the helpdesk asks, as Meta's
-// reference pages describe it, so that both run without Meta:
+// published posts (docs/posts-and-reels.md), of access to comments
+// (docs/meta-comments.md) and of the Comments section (docs/social-comments.md).
+// It plays what the helpdesk asks, as Meta's reference pages describe it, so
+// that all three run without Meta. The calls about comments, the webhooks Meta
+// sends for them and what a test drives them by stand in comments.mjs; the rest
+// is here:
 //
 //   GET  /v25.0/{page}/published_posts       a Page's published posts
 //   GET  /v25.0/{page}/video_reels           a Page's Reels
@@ -33,9 +36,11 @@
 //
 // A test drives it through a control API under /__e2e (JSON in, JSON out):
 //
-//   GET    /__e2e/status    { pages: [id] }: the Pages it was told of
-//   POST   /__e2e/pages     { id, token, instagram_id? }: a Page anew, its access token and
-//                           the Instagram account linked to it, read with the same token. The
+//   GET    /__e2e/status    { pages: [id], configured }: the Pages it was told of, and whether it
+//                           holds the app's secret
+//   POST   /__e2e/pages     { id, token, instagram_id?, name?, username? }: a Page anew, its access
+//                           token and the Instagram account linked to it, read with the same token,
+//                           and the name of each; its posts and their comments stay. The
 //                           token holds the permissions of Chatwoot's login, and the Page sends
 //                           our app the fields Chatwoot subscribes to
 //   POST   /__e2e/lists     { id, list, items, sizes? }: the whole of a list ('published_posts',
@@ -58,7 +63,7 @@
 //                           methods }: the latest calls and how many calls of each method there
 //                           were. Never a token: `access` is a short digest of the one the call was
 //                           made with or about, by which a test knows it
-//   DELETE /__e2e/log       forgets those calls
+//   DELETE /__e2e/log       forgets those calls and the webhooks sent
 //
 // GET /images/<name>.svg is a small picture for the previews, one colour per
 // name; a name that starts with "gone" is answered 404, as an expired address.
@@ -68,6 +73,7 @@
 import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createComments } from './comments.mjs';
 
 export const VERSION = 'v25.0';
 const LIMIT_MAX = 100; // "limit above 100 returns an error" (published_posts)
@@ -91,7 +97,7 @@ const LISTS = {
   published_posts: {
     owner: 'page',
     date: 'created_time',
-    fields: ['id', 'message', 'created_time', 'permalink_url', 'full_picture', 'status_type', 'is_published', 'updated_time'],
+    fields: ['id', 'message', 'story', 'created_time', 'permalink_url', 'full_picture', 'status_type', 'is_published', 'updated_time'],
   },
   video_reels: {
     owner: 'page',
@@ -104,8 +110,9 @@ const LISTS = {
     fields: ['id', 'caption', 'media_type', 'media_product_type', 'media_url', 'thumbnail_url', 'permalink', 'shortcode', 'timestamp', 'username'],
   },
 };
-// Fields that hold what other people wrote. They need pages_read_user_content,
-// which the helpdesk's tokens do not have, and Meta then refuses the whole call.
+// Fields of a post that hold what other people wrote. Meta refuses the whole
+// call without pages_read_user_content; the helpdesk asks for none of them and
+// reads comments by calls of their own (comments.mjs).
 const OF_OTHER_PEOPLE = /^(comments|likes|reactions)\b/;
 
 const ERRORS = {
@@ -132,8 +139,14 @@ export const digest = token => createHash('sha256').update(String(token)).digest
 // Meta gives a time as ISO 8601 or, for some videos, as unix seconds.
 const moment = value => (typeof value === 'number' ? value * 1000 : Date.parse(value));
 
-export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID, secret: process.env.FB_APP_SECRET } } = {}) {
-  const pages = new Map(); // page id -> { id, instagram_id, fields }
+export function createStandIn({
+  quiet = false,
+  app = { id: process.env.FB_APP_ID, secret: process.env.FB_APP_SECRET },
+  helpdeskUrl = (process.env.HELPDESK_URL || 'http://rails:3000').replace(/\/$/, ''),
+  fetchImpl = fetch,
+  now = () => Date.now(),
+} = {}) {
+  const pages = new Map(); // page id -> { id, name, instagram_id, username, fields }
   const tokens = new Map(); // a Page's token -> { page, scopes, targets, is_valid, data_access_expires_at }
   const logins = new Map(); // a person's token -> { lasting, tokens }: what it is exchanged for, and the Page tokens
   const lists = new Map(); // "<id>/<list>" -> { items, sizes }
@@ -141,13 +154,15 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
   let requests = [];
   let methods = {};
   const say = (...args) => quiet || console.log('stand-in meta:', ...args);
+  const comments = createComments({ app, helpdeskUrl, fetchImpl, now, say, pages, lists, listFields: name => LISTS[name].fields, paged, picked });
 
   // --- the Graph API ---------------------------------------------------------
 
   function graph(request, url, raw, response) {
     const given = Object.fromEntries(url.searchParams);
     const isForm = String(request.headers['content-type']).startsWith('application/x-www-form-urlencoded');
-    const form = Object.fromEntries(new URLSearchParams(isForm ? raw : ''));
+    const isJson = String(request.headers['content-type']).startsWith('application/json');
+    const form = isJson ? parse(raw) || {} : Object.fromEntries(new URLSearchParams(isForm ? raw : ''));
     const secret = Object.fromEntries(SECRETS.map(name => [name, form[name] ?? given[name]]));
     const tokenInUrl = 'access_token' in given;
     for (const name of SECRETS) {
@@ -172,13 +187,20 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
       record('answered');
       return send(response, 200, body);
     };
-    const call = { method: request.method, url, query: given, form, secret, bearer, host: request.headers.host, refuse, answer };
+    // The call was carried out, and its answer never comes.
+    const drop = () => {
+      record('silent');
+      response.socket.destroy();
+    };
+    const call = { method: request.method, url, query: given, form, secret, bearer, host: request.headers.host, refuse, answer, drop };
 
     const [, version, path] = url.pathname.match(/^\/([^/]+)\/(.+)$/) || [];
     const [, id, name] = String(path).match(/^([^/]+)\/([^/]+)$/) || [];
-    const play = PLAYED.get(path) || (name === 'subscribed_apps' && subscribedApps) || (Object.hasOwn(LISTS, name) && list);
+    const its = PLAYED.get(path) || (name === 'subscribed_apps' && subscribedApps) || (Object.hasOwn(LISTS, name) && list);
+    const ofComments = !its && path && comments.routeOf(request.method, path);
+    const play = its || (ofComments && commented(ofComments));
     if (version !== VERSION || !play) return refuse(ERRORS.unknown_object, 'unknown');
-    if (request.method !== 'GET' && !(play === subscribedApps && request.method === 'POST')) return refuse(invalid(`Unsupported ${request.method.toLowerCase()} request.`));
+    if (request.method !== 'GET' && !ofComments && !(play === subscribedApps && request.method === 'POST')) return refuse(invalid(`Unsupported ${request.method.toLowerCase()} request.`));
     if (tokenInUrl) return refuse(ERRORS.token, 'token_in_url');
     const proof = app.secret && createHmac('sha256', app.secret).update(bearer || '').digest('hex');
     if (secret.appsecret_proof && proof && secret.appsecret_proof !== proof) return refuse(invalid('Invalid appsecret_proof provided in the API argument'));
@@ -194,22 +216,32 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     return [grant.page.id, grant.page.instagram_id].includes(id) ? { grant } : { error: ERRORS.unknown_object };
   }
 
+  // A call about comments, made with the token of a Page.
+  const commented = play => call => {
+    const grant = tokens.get(call.bearer);
+    return grant?.is_valid ? play(call, grant) : call.refuse(ERRORS.token);
+  };
+
   function list(call, id, name) {
     const known = LISTS[name];
     const { grant, error } = reader(call, id);
     if (error) return call.refuse(error);
     if ((known.owner === 'page' ? grant.page.id : grant.page.instagram_id) !== id) return call.refuse(ERRORS.unknown_object);
-    const failure = failing.get(`${id}/${name}`);
-    if (failure) return call.refuse(ERRORS[failure]);
+    const failure = ERRORS[failing.get(`${id}/${name}`)] || comments.unreadable();
+    if (failure) return call.refuse(failure);
     return paged(call, lists.get(`${id}/${name}`) || { items: [], sizes: [] }, known.fields);
+  }
+
+  // One object, with the fields that were asked for.
+  function picked({ query, refuse, answer }, item, known) {
+    const { fields, error } = askedFields(query, known);
+    return error ? refuse(error) : answer(pick(item, ['id', ...fields]));
   }
 
   // One answer of a list, as Meta gives lists.
   function paged({ query, url, bearer, host, refuse, answer }, { items, sizes }, known) {
-    const fields = (query.fields || 'id').split(',').map(field => field.trim());
-    if (fields.some(field => OF_OTHER_PEOPLE.test(field))) return refuse(ERRORS.other_people);
-    const stranger = fields.find(field => !known.includes(field));
-    if (stranger !== undefined) return refuse(invalid(`Tried accessing nonexisting field (${stranger})`));
+    const { fields, error } = askedFields(query, known);
+    if (error) return refuse(error);
     const limit = query.limit === undefined ? LIMIT_DEFAULT : Number(query.limit);
     if (!Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAX) return refuse(invalid(`Param limit must be a number between 1 and ${LIMIT_MAX}`));
 
@@ -279,7 +311,7 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     if (!login) return call.refuse(ERRORS.token);
     const items = login.tokens.filter(token => tokens.has(token)).map(token => {
       const { page } = tokens.get(token);
-      return { id: page.id, name: `Page ${page.id}`, access_token: token, instagram_business_account: page.instagram_id ? { id: page.instagram_id } : undefined };
+      return { id: page.id, name: page.name, access_token: token, instagram_business_account: page.instagram_id ? { id: page.instagram_id } : undefined };
     });
     return paged(call, { items, sizes: items.map(() => 1) }, ACCOUNT_FIELDS);
   }
@@ -292,11 +324,14 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     const data = parse(raw) || {};
     const route = `${request.method} ${url.pathname}`;
     const bad = message => send(response, 400, { error: 'invalid', message });
-    if (route === 'GET /__e2e/status') return send(response, 200, { pages: [...pages.keys()] });
+    if (route === 'GET /__e2e/status') return send(response, 200, { pages: [...pages.keys()], configured: Boolean(app.secret) });
     if (route === 'POST /__e2e/pages') {
       if (!ID.test(String(data.id)) || !data.token) return bad('a Page needs an id of digits and a token');
       if (data.instagram_id && !ID.test(String(data.instagram_id))) return bad('an Instagram account has an id of digits');
-      const page = { id: String(data.id), instagram_id: data.instagram_id ? String(data.instagram_id) : null, fields: [...MESSAGING_FIELDS] };
+      const page = {
+        id: String(data.id), name: data.name || `Page ${data.id}`, fields: [...MESSAGING_FIELDS],
+        instagram_id: data.instagram_id ? String(data.instagram_id) : null, username: data.username || 'example.store',
+      };
       for (const [token, grant] of tokens) if (grant.page.id === page.id) tokens.delete(token);
       pages.set(page.id, page);
       tokens.set(String(data.token), grantOf(page));
@@ -342,9 +377,11 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     if (route === 'DELETE /__e2e/log') {
       requests = [];
       methods = {};
+      comments.forget();
       return send(response, 200, {});
     }
-    return send(response, 404, { error: 'not_found' });
+    return Promise.resolve(comments.control(route, data, url.searchParams))
+      .then(given => (given ? send(response, ...given) : send(response, 404, { error: 'not_found' })));
   }
 
   const server = createServer((request, response) => {
@@ -353,13 +390,16 @@ export function createStandIn({ quiet = false, app = { id: process.env.FB_APP_ID
     request.on('end', () => {
       const url = new URL(request.url, 'http://stand-in');
       const raw = Buffer.concat(chunks).toString('utf8');
+      const failed = error => {
+        say(`a request failed: ${error.name}`);
+        if (!response.headersSent) send(response, 500, { error: { message: 'An unknown error occurred.', type: 'OAuthException', code: 1 } });
+      };
       try {
-        if (url.pathname.startsWith('/__e2e/')) control(request, url, raw, response);
+        if (url.pathname.startsWith('/__e2e/')) control(request, url, raw, response)?.catch(failed);
         else if (url.pathname.startsWith('/images/')) picture(url.pathname, response);
         else graph(request, url, raw, response);
       } catch (error) {
-        say(`a request failed: ${error.name}`);
-        if (!response.headersSent) send(response, 500, { error: { message: 'An unknown error occurred.', type: 'OAuthException', code: 1 } });
+        failed(error);
       }
     });
   });
@@ -397,6 +437,16 @@ function position(after, items) {
   const last = items.findIndex(item => item.id === lastId);
   if (lastId !== null && last === -1) return null;
   return { answers, start: last + 1 };
+}
+
+// The fields a call asks for, without what it asks of each: `from{id,name}` is `from`.
+function askedFields(query, known) {
+  let names = query.fields || 'id';
+  while (/\([^{}()]*\)|\{[^{}()]*\}/.test(names)) names = names.replace(/(?:\.\w+)?\([^{}()]*\)|\{[^{}()]*\}/g, '');
+  const fields = names.split(',').map(field => field.trim());
+  if (fields.some(field => OF_OTHER_PEOPLE.test(field))) return { error: ERRORS.other_people };
+  const stranger = fields.find(field => !known.includes(field));
+  return stranger === undefined ? { fields } : { error: invalid(`Tried accessing nonexisting field (${stranger})`) };
 }
 
 const pick = (item, names) => Object.fromEntries(names.filter(name => item[name] !== undefined).map(name => [name, item[name]]));

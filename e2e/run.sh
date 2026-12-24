@@ -20,8 +20,9 @@
 # this stack, and to a second helpdesk process that was given no such secret.
 # The TikTok Shop channel's tests talk to a stand-in TikTok Shop that signs with
 # an app secret made for this stack.
-# The gallery of published posts and the comments page ask a stand-in for Meta's
-# Graph API, with a Facebook app whose secret is made for this stack.
+# The gallery of published posts, the comments page and the Comments section ask a
+# stand-in for Meta's Graph API and one for TikTok API for Business, with apps
+# whose secrets are made for this stack; they send signed events too.
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 
@@ -63,6 +64,7 @@ STAND_SUPER_ADMIN_PASSWORD=A$(random 14)!z
 INCLAMO_APP_PROVISIONING_SECRET=$(random 32)
 TIKTOK_SHOP_APP_SECRET=$(random 32)
 FB_APP_SECRET=$(random 16)
+TIKTOK_BUSINESS_APP_SECRET=$(random 32)
 ENV
 fi
 
@@ -79,7 +81,7 @@ finish() {
 trap finish EXIT INT TERM
 
 echo "e2e: starting $HELPDESK_IMAGE as project $project"
-compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta >/dev/null
+compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta stand-in-tiktok-business >/dev/null
 compose run --rm -T rails bundle exec rails db:chatwoot_prepare >/dev/null
 # The users' passwords reach the container from the stack's env file.
 account=$(compose run --rm -T rails bundle exec rails runner - < "$root/e2e/setup.rb" | sed -n 's/^E2E_ACCOUNT_ID=//p' | tail -1)
@@ -108,7 +110,7 @@ docker run --rm --ipc=host --network "${project}_default" \
   -e SHOPIFY_BENCH_DOMAIN -e SHOPIFY_BENCH_CLIENT_ID -e SHOPIFY_BENCH_CLIENT_SECRET \
   -e SHOPIFY_SEEDER_DOMAIN -e SHOPIFY_SEEDER_CLIENT_ID -e SHOPIFY_SEEDER_CLIENT_SECRET \
   -e SHOPIFY_LIMITED_DOMAIN -e SHOPIFY_LIMITED_CLIENT_ID -e SHOPIFY_LIMITED_CLIENT_SECRET \
-  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_ACCOUNT_ID="$account" \
+  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_TIKTOK_BUSINESS_URL=http://stand-in-tiktok-business:8094 -e E2E_ACCOUNT_ID="$account" \
   -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE \
   -e E2E_OUTPUT=/out -e E2E_RUN="${E2E_RUN:-r$(date +%m%d%H%M%S)}" -e E2E_OTHER_SHOP_DOMAIN -e CI="${CI:-}" \
   -v "$root":/repo:ro -v "$output":/out -w /work \

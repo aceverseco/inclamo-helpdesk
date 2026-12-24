@@ -132,7 +132,9 @@ jobs:
         run: node scripts/check-e2e-coverage.mjs
       - name: The overlay's OpenAPI document is valid OpenAPI 3.1
         run: npx --yes @redocly/cli@2.82.0 lint --config custom/swagger/redocly.yaml custom/swagger/inclamo.yml
-      - name: Every variable deploy/ reads is in its template, every image is pinned
+      - name: The deploy check names a secret the scripts would not mask
+        run: node --test scripts/check-deploy-env.test.mjs
+      - name: Every variable deploy/ reads is in its template, every secret is masked, every image is pinned
         run: node scripts/check-deploy-env.mjs
       - name: The stand-in AI agent refuses what the AI service refuses
         run: node --test e2e/stand-in-agent/server.test.mjs
@@ -140,8 +142,10 @@ jobs:
         run: node --test e2e/stand-in-app/server.test.mjs
       - name: The stand-in TikTok Shop signs and refuses as TikTok Shop's pages say
         run: node --test e2e/stand-in-tiktok/server.test.mjs
-      - name: The stand-in Meta pages and refuses as Meta's pages say
-        run: node --test e2e/stand-in-meta/server.test.mjs
+      - name: The stand-in Meta pages, signs and refuses as Meta's pages say
+        run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/comments.test.mjs
+      - name: The stand-in TikTok API for Business signs and refuses as TikTok's pages say
+        run: node --test e2e/stand-in-tiktok-business/server.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

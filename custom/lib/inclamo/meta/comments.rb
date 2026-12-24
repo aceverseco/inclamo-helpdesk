@@ -54,12 +54,12 @@ module Inclamo
         ENV.fetch(ACCOUNTS_VARIABLE, '').split(',').map(&:strip).compact_blank
       end
 
-      # Whether this helpdesk has the part that takes comments in. It does not
-      # yet: until then nothing is set up and no Page is asked for its
-      # comments, which nobody would see. The end-to-end environment may say
-      # otherwise; both variables must be set.
+      # Whether this helpdesk has the part that takes comments in
+      # (Inclamo::Comments::Connections). Without it nothing is set up and no
+      # Page is asked for its comments, which nobody would see. The end-to-end
+      # environment may be told that it is missing; both variables must be set.
       def receiver_ready?
-        ENV['INCLAMO_E2E'] == '1' && ENV['INCLAMO_META_COMMENT_RECEIVER'] == '1'
+        ENV['INCLAMO_E2E'] != '1' || ENV['INCLAMO_META_COMMENT_RECEIVER'] != '0'
       end
 
       # What happens to every kind of comment after this choice for the two

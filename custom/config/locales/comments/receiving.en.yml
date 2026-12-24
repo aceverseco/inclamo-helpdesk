@@ -1,0 +1,25 @@
+en:
+  inclamo:
+    comments:
+      # What received comments show in their conversations, in the account's
+      # language (Inclamo::Comments::Receiving::Display).
+      receiving:
+        deleted: Comment deleted
+        deleted_by_store: "(Deleted by the store)"
+        edited: "(Edited)"
+        empty: This comment has no text to show here. Open the post to see it.
+        attachment:
+          photo: This comment has a photo. Open the post to see it.
+          video: This comment has a video. Open the post to see it.
+          sticker: This comment has a sticker. Open the post to see it.
+          animation: This comment has an animated picture. Open the post to see it.
+        # Above a comment that stands under another one.
+        answers:
+          store: "The next comment answers the store's comment “%{text}”"
+          conversation: "The next comment answers a comment from conversation #%{id}"
+          other: The next comment answers another comment under this post
+      # Why an account's comments were not read (Inclamo::Comments::Receiving::Poll),
+      # beside the codes of shared.en.yml.
+      errors:
+        author_unknown: The platform does not say who wrote some of the comments, so they are not shown. The Page may lack the permission to read them.
+        not_saved: Some comments were read but could not be saved. The helpdesk's log names them.

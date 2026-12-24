@@ -5,18 +5,19 @@ Pages and of the Instagram accounts linked to them, and the choice of what
 happens to them. The behavior is described in
 [behavior/meta-comment-access/spec.md](behavior/meta-comment-access/spec.md).
 
-**This version does not take comments in yet.** An administrator can already
-give the helpdesk access; the button that starts comments appears when the
-helpdesk can receive them. Nothing about private messages depends on this page.
+What happens afterwards, the conversations, what the team does and the AI agent
+there, is in [social-comments.md](social-comments.md). Nothing about private
+messages depends on this page.
 
 ## For administrators
 
 ### Where it is
 
-**Settings → Comments**, for administrators of an account that has a Facebook
+**Settings → Comments setup**, for administrators of an account that has a Facebook
 Page inbox. The line is there only when the operator of the installation has
 opened comments to the account. Each Page has two lines of its own, Facebook and
-Instagram: they are allowed and started separately.
+Instagram: they are allowed and started separately. The comments themselves are
+in the **Comments** section of the workspace.
 
 ### Giving access
 
@@ -40,11 +41,27 @@ whole choice: complaints, criticism and insults go to your team, spam is
 skipped. Nothing starts before **Start receiving comments**; closing the window
 earlier changes nothing.
 
-Only comments written after the start come in. The settings of Messenger and
-Instagram Direct, and the AI agent that answers there, stay as they are.
+Only comments written after the start open conversations. The settings of
+Messenger and Instagram Direct, and the AI agent that answers there, stay as they
+are.
 
-A setup cannot be changed or switched off on the page yet. It ends when the inbox
-of the Page is removed; a Page connected again is set up again.
+Who sends the replies matters once the AI agent answers comments, a switch of its
+own that is off at first. The two kinds chosen here are where its modes for a
+product question and for a person who wants to buy begin
+([social-comments.md](social-comments.md) §6). A mode is the whole store's: with
+several Pages and Instagram accounts set up, a kind goes by itself only when every
+setup says so.
+
+**What differs from the second step's words.** The AI agent hides a comment it
+takes for spam, a scam or abuse by itself, while the step says that spam is
+skipped and an insult goes to the team. An administrator who wants it as the step
+says sets these three to "Team only" in the Comments section.
+
+A setup cannot be changed or switched off on this page yet. In the Comments
+section an administrator turns the comments of one account off and on, and changes
+what the AI agent does with each kind. A setup ends when the inbox of the Page is
+removed; a Page connected again is set up again, and its comments go on in the
+same inbox.
 
 ### What the page says
 
@@ -83,9 +100,11 @@ Name only accounts whose administrators have a role in your Facebook app until
 Meta has approved the permissions: Meta lets nobody else grant them, and what
 its window shows to others is not known.
 
-Taking an account out of the variable, in the same way, is the way back. Within
-an hour of that the helpdesk stops asking Facebook for the comments of its Pages. Private messages
-stay subscribed, and the setups are kept with their start time.
+Taking an account out of the variable, in the same way, is the way back. Its
+comments are no longer received, read or answered, and events that still arrive are
+counted and dropped. Within an hour the helpdesk stops asking Facebook for the
+comments of its Pages. Private messages stay subscribed, and the setups are kept.
+Back in the list, the account receives the comments written from then on.
 
 ### The Facebook app
 
@@ -97,10 +116,11 @@ The page uses the app Pages are connected with (`FB_APP_ID`, `FB_APP_SECRET`).
    connection; no other login asks for them.
 2. **Webhooks, object Page.** Turn on `feed`. A Page sends its comments only
    once they are set up for it; the helpdesk subscribes each Page itself.
-3. **Webhooks, object Instagram. Leave `comments` off** until this helpdesk takes
-   comments in. It is one switch for every account connected through the app, not
-   for those set up here. Until then Chatwoot fails on such a notification, and
-   private messages delivered in the same one are not processed.
+3. **Webhooks, object Instagram.** Turn on `comments` once the app has Advanced
+   Access to `instagram_manage_comments`; before that Instagram sends none, and the
+   helpdesk reads the comments every five minutes. It is one switch for every
+   account connected through the app: the comments of an account that is not set up
+   here are dropped, and private messages in the same notification are kept.
 
 For Instagram Meta also requires that the app is Live and the account is public
 ([Instagram webhooks](https://developers.facebook.com/documentation/instagram-platform/webhooks)).
@@ -114,6 +134,11 @@ Meta is asked whether it lets any of the others have the Page. An inbox whose
 access has ended, or that was made with the id of a Page and the access of
 another, does not count, and the app is taken off. Whoever logs in for the Page
 again gets the private messages back.
+
+The comments of a Page go to one account only, the first that has set them up. A
+second one can finish the wizard too; its Comments section then says that another
+account has the comments. It receives those written from then on within five minutes
+after the first has removed the Page.
 
 ### Not verified with Meta
 
@@ -141,6 +166,5 @@ The end-to-end tests (`e2e/tests/meta-comment-access.spec.mjs`, one test per
 scenario of the contract) run against `e2e/stand-in-meta/server.mjs`, which says
 what a Page's token may do, lists the Pages of a login, and keeps and replaces a
 Page's subscription. Facebook's login window is answered in the browser. The
-stack takes comments in by `INCLAMO_META_COMMENT_RECEIVER=1`, honoured only with
-`INCLAMO_E2E=1`: it stands for the part that is missing and must not be set
-anywhere else. The Pages, tokens and logins are invented.
+second helpdesk process of the stack plays one that takes no comments in, by
+`INCLAMO_META_COMMENT_RECEIVER=0`, honoured only with `INCLAMO_E2E=1`. The Pages, tokens and logins are invented.

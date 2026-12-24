@@ -1,4 +1,4 @@
-// Settings → Comments: what the page says of each source, and offers.
+// Settings → Comments setup: what the page says of each source, and offers.
 import { h, KeepAlive, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { emitter } from 'shared/helpers/mitt';
@@ -314,7 +314,7 @@ describe('the comments page', () => {
     const route = settingsRoutes.routes.find(({ path }) => path.endsWith('/settings/comments'));
 
     expect(entry.name).toBe('inclamo_meta_comments');
-    expect(entry.label()).toBe('Comments');
+    expect(entry.label()).toBe('Comments setup');
     expect(route.children[0].name).toBe('inclamo_meta_comments');
     // Chatwoot's own guard sends everybody else back to their conversations.
     const opens = role => validateLoggedInRoutes({ ...route.children[0], params: { accountId: 1 } }, { accounts: [{ id: 1, role, status: 'active', permissions: [role] }] });

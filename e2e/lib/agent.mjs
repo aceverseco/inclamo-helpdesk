@@ -52,6 +52,11 @@ export const standIn = {
   // account's latest connection.
   orderTool: (conversationId, tool, payload, proposalId, accountId) =>
     control('POST', 'order-tool', { conversation_id: Number(conversationId), tool, payload, proposal_id: proposalId, account_id: accountId }),
+  // A call about a comment as the agent makes it (docs/ai-connector.md §5.6):
+  // `tool` is 'read', 'act', 'finish', 'suggest_product' or 'note'; answers the
+  // helpdesk's { status, body }.
+  commentTool: (conversationId, tool, payload, accountId) =>
+    control('POST', 'comment-tool', { conversation_id: Number(conversationId), tool, payload, account_id: accountId }),
   // What the agent reads of a conversation, through the helpdesk's endpoint;
   // with `accountId`, as that account's latest connection.
   read: (conversationId, limit, accountId) => control('POST', 'read', { conversation_id: conversationId, limit, account_id: accountId }),

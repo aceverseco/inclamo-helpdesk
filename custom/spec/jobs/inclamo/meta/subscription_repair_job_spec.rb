@@ -48,7 +48,7 @@ RSpec.describe Inclamo::Meta::SubscriptionRepairJob do
     page(1, status: 'active')
     page(2, status: 'pending')
 
-    offering_comments(receiver: nil) { expect(repaired).to eq(['1']) }
+    offering_comments(receiver: false) { expect(repaired).to eq(['1']) }
   end
 
   # The operator's way back: the account is taken out of the variable.

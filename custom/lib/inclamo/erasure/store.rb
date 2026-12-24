@@ -17,7 +17,8 @@ module Inclamo
     #      (Shopify::AppConnection.forget_key!);
     #   2. the users who belong to this account only are chosen, once;
     #   3. the rows that hold the account back, or that nothing of Chatwoot
-    #      removes with it, are deleted, and so are the account's memberships;
+    #      removes with it, are deleted, its TikTok Shops with the ids of
+    #      their messages among them, and so are the account's memberships;
     #   4. Chatwoot's own deletion of an account runs (DeleteObjectJob, which
     #      leaves part of the work to background jobs);
     #   then, once no table names the account any longer:
@@ -81,6 +82,7 @@ module Inclamo
         Shopify::AppConnection.forget_key!(account)
         @record.update!(user_ids: sole_user_ids(account)) if @record.user_ids.nil?
         delete_unreached(account.id)
+        delete_tiktok_shops(account.id)
         delete_memberships(account.id)
         DeleteObjectJob.perform_now(account)
       end
@@ -107,6 +109,24 @@ module Inclamo
         connection = ActiveRecord::Base.connection
         (References.holding_account + References::CHATWOOT_UNREACHED).each do |table|
           connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE account_id = #{connection.quote(Integer(account_id))}")
+        end
+      end
+
+      # The account's TikTok Shops go before the account, so that nothing is
+      # received for them while its rows are being destroyed. With them go the
+      # ids of the messages it received and sent: these name no account, only a
+      # shop and a message, so they are found while both are still there. A
+      # shop another account has connected since keeps its other ids: without
+      # them that account would take its messages again.
+      def delete_tiktok_shops(account_id)
+        connections = Inclamo::TiktokShopConnection.where(account_id: account_id)
+        keys = Inclamo::TiktokShopMessageKey
+        ActiveRecord::Base.transaction do
+          shops = connections.pluck(:shop_id)
+          connections.delete_all
+          elsewhere = Inclamo::TiktokShopConnection.where(shop_id: shops).select(:shop_id)
+          keys.where(chatwoot_message_id: Message.where(account_id: account_id).select(:id))
+              .or(keys.where(shop_id: shops).where.not(shop_id: elsewhere)).delete_all
         end
       end
 

@@ -15,7 +15,7 @@ being the agent's at once.
 
 ### Requirement: An administrator changes the agent's inboxes on the AI agent page
 
-While the account is connected to the AI agent, the "AI agent" page SHALL show every inbox of the account except the "Phone" inbox, mark the ones the agent answers in, and let an administrator save a new choice without disconnecting. After a saved change the agent's bot, its credentials, the "Phone" inbox, the labels and the delivery times SHALL be the same as before it. Only an administrator SHALL be able to change the choice. This SHALL work the same for a connection made with a code and for one made by the store app, on every installation.
+While the account is connected to the AI agent, the "AI agent" page SHALL show every inbox of the account except the "Phone" inbox and the inboxes of comments, mark the ones the agent answers in, and let an administrator save a new choice without disconnecting. After a saved change the agent's bot, its credentials, the "Phone" inbox, the labels and the delivery times SHALL be the same as before it. Only an administrator SHALL be able to change the choice. This SHALL work the same for a connection made with a code and for one made by the store app, on every installation.
 
 #### Scenario: An inbox is added to a connection made with a code
 
@@ -81,7 +81,7 @@ An administrator SHALL be able to remove every chat inbox from a connected agent
 
 ### Requirement: Only an inbox the agent can take is added
 
-An inbox SHALL be addable only when it belongs to the account, is not the "Phone" inbox and has no other bot or Dialogflow. A change that names any other inbox SHALL be refused whole, with the reason, and SHALL change nothing, including the other inboxes of the same change. On the page such an inbox SHALL be shown and SHALL NOT be tickable.
+An inbox SHALL be addable only when it belongs to the account, is not the "Phone" inbox or an inbox of comments, and has no other bot or Dialogflow. A change that names any other inbox SHALL be refused whole, with the reason, and SHALL change nothing, including the other inboxes of the same change. On the page such an inbox SHALL be shown and SHALL NOT be tickable.
 
 #### Scenario: An inbox that has another bot
 

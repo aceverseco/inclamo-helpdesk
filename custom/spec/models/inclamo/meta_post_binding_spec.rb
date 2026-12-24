@@ -23,7 +23,7 @@ RSpec.describe Inclamo::MetaPostBinding do
     expect(build_one(product_gid: "gid://shopify/Product/501\n")).not_to be_valid
     expect(build_one(url: 'javascript:alert(1)')).not_to be_valid
     expect(build_one(url: 'https://maya:secret@example.com/')).not_to be_valid
-    expect(build_one(network: 'tiktok')).not_to be_valid
+    expect(build_one(network: 'threads')).not_to be_valid
     expect(build_one(revision: 0)).not_to be_valid
   end
 

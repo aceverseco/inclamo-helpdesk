@@ -68,7 +68,7 @@ A request to erase a store whose account is active SHALL be refused and SHALL sc
 
 ### Requirement: A due erasure destroys the account and everything in it
 
-When the date has passed and the account is still suspended, the helpdesk SHALL destroy the account with its conversations, messages, attached files, contacts, inboxes, labels, settings, the store connection with its key, and the AI agent's connection. After completion no record of the installation SHALL refer to the account, and the stored files of its messages SHALL be gone. Erasure SHALL NOT be reversible by any call.
+When the date has passed and the account is still suspended, the helpdesk SHALL destroy the account with its conversations, messages, attached files, contacts, inboxes, labels, settings, the store connection with its key, the AI agent's connection, and its TikTok Shops with the ids of their messages, for which nothing SHALL be received while the account is being destroyed. After completion no record of the installation SHALL refer to the account, and the stored files of its messages SHALL be gone. Erasure SHALL NOT be reversible by any call.
 
 #### Scenario: The date passes
 
@@ -105,7 +105,7 @@ After a store's erasure the helpdesk SHALL keep only the store's domain, that it
 
 ### Requirement: A request to erase one shopper becomes a ticket
 
-On a valid request naming a shopper of a store by email, phone or both, the helpdesk SHALL find, in that store's account only, every contact whose email or phone equals the given one, comparing emails without regard to letter case and phones by their digits. When at least one contact is found it SHALL make one ticket in the account's "Data requests" inbox that says that Shopify asked to erase a shopper's data, how many contacts and conversations were found, and the date of automatic deletion, 14 days after the ticket was made unless the operator set another value. The request itself SHALL delete nothing. A repeated request for the same shopper while the ticket is not done SHALL answer with the same ticket's state and SHALL NOT move the date. When no contact is found, no ticket SHALL be made and the answer SHALL say nothing is held. Contacts of other accounts SHALL NOT be counted or touched, even with the same email.
+On a valid request naming a shopper of a store by email, phone or both, the helpdesk SHALL find, in that store's account only, every contact whose email or phone equals the given one, comparing emails without regard to letter case and phones by their digits, and with it the second contact a person has who commented under a post of the store before they wrote to its Page. When at least one contact is found it SHALL make one ticket in the account's "Data requests" inbox that says that Shopify asked to erase a shopper's data, how many contacts and conversations were found, and the date of automatic deletion, 14 days after the ticket was made unless the operator set another value. The request itself SHALL delete nothing. A repeated request for the same shopper while the ticket is not done SHALL answer with the same ticket's state and SHALL NOT move the date. When no contact is found, no ticket SHALL be made and the answer SHALL say nothing is held. Contacts of other accounts SHALL NOT be counted or touched, even with the same email.
 
 #### Scenario: A shopper with two conversations
 

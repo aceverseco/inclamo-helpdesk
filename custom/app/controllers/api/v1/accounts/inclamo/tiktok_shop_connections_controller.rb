@@ -33,8 +33,7 @@ class Api::V1::Accounts::Inclamo::TiktokShopConnectionsController < Api::V1::Acc
 
     state = ::Inclamo::TiktokShop::ConnectState
     issued = state.issue(account: Current.account, user: Current.user)
-    cookies[state::COOKIE] = { value: issued.browser_token, path: state::COOKIE_PATH, httponly: true, same_site: :lax,
-                               secure: request.ssl?, expires: state::LIFETIME.from_now }
+    cookies[state::COOKIE] = state.cookie_for(issued, secure: request.ssl?)
     render json: { authorize_url: ::Inclamo::TiktokShop.authorize_url(state: issued.state) }
   end
 

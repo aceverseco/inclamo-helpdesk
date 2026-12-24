@@ -1,0 +1,42 @@
+en:
+  inclamo:
+    comments:
+      # Written into the account's inboxes and contacts
+      # (Inclamo::Comments::Mapping), so in the account's language.
+      mapping:
+        inbox_name: "Comments · %{name}"
+        commenter_name:
+          facebook: Facebook commenter
+          instagram: Instagram commenter
+      # Why the Comments section or an action in it is refused
+      # (Inclamo::Comments::Platform#refusal, Inclamo::Comments::NotAllowed).
+      errors:
+        comments_off: Comments are not turned on for this account.
+        forbidden: Only an administrator can change how comments are received.
+        unsupported: This platform has no such action.
+        comment_deleted: This comment is deleted on the platform.
+        comment_hidden: A hidden comment takes no public reply. Show it again first.
+        first_comment_hidden: This comment stands under a hidden one, so it takes no public reply. Show the first comment again first.
+        own_comment: This comment was written by the store's own account.
+        already_hidden: This comment is hidden already.
+        not_hidden: This comment is not hidden.
+        already_liked: This comment is liked already.
+        not_liked: This comment is not liked.
+        private_message_sent: This comment already has its one private message. The platform takes no second one.
+        private_message_too_late: The platform takes a private message only within 7 days after the comment.
+        text_missing: Write a text first.
+        text_too_long: The text is too long for this platform.
+        # What a failed call to the platform was (NotAllowed.of).
+        platform_refused: The platform refused this action. Nothing was changed.
+        permission_missing: The connected Page did not grant the permission this needs. Connect the Page again and allow it.
+        page_sign_in: The Page's sign-in is no longer valid. Connect the Page again.
+        page_not_connected: The Page of this account is no longer connected, so nothing can be done with its comments.
+        platform_busy: The platform takes no more requests now. Try again later.
+        platform_unreachable: The platform could not be reached. Nothing was changed. Try again.
+        outcome_unknown: The platform did not answer, so it is not known whether this was done. Look at the comment on the platform before trying again.
+        not_receiving: Comments of this account are turned off, so nothing can be done with them here.
+        not_comments: This conversation holds no comments.
+        # The store's catalogue, for the product of a post and of a private message.
+        not_connected: No store is connected to this account.
+        connection_broken: The store connection needs attention, Shopify no longer accepts it.
+        product_not_found: The store has no such product, or it is not for sale.

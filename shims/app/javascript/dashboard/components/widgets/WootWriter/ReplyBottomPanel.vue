@@ -18,6 +18,7 @@ import RequestContactInfoButton from '../RequestContactInfoButton.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { mapGetters } from 'vuex';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import { isCommentConversation } from 'dashboard/inclamo/comments/state';
 
 export default {
   name: 'ReplyBottomPanel',
@@ -174,18 +175,23 @@ export default {
       accountId: 'getCurrentAccountId',
       isFeatureEnabledonAccount: 'accounts/isFeatureEnabledonAccount',
       uiFlags: 'integrations/getUIFlags',
+      currentChat: 'getSelectedChat',
     }),
+    // A public reply under a post holds text only.
+    isTextOnly() {
+      return !this.isOnPrivateNote && isCommentConversation(this.currentChat);
+    },
     wrapClass() {
       return {
         'is-note-mode': this.isNote,
       };
     },
     showAttachButton() {
-      if (this.isEditorDisabled) return false;
+      if (this.isEditorDisabled || this.isTextOnly) return false;
       return this.showFileUpload || this.isNote;
     },
     showAudioRecorderButton() {
-      if (this.isEditorDisabled) return false;
+      if (this.isEditorDisabled || this.isTextOnly) return false;
       if (this.isALineChannel || this.isATiktokChannel) {
         return false;
       }

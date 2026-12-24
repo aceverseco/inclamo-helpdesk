@@ -3,6 +3,7 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/shopper_requests')
 require Rails.root.join('custom/spec/support/ai_service_stubs')
+require Rails.root.join('custom/spec/support/meta_comments_stubs')
 
 # What deleting one shopper's data removes (docs/app-store-erasure.md §4.2):
 # the contacts that match at that moment, whole, with their conversations,
@@ -12,6 +13,7 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
   include_context 'with app provisioning'
   include ShopperRequests
   include AiServiceStubs
+  include MetaCommentsStubs
 
   let(:now) { Time.utc(2026, 11, 20, 10, 0, 0) }
   let(:account) { provisioned.account }
@@ -157,6 +159,72 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
       delete!(erasure)
 
       expect(Inclamo::CallConversation.where(account_id: account.id)).to be_empty
+    end
+
+    it 'inclamo_comment_threads: the shopper\'s comments under the store\'s posts, with what was done to them' do
+      post = create(:inclamo_comment_post, comment_account: create(:inclamo_comment_account, :with_inbox, account: account))
+      ContactInbox.create!(contact: shopper, inbox: post.comment_account.inbox, source_id: '5000000000000001')
+      thread = Inclamo::Comments::Mapping.find_or_create_thread!(post, author_id: '5000000000000001', author_name: 'Pat Example')
+      comment = create(:inclamo_comment, thread: thread)
+      action = create(:inclamo_comment_action, comment: comment, kind: 'public_reply', content: 'It is 49 pounds')
+      kept = create(:inclamo_comment, thread: create(:inclamo_comment_thread, commented_post: post))
+
+      delete!(erasure)
+
+      expect(Inclamo::CommentThread.where(account_id: account.id)).to eq([kept.thread])
+      expect(Inclamo::Comment.where(account_id: account.id).where.not(text: nil)).to eq([kept])
+      expect(comment.reload).to have_attributes(thread_id: nil, message_id: nil, author_id: nil, author_name: nil)
+      expect(Inclamo::CommentAction.exists?(action.id)).to be(false)
+      expect(Conversation.exists?(thread.conversation_id)).to be(false)
+      expect(Inclamo::CommentPost.exists?(post.id)).to be(true)
+    end
+
+    # The person commented first and wrote to the Page afterwards, so Chatwoot made
+    # them a second contact, with the same id of the platform.
+    describe 'of a person the helpdesk has two contacts for' do
+      let(:page_inbox) { connect_page(account) }
+      let(:commented_post) { create(:inclamo_comment_post, comment_account: create(:inclamo_comment_account, :with_inbox, account: account, direct_inbox: page_inbox)) }
+      let(:thread) { Inclamo::Comments::Mapping.find_or_create_thread!(commented_post, author_id: '5000000000000001', author_name: 'Pat Example') }
+      let(:comment) { create(:inclamo_comment, thread: thread, text: 'I am Pat, where is my lamp?') }
+      let(:commenter) { thread.conversation.contact }
+      let(:direct) do
+        comment
+        ContactInboxWithContactBuilder.new(source_id: '5000000000000001', inbox: page_inbox, contact_attributes: { name: 'Pat Example', email: 'pat@example.com' }).perform
+      end
+
+      def nothing_of_the_comment
+        expect(comment.reload).to have_attributes(thread_id: nil, author_id: nil, author_name: nil, text: nil)
+        expect(Inclamo::CommentAction.where(comment_id: comment.id)).to be_empty
+        expect(Contact.exists?(commenter.id)).to be(false)
+      end
+
+      before do
+        shopper.destroy!
+        create(:inclamo_comment_action, comment: comment, kind: 'private_message', outcome: 'done', content: 'Dear Pat, we look into it')
+        create(:conversation, account: account, inbox: page_inbox, contact: direct.contact, contact_inbox: direct)
+        expect(direct.contact).not_to eq(commenter)
+      end
+
+      it 'deletes both, and the ticket counts both' do
+        request = erasure
+        expect(Inclamo::Erasure::TicketCard.new(request).as_json[:contacts].pluck(:id)).to contain_exactly(direct.contact_id, commenter.id)
+
+        delete!(request)
+
+        nothing_of_the_comment
+        expect(Contact.exists?(direct.contact_id)).to be(false)
+        expect(Conversation.where(contact_id: [commenter.id, direct.contact_id])).to be_empty
+      end
+
+      it 'deletes both when the ordinary deletion removes the one who wrote to the Page, and nobody else' do
+        other = create(:inclamo_comment, thread: create(:inclamo_comment_thread, commented_post: commented_post))
+
+        perform_enqueued_jobs { direct.contact.destroy! }
+
+        nothing_of_the_comment
+        expect(other.reload.text).to be_present
+        expect(Contact.exists?(other.thread.conversation.contact_id)).to be(true)
+      end
     end
 
     it 'inclamo_order_actions: actions in the shopper\'s conversations and on the listed orders' do

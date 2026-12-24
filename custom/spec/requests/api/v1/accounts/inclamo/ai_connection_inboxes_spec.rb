@@ -105,6 +105,17 @@ RSpec.describe 'Inclamo AI agent connection API: changing the inboxes', type: :r
       expect(links_of(record)).to eq([website.id])
     end
 
+    it 'neither lists nor takes an inbox of comments, which the team answers' do
+      stub = stub_ai_inbox_change(told: told)
+      comments = create(:inclamo_comment_account, :with_inbox, account: account).inbox
+
+      get path, headers: admin.create_new_auth_token, as: :json
+      expect(body['inboxes'].pluck('id')).to eq([website.id, email.id])
+      save([website.id, comments.id])
+      expect([response.status, body['error']]).to eq([422, 'invalid_inbox'])
+      expect(stub).not_to have_been_requested
+    end
+
     it "shows the AI service's refusal in its own words" do
       stub_ai_inbox_change(status: 422, body: { error: 'plan_limit', message: 'One inbox on this plan.' }, told: told)
 
