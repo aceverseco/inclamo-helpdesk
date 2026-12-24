@@ -432,6 +432,27 @@ to undo a link.
 The task works whether or not the secret is set, so accounts can be linked
 before provisioning is turned on.
 
+## The settings a storefront chat starts with
+
+A storefront chat is a website inbox with Chatwoot's defaults, except that it
+says "Typically replies in a day", has business hours on (Monday to Friday, 9
+to 17, in the time zone the app gave for the store) and shows the shopper no
+button that ends the conversation. The team changes any of this in the inbox's
+settings. An account whose time zone nobody gave keeps business hours off.
+
+Chats made before this are not changed by an upgrade. Give them the same
+settings with one run of
+
+```sh
+bundle exec rails inclamo:provisioning:storefront_chat_settings
+```
+
+It changes only what the store's team left at Chatwoot's defaults, and prints
+for each store which columns it changed. From then on an SLA policy that
+counts business hours only counts by those hours in these chats. Run it once: a
+team that later chooses one of those defaults on purpose would have it changed
+by a second run.
+
 ## A staff member's entry from the app
 
 The store app asks `POST .../stores/{shop_domain}/entry` with the email of the

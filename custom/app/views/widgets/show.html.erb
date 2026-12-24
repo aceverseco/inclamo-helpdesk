@@ -8,6 +8,7 @@
       window.chatwootWebChannel = {
         avatarUrl: <%= raw ERB::Util.json_escape(@web_widget.inbox.avatar_url.to_json) %>,
         hasAConnectedAgentBot: '<%= @web_widget.inbox.agent_bot&.name %>',
+        aiAgentAnswers: <%= Inclamo::WebsiteWidget::Voice.connection_for(@web_widget.inbox).present? %>,
         locale: '<%= @web_widget.account.locale %>',
         websiteName: <%= raw ERB::Util.json_escape(@web_widget.inbox.name.to_json) %>,
         websiteToken: '<%= @web_widget.website_token %>',

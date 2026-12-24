@@ -48,6 +48,15 @@ On a valid request from the store app for a store that has an active provisioned
 - **WHEN** the app sends a request whose storefront address is present and is not an HTTPS address
 - **THEN** the request is refused with a reason and the account has no new inbox
 
+### Requirement: A storefront inbox starts with settings a new store can keep
+
+A storefront inbox the helpdesk makes SHALL start with the reply time "in a day", with business hours on, Monday to Friday from 9:00 to 17:00 in the account's time zone, and without the shopper's button that ends the conversation. While the account's time zone is not known, business hours SHALL stay off. Every other setting SHALL be what a website inbox made in the dashboard starts with. All of them SHALL be the team's to change. The operator SHALL be able to give these settings once to the storefront inboxes made before; that SHALL change only what their team left as it was made.
+
+#### Scenario: The chat window of a new store
+
+- **WHEN** the app's request creates an account for a store in the time zone America/New_York, and a shopper writes in its storefront chat
+- **THEN** the inbox has the reply time "in a day" and business hours on in that time zone, and the shopper's window has no button that ends the conversation
+
 ### Requirement: An account has one storefront inbox
 
 The helpdesk SHALL keep at most one inbox per account as the storefront inbox made this way. A request for an account that has its storefront inbox SHALL answer with the same inbox and the same token, SHALL say it already existed, and SHALL NOT create an inbox or change its name, its address or any of its settings. Two requests arriving together SHALL end with one inbox. Website inboxes the team made themselves SHALL NOT be counted, changed or reported.
