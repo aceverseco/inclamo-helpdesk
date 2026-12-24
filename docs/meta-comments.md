@@ -253,10 +253,29 @@ A comment deleted at Meta loses its text and link here. When it was the shopper'
 last one under the post, their name goes too; only Meta's ids stay, so that the
 comment does not come back.
 
-Removing the inbox or the account deletes all of it. A request to erase a shopper
-cannot find comments: Meta names a commenter by an id of its own, and never by an
-email, a phone or a customer of the store. Deleting such a comment on the
-Comments page deletes it at Meta and its text here.
+Removing the inbox or the account deletes all of it.
+
+### When a commenter asks for their data to be deleted
+
+A request about one shopper of the store cannot find comments: Meta names a
+commenter by an id of its own, and never by an email, a phone or a customer of
+the store. Ask the person for the link to their comment, or for the link to the
+post and the name they commented under. In the rails container:
+
+```sh
+bundle exec rails inclamo:erasure:commenter LINK='<link>' NAME='<name>'
+bundle exec rails inclamo:erasure:commenter THREAD=<number> CONFIRM=yes
+```
+
+The first lists whom it may be about, namesakes too, and changes nothing. A link
+to a comment needs no name; a name needs no link, for a link that Facebook has
+shortened does not match. The second erases, in every account, what that person
+wrote under the posts, their name and id, and the text of the store's replies to
+them. An empty mark of each comment stays, so that it does not come in again.
+
+The comments are still on Facebook or Instagram until the person or the store
+deletes them there; **Delete** on the Comments page does both at once. After a
+restore from a backup the command has to be run again.
 
 ### One Page in several accounts
 
