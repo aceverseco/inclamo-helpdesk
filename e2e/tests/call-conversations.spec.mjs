@@ -62,6 +62,12 @@ const filed = async (fixture, name, overrides = {}) => {
 };
 const conversation = async id => (await admin.get(`/conversations/${id}`)).body;
 const labelsOf = async id => (await admin.get(`/conversations/${id}/labels`)).body.payload || [];
+// Whether the conversation is in a team queue: the list the dashboard gets for it.
+const inQueue = async (key, id) => {
+  const queue = (await admin.get('/inclamo/team_queues')).body.queues.find(entry => entry.key === key);
+  const answer = await admin.post('/conversations/filter', { payload: queue.query.payload });
+  return (answer.body.data?.payload || answer.body.payload || []).some(entry => entry.id === id);
+};
 const contact = async id => (await admin.get(`/contacts/${id}`)).body.payload;
 const phoneCalls = async () => (await admin.get(`/conversations?inbox_id=${phoneInboxId}&status=all&assignee_type=all`)).body.data.meta.all_count;
 // Files what must be refused, and checks that the Phone inbox got nothing.
@@ -253,14 +259,16 @@ test('Two filings at once', async () => {
 test('A request for the team', async () => {
   const answer = await filed('team-request', 'team-request');
 
-  expect((await conversation(answer.conversation_id)).status).toBe('resolved');
+  expect((await conversation(answer.conversation_id)).status).toBe('open');
   expect((await labelsOf(answer.conversation_id)).sort()).toEqual(['inclamo_call', 'inclamo_escalation', 'inclamo_handover', 'inclamo_inbound']);
+  expect(await inQueue('ai_handover', answer.conversation_id)).toBe(true);
 });
 
 test('An urgent request', async () => {
   const answer = await filed('team-request', 'urgent', { priority: 'urgent' });
 
-  expect(await conversation(answer.conversation_id)).toMatchObject({ status: 'resolved', priority: 'urgent' });
+  expect(await conversation(answer.conversation_id)).toMatchObject({ status: 'open', priority: 'urgent' });
+  expect(await inQueue('urgent', answer.conversation_id)).toBe(true);
 });
 
 test('A resolved call', async () => {
@@ -268,6 +276,7 @@ test('A resolved call', async () => {
 
   expect((await conversation(answer.conversation_id)).status).toBe('resolved');
   expect(await labelsOf(answer.conversation_id)).toContain('inclamo_resolved');
+  expect(await inQueue('ai_handover', answer.conversation_id)).toBe(false);
 });
 
 test("A label of someone else's", async () => {
@@ -349,7 +358,15 @@ test('The agent bot stays quiet', async () => {
 });
 
 test('No notification for each turn', async ({ page }) => {
-  // An agent of the Phone inbox who is online: Chatwoot would assign an open conversation to them.
+  // Chatwoot assigns the oldest open conversations first and at most five to
+  // an agent in five minutes: the calls of the tests before this one are
+  // closed, so this call is the one the Phone inbox has to assign.
+  for (;;) {
+    const open = (await admin.get(`/conversations?inbox_id=${phoneInboxId}&status=open&assignee_type=all`)).body.data.payload;
+    if (!open.length) break;
+    for (const entry of open) await admin.post(`/conversations/${entry.id}/toggle_status`, { status: 'resolved' });
+  }
+  // The Phone inbox assigns by itself to the agents of the inbox who are online.
   await admin.post('/inbox_members', { inbox_id: phoneInboxId, user_ids: [agent.userId] });
   await admin.patch(`/inboxes/${phoneInboxId}`, { enable_auto_assignment: true });
   await signIn(page, users.agent);
@@ -363,6 +380,33 @@ test('No notification for each turn', async ({ page }) => {
 
   const answer = await filed('team-request', 'forty', { turns });
 
+  const assigned = await eventually(() => conversation(answer.conversation_id), record => record.meta.assignee?.id === agent.userId, { timeout: 45_000 });
+  expect(assigned.status).toBe('open');
+  const about = notifications => notifications.filter(entry => entry.primary_actor?.id === answer.conversation_id || entry.primary_actor_id === answer.conversation_id);
+  const mine = await eventually(
+    async () => about((await agent.get('/notifications')).body.data.payload),
+    list => list.some(entry => entry.notification_type === 'conversation_assignment'),
+    { timeout: 45_000 }
+  );
+  await new Promise(resolve => setTimeout(resolve, 5_000));
+  const later = about((await agent.get('/notifications')).body.data.payload);
+  expect(mine.some(entry => entry.notification_type === 'conversation_assignment')).toBe(true);
+  expect(later.filter(entry => /new_message/.test(entry.notification_type))).toEqual([]);
+  expect(later.filter(entry => entry.secondary_actor?.message_type !== undefined && !entry.secondary_actor?.private)).toEqual([]);
+});
+
+// Runs after the scenario above: its agent is in the Phone inbox, which assigns by itself.
+test('A resolved call is assigned to nobody', async ({ page }) => {
+  await signIn(page, users.agent);
+  await page.goto(`/app/accounts/${account}/dashboard`);
+  await eventually(
+    async () => (await admin.get('/agents')).body.find(entry => entry.id === agent.userId)?.availability_status,
+    status => status === 'online',
+    { timeout: 45_000 }
+  );
+
+  const answer = await filed('resolved-inbound', 'nobody');
+
   // Assignment and notifications happen in the background; leave them time.
   await new Promise(resolve => setTimeout(resolve, 10_000));
   const record = await conversation(answer.conversation_id);
@@ -371,7 +415,7 @@ test('No notification for each turn', async ({ page }) => {
   const about = (await agent.get('/notifications')).body.data.payload.filter(
     entry => entry.primary_actor?.id === answer.conversation_id || entry.primary_actor_id === answer.conversation_id
   );
-  expect(about).toEqual([]);
+  expect(about.filter(entry => entry.notification_type === 'conversation_assignment')).toEqual([]);
 });
 
 // --- No payment card number is stored ---------------------------------------------
