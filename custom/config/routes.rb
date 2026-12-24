@@ -194,6 +194,10 @@ namespace :api, defaults: { format: 'json' } do
             post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
             post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
           end
+          # Message templates of the account's WhatsApp Cloud API numbers.
+          resource :whatsapp_templates, only: [:create, :destroy] do
+            post :refresh
+          end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do
               post :recheck
