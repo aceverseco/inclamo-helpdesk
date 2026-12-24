@@ -19,8 +19,10 @@
 # The store app's tests talk to a stand-in app that signs with a secret made for
 # this stack, and to a second helpdesk process that was given no such secret.
 # The TikTok Shop channel's tests talk to a stand-in TikTok Shop that signs with
-# an app secret made for this stack, and those of the comments under posts to a
-# stand-in Meta and a stand-in TikTok API for Business that do the same.
+# an app secret made for this stack.
+# The gallery of published posts, the comments page and the Comments section ask a
+# stand-in for Meta's Graph API and one for TikTok API for Business, with apps
+# whose secrets are made for this stack; they send signed events too.
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 

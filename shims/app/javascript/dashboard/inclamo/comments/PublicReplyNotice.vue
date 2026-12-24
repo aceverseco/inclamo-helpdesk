@@ -36,9 +36,9 @@ const target = computed(() => {
 <template>
   <span class="inclamo-ref mx-2 inline-flex min-w-0 items-center gap-1 text-xs font-medium text-n-amber-11">
     <Globe class="size-3.5 shrink-0" aria-hidden="true" />
-    <span class="shrink-0" data-testid="inclamo-public-reply">{{ t('COMMENTS.CARD.PUBLIC_REPLY') }}</span>
+    <span class="shrink-0" data-testid="inclamo-public-reply">{{ t('SOCIAL_COMMENTS.CARD.PUBLIC_REPLY') }}</span>
     <span v-if="target?.content" class="max-w-60 truncate font-normal text-n-slate-11" :title="target.content" data-testid="inclamo-reply-target">
-      {{ t('COMMENTS.CARD.REPLY_TARGET', { text: target.content }) }}
+      {{ t('SOCIAL_COMMENTS.CARD.REPLY_TARGET', { text: target.content }) }}
     </span>
   </span>
 </template>

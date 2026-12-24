@@ -14,6 +14,12 @@ that a hosted service or its external dependencies are operational.
 - Validate receipt, reply threading and sender identity with the mailbox
   provider configured for your installation. Validate transaction-email
   delivery separately from inbox configuration.
+- [Posts & Reels](posts-and-reels.md) reads the published posts of connected
+  Facebook Pages and their linked Instagram accounts. The tests run it against
+  the included stand-in for Meta; validate it with your own Page and Meta app.
+- [Comments](meta-comments.md) on Facebook and Instagram are not taken in by this
+  source revision. Access to them can be given in the accounts the operator
+  names; it is tested against the same stand-in and not verified with Meta.
 - A Phone inbox does not enable telephony. Finished-call ingestion, automated
   hosted provisioning, Shopify OAuth and Shopify sign-in are not provided by
   this source revision.

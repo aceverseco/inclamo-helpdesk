@@ -34,21 +34,58 @@ setup_account = Account.find_or_create_by!(name: 'E2E Setup')
 admin = User.find_by!(email: ENV.fetch('STAND_ADMIN_EMAIL'))
 AccountUser.find_or_create_by!(account: setup_account, user: admin) { |member| member.role = :administrator }
 
-# The store of the comments under posts: its connected Page and the Instagram
-# account linked to it, which the stand-in Meta plays (e2e/lib/meta.mjs names the
-# same ids and token). Nothing answers the subscription Chatwoot asks for as a
-# Page's channel is made: in this stack Facebook's address leads nowhere.
-# Chatwoot reads Meta's app from its own settings, which a fresh database holds
-# empty, and the environment's do not replace them.
-%w[FB_APP_ID FB_APP_SECRET].each { |name| InstallationConfig.find_or_initialize_by(name: name).update!(value: ENV.fetch(name)) }
-comments_account = Account.find_or_create_by!(name: 'E2E Comments')
-page = Channel::FacebookPage.find_or_create_by!(account: comments_account, page_id: '100000000000990') do |channel|
-  channel.assign_attributes(page_access_token: 'e2e-page-token', user_access_token: 'e2e-user-token', instagram_id: '17840000000000990')
+# An account with two Facebook Pages for the gallery of published posts. The
+# agent works in the inbox of the first Page only, and the second
+# administrator is an agent here, with no inbox: who sees which Page is under
+# test. The Pages, the Instagram account and the tokens are invented; the
+# stand-in Meta is told the same ones (e2e/lib/meta.mjs).
+meta_account = Account.find_or_create_by!(name: 'E2E Meta')
+agent = User.find_by!(email: ENV.fetch('STAND_AGENT_EMAIL'))
+{ admin => :administrator, agent => :agent, second => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: meta_account, user: user) { |member| member.role = role }
 end
-page_inbox = page.inbox || comments_account.inboxes.create!(name: 'E2E Comments Page', channel: page)
-{ admin => :administrator, User.find_by!(email: ENV.fetch('STAND_AGENT_EMAIL')) => :agent }.each do |user, role|
-  AccountUser.find_or_create_by!(account: comments_account, user: user) { |member| member.role = role }
-  InboxMember.find_or_create_by!(inbox: page_inbox, user: user)
+[
+  { page_id: '118000000000901', instagram_id: '17841400000000901', name: 'E2E Lamps', members: [agent] },
+  { page_id: '118000000000902', instagram_id: nil, name: 'E2E Outlet', members: [] }
+].each do |page|
+  token = "e2e-page-token-#{page[:page_id]}"
+  channel = meta_account.facebook_pages.find_or_initialize_by(page_id: page[:page_id])
+  # A new Page inbox subscribes the Page to webhooks at Facebook once it is
+  # saved; an invented token has nothing to ask there.
+  channel.define_singleton_method(:subscribe) { true }
+  channel.update!(instagram_id: page[:instagram_id], page_access_token: token, user_access_token: token)
+  inbox = Inbox.find_or_create_by!(account: meta_account, channel: channel) { |made| made.name = page[:name] }
+  page[:members].each { |user| InboxMember.find_or_create_by!(inbox: inbox, user: user) }
+end
+
+# The store of the comments under posts (e2e/lib/comments.mjs): one Page with its
+# Instagram account, whose inbox the administrator and the agent work in. The
+# tests set its comments up themselves, as an administrator does.
+commented_account = Account.find_or_create_by!(name: 'E2E Social Comments')
+{ admin => :administrator, agent => :agent }.each do |user, role|
+  AccountUser.find_or_create_by!(account: commented_account, user: user) { |member| member.role = role }
+end
+commented = commented_account.facebook_pages.find_or_initialize_by(page_id: '118000000000990')
+commented.define_singleton_method(:subscribe) { true }
+commented.update!(instagram_id: '17841400000000990', page_access_token: 'e2e-page-token-118000000000990', user_access_token: 'e2e-user-token')
+commented_inbox = Inbox.find_or_create_by!(account: commented_account, channel: commented) { |made| made.name = 'E2E Comments Page' }
+[admin, agent].each { |user| InboxMember.find_or_create_by!(inbox: commented_inbox, user: user) }
+
+# The installation's Facebook app, the one the stand-in Meta knows
+# (dev/docker-compose.e2e.yaml). The empty rows Chatwoot is installed with would
+# win over the environment.
+%w[FB_APP_ID FB_APP_SECRET].each do |name|
+  InstallationConfig.find_or_initialize_by(name: name).update!(value: ENV.fetch(name))
+end
+
+# Two accounts for the comments page, both without an inbox: every test connects
+# Pages of its own (e2e/tests/meta-comment-access.spec.mjs). In the first the
+# agent and the second administrator are agents; the second account is for a
+# Page connected twice.
+{ 'E2E Comments' => { admin => :administrator, agent => :agent, second => :agent },
+  'E2E Comments Second' => { admin => :administrator } }.each do |name, members|
+  comments_account = Account.find_or_create_by!(name: name)
+  members.each { |user, role| AccountUser.find_or_create_by!(account: comments_account, user: user) { |member| member.role = role } }
 end
 
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches

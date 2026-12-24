@@ -16,6 +16,6 @@ export default {
     },
   },
   render() {
-    return h('button', { type: 'button', class: 'text-n-blue-text', 'data-testid': 'inclamo-comment-account-sign-in', onClick: this.startLogin }, t('COMMENTS.ACCOUNTS.SIGN_IN_AGAIN'));
+    return h('button', { type: 'button', class: 'text-n-blue-text', 'data-testid': 'inclamo-comment-account-sign-in', onClick: this.startLogin }, t('SOCIAL_COMMENTS.ACCOUNTS.SIGN_IN_AGAIN'));
   },
 };

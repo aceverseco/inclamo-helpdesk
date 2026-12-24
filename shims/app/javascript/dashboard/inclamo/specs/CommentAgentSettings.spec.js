@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import CommentsPage from '../comments/CommentsPage.vue';
+import CommentsWorkspace from '../comments/CommentsWorkspace.vue';
 import conversationRoutes from '../../routes/dashboard/conversation/conversation.routes.js';
 import en from '../locale/en.json';
 import { commentsApi } from '../comments/api';
@@ -10,7 +10,7 @@ import { DialogStub, flush } from './helpers';
 import { agentMode, agentOverview, proposal, refusal } from './commentFixtures';
 
 const role = vi.hoisted(() => ({ admin: true }));
-vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ subscribeAction: () => () => {} }) }));
+vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ subscribeAction: () => () => {} }), useMapGetter: vi.fn(), useStoreGetters: vi.fn() }));
 vi.mock('dashboard/composables/useAccount', () => ({ useAccount: () => ({ accountId: { value: 1 }, accountScopedRoute: (name, params) => ({ name, params }) }) }));
 vi.mock('dashboard/composables/useAdmin', async () => {
   const { computed } = await import('vue');
@@ -49,7 +49,7 @@ describe("the AI agent's settings in the Comments section", () => {
   const part = (category, name) => mode(category).find(`[data-testid="inclamo-ai-mode-${name}"]`);
   const show = async (overview = agentOverview(), props = { view: 'agent' }) => {
     commentsApi.agent.mockImplementation(() => answers(overview));
-    wrapper = mount(CommentsPage, { props: { accountId: 1, ...props }, global: { stubs } });
+    wrapper = mount(CommentsWorkspace, { props: { accountId: 1, ...props }, global: { stubs } });
     await flush();
   };
 
@@ -69,7 +69,7 @@ describe("the AI agent's settings in the Comments section", () => {
   });
 
   it('has addresses of its own', () => {
-    const views = conversationRoutes.routes.map(route => [route.name, route.props({ params: { accountId: 1 }, query: {} }).view]);
+    const views = conversationRoutes.routes.filter(route => route.props).map(route => [route.name, route.props({ params: { accountId: 1 }, query: {} }).view]);
     expect(views).toContainEqual([COMMENTS_DRAFTS_ROUTE, 'drafts']);
     expect(views).toContainEqual([COMMENTS_AGENT_ROUTE, 'agent']);
   });
@@ -194,7 +194,7 @@ describe("the AI agent's settings in the Comments section", () => {
 
   it('can be asked again when it could not be loaded', async () => {
     commentsApi.agent.mockRejectedValue(new Error('offline'));
-    wrapper = mount(CommentsPage, { props: { accountId: 2, view: 'agent' }, global: { stubs } });
+    wrapper = mount(CommentsWorkspace, { props: { accountId: 2, view: 'agent' }, global: { stubs } });
     await nextTick();
     expect(at('inclamo-ai-settings').attributes('data-state')).toBe('loading');
     await flush();
@@ -233,7 +233,7 @@ describe("the AI agent's settings in the Comments section", () => {
   });
 
   it('has words for every kind of comment, mode and stop the helpdesk knows', () => {
-    const { CATEGORIES, SETTINGS, STOPS } = en.COMMENTS.AI;
+    const { CATEGORIES, SETTINGS, STOPS } = en.SOCIAL_COMMENTS.AI;
     const categories = [
       'spam', 'scam', 'abuse', 'wants_to_buy', 'product_question', 'praise', 'order_question',
       'personal_data', 'complaint', 'threat', 'competitor', 'other_language', 'other',

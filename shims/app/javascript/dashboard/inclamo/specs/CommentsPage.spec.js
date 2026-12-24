@@ -1,253 +1,324 @@
+// Settings → Comments: what the page says of each source, and offers.
+import { h, KeepAlive, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
-import { nextTick } from 'vue';
-import CommentsPage from '../comments/CommentsPage.vue';
-import { commentsApi } from '../comments/api';
-import { loadComments } from '../comments/state';
-import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
-import { DialogStub, flush } from './helpers';
-import { conversation, lamp, post, refusal } from './commentFixtures';
+import { validateLoggedInRoutes } from 'dashboard/helper/routeHelpers';
+import settingsRoutes from 'dashboard/routes/dashboard/settings/settings.routes';
+import CommentsPage from '../comments/CommentsPage.vue';
+import settingsPages from '../settingsPages';
+import { setLanguage } from '../i18n';
+import en from '../locale/en.json';
+import { flush, RouterLinkStub, SettingsHeaderStub } from './helpers';
+import { allById, byId, dialogStubs, FACEBOOK, INSTAGRAM, later, refusal, teachDialog } from './publicationHelpers';
+import { buttonsOf, comments, DEAD, facebook, instagram, nameOf, RECEIVES_ONLY, REFUSED, row, setup, showPage, startHelpdesk, textOf, unread } from './commentHelpers';
 
-const onAction = vi.hoisted(() => ({ current: null }));
-vi.mock('dashboard/composables/store', () => ({
-  useStore: () => ({
-    subscribeAction: listener => {
-      onAction.current = listener;
-      return () => {};
-    },
-  }),
-}));
-vi.mock('dashboard/composables/useAccount', () => ({ useAccount: () => ({ accountId: { value: 1 }, accountScopedRoute: (name, params) => ({ name, params }) }) }));
-vi.mock('dashboard/composables/useAdmin', () => ({ useAdmin: () => ({ isAdmin: { value: false } }) }));
-// Chatwoot's sign-in window; its own test is CommentAccounts.spec.js.
-vi.mock('../comments/PageSignIn', () => ({ default: { template: '<i />' } }));
+vi.mock('dashboard/composables/store', async () => {
+  const { ref: made } = await import('vue');
+  return { useMapGetter: () => made(false), useStore: () => ({ dispatch: vi.fn() }) };
+});
+vi.mock('dashboard/composables/useAccount', async () => {
+  const { ref: made } = await import('vue');
+  return { useAccount: () => ({ accountId: made(1) }) };
+});
+vi.mock('dashboard/routes/dashboard/settings/inbox/channels/whatsapp/utils', () => ({ setupFacebookSdk: vi.fn(async () => {}) }));
+vi.mock('dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue', async () => ({ default: (await import('./helpers')).SettingsHeaderStub }));
+vi.mock('dashboard/routes/dashboard/settings/settings.routes.chatwoot', () => ({ default: { routes: [] } }));
+vi.mock('dashboard/routes/dashboard/settings/SettingsWrapper.vue', () => ({ default: { name: 'SettingsWrapper' } }));
 
-const RouterLink = { props: ['to'], template: '<a :data-route="to.name" :data-params="JSON.stringify(to.params || {})"><slot /></a>' };
-const stubs = { RouterLink, Dialog: DialogStub, Avatar: true, Spinner: true };
-const account = (overrides = {}) => ({ id: 3, platform: 'facebook', name: 'Example Store', inbox_id: 30, enabled: true, receiving: true, unread_since: null, ...overrides });
-const page = { has_more: false, cursor: null };
-const answers = data => Promise.resolve({ data });
+let helpdesk;
+let wrapper;
+let toasts;
 
-describe('the page of posts with comments', () => {
-  let wrapper;
-  const show = async (props = {}) => {
-    wrapper = mount(CommentsPage, { props: { accountId: 1, ...props }, global: { stubs } });
+const show = async (sources, overrides) => {
+  helpdesk.axios.get.mockResolvedValue(comments(sources, overrides));
+  wrapper = await showPage();
+};
+const press = async (id, { twice = false } = {}) => {
+  const button = byId(wrapper, id);
+  button.element.focus();
+  button.element.click();
+  if (twice) button.element.click();
+  await flush();
+};
+
+beforeEach(() => {
+  teachDialog();
+  window.chatwootConfig = { fbAppId: 'fb-app', fbApiVersion: 'v22.0' };
+  helpdesk = startHelpdesk();
+  toasts = [];
+  emitter.on('newToastMessage', toast => toasts.push(toast.message));
+});
+afterEach(() => {
+  emitter.all.delete('newToastMessage');
+  wrapper?.unmount();
+  wrapper = null;
+  setLanguage('en');
+  vi.unstubAllGlobals();
+  delete window.chatwootConfig;
+});
+
+describe('a source on the comments page', () => {
+  const on = 'On since Dec 1, 2026';
+  const drafts = 'Questions about a product A draft, a person sends it';
+
+  it.each([
+    ['is off and may be set up', facebook(), 'off', ['Set up'], ['Off'], ['allowed']],
+    ['is off without any right', facebook({ access: REFUSED }), 'permission', ['Give access'], ['No access', 'not allowed to receive comments, reply to them or moderate them'], ['Private messages']],
+    ['is off without the right to receive', facebook({ access: { ...REFUSED, answer: true } }), 'permission', ['Give access'], ['No access', 'not allowed to receive comments.'], ['reply']],
+    ['is off, and Facebook ended the access', facebook({ access: DEAD }), 'reconnect', ['Connect again'], ['No access', 'Facebook no longer accepts the access'], ['do not come in']],
+    ['is off, and may only receive', facebook({ access: RECEIVES_ONLY }), 'off', ['Set up', 'Give access'], ['Off', 'not allowed to reply to comments or moderate them yet, only to receive them'], ['Private messages']],
+    ['is on', facebook({ setup: setup() }), 'on', [], [on, drafts, 'Requests for a link A draft, a person sends it'], ['allowed', 'Complaints']],
+    ['is on, with the choices made for it', facebook({ setup: setup({ modes: { link_request: 'automatic' } }) }), 'on', [], [on, drafts, 'Requests for a link The AI sends the reply by itself'], []],
+    ['is on, and may only receive', facebook({ setup: setup(), access: RECEIVES_ONLY }), 'on', ['Give access'], [on, 'not allowed to reply to comments', 'Private messages are not affected.', drafts], ['do not come in']],
+    ['was on, and may receive no more', facebook({ setup: setup(), access: REFUSED }), 'permission', ['Give access'], ['Stopped', 'New comments do not come in.', 'Private messages are not affected.', drafts], ['On since']],
+    ['was on, and lost what private messages need too', facebook({ setup: setup(), access: { ...REFUSED, private_messages: false } }), 'permission', ['Give access'], ['Stopped', 'New comments do not come in.'], ['Private messages']],
+    ['is on, may only receive, and lost what private messages need', facebook({ setup: setup(), access: { ...RECEIVES_ONLY, private_messages: false } }), 'on', ['Give access'], [on], ['Private messages']],
+    ['was on, and Facebook ended the access', facebook({ setup: setup(), access: DEAD }), 'reconnect', ['Connect again'], ['Stopped', 'New comments do not come in', 'keeps the choices below', drafts], ['Private messages', 'On since']],
+    ['is set up, and Meta did not start', facebook({ setup: setup({ subscription: { status: 'failed', problem: 'unavailable' } }) }), 'failed', ['Try again'], ['Did not start', 'Meta did not start sending comments', drafts], ['On since']],
+    ['is set up, and Meta did not start, nor lets it reply', facebook({ access: RECEIVES_ONLY, setup: setup({ subscription: { status: 'failed', problem: 'permission' } }) }), 'failed', ['Try again', 'Give access'], ['Meta did not start sending comments', 'not allowed to reply'], []],
+    ['is set up, and Meta has not confirmed', facebook({ setup: setup({ subscription: { status: 'pending', checked_at: null } }) }), 'on', ['Check again'], ['Not started yet', 'Meta has not confirmed yet', drafts], ['On since']],
+    ['was asked about too often', facebook({ access: unread('rate_limited') }), 'unread', ['Check again'], ['Not checked', 'Meta did not say'], ['not allowed']],
+    ['could not be asked about', facebook({ setup: setup(), access: unread('unavailable') }), 'unread', ['Check again'], ['Not checked', 'Meta did not say', drafts], ['do not come in', 'On since']],
+  ])('%s', async (_, source, state, buttons, said, unsaid) => {
+    await show([source]);
+
+    const one = row(wrapper, FACEBOOK);
+    expect(one.attributes('data-state')).toBe(state);
+    expect(buttonsOf(one)).toEqual(buttons);
+    said.forEach(words => expect(textOf(one)).toContain(words));
+    unsaid.forEach(words => expect(textOf(one)).not.toContain(words));
+    // Neither a permission by Meta's name nor a text that is missing.
+    expect(one.html()).not.toMatch(/pages_|instagram_|COMMENTS\./);
+    expect(helpdesk.writes()).toEqual([]);
+  });
+
+  it('stands under its Page, beside the other one, each with its own state', async () => {
+    await show([facebook({ setup: setup() }), instagram({ access: { ...REFUSED, missing: ['instagram_manage_comments'] } }), facebook({ id: 'facebook:11', inbox_id: 4, name: 'Outlet' })]);
+
+    const pages = byId(wrapper, 'comments-page').findAll('section');
+    expect(pages.map(nameOf)).toEqual(['Example Lamps', 'Outlet']);
+    expect(pages.map(one => allById(one, 'comments-source').map(source => [source.attributes('data-source'), source.attributes('data-state')]))).toEqual([
+      [[FACEBOOK, 'on'], [INSTAGRAM, 'permission']],
+      [['facebook:11', 'off']],
+    ]);
+    expect(nameOf(row(wrapper, INSTAGRAM))).toBe('Instagram Example Lamps No access');
+  });
+
+  it('has buttons that say for which source they are, and why', async () => {
+    await show([facebook(), instagram({ access: REFUSED })]);
+
+    expect(nameOf(byId(wrapper, 'comments-setup'))).toBe('Set up Facebook Example Lamps');
+    const login = byId(wrapper, 'comments-login');
+    expect(nameOf(login)).toBe('Give access Instagram Example Lamps');
+    expect(document.getElementById(login.attributes('aria-describedby')).textContent).toContain('not allowed to receive comments');
+  });
+
+  it('is said in Ukrainian too', async () => {
+    setLanguage('uk');
+    await show([facebook({ setup: setup() }), instagram({ access: REFUSED })]);
+
+    expect(row(wrapper, FACEBOOK).text()).toContain('Увімкнено з');
+    expect(buttonsOf(row(wrapper, INSTAGRAM))).toEqual(['Надати доступ']);
+    expect(row(wrapper, INSTAGRAM).text()).toContain('Хелпдеск не має дозволу отримувати коментарі');
+  });
+});
+
+describe('the comments page', () => {
+  it('says what a helpdesk that takes no comments in can already have', async () => {
+    await show([facebook(), instagram({ access: REFUSED })], { receiver: false });
+
+    expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([`${en.COMMENTS.NOTES.NO_RECEIVER} ${en.COMMENTS.NOTES.AHEAD}`]);
+    expect(byId(wrapper, 'comments-setup').exists()).toBe(false);
+    expect(row(wrapper, FACEBOOK).text()).toContain('all the access it needs');
+    expect(buttonsOf(row(wrapper, INSTAGRAM))).toEqual(['Give access']);
+  });
+
+  it('does not say that comments come in while the helpdesk takes none in', async () => {
+    await show([facebook({ setup: setup() })], { receiver: false });
+
+    expect(row(wrapper, FACEBOOK).text()).toContain('Not started yet');
+    expect(row(wrapper, FACEBOOK).text()).not.toContain('On since');
+  });
+
+  it('says that the installation has no Facebook app, and offers no login nor another look', async () => {
+    await show([facebook({ access: unread('unavailable') }), instagram({ access: unread('unavailable') })], { app: false });
+
+    expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([en.COMMENTS.NOTES.NO_APP]);
+    expect(wrapper.findAll('[data-testid="comments-source"] button')).toHaveLength(0);
+  });
+
+  it('does not promise access ahead of time where there is no Facebook app', async () => {
+    await show([facebook({ access: unread('unavailable') })], { app: false, receiver: false });
+
+    expect(allById(wrapper, 'comments-note').map(note => note.text())).toEqual([en.COMMENTS.NOTES.NO_RECEIVER, en.COMMENTS.NOTES.NO_APP]);
+  });
+
+  it('leads to connecting a Page when there is none', async () => {
+    await show([]);
+
+    expect(byId(wrapper, 'comments-empty').text()).toContain('No Facebook Page is connected');
+    expect(byId(wrapper, 'comments-empty').find('a').attributes('data-route')).toBe('settings_inbox_new');
+  });
+
+  it.each([
+    ['cannot be reached', () => new Error('offline'), en.COMMENTS.FAILED],
+    ['does not offer comments to the account', () => refusal(404, { error: 'not_offered', message: 'x' }), en.COMMENTS.ERRORS.not_offered],
+  ])('says so when the helpdesk %s, and can be loaded again', async (_, failure, words) => {
+    helpdesk.axios.get.mockRejectedValueOnce(failure());
+    helpdesk.axios.get.mockResolvedValue(comments([facebook()]));
+    wrapper = await showPage();
+
+    expect(byId(wrapper, 'comments-failed').attributes('role')).toBe('alert');
+    expect(byId(wrapper, 'comments-failed').text()).toContain(words);
+    await byId(wrapper, 'comments-failed').find('button').trigger('click');
     await flush();
-    await nextTick();
-  };
-  const at = name => wrapper.find(`[data-testid="${name}"]`);
-  const all = name => wrapper.findAll(`[data-testid="${name}"]`);
-  const listed = () => all('inclamo-post').map(row => row.attributes('data-post-id'));
-
-  beforeEach(async () => {
-    window.globalConfig = { INCLAMO_COMMENTS: true };
-    vi.spyOn(commentsApi, 'accounts').mockImplementation(() => answers({ platforms: ['facebook'], permissions: [], accounts: [account()] }));
-    vi.spyOn(commentsApi, 'posts').mockImplementation(() => answers({ posts: [post()], page }));
-    vi.spyOn(commentsApi, 'post').mockImplementation(() => answers(post()));
-    vi.spyOn(commentsApi, 'conversations').mockImplementation(() => answers({ conversations: [conversation()], page }));
-    await loadComments(1);
-  });
-  afterEach(() => {
-    wrapper?.unmount();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-    delete window.globalConfig;
+    expect(byId(wrapper, 'comments-failed').exists()).toBe(false);
+    expect(row(wrapper, FACEBOOK).exists()).toBe(true);
   });
 
-  it('lists the posts with preview, ad mark and what waits, and opens one', async () => {
-    const quiet = post({ id: 6, platform: 'instagram', caption: null, preview_url: null, counts: { waiting: 0, received: 1, hidden: 0, older: 0 } });
-    commentsApi.posts.mockImplementation(() => answers({ posts: [post({ ad: true }), quiet], page }));
-    await show();
-
-    const [first, second] = all('inclamo-post');
-    expect(first.text()).toContain('Three lamps for a long evening');
-    expect(first.text()).toContain('Comments: 7');
-    expect(first.find('[data-testid="inclamo-post-waiting"]').text()).toBe('2 waiting');
-    expect(first.find('[data-testid="inclamo-post-ad"]').text()).toBe('Ad');
-    expect(first.find('[data-testid="inclamo-post-picture"]').attributes()).toMatchObject({ src: 'https://cdn.example.com/5.jpg', referrerpolicy: 'no-referrer' });
-    expect(first.attributes('data-route')).toBe('inclamo_comments_post');
-    expect(first.attributes('data-params')).toBe('{"postId":5}');
-
-    expect(second.text()).toContain('A post without text');
-    expect(second.text()).toContain('Instagram');
-    expect(second.find('[data-testid="inclamo-post-mark"]').exists()).toBe(true);
-    expect(second.find('[data-testid="inclamo-post-waiting"]').exists()).toBe(false);
-    expect(second.find('[data-testid="inclamo-post-ad"]').exists()).toBe(false);
-    expect(at('inclamo-comments-choose').exists()).toBe(true);
-  });
-
-  it("shows the platform's mark when a picture is no longer there", async () => {
-    await show();
-    await at('inclamo-post-picture').trigger('error');
-    expect(at('inclamo-post-picture').exists()).toBe(false);
-    expect(at('inclamo-post-mark').exists()).toBe(true);
-  });
-
-  it('says since when comments are not read, and why', async () => {
-    commentsApi.accounts.mockImplementation(() =>
-      answers({
-        accounts: [
-          account({ unread_since: '2026-12-20T09:30:00Z', receiving: false, stopped_reason: 'page_sign_in' }),
-          account({ id: 4, name: 'Example Shop', platform: 'instagram', enabled: false }),
-          account({ id: 8, name: 'Working Shop' }),
-          account({ id: 9, name: 'Silent Shop', receiving: false, read_error: 'a_code_nobody_knows' }),
-        ],
-      })
-    );
-    await show();
-
-    // Those that need attention, above the posts (CommentAccounts).
-    const accounts = all('inclamo-comment-account');
-    expect(accounts.map(one => one.find('[data-testid="inclamo-comment-account-name"]').text())).toEqual(['Example Store', 'Example Shop', 'Silent Shop']);
-    expect(accounts[0].find('[role="alert"]').text()).toMatch(/^Facebook no longer accepts the Page's sign-in\..+Since Dec 20, 2026/);
-    expect(accounts[1].text()).toContain('Comments are turned off');
-    expect(accounts[2].text()).toContain('Comments are not received');
-  });
-
-  it('shows the posts of one Page or account when there are several', async () => {
-    await show();
-    expect(at('inclamo-comments-account').exists()).toBe(false);
-    wrapper.unmount();
-
-    commentsApi.accounts.mockImplementation(() => answers({ accounts: [account(), account({ id: 4, name: 'Example Shop' })] }));
-    await show();
-    await at('inclamo-comments-account').setValue(4);
+  it('keeps the keyboard in place while it is loaded again, and after', async () => {
+    const answered = later();
+    helpdesk.axios.get.mockRejectedValueOnce(new Error('offline'));
+    helpdesk.axios.get.mockReturnValueOnce(answered.promise);
+    helpdesk.axios.get.mockResolvedValue(comments([facebook()]));
+    wrapper = await showPage();
+    const { element } = byId(wrapper, 'comments-failed').find('button');
+    element.focus();
+    element.click();
+    element.click();
     await flush();
-    expect(commentsApi.posts).toHaveBeenLastCalledWith({ comment_account_id: 4, after: undefined });
-  });
 
-  it('says that there is nothing yet, and lets a failed list be asked again', async () => {
-    commentsApi.posts.mockImplementation(() => answers({ posts: [], page }));
-    await show();
-    expect(at('inclamo-posts-none').text()).toContain('No comments yet.');
-    wrapper.unmount();
-
-    commentsApi.posts.mockRejectedValueOnce(new Error('offline'));
-    await show();
-    expect(at('inclamo-posts-failed').text()).toContain('The comments could not be loaded.');
-
-    commentsApi.posts.mockImplementation(() => answers({ posts: [post()], page }));
-    await at('inclamo-posts-retry').trigger('click');
+    expect(helpdesk.readings()).toEqual([false, false]);
+    expect(document.activeElement).toBe(element);
+    answered.reject(new Error('offline'));
     await flush();
-    expect(listed()).toEqual(['5']);
+    expect(document.activeElement).toBe(element);
+    element.click();
+    await flush();
+    expect(byId(wrapper, 'comments-failed').exists()).toBe(false);
+    expect(document.activeElement).toBe(byId(wrapper, 'comments-page').element);
   });
 
-  it('adds the next page below, and keeps it when the first one is read again', async () => {
-    vi.useFakeTimers();
-    const settle = () => vi.advanceTimersByTimeAsync(1);
-    const first = { posts: [post()], page: { has_more: true, cursor: 'next' } };
-    const second = { posts: [post(), post({ id: 1, caption: 'An older post' })], page };
-    commentsApi.posts.mockImplementation(({ after }) => answers(after ? second : first));
-    wrapper = mount(CommentsPage, { props: { accountId: 1 }, global: { stubs } });
-    await settle();
+  it('asks Meta again on request, once, and gives the keyboard a place to go on from', async () => {
+    await show([facebook({ access: unread('unavailable') })]);
+    const answered = later();
+    helpdesk.axios.get.mockReturnValue(answered.promise);
+    await press('comments-check', { twice: true });
 
-    await at('inclamo-posts-more').trigger('click');
-    await settle();
-    expect(commentsApi.posts).toHaveBeenLastCalledWith({ comment_account_id: undefined, after: 'next' });
-    expect(listed()).toEqual(['5', '1']);
-    expect(at('inclamo-posts-more').exists()).toBe(false);
-
-    // A message of another inbox changes nothing here; one of comments does, once.
-    commentsApi.posts.mockClear();
-    commentsApi.posts.mockImplementation(() => answers({ posts: [post({ id: 8, caption: 'A new post' }), post()], page: first.page }));
-    onAction.current({ type: 'addMessage', payload: { inbox_id: 99 } });
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(commentsApi.posts).not.toHaveBeenCalled();
-    onAction.current({ type: 'addMessage', payload: { inbox_id: 30 } });
-    emitter.emit('fetch_conversation_stats');
-    emitter.emit(BUS_EVENTS.WEBSOCKET_RECONNECT);
-    await vi.advanceTimersByTimeAsync(3000);
-    expect(commentsApi.posts).toHaveBeenCalledTimes(1);
-    expect(listed()).toEqual(['8', '5', '1']);
+    expect(helpdesk.readings()).toEqual([false, true]);
+    expect(byId(wrapper, 'comments-check').text()).toBe('Checking…');
+    expect(byId(wrapper, 'comments-check').attributes('aria-disabled')).toBe('true');
+    answered.resolve(comments([facebook()]));
+    await flush();
+    expect(row(wrapper, FACEBOOK).attributes('data-state')).toBe('off');
+    expect(document.activeElement).toBe(row(wrapper, FACEBOOK).element);
   });
 
-  describe('with a post open', () => {
-    it('shows the post, its product and its commenters, each with a way into the conversation', async () => {
-      const wordless = { ...conversation().last_comment, text: null, attachment_type: 'photo' };
-      commentsApi.post.mockImplementation(() => answers(post({ product: lamp, counts: { waiting: 1, received: 3, hidden: 1, older: 4 } })));
-      commentsApi.conversations.mockImplementation(() =>
-        answers({
-          conversations: [conversation({ comments: 3, hidden: 1, assignee: { id: 1, name: 'Nora Example' } }), conversation({ id: 13, status: 'resolved', last_comment: wordless })],
-          page,
-        })
-      );
-      await show({ postId: '5' });
+  it('says so when Meta still does not answer', async () => {
+    await show([facebook({ access: unread('unavailable') })]);
+    await press('comments-check');
 
-      expect(at('inclamo-post-caption').text()).toBe('Three lamps for a long evening');
-      expect(at('inclamo-post-open').attributes()).toMatchObject({ href: 'https://www.facebook.com/example/posts/5', rel: 'noopener noreferrer', target: '_blank' });
-      expect(at('inclamo-post-older').text()).toBe('Older comments, only counted: 4');
-      expect(at('inclamo-post-product-name').text()).toBe('Desk lamp');
+    expect(byId(wrapper, 'comments-notice').attributes('role')).toBe('alert');
+    expect(byId(wrapper, 'comments-notice').text()).toBe(en.COMMENTS.STILL_UNREAD);
+    expect(document.activeElement).toBe(byId(wrapper, 'comments-check').element);
+  });
 
-      const [first, second] = all('inclamo-commenter');
-      expect(first.attributes('data-route')).toBe('conversation_through_inbox');
-      expect(JSON.parse(first.attributes('data-params'))).toEqual({ inbox_id: 30, conversation_id: 12 });
-      ['Maya Example', 'How much is the lamp?', 'Comments: 3', 'With Nora Example'].forEach(text => expect(first.text()).toContain(text));
-      expect(first.find('[data-testid="inclamo-commenter-status"]').text()).toBe('Waiting');
-      expect(first.find('[data-testid="inclamo-commenter-hidden"]').text()).toBe('Hidden: 1');
-      expect(second.text()).toContain('A picture or a sticker without text');
-      expect(second.find('[data-testid="inclamo-commenter-status"]').text()).toBe('Resolved');
-      // The open post is marked in the list.
-      expect(at('inclamo-post').attributes('aria-current')).toBe('page');
-    });
+  it('does not blame Meta when the helpdesk itself did not answer', async () => {
+    await show([facebook({ access: unread('unavailable') })]);
+    helpdesk.axios.get.mockRejectedValue(new Error('offline'));
+    await press('comments-check');
 
-    it('shows the conversations with a hidden comment alone', async () => {
-      await show({ postId: '5' });
-      expect(at('inclamo-filter-hidden').text()).toBe('Hidden: 1');
-      commentsApi.conversations.mockImplementation(() => answers({ conversations: [], page }));
+    expect(byId(wrapper, 'comments-failed').text()).toContain(en.COMMENTS.FAILED);
+    expect(byId(wrapper, 'comments-notice').exists()).toBe(false);
+  });
 
-      await at('inclamo-filter-hidden').trigger('click');
+  describe('when Meta did not start sending comments', () => {
+    const failing = facebook({ setup: setup({ subscription: { status: 'failed', problem: 'unavailable' } }) });
+
+    it('tries again, once', async () => {
+      await show([failing, instagram()]);
+      const answered = later();
+      helpdesk.axios.post.mockReturnValue(answered.promise);
+      await press('comments-retry', { twice: true });
+
+      expect(helpdesk.writes()).toEqual([['comments/subscription', { source: FACEBOOK }]]);
+      expect(byId(wrapper, 'comments-retry').text()).toBe('Trying…');
+      answered.resolve({ data: { source: facebook({ setup: setup() }) } });
       await flush();
-
-      expect(commentsApi.conversations).toHaveBeenLastCalledWith('5', { filter: 'hidden', after: undefined });
-      expect(at('inclamo-filter-hidden').attributes('aria-pressed')).toBe('true');
-      expect(at('inclamo-conversations-none').text()).toBe('No comment under this post is hidden.');
+      expect(row(wrapper, FACEBOOK).attributes('data-state')).toBe('on');
+      expect(row(wrapper, INSTAGRAM).attributes('data-state')).toBe('off');
+      expect(document.activeElement).toBe(row(wrapper, FACEBOOK).element);
     });
 
-    it('says that a post is not there, and lets a failed one be asked again', async () => {
-      commentsApi.post.mockRejectedValueOnce(refusal(undefined, {}, 404));
-      await show({ postId: '99' });
-      expect(at('inclamo-post-gone').exists()).toBe(true);
+    it.each([
+      ['Meta still does not', () => Promise.resolve({ data: { source: failing } }), en.COMMENTS.STILL_FAILED],
+      ['the setup is gone', () => Promise.reject(refusal(422, { error: 'not_set_up' })), en.COMMENTS.ERRORS.not_set_up],
+      ['the helpdesk cannot be reached', () => Promise.reject(new Error('offline')), en.COMMENTS.ERRORS.no_answer],
+    ])('says so when %s', async (_, answered, words) => {
+      await show([failing]);
+      helpdesk.axios.post.mockImplementation(answered);
+      await press('comments-retry');
+
+      expect(byId(wrapper, 'comments-notice').text()).toBe(words);
+      expect(byId(wrapper, 'comments-retry').attributes('aria-disabled')).toBe('false');
+    });
+
+    it('leaves the keyboard on the source when the setup, and the button with it, is gone', async () => {
+      await show([failing]);
+      helpdesk.axios.post.mockRejectedValue(refusal(422, { error: 'not_set_up' }));
+      helpdesk.axios.get.mockResolvedValue(comments([facebook()]));
+      await press('comments-retry');
+
+      expect(row(wrapper, FACEBOOK).attributes('data-state')).toBe('off');
+      expect(document.activeElement).toBe(row(wrapper, FACEBOOK).element);
+    });
+
+    it('tells whoever has left the page how it ended', async () => {
+      const answered = later();
+      await show([failing]);
+      helpdesk.axios.post.mockReturnValue(answered.promise);
+      await press('comments-retry');
       wrapper.unmount();
-
-      commentsApi.post.mockRejectedValueOnce(new Error('offline'));
-      await show({ postId: '5' });
-      await at('inclamo-post-retry').trigger('click');
+      answered.resolve({ data: { source: failing } });
       await flush();
-      expect(all('inclamo-commenter')).toHaveLength(1);
+
+      expect(toasts).toEqual([en.COMMENTS.STILL_FAILED]);
     });
+  });
 
-    it('takes the product a person picks in the catalogue, and gives it up again', async () => {
-      const variant = { id: 'v1', title: 'White', price: { amount: '49.0', currency: 'USD' }, available_for_sale: false };
-      vi.spyOn(commentsApi, 'products').mockImplementation(() =>
-        answers({ products: [{ id: lamp.id, title: 'Desk lamp', image_url: null, online_store_url: lamp.url, variants: [variant] }], page })
-      );
-      vi.spyOn(commentsApi, 'confirmProduct').mockRejectedValueOnce(refusal('The store did not answer. Try again.', {}, 502));
-      vi.spyOn(commentsApi, 'removeProduct').mockImplementation(() => answers(post()));
-      await show({ postId: '5' });
+  it('drops a list that was asked for before a change and arrives after it', async () => {
+    const failing = facebook({ setup: setup({ subscription: { status: 'failed', problem: 'unavailable' } }) });
+    const slow = later();
+    const open = ref(true);
+    helpdesk.axios.get.mockResolvedValueOnce(comments([failing]));
+    helpdesk.axios.get.mockReturnValue(slow.promise);
+    helpdesk.axios.post.mockResolvedValue({ data: { source: facebook({ setup: setup() }) } });
+    // As Chatwoot's settings frame keeps the page while another one is open.
+    wrapper = mount({ render: () => h(KeepAlive, null, { default: () => (open.value ? h(CommentsPage) : h('p')) }) }, { global: { stubs: { ...dialogStubs, BaseSettingsHeader: SettingsHeaderStub, RouterLink: RouterLinkStub, WootLoadingState: true } }, attachTo: document.body });
+    await flush();
+    open.value = false;
+    await nextTick();
+    open.value = true;
+    await flush();
+    // Back on the page, it is read again.
+    expect(helpdesk.readings()).toEqual([false, false]);
+    await press('comments-retry');
+    slow.resolve(comments([failing]));
+    await flush();
 
-      await at('inclamo-post-product-choose').trigger('click');
-      await at('inclamo-product-query').setValue('lamp');
-      await at('inclamo-product-query').trigger('keydown.enter');
-      await flush();
-      expect(commentsApi.products).toHaveBeenCalledWith('lamp', undefined);
-      // The product as a whole, whichever of its variants is on sale.
-      expect(at('inclamo-product-variant').exists()).toBe(false);
-      await at('inclamo-product-name').trigger('click');
-      await flush();
-      expect(at('inclamo-post-product-problem').text()).toBe('The store did not answer. Try again.');
+    expect(row(wrapper, FACEBOOK).attributes('data-state')).toBe('on');
+  });
 
-      commentsApi.confirmProduct.mockImplementation(() => answers(post({ product: lamp })));
-      await at('inclamo-product-name').trigger('click');
-      await flush();
-      expect(commentsApi.confirmProduct).toHaveBeenLastCalledWith(5, 'gid://shopify/Product/11');
-      expect(at('inclamo-post-product').text()).toContain('Confirmed by Nora Example');
-      expect(at('inclamo-post-product-name').attributes('href')).toBe('https://example-store.com/products/desk-lamp');
-      expect(at('inclamo-post-product-dialog').exists()).toBe(false);
+  it('is for administrators: its line and its address', () => {
+    const entry = settingsPages.find(({ path }) => path === 'comments');
+    const route = settingsRoutes.routes.find(({ path }) => path.endsWith('/settings/comments'));
 
-      await at('inclamo-post-product-remove').trigger('click');
-      await flush();
-      expect(commentsApi.removeProduct).toHaveBeenCalledWith(5);
-      expect(at('inclamo-post-product-choose').exists()).toBe(true);
-    });
+    expect(entry.name).toBe('inclamo_meta_comments');
+    expect(entry.label()).toBe('Comments');
+    expect(route.children[0].name).toBe('inclamo_meta_comments');
+    // Chatwoot's own guard sends everybody else back to their conversations.
+    const opens = role => validateLoggedInRoutes({ ...route.children[0], params: { accountId: 1 } }, { accounts: [{ id: 1, role, status: 'active', permissions: [role] }] });
+    expect(opens('administrator')).toBeNull();
+    expect(opens('agent')).toBe('accounts/1/dashboard');
   });
 });

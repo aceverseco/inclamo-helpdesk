@@ -25,18 +25,18 @@ const passed = computed(() => (turn.value?.state === 'passed' ? reasonOfPass(tur
 // Left to the team without a proposal: the agent's note says why, when it wrote one.
 const left = computed(() => {
   if (shown.value.length || props.pending || !turn.value || turn.value.state === 'passed') return '';
-  if (turn.value.noted) return t('COMMENTS.AI.RECORD.NOTED');
-  return turn.value.state === 'finished' && turn.value.result === 'open' ? t('COMMENTS.AI.RECORD.NOTHING') : '';
+  if (turn.value.noted) return t('SOCIAL_COMMENTS.AI.RECORD.NOTED');
+  return turn.value.state === 'finished' && turn.value.result === 'open' ? t('SOCIAL_COMMENTS.AI.RECORD.NOTHING') : '';
 });
 </script>
 
 <template>
   <section v-if="shown.length || working || passed || left" class="flex flex-col gap-2" data-testid="inclamo-ai-comment">
-    <h5 v-if="!drafts.length" class="mb-0 text-xs font-medium text-n-slate-11">{{ t('COMMENTS.AI.RECORD.TITLE') }}</h5>
+    <h5 v-if="!drafts.length" class="mb-0 text-xs font-medium text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.RECORD.TITLE') }}</h5>
     <!-- In one list, so that a decided one stays the same element and keeps what it said. -->
     <AgentProposal v-for="one in [...drafts, ...records]" :key="one.id" :proposal="one" @decided="$emit('decided', $event)" @stale="$emit('stale')" />
-    <p v-if="working" role="status" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-working">{{ t('COMMENTS.AI.RECORD.WORKING') }}</p>
-    <p v-if="passed" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-passed">{{ t('COMMENTS.AI.RECORD.PASSED', { reason: passed }) }}</p>
+    <p v-if="working" role="status" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-working">{{ t('SOCIAL_COMMENTS.AI.RECORD.WORKING') }}</p>
+    <p v-if="passed" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-passed">{{ t('SOCIAL_COMMENTS.AI.RECORD.PASSED', { reason: passed }) }}</p>
     <p v-if="left" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-left">{{ left }}</p>
   </section>
 </template>

@@ -43,8 +43,8 @@ const state = account => {
 const reason = account => {
   const { group, code } = trouble(account);
   if (!code) return '';
-  const words = group === 'STOPPED' ? `COMMENTS.ACCOUNTS.REASONS.${code}` : `COMMENTS.ACCOUNTS.ERRORS.${code}`;
-  return has(words) ? t(words) : t('COMMENTS.ACCOUNTS.ERRORS.other', { code });
+  const words = group === 'STOPPED' ? `SOCIAL_COMMENTS.ACCOUNTS.REASONS.${code}` : `SOCIAL_COMMENTS.ACCOUNTS.ERRORS.${code}`;
+  return has(words) ? t(words) : t('SOCIAL_COMMENTS.ACCOUNTS.ERRORS.other', { code });
 };
 const working = computed(() => commentAccounts.value.filter(account => state(account) === 'RECEIVING'));
 const listed = computed(() => (opened.value ? commentAccounts.value : commentAccounts.value.filter(account => !working.value.includes(account))));
@@ -64,7 +64,7 @@ const run = async (account, call) => {
   try {
     await call();
   } catch (error) {
-    problem.value = { id: account.id, text: error.response?.data?.message || t('COMMENTS.ACCOUNTS.FAILED') };
+    problem.value = { id: account.id, text: error.response?.data?.message || t('SOCIAL_COMMENTS.ACCOUNTS.FAILED') };
   }
   await loadComments(accountId.value);
   busy.value = null;
@@ -85,10 +85,10 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
       data-testid="inclamo-comment-accounts-toggle"
       @click="opened = !opened"
     >
-      {{ t('COMMENTS.ACCOUNTS.TITLE') }}
+      {{ t('SOCIAL_COMMENTS.ACCOUNTS.TITLE') }}
       <ChevronDown :size="14" :class="{ 'rotate-180': opened }" aria-hidden="true" />
     </button>
-    <h2 v-else class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.ACCOUNTS.TITLE') }}</h2>
+    <h2 v-else class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.ACCOUNTS.TITLE') }}</h2>
     <ul v-if="listed.length" class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto p-px">
       <li
         v-for="account in listed"
@@ -100,34 +100,34 @@ const disconnect = account => run(account, () => commentsApi.disconnectTiktok(ac
         <div class="flex items-start justify-between gap-3">
           <span class="flex min-w-0 flex-col">
             <span class="truncate font-medium" data-testid="inclamo-comment-account-name">{{ account.name }}</span>
-            <span class="text-xs text-n-slate-11">{{ t(`COMMENTS.ACCOUNTS.PLATFORMS.${account.platform}`) }}</span>
+            <span class="text-xs text-n-slate-11">{{ t(`SOCIAL_COMMENTS.ACCOUNTS.PLATFORMS.${account.platform}`) }}</span>
           </span>
           <span
             class="shrink-0 text-xs"
             :class="{ 'text-n-teal-11': state(account) === 'RECEIVING', 'text-n-slate-11': state(account) === 'OFF', 'text-n-ruby-11': trouble(account) }"
             data-testid="inclamo-comment-account-state"
           >
-            {{ t(`COMMENTS.ACCOUNTS.STATES.${state(account)}`) }}
+            {{ t(`SOCIAL_COMMENTS.ACCOUNTS.STATES.${state(account)}`) }}
           </span>
         </div>
 
         <p v-if="trouble(account)" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-comment-account-trouble">
           {{ reason(account) }}
-          <template v-if="account.unread_since">{{ t('COMMENTS.ACCOUNTS.SINCE', { time: dateTime(account.unread_since) }) }}</template>
+          <template v-if="account.unread_since">{{ t('SOCIAL_COMMENTS.ACCOUNTS.SINCE', { time: dateTime(account.unread_since) }) }}</template>
         </p>
-        <p v-if="account.inbox_name" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
+        <p v-if="account.inbox_name" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-account-inbox">{{ t('SOCIAL_COMMENTS.ACCOUNTS.INBOX', { name: account.inbox_name }) }}</p>
 
         <WhereToBuy v-if="isAdmin && isConnectedTiktok(account) && account.enabled" :value="account.where_to_buy" :disabled="busy !== null" @change="where => sayWhereToBuy(account, where)" />
         <div v-if="isAdmin" class="flex flex-wrap gap-3 text-xs">
           <button v-if="canSwitch(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-switch" @click="turn(account)">
-            {{ account.enabled ? t('COMMENTS.ACCOUNTS.TURN_OFF') : t('COMMENTS.ACCOUNTS.TURN_ON') }}
+            {{ account.enabled ? t('SOCIAL_COMMENTS.ACCOUNTS.TURN_OFF') : t('SOCIAL_COMMENTS.ACCOUNTS.TURN_ON') }}
           </button>
           <PageSignIn v-if="canSignIn(account)" :inbox="{ id: account.direct_inbox_id }" @done="check(account)" />
           <router-link v-if="canConnect(account)" :to="accountScopedRoute('settings_inbox_new')" class="text-n-blue-text" data-testid="inclamo-comment-account-connect">
-            {{ t('COMMENTS.ACCOUNTS.CONNECT_PAGE') }}
+            {{ t('SOCIAL_COMMENTS.ACCOUNTS.CONNECT_PAGE') }}
           </router-link>
           <button v-if="canCheck(account)" type="button" class="text-n-blue-text disabled:opacity-50" :disabled="busy !== null" data-testid="inclamo-comment-account-check" @click="check(account)">
-            {{ busy === account.id ? t('COMMENTS.ACCOUNTS.CHECKING') : t('COMMENTS.ACCOUNTS.CHECK') }}
+            {{ busy === account.id ? t('SOCIAL_COMMENTS.ACCOUNTS.CHECKING') : t('SOCIAL_COMMENTS.ACCOUNTS.CHECK') }}
           </button>
           <TiktokDisconnect v-if="isConnectedTiktok(account)" :name="account.name" :disabled="busy !== null" @confirmed="disconnect(account)" />
         </div>

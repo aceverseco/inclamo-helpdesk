@@ -20,12 +20,12 @@ const confirm = () => {
 
 <template>
   <button v-if="!asked" type="button" class="text-n-ruby-11 disabled:opacity-50" :disabled="disabled" data-testid="inclamo-comment-account-disconnect" @click="asked = true">
-    {{ t('COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT') }}
+    {{ t('SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT') }}
   </button>
   <span v-else class="flex w-full flex-wrap items-center gap-3" data-testid="inclamo-comment-account-disconnect-confirm">
-    <span>{{ t('COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT_CONFIRM', { name }) }}</span>
+    <span>{{ t('SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT_CONFIRM', { name }) }}</span>
     <button type="button" class="text-n-ruby-11 disabled:opacity-50" :disabled="disabled" data-testid="inclamo-comment-account-disconnect-yes" @click="confirm">
-      {{ t('COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT') }}
+      {{ t('SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.DISCONNECT') }}
     </button>
     <button type="button" class="text-n-slate-11" @click="asked = false">{{ t('DIALOG.BACK') }}</button>
   </span>

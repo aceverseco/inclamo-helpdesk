@@ -1,0 +1,34 @@
+{
+  "variables": {
+    "ids": ["gid://shopify/Product/501", "gid://shopify/Product/502", "gid://shopify/Product/503", "gid://shopify/Product/504"]
+  },
+  "data": {
+    "nodes": [
+      {
+        "id": "gid://shopify/Product/501",
+        "title": "Winter boot",
+        "status": "ACTIVE",
+        "isGiftCard": false,
+        "onlineStoreUrl": "https://shop.example.com/products/winter-boot",
+        "featuredMedia": { "preview": { "image": { "url": "https://cdn.shopify.com/s/files/1/0001/files/winter-boot.jpg" } } }
+      },
+      {
+        "id": "gid://shopify/Product/502",
+        "title": "Summer sandal",
+        "status": "ARCHIVED",
+        "isGiftCard": false,
+        "onlineStoreUrl": null,
+        "featuredMedia": null
+      },
+      {
+        "id": "gid://shopify/Product/503",
+        "title": "Gift card",
+        "status": "ACTIVE",
+        "isGiftCard": true,
+        "onlineStoreUrl": null,
+        "featuredMedia": null
+      },
+      null
+    ]
+  }
+}

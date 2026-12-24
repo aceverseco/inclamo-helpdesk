@@ -16,6 +16,8 @@ import { useSidebarKeyboardShortcuts } from './useSidebarKeyboardShortcuts';
 import { vOnClickOutside } from '@vueuse/components';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import extensionSettingsPages from 'dashboard/inclamo/settingsPages';
+import extensionAccountPages from 'dashboard/inclamo/accountPages';
+import { useCommentsOffered } from 'dashboard/inclamo/comments/useCommentsOffered';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
 import WorkspaceNavigation from 'dashboard/inclamo/workspace/Navigation.vue';
@@ -223,6 +225,11 @@ useEventListener(document, 'touchmove', onResizeMove, { passive: false });
 useEventListener(document, 'touchend', onResizeEnd);
 
 const inboxes = useMapGetter('inboxes/getInboxes');
+const commentsOffered = useCommentsOffered({
+  accountId,
+  role: useMapGetter('getCurrentRole'),
+  inboxes,
+});
 const labels = useMapGetter('labels/getLabelsOnSidebar');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
@@ -800,6 +807,14 @@ const menuItems = computed(() => {
         },
       ],
     },
+    ...extensionAccountPages
+      .filter(page => page.visible(inboxes.value))
+      .map(page => ({
+        name: page.name,
+        label: page.label(),
+        icon: page.icon,
+        to: accountScopedRoute(page.name),
+      })),
     {
       name: 'Settings',
       label: t('SIDEBAR.SETTINGS'),
@@ -967,7 +982,10 @@ const menuItems = computed(() => {
           to: accountScopedRoute('billing_settings_index'),
         },
         ...extensionSettingsPages
-          .filter(page => !page.visible || page.visible())
+          .filter(
+            page =>
+              !page.visible || page.visible({ comments: commentsOffered.value })
+          )
           .map(page => ({
             name: `Settings ${page.name}`,
             label: page.label(),

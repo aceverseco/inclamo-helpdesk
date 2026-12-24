@@ -227,6 +227,22 @@ namespace :api, defaults: { format: 'json' } do
               get 'private_message/draft', to: '/api/v1/accounts/inclamo/comment_message_drafts#show'
             end
           end
+          # Published posts and Reels of the account's Facebook Pages and Instagram
+          # accounts, the product or link bound to each, and their comments: what
+          # Meta allows and what an administrator set up.
+          namespace :meta do
+            get 'publications', to: '/api/v1/accounts/inclamo/meta_publications#index'
+            post 'publications/more', to: '/api/v1/accounts/inclamo/meta_publications#more'
+            get 'products', to: '/api/v1/accounts/inclamo/meta_products#index'
+            get 'bindings', to: '/api/v1/accounts/inclamo/meta_bindings#index'
+            get 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#show'
+            put 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#update'
+            delete 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#destroy'
+            get 'comments', to: '/api/v1/accounts/inclamo/meta_comments#index'
+            post 'comments', to: '/api/v1/accounts/inclamo/meta_comments#create'
+            post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
+            post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
+          end
           namespace :shopify do
             resource :connection, only: [:show, :create, :destroy], controller: '/api/v1/accounts/inclamo/shopify_connections' do
               post :recheck

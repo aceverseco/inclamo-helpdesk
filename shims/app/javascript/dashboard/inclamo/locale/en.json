@@ -560,7 +560,9 @@
     "MORE": "More products",
     "UNAVAILABLE": "The store did not answer. Try again.",
     "MISSING_SCOPE": "The connected app lacks access: {scopes}.",
-    "UNAVAILABLE_VARIANT": "Not available"
+    "UNAVAILABLE_VARIANT": "Not available",
+    "NOT_CONNECTED": "No Shopify store is connected. An administrator can connect one.",
+    "CONNECTION_BROKEN": "The store connection needs attention: Shopify no longer accepts it. An administrator can reconnect it."
   },
   "NEW_ORDER": {
     "OPEN": "New order",
@@ -1421,7 +1423,7 @@
     "COUNT": "Open conversations in this queue",
     "NOT_AVAILABLE": "This queue is not available. Showing all conversations."
   },
-  "COMMENTS": {
+  "SOCIAL_COMMENTS": {
     "MENU": "Comments",
     "ACCOUNTS": {
       "TITLE": "Pages and accounts",
@@ -1989,6 +1991,237 @@
       "SEND": "Send card",
       "SENDING": "Sending",
       "SENT": "The product card was sent to the buyer."
+    }
+  },
+  "PUBLICATIONS": {
+    "TITLE": "Posts & Reels",
+    "SOURCE": "Facebook Page or Instagram account",
+    "ALL_SOURCES": "All accounts",
+    "SOURCE_LOST": "This account is no longer available to you. All your accounts are shown.",
+    "NETWORKS": {
+      "facebook": "Facebook",
+      "instagram": "Instagram"
+    },
+    "ORIGINAL": {
+      "facebook": "Open on Facebook",
+      "instagram": "Open on Instagram"
+    },
+    "REEL": "Reel",
+    "FILTER": "Filter by choice",
+    "FILTERS": {
+      "all": "All",
+      "unbound": "Nothing chosen",
+      "product": "With a product",
+      "link": "With a link"
+    },
+    "SEARCH": "Find a post",
+    "SEARCH_LABEL": "Search posts by caption, product or link",
+    "CLEAR_FILTERS": "Clear filters",
+    "REFRESH": "Refresh",
+    "LOADING": "Loading posts…",
+    "FAILED": "The posts could not be loaded.",
+    "RETRY": "Try again",
+    "MORE": "Show more",
+    "MORE_FAILED": "More posts could not be loaded. Try again, or refresh the list.",
+    "SEARCHED_TO": "Posts published since {date} have been searched so far.",
+    "SEARCH_FURTHER": "Search older posts",
+    "NO_CAPTION": "No caption",
+    "NO_PREVIEW": "No picture",
+    "EMPTY": {
+      "NO_SOURCES": "No Facebook Page is connected as an inbox yet. Its posts, and those of its Instagram account, will appear here.",
+      "NO_SOURCES_AGENT": "You are not a member of any Facebook Page inbox. Ask an administrator to add you to one.",
+      "CONNECT": "Connect a Page",
+      "NOTHING_FOUND": "No posts match these filters.",
+      "NOTHING_READ": "No posts to show. Not every account could be read.",
+      "NOTHING_PUBLISHED": "Nothing has been published yet."
+    },
+    "PROBLEMS": {
+      "reconnect": "“{name}” has to be connected again: {network} no longer accepts the helpdesk’s access, so its posts are not shown.",
+      "permission": "{network} does not let the helpdesk read the posts of “{name}”. It has to be connected again with every permission.",
+      "rate_limited": "{network} limits how often “{name}” can be read. Refresh a little later.",
+      "unavailable": "{network} did not give the posts of “{name}”. Refresh a little later.",
+      "reels": "The Reels of “{name}” could not be read. Its posts are shown.",
+      "ASK_ADMINISTRATOR": "Ask an administrator to do it."
+    },
+    "RECONNECT": {
+      "CONNECT": "Connect again",
+      "CONNECTING": "Connecting…",
+      "DONE": "The Page is connected again.",
+      "STILL_REFUSED": "Facebook still does not give access to the posts. Connect again and accept every permission it asks for.",
+      "BLOCKED": "Facebook’s window did not open. Allow pop-ups for this site and try again.",
+      "NOT_FINISHED": "The Facebook login was not finished. Nothing has changed.",
+      "NOT_LOADED": "Facebook’s login has not loaded yet. Try again in a moment. If that does not help, turn off ad blockers for this site and reload the page.",
+      "FAILED": "The Page was not connected. Log in to Facebook as someone who manages it, and allow access to it.",
+      "NO_APP": "This installation has no Facebook app set up; that has to be done first."
+    },
+    "CARD": {
+      "OPEN": "Choose a product or link for “{name}”",
+      "ORIGINAL": "{where}: “{name}”",
+      "BIND": "Product or link",
+      "CHOICE_FOR": "for “{name}”",
+      "NOT_BINDABLE": "Meta has not given all the details of this Reel yet, so nothing can be chosen for it. Refresh later."
+    },
+    "PRODUCT": {
+      "UNNAMED": "Product",
+      "inactive": "Not on sale in the store",
+      "missing": "Not found in the connected store",
+      "unknown": "Store details are unavailable now"
+    },
+    "EDITOR": {
+      "TITLE": "Publication settings",
+      "ABOUT": "Publication",
+      "CHOICE": "Product or link",
+      "KIND": "What to choose",
+      "PRODUCT": "Shopify product",
+      "LINK": "Link",
+      "READING": "Loading the current choice…",
+      "CHOSEN": "Chosen product",
+      "LINK_STILL_WORKS": "You can still save a link.",
+      "URL_LABEL": "Link to a product or collection",
+      "URL_PLACEHOLDER": "https://shop.example/collection",
+      "URL_HINT": "A link does not tell the price or the stock.",
+      "NOTE": "The choice applies to the whole publication. Saving sends nothing to anyone.",
+      "REMOVE": "Remove the choice",
+      "REMOVING": "Removing…",
+      "CANCEL": "Cancel",
+      "SAVE": "Save",
+      "SAVING": "Saving…"
+    },
+    "CONFLICT": {
+      "BY": "{name} changed this choice while you were editing.",
+      "BY_SOMEONE": "Someone else changed this choice while you were editing.",
+      "NOW": "Now it is: {choice}.",
+      "NOW_NOTHING": "Now nothing is chosen.",
+      "WHAT_NOW": "Your change is not saved. Repeat it to replace theirs, or cancel to keep it."
+    },
+    "SAVED": "Saved. Nothing was sent to anyone.",
+    "REMOVED": "The choice was removed. Nothing was sent to anyone.",
+    "NOT_SAVED": "The change to the publication was not saved. Open it again to check.",
+    "ERRORS": {
+      "invalid_url": "Enter the full address, starting with https:// or http://, without spaces.",
+      "link_with_password": "The address must not hold a user name or a password.",
+      "link_too_long": "The address is too long.",
+      "one_choice_required": "Choose a product from the catalogue, or give a link instead.",
+      "product_not_found": "The store does not have this product. Choose another one.",
+      "product_unavailable": "This product is not on sale: it is archived, a draft or a gift card. Choose another one.",
+      "publication_not_found": "This publication is no longer available to you. Close it and refresh the list.",
+      "other": "That did not work. Try again."
+    }
+  },
+  "COMMENTS": {
+    "TITLE": "Comments",
+    "INTRO": "New comments under your posts and Reels on Facebook and Instagram. Private messages keep their own settings. Comments written before the start are not taken in.",
+    "LOADING": "Loading the comments settings…",
+    "FAILED": "The comments settings could not be loaded.",
+    "RELOAD": "Try again",
+    "EMPTY": "No Facebook Page is connected as an inbox yet. Its comments, and those of its Instagram account, are set up here.",
+    "NOTES": {
+      "NO_RECEIVER": "This helpdesk does not take comments in yet.",
+      "AHEAD": "You can already give it access, so that it is ready when it does.",
+      "NO_APP": "This installation has no Facebook app set up, so it cannot get access to comments. That has to be done first."
+    },
+    "STATES": {
+      "off": "Off",
+      "on": "On since {date}",
+      "waiting": "Not started yet",
+      "no_access": "No access",
+      "stopped": "Stopped",
+      "failed": "Did not start",
+      "unread": "Not checked"
+    },
+    "TEXT": {
+      "ready": "The helpdesk has all the access it needs.",
+      "no_access": "The helpdesk is not allowed to receive comments, reply to them or moderate them.",
+      "no_receive": "The helpdesk is not allowed to receive comments.",
+      "no_answer": "The helpdesk is not allowed to reply to comments or moderate them yet, only to receive them.",
+      "stopped": "New comments do not come in.",
+      "private": "Private messages are not affected.",
+      "reconnect": "Facebook no longer accepts the access it gave to the helpdesk.",
+      "reconnect_stopped": "New comments do not come in: Facebook no longer accepts the access it gave to the helpdesk. Connecting again keeps the choices below.",
+      "failed": "Everything is set up, but Meta did not start sending comments.",
+      "waiting": "Meta has not confirmed yet that it sends comments. This can take a few minutes.",
+      "unread": "Meta did not say what the helpdesk is allowed to do. This usually passes by itself."
+    },
+    "ACTIONS": {
+      "SET_UP": "Set up",
+      "GIVE_ACCESS": "Give access",
+      "CONNECT": "Connect again",
+      "CONNECTING": "Connecting…",
+      "RETRY": "Try again",
+      "RETRYING": "Trying…",
+      "CHECK": "Check again",
+      "CHECKING": "Checking…"
+    },
+    "CATEGORIES": {
+      "product_question": "Questions about a product",
+      "link_request": "Requests for a link",
+      "complaint": "Complaints",
+      "criticism": "Criticism",
+      "insult": "Insults",
+      "spam": "Spam"
+    },
+    "MODES": {
+      "draft": "A draft, a person sends it",
+      "automatic": "The AI sends the reply by itself",
+      "staff": "Your team answers",
+      "skip": "Skipped"
+    },
+    "WIZARD": {
+      "TITLE": "Set up comments",
+      "STEP": "Step {step} of 2",
+      "WHO": "Who sends the replies?",
+      "WAYS": {
+        "draft": "A person checks first",
+        "automatic": "The AI sends by itself"
+      },
+      "HINTS": {
+        "draft": "Replies the AI prepares stay drafts until a person sends them.",
+        "automatic": "Replies the AI prepares are sent without a check, but only for the comments you choose."
+      },
+      "WHICH": "Which comments may it answer without a check?",
+      "CHOOSE": "Tick at least one kind of comment, or let a person check first.",
+      "REVIEW": "Check your choice",
+      "PRIVATE": "The settings of private messages stay as they are.",
+      "BACK": "Back",
+      "CANCEL": "Cancel",
+      "NEXT": "Continue",
+      "START": "Start receiving comments",
+      "STARTING": "Starting…"
+    },
+    "STARTED": "New comments come in from now on.",
+    "GIVEN": "The helpdesk has the access to comments now.",
+    "STILL_REFUSED": "Facebook did not allow everything. Try again and accept every permission it asks for.",
+    "NOT_SAID": "The new access is saved, but Meta has not said yet what it allows. Check again a little later.",
+    "STILL_FAILED": "Meta still does not send comments. Try again a little later.",
+    "STILL_UNREAD": "Meta still gives no answer. Try again a little later.",
+    "LOST": "The new login did not allow the helpdesk to: {abilities}.",
+    "ABILITIES": {
+      "pages_manage_metadata": "receive new messages and comments",
+      "business_management": "use Pages that belong to a business",
+      "pages_messaging": "write in Messenger",
+      "pages_show_list": "see the list of Pages",
+      "pages_read_engagement": "read posts on Facebook",
+      "pages_read_user_content": "read comments on Facebook",
+      "pages_manage_engagement": "reply to comments on Facebook and moderate them",
+      "instagram_basic": "read posts on Instagram",
+      "instagram_manage_messages": "write in Instagram Direct",
+      "instagram_manage_comments": "read comments on Instagram, reply to them and moderate them"
+    },
+    "ERRORS": {
+      "login_refused": "Facebook did not accept this login. Nothing has changed. Try again.",
+      "page_not_offered": "This login does not include the Page. Log in to Facebook as someone who manages it, and choose it when Facebook asks for which Pages. Nothing has changed.",
+      "fewer_permissions": "The earlier access was kept, because the new login allows less.",
+      "not_configured": "This installation has no Facebook app set up. That has to be done first.",
+      "meta_unavailable": "Meta did not answer. Nothing has changed. Try again a little later.",
+      "receiver_not_ready": "This helpdesk does not take comments in yet. Nothing has changed.",
+      "permission_missing": "Comments were not turned on: the helpdesk is not allowed to receive them any more.",
+      "already_set_up": "Someone else has set this up before you. Their choice is kept.",
+      "not_set_up": "These comments are not set up any more.",
+      "source_not_found": "This account is no longer connected to the helpdesk.",
+      "not_offered": "Comments are not available in this account yet.",
+      "forbidden": "Only an administrator can do this.",
+      "no_answer": "The helpdesk did not answer. Check the internet connection and try again.",
+      "other": "That did not work. Try again."
     }
   }
 }

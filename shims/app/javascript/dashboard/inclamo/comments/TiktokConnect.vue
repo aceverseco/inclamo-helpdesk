@@ -40,7 +40,7 @@ const connect = async () => {
     const { data } = await commentsApi.connectTiktok();
     window.open(data.authorize_url, '_self');
   } catch (error) {
-    problem.value = error.response?.data?.message || t('COMMENTS.ACCOUNTS.FAILED');
+    problem.value = error.response?.data?.message || t('SOCIAL_COMMENTS.ACCOUNTS.FAILED');
     busy.value = false;
   }
 };
@@ -59,13 +59,13 @@ onMounted(() => {
       :class="said === 'connected' ? 'bg-n-teal-3 text-n-teal-11' : 'bg-n-ruby-3 text-n-ruby-11'"
       data-testid="inclamo-comments-tiktok-result"
     >
-      {{ t(`COMMENTS.ACCOUNTS.TIKTOK.RESULTS.${said}`) }}
+      {{ t(`SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.RESULTS.${said}`) }}
     </p>
     <template v-if="canConnectTiktok">
       <button type="button" class="self-start p-0 text-n-blue-text disabled:opacity-50" :disabled="busy" data-testid="inclamo-comments-tiktok-connect" @click="connect">
-        {{ t('COMMENTS.ACCOUNTS.TIKTOK.CONNECT') }}
+        {{ t('SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.CONNECT') }}
       </button>
-      <span class="text-n-slate-11">{{ t('COMMENTS.ACCOUNTS.TIKTOK.CONNECT_NOTE') }}</span>
+      <span class="text-n-slate-11">{{ t('SOCIAL_COMMENTS.ACCOUNTS.TIKTOK.CONNECT_NOTE') }}</span>
     </template>
     <p v-if="problem" role="alert" class="mb-0 text-n-ruby-11" data-testid="inclamo-comments-tiktok-problem">{{ problem }}</p>
   </div>

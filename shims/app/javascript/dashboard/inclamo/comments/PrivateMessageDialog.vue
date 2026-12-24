@@ -33,7 +33,7 @@ const unread = ref('');
 let asked = 0;
 
 const platform = computed(() => platformName(props.post.platform));
-const find = (query, after) => commentsApi.products(query, after);
+const lookup = question => commentsApi.products(question);
 
 const prepare = async productId => {
   asked += 1;
@@ -86,7 +86,7 @@ const price = computed(() => {
   const now = draft.value?.product.price;
   if (!now) return '';
   const written = money(now.amount, now.currency);
-  return now.from ? t('COMMENTS.PRIVATE_MESSAGE.PRICE_FROM', { price: written }) : written;
+  return now.from ? t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.PRICE_FROM', { price: written }) : written;
 });
 const ready = computed(() => Boolean(words.value) && left.value >= 0 && !preparing.value && !picking.value);
 
@@ -99,7 +99,7 @@ const send = async () => {
     emit('sent', data.comment);
     dialog.value.close();
   } catch (error) {
-    problem.value = explain(error, t('COMMENTS.PRIVATE_MESSAGE.FAILED'), props.post.platform);
+    problem.value = explain(error, t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.FAILED'), props.post.platform);
     emit('failed');
   } finally {
     sending.value = false;
@@ -112,8 +112,8 @@ defineExpose({ open });
 <template>
   <Dialog
     ref="dialog"
-    :title="t('COMMENTS.PRIVATE_MESSAGE.TITLE', { name: comment?.author_name || '' })"
-    :confirm-button-label="t('COMMENTS.PRIVATE_MESSAGE.SEND')"
+    :title="t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.TITLE', { name: comment?.author_name || '' })"
+    :confirm-button-label="t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.SEND')"
     :cancel-button-label="t('DIALOG.CLOSE')"
     :disable-confirm-button="!ready || sending"
     :is-loading="sending"
@@ -121,32 +121,32 @@ defineExpose({ open });
     @confirm="send"
   >
     <div class="flex flex-col gap-3 text-sm text-n-slate-12" data-testid="inclamo-private-message-dialog">
-      <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.PRIVATE_MESSAGE.INTRO', { platform }) }}</p>
+      <p class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.INTRO', { platform }) }}</p>
 
-      <p v-if="preparing" class="mb-0 text-xs text-n-slate-11" role="status" data-testid="inclamo-private-preparing">{{ t('COMMENTS.PRIVATE_MESSAGE.PREPARING') }}</p>
+      <p v-if="preparing" class="mb-0 text-xs text-n-slate-11" role="status" data-testid="inclamo-private-preparing">{{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.PREPARING') }}</p>
       <div v-else-if="draft" class="flex items-start gap-2 rounded-md border border-n-weak p-2" data-testid="inclamo-private-product">
         <img v-if="webPage(draft.product.image_url)" :src="webPage(draft.product.image_url)" alt="" class="size-10 shrink-0 rounded object-cover" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="break-words font-medium">{{ draft.product.title }}</span>
           <span class="flex flex-wrap gap-x-2 text-xs text-n-slate-11">
             <span data-testid="inclamo-private-price">{{ price }}</span>
-            <span v-if="!draft.product.available_for_sale" class="text-n-ruby-11" data-testid="inclamo-private-sold-out">{{ t('COMMENTS.PRIVATE_MESSAGE.SOLD_OUT') }}</span>
+            <span v-if="!draft.product.available_for_sale" class="text-n-ruby-11" data-testid="inclamo-private-sold-out">{{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.SOLD_OUT') }}</span>
           </span>
         </span>
       </div>
-      <ProductSearch v-if="picking" :find="find" whole show-storefront @select="choice => prepare(choice.product.id)" />
+      <ProductSearch v-if="picking" :lookup="lookup" whole-product :chosen-id="draft?.product.id" show-storefront @select="choice => prepare(choice.product.id)" />
       <div v-if="!preparing" class="flex flex-wrap gap-3">
         <button v-if="!picking" type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-private-pick" @click="picking = true">
-          {{ draft ? t('COMMENTS.PRIVATE_MESSAGE.OTHER_PRODUCT') : t('COMMENTS.PRIVATE_MESSAGE.ADD_PRODUCT') }}
+          {{ draft ? t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.OTHER_PRODUCT') : t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.ADD_PRODUCT') }}
         </button>
         <button v-else type="button" class="p-0 text-xs text-n-slate-11" data-testid="inclamo-private-pick-cancel" @click="picking = false">{{ t('DIALOG.BACK') }}</button>
         <button v-if="draft && !picking" type="button" class="p-0 text-xs text-n-slate-11" data-testid="inclamo-private-no-product" @click="withoutProduct">
-          {{ t('COMMENTS.PRIVATE_MESSAGE.NO_PRODUCT') }}
+          {{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.NO_PRODUCT') }}
         </button>
       </div>
 
       <label class="flex flex-col gap-1">
-        <span class="text-xs text-n-slate-11">{{ t('COMMENTS.PRIVATE_MESSAGE.TEXT') }}</span>
+        <span class="text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.TEXT') }}</span>
         <textarea
           v-model="text"
           :disabled="preparing || sending"
@@ -154,16 +154,16 @@ defineExpose({ open });
           data-testid="inclamo-private-text"
         />
         <span class="text-xs" :class="left < 0 ? 'text-n-ruby-11' : 'text-n-slate-11'" data-testid="inclamo-private-left">
-          {{ left < 0 ? t('COMMENTS.PRIVATE_MESSAGE.TOO_LONG', { platform, count: -left }) : t('COMMENTS.PRIVATE_MESSAGE.LEFT', { count: left }) }}
+          {{ left < 0 ? t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.TOO_LONG', { platform, count: -left }) : t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.LEFT', { count: left }) }}
         </span>
       </label>
       <p v-if="draft" class="mb-0 break-words text-xs text-n-slate-11" data-testid="inclamo-private-link">
-        {{ draft.link ? t('COMMENTS.PRIVATE_MESSAGE.LINK', { link: draft.link }) : t('COMMENTS.PRIVATE_MESSAGE.NO_LINK') }}
+        {{ draft.link ? t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.LINK', { link: draft.link }) : t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.NO_LINK') }}
       </p>
 
       <div v-if="problem" role="alert" class="flex flex-wrap items-baseline gap-2 text-xs text-n-ruby-11" data-testid="inclamo-private-problem">
         <span>{{ problem }}</span>
-        <button v-if="unread" type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-private-retry" @click="prepare(unread)">{{ t('COMMENTS.POSTS.RETRY') }}</button>
+        <button v-if="unread" type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-private-retry" @click="prepare(unread)">{{ t('SOCIAL_COMMENTS.POSTS.RETRY') }}</button>
       </div>
     </div>
   </Dialog>

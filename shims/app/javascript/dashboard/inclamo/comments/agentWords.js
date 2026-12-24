@@ -29,12 +29,12 @@ const SAME = {
 
 // Why a proposal of the agent was refused, failed or was taken back.
 export const reasonText = code => {
-  const key = `COMMENTS.AI.REASONS.${SAME[code] || code}`;
-  return t(has(key) ? key : 'COMMENTS.AI.REASONS.other');
+  const key = `SOCIAL_COMMENTS.AI.REASONS.${SAME[code] || code}`;
+  return t(has(key) ? key : 'SOCIAL_COMMENTS.AI.REASONS.other');
 };
 
 const blockedText = code => {
-  const key = `COMMENTS.AI.DRAFT.BLOCKED.${code}`;
+  const key = `SOCIAL_COMMENTS.AI.DRAFT.BLOCKED.${code}`;
   return has(key) ? t(key) : '';
 };
 
@@ -43,7 +43,7 @@ export const refusalText = refusal => (refusal ? blockedText(refusal.code) || re
 
 // Who changed a setting last and when ({ changed_by, changed_at }); '' when nobody did.
 export const changedBy = ({ changed_by: person, changed_at: at }) =>
-  at ? t('COMMENTS.AI.SETTINGS.CHANGED', { name: person?.name || t('COMMENTS.AI.RECORD.SOMEBODY'), time: dateTime(at) }) : '';
+  at ? t('SOCIAL_COMMENTS.AI.SETTINGS.CHANGED', { name: person?.name || t('SOCIAL_COMMENTS.AI.RECORD.SOMEBODY'), time: dateTime(at) }) : '';
 
 // Why the helpdesk did not take a decision about a draft.
-export const decisionError = (error, platform) => blockedText(error?.response?.data?.error) || explain(error, t('COMMENTS.AI.FAILED'), platform);
+export const decisionError = (error, platform) => blockedText(error?.response?.data?.error) || explain(error, t('SOCIAL_COMMENTS.AI.FAILED'), platform);

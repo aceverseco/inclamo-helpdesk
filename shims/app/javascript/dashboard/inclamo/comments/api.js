@@ -107,8 +107,9 @@ class CommentsAPI extends ApiClient {
 
   // --- the product of a post ---
 
-  products(query, after) {
-    return axios.get(`${this.url}/products`, { params: { query, after } });
+  // question: { query, after }
+  products(question) {
+    return axios.get(`${this.url}/products`, { params: question });
   }
 
   confirmProduct(postId, productId) {

@@ -2,8 +2,10 @@
 // conversation.routes.chatwoot.js): a folder route also opens a team queue
 // (dashboard/inclamo/teamQueues). Chatwoot guards these routes by its saved
 // folders; a queue the user may open passes, anything else is left to
-// Chatwoot's own guard. The Comments section (dashboard/inclamo/comments) has its
-// addresses here too.
+// Chatwoot's own guard. The overlay's workspace pages
+// (dashboard/inclamo/accountPages) and the Comments section
+// (dashboard/inclamo/comments) get their routes after Chatwoot's.
+import accountPages from 'dashboard/inclamo/accountPages';
 import {
   isTeamQueueId,
   teamQueueAvailable,
@@ -39,7 +41,7 @@ const comments = (name, path, view) => ({
       'conversation_participating_manage',
     ],
   },
-  component: () => import('dashboard/inclamo/comments/CommentsPage.vue'),
+  component: () => import('dashboard/inclamo/comments/CommentsWorkspace.vue'),
   props: ({ params, query }) => ({ ...params, view, tiktok: query.tiktok }),
 });
 
@@ -51,6 +53,12 @@ export default {
         ? { ...route, beforeEnter: openingTeamQueues(route.beforeEnter) }
         : route
     ),
+    ...accountPages.map(page => ({
+      path: frontendURL(`accounts/:accountId/${page.path}`),
+      name: page.name,
+      component: page.component,
+      meta: { permissions: page.permissions },
+    })),
     comments(COMMENTS_ROUTE, ''),
     comments(COMMENTS_POST_ROUTE, '/posts/:postId'),
     comments(COMMENTS_DRAFTS_ROUTE, '/drafts', 'drafts'),

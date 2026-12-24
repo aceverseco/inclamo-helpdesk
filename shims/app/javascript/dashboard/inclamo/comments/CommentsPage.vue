@@ -1,157 +1,226 @@
 <script setup>
-// The Comments section: the posts with their counters and, for the post that is
-// open (`postId`), its commenters' conversations; or, in their place, the AI
-// agent's drafts or its settings (`view`). A conversation opens in
-// Chatwoot's own view, with CommentSection beside it.
-import { computed, onMounted, ref, watch } from 'vue';
-import { useStore } from 'dashboard/composables/store';
+// Settings → Comments: for each Facebook Page and linked Instagram account,
+// whether its new comments come in, and what is needed for it. Access is given
+// through Facebook's login and changes nothing in a setup; a setup changes
+// nothing in private messages. An operator opens this to some accounts only.
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue';
+import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
+import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
+import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
-import Button from 'dashboard/components-next/button/Button.vue';
-import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
-import ActivityTime from '../workspace/ActivityTime.vue';
-import AgentLinks from './AgentLinks.vue';
-import AgentSettings from './AgentSettings.vue';
-import CommentAccounts from './CommentAccounts.vue';
-import DraftList from './DraftList.vue';
-import PostConversations from './PostConversations.vue';
-import PostPreview from './PostPreview.vue';
-import TiktokConnect from './TiktokConnect.vue';
-import { loadAgent } from './agent';
-import { commentsApi } from './api';
-import { useCommentNews } from './news';
-import { usePages } from './pages';
-import { canConnectTiktok, commentAccounts, loadComments } from './state';
-import { COMMENTS_POST_ROUTE } from '../routes';
+import { buildFacebookLoginScopes } from 'dashboard/helper/facebookScopes';
+import { usePageReconnect } from '../publications/usePageReconnect';
+import { Button } from '../ui/button';
+import CommentSource from './CommentSource.vue';
+import CommentWizard from './CommentWizard.vue';
+import { commentsApi } from './comments';
+import { explain, loginFor, stateOf } from './source';
 import { t } from '../i18n';
 
-const props = defineProps({
-  accountId: { type: [Number, String], required: true },
-  postId: { type: [Number, String], default: undefined },
-  // 'drafts', 'agent' or none.
-  view: { type: String, default: undefined },
-  // How the way through TikTok's sign-in ended, on the first page after it.
-  tiktok: { type: String, default: undefined },
-});
-const tiktokOutcome = props.tiktok;
+const { accountId } = useAccount();
+// { app, receiver, sources }, as the helpdesk gave it last.
+const page = ref(null);
+const loading = ref(false);
+const failed = ref('');
+const root = ref(null);
+const wizard = ref(null);
+// { action, id }: what was pressed and is under way, a login apart.
+const working = ref(null);
+// { id, text }: what came of the last press, beside the source it was for.
+const notice = ref({});
+let asked = 0;
+let left = false;
 
-const { accountScopedRoute } = useAccount();
-// The Page or Instagram account whose posts are shown; '' is all of them.
-const chosenAccount = ref('');
-
-const { items: posts, cursor, state, adding, addingFailed, load, refresh, more, replace } = usePages(async after => {
-  const { data } = await commentsApi.posts({ comment_account_id: chosenAccount.value || undefined, after });
-  return { items: data.posts, page: data.page };
+const sources = computed(() => page.value?.sources || []);
+// An inbox is a Page, and an Instagram account linked to it is in the same one.
+const pages = computed(() => {
+  const inboxes = new Map();
+  sources.value.forEach(source => inboxes.set(source.inbox_id, [...(inboxes.get(source.inbox_id) || []), source]));
+  return [...inboxes].map(([id, its]) => ({ id, name: its[0].name, nameId: `inclamo-comments-page-${id}`, sources: its }));
 });
 
-onMounted(() => {
-  loadComments(props.accountId);
-  loadAgent(props.accountId);
-  load();
-});
-watch(chosenAccount, load);
-watch(
-  () => props.accountId,
-  id => {
-    loadComments(id);
-    loadAgent(id);
-    if (chosenAccount.value) chosenAccount.value = '';
-    else load();
+const load = async ({ fresh = false } = {}) => {
+  asked += 1;
+  const mine = asked;
+  loading.value = true;
+  try {
+    const { data } = await commentsApi.list({ fresh });
+    if (mine !== asked) return;
+    page.value = data;
+    failed.value = '';
+  } catch (error) {
+    if (mine === asked) failed.value = t(error.response?.data?.error === 'not_offered' ? 'COMMENTS.ERRORS.not_offered' : 'COMMENTS.FAILED');
+  } finally {
+    if (mine === asked) loading.value = false;
   }
-);
-useCommentNews(() => {
-  loadComments(props.accountId);
-  loadAgent(props.accountId);
-  refresh();
-}, useStore());
+};
 
-const isOpen = post => String(post.id) === String(props.postId);
-const manyAccounts = computed(() => commentAccounts.value.length > 1);
-const accountName = post => commentAccounts.value.find(account => account.id === post.comment_account_id)?.name;
-const seconds = time => Math.floor(new Date(time).getTime() / 1000);
+// Puts in what the helpdesk said of some sources. A list asked for before that
+// may arrive after it, and is dropped.
+const put = change => {
+  asked += 1;
+  loading.value = false;
+  page.value = { ...page.value, sources: change(sources.value) };
+};
+const putSource = source => put(all => all.map(one => (one.id === source.id ? source : one)));
+// A login may bring another Instagram account, or none.
+const putInbox = (inboxId, its) =>
+  put(all => {
+    const at = all.findIndex(one => one.inbox_id === inboxId);
+    return [...all.slice(0, at), ...its, ...all.slice(at).filter(one => one.inbox_id !== inboxId)];
+  });
+
+// The button that was pressed may be gone with what it was for: the keyboard
+// goes on from its source. Whoever has moved on is left where they are.
+const keepFocus = async id => {
+  await nextTick();
+  if (document.activeElement !== document.body) return;
+  const card = [...(root.value?.querySelectorAll('[data-source]') || [])].find(element => element.dataset.source === id);
+  (card || root.value)?.focus();
+};
+const reload = async () => {
+  if (loading.value) return;
+  await load();
+  keepFocus();
+};
+// Beside the source; whoever has left the page is told where they are.
+const say = (text, { id }) => {
+  if (left) useAlert(text);
+  else notice.value = { id, text };
+};
+
+const renew = async (token, { id, inbox_id: inboxId }) => {
+  notice.value = {};
+  const { data } = await commentsApi.renewAccess(id, token);
+  putInbox(inboxId, data.sources);
+  keepFocus(id);
+  const renewed = data.sources.find(one => one.id === id);
+  if (renewed && loginFor(renewed)) return t('COMMENTS.STILL_REFUSED');
+  if (renewed && stateOf(renewed) === 'unread') return t('COMMENTS.NOT_SAID');
+  useAlert(t(renewed ? 'COMMENTS.GIVEN' : 'COMMENTS.ERRORS.source_not_found'));
+  return '';
+};
+const { canConnect, connecting, reconnect } = usePageReconnect({
+  needed: computed(() => Boolean(page.value?.app) && sources.value.some(loginFor)),
+  scopes: buildFacebookLoginScopes({ includeCommentScopes: true }),
+  renew,
+  explain,
+  say,
+});
+const app = computed(() => Boolean(page.value?.app) && canConnect);
+// What stands in the way of every source. Access may be given ahead of the
+// receiver, but not without an app.
+const notes = computed(() => {
+  const noReceiver = !page.value.receiver && [t('COMMENTS.NOTES.NO_RECEIVER'), app.value && t('COMMENTS.NOTES.AHEAD')].filter(Boolean).join(' ');
+  return [noReceiver, !app.value && t('COMMENTS.NOTES.NO_APP')].filter(Boolean);
+});
+
+const busy = computed(() => Boolean(working.value || connecting.value));
+const doing = source => {
+  if (connecting.value === source.inbox_id) return 'login';
+  return working.value?.action === 'check' || working.value?.id === source.id ? working.value.action : '';
+};
+const begin = (action, source) => {
+  if (busy.value) return false;
+  notice.value = {};
+  if (action) working.value = { action, id: source.id };
+  return true;
+};
+
+const login = source => {
+  if (begin()) reconnect({ ...source, status: loginFor(source) });
+};
+const check = async source => {
+  if (!begin('check', source)) return;
+  await load({ fresh: true });
+  working.value = null;
+  const now = sources.value.find(one => one.id === source.id);
+  // A helpdesk that did not answer has said so itself.
+  if (!failed.value && now && stateOf(now) === 'unread') say(t('COMMENTS.STILL_UNREAD'), source);
+  keepFocus(source.id);
+};
+const retry = async source => {
+  if (!begin('retry', source)) return;
+  try {
+    const { data } = await commentsApi.subscribe(source.id);
+    putSource(data.source);
+    if (stateOf(data.source) === 'failed') say(t('COMMENTS.STILL_FAILED'), source);
+  } catch (error) {
+    say(explain(error), source);
+    await load();
+  } finally {
+    working.value = null;
+    keepFocus(source.id);
+  }
+};
+
+// The source the wizard was opened for.
+let inWizard = null;
+const setUp = source => {
+  if (!begin()) return;
+  inWizard = source.id;
+  wizard.value.open(source);
+};
+const settled = (source, refusal) => {
+  putSource(source);
+  if (refusal) say(refusal, source);
+  else if (source.setup.subscription.status === 'active') useAlert(t('COMMENTS.STARTED'));
+  // On the page the source says so itself.
+  else if (left && stateOf(source) === 'failed') useAlert(t('COMMENTS.TEXT.failed'));
+  keepFocus(source.id);
+};
+
+const press = { setup: setUp, login, retry, check };
+
+onMounted(load);
+onBeforeUnmount(() => {
+  left = true;
+});
+// The settings frame keeps the page while another one is open: what it shows
+// may have changed since.
+onActivated(() => loading.value || load());
 </script>
 
 <template>
-  <section class="inclamo-ref flex h-full w-full min-w-0 text-n-slate-12" data-testid="inclamo-comments">
-    <div class="flex h-full w-full min-w-0 flex-col border-e border-n-weak lg:w-96 lg:shrink-0" :class="{ 'hidden lg:flex': postId || view }">
-      <header class="flex flex-col gap-3 border-b border-n-weak px-4 py-4">
-        <div>
-          <h1 class="text-base font-medium">{{ t('COMMENTS.POSTS.TITLE') }}</h1>
-          <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.POSTS.INTRO') }}</p>
+  <SettingsLayout :is-loading="loading && !page && !failed" :loading-message="t('COMMENTS.LOADING')">
+    <template #header>
+      <BaseSettingsHeader :title="t('COMMENTS.TITLE')" :description="t('COMMENTS.INTRO')" />
+    </template>
+    <template #body>
+      <div ref="root" tabindex="-1" class="flex flex-col gap-4 text-sm text-n-slate-12 outline-none" data-testid="comments-page">
+        <div v-if="failed" role="alert" class="flex flex-wrap items-center gap-3 rounded-lg bg-n-ruby-3 px-3 py-2.5 text-n-ruby-11" data-testid="comments-failed">
+          {{ failed }}
+          <Button type="button" variant="outline" size="sm" class="text-n-slate-12 aria-disabled:opacity-60" :aria-disabled="loading" @click="reload">{{ t('COMMENTS.RELOAD') }}</Button>
         </div>
-        <AgentLinks :view="view" />
-        <CommentAccounts />
-        <TiktokConnect v-if="canConnectTiktok || tiktokOutcome" :outcome="tiktokOutcome" />
-        <select
-          v-if="manyAccounts"
-          v-model="chosenAccount"
-          :aria-label="t('COMMENTS.POSTS.ACCOUNT')"
-          class="mb-0"
-          data-testid="inclamo-comments-account"
-        >
-          <option value="">{{ t('COMMENTS.POSTS.ALL_ACCOUNTS') }}</option>
-          <option v-for="account in commentAccounts" :key="account.id" :value="account.id">{{ account.name }}</option>
-        </select>
-      </header>
-
-      <div class="min-h-0 flex-1 overflow-y-auto" :data-state="state" data-testid="inclamo-posts">
-        <div v-if="state === 'loading'" class="flex justify-center p-8">
-          <Spinner :size="24" class="text-n-brand" />
-          <span class="sr-only">{{ t('COMMENTS.POSTS.LOADING') }}</span>
-        </div>
-        <div v-else-if="state !== 'ready'" role="alert" class="flex flex-col items-start gap-2 p-4 text-sm" data-testid="inclamo-posts-failed">
-          <span>{{ t('COMMENTS.POSTS.FAILED') }}</span>
-          <Button sm faded slate :label="t('COMMENTS.POSTS.RETRY')" data-testid="inclamo-posts-retry" @click="load" />
-        </div>
-        <p v-else-if="!posts.length" class="p-4 text-sm text-n-slate-11" data-testid="inclamo-posts-none">{{ t('COMMENTS.POSTS.NONE') }}</p>
-        <template v-else>
-          <ul>
-            <li v-for="post in posts" :key="post.id">
-              <RouterLink
-                :to="accountScopedRoute(COMMENTS_POST_ROUTE, { postId: post.id })"
-                class="flex gap-3 border-b border-n-weak px-4 py-3 text-sm hover:bg-n-alpha-1"
-                :class="{ 'bg-n-alpha-2': isOpen(post) }"
-                :aria-current="isOpen(post) ? 'page' : undefined"
-                data-testid="inclamo-post"
-                :data-post-id="post.id"
-              >
-                <PostPreview :post="post" />
-                <span class="flex min-w-0 flex-1 flex-col gap-1">
-                  <span class="flex items-start justify-between gap-2">
-                    <span class="line-clamp-2 min-w-0 break-words" :class="post.caption ? 'font-medium' : 'text-n-slate-11'">
-                      {{ post.caption || t('COMMENTS.POSTS.NO_CAPTION') }}
-                    </span>
-                    <ActivityTime v-if="post.active_at" :timestamp="seconds(post.active_at)" class="shrink-0 text-xs text-n-slate-11" />
-                  </span>
-                  <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-n-slate-11">
-                    <span v-if="post.ad" class="rounded bg-n-alpha-2 px-1.5 py-0.5" data-testid="inclamo-post-ad">{{ t('COMMENTS.POSTS.AD') }}</span>
-                    <span v-if="manyAccounts && accountName(post)" class="truncate">{{ accountName(post) }}</span>
-                    <span>{{ t('COMMENTS.POSTS.RECEIVED', { count: post.counts.received }) }}</span>
-                    <span
-                      v-if="post.counts.waiting"
-                      class="ms-auto rounded-full bg-n-brand px-2 py-0.5 font-medium text-white"
-                      :title="t('COMMENTS.POSTS.WAITING_HINT')"
-                      data-testid="inclamo-post-waiting"
-                    >
-                      {{ t('COMMENTS.POSTS.WAITING', { count: post.counts.waiting }) }}
-                    </span>
-                  </span>
-                </span>
-              </RouterLink>
-            </li>
-          </ul>
-          <div v-if="cursor" class="flex flex-col items-center gap-2 p-4">
-            <p v-if="addingFailed" role="alert" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-posts-more-failed">{{ t('COMMENTS.POSTS.FAILED') }}</p>
-            <Button sm faded slate :label="t('COMMENTS.POSTS.MORE')" :is-loading="adding" :disabled="adding" data-testid="inclamo-posts-more" @click="more" />
+        <template v-if="page">
+          <p v-for="note in notes" :key="note" class="mb-0 flex items-start gap-2.5 rounded-lg bg-n-slate-3 px-3 py-2.5 leading-5" data-testid="comments-note">
+            <span class="i-lucide-info mt-0.5 size-4 shrink-0 text-n-slate-11" aria-hidden="true" />
+            {{ note }}
+          </p>
+          <div v-if="!pages.length" class="flex flex-col items-start gap-2 text-n-slate-11" data-testid="comments-empty">
+            <p class="mb-0">{{ t('COMMENTS.EMPTY') }}</p>
+            <RouterLink :to="{ name: 'settings_inbox_new', params: { accountId } }" class="font-medium text-n-blue-11 underline">{{ t('PUBLICATIONS.EMPTY.CONNECT') }}</RouterLink>
           </div>
+          <section v-for="one in pages" :key="one.id" class="rounded-lg outline outline-1 outline-n-weak" :aria-labelledby="one.nameId">
+            <h2 :id="one.nameId" class="m-0 break-words px-4 pt-3.5 text-base font-semibold">{{ one.name }}</h2>
+            <ul class="reset-base m-0 list-none divide-y divide-n-weak p-0">
+              <CommentSource
+                v-for="source in one.sources"
+                :key="source.id"
+                :source="source"
+                :page-name-id="one.nameId"
+                :receiver="page.receiver"
+                :app="app"
+                :busy="busy"
+                :doing="doing(source)"
+                :notice="notice.id === source.id ? notice.text : ''"
+                @press="action => press[action](source)"
+              />
+            </ul>
+          </section>
         </template>
       </div>
-    </div>
-
-    <DraftList v-if="view === 'drafts'" :key="accountId" :account-id="accountId" class="min-w-0 flex-1" />
-    <AgentSettings v-else-if="view === 'agent'" :key="accountId" :account-id="accountId" class="min-w-0 flex-1" />
-    <PostConversations v-else-if="postId" :key="postId" :post-id="postId" class="min-w-0 flex-1" @changed="replace" />
-    <div v-else class="hidden flex-1 items-center justify-center p-8 text-sm text-n-slate-11 lg:flex" data-testid="inclamo-comments-choose">
-      {{ t('COMMENTS.POSTS.CHOOSE') }}
-    </div>
-  </section>
+      <CommentWizard ref="wizard" :settled="settled" @unsure="load()" @close="keepFocus(inWizard)" />
+    </template>
+  </SettingsLayout>
 </template>

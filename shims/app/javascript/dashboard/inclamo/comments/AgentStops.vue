@@ -19,8 +19,8 @@ defineEmits(['lift']);
 
 <template>
   <section class="flex flex-col gap-2" data-testid="inclamo-ai-stops">
-    <h3 class="mb-0 font-medium">{{ t('COMMENTS.AI.STOPS.TITLE') }}</h3>
-    <p v-if="!stops.length" class="mb-0 text-n-slate-11" data-testid="inclamo-ai-stops-none">{{ t('COMMENTS.AI.STOPS.NONE') }}</p>
+    <h3 class="mb-0 font-medium">{{ t('SOCIAL_COMMENTS.AI.STOPS.TITLE') }}</h3>
+    <p v-if="!stops.length" class="mb-0 text-n-slate-11" data-testid="inclamo-ai-stops-none">{{ t('SOCIAL_COMMENTS.AI.STOPS.NONE') }}</p>
     <ul v-else class="flex flex-col gap-2">
       <li
         v-for="stop in stops"
@@ -35,13 +35,13 @@ defineEmits(['lift']);
           <span class="text-xs text-n-slate-11">{{ platformName(stop.comment_account.platform) }}</span>
         </span>
         <p class="mb-0 text-n-amber-11" data-testid="inclamo-ai-stop-reason">
-          {{ t(`COMMENTS.AI.STOPS.KINDS.${stop.kind}`, { platform: platformName(stop.comment_account?.platform) }) }}
+          {{ t(`SOCIAL_COMMENTS.AI.STOPS.KINDS.${stop.kind}`, { platform: platformName(stop.comment_account?.platform) }) }}
         </p>
         <span v-if="stop.post" class="line-clamp-1 break-words text-xs text-n-slate-11">
-          {{ t('COMMENTS.AI.STOPS.POST', { caption: stop.post.caption || t('COMMENTS.POSTS.NO_CAPTION') }) }}
+          {{ t('SOCIAL_COMMENTS.AI.STOPS.POST', { caption: stop.post.caption || t('SOCIAL_COMMENTS.POSTS.NO_CAPTION') }) }}
         </span>
-        <span class="text-xs text-n-slate-11">{{ t('COMMENTS.AI.STOPS.UNTIL', { start: dateTime(stop.started_at), end: dateTime(stop.ends_at) }) }}</span>
-        <span v-if="stop.comments" class="text-xs text-n-slate-11">{{ t('COMMENTS.AI.STOPS.COMMENTS', { count: stop.comments }) }}</span>
+        <span class="text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.STOPS.UNTIL', { start: dateTime(stop.started_at), end: dateTime(stop.ends_at) }) }}</span>
+        <span v-if="stop.comments" class="text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.STOPS.COMMENTS', { count: stop.comments }) }}</span>
         <template v-if="stop.liftable">
           <Button
             v-if="isAdmin"
@@ -49,13 +49,13 @@ defineEmits(['lift']);
             faded
             slate
             class="self-start"
-            :label="t('COMMENTS.AI.STOPS.LIFT')"
+            :label="t('SOCIAL_COMMENTS.AI.STOPS.LIFT')"
             :is-loading="lifting === stop.id"
             :disabled="disabled"
             data-testid="inclamo-ai-stop-lift"
             @click="$emit('lift', stop)"
           />
-          <span v-else class="text-xs text-n-slate-11">{{ t('COMMENTS.AI.STOPS.LIFT_BY_ADMIN') }}</span>
+          <span v-else class="text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.STOPS.LIFT_BY_ADMIN') }}</span>
         </template>
       </li>
     </ul>

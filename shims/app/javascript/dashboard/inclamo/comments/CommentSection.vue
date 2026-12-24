@@ -128,10 +128,10 @@ const perform = async (kind, comment) => {
     const { data } = await CALLS[kind](comment.id);
     if (here()) {
       replace(data.comment);
-      notice.value = t(`COMMENTS.CARD.DONE.${kind}`);
+      notice.value = t(`SOCIAL_COMMENTS.CARD.DONE.${kind}`);
     }
   } catch (error) {
-    if (here()) problem.value = explain(error, t('COMMENTS.CARD.ACTION_FAILED'), post.value?.platform);
+    if (here()) problem.value = explain(error, t('SOCIAL_COMMENTS.CARD.ACTION_FAILED'), post.value?.platform);
   } finally {
     if (here()) busy.value = '';
   }
@@ -185,50 +185,50 @@ const reasons = computed(() => {
 // Instagram tells of no deletion: a comment it stopped showing may also be one of a person it restricted.
 const stateOf = comment => {
   const unsure = comment.state === 'deleted_by_author' && post.value?.platform === 'instagram';
-  return t(`COMMENTS.CARD.STATES.${unsure ? 'deleted_by_author_instagram' : comment.state}`);
+  return t(`SOCIAL_COMMENTS.CARD.STATES.${unsure ? 'deleted_by_author_instagram' : comment.state}`);
 };
 const marksOf = comment =>
   [
-    hasDraft(comment) && t('COMMENTS.AI.DRAFT.MARK'),
+    hasDraft(comment) && t('SOCIAL_COMMENTS.AI.DRAFT.MARK'),
     comment.state !== 'visible' && stateOf(comment),
-    comment.liked && t('COMMENTS.CARD.LIKED'),
-    comment.edited_at && t('COMMENTS.CARD.EDITED'),
-    comment.from_ad && t('COMMENTS.CARD.UNDER_AD'),
+    comment.liked && t('SOCIAL_COMMENTS.CARD.LIKED'),
+    comment.edited_at && t('SOCIAL_COMMENTS.CARD.EDITED'),
+    comment.from_ad && t('SOCIAL_COMMENTS.CARD.UNDER_AD'),
   ].filter(Boolean);
 </script>
 
 <template>
   <div class="inclamo-ref flex flex-col gap-3 text-sm text-n-slate-12" data-testid="inclamo-comment-section" :data-state="ofComments ? state : 'direct'">
     <template v-if="!ofComments">
-      <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.CARD.FROM_COMMENT') }}</p>
+      <p class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.CARD.FROM_COMMENT') }}</p>
       <RouterLink
         v-if="continued"
         :to="accountScopedRoute('inbox_conversation', { conversation_id: continued })"
         class="self-start text-n-blue-text"
         data-testid="inclamo-comment-origin"
       >
-        {{ t('COMMENTS.CARD.OPEN_COMMENT') }}
+        {{ t('SOCIAL_COMMENTS.CARD.OPEN_COMMENT') }}
       </RouterLink>
     </template>
 
     <div v-else-if="state === 'loading'" class="flex justify-center p-4">
       <Spinner :size="24" class="text-n-brand" />
-      <span class="sr-only">{{ t('COMMENTS.CARD.LOADING') }}</span>
+      <span class="sr-only">{{ t('SOCIAL_COMMENTS.CARD.LOADING') }}</span>
     </div>
     <div v-else-if="state === 'failed'" role="alert" class="flex flex-col items-start gap-2" data-testid="inclamo-comment-failed">
-      <span>{{ t('COMMENTS.CARD.FAILED') }}</span>
-      <Button sm faded slate :label="t('COMMENTS.POSTS.RETRY')" data-testid="inclamo-comment-retry" @click="reload" />
+      <span>{{ t('SOCIAL_COMMENTS.CARD.FAILED') }}</span>
+      <Button sm faded slate :label="t('SOCIAL_COMMENTS.POSTS.RETRY')" data-testid="inclamo-comment-retry" @click="reload" />
     </div>
 
     <template v-else>
       <PostSummary :post="post" />
       <RouterLink :to="accountScopedRoute(COMMENTS_POST_ROUTE, { postId: post.id })" class="self-start text-xs text-n-blue-text" data-testid="inclamo-comment-post-link">
-        {{ t('COMMENTS.CARD.ALL_OF_POST') }}
+        {{ t('SOCIAL_COMMENTS.CARD.ALL_OF_POST') }}
       </RouterLink>
       <PostProduct :post="post" @changed="productChanged" />
 
       <section v-if="chosen" class="flex flex-col gap-2" data-testid="inclamo-comment-actions" :data-comment-id="chosen.id">
-        <h5 class="mb-0 text-xs font-medium text-n-slate-11">{{ comments.length > 1 ? t('COMMENTS.CARD.CHOOSE') : t('COMMENTS.CARD.COMMENT') }}</h5>
+        <h5 class="mb-0 text-xs font-medium text-n-slate-11">{{ comments.length > 1 ? t('SOCIAL_COMMENTS.CARD.CHOOSE') : t('SOCIAL_COMMENTS.CARD.COMMENT') }}</h5>
         <ul class="flex max-h-64 flex-col gap-1 overflow-y-auto">
           <li v-for="comment in comments" :key="comment.id">
             <component
@@ -262,12 +262,12 @@ const marksOf = comment =>
           @stale="read"
         />
         <div v-else-if="agentFailed" role="alert" class="flex flex-wrap items-baseline gap-2 text-xs text-n-slate-11" data-testid="inclamo-ai-comment-failed">
-          <span>{{ t('COMMENTS.AI.DRAFT.NOT_LOADED') }}</span>
-          <button type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-ai-comment-retry" @click="read">{{ t('COMMENTS.AI.RETRY') }}</button>
+          <span>{{ t('SOCIAL_COMMENTS.AI.DRAFT.NOT_LOADED') }}</span>
+          <button type="button" class="p-0 text-xs text-n-blue-text" data-testid="inclamo-ai-comment-retry" @click="read">{{ t('SOCIAL_COMMENTS.AI.RETRY') }}</button>
         </div>
 
         <div v-if="chosen.private_message" class="flex flex-col gap-1 rounded-md bg-n-alpha-2 px-2 py-1.5 text-xs" data-testid="inclamo-private-state" :data-private-state="chosen.private_message.state">
-          <span>{{ t(`COMMENTS.PRIVATE_MESSAGE.STATES.${chosen.private_message.state}`, { platform }) }}</span>
+          <span>{{ t(`SOCIAL_COMMENTS.PRIVATE_MESSAGE.STATES.${chosen.private_message.state}`, { platform }) }}</span>
           <span v-if="chosen.private_message.at" class="text-n-slate-11">{{ dateTime(chosen.private_message.at) }}</span>
           <RouterLink
             v-if="chosen.private_message.conversation_id"
@@ -275,25 +275,25 @@ const marksOf = comment =>
             class="self-start text-n-blue-text"
             data-testid="inclamo-private-open"
           >
-            {{ t('COMMENTS.PRIVATE_MESSAGE.OPEN') }}
+            {{ t('SOCIAL_COMMENTS.PRIVATE_MESSAGE.OPEN') }}
           </RouterLink>
         </div>
 
         <Button
           v-if="can('private_message')"
           sm
-          :label="post.product ? t('COMMENTS.CARD.PRIVATE_WITH_PRODUCT') : t('COMMENTS.CARD.PRIVATE')"
+          :label="post.product ? t('SOCIAL_COMMENTS.CARD.PRIVATE_WITH_PRODUCT') : t('SOCIAL_COMMENTS.CARD.PRIVATE')"
           :disabled="Boolean(busy)"
           data-testid="inclamo-comment-private"
           @click="privateDialog.open(chosen)"
         />
         <div class="flex flex-wrap gap-2">
-          <Button v-if="repliable" sm faded slate :label="t('COMMENTS.CARD.REPLY')" data-testid="inclamo-comment-reply" @click="replyToThis" />
-          <Button v-if="can('hide')" sm faded slate :label="t('COMMENTS.CARD.HIDE')" :is-loading="busy === 'hide'" :disabled="Boolean(busy)" data-testid="inclamo-comment-hide" @click="perform('hide', chosen)" />
-          <Button v-if="can('show')" sm faded slate :label="t('COMMENTS.CARD.SHOW')" :is-loading="busy === 'show'" :disabled="Boolean(busy)" data-testid="inclamo-comment-show" @click="perform('show', chosen)" />
-          <Button v-if="can('like')" sm faded slate :label="t('COMMENTS.CARD.LIKE')" :is-loading="busy === 'like'" :disabled="Boolean(busy)" data-testid="inclamo-comment-like" @click="perform('like', chosen)" />
-          <Button v-if="can('unlike')" sm faded slate :label="t('COMMENTS.CARD.UNLIKE')" :is-loading="busy === 'unlike'" :disabled="Boolean(busy)" data-testid="inclamo-comment-unlike" @click="perform('unlike', chosen)" />
-          <Button v-if="can('delete')" sm faded ruby :label="t('COMMENTS.CARD.DELETE')" :disabled="Boolean(busy)" data-testid="inclamo-comment-delete" @click="askToDelete" />
+          <Button v-if="repliable" sm faded slate :label="t('SOCIAL_COMMENTS.CARD.REPLY')" data-testid="inclamo-comment-reply" @click="replyToThis" />
+          <Button v-if="can('hide')" sm faded slate :label="t('SOCIAL_COMMENTS.CARD.HIDE')" :is-loading="busy === 'hide'" :disabled="Boolean(busy)" data-testid="inclamo-comment-hide" @click="perform('hide', chosen)" />
+          <Button v-if="can('show')" sm faded slate :label="t('SOCIAL_COMMENTS.CARD.SHOW')" :is-loading="busy === 'show'" :disabled="Boolean(busy)" data-testid="inclamo-comment-show" @click="perform('show', chosen)" />
+          <Button v-if="can('like')" sm faded slate :label="t('SOCIAL_COMMENTS.CARD.LIKE')" :is-loading="busy === 'like'" :disabled="Boolean(busy)" data-testid="inclamo-comment-like" @click="perform('like', chosen)" />
+          <Button v-if="can('unlike')" sm faded slate :label="t('SOCIAL_COMMENTS.CARD.UNLIKE')" :is-loading="busy === 'unlike'" :disabled="Boolean(busy)" data-testid="inclamo-comment-unlike" @click="perform('unlike', chosen)" />
+          <Button v-if="can('delete')" sm faded ruby :label="t('SOCIAL_COMMENTS.CARD.DELETE')" :disabled="Boolean(busy)" data-testid="inclamo-comment-delete" @click="askToDelete" />
         </div>
         <p v-for="reason in reasons" :key="reason" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-comment-reason">{{ reason }}</p>
       </section>
@@ -304,8 +304,8 @@ const marksOf = comment =>
       <Dialog
         ref="deleteDialog"
         type="alert"
-        :title="t('COMMENTS.CARD.DELETE_TITLE', { platform })"
-        :confirm-button-label="t('COMMENTS.CARD.DELETE_CONFIRM')"
+        :title="t('SOCIAL_COMMENTS.CARD.DELETE_TITLE', { platform })"
+        :confirm-button-label="t('SOCIAL_COMMENTS.CARD.DELETE_CONFIRM')"
         :cancel-button-label="t('DIALOG.BACK')"
         :disable-confirm-button="Boolean(busy)"
         :is-loading="busy === 'remove'"
@@ -313,7 +313,7 @@ const marksOf = comment =>
       >
         <div class="flex flex-col gap-2 text-sm text-n-slate-12">
           <blockquote v-if="deleting" class="mb-0 line-clamp-4 break-words border-s-2 border-n-weak ps-3 text-n-slate-11">{{ commentText(deleting) }}</blockquote>
-          <p class="mb-0">{{ t('COMMENTS.CARD.DELETE_TEXT') }}</p>
+          <p class="mb-0">{{ t('SOCIAL_COMMENTS.CARD.DELETE_TEXT') }}</p>
         </div>
       </Dialog>
     </template>

@@ -15,6 +15,7 @@ import {
   UsersRound,
   ChevronDown,
   BookOpen,
+  LayoutGrid,
   CircleHelp,
   Settings2,
   MoreHorizontal,
@@ -54,6 +55,8 @@ import {
   COMMENTS_ROUTE,
   FOLDER_ROUTE,
   FOLDER_CONVERSATION_ROUTE,
+  PUBLICATIONS_ROUTE,
+  isCommentsRoute,
 } from '../routes';
 import { commentsOffered, loadComments } from '../comments/state';
 import { useWaitingComments } from '../comments/useWaitingComments';
@@ -90,6 +93,7 @@ const group = name => props.items.find(item => item.name === name);
 const first = name => leaves(group(name) ? [group(name)] : [])[0];
 const customers = computed(() => first('Contacts'));
 const knowledge = computed(() => first('Portals'));
+const publications = computed(() => first(PUBLICATIONS_ROUTE));
 const inbox = computed(() => first('Inbox'));
 const queues = computed(() =>
   filterItemsByPermission(
@@ -113,7 +117,7 @@ const activeQueue = computed(
 const extraGroups = computed(() =>
   props.items
     .filter(
-      item => !['Conversation', 'Contacts', 'Portals'].includes(item.name)
+      item => !['Conversation', 'Contacts', 'Portals', PUBLICATIONS_ROUTE].includes(item.name)
     )
     .map(item => ({ ...item, links: leaves([item]) }))
     .filter(item => item.links.length)
@@ -240,13 +244,13 @@ function selectQueue(key) {
       v-if="commentsOffered"
       :to="accountScopedRoute(COMMENTS_ROUTE)"
       class="nav-row standalone"
-      :class="{ selected: route.path.includes('/comments') }"
-      :title="t('COMMENTS.MENU')"
+      :class="{ selected: isCommentsRoute(route.name) }"
+      :title="t('SOCIAL_COMMENTS.MENU')"
       data-testid="inclamo-comments-entry"
     >
       <MessagesSquare />
-      <span>{{ t('COMMENTS.MENU') }}</span>
-      <span v-if="waitingComments !== null" class="nav-count" :title="t('COMMENTS.POSTS.WAITING_HINT')" data-testid="inclamo-comments-waiting">
+      <span>{{ t('SOCIAL_COMMENTS.MENU') }}</span>
+      <span v-if="waitingComments !== null" class="nav-count" :title="t('SOCIAL_COMMENTS.POSTS.WAITING_HINT')" data-testid="inclamo-comments-waiting">
         {{ waitingComments }}
       </span>
     </RouterLink>
@@ -269,6 +273,18 @@ function selectQueue(key) {
     >
       <BookOpen />
       <span>{{ t('WORKSPACE.KNOWLEDGE') }}</span>
+    </RouterLink>
+    <RouterLink
+      v-if="publications"
+      :to="publications.to"
+      class="nav-row standalone"
+      :class="{ selected: route.name === PUBLICATIONS_ROUTE }"
+      :aria-current="route.name === PUBLICATIONS_ROUTE ? 'page' : undefined"
+      :title="publications.label"
+      data-testid="inclamo-nav-publications"
+    >
+      <LayoutGrid />
+      <span>{{ publications.label }}</span>
     </RouterLink>
     <div class="nav-heading channel-heading">
       {{ t('WORKSPACE.CHANNELS') }}

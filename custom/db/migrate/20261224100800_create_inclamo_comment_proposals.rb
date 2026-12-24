@@ -27,6 +27,10 @@ class CreateInclamoCommentProposals < ActiveRecord::Migration[7.1]
       t.text :proposed_text
       t.text :sent_text
       t.text :introduction
+      # How much of the platform's limit a private message takes beside its words:
+      # the introduction, and a product's title, price and address as they were
+      # when it was proposed.
+      t.integer :added_length
       t.boolean :edited, null: false, default: false
       # Of the public text, to find it said again after the text is erased.
       t.string :text_digest

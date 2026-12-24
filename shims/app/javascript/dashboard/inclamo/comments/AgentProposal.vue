@@ -81,52 +81,52 @@ const reject = () => decide('reject', () => commentsApi.rejectDraft(props.propos
     <div v-if="isDraft" class="flex flex-col gap-2 rounded-md border border-solid border-n-brand p-3">
       <span class="flex items-center gap-1.5 text-xs text-n-slate-11">
         <Bot class="size-3.5 shrink-0" aria-hidden="true" />
-        {{ t('COMMENTS.AI.DRAFT.TITLE') }}
+        {{ t('SOCIAL_COMMENTS.AI.DRAFT.TITLE') }}
       </span>
       <span class="flex items-start gap-1.5 text-xs font-medium" :class="isReply ? 'text-n-amber-11' : 'text-n-slate-12'" data-testid="inclamo-ai-draft-effect">
         <component :is="ICONS[proposal.action]" class="size-3.5 shrink-0" aria-hidden="true" />
-        {{ t(`COMMENTS.AI.DRAFT.EFFECTS.${proposal.action}`) }}
+        {{ t(`SOCIAL_COMMENTS.AI.DRAFT.EFFECTS.${proposal.action}`) }}
       </span>
 
       <p v-if="proposal.introduction" class="mb-0 whitespace-pre-line break-words text-xs text-n-slate-11" data-testid="inclamo-ai-draft-opening">
-        {{ t('COMMENTS.AI.DRAFT.OPENING', { text: proposal.introduction }) }}
+        {{ t('SOCIAL_COMMENTS.AI.DRAFT.OPENING', { text: proposal.introduction }) }}
       </p>
       <template v-if="hasText">
         <label v-if="editing" class="flex flex-col gap-1">
-          <span class="sr-only">{{ t('COMMENTS.AI.DRAFT.TEXT') }}</span>
+          <span class="sr-only">{{ t('SOCIAL_COMMENTS.AI.DRAFT.TEXT') }}</span>
           <textarea ref="box" v-model="text" :disabled="Boolean(busy)" class="mb-0 h-28" data-testid="inclamo-ai-draft-text" />
         </label>
         <p v-else-if="proposed" class="mb-0 whitespace-pre-line break-words" data-testid="inclamo-ai-draft-words">{{ proposed }}</p>
       </template>
-      <p v-if="proposal.marker" class="mb-0 break-words text-xs text-n-slate-11" data-testid="inclamo-ai-draft-ending">{{ t('COMMENTS.AI.DRAFT.ENDING', { text: proposal.marker }) }}</p>
+      <p v-if="proposal.marker" class="mb-0 break-words text-xs text-n-slate-11" data-testid="inclamo-ai-draft-ending">{{ t('SOCIAL_COMMENTS.AI.DRAFT.ENDING', { text: proposal.marker }) }}</p>
       <p v-if="proposal.product" class="mb-0 break-words text-xs text-n-slate-11" data-testid="inclamo-ai-draft-product">
-        {{ t('COMMENTS.AI.DRAFT.PRODUCT', { title: proposal.product.title || t('COMMENTS.AI.DRAFT.PRODUCT_UNNAMED') }) }}
+        {{ t('SOCIAL_COMMENTS.AI.DRAFT.PRODUCT', { title: proposal.product.title || t('SOCIAL_COMMENTS.AI.DRAFT.PRODUCT_UNNAMED') }) }}
       </p>
       <p v-if="room !== null && (editing || room < 0)" class="mb-0 text-xs" :class="room < 0 ? 'text-n-ruby-11' : 'text-n-slate-11'" data-testid="inclamo-ai-draft-room">
-        {{ room < 0 ? t('COMMENTS.AI.DRAFT.TOO_LONG', { platform: platformName(proposal.platform), count: -room }) : t('COMMENTS.AI.DRAFT.ROOM', { count: room }) }}
+        {{ room < 0 ? t('SOCIAL_COMMENTS.AI.DRAFT.TOO_LONG', { platform: platformName(proposal.platform), count: -room }) : t('SOCIAL_COMMENTS.AI.DRAFT.ROOM', { count: room }) }}
       </p>
 
       <p v-if="blocked" class="mb-0 text-xs text-n-amber-11" data-testid="inclamo-ai-draft-blocked">{{ blocked }}</p>
-      <p v-else-if="proposal.reason && !problem" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-ai-draft-last-try">{{ t('COMMENTS.AI.DRAFT.LAST_TRY', { reason: reasonText(proposal.reason) }) }}</p>
+      <p v-else-if="proposal.reason && !problem" class="mb-0 text-xs text-n-ruby-11" data-testid="inclamo-ai-draft-last-try">{{ t('SOCIAL_COMMENTS.AI.DRAFT.LAST_TRY', { reason: reasonText(proposal.reason) }) }}</p>
 
       <div class="flex flex-wrap gap-2">
         <Button
           sm
-          :label="t(`COMMENTS.AI.DRAFT.SEND.${proposal.action}`)"
+          :label="t(`SOCIAL_COMMENTS.AI.DRAFT.SEND.${proposal.action}`)"
           :is-loading="busy === 'send'"
           :disabled="Boolean(busy) || !ready"
           data-testid="inclamo-ai-draft-send"
           @click="send"
         />
-        <Button v-if="editing" sm faded slate :label="t('COMMENTS.AI.DRAFT.BACK')" :disabled="Boolean(busy)" data-testid="inclamo-ai-draft-back" @click="leaveAsItWas" />
+        <Button v-if="editing" sm faded slate :label="t('SOCIAL_COMMENTS.AI.DRAFT.BACK')" :disabled="Boolean(busy)" data-testid="inclamo-ai-draft-back" @click="leaveAsItWas" />
         <template v-else>
-          <Button v-if="hasText" sm faded slate :label="t('COMMENTS.AI.DRAFT.EDIT')" :disabled="Boolean(busy) || Boolean(blocked)" data-testid="inclamo-ai-draft-edit" @click="edit" />
+          <Button v-if="hasText" sm faded slate :label="t('SOCIAL_COMMENTS.AI.DRAFT.EDIT')" :disabled="Boolean(busy) || Boolean(blocked)" data-testid="inclamo-ai-draft-edit" @click="edit" />
           <Button
             sm
             faded
             ruby
-            :label="t('COMMENTS.AI.DRAFT.REJECT')"
-            :title="t('COMMENTS.AI.DRAFT.REJECT_HINT')"
+            :label="t('SOCIAL_COMMENTS.AI.DRAFT.REJECT')"
+            :title="t('SOCIAL_COMMENTS.AI.DRAFT.REJECT_HINT')"
             :is-loading="busy === 'reject'"
             :disabled="Boolean(busy)"
             data-testid="inclamo-ai-draft-reject"

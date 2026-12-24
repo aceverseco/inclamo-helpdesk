@@ -12,7 +12,7 @@
 // awaited by asking for it: "Check again" reads an account at once.
 import { test, expect } from '@playwright/test';
 import { eventually, users } from '../lib/helpdesk.mjs';
-import { meta, person } from '../lib/meta.mjs';
+import { COMMENTED, meta, person } from '../lib/meta.mjs';
 import {
   DAY, FACEBOOK, INCOMING, INSTAGRAM, OUTGOING, accountOf, admin, agent, cardOf, commented, confirmProduct, conversationsOf, findStore, listed, messagesOf,
   openConversation, openSection, postRow, published, receiving, recheck, run, sleep, withMeta, withProduct,
@@ -32,7 +32,7 @@ test.beforeEach(async () => {
 
 // Reads the account and waits until the post's comments were read.
 async function polled(one) {
-  const reads = async () => (await meta.requests()).filter(call => call.method === 'GET' && call.path === `${one.postId}/comments`).length;
+  const reads = async () => (await meta.requests()).requests.filter(call => call.method === 'GET' && call.path.endsWith(`/${one.postId}/comments`)).length;
   const before = await reads();
   await recheck(one.platform);
   await eventually(reads, count => count > before);
@@ -130,7 +130,7 @@ test.describe('A comment is received once', () => {
     await meta.reading({ code: 10, message: 'This app has no permission for the action' });
     try {
       for (let poll = 0; poll < 2; poll += 1) {
-        const failures = async () => (await meta.requests()).filter(call => call.outcome === 'refused' && /\/published_posts$/.test(call.path)).length;
+        const failures = async () => (await meta.requests()).requests.filter(call => call.outcome === 'refused' && call.path.endsWith(`/${COMMENTED.page}/published_posts`)).length;
         const before = await failures();
         // Asked while the last reading still goes on, the helpdesk starts no other.
         await eventually(async () => {
@@ -240,7 +240,7 @@ test.describe('One private message per comment, continued in the direct conversa
       expect(sent.text).toContain(product.title);
       expect(sent.text).toMatch(UTM(INSTAGRAM));
 
-      await meta.answers(one.commentId, 'I take it');
+      await meta.writesBack(one.commentId, 'I take it');
       const direct = (await cardOf(one.conversationId)).comments[0].private_message.conversation_id;
       const both = await eventually(() => messagesOf(direct), list => list.some(message => message.content === 'I take it'));
       expect(both.filter(message => [INCOMING, OUTGOING].includes(message.message_type)).map(message => [message.message_type, message.content])).toEqual([
@@ -264,7 +264,7 @@ test.describe('One private message per comment, continued in the direct conversa
     expect((await send()).status).toBe(201);
     const second = await send();
     expect([second.status, second.body.error]).toEqual([422, 'private_message_sent']);
-    expect((await meta.requests()).filter(call => call.path.endsWith('/messages') && call.code)).toEqual([]);
+    expect((await meta.requests()).requests.filter(call => call.path.endsWith('/messages') && call.code)).toEqual([]);
 
     const card = await openConversation(page, one.conversationId);
     await expect(card.getByTestId('inclamo-private-state')).toContainText('A private message was sent.');

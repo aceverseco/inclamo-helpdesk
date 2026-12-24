@@ -47,7 +47,7 @@ const save = async (what, call) => {
     const { data } = await call();
     showAgent(data);
   } catch (error) {
-    problem.value = { what, text: explain(error, t('COMMENTS.AI.SETTINGS.SAVE_FAILED')) };
+    problem.value = { what, text: explain(error, t('SOCIAL_COMMENTS.AI.SETTINGS.SAVE_FAILED')) };
     // Somebody else may have changed it meanwhile.
     await loadAgent(props.accountId);
   } finally {
@@ -68,31 +68,31 @@ const problemOf = what => (problem.value.what === what ? problem.value.text : ''
 <template>
   <div class="flex h-full min-w-0 flex-col" data-testid="inclamo-ai-settings" :data-state="state">
     <RouterLink :to="accountScopedRoute(COMMENTS_ROUTE)" class="px-4 pt-3 text-sm text-n-blue-text lg:hidden" data-testid="inclamo-ai-back">
-      {{ t('COMMENTS.POSTS.BACK') }}
+      {{ t('SOCIAL_COMMENTS.POSTS.BACK') }}
     </RouterLink>
     <header class="border-b border-n-weak px-4 py-4">
-      <h2 class="mb-0 text-base font-medium">{{ t('COMMENTS.AI.SETTINGS.TITLE') }}</h2>
-      <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.AI.SETTINGS.INTRO') }}</p>
-      <p v-if="!isAdmin" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-read-only">{{ t('COMMENTS.AI.SETTINGS.READ_ONLY') }}</p>
+      <h2 class="mb-0 text-base font-medium">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.TITLE') }}</h2>
+      <p class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.INTRO') }}</p>
+      <p v-if="!isAdmin" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-ai-read-only">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.READ_ONLY') }}</p>
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="state === 'loading'" class="flex justify-center p-8">
         <Spinner :size="24" class="text-n-brand" />
-        <span class="sr-only">{{ t('COMMENTS.AI.SETTINGS.LOADING') }}</span>
+        <span class="sr-only">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.LOADING') }}</span>
       </div>
       <div v-else-if="state === 'failed'" role="alert" class="flex flex-col items-start gap-2 p-4 text-sm" data-testid="inclamo-ai-settings-failed">
-        <span>{{ t('COMMENTS.AI.SETTINGS.LOAD_FAILED') }}</span>
-        <Button sm faded slate :label="t('COMMENTS.AI.RETRY')" data-testid="inclamo-ai-settings-retry" @click="loadAgent(accountId)" />
+        <span>{{ t('SOCIAL_COMMENTS.AI.SETTINGS.LOAD_FAILED') }}</span>
+        <Button sm faded slate :label="t('SOCIAL_COMMENTS.AI.RETRY')" data-testid="inclamo-ai-settings-retry" @click="loadAgent(accountId)" />
       </div>
 
       <div v-else class="flex max-w-3xl flex-col gap-6 px-4 py-4 text-sm">
         <section class="flex flex-col gap-1">
           <label class="mb-0 flex items-center justify-between gap-4">
-            <span class="font-medium">{{ t('COMMENTS.AI.SETTINGS.SWITCH') }}</span>
+            <span class="font-medium">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.SWITCH') }}</span>
             <span class="flex shrink-0 items-center gap-2">
               <span class="text-xs text-n-slate-11" data-testid="inclamo-ai-switch-state">
-                {{ busy === 'switch' ? t('COMMENTS.AI.SETTINGS.SAVING') : t(agentWorks ? 'COMMENTS.AI.STATES.ON' : 'COMMENTS.AI.STATES.OFF') }}
+                {{ busy === 'switch' ? t('SOCIAL_COMMENTS.AI.SETTINGS.SAVING') : t(agentWorks ? 'SOCIAL_COMMENTS.AI.STATES.ON' : 'SOCIAL_COMMENTS.AI.STATES.OFF') }}
               </span>
               <input
                 v-if="canSwitch"
@@ -109,14 +109,14 @@ const problemOf = what => (problem.value.what === what ? problem.value.text : ''
           </label>
           <template v-if="!agentOverview.available">
             <p class="mb-0 text-n-slate-11" data-testid="inclamo-ai-not-connected">
-              {{ t('COMMENTS.AI.SETTINGS.NOT_CONNECTED') }}
-              <template v-if="!isAdmin">{{ t('COMMENTS.AI.SETTINGS.CONNECT_BY_ADMIN') }}</template>
+              {{ t('SOCIAL_COMMENTS.AI.SETTINGS.NOT_CONNECTED') }}
+              <template v-if="!isAdmin">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.CONNECT_BY_ADMIN') }}</template>
             </p>
             <RouterLink v-if="isAdmin" :to="accountScopedRoute(AI_AGENT_ROUTE)" class="self-start text-n-blue-text" data-testid="inclamo-ai-connect">
-              {{ t('COMMENTS.AI.SETTINGS.CONNECT') }}
+              {{ t('SOCIAL_COMMENTS.AI.SETTINGS.CONNECT') }}
             </RouterLink>
           </template>
-          <p v-else class="mb-0 text-n-slate-11" data-testid="inclamo-ai-switch-note">{{ agentWorks ? t('COMMENTS.AI.SETTINGS.ON') : t('COMMENTS.AI.SETTINGS.OFF') }}</p>
+          <p v-else class="mb-0 text-n-slate-11" data-testid="inclamo-ai-switch-note">{{ agentWorks ? t('SOCIAL_COMMENTS.AI.SETTINGS.ON') : t('SOCIAL_COMMENTS.AI.SETTINGS.OFF') }}</p>
           <span v-if="changedBy(agentOverview)" class="text-xs text-n-slate-11" data-testid="inclamo-ai-switch-changed">{{ changedBy(agentOverview) }}</span>
           <p v-if="problemOf('switch')" role="alert" class="mb-0 text-n-ruby-11" data-testid="inclamo-ai-switch-problem">{{ problemOf('switch') }}</p>
         </section>
@@ -128,8 +128,8 @@ const problemOf = what => (problem.value.what === what ? problem.value.text : ''
           </div>
 
           <section class="flex flex-col gap-2" data-testid="inclamo-ai-turns">
-            <h3 class="mb-0 font-medium">{{ t('COMMENTS.AI.SETTINGS.TURNS') }}</h3>
-            <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.AI.SETTINGS.TURNS_INTRO') }}</p>
+            <h3 class="mb-0 font-medium">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.TURNS') }}</h3>
+            <p class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.TURNS_INTRO') }}</p>
             <div v-for="one in agentOverview.turns" :key="one.kind" class="flex flex-col gap-1" data-testid="inclamo-ai-turn" :data-kind="one.kind">
               <span class="h-1 w-full max-w-60 overflow-hidden rounded-full bg-n-alpha-2" aria-hidden="true">
                 <span
@@ -138,16 +138,16 @@ const problemOf = what => (problem.value.what === what ? problem.value.text : ''
                   :style="{ width: `${Math.min(100, (one.used / one.limit) * 100)}%` }"
                 />
               </span>
-              <span class="text-xs">{{ t(`COMMENTS.AI.SETTINGS.TURN_KINDS.${one.kind}`, { used: one.used, limit: one.limit }) }}</span>
+              <span class="text-xs">{{ t(`SOCIAL_COMMENTS.AI.SETTINGS.TURN_KINDS.${one.kind}`, { used: one.used, limit: one.limit }) }}</span>
             </div>
           </section>
         </template>
 
         <section class="flex flex-col gap-1" data-testid="inclamo-ai-modes">
-          <h3 class="mb-0 font-medium">{{ t('COMMENTS.AI.SETTINGS.MODES_TITLE') }}</h3>
-          <p class="mb-0 text-xs text-n-slate-11">{{ t('COMMENTS.AI.SETTINGS.MODES_INTRO', { count: needed }) }}</p>
+          <h3 class="mb-0 font-medium">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.MODES_TITLE') }}</h3>
+          <p class="mb-0 text-xs text-n-slate-11">{{ t('SOCIAL_COMMENTS.AI.SETTINGS.MODES_INTRO', { count: needed }) }}</p>
           <p v-if="unsaid.length && isAdmin" class="mb-0 text-xs text-n-amber-11" data-testid="inclamo-ai-where-to-buy">
-            {{ t('COMMENTS.AI.SETTINGS.WHERE_TO_BUY', { names: unsaid.join(', ') }) }}
+            {{ t('SOCIAL_COMMENTS.AI.SETTINGS.WHERE_TO_BUY', { names: unsaid.join(', ') }) }}
           </p>
           <ul>
             <AgentMode

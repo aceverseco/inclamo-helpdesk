@@ -405,5 +405,5 @@ describe('the product the AI agent suggests for a post', () => {
 
 it('has every text of the agent in both languages', () => {
   const keys = node => (typeof node === 'string' ? [''] : Object.entries(node).flatMap(([key, value]) => keys(value).map(rest => `${key}.${rest}`)));
-  expect(keys(uk.COMMENTS.AI)).toEqual(keys(en.COMMENTS.AI));
+  expect(keys(uk.SOCIAL_COMMENTS.AI)).toEqual(keys(en.SOCIAL_COMMENTS.AI));
 });

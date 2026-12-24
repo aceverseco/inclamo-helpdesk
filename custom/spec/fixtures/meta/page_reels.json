@@ -1,0 +1,39 @@
+{
+  "data": [
+    {
+      "id": "9001",
+      "post_id": "2001",
+      "description": "Lacing in ten seconds",
+      "picture": "https://scontent.example.com/lacing.jpg",
+      "created_time": "2026-12-19T09:00:00+0000",
+      "permalink_url": "/reel/9001/",
+      "published": true
+    },
+    {
+      "id": "9002",
+      "description": "Fresh from the workshop",
+      "picture": "https://scontent.example.com/workshop.jpg",
+      "created_time": "2026-12-17T09:00:00+0000",
+      "permalink_url": "/reel/9002/",
+      "published": true
+    },
+    {
+      "id": "9003",
+      "post_id": "2003",
+      "description": "Not out yet",
+      "created_time": "2026-12-15T09:00:00+0000",
+      "permalink_url": "/reel/9003/",
+      "published": false
+    },
+    {
+      "id": "9004",
+      "post_id": "100000000000001_1006",
+      "description": "How we make a sole, step by step",
+      "picture": "https://scontent.example.com/sole-reel.jpg",
+      "created_time": 1796032800,
+      "permalink_url": "/reel/9004/",
+      "published": true
+    }
+  ],
+  "paging": { "cursors": { "before": "REELS1", "after": "REELS2" } }
+}

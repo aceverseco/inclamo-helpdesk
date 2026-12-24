@@ -3,7 +3,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import conversationRoutes from 'dashboard/routes/dashboard/conversation/conversation.routes';
 import CommentAccounts from '../comments/CommentAccounts.vue';
 // The router loads the page when it is opened, which may take a while.
-import '../comments/CommentsPage.vue';
+import '../comments/CommentsWorkspace.vue';
 import { canConnectTiktok, commentsOffered, isCommentConversation, loadComments } from '../comments/state';
 import { platformName } from '../comments/words';
 import { stubs } from './helpers';
@@ -164,6 +164,6 @@ describe('the TikTok accounts of the Comments section', () => {
     expect(isCommentConversation({ custom_attributes: { inclamo_channel: 'tiktok_comment' } })).toBe(true);
 
     const keys = node => (typeof node === 'string' ? [''] : Object.entries(node).flatMap(([key, value]) => keys(value).map(rest => `${key}.${rest}`)));
-    expect(keys(uk.COMMENTS.ACCOUNTS)).toEqual(keys(en.COMMENTS.ACCOUNTS));
+    expect(keys(uk.SOCIAL_COMMENTS.ACCOUNTS)).toEqual(keys(en.SOCIAL_COMMENTS.ACCOUNTS));
   });
 });

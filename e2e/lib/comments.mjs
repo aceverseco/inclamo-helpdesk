@@ -1,12 +1,13 @@
 // The store of the comments under posts, shared by the test files of
 // social-comments: its account and connected Page are made by e2e/setup.rb, and
 // Meta is the stand-in of e2e/lib/meta.mjs. `findStore` in a file's beforeAll
-// finds them; `account`, `admin`, `agent` and `receiving` hold them after it.
+// finds them and sets their comments up, as an administrator does on the settings
+// page (docs/meta-comments.md); `account`, `admin`, `agent` and `receiving` hold them after it.
 import { expect } from '@playwright/test';
 import { signIn, apiAs, users, bench, proxy, runTag, eventually, openCustomerPane } from './helpdesk.mjs';
 import { openStore } from './store.mjs';
 import { accountNamed, helpdeskUrl } from './website.mjs';
-import { meta, person, COMMENTS_ACCOUNT } from './meta.mjs';
+import { meta, person, facebook, instagram, COMMENTED, COMMENTS_ACCOUNT } from './meta.mjs';
 
 export const run = runTag('com');
 export const FACEBOOK = 'facebook';
@@ -38,7 +39,7 @@ export async function findStore(playwright) {
   if (!withMeta) return;
   // A stack with the stand-in Meta but without the app's secret is set up wrong: said, not skipped.
   expect(status.configured, "the stand-in Meta holds the stack's app secret").toBe(true);
-  await meta.page();
+  await meta.commented();
   await meta.actions({ refuse: null, silent: 0 });
   await meta.reading(null);
 
@@ -47,8 +48,12 @@ export async function findStore(playwright) {
   account = await accountNamed(administrator, COMMENTS_ACCOUNT);
   admin = within(administrator, account);
   agent = within(await apiAs(request, users.agent), account);
-  // The Page was connected before the stand-in knew it.
-  for (const platform of [FACEBOOK, INSTAGRAM]) {
+  for (const [platform, source] of [[FACEBOOK, facebook(COMMENTED)], [INSTAGRAM, instagram(COMMENTED)]]) {
+    const setUp = await admin.post('/inclamo/meta/comments', { source, modes: { product_question: 'draft', link_request: 'draft' } });
+    expect([200, 201], JSON.stringify(setUp.body)).toContain(setUp.status);
+    // The stand-in has just been told of the Page anew, so its subscription is looked at again.
+    const { body } = await admin.post('/inclamo/meta/comments/subscription', { source });
+    expect(body.source.setup.subscription.status, JSON.stringify(body)).toBe('active');
     receiving[platform] = await eventually(() => accountOf(platform), Boolean, { timeout: 60_000 });
     await recheck(platform);
     receiving[platform] = await accountOf(platform);

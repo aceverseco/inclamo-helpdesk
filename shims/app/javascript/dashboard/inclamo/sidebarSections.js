@@ -46,7 +46,7 @@ export default [
   {
     name: 'inclamo_comments',
     openKey: 'is_inclamo_comments_open',
-    title: () => t('COMMENTS.CARD.TITLE'),
+    title: () => t('SOCIAL_COMMENTS.CARD.TITLE'),
     component: CommentSection,
     // Only a conversation of comments, or a direct one that continues it, has the section.
     visible: conversationId => hasCommentSection(conversationId),

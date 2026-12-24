@@ -159,6 +159,15 @@ Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
 end
 
+# Comments under posts and Reels: the dashboard's page says whether this
+# installation offers them (Inclamo::Meta::DashboardConfig), and the one
+# subscription a Page has at Meta stays right when Chatwoot writes it
+# (Inclamo::Meta::ConnectedPage). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::Meta::DashboardConfig)
+  Channel::FacebookPage.prepend(Inclamo::Meta::ConnectedPage)
+end
+
 # Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
 # contact is named there by TikTok's buyer id, which is not a secret
 # (Inclamo::TiktokShop::PublicInboxGuard). Nor of a comments inbox, whose
@@ -247,6 +256,10 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::Comments::Tiktok::WebhookJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_comments_replies_job', cron: '4-59/5 * * * *',
                               class: 'Inclamo::Comments::Tiktok::SuppressedRepliesJob', queue: 'scheduled_jobs')
+    # Pages whose subscription to comments at Meta is not known to be right
+    # (docs/meta-comments.md), once an hour.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *',
+                              class: 'Inclamo::Meta::SubscriptionRepairJob', queue: 'scheduled_jobs')
   end
 end
 

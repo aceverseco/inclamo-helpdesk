@@ -26,7 +26,7 @@ export const lengthIn = (unit, text) => LENGTHS[unit]?.(text) ?? [...text].lengt
 // A refused call: the helpdesk's sentence, then the platform's own words.
 export const explain = (error, fallback, platform) => {
   const { message, reason } = error?.response?.data || {};
-  const said = reason ? t('COMMENTS.CARD.PLATFORM_SAYS', { platform: platformName(platform), reason }) : '';
+  const said = reason ? t('SOCIAL_COMMENTS.CARD.PLATFORM_SAYS', { platform: platformName(platform), reason }) : '';
   return [message || fallback, said].filter(Boolean).join(' ');
 };
 
@@ -37,6 +37,6 @@ export const isDeleted = comment => DELETED.includes(comment?.state);
 // that is still public is not called deleted because the helpdesk keeps no text.
 export const commentText = comment => {
   if (comment?.text) return comment.text;
-  if (isDeleted(comment)) return t('COMMENTS.CARD.NO_TEXT');
-  return t(comment?.attachment_type ? 'COMMENTS.CARD.ATTACHMENT' : 'COMMENTS.CARD.EMPTY');
+  if (isDeleted(comment)) return t('SOCIAL_COMMENTS.CARD.NO_TEXT');
+  return t(comment?.attachment_type ? 'SOCIAL_COMMENTS.CARD.ATTACHMENT' : 'SOCIAL_COMMENTS.CARD.EMPTY');
 };

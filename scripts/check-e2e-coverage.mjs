@@ -63,6 +63,8 @@ const FILES = {
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
   'social-comments': ['social-comments.spec.mjs', 'social-comments-tiktok.spec.mjs', 'social-comments-agent.spec.mjs'],
+  'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
+  'meta-comment-access': ['meta-comment-access.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -117,7 +119,7 @@ const ELSEWHERE = {
   'meta-page-connection › Page connection requests Instagram messaging permissions › First-time client connects a Page with a linked Instagram account':
     'the permission set requested is covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js; receiving and answering Instagram direct messages needs a real Meta login, which the tests cannot perform; no automated test covers it, and it is checked by hand on a live instance before release',
   'meta-page-connection › Page connection requests Instagram messaging permissions › Connection from the onboarding form':
-    "the login the form starts is Meta's own, which the tests cannot perform; covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js (the settings screen and the onboarding form take the login from one flow, and that flow requests the Page and Instagram permissions)",
+    "after the login the form goes on through Chatwoot's own calls to graph.facebook.com, which the test installation does not reach; covered by shims/app/javascript/dashboard/inclamo/specs/MetaPageConnectScopes.spec.js (the settings screen and the onboarding form take the login from one flow, and that flow requests the Page and Instagram permissions)",
   'meta-page-connection › Messenger works without Instagram › Administrator declines the Instagram permissions':
     "declining permissions in Meta's dialog and Messenger delivery need a real Meta login, which the tests cannot perform; no automated test covers them, and they are checked by hand on a live instance before release",
   'meta-page-connection › Messenger works without Instagram › Page without Instagram':

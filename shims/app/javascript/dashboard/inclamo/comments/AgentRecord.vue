@@ -20,19 +20,19 @@ const said = computed(() => {
   const reason = props.proposal.reason ? reasonText(props.proposal.reason) : '';
   switch (state) {
     case 'done':
-      return t(decided.value ? `COMMENTS.AI.RECORD.BY_TEAM.${action}` : `COMMENTS.AI.RECORD.BY_AGENT.${action}`);
+      return t(decided.value ? `SOCIAL_COMMENTS.AI.RECORD.BY_TEAM.${action}` : `SOCIAL_COMMENTS.AI.RECORD.BY_AGENT.${action}`);
     case 'taken':
-      return kind.value === 'reply' && !decided.value ? t('COMMENTS.AI.RECORD.AGENT_SOON') : t(`COMMENTS.AI.RECORD.ON_ITS_WAY.${kind.value}`);
+      return kind.value === 'reply' && !decided.value ? t('SOCIAL_COMMENTS.AI.RECORD.AGENT_SOON') : t(`SOCIAL_COMMENTS.AI.RECORD.ON_ITS_WAY.${kind.value}`);
     case 'failed':
-      return t('COMMENTS.AI.RECORD.FAILED', { reason });
+      return t('SOCIAL_COMMENTS.AI.RECORD.FAILED', { reason });
     case 'unknown':
-      return t(`COMMENTS.AI.RECORD.UNKNOWN.${kind.value}`, { platform: platformName(platform) });
+      return t(`SOCIAL_COMMENTS.AI.RECORD.UNKNOWN.${kind.value}`, { platform: platformName(platform) });
     case 'rejected':
-      return t(props.proposal.reason === 'answered' ? 'COMMENTS.AI.RECORD.REPLACED' : 'COMMENTS.AI.RECORD.REJECTED');
+      return t(props.proposal.reason === 'answered' ? 'SOCIAL_COMMENTS.AI.RECORD.REPLACED' : 'SOCIAL_COMMENTS.AI.RECORD.REJECTED');
     case 'withdrawn':
-      return t('COMMENTS.AI.RECORD.WITHDRAWN', { reason });
+      return t('SOCIAL_COMMENTS.AI.RECORD.WITHDRAWN', { reason });
     default:
-      return t('COMMENTS.AI.RECORD.LEFT', { reason });
+      return t('SOCIAL_COMMENTS.AI.RECORD.LEFT', { reason });
   }
 });
 // The words as they were read: with what the helpdesk added at both ends.
@@ -44,7 +44,7 @@ const words = computed(() => {
 const decision = computed(() => {
   if (!decided.value) return '';
   const { decided_by: person, decided_at: at, edited } = props.proposal;
-  return t(edited ? 'COMMENTS.AI.RECORD.DECIDED_EDITED' : 'COMMENTS.AI.RECORD.DECIDED', { name: person?.name || t('COMMENTS.AI.RECORD.SOMEBODY'), time: dateTime(at) });
+  return t(edited ? 'SOCIAL_COMMENTS.AI.RECORD.DECIDED_EDITED' : 'SOCIAL_COMMENTS.AI.RECORD.DECIDED', { name: person?.name || t('SOCIAL_COMMENTS.AI.RECORD.SOMEBODY'), time: dateTime(at) });
 });
 const wentWrong = computed(() => ['failed', 'unknown'].includes(props.proposal.state));
 </script>

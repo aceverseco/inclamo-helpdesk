@@ -45,6 +45,39 @@ uk:
       cards:
         product: "Картка товару: %{title}"
         order: "Картка замовлення: %{id}"
+    # Published posts and Reels and what is bound to them, as
+    # custom/config/locales/en.yml has them.
+    meta_publications:
+      errors:
+        source_not_found: Ця сторінка або акаунт Instagram вам недоступні.
+        publication_not_found: Ця публікація вам недоступна. Оновіть список.
+        invalid_filter: "Виберіть один із фільтрів: усі, без прив'язки, товар або посилання."
+        invalid_cursor: Список не можна продовжити з цього місця. Оновіть його.
+        invalid_since: Укажіть час останньої перевірки.
+        invalid_revision: Відкрийте публікацію знову, щоб побачити поточний вибір.
+        one_choice_required: Виберіть товар або введіть посилання, щось одне.
+        invalid_url: "Введіть повну вебадресу, що починається з https:// або http://, без пробілів, імені користувача та пароля."
+        invalid_product: Це не товар магазину.
+        product_not_found: У підключеному магазині немає цього товару.
+        product_unavailable: Цей товар зараз не можна пропонувати. Він у чернетках, в архіві або це подарункова картка.
+        binding_conflict: Хтось інший змінив вибір для цієї публікації. Нічого не збережено; перевірте поточний вибір.
+    # Comments under posts and Reels: what Meta allows and what is set up, as
+    # custom/config/locales/en.yml has them.
+    meta_comments:
+      errors:
+        forbidden: Налаштовувати коментарі можуть лише адміністратори.
+        not_offered: Коментарі недоступні в цьому обліковому записі.
+        source_not_found: Ця сторінка або обліковий запис Instagram вам недоступні.
+        invalid_modes: Виберіть, що робити із запитаннями про товар і з проханнями надіслати посилання.
+        receiver_not_ready: Цей хелпдеск ще не отримує коментарі, тому налаштувати їх не можна.
+        permission_missing: Facebook не дозволяє хелпдеску отримувати тут коментарі. Спершу надайте доступ. Нічого не налаштовано.
+        already_set_up: Хтось інший уже налаштував тут коментарі з іншим вибором. Нічого не змінено.
+        meta_unavailable: Facebook не відповів. Нічого не змінено; спробуйте ще раз за хвилину.
+        not_configured: У цій інсталяції немає застосунку Facebook.
+        login_refused: Facebook не прийняв вхід. Нічого не змінено; увійдіть ще раз.
+        page_not_offered: Цей вхід не дає доступу до сторінки. Нічого не змінено. Увійдіть як людина, що керує сторінкою, і залиште сторінку вибраною.
+        fewer_permissions: Цей вхід дозволяє менше, ніж сторінка має зараз, тому попередній доступ збережено. Увійдіть ще раз і дозвольте все.
+        not_set_up: Коментарі тут не налаштовано.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), as
     # custom/config/locales/en.yml has them.
     erasure:

@@ -306,7 +306,7 @@ describe('the card beside a conversation of comments', () => {
       await at('inclamo-product-query').setValue('lamp');
       await at('inclamo-product-query').trigger('keydown.enter');
       await flush();
-      await press('inclamo-product-name');
+      await press('inclamo-product-choice');
       expect(text()).toBe('Hi Maya!\nHello! Here is the product you asked about: Desk lamp, $49.00.');
 
       await press('inclamo-private-no-product');

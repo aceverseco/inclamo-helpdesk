@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "category": "Business",
+      "link": "https://elsewhere.example.com/",
+      "name": "Somebody Else's App",
+      "id": "900000000000002",
+      "subscribed_fields": ["feed", "leadgen"]
+    },
+    {
+      "category": "Business",
+      "link": "https://helpdesk.example.com/",
+      "name": "Example Helpdesk",
+      "id": "900000000000001",
+      "subscribed_fields": []
+    }
+  ]
+}

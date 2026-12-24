@@ -18,6 +18,12 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
   configurable website chat widget.
 - A Shopify order panel with address/item changes, cancellation, refunds,
   replacements, new orders, payment links, discounts, tags and notes.
+- A gallery of the published posts and Reels of connected Facebook Pages and their
+  Instagram accounts, with one product or link chosen for each
+  ([guide](docs/posts-and-reels.md)).
+- Access to the comments under those posts, given and set up separately for each
+  Page and Instagram account. Comments themselves do not come in yet
+  ([guide](docs/meta-comments.md)).
 - Separate staff rights per operation, reviewed AI proposals and explicitly
   bounded autonomous actions, with an action journal and recovery behavior.
 - A setup flow, order-aware templates/macros/rules and SLA timers.

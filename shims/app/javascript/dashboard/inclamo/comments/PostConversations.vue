@@ -59,18 +59,18 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
 <template>
   <div class="flex h-full min-w-0 flex-col" data-testid="inclamo-post-page" :data-state="state">
     <RouterLink :to="accountScopedRoute(COMMENTS_ROUTE)" class="px-4 pt-3 text-sm text-n-blue-text lg:hidden" data-testid="inclamo-post-back">
-      {{ t('COMMENTS.POSTS.BACK') }}
+      {{ t('SOCIAL_COMMENTS.POSTS.BACK') }}
     </RouterLink>
-    <p v-if="state === 'gone'" class="p-4 text-sm text-n-slate-11" data-testid="inclamo-post-gone">{{ t('COMMENTS.CONVERSATIONS.GONE') }}</p>
+    <p v-if="state === 'gone'" class="p-4 text-sm text-n-slate-11" data-testid="inclamo-post-gone">{{ t('SOCIAL_COMMENTS.CONVERSATIONS.GONE') }}</p>
     <div v-else-if="state === 'failed' && !post" role="alert" class="flex flex-col items-start gap-2 p-4 text-sm" data-testid="inclamo-post-failed">
-      <span>{{ t('COMMENTS.POSTS.FAILED') }}</span>
-      <Button sm faded slate :label="t('COMMENTS.POSTS.RETRY')" data-testid="inclamo-post-retry" @click="load" />
+      <span>{{ t('SOCIAL_COMMENTS.POSTS.FAILED') }}</span>
+      <Button sm faded slate :label="t('SOCIAL_COMMENTS.POSTS.RETRY')" data-testid="inclamo-post-retry" @click="load" />
     </div>
     <template v-else>
       <header v-if="post" class="flex flex-col gap-3 border-b border-n-weak px-4 py-4">
         <PostSummary :post="post" />
         <PostProduct :post="post" @changed="productChanged" />
-        <div class="flex gap-1" role="group" :aria-label="t('COMMENTS.CONVERSATIONS.FILTER')">
+        <div class="flex gap-1" role="group" :aria-label="t('SOCIAL_COMMENTS.CONVERSATIONS.FILTER')">
           <button
             v-for="name in ['all', 'hidden']"
             :key="name"
@@ -81,7 +81,7 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
             :data-testid="`inclamo-filter-${name}`"
             @click="filter = name"
           >
-            {{ name === 'all' ? t('COMMENTS.CONVERSATIONS.ALL') : t('COMMENTS.POSTS.HIDDEN', { count: post.counts.hidden }) }}
+            {{ name === 'all' ? t('SOCIAL_COMMENTS.CONVERSATIONS.ALL') : t('SOCIAL_COMMENTS.POSTS.HIDDEN', { count: post.counts.hidden }) }}
           </button>
         </div>
       </header>
@@ -89,14 +89,14 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
       <div class="min-h-0 flex-1 overflow-y-auto" data-testid="inclamo-post-conversations">
         <div v-if="state === 'loading'" class="flex justify-center p-8">
           <Spinner :size="24" class="text-n-brand" />
-          <span class="sr-only">{{ t('COMMENTS.CONVERSATIONS.LOADING') }}</span>
+          <span class="sr-only">{{ t('SOCIAL_COMMENTS.CONVERSATIONS.LOADING') }}</span>
         </div>
         <div v-else-if="state === 'failed'" role="alert" class="flex flex-col items-start gap-2 p-4 text-sm" data-testid="inclamo-conversations-failed">
-          <span>{{ t('COMMENTS.POSTS.FAILED') }}</span>
-          <Button sm faded slate :label="t('COMMENTS.POSTS.RETRY')" @click="load" />
+          <span>{{ t('SOCIAL_COMMENTS.POSTS.FAILED') }}</span>
+          <Button sm faded slate :label="t('SOCIAL_COMMENTS.POSTS.RETRY')" @click="load" />
         </div>
         <p v-else-if="!conversations.length" class="p-4 text-sm text-n-slate-11" data-testid="inclamo-conversations-none">
-          {{ filter === 'hidden' ? t('COMMENTS.CONVERSATIONS.NONE_HIDDEN') : t('COMMENTS.CONVERSATIONS.NONE') }}
+          {{ filter === 'hidden' ? t('SOCIAL_COMMENTS.CONVERSATIONS.NONE_HIDDEN') : t('SOCIAL_COMMENTS.CONVERSATIONS.NONE') }}
         </p>
         <template v-else>
           <ul>
@@ -120,19 +120,19 @@ const seconds = time => Math.floor(new Date(time).getTime() / 1000);
                       :class="conversation.status === 'open' ? 'bg-n-brand/10 text-n-blue-text' : 'bg-n-alpha-2'"
                       data-testid="inclamo-commenter-status"
                     >
-                      {{ t(`COMMENTS.CONVERSATIONS.STATUS.${conversation.status}`) }}
+                      {{ t(`SOCIAL_COMMENTS.CONVERSATIONS.STATUS.${conversation.status}`) }}
                     </span>
-                    <span v-if="conversation.comments > 1">{{ t('COMMENTS.POSTS.RECEIVED', { count: conversation.comments }) }}</span>
-                    <span v-if="conversation.hidden" class="text-n-amber-11" data-testid="inclamo-commenter-hidden">{{ t('COMMENTS.POSTS.HIDDEN', { count: conversation.hidden }) }}</span>
-                    <span v-if="conversation.assignee" class="truncate">{{ t('COMMENTS.CONVERSATIONS.ASSIGNEE', { name: conversation.assignee.name }) }}</span>
+                    <span v-if="conversation.comments > 1">{{ t('SOCIAL_COMMENTS.POSTS.RECEIVED', { count: conversation.comments }) }}</span>
+                    <span v-if="conversation.hidden" class="text-n-amber-11" data-testid="inclamo-commenter-hidden">{{ t('SOCIAL_COMMENTS.POSTS.HIDDEN', { count: conversation.hidden }) }}</span>
+                    <span v-if="conversation.assignee" class="truncate">{{ t('SOCIAL_COMMENTS.CONVERSATIONS.ASSIGNEE', { name: conversation.assignee.name }) }}</span>
                   </span>
                 </span>
               </RouterLink>
             </li>
           </ul>
           <div v-if="cursor" class="flex flex-col items-center gap-2 p-4">
-            <p v-if="addingFailed" role="alert" class="mb-0 text-xs text-n-ruby-11">{{ t('COMMENTS.POSTS.FAILED') }}</p>
-            <Button sm faded slate :label="t('COMMENTS.CONVERSATIONS.MORE')" :is-loading="adding" :disabled="adding" data-testid="inclamo-conversations-more" @click="more" />
+            <p v-if="addingFailed" role="alert" class="mb-0 text-xs text-n-ruby-11">{{ t('SOCIAL_COMMENTS.POSTS.FAILED') }}</p>
+            <Button sm faded slate :label="t('SOCIAL_COMMENTS.CONVERSATIONS.MORE')" :is-loading="adding" :disabled="adding" data-testid="inclamo-conversations-more" @click="more" />
           </div>
         </template>
       </div>

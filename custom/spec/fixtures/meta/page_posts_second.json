@@ -1,0 +1,19 @@
+{
+  "data": [
+    {
+      "id": "100000000000001_1005",
+      "message": "Our autumn collection",
+      "created_time": "2026-12-05T10:00:00+0000",
+      "permalink_url": "https://www.facebook.com/100000000000001/posts/1005",
+      "full_picture": "https://scontent.example.com/autumn.jpg"
+    },
+    {
+      "id": "100000000000001_1006",
+      "message": "How we make a sole",
+      "created_time": "2026-12-01T10:00:00+0000",
+      "permalink_url": "https://www.facebook.com/reel/9004/",
+      "full_picture": "https://scontent.example.com/sole-post.jpg"
+    }
+  ],
+  "paging": { "cursors": { "before": "POSTS2", "after": "POSTS3" } }
+}

@@ -21,10 +21,10 @@ const choose = event => {
 
 <template>
   <label class="mb-0 flex flex-col gap-1 text-xs">
-    <span class="font-normal text-n-slate-11">{{ t('COMMENTS.ACCOUNTS.WHERE_TO_BUY.TITLE') }}</span>
+    <span class="font-normal text-n-slate-11">{{ t('SOCIAL_COMMENTS.ACCOUNTS.WHERE_TO_BUY.TITLE') }}</span>
     <select :value="value || ''" :disabled="disabled" class="mb-0" data-testid="inclamo-where-to-buy" @change="choose">
-      <option v-for="place in PLACES" :key="place" :value="place">{{ t(`COMMENTS.ACCOUNTS.WHERE_TO_BUY.${place || 'none'}`) }}</option>
+      <option v-for="place in PLACES" :key="place" :value="place">{{ t(`SOCIAL_COMMENTS.ACCOUNTS.WHERE_TO_BUY.${place || 'none'}`) }}</option>
     </select>
-    <span v-if="!value" class="font-normal text-n-slate-11" data-testid="inclamo-where-to-buy-note">{{ t('COMMENTS.ACCOUNTS.WHERE_TO_BUY.NOTE') }}</span>
+    <span v-if="!value" class="font-normal text-n-slate-11" data-testid="inclamo-where-to-buy-note">{{ t('SOCIAL_COMMENTS.ACCOUNTS.WHERE_TO_BUY.NOTE') }}</span>
   </label>
 </template>

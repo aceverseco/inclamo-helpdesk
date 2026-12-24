@@ -30,6 +30,12 @@ class CreateInclamoCommentPosts < ActiveRecord::Migration[7.1]
       t.text :product_image_url
       t.references :product_confirmed_by, null: true, foreign_key: { to_table: :users, on_delete: :nullify }
       t.datetime :product_confirmed_at
+      # The product the AI agent suggests: shown to the team to confirm, never
+      # offered to a commenter before that.
+      t.string :suggested_product_id
+      t.string :suggested_variant_id
+      t.string :suggested_product_title
+      t.datetime :suggested_product_at
       t.timestamps
     end
 

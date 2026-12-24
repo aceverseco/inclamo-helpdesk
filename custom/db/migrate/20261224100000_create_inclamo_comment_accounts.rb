@@ -25,6 +25,9 @@ class CreateInclamoCommentAccounts < ActiveRecord::Migration[7.1]
       t.datetime :confirmed_at
       # The store's own switch for this account.
       t.boolean :enabled, null: false, default: true
+      # Where the AI agent's public reply sends a buyer to on a platform without
+      # private messages: basket, shop, or empty until the store said it.
+      t.string :where_to_buy
       # Only a comment written after this moment opens a conversation.
       t.datetime :started_at
       # Why nothing is received although the switch is on: a short code.
