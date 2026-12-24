@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 Comments are enabled separately for each Facebook Page and for the Instagram account linked to it: what Meta lets the helpdesk do with them, and the setup that starts them. The guide is [meta-comments.md](../../meta-comments.md).
 
-A source is a Facebook Page connected as an inbox, or the Instagram account linked to that Page. Access is what Meta says at that moment the helpdesk may do with a source's comments. A setup is an administrator's finished wizard for one source. This source revision does not take comments in yet: outside the end-to-end environment access can be given, and no setup can be finished.
+A source is a Facebook Page connected as an inbox, or the Instagram account linked to that Page. Access is what Meta says at that moment the helpdesk may do with a source's comments. A setup is an administrator's finished wizard for one source. How comments come in after that is described in [meta-comment-intake](../meta-comment-intake/spec.md).
 
 ### Requirement: Comment permissions are independent
 
@@ -46,12 +46,12 @@ Each source SHALL receive comments only after an administrator has finished its 
 
 ### Requirement: Facebook is asked for comments only when they are wanted
 
-The helpdesk SHALL ask Facebook to send the comments of a Page only while the helpdesk takes comments in and a workspace the installation offers them to has set that Page up. A Page has one subscription for the whole installation: what the helpdesk writes there for comments SHALL keep the fields of private messages and every other field Facebook reports, and removing a Page from one workspace SHALL NOT end what another workspace receives whose access Facebook accepts for that Page. An inbox that only names the Page, with an access that has ended or is another Page's, SHALL neither count as having it nor be able to set its comments up; after a new login the Page SHALL be subscribed again. When Facebook refuses, the setup SHALL stay, the source SHALL be shown as not started with a way to try again, and the helpdesk SHALL also try again by itself every hour. A check that Facebook does not answer SHALL NOT turn a source that has started into one that has not.
+The helpdesk SHALL take comments in only where it has the id and the secret of the installation's Facebook app, by which it knows Meta's notices and learns what an access allows; without them no comments SHALL be set up, asked for or taken from a notice, and what was set up SHALL wait unchanged. It SHALL ask Facebook to send the comments of a Page only while it takes comments in and a workspace the installation offers them to has set that Page up. A Page has one subscription for the whole installation: what the helpdesk writes there for comments SHALL keep the fields of private messages and every other field Facebook reports, and removing a Page from one workspace SHALL NOT end what another workspace receives whose access Facebook accepts for that Page. An inbox that only names the Page, with an access that has ended or is another Page's, SHALL neither count as having it nor be able to set its comments up; after a new login the Page SHALL be subscribed again. When Facebook refuses, the setup SHALL stay, the source SHALL be shown as not started with a way to try again, and the helpdesk SHALL also try again by itself every hour. A check that Facebook does not answer SHALL NOT turn a source that has started into one that has not.
 
-#### Scenario: Helpdesk that does not take comments in yet
+#### Scenario: Helpdesk without the secret of the Facebook app
 
-- **WHEN** an administrator gives access to comments in a helpdesk without the part that takes them in
-- **THEN** the access is kept, the page says that comments do not come in yet, no setup can be finished, and Facebook is not asked for comments
+- **WHEN** the secret of the Facebook app is removed from a helpdesk where a Page's comments are set up, and notices signed with an empty secret arrive
+- **THEN** the page says that comments do not come in and offers neither a setup nor a login, the notices change nothing, Meta is asked nothing, and with the secret back everything goes on from the same setup
 
 #### Scenario: Facebook does not start sending comments
 
