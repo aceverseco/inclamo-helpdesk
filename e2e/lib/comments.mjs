@@ -63,7 +63,9 @@ export async function connect(name, scopes = LOGIN_PERMISSIONS) {
 
 export async function disconnect(api, inbox) {
   await api.delete(`/inboxes/${inbox}`);
-  await eventually(async () => (await api.get('/inboxes')).body.payload, inboxes => !inboxes.some(one => one.id === inbox), { timeout: 60_000 });
+  // Chatwoot answers 500 for the moment in which it has read an inbox whose
+  // channel is being deleted (Inbox#instagram?), so only a list counts.
+  await eventually(() => api.get('/inboxes'), ({ status, body }) => status === 200 && !body.payload.some(one => one.id === inbox), { timeout: 60_000 });
 }
 
 export async function disconnectAll() {
