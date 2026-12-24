@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 Comments are enabled separately for each Facebook Page and for the Instagram account linked to it: what Meta lets the helpdesk do with them, and the setup that starts them. The guide is [meta-comments.md](../../meta-comments.md).
 
-A source is a Facebook Page connected as an inbox, or the Instagram account linked to that Page. Access is what Meta says at that moment the helpdesk may do with a source's comments. A setup is an administrator's finished wizard for one source. This source revision does not take comments in yet: outside the end-to-end environment access can be given, and no setup can be finished.
+A source is a Facebook Page connected as an inbox, or the Instagram account linked to that Page. Access is what Meta says at that moment the helpdesk may do with a source's comments. A setup is an administrator's finished wizard for one source. What is received after it, and what is done with it, is in [social-comments](../social-comments/spec.md).
 
 ### Requirement: Comment permissions are independent
 

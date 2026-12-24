@@ -23,7 +23,7 @@ The helpdesk SHALL have a switch "AI answers comments" per account, off until an
 - **THEN** they are asked to try again, and the switch stays on with the comments the agent has
 
 ### Requirement: The helpdesk enforces the agent's mode in each category
-The agent SHALL name the category and language of a comment, and the helpdesk SHALL carry its action out, keep it as a draft or refuse it by the account's mode for that category. By default spam, scams and abuse are hidden, praise is liked, a product is sent privately to a person who wants to buy, and public replies and private messages about an order are drafts. A topic switched off for the store SHALL go to the team. A comment the agent named several categories SHALL be held to the strictest of them. An administrator SHALL change a mode, also for a reply that waits for its moment, and the helpdesk SHALL keep who did it and when.
+The agent SHALL name the category and language of a comment, and the helpdesk SHALL carry its action out, keep it as a draft or refuse it by the account's mode for that category. By default spam, scams and abuse are hidden, praise is liked, a product is sent privately to a person who wants to buy, and public replies and private messages about an order are drafts. For a store that has set up the comments of a Page or an Instagram account, the kinds chosen there SHALL begin as every one of its setups says, and as drafts when they differ. A topic switched off for the store SHALL go to the team. A comment the agent named several categories SHALL be held to the strictest of them. An administrator SHALL change a mode, also for a reply that waits for its moment, and the helpdesk SHALL keep who did it and when.
 
 #### Scenario: A person wants to buy
 

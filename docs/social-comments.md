@@ -9,36 +9,27 @@ and each commenter one conversation per post. The behavior is described in
 of the AI agent there in
 [behavior/social-comments/agent.md](behavior/social-comments/agent.md).
 
-TikTok has fewer actions and needs an app of its own (§8). Sections 1 to 4 are
+TikTok has fewer actions and needs an app of its own (§8). Sections 1, 3 and 4 are
 about Facebook and Instagram; what the helpdesk keeps (§5) and the AI agent (§6)
 are the same for all three.
 
 This page is for the operator of an installation. It is off by default.
 
-## 1. Meta's app
+## 1. Facebook and Instagram: the access and the setup
 
-Comments use the Meta app the installation already has for Messenger
-(`FB_APP_ID`, `FB_APP_SECRET`); comments stay off without its secret, because
-unsigned events could not be told from Meta's then. In Meta's dashboard, for
-that app:
+Which accounts may use the comments of their Facebook Pages and Instagram
+accounts, what the Meta app needs, the login with its permissions, and the wizard
+that starts comments for one Page or Instagram account are in
+[meta-comments.md](meta-comments.md). Everything here is about what comes after:
+nothing is received for a Page or an Instagram account nobody has set up.
 
-1. **Webhooks, Page**: subscribe the app to the field `feed`, beside the fields
-   of messages.
-2. **Webhooks, Instagram**: subscribe the app to the field `comments` once the
-   app has Advanced Access to `instagram_manage_comments`. Before that Instagram
-   sends no such events, and the helpdesk reads the comments every five minutes.
-3. **Permissions**, beside those of direct messages:
+Comments use the Meta app the installation has for Messenger (`FB_APP_ID`,
+`FB_APP_SECRET`) and stay off without its secret, because unsigned events could
+not be told from Meta's then.
 
-| Permission | For |
-| --- | --- |
-| `pages_read_user_content` | reading comments under the Page's posts, deleting them |
-| `pages_manage_engagement` | the public reply and the like on Facebook |
-| `instagram_manage_comments` | on Instagram: reading, the public reply, the private message, hiding, deleting |
-| `instagram_manage_engagement` | the like on Instagram |
-
-Until Meta grants them to the app, only people with a role on the app can give
-these permissions. The trial list below keeps every other store's sign-in as it
-was.
+The like on Instagram needs a permission of its own, `instagram_manage_engagement`,
+which the helpdesk does not ask for. It is not offered there, to the team or to the
+AI agent; on Facebook it is.
 
 ## 2. Settings of the installation
 
@@ -47,45 +38,42 @@ In the instance's environment file (see [install.md](install.md) and
 
 | Variable | Value |
 | --- | --- |
-| `INCLAMO_COMMENTS_FACEBOOK` | `true` turns on the comments of connected Facebook Pages |
-| `INCLAMO_COMMENTS_INSTAGRAM` | `true` turns on the comments of the Instagram accounts linked to those Pages |
-| `INCLAMO_COMMENTS_TRIAL_ACCOUNTS` | the account ids that see the section and are asked for the permissions, separated by commas; `*` for every account, once Meta granted them. Empty: no account |
+| `INCLAMO_META_COMMENT_ACCOUNTS` | the account ids that may set up and use the comments of Facebook and Instagram, separated by commas; `*` for every account. Empty: no account |
+| `INCLAMO_COMMENTS_TIKTOK`, `INCLAMO_COMMENTS_TRIAL_ACCOUNTS` | the switch and the accounts of TikTok (§8) |
 
-Restart the helpdesk after changing them. An Instagram account connected with
+Create the containers anew after changing them. An Instagram account connected with
 Instagram's own sign-in, not through a Page, has no comments here.
 
 ## 3. Pages and their inboxes of comments
 
-For each Page connected in an offered account the helpdesk makes an inbox named
-"Comments · " and the Page's name, with the members of the Page's own inbox, and
-one more for the Instagram account linked to the Page. A Page connected before comments were
-turned on gets its inbox within five minutes, one connected later at once. Who
+When an administrator has set up the comments of a Page, the helpdesk makes an
+inbox named "Comments · " and the Page's name, with the members of the Page's own
+inbox, and another one for its Instagram account once that is set up. Who
 joins or leaves the Page's inbox afterwards joins or leaves its inboxes of
 comments too. The inboxes of comments, a TikTok account's included, are the
 team's until an administrator turns the AI agent on for them (§6); the AI agent
 page does not offer them, and an SLA policy for all inboxes leaves them out.
 
 The comments of a Page or an Instagram account go to one account of the
-installation: the first one whose connected token Facebook confirms as the
-Page's own. When a second one connects the same Page, the comments stay with the
-first, the second is told so in its section, and it receives them within five
-minutes after the first disconnects the Page. Messages are Chatwoot's and are not
-affected.
+installation: the first one that has set them up. When a second one sets the same
+Page up, the comments stay with the first, the second is told so in its section,
+and it receives those written from then on within five minutes after the first
+removes the Page. Messages are Chatwoot's and are not affected.
 
 The section lists each Page and Instagram account and says when its comments are
 not received, why and since when. An administrator can turn the comments of one
-off and on there, sign the Page in again, and have it checked at once:
+off and on there, have it checked at once, and go to **Settings → Comments setup**,
+where the Page is connected again:
 
 | Shown | What to do |
 | --- | --- |
-| The Page's inbox was deleted | Connect the Page again; its comments go on in the same inbox |
-| Facebook no longer accepts the Page's sign-in | Sign the Page in again |
-| The Instagram account is no longer linked to the Page | Link it on Facebook and connect the Page again |
-| Connected with Instagram's own sign-in | Connect the Page the account is linked to |
-| Another account of this helpdesk receives the comments of this Page | Disconnect the Page there, or answer its comments there |
-| Facebook has not confirmed the connected Page yet | Nothing: the helpdesk asks again every five minutes |
-| New comments do not arrive at once | Facebook refused the subscription to `feed`; messages stay subscribed. Sign the Page in again and allow the permissions asked for |
-| Comments cannot be read | The reason is shown beside it. The helpdesk goes on trying every five minutes; a missing permission needs a new sign-in |
+| The Page's inbox was deleted | Connect the Page and set its comments up again; they go on in the same inbox |
+| Comments of this Page are not set up yet | Set them up |
+| Facebook no longer accepts the Page's sign-in | Connect the Page again in the setup |
+| The Instagram account is no longer linked to the Page | Link it on Facebook |
+| Another account of this helpdesk receives the comments of this Page | Remove the Page there, or answer its comments there |
+| New comments do not arrive at once | Facebook refused to send the comments; private messages stay subscribed. The helpdesk asks again every hour and reads the comments meanwhile. A missing permission is given in the setup |
+| Comments cannot be read | The reason is shown beside it. The helpdesk goes on trying every five minutes; a missing permission is given in the setup |
 
 A new sign-in is noticed within five minutes. After a break for that reason,
 comments written meanwhile open conversations too, unless they are read more
@@ -98,8 +86,8 @@ The helpdesk calls Meta's Graph API with the Page's own token, which stays
 where Chatwoot keeps it, and signs each call with the app's secret. It sends
 what a team member does (the text of a reply or of a private message, the id of
 the comment to hide, like or delete) and asks for the posts and comments of the
-connected accounts. It subscribes the Page to `feed` and keeps the fields the
-Page already has. Nothing is published that a person did not send, unless the
+connected accounts. The Page's subscription is the setup's
+([meta-comments.md](meta-comments.md)). Nothing is published that a person did not send, unless the
 store lets its AI agent do it (§6).
 
 A comment comes with Meta's event, and the posts of the last 30 days are read
@@ -113,8 +101,12 @@ written: `facebook comment <id> received by webhook, 4 s after it was written`.
 
 ## 5. What the helpdesk keeps
 
-For each post: its caption, link, preview address and the product a person
-confirmed for it. For each comment that opened a conversation: its text, its
+For each post: its caption, link and preview address. The product or link a person
+chose for it is the one of the page [Posts & Reels](posts-and-reels.md): chosen in
+one place, it is in the other. Only its id is kept, and its name, picture and price
+are asked from the store. A product is offered for messages under the post; a link
+is shown to the team and goes into no message by itself. A TikTok post, which that
+page does not list, gets its product in the Comments section. For each comment that opened a conversation: its text, its
 author's name and id, when it was written and what was done with it. A comment
 written before comments were turned on, or read more than a day late, is only
 counted: neither its text nor its author is kept. A comment its author deleted
@@ -157,17 +149,24 @@ and the helpdesk decides what becomes of it
 | --- | --- |
 | Spam, scam, abuse | Hidden by itself |
 | Wants to buy | The product is sent privately by itself, the public line is a draft. On TikTok only the public line, with the price and where to buy |
-| Praise | Liked by itself |
+| Praise | Liked by itself; on Instagram, where the like is not offered (§1), it goes to the team |
 | Personal data | A private message, then the comment is hidden, by itself. On TikTok it is hidden and goes to the team |
 | Product question, order question | Drafts. An order question on TikTok goes to the team |
 | Complaint, threat, competitor, another language, other | The team's |
+
+For a store that has set up a Page or an Instagram account two of these begin as
+the wizard says, for all of the store's comments: "requests for a link" is the
+person who wants to buy, "questions about a product" the product question. A kind
+begins as a draft when any setup says that a person checks first, and by itself,
+its public replies included, when all of them say that the AI sends it.
 
 An administrator changes each: by itself, draft, or team only. The change counts
 for a reply that waits for its moment too. A complaint is never hidden, whatever
 else the agent calls it: of several categories named for one comment the
 strictest holds. Public replies stay drafts everywhere until at least 95 % of a
 category's last 50 decided drafts were sent without an edit; then automatic
-replies are offered for it, and an administrator may turn them on.
+replies are offered for it, and an administrator may turn them on. The wizard's
+choice is the only other way to have them.
 
 A comment under a TikTok video gets no private message, so the public reply says
 where to buy: the basket on the video, or Shop in the profile. An administrator
@@ -229,9 +228,10 @@ is known to the AI service, not here.
 ## 7. Switching it off
 
 How TikTok's comments are switched off is in §8. For Facebook and Instagram, take
-the platform's variable out, or set it to `false`, and restart. The section
-disappears for the platform, nothing is received, read or answered, and the
-Page's subscription to `feed` is taken back. Messenger and Instagram messages
+the account, or the whole list, out of `INCLAMO_META_COMMENT_ACCOUNTS` and create
+the containers anew. The section disappears for the platform, nothing is received,
+read or answered, and within the hour the Page's subscription to `feed` is taken
+back. Messenger and Instagram messages
 keep running. The conversations stay, and nothing already published is taken
 back. Comment events that still arrive are counted and dropped. An
 administrator can also turn off one Page or Instagram account. An account that is
@@ -274,7 +274,8 @@ API"), which TikTok approves. It is not the app of
 | `TIKTOK_BUSINESS_APP_ID` | the app's id |
 | `TIKTOK_BUSINESS_APP_SECRET` | the app's secret; treat it as a secret |
 
-`INCLAMO_COMMENTS_TRIAL_ACCOUNTS` says which accounts may use them here too.
+`INCLAMO_COMMENTS_TRIAL_ACCOUNTS` says which accounts may use them: ids separated
+by commas, or `*` for all; empty, no account.
 Without the app's id and secret nothing of TikTok is offered, received or read.
 The installation's encryption keys must be set, since the sign-in of an account is
 kept sealed.
@@ -373,7 +374,8 @@ points the helpdesk at it with `INCLAMO_META_GRAPH_URL`, honoured only with
 Facebook. Meta's sign-in window is never opened: `e2e/setup.rb` makes the
 connected Page.
 
-The stand-in's own tests are `node --test e2e/stand-in-meta/server.test.mjs`.
+The stand-in's own tests are `node --test e2e/stand-in-meta/server.test.mjs
+e2e/stand-in-meta/comments.test.mjs`.
 What it cannot show is checked only with a Page and an Instagram account of
 one's own: the sign-in with the permissions for comments, the codes of a refused
 private message, and when Instagram's events arrive.
