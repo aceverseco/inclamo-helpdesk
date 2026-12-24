@@ -83,8 +83,10 @@ test.describe('The Comments section shows comments by post', () => {
       await expect(page.getByTestId('inclamo-public-reply')).toHaveText('Public reply, everybody sees it');
       await expect(page.getByTestId('inclamo-reply-target')).toHaveText(`Answers: ${one.words}`);
       await expect(card.getByTestId('inclamo-post-caption')).toHaveText(one.caption);
-      for (const action of ['private', 'hide', 'like', 'delete']) await expect(card.getByTestId(`inclamo-comment-${action}`)).toBeVisible();
-      for (const action of ['show', 'unlike', 'reply']) await expect(card.getByTestId(`inclamo-comment-${action}`)).toHaveCount(0);
+      // Instagram's like needs a permission this helpdesk does not ask for.
+      const like = platform === FACEBOOK ? ['like'] : [];
+      for (const action of ['private', 'hide', 'delete', ...like]) await expect(card.getByTestId(`inclamo-comment-${action}`)).toBeVisible();
+      for (const action of ['show', 'unlike', 'reply', ...(like.length ? [] : ['like'])]) await expect(card.getByTestId(`inclamo-comment-${action}`)).toHaveCount(0);
 
       await card.getByTestId('inclamo-comment-hide').click();
       await expect(card.getByTestId('inclamo-comment-notice')).toHaveText('The comment is hidden. You can show it again at any time.');

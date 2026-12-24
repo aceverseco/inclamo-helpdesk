@@ -158,7 +158,8 @@ services:
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
   # secret (every self-hosted one), on the same database. It offers comments and
-  # does not take them in, as every installation until its helpdesk can. Started
+  # does not take them in: only here, and only in this stack, that can be told
+  # (Inclamo::Meta::Comments.receiver_ready?). Started
   # only when it is asked for by name or by its profile; e2e/run.sh does.
   rails-unprovisioned:
     profiles: ['unprovisioned']
@@ -179,6 +180,7 @@ services:
       - INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS=
       - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
       - INCLAMO_META_COMMENT_ACCOUNTS=*
+      - INCLAMO_META_COMMENT_RECEIVER=0
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

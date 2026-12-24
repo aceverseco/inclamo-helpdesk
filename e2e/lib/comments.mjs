@@ -147,6 +147,6 @@ export async function confirmProduct(card, page, product) {
     await dialog.getByTestId('inclamo-product-query').fill(product.sku);
     await expect(row).toBeVisible({ timeout: 8_000 });
   }).toPass({ timeout: 120_000 });
-  await row.getByTestId('inclamo-product-name').click();
+  await row.getByTestId('inclamo-product-choice').click();
   await expect(card.getByTestId('inclamo-post-product-name')).toHaveText(product.title);
 }

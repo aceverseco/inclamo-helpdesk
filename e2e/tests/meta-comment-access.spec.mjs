@@ -448,7 +448,9 @@ test.describe('A source starts with explicit setup', () => {
       ];
       expect(answers.map(answer => [answer.status, answer.body.error])).toEqual(answers.map(() => [403, 'forbidden']));
     }
-    expect((await meta.requests()).requests, 'Meta was asked nothing').toEqual([]);
+    // Meanwhile the comments of the Page are read; nothing else was asked for them.
+    const asked = (await meta.requests()).requests.filter(call => /\/(debug_token|access_token|accounts|subscribed_apps)$/.test(call.path));
+    expect(asked, 'Meta was asked nothing').toEqual([]);
     expect((await comments()).sources).toEqual(before);
     expect(await meta.fields(shop)).toEqual(fields);
     expect(await held()).toEqual([digest(shop.token)]);
@@ -496,7 +498,7 @@ test.describe('Facebook is asked for comments only when they are wanted', () => 
   test('Helpdesk that does not take comments in yet', async ({ page }) => {
     const shop = await connect('Waiting');
     const onFacebook = facebook(shop);
-    // The second helpdesk process of the stack has no such part, as every installation now.
+    // The second helpdesk process of the stack is told that it has no such part.
     const there = path => `${unprovisionedUrl()}/api/v1/accounts/${account}${path}`;
     const popup = await facebookLogin(page);
     await signIn(page, users.admin);

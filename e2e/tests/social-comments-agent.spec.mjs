@@ -106,6 +106,8 @@ test.beforeAll(async ({ playwright }) => {
   connectionId = (await standIn.connection(account)).id;
   expect((await turn(true)).status).toBe(200);
   await setMode(EARNING, { mode: 'draft', automatic_replies: false });
+  // The Page was set up with drafts, which hold for a person who wants to buy too.
+  await setMode('wants_to_buy', { mode: 'auto', automatic_replies: false });
   await liftStops();
   if (await tiktok.status().catch(() => null)) video = await connectedTiktok('e2e.agent');
 });
@@ -181,7 +183,7 @@ test.describe("The helpdesk enforces the agent's mode in each category", () => {
     test.setTimeout(600_000);
     const first = await answered(await commented(INSTAGRAM, { words: 'I love it' }));
     await withProduct(async product => {
-      expect((await agent.put(`/inclamo/comments/posts/${first.post.id}/product`, { product_id: product.id })).status).toBe(200);
+      expect((await agent.put(`/inclamo/comments/posts/${first.post.id}/product`, { product_id: product.id, revision: 0 })).status).toBe(200);
       const one = await answered(await alsoCommented(first, 'I want it!', { from: person(`${word()} Example`) }));
       await becomes(one, 'open');
       const { private_reply: sent } = (await meta.comments(one.postId)).find(comment => comment.id === one.commentId);
