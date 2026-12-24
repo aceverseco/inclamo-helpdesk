@@ -15,7 +15,7 @@
 // anything: that is checked after every test.
 import { test, expect } from '@playwright/test';
 import { signIn, apiAs, proxy, bench, runTag, users } from '../lib/helpdesk.mjs';
-import { accountNamed, helpdeskUrl } from '../lib/website.mjs';
+import { accountNamed, helpdeskUrl, within } from '../lib/website.mjs';
 import { openStore } from '../lib/store.mjs';
 import { meta, facebookPost, reel, instagramPost, facebook, instagram, LAMPS, OUTLET } from '../lib/meta.mjs';
 
@@ -44,9 +44,9 @@ test.beforeAll(async ({ playwright }) => {
   const request = await playwright.request.newContext({ baseURL: helpdeskUrl() });
   everywhere = await apiAs(request, users.admin);
   account = await accountNamed(everywhere, 'E2E Meta');
-  admin = within(everywhere);
-  agent = within(await apiAs(request, users.agent));
-  stranger = within(await apiAs(request, users.secondAdmin));
+  admin = within(everywhere, account);
+  agent = within(await apiAs(request, users.agent), account);
+  stranger = within(await apiAs(request, users.secondAdmin), account);
 
   // Meta gives the first Page's posts in uneven answers: ten, none, five, then as asked.
   await meta.start({ sizes: [10, 0, 5] });
@@ -79,20 +79,6 @@ test.afterAll(async () => {
 });
 
 // --- helpers of this file ---------------------------------------------------
-
-// The API of a signed-in user inside this file's account. The shared one
-// (apiAs) belongs to the account of the other files, so paths go in whole.
-function within(api) {
-  const whole = path => `${helpdeskUrl()}/api/v1/accounts/${account}${path}`;
-  return {
-    userId: api.userId,
-    get: path => api.get(whole(path)),
-    post: (path, data) => api.post(whole(path), data),
-    put: (path, data) => api.put(whole(path), data),
-    patch: (path, data) => api.patch(whole(path), data),
-    delete: path => api.delete(whole(path)),
-  };
-}
 
 async function connectStore() {
   const connected = await admin.post('/inclamo/shopify/connection', bench());

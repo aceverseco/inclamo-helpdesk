@@ -58,6 +58,23 @@ end
   page[:members].each { |user| InboxMember.find_or_create_by!(inbox: inbox, user: user) }
 end
 
+# The installation's Facebook app, the one the stand-in Meta knows
+# (dev/docker-compose.e2e.yaml). The empty rows Chatwoot is installed with would
+# win over the environment.
+%w[FB_APP_ID FB_APP_SECRET].each do |name|
+  InstallationConfig.find_or_initialize_by(name: name).update!(value: ENV.fetch(name))
+end
+
+# Two accounts for the comments page, both without an inbox: every test connects
+# Pages of its own (e2e/tests/meta-comment-access.spec.mjs). In the first the
+# agent and the second administrator are agents; the second account is for a
+# Page connected twice.
+{ 'E2E Comments' => { admin => :administrator, agent => :agent, second => :agent },
+  'E2E Comments Second' => { admin => :administrator } }.each do |name, members|
+  comments_account = Account.find_or_create_by!(name: name)
+  members.each { |user, role| AccountUser.find_or_create_by!(account: comments_account, user: user) { |member| member.role = role } }
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)

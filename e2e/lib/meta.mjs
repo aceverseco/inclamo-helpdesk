@@ -1,7 +1,15 @@
 // Meta's side of the end-to-end tests: the stand-in for the Graph API of
-// e2e/stand-in-meta/server.mjs, told of the Pages e2e/setup.rb connected and
-// of what is published on them, and builders of posts, Reels and Instagram
-// media in Meta's own shape.
+// e2e/stand-in-meta/server.mjs, told of the Pages e2e/setup.rb or a test
+// connected, of what is published on them and of what their tokens may do;
+// Facebook's login window; and builders of posts, Reels and Instagram media in
+// Meta's own shape.
+import { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest } from '../stand-in-meta/server.mjs';
+
+export { LOGIN_PERMISSIONS, MESSAGING_FIELDS, digest };
+// What the comments page asks for beside them.
+export const COMMENT_PERMISSIONS = ['pages_read_user_content', 'pages_manage_engagement', 'instagram_manage_comments'];
+export const ALL_PERMISSIONS = [...LOGIN_PERMISSIONS, ...COMMENT_PERMISSIONS];
+
 const metaUrl = () => process.env.E2E_META_URL || 'http://stand-in-meta:8093';
 
 async function control(method, path, body) {
@@ -33,8 +41,9 @@ const LISTS = [
 const published = new Map();
 
 export const meta = {
-  // Tells the stand-in of the Pages, with nothing published on them. `sizes`:
-  // how many posts of the first Page Meta gives in its first answers.
+  // Tells the stand-in of the Pages, with nothing published on them, and forgets
+  // the calls of an earlier file. `sizes`: how many posts of the first Page Meta
+  // gives in its first answers.
   async start({ sizes = [] } = {}) {
     for (const { page, instagram: account } of [LAMPS, OUTLET]) await control('POST', 'pages', { id: page, token: `e2e-page-token-${page}`, instagram_id: account });
     for (const [id, list] of LISTS) {
@@ -42,6 +51,7 @@ export const meta = {
       await control('POST', 'lists', { id, list, items: [] });
       await meta.answers(id, list, null);
     }
+    await meta.forget();
   },
   // Adds what the builders below made to the lists Meta shows it in.
   async publish(...made) {
@@ -52,17 +62,65 @@ export const meta = {
     }
     for (const [id, list] of LISTS.filter(entry => changed.has(entry.join('/')))) await control('POST', 'lists', { id, list, ...published.get(`${id}/${list}`) });
   },
-  // How a list is answered from now on: 'token', 'permission', 'rate_limit',
-  // 'outage', or null for what is published.
+  // How a list, or a call about a Page ('debug_token', 'subscribed_apps',
+  // 'subscribe'), is answered from now on: 'token', 'permission', 'rate_limit',
+  // 'outage', or null for what is published and true.
   answers: (id, list, answer) => control('POST', 'failing', { id, list, answer }),
-  // { requests: [{ method, path, query, outcome, code }], methods: { GET: n } }
+  // { requests: [{ method, path, query, form, access, outcome, code }], methods: { GET: n } }
   requests: () => control('GET', 'requests'),
+  forget: () => control('DELETE', 'log'),
+
+  // A new Page with an Instagram account linked to it, and its first token.
+  async page(name) {
+    const page = { name: `${name} ${stamp}`, page: `118${nextId()}`, instagram: `1784${nextId()}`, token: nextToken('page') };
+    await control('POST', 'pages', { id: page.page, token: page.token, instagram_id: page.instagram });
+    return page;
+  },
+  // What a Page's token may do from now on: { scopes, targets, is_valid }.
+  grant: (token, grants) => control('POST', 'grants', { token, ...grants }),
+  // What a person's Facebook login gives, Page by Page: { on, scopes, targets,
+  // token }; a Page gets a new token unless one is named. Answers
+  // { user_token, tokens }: the person's token and those of the Pages.
+  async login(...pages) {
+    const user_token = nextToken('person');
+    const given = pages.map(({ on, scopes, targets, token = nextToken('page') }) => ({ id: on.page, token, scopes, targets }));
+    await control('POST', 'logins', { user_token, pages: given });
+    return { user_token, tokens: given.map(one => one.token) };
+  },
+  // The fields the Page sends the app, and what makes it send others.
+  fields: async ({ page }) => (await control('GET', 'subscriptions'))[page],
+  subscribe: ({ page }, fields) => control('POST', 'subscriptions', { id: page, fields }),
 };
+
+// Facebook's own script and its login window, for `page`: the window answers at
+// once with what `gives` last named, a person's token or null for a window that
+// was closed. `asked` is what the page asked it for.
+export async function facebookLogin(page) {
+  const login = { asked: [], token: null, gives: token => { login.token = token; } };
+  await page.exposeFunction('e2eFacebookLogin', options => {
+    login.asked.push(options);
+    return login.token;
+  });
+  await page.route('https://connect.facebook.net/**', route =>
+    route.fulfill({ contentType: 'application/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body: FACEBOOK_SCRIPT })
+  );
+  return login;
+}
+const FACEBOOK_SCRIPT = `window.FB = {
+  init() { window.FB.ready = true; },
+  AppEvents: { logPageView() {} },
+  login(callback, { scope, auth_type }) {
+    window.e2eFacebookLogin({ scope: scope.split(','), auth_type }).then(accessToken =>
+      callback(accessToken ? { status: 'connected', authResponse: { accessToken } } : { status: 'unknown', authResponse: null }));
+  },
+};
+if (window.fbAsyncInit) window.fbAsyncInit();`;
 
 // Meta's ids are long numbers; these are made up, and unique in the run.
 const stamp = String(Date.now()).slice(-9);
 let sequence = 0;
 const nextId = () => `7${stamp}${String((sequence += 1)).padStart(4, '0')}`;
+const nextToken = whose => `e2e-${whose}-token-${nextId()}`;
 // Published a moment after the one made before, all within the last hour.
 const start = Date.now() - 3_600_000;
 let moments = 0;

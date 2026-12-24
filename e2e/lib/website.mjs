@@ -188,3 +188,17 @@ export async function accountNamed(api, name) {
   const profile = (await api.get(`${helpdeskUrl()}/api/v1/profile`)).body;
   return profile.accounts.find(entry => entry.name === name)?.id;
 }
+
+// The API of a signed-in user inside another account than that of most files,
+// which the shared one (apiAs) belongs to: paths go in whole.
+export function within(api, account) {
+  const whole = path => `${helpdeskUrl()}/api/v1/accounts/${account}${path}`;
+  return {
+    userId: api.userId,
+    get: path => api.get(whole(path)),
+    post: (path, data) => api.post(whole(path), data),
+    put: (path, data) => api.put(whole(path), data),
+    patch: (path, data) => api.patch(whole(path), data),
+    delete: path => api.delete(whole(path)),
+  };
+}
