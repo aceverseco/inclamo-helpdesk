@@ -18,7 +18,8 @@ module Inclamo
           {
             id: comment.id, kind: comment.kind, own: comment.store?, author_name: comment.store? ? @source.name : @thread.author_name,
             **words(comment), written_at: time(comment.written_at), state: comment.state, answered_at: time(comment.answered_at),
-            parent_id: ids[comment.parent_external_id], reply_place: reply_place(comment), sent_by: sent_by(comment), pending: pending(comment)
+            parent_id: ids[comment.parent_external_id], reply_place: reply_place(comment), sent_by: sent_by(comment), by_ai: by_ai?(comment),
+            pending: pending(comment)
           }
         end
       end
@@ -52,12 +53,23 @@ module Inclamo
                           .where.not(thread_id: nil).select(:id, :external_id, :state).index_by(&:external_id)
       end
 
-      # Who wrote a reply of the store here; nil when it came from Meta's own apps.
+      # Who sent a reply of the store from here; nil when the AI did by itself, and
+      # when it came from Meta's own apps.
       def sent_by(comment)
-        @senders ||= MetaCommentAction.where(kind: 'reply', state: 'done', external_id: @comments.select(&:store?).map(&:external_id),
-                                             comment_id: @setup.comments.select(:id)).includes(:user).index_by(&:external_id)
-        user = @senders[comment.external_id]&.user if comment.store?
+        user = sent[comment.external_id]&.user if comment.store?
         user && { id: user.id, name: user.available_name }
+      end
+
+      # Whether it began as the AI's, whoever approved or changed it.
+      def by_ai?(comment)
+        @by_ai ||= MetaCommentTurn.where(action_id: sent.values.map(&:id)).pluck(:action_id).to_set
+        comment.store? && @by_ai.include?(sent[comment.external_id]&.id)
+      end
+
+      # The replies sent from here, by Meta's id.
+      def sent
+        @sent ||= MetaCommentAction.where(kind: 'reply', state: 'done', external_id: @comments.select(&:store?).map(&:external_id),
+                                          comment_id: @setup.comments.select(:id)).includes(:user).index_by(&:external_id)
       end
 
       def pending(comment)

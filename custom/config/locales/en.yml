@@ -252,6 +252,12 @@ en:
         invalid_request: Name a product or an order to send as a card.
         not_connected: This TikTok Shop is no longer connected, so nothing can be read or sent for this conversation.
         tiktok_unavailable: TikTok did not answer. Try again later.
+        # Shoppers' comments (docs/ai-connector.md §5.6).
+        turn_not_found: This account has no such turn.
+        turn_not_open: This turn is not open any more. Nothing was done; do not send this decision again.
+        invalid_decision: A decision needs a known category and disposition, urgent as true or false, comments of this turn and, for a reply, its text.
+        unsafe_text: This text cannot stand under a post. The reason says why.
+        no_product_facts: The text says something of a price or a stock that the product of this turn does not.
     # TikTok Shop (docs/tiktok-shop-channel.md). buyer_name is stored as a
     # contact's name, so it is written in the account's language;
     # custom/config/locales/uk.yml has it too.
@@ -349,10 +355,12 @@ en:
     # The comments themselves: the list, a thread and what is done with one
     # comment in public; custom/config/locales/uk.yml has the same keys.
     meta_comment_threads:
+      # Ends every public reply that began as the AI's (Inclamo::Meta::AiMarker).
+      ai_marker: (AI assistant)
       errors:
         not_offered: Comments are not available in this account.
         not_found: This is not available to you. Refresh the list of comments.
-        invalid_filter: "Choose one of the filters: all, needs reply, answered or hidden."
+        invalid_filter: "Choose one of the filters: all, needs reply, answered, hidden, AI drafts or handed over."
         invalid_cursor: The list cannot be continued from here. Refresh it.
         invalid_operation: Open the comment again and send the reply from there.
         text_empty: Write the reply first.
@@ -370,6 +378,13 @@ en:
         meta_unavailable: "%{network} did not answer. Nothing was done; try again in a minute."
         outcome_unknown: "%{network} did not answer in time, so this may have been done already. Refresh the comments and look before you try again."
         already_sending: Something is being done with this comment right now. Wait a moment.
+        turn_not_open: This draft is not open any more. Look at the comments again to see what became of it.
+        taken_over: The AI agent no longer answers this person, so its draft was not sent. Write the reply yourself, or return these comments to the AI.
+        comment_hidden: The comment this draft answers is hidden, so it was not sent. Show the comment and ask for a new draft.
+        binding_changed: The product or link of the post was changed after this was drafted, so it was not sent. Ask for a new draft.
+        ai_unavailable: The AI agent does not answer comments here right now. Write the reply yourself.
+        no_question: Nobody is waiting for an answer here.
+        turn_open: The AI agent is already at work on a reply. Wait a moment.
     # The tickets about one shopper (Inclamo::Erasure::Ticket), written in the
     # account's language; custom/config/locales/uk.yml has the same keys.
     erasure:

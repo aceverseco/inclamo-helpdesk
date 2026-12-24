@@ -29,9 +29,11 @@ module Inclamo
 
         @setup.with_lock do
           @post = post(publication)
+          @asked = []
           look_at(remote_comments, publication)
           wanted.each { |one| own?(one) ? take_own(one) : take_shoppers(one) }
           place_the_unplaced
+          tell_the_turns
         end
       end
 
@@ -60,12 +62,21 @@ module Inclamo
           # On Instagram the replies go with it.
           replies = @setup.network == 'instagram' ? @setup.comments.where(parent_external_id: external_id) : []
           deleted = [comment, *replies].each { |one| one.update!(state: 'deleted', text: nil, attachment_type: nil, permalink: nil) }
-          MetaCommentThread.forget_names(deleted.filter_map(&:thread_id))
-          date_anew(deleted.filter_map(&:thread_id))
+          threads = deleted.filter_map(&:thread_id)
+          MetaCommentThread.forget_names(threads)
+          date_anew(threads)
+          MetaCommentTurn.where(thread_id: threads).end_overtaken
         end
       end
 
       private
+
+      # What the AI was about to say to a comment that has its answer by now, or
+      # is hidden, is not sent any more, and it hears of what is new to it.
+      def tell_the_turns
+        MetaCommentTurn.where(thread_id: @known.values.map(&:thread_id)).end_overtaken
+        @setup.threads.where(id: @setup.comments.waiting.where(id: @asked).select(:thread_id)).each { |thread| CommentTurns.later(thread) }
+      end
 
       # A thread stands in the list by the last comment that is still there.
       def date_anew(thread_ids)
@@ -104,8 +115,14 @@ module Inclamo
         comment.thread = thread_of(comment.thread, remote)
         describe(comment, remote)
         place(comment, remote)
-        comment.save!
+        keep_question(comment)
         @known[comment.external_id] = comment
+      end
+
+      # Notes what the AI has not seen of it.
+      def keep_question(comment)
+        comment.save!
+        @asked << comment.id if comment.saved_changes.keys.intersect?(%w[kind text state thread_id])
       end
 
       # The store's own words are kept where they answer a shopper, from
@@ -140,8 +157,9 @@ module Inclamo
         return if comment.deleted? || (comment.persisted? && comment.updated_at > @as_of)
 
         comment.assign_attributes(
-          parent_external_id: remote.parent_id, text: remote.text, attachment_type: remote.attachment_type, permalink: remote.permalink,
-          written_at: remote.written_at, state: { true => 'hidden', false => 'visible' }.fetch(remote.hidden, comment.state)
+          parent_external_id: remote.parent_id, text: remote.text, tagged: remote.tagged, attachment_type: remote.attachment_type,
+          permalink: remote.permalink, written_at: remote.written_at,
+          state: { true => 'hidden', false => 'visible' }.fetch(remote.hidden, comment.state)
         )
       end
 
@@ -161,6 +179,7 @@ module Inclamo
       end
 
       def hand_over(current, thread)
+        ThreadOwnership.merge(current, thread)
         current.comments.update_all(thread_id: thread.id) # rubocop:disable Rails/SkipsModelValidations
         @known.each_value { |one| one.thread = thread if one.thread_id == current.id }
         current.delete
@@ -191,8 +210,13 @@ module Inclamo
         return given if given
 
         reply = @replies.find { |one| one.external_id.nil? && same?(one, remote) }
-        reply.update!(state: 'done', problem: nil, external_id: remote.external_id) if reply && CommentActions.unknown?(reply)
+        settle(reply, remote) if reply && CommentActions.unknown?(reply)
         reply
+      end
+
+      def settle(reply, remote)
+        reply.update!(state: 'done', problem: nil, external_id: remote.external_id)
+        MetaCommentTurn.find_by(action: reply)&.settle
       end
 
       def same?(reply, remote)
@@ -273,7 +297,7 @@ module Inclamo
           author = comment.thread.author_key
           place(comment, RemoteComment.new(external_id: comment.external_id, parent_id: comment.parent_external_id,
                                            author_id: (author unless author.start_with?(UNNAMED)), written_at: comment.written_at))
-          comment.save!
+          keep_question(comment)
         end
       end
     end

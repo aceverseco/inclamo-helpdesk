@@ -32,9 +32,16 @@ module Inclamo
       end
 
       # `choice`: { product_gid: } or { url: }; empty to clear. The choice
-      # that is there already changes nothing, not even the revision.
+      # that is there already changes nothing, not even the revision. What the
+      # AI has prepared from another one is not sent any more, and what it makes
+      # of this one is a draft: saving never sends anything.
       def write!(revision:, choice: {})
-        choice = { product_gid: nil, url: nil, **choice }
+        write(revision, { product_gid: nil, url: nil, **choice }).tap { |binding| MetaCommentTurn.bound_by(binding).end_overtaken }
+      end
+
+      private
+
+      def write(revision, choice)
         MetaPostBinding.transaction do
           binding = @scope.lock.first
           raise Conflict, binding unless binding&.revision.to_i == revision

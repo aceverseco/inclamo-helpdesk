@@ -23,7 +23,8 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
   ([guide](docs/posts-and-reels.md)).
 - The new comments under those posts, set up separately for each Page and
   Instagram account: read by shopper and post, answered in public, hidden and
-  deleted ([guide](docs/meta-comments.md)).
+  deleted, with drafts and, where that is chosen, replies of a connected AI agent
+  ([guide](docs/meta-comments.md)).
 - Separate staff rights per operation, reviewed AI proposals and explicitly
   bounded autonomous actions, with an action journal and recovery behavior.
 - A setup flow, order-aware templates/macros/rules and SLA timers.

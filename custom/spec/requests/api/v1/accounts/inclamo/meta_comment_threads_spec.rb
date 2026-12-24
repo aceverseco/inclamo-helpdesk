@@ -17,7 +17,7 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
   let(:bob) { MetaCommentStubs::BOB }
   let(:store) { MetaCommentStubs::STORE }
   let(:written_at) { MetaCommentStubs::WRITTEN_AT }
-  let(:nothing) { { 'all' => 0, 'needs_reply' => 0, 'answered' => 0, 'hidden' => 0 } }
+  let(:nothing) { counted }
 
   around { |example| offering_comments { example.run } }
 
@@ -39,6 +39,11 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
   def refused(code, status)
     [response.status, response.parsed_body['error']] == [status, code] && response.parsed_body['message'].present? &&
       response.parsed_body['message'].exclude?('ranslation missing')
+  end
+
+  # The numbers beside the filters, 0 where none is given.
+  def counted(**numbers)
+    Inclamo::Meta::CommentThreads::FILTERS.index_with { |filter| numbers.fetch(filter.to_sym, 0) }
   end
 
   def texts(answer)
@@ -127,7 +132,7 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
         expect(ask(**question)['counts']).to eq(rows.transform_values(&:size)), question.inspect
         expect(rows.slice('needs_reply', 'answered').flat_map { |filter, found| found.pluck('status').uniq - [filter] }).to eq([])
       end
-      expect(ask['counts']).to eq('all' => 5, 'needs_reply' => 2, 'answered' => 1, 'hidden' => 1)
+      expect(ask['counts']).to eq(counted(all: 5, needs_reply: 2, answered: 1, hidden: 1))
     end
 
     it 'has one thread waiting for a reply as long as one of its questions waits' do
@@ -136,10 +141,10 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
       expect(ask['threads'].sole['status']).to eq('answered')
 
       take_comments(setup, remote_comment('1001_3', text: 'And in brown?', at: written_at + 2.minutes))
-      expect(ask['counts']).to eq('all' => 1, 'needs_reply' => 1, 'answered' => 0, 'hidden' => 0)
+      expect(ask['counts']).to eq(counted(all: 1, needs_reply: 1))
 
       hide('1001_3')
-      expect(ask['counts']).to eq('all' => 1, 'needs_reply' => 0, 'answered' => 1, 'hidden' => 1)
+      expect(ask['counts']).to eq(counted(all: 1, answered: 1, hidden: 1))
       expect(ask(filter: 'hidden')['threads'].sole['status']).to eq('answered')
     end
 
@@ -147,7 +152,7 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
       take_comments(setup, remote_comment('1001_1'))
       hide('1001_1')
 
-      expect(ask['counts']).to eq('all' => 1, 'needs_reply' => 0, 'answered' => 0, 'hidden' => 1)
+      expect(ask['counts']).to eq(counted(all: 1, hidden: 1))
     end
 
     it 'finds a thread by the name, a comment or the post, in any case and any alphabet' do
@@ -199,7 +204,7 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
     end
 
     it 'refuses a filter and a cursor that are none' do
-      ask(filter: 'drafts')
+      ask(filter: 'spam')
       expect(refused('invalid_filter', 422)).to be(true)
 
       ['x', '2026-13-01T00:00:00.000000Z_1', '2026-12-01T00:00:00.000000Z_1; DROP'].each do |cursor|
@@ -288,14 +293,14 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
             'permalink' => 'https://www.facebook.com/example/posts/1?comment_id=1', 'written_at' => '2026-12-02T10:00:00Z', 'state' => 'visible',
             'answered_at' => '2026-12-02T10:01:00Z', 'parent_id' => nil,
             'reply_place' => { 'under_id' => question.id, 'prefix' => nil, 'hidden' => false },
-            'sent_by' => nil, 'pending' => nil },
+            'sent_by' => nil, 'by_ai' => false, 'pending' => nil },
           { 'id' => own.id, 'kind' => 'store', 'own' => true, 'author_name' => 'Example Boots', 'text' => '99 EUR', 'attachment_type' => nil,
             'permalink' => nil, 'written_at' => '2026-12-02T10:01:00Z', 'state' => 'visible', 'answered_at' => nil, 'parent_id' => question.id,
             'reply_place' => { 'under_id' => own.id, 'prefix' => nil, 'hidden' => false }, 'sent_by' => { 'id' => agent.id, 'name' => 'Oleh' },
-            'pending' => nil },
+            'by_ai' => false, 'pending' => nil },
           { 'id' => photo.id, 'kind' => 'question', 'own' => false, 'author_name' => 'Alice', 'text' => nil, 'attachment_type' => 'photo',
             'permalink' => nil, 'written_at' => '2026-12-02T10:02:00Z', 'state' => 'visible', 'answered_at' => nil, 'parent_id' => question.id,
-            'reply_place' => { 'under_id' => photo.id, 'prefix' => nil, 'hidden' => false }, 'sent_by' => nil,
+            'reply_place' => { 'under_id' => photo.id, 'prefix' => nil, 'hidden' => false }, 'sent_by' => nil, 'by_ai' => false,
             'pending' => { 'action_id' => waiting.id, 'kind' => 'reply', 'state' => 'unknown', 'text' => 'Nice!' } }
         ]
       )

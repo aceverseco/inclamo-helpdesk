@@ -179,6 +179,7 @@ defineExpose({ open });
               </label>
             </fieldset>
           </div>
+          <p class="mb-0 leading-5 text-n-slate-11">{{ t('COMMENTS.WIZARD.NO_AI') }}</p>
         </fieldset>
 
         <template v-else>

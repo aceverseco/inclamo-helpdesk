@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createHmac, randomUUID } from 'node:crypto';
-import { createStandIn, verify } from './server.mjs';
+import { createStandIn, problemOfCommentTurn, verify } from './server.mjs';
 
 let agent;
 let agentUrl;
@@ -72,7 +72,10 @@ after(() => {
   helpdesk.close();
 });
 
-const json = async response => (response.status === 204 ? null : response.json());
+const json = async response => {
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+};
 const post = async (path, body, headers = {}) => {
   const response = await fetch(`${agentUrl}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   return { status: response.status, body: await json(response) };
@@ -485,6 +488,99 @@ test('logs the persona a delivery opens the conversation in', async () => {
 
   const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'delivery' && entry.connection_id === id);
   assert.deepEqual(log.map(entry => [entry.conversation_id, entry.persona]), [[93, 'returns'], [94, null]]);
+});
+
+// A question about two comments of one shopper (docs/ai-connector.md §1.7).
+const commentTurn = (overrides = {}) => ({
+  contract: 1,
+  turn_id: randomUUID(),
+  asked_by: 'comment',
+  source: { network: 'facebook', name: 'Example Boots' },
+  post: {
+    kind: 'post', caption: 'Winter boots are back', permalink: null, published_at: null, link: null,
+    product: { title: 'Winter boots', url: 'https://shop.example.com/products/winter-boots', price: '99.00', currency: 'EUR', available: true, options: [{ name: 'Size', values: ['42'] }] },
+  },
+  comments: [{ id: 811, text: 'How much?', written_at: '2026-12-02T10:03:00Z' }, { id: 812, text: 'And in brown?', written_at: '2026-12-02T10:04:00Z' }],
+  earlier: [{ from: 'store', text: 'Hi @…!', written_at: '2026-12-02T10:01:00Z' }],
+  reply: { max_length: 7985, language: null },
+  ...overrides,
+});
+const ask = (id, turn, bearerToken = token) => post(`/connections/${id}/comment-turns`, turn, { Authorization: `Bearer ${bearerToken}` });
+const turnsOf = async accountId => (await (await fetch(`${agentUrl}/__e2e/comment-turns?account_id=${accountId}`)).json()).turns;
+
+test('takes a question about comments, once however often it comes, and keeps it until the test decides it', async () => {
+  const { connection_id: id } = await connect();
+  const turn = commentTurn();
+  calls.length = 0;
+
+  const answers = [await ask(id, turn, 'another-token'), await ask(id, turn), await ask(id, turn)];
+
+  assert.deepEqual(answers.map(answer => answer.status), [401, 202, 202]);
+  const [kept] = (await turnsOf(1)).filter(one => one.turn.turn_id === turn.turn_id);
+  assert.deepEqual([kept.arrivals, kept.turn, kept.decisions], [2, turn, []]);
+  assert.deepEqual([await turnsOf(2), calls], [[], []]);
+
+  const { body: said } = await post('/__e2e/comment-decision', { turn_id: turn.turn_id, decision: { text: 'It costs 99 EUR', category: 'product_question' } });
+
+  assert.equal(said.status, 200);
+  assert.deepEqual(calls, [{
+    method: 'POST', url: `/api/v1/accounts/1/inclamo/comment-turns/${turn.turn_id}/decision`, token,
+    body: { category: 'product_question', disposition: 'reply', urgent: false, covers: [811, 812], target: 812, text: 'It costs 99 EUR', language: 'en' },
+  }]);
+  assert.equal((await turnsOf(1)).at(-1).decisions.length, 1);
+  assert.equal((await post('/__e2e/comment-decision', { turn_id: 'nothing' })).status, 404);
+});
+
+test("decides at once what the test's rules are for, and keeps the rest", async () => {
+  const { connection_id: id } = await connect();
+  await post('/__e2e/comment-turns', { account_id: 1, decisions: [{ asked: 'broken', category: 'complaint', disposition: 'handoff', urgent: true }, { asked: 'brown', text: 'Yes' }] });
+  const [answered, kept] = [commentTurn(), commentTurn({ comments: [{ id: 813, text: 'Hello', written_at: '2026-12-02T10:05:00Z' }] })];
+  calls.length = 0;
+
+  await ask(id, answered);
+  await ask(id, kept);
+  await agent.idle();
+  await post('/__e2e/comment-turns', { account_id: 1 });
+
+  assert.deepEqual(calls.map(call => [call.url.split('/').at(-2), call.body.text, call.body.category]), [[answered.turn_id, 'Yes', 'product_question']]);
+  assert.ok(!('asked' in calls[0].body), 'the rule itself went to the helpdesk');
+});
+
+test('can be switched to know no comments, to refuse and to fail, for one account', async () => {
+  const { connection_id: id } = await connect();
+  const turn = commentTurn();
+  const switched = async rules => {
+    await post('/__e2e/comment-turns', rules);
+    return (await ask(id, turn)).status;
+  };
+
+  const statuses = [
+    await switched({ account_id: 1, mode: 'unknown' }), await switched({ account_id: 1, mode: 'refuse' }), await switched({ account_id: 1, mode: 'failing' }),
+    await switched({ account_id: 1, mode: 'failing', status: 429 }),
+  ];
+
+  assert.deepEqual(statuses, [404, 403, 503, 429]);
+  assert.equal((await turnsOf(1)).filter(one => one.turn.turn_id === turn.turn_id).length, 0, 'a turn it did not take was kept');
+  await post('/__e2e/comment-turns', { account_id: 999, mode: 'unknown' });
+  assert.equal(await switched({ account_id: 1 }), 202);
+  assert.equal((await post('/__e2e/comment-turns', { mode: 'unknown' })).status, 400);
+});
+
+test('refuses a question about comments that is not one of the contract', async () => {
+  const { connection_id: id } = await connect();
+  const right = commentTurn();
+  const { product } = right.post;
+  const wrong = {
+    contract: { contract: 2 }, turn_id: { turn_id: '' }, asked_by: { asked_by: 'robot' }, source: { source: { network: 'threads', name: 'Shop' } },
+    post: { post: { ...right.post, caption: undefined } }, product: { post: { ...right.post, product: { ...product, price: 99 } } },
+    comments: { comments: [] }, earlier: { earlier: [{ from: 'Alice', text: 'Hi', written_at: '2026-12-02T10:01:00Z' }] }, reply: { reply: {} },
+  };
+
+  assert.deepEqual(Object.values(wrong).map(facts => problemOfCommentTurn({ ...right, ...facts })), Object.keys(wrong));
+  assert.equal(problemOfCommentTurn(right), null);
+  assert.equal(problemOfCommentTurn({ ...right, post: { ...right.post, product: null, link: 'https://example.com/sale' } }), null);
+  assert.equal(problemOfCommentTurn(null), 'contract');
+  assert.equal((await ask(id, { ...right, comments: [] })).status, 400);
 });
 
 test('keeps no token or secret in its log', async () => {

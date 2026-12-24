@@ -125,6 +125,18 @@ describe('the comments wizard', () => {
     expect(modes()).toMatchObject({ product_question: 'draft', link_request: 'automatic' });
   });
 
+  it('says that both ways need an AI agent, and before the start what holds automatic replies back', async () => {
+    await openFor();
+    expect(find('comments-wizard').text()).toContain(en.COMMENTS.WIZARD.NO_AI);
+    await review();
+    expect(find('comments-limited').exists()).toBe(false);
+    await press('comments-back');
+    await choose('comments-mode-automatic');
+    await choose('comments-category-link_request');
+    await review();
+    expect(find('comments-limited').text()).toBe(en.COMMENTS.LIMITED);
+  });
+
   it('goes back to the choice as it was made', async () => {
     await openFor();
     await choose('comments-mode-automatic');

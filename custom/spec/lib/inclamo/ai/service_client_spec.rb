@@ -304,4 +304,52 @@ RSpec.describe Inclamo::Ai::ServiceClient do
       expect(a_request(:get, 'https://elsewhere.example.com/personas')).not_to have_been_made
     end
   end
+
+  describe '#comment_turn' do
+    let(:url) { "#{AiServiceStubs::AI_SERVICE_URL}/connections/conn-1/comment-turns" }
+
+    def ask
+      client.comment_turn(service_url: "#{AiServiceStubs::AI_SERVICE_URL}/", connection_id: 'conn-1', token: 'bot-token', turn: { turn_id: 'turn-1' })
+    end
+
+    def answer(status, body = '')
+      stub_request(:post, url).to_return(status: status, body: body.is_a?(String) ? body : body.to_json, headers: AiServiceStubs::AI_JSON_HEADERS)
+    end
+
+    it "posts the turn with the bot's token and takes a 202 as taken" do
+      stub = answer(202)
+
+      expect(ask).to be(true)
+      expect(stub.with(headers: { 'Authorization' => 'Bearer bot-token', 'Content-Type' => 'application/json' },
+                       body: { contract: 1, turn_id: 'turn-1' }.to_json)).to have_been_requested
+    end
+
+    it 'takes 404, 405 and 501 as an AI service without the call' do
+      [404, 405, 501].each do |status|
+        answer(status, { error: 'not_found' })
+        expect { ask }.to raise_error(Inclamo::Ai::Error::CommentsUnsupported)
+      end
+    end
+
+    it 'turns another 4xx into a refusal, but not one that asks to come back later' do
+      [400, 401, 403, 422].each do |status|
+        answer(status, { error: 'not_served' })
+        expect { ask }.to raise_error(Inclamo::Ai::Error::Refused) { |error| expect(error.service_error).to eq('not_served') }
+      end
+      answer(429)
+      expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+    end
+
+    it 'takes any other status, a redirect and a timeout as no answer' do
+      [200, 201, 204, 500, 503].each do |status|
+        answer(status)
+        expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      end
+      stub_request(:post, url).to_return(status: 307, headers: { 'Location' => 'https://elsewhere.example.com/turns' })
+      expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      stub_request(:post, url).to_timeout
+      expect { ask }.to raise_error(Inclamo::Ai::Error::NotAnswered)
+      expect(a_request(:any, /elsewhere/)).not_to have_been_made
+    end
+  end
 end

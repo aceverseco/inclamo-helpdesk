@@ -13,8 +13,10 @@ const props = defineProps({
   parent: { type: Object, default: null },
   network: { type: String, required: true },
   accountName: { type: String, required: true },
-  // Whether the reply being written is for this comment.
+  // Whether the person's own reply being written is for this comment, and
+  // whether whatever stands below, a draft of the AI too, is.
   chosen: { type: Boolean, default: false },
+  answered: { type: Boolean, default: false },
   // Whether something is under way in the thread, and what of it is this comment's.
   busy: { type: Boolean, default: false },
   doing: { type: String, default: '' },
@@ -32,6 +34,13 @@ const said = computed(() => (!deleted.value && props.comment.text) || saidIn(pro
 // It answers a comment that is not on screen: of another shopper's thread, or
 // one that the helpdesk does not have.
 const elsewhere = computed(() => !deleted.value && !props.parent && Boolean(props.comment.parent_id || !firstLevel(props.comment)));
+// Who answered for the store: a person, the AI, or a person with its draft;
+// the account itself when it was written at the network.
+const writer = computed(() => {
+  const { by_ai: byAi, sent_by: by } = props.comment;
+  if (!byAi) return by?.name || props.accountName;
+  return by ? t('COMMENT_THREADS.BY_AI_AND', { name: by.name }) : t('COMMENT_THREADS.BY_AI');
+});
 const pending = computed(() => {
   const { pending: action } = props.comment;
   return action && t(`COMMENT_THREADS.PENDING.${action.state}.${action.kind}`, { text: action.text });
@@ -57,7 +66,7 @@ const visibility = computed(() => (hidden.value ? 'show' : 'hide'));
     <div class="flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-n-slate-11" :class="{ 'justify-end': comment.own }">
       <template v-if="comment.own">
         <span class="i-lucide-globe size-3.5 shrink-0" aria-hidden="true" />
-        <span>{{ t('COMMENT_THREADS.PUBLIC') }} · {{ comment.sent_by?.name || accountName }}</span>
+        <span>{{ t('COMMENT_THREADS.PUBLIC') }} · {{ writer }}</span>
         <span aria-hidden="true">·</span>
       </template>
       <time :datetime="comment.written_at">{{ dateTime(comment.written_at) }}</time>
@@ -68,7 +77,7 @@ const visibility = computed(() => (hidden.value ? 'show' : 'hide'));
     <div
       v-else
       class="max-w-[min(100%,36rem)] rounded-[0.625rem] border px-3 py-2 leading-5"
-      :class="[comment.own ? 'border-n-strong bg-n-blue-2 ltr:rounded-tr-sm rtl:rounded-tl-sm' : 'border-n-weak ltr:rounded-tl-sm rtl:rounded-tr-sm', { 'border-n-blue-8': chosen, 'opacity-60': hidden }]"
+      :class="[comment.own ? 'border-n-strong bg-n-blue-2 ltr:rounded-tr-sm rtl:rounded-tl-sm' : ['ltr:rounded-tl-sm rtl:rounded-tr-sm', answered ? 'border-n-blue-8' : 'border-n-weak'], { 'opacity-60': hidden }]"
     >
       <p v-if="parent" class="mb-1 truncate border-0 border-s-2 border-solid border-n-strong ps-2 text-xs text-n-slate-11" data-testid="comment-parent">{{ saidIn(parent) }}</p>
       <p v-else-if="elsewhere" class="mb-1 border-0 border-s-2 border-solid border-n-strong ps-2 text-xs text-n-slate-11" data-testid="comment-elsewhere">

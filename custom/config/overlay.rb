@@ -224,6 +224,9 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::Meta::CommentRefreshAllJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_event_cleanup_job', cron: '50 3 * * *',
                               class: 'Inclamo::Meta::CommentEventCleanupJob', queue: 'scheduled_jobs')
+    # The AI's work on comments: what was left unanswered, unsent or unasked.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_turns_job', cron: '* * * * *',
+                              class: 'Inclamo::Meta::CommentTurnsJob', queue: 'scheduled_jobs')
   end
 end
 
