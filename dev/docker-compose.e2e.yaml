@@ -162,9 +162,11 @@ services:
       - INCLAMO_APP_PROVISIONING_SECRET=
       - INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS=
       - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
-      # Every account may connect a number in Meta's own window here
-      # (docs/whatsapp.md); in the helpdesk above nobody may, as by default.
+      # Every account may connect a number in Meta's own window and send
+      # campaigns over WhatsApp here (docs/whatsapp.md); in the helpdesk above
+      # nobody may, as by default.
       - INCLAMO_WHATSAPP_EMBEDDED_SIGNUP_ACCOUNTS=*
+      - INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS=*
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

@@ -187,9 +187,9 @@ end
 
 # WhatsApp Cloud API numbers (Inclamo::WhatsappCloud): events only with Meta's
 # signature, the app secret asked for and proved when a number is connected,
-# numbers of the WhatsApp Business app and Embedded Signup refused, Meta's
-# reasons on the health page, and no secret in what a refused request leaves
-# behind. These classes have no extension hook of their own; prepended again
+# numbers of the WhatsApp Business app, Embedded Signup and campaigns refused,
+# Meta's reasons on the health page, and no secret in what a refused request
+# leaves behind. These classes have no extension hook of their own; prepended again
 # after every reload.
 Rails.application.config.to_prepare do
   Webhooks::WhatsappController.prepend(Inclamo::WhatsappCloud::SignedEvents)
@@ -201,6 +201,8 @@ Rails.application.config.to_prepare do
   Api::V1::Accounts::Whatsapp::AuthorizationsController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::Guard)
   Whatsapp::ChannelCreationService.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::ChannelCreation)
   DashboardController.prepend(Inclamo::WhatsappCloud::EmbeddedSignup::DashboardConfig)
+  Campaign.prepend(Inclamo::WhatsappCloud::Campaigns::Guard)
+  DashboardController.prepend(Inclamo::WhatsappCloud::Campaigns::DashboardConfig)
   Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::Health)
   Whatsapp::HealthService.prepend(Inclamo::WhatsappCloud::SafeErrors::HealthReader)
   Whatsapp::BusinessProfileService.prepend(Inclamo::WhatsappCloud::SafeErrors::ProfileReader)

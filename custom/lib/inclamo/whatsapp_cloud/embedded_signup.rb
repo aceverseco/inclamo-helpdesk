@@ -6,12 +6,10 @@ module Inclamo
     # only to the accounts the operator names; the setup by hand never depends
     # on it. The modules are prepended in custom/config/overlay.rb.
     module EmbeddedSignup
-      # Ids separated by commas, or `*`; empty by default.
       ACCOUNTS_VARIABLE = 'INCLAMO_WHATSAPP_EMBEDDED_SIGNUP_ACCOUNTS'
 
       def self.offered_to?(account_id)
-        accounts = ENV.fetch(ACCOUNTS_VARIABLE, '').split(',').map(&:strip).compact_blank
-        account_id.present? && (accounts.include?('*') || accounts.include?(account_id.to_s))
+        NamedAccounts.include?(ACCOUNTS_VARIABLE, account_id)
       end
 
       # DashboardController: without Meta's app id the dashboard offers only the
@@ -23,8 +21,7 @@ module Inclamo
 
         def set_global_config
           super
-          account_id = request&.path.to_s[%r{\A/app/accounts/(\d+)(?:/|\z)}, 1]
-          SETTINGS.each { |name| @global_config[name] = '' } unless EmbeddedSignup.offered_to?(account_id)
+          SETTINGS.each { |name| @global_config[name] = '' } unless EmbeddedSignup.offered_to?(NamedAccounts.of_page(request))
         end
       end
 
