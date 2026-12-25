@@ -50,8 +50,6 @@ RSpec.describe Inclamo::TiktokShop::InboundJob do
     expect(Inclamo::TiktokShopMessageKey.count).to eq(0)
   end
 
-  # The reconcile job would not find the first message again once the second
-  # one is taken: it reads a conversation back up to the first known message.
   it 'tries again an hour later when the daily quota is used up, so no message of the conversation is lost' do
     first = notification('7300000000000000101', text: 'First')
     stub_request(:get, lookup).to_return(answer(45_101_004)).then

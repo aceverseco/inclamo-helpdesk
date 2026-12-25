@@ -34,7 +34,12 @@ In Partner Center, for the app:
    with the events `NEW_MESSAGE`, `NEW_CONVERSATION`, `SELLER_DEAUTHORIZATION`
    and `UPCOMING_AUTHORIZATION_EXPIRATION`. TikTok signs each notification
    with the app's secret; the helpdesk refuses a notification without a valid
-   signature.
+   signature. It refuses none for its age: TikTok repeats a notification that
+   was not accepted for more than half a day and does not say whether the
+   repeat carries a new time, and an old one sent again does no harm, as a
+   message is taken once, a cancelled authorization counts only once TikTok
+   confirms it, a warning only sets the shop's last error, and a new
+   conversation only has its messages read again.
 4. Note the app's **App key**, **App secret** and **Service ID**, and whether
    the app is registered for the US market or for the rest of the world.
 
@@ -50,10 +55,11 @@ In the instance's environment file (see [install.md](install.md) and
 | `TIKTOK_SHOP_SERVICE_ID` | the app's service id, for the authorization page |
 | `TIKTOK_SHOP_AUTH_REGION` | `row` (the default) or `us` |
 
-Without the key, the secret or the service id, or with another region than
-these two, the channel is hidden: the dashboard's menu does not offer it, its
-settings page, opened by its address, says TikTok Shop is not set up, and the
-periodic jobs do nothing. Restart the helpdesk after changing them.
+The channel needs the key, the secret and the service id, all three. While one
+of them is missing, or with another region than these two, it is hidden: the
+dashboard's menu does not offer it, its settings page, opened by its address,
+says TikTok Shop is not set up, and the periodic jobs do nothing. Restart the
+helpdesk after changing them.
 
 Encryption must be configured on the installation (it is on every instance
 `deploy/install.sh` sets up): a shop's tokens are stored encrypted, and a shop
@@ -106,10 +112,10 @@ one account of the installation at a time.
 
 The helpdesk renews a shop's access token before it runs out: every hour it
 renews the tokens that have less than two days left. It also asks TikTok every
-ten minutes for messages its webhook may have missed, and reads the shops' live
-products once a day: title, SKUs, barcode, price and stock as TikTok has them,
-so the team and the AI agent find a product by title or SKU. A shop whose
-products were never read is read at its first product search. The buyers'
+ten minutes for messages its webhook may have missed (below), and reads the
+shops' live products once a day: title, SKUs, barcode, price and stock as TikTok
+has them, so the team and the AI agent find a product by title or SKU. A shop
+whose products were never read is read at its first product search. The buyers'
 orders are not kept: the conversation's section and the AI agent read them from
 TikTok each time, with each order's cancellation, return and refund requests
 from TikTok's Return and Refund API (Search Cancellations and Search Returns,
@@ -117,6 +123,22 @@ one call each for all the orders shown). When TikTok does not answer for those
 requests the orders are still shown; the section says the requests could not be
 read, the AI agent receives `after_sales: null`, and the helpdesk logs the
 failure without the buyer's data.
+
+The messages the webhook missed are looked for within these bounds:
+
+- in the shop's conversations with a message of the last 24 hours, at most 100
+  of them (five pages of TikTok's list). A conversation is read when its latest
+  message is not the one it was last read up to;
+- in such a conversation, back to the message it was last read up to or 24
+  hours, at most 50 messages. A missed message is found under newer ones that
+  arrived;
+- with at most 30 calls to TikTok a run for a shop, so at most 4,320 of the
+  10,000 the Customer Service API allows a day, and 144 on a day nobody writes.
+  The conversations a run has no calls left for are read by the next runs;
+  those whose latest message the helpdesk does not have go first.
+
+A message beyond these bounds is not read back; the log says when a run met
+one of the two limits of pages.
 
 When the seller cancels the authorization in TikTok (once TikTok confirms
 that the shop's token no longer reaches the shop, even after renewing it),
@@ -138,16 +160,27 @@ TikTok's buyer id, so it answers 404 there as for an unknown inbox.
 ## 5. What a buyer sees
 
 Replies leave as plain text: markdown, links, bare domain names, IP
-addresses, email addresses, contact links (`tel:`, `whatsapp:` and the like)
-and phone numbers are removed, and a reply longer than 2,000 characters is sent
-as several messages split at sentence boundaries, as TikTok Shop's messaging
-rules ask. The AI agent's replies carry TikTok's robot sender role, a person's
-the customer service role, and a message no one wrote (an automation's, a
-greeting) the system role. Products and orders are sent as TikTok's own
-product and order cards, never as links, and only as cards the helpdesk checked
-for the conversation (from the conversation's section or the AI agent's
-cards endpoint): a card set through Chatwoot's own message API is marked failed
-and not sent.
+addresses, email addresses, contact links (`tel:`, `whatsapp:` and the like),
+account names (`@name`) and phone numbers are removed, and a reply longer than
+2,000 characters is sent as several messages split at sentence boundaries, as
+TikTok Shop's messaging rules ask. The dashboard shows a reply as it was
+written, so when a person's reply reached the buyer without a link or a contact
+detail, a private note under it tells the team what kind of thing was removed,
+once per reply and without repeating it.
+
+A phone number is known by how it is written: with a plus or 00, with a leading
+0, or in the groups of a Ukrainian, British, German, French, Spanish, Polish or
+North American number. Prices, order and tracking numbers, dates and sizes
+stay. A run of digits without a leading 0 (`612345678`) stays too, since it may
+be an order number.
+
+The AI agent's replies carry TikTok's robot sender role, a person's the
+customer service role, and a message no one wrote (an automation's, a greeting)
+the system role. Products and orders are sent as TikTok's own product and order
+cards, never as links, and only as cards the helpdesk checked for the
+conversation (from the conversation's section or the AI agent's cards
+endpoint): a card set through Chatwoot's own message API is marked failed and
+not sent.
 
 Right before a person's or the AI agent's reply leaves, the helpdesk marks the
 buyer's messages as read in TikTok (Mark Buyer Messages as Read): once for a
@@ -163,9 +196,17 @@ Images (JPG, PNG, GIF or WebP, at most 10 MB) are uploaded to TikTok and sent
 after the reply's text. A reply TikTok refuses, one with another kind of
 attachment, one with nothing left once its links are taken out, or one TikTok
 says the conversation cannot receive now is marked failed with the reason, and
-Retry sends only the messages of it that had not left. A message TikTok did not
-confirm in time but delivered is known by its echo, so Retry does not send it
-again.
+Retry sends only the messages of it that had not left.
+
+A message TikTok did not confirm in time may have reached the buyer. Its echo
+on the webhook tells, and Retry does not send it again then. Without the echo,
+Retry first looks for the message among the conversation's messages in TikTok,
+back to the time it was sent and at most the newest 100: found, it counts as
+sent; absent, and at least a minute old, it is sent again. When TikTok does not
+answer, or the message is too recent or too far back to tell, Retry sends
+nothing and the reply's error says that the outcome is not known. A text is
+recognised by its words, a card by its product or order, and an image by the
+address TikTok gave it when it was uploaded.
 
 ## 6. What arrives in the inbox
 
@@ -182,6 +223,9 @@ and buyer id, never an email address or a phone number.
   Pictures arrive as attachments; product, order, delivery and return cards
   arrive as a line naming the TikTok product or order; videos are not copied,
   a line says they can be watched in Seller Center.
+- The conversation in the helpdesk stays tied to the TikTok conversation it was
+  made for. A conversation made by hand, or pointed at another TikTok
+  conversation through Chatwoot's own API, reads and sends nothing.
 - A reply a person writes in TikTok Shop Seller Center is shown as the shop's
   reply, and the conversation goes to the team.
 - The shop's automatic replies and TikTok's chatbot are shown as the shop's

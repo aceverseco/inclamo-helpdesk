@@ -104,6 +104,24 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
       expect(body['order']).to include('id' => '576000000000000001', 'tracking' => be_an(Array))
     end
 
+    it 'says that TikTok refused to answer, never that there is no such order' do
+      stub_tiktok(:post, '/order/202309/orders/search', {}, code: 36_009_001)
+      stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+
+      expect(call(:get, 'panel')).to include('state' => 'unavailable', 'reason' => 'refused', 'orders' => [])
+      expect(call(:get, 'orders/576000000000000001'))
+        .to eq('error' => 'tiktok_unavailable', 'reason' => 'refused', 'message' => I18n.t('inclamo.tiktok_shop.errors.tiktok_unavailable'))
+      expect(response).to have_http_status(:bad_gateway)
+    end
+
+    it "still lists the buyer's orders when TikTok refuses the order of a card alone" do
+      stub_tiktok(:post, '/order/202309/orders/search', { 'orders' => [tiktok_order] })
+      stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+      buyer_card('order', '576000000000000002')
+
+      expect(call(:get, 'panel')).to include('state' => 'ready', 'card_order' => nil, 'orders' => have_attributes(size: 1))
+    end
+
     it 'says when TikTok did not answer, and asks nothing for a shop that is no longer connected' do
       stub_tiktok(:post, '/order/202309/orders/search', {}, status: 503, code: 36_009_003)
       expect(call(:get, 'panel')).to include('state' => 'unavailable', 'reason' => 'unavailable', 'orders' => [])
@@ -133,6 +151,32 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
       match = Inclamo::Shopify::CustomerMatcher.new(reader, conversation.contact, limited: false).call
       expect(match.state).to eq('no_identifier')
       expect(a_request(:any, /myshopify/)).not_to have_been_made
+    end
+  end
+
+  describe 'a member without access to the inbox' do
+    let(:outsider) { create(:user, account: account, role: :agent) }
+    let(:calls) do
+      [[:get, "#{base}/panel"], [:get, "#{base}/orders/576000000000000001"], [:get, "#{base}/products?query=lamp"], [:post, "#{base}/cards"]]
+    end
+
+    # Each call gets headers of its own: a JSON GET of a spec leaves its method in them.
+    def answers_to(headers)
+      calls.map do |verb, path|
+        send(verb, path, params: { type: 'order', order_id: '576000000000000001' }, headers: headers.dup, as: :json)
+        response.status
+      end
+    end
+
+    it 'reads nothing and sends nothing' do
+      expect(answers_to(outsider.create_new_auth_token)).to all(eq(401))
+      expect(a_request(:any, /tiktokglobalshop/)).not_to have_been_made
+      expect(conversation.messages.outgoing).to be_empty
+    end
+
+    it "is refused with another account's credentials too" do
+      expect(answers_to(create(:user, account: create(:account), role: :administrator).create_new_auth_token)).to all(eq(401))
+      expect(a_request(:any, /tiktokglobalshop/)).not_to have_been_made
     end
   end
 
@@ -169,6 +213,17 @@ RSpec.describe 'TikTok Shop section of a conversation', type: :request do
 
       expect(response).to have_http_status(:created)
       expect(Inclamo::TiktokShop::Mapping.card(Message.find(body['id']))).to eq('type' => 'order', 'id' => '576000000000000001')
+    end
+
+    it 'sends no card when TikTok refuses to answer, and does not say that the order or the product is not there' do
+      stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+      stub_tiktok(:get, '/product/202309/products/1729000000000000001', {}, code: 36_009_001)
+
+      [{ type: 'order', order_id: '576000000000000001' }, { type: 'product', product_id: '1729000000000000001' }].each do |card|
+        expect(call(:post, 'cards', card)).to include('error' => 'tiktok_unavailable', 'reason' => 'refused')
+        expect(response).to have_http_status(:bad_gateway)
+      end
+      expect(conversation.messages.outgoing).to be_empty
     end
 
     it "sends no card for a product that is not live, another buyer's order or nothing named" do

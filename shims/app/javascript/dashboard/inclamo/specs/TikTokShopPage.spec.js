@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import TikTokShopPage from '../components/TikTokShopPage.vue';
 import settingsPages from '../settingsPages';
 import { tiktokShopApi } from '../tiktokShop';
+import { setLanguage } from '../i18n';
 import { stubs, flush } from './helpers';
 
 const { route, replace } = vi.hoisted(() => ({ route: { params: { accountId: 1 }, query: {} }, replace: vi.fn() }));
@@ -43,6 +44,7 @@ describe('TikTokShopPage', () => {
     route.query = {};
     tiktokShopApi.connections.mockResolvedValue(answer());
   });
+  afterEach(() => setLanguage('en'));
 
   it('is a settings page for administrators only', async () => {
     const page = settingsPages.find(entry => entry.path === 'tiktok-shop');
@@ -81,15 +83,47 @@ describe('TikTokShopPage', () => {
     open.mockRestore();
   });
 
-  it('says why Connect failed', async () => {
-    tiktokShopApi.connect.mockRejectedValue({ response: { data: { error: 'encryption_not_configured', message: 'Encryption must be configured.' } } });
+  it("says why Connect failed in the interface's language, by the server's code and never in the server's words", async () => {
+    tiktokShopApi.connect.mockRejectedValue({ response: { data: { error: 'encryption_not_configured', message: "The server's words." } } });
     const wrapper = await show();
 
     await find(wrapper, 'connect').trigger('click');
     await flush();
-
-    expect(find(wrapper, 'error').text()).toBe('Encryption must be configured.');
+    expect(find(wrapper, 'error').text()).toBe('Encryption must be configured on this helpdesk before a TikTok Shop can be connected. Ask its operator.');
     expect(find(wrapper, 'connect').element.disabled).toBe(false);
+
+    setLanguage('uk');
+    await find(wrapper, 'connect').trigger('click');
+    await flush();
+    expect(find(wrapper, 'error').text()).toBe(
+      'Щоб підключити TikTok Shop, у цьому хелпдеску має бути налаштоване шифрування. Зверніться до його оператора.'
+    );
+  });
+
+  it('says in general words that Connect failed when it does not know the code, or got none', async () => {
+    const wrapper = await show();
+
+    for (const failure of [{ response: { data: { error: 'something_new', message: "The server's words." } } }, new Error('offline')]) {
+      tiktokShopApi.connect.mockRejectedValue(failure);
+      await find(wrapper, 'connect').trigger('click');
+      await flush();
+      expect(find(wrapper, 'error').text()).toBe("TikTok Shop's authorization page could not be opened. Try again.");
+    }
+  });
+
+  it('says why Disconnect failed the same way', async () => {
+    const wrapper = await show();
+    await find(wrapper, 'disconnect').trigger('click');
+
+    tiktokShopApi.disconnect.mockRejectedValue({ response: { data: { error: 'forbidden', message: "The server's words." } } });
+    await find(wrapper, 'disconnect-yes').trigger('click');
+    await flush();
+    expect(find(wrapper, 'error').text()).toBe('Only an administrator can connect or disconnect a TikTok Shop.');
+
+    tiktokShopApi.disconnect.mockRejectedValue({ response: { status: 500, data: { message: "The server's words." } } });
+    await find(wrapper, 'disconnect-yes').trigger('click');
+    await flush();
+    expect(find(wrapper, 'error').text()).toBe('The shop could not be disconnected. Try again.');
   });
 
   it('disconnects a shop after a confirmation, and shows it stopped', async () => {
