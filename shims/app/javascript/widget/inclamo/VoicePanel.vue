@@ -3,20 +3,20 @@
 // when the visitor presses "Talk to us" (HomeActions.vue), never before. In
 // order: the helpdesk is asked for a session, the media server is joined with
 // it, and only then is the microphone turned on, so the browser asks for it
-// after the press. The orb (VoiceOrb.vue) is the call's button, as on
-// inclamo.com: pressed during the call it ends it, pressed after the call it
-// calls again. Every refusal is said in words.
+// after the press. From the press on, while the call is being set up and
+// while it lasts, the panel says the visitor is talking to an AI agent. The
+// orb (VoiceOrb.vue) is the call's button, as on inclamo.com: pressed during
+// the call it ends it, pressed after the call it calls again. Every refusal
+// is said in words.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { requestSession } from './voiceSession';
-import { voiceWords, fill } from './voiceWords';
+import { useWidgetWords } from './i18n';
 import VoiceOrb from './VoiceOrb.vue';
 import { FALLBACK_COLOR, orbColorOf } from './orbColor';
 
 const emit = defineEmits(['close']);
-const { locale } = useI18n();
-const words = computed(() => voiceWords(locale.value));
+const { t } = useWidgetWords();
 // connecting | live | ended | microphone_blocked | unavailable | too_many
 const state = ref('connecting');
 const retryAfter = ref(0);
@@ -30,14 +30,15 @@ let meter = null;
 let left = false;
 const players = [];
 
+const SAID = {
+  ended: 'INCLAMO_VOICE.ENDED',
+  microphone_blocked: 'INCLAMO_VOICE.MICROPHONE_BLOCKED',
+  unavailable: 'INCLAMO_VOICE.UNAVAILABLE',
+};
 const message = computed(() => {
   if (state.value === 'too_many')
-    return fill(words.value.TOO_MANY, { seconds: retryAfter.value });
-  return {
-    ended: words.value.ENDED,
-    microphone_blocked: words.value.MICROPHONE_BLOCKED,
-    unavailable: words.value.UNAVAILABLE,
-  }[state.value];
+    return t('INCLAMO_VOICE.TOO_MANY', { seconds: retryAfter.value });
+  return SAID[state.value] ? t(SAID[state.value]) : '';
 });
 const active = computed(() => ['connecting', 'live'].includes(state.value));
 const orbState = computed(() => {
@@ -46,8 +47,10 @@ const orbState = computed(() => {
   return speaking.value ? 'speaking' : 'listening';
 });
 const status = computed(() => {
-  if (state.value === 'connecting') return words.value.CONNECTING;
-  return speaking.value ? words.value.SPEAKING : words.value.LISTENING;
+  if (state.value === 'connecting') return t('INCLAMO_VOICE.CONNECTING');
+  return t(
+    speaking.value ? 'INCLAMO_VOICE.SPEAKING' : 'INCLAMO_VOICE.LISTENING'
+  );
 });
 
 function stopMeter() {
@@ -91,8 +94,10 @@ async function start() {
     document.body.append(element);
     players.push(element);
   });
+  // The client says "disconnected" for a join that failed too, before the join
+  // itself is refused: a call that never began has not ended.
   room.on(RoomEvent.Disconnected, () => {
-    if (!left) leave('ended');
+    if (!left) leave(state.value === 'live' ? 'ended' : 'unavailable');
   });
   try {
     await room.connect(
@@ -148,14 +153,14 @@ onBeforeUnmount(() => leave());
 </script>
 
 <template>
-  <section ref="panel" class="inclamo-voice-panel" :aria-label="words.PANEL">
+  <section ref="panel" class="inclamo-voice-panel" :aria-label="t('INCLAMO_VOICE.PANEL')">
     <button
       v-if="active || state === 'ended'"
       type="button"
       class="inclamo-voice-orb"
       :class="{ connecting: state === 'connecting', speaking }"
       :style="{ '--level': level }"
-      :aria-label="active ? words.END : words.AGAIN"
+      :aria-label="t(active ? 'INCLAMO_VOICE.END' : 'INCLAMO_VOICE.AGAIN')"
       :aria-pressed="active"
       @click="press"
     >
@@ -201,13 +206,16 @@ onBeforeUnmount(() => leave());
       </span>
     </button>
     <template v-if="active">
+      <p class="inclamo-voice-ai">
+        {{ t('INCLAMO_VOICE.AI_AGENT') }}
+      </p>
       <p role="status" aria-live="polite" class="voice-status">{{ status }}</p>
-      <p class="voice-hint">{{ words.TAP_TO_END }}</p>
+      <p class="voice-hint">{{ t('INCLAMO_VOICE.TAP_TO_END') }}</p>
     </template>
     <template v-else>
       <p role="alert" class="voice-message">{{ message }}</p>
       <button type="button" class="voice-close" @click="close">
-        {{ words.CLOSE }}
+        {{ t('INCLAMO_VOICE.CLOSE') }}
       </button>
     </template>
   </section>

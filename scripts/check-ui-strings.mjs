@@ -99,10 +99,26 @@ for (const code of languages) {
   for (const problem of compareLanguage(locale, other, rules)) problems.push(`locale/${code}.json: ${problem}`);
 }
 
+// The website widget's own words (widget/inclamo/locale), added to the
+// widget's dictionary: every language beside English is held to the same
+// rules, with the same glossary.
+const widgetLocale = join(repository, 'shims', 'app', 'javascript', 'widget', 'inclamo', 'locale');
+const widgetEnglish = JSON.parse(readFileSync(join(widgetLocale, 'en.json'), 'utf8'));
+const widgetLanguages = readdirSync(widgetLocale)
+  .filter(name => /^[A-Za-z_]+\.json$/.test(name) && name !== 'en.json')
+  .map(name => name.replace(/\.json$/, ''));
+for (const code of widgetLanguages) {
+  const rulesFile = join(root, 'locale', `${code}.rules.json`);
+  const { ruledOut } = existsSync(rulesFile) ? JSON.parse(readFileSync(rulesFile, 'utf8')) : {};
+  const other = JSON.parse(readFileSync(join(widgetLocale, `${code}.json`), 'utf8'));
+  for (const problem of compareLanguage(widgetEnglish, other, { ruledOut })) problems.push(`widget/inclamo/locale/${code}.json: ${problem}`);
+}
+
 if (problems.length > 0) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
 console.log('every interface string of the overlay comes from its locale file');
 if (languages.length > 0) console.log(`complete and consistent beside English: ${languages.join(', ')}`);
+if (widgetLanguages.length > 0) console.log(`the website widget's words, complete and consistent beside English: ${widgetLanguages.join(', ')}`);
 if (chatwootKeys > 0) console.log(`${chatwootKeys} keys of the screens that stand in for Chatwoot's ${chatwoot ? "are in Chatwoot's dictionary" : 'were not looked up: no --chatwoot tree given'}`);

@@ -111,6 +111,9 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
+# A website visitor's request for a voice session: the page and the time zone
+# (Api::V1::Widget::Inclamo::VoiceSessionsController). Whole names only.
+Rails.application.config.filter_parameters |= [/\Apage_origin\z/, /\Atime_zone\z/]
 # TikTok Shop: the seller's tokens and authorization code (the callback's
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
@@ -128,6 +131,9 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.instal
 # A staff member's entry has limits of its own, after those
 # (Inclamo::Provisioning::EntryLimits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.install }
+# The website widget's requests for a voice session have one of their own
+# (Inclamo::WebsiteWidget::VoiceLimit).
+Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.install }
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
 # Chatwoot's webhook sender has no extension hook, so it is prepended here,
