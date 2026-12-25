@@ -1735,6 +1735,7 @@
       "complaint": "Complaints",
       "criticism": "Criticism",
       "insult": "Insults",
+      "team_request": "Requests for your team",
       "spam": "Spam"
     },
     "MODES": {
@@ -1742,6 +1743,24 @@
       "automatic": "The AI sends the reply by itself",
       "staff": "Your team answers",
       "skip": "Skipped"
+    },
+    "LIMITED": "How many replies the AI may send by itself is set by whoever runs the installation. Until it is set, and whenever that many have gone out, the replies wait on the Comments page.",
+    "NO_ANSWER": {
+      "TITLE": "When the AI has no answer",
+      "WAYS": {
+        "staff": "Give it to the team",
+        "skip": "Leave it without a reply"
+      },
+      "HINTS": {
+        "staff": "Your team gets the comment, with the reason.",
+        "skip": "The AI does not reply and does not hand the comment over. It stays in the list under “Needs reply”, and says why once you open it."
+      },
+      "ALWAYS": "Complaints, criticism, insults and requests for your team go to it either way. You can change this choice later.",
+      "SAVING": "Saving…",
+      "SAVED": {
+        "staff": "From now on, your team gets the comments the AI has no answer to.",
+        "skip": "From now on, comments the AI has no answer to stay without a reply."
+      }
     },
     "WIZARD": {
       "TITLE": "Set up comments",
@@ -1753,8 +1772,9 @@
       },
       "HINTS": {
         "draft": "Replies the AI prepares stay drafts until a person sends them.",
-        "automatic": "Replies the AI prepares are sent without a check, but only for the comments you choose."
+        "automatic": "Replies the AI prepares are published without a check, but only for the comments you choose."
       },
+      "NO_AI": "Both need a connected AI agent. Without one, your team answers the comments.",
       "WHICH": "Which comments may it answer without a check?",
       "CHOOSE": "Tick at least one kind of comment, or let a person check first.",
       "REVIEW": "Check your choice",
@@ -1809,13 +1829,19 @@
     "FILTERS": {
       "all": "All",
       "needs_reply": "Needs reply",
+      "drafts": "Drafts",
+      "handed": "Handed to team",
       "answered": "Answered",
       "hidden": "Hidden"
     },
     "STATUSES": {
       "needs_reply": "Needs reply",
       "answered": "Answered",
-      "hidden": "Hidden"
+      "hidden": "Hidden",
+      "urgent": "Urgent",
+      "draft": "AI draft",
+      "waiting": "Reply waits",
+      "handed": "With your team"
     },
     "SEARCH": "Find a comment",
     "SEARCH_LABEL": "Search by name, comment or caption",
@@ -1860,10 +1886,164 @@
     "CHANGE_CHOICE": "change the product or link",
     "COMMENTS": "Comments",
     "PUBLIC": "Public",
+    "BY_AI": "AI agent",
+    "BY_AI_AND": "{name}, AI draft",
     "ASIDE": "Between shoppers",
     "ELSEWHERE": "Answers a comment that is not among these.",
     "HIDDEN": "Hidden",
     "NO_TARGET": "There is no comment to reply to.",
+    "URGENT": "Urgent",
+    "OWNER": {
+      "ai": "Handled by the AI agent",
+      "team": "Handled by your team",
+      "you": "Handled by you",
+      "person": "Handled by {name}",
+      "somebody": "Handled by a team member",
+      "ACTIONS": {
+        "take": "Take over",
+        "return": "Return to the AI",
+        "doing_take": "Taking over…",
+        "doing_return": "Returning…"
+      }
+    },
+    "HANDED": {
+      "product_question": "The AI took this for a question about a product. Your settings leave those to your team.",
+      "link_request": "The AI took this for a request for a link. Your settings leave those to your team.",
+      "complaint": "The AI took this for a complaint. Complaints always go to your team.",
+      "criticism": "The AI took this for criticism. Criticism always goes to your team.",
+      "insult": "The AI took this for an insult. Insults always go to your team.",
+      "team_request": "The AI took this for a request for your team. Those always go to your team.",
+      "spam": "The AI took this for spam and left it to your team.",
+      "ai_handoff": "The AI agent asks your team to answer this one.",
+      "no_reply": "A draft was asked for, but the AI agent sees nothing here to reply to.",
+      "unsafe_text": "The AI agent wrote a reply that must not be public.",
+      "no_product_facts": "The AI agent named a price or a stock level that your store does not confirm.",
+      "not_supported": "The connected AI agent cannot answer comments.",
+      "ai_disconnected": "The AI agent was disconnected.",
+      "ai_refused": "The AI agent did not accept this question.",
+      "not_answered": "The AI agent did not answer in time.",
+      "outcome_unknown": "The AI agent’s reply may be public already: Meta did not say. Look under the post before you reply.",
+      "not_asked": "The AI agent could not be asked about this in time.",
+      "new_question": "The shopper wrote something more. The AI agent could not be asked again in time.",
+      "questions_changed": "The shopper’s comments changed. The AI agent could not be asked again in time.",
+      "binding_changed": "The product or link of the post was changed. The AI agent could not be asked again in time.",
+      "product_changed": "The product was changed in your store. The AI agent could not be asked again in time.",
+      "thread_merged": "More comments of the same shopper were added here. The AI agent could not be asked again in time.",
+      "comment_deleted": "A comment was deleted. The AI agent could not be asked again in time.",
+      "comment_hidden": "A comment was hidden. The AI agent could not be asked again in time.",
+      "comments_off": "Comments were turned off for this account for a while. The AI agent could not be asked again in time.",
+      "other": "The AI agent has handed these comments over."
+    },
+    "LEFT": {
+      "product_question": "The AI took this for a question about a product and left it without a reply.",
+      "link_request": "The AI took this for a request for a link and left it without a reply.",
+      "spam": "The AI took this for spam and left it without a reply.",
+      "no_answer": "The AI has no answer to this. Your settings leave such comments without a reply.",
+      "not_asked": "The AI was not asked about this, so it will not reply by itself.",
+      "other": "The AI left this without a reply."
+    },
+    "TAKING": {
+      "TITLE": "Take over these comments?",
+      "TEXT": {
+        "draft": "The AI’s draft will be discarded, and the AI will not answer here until somebody returns these comments to it.",
+        "changed": "The AI’s draft will be discarded together with your changes, and the AI will not answer here until somebody returns these comments to it.",
+        "waiting": "The AI’s reply will not be published, and the AI will not answer here until somebody returns these comments to it."
+      },
+      "YES": "Take over",
+      "NO": "Cancel"
+    },
+    "DRAFT": {
+      "TITLE": "AI draft for {name}",
+      "TITLE_NO_NAME": "AI draft",
+      "WAITING": "The AI’s reply is waiting",
+      "ARRIVED": "The AI has prepared a draft.",
+      "ENDED": {
+        "draft": "The AI’s draft is gone: something has changed since it was written.",
+        "waiting": "The AI’s reply is no longer waiting.",
+        "kept": "The AI’s draft can no longer be published. Your text is kept.",
+        "published": "The reply is published."
+      },
+      "LABEL": "Draft of the public reply",
+      "MARKER": "Always added at the end:",
+      "WRITE": "Write my own",
+      "PUBLISH": "Publish",
+      "PUBLISHING": "Publishing…",
+      "REJECT": "Reject",
+      "REJECTING": "Rejecting…",
+      "ASIDE": {
+        "draft": "The AI has prepared a draft. It goes away when you send your own reply.",
+        "waiting": "The AI’s reply is waiting to be published. If you send your own first, it will not be.",
+        "changed": "The AI has prepared a draft, and you have changed it. It goes away when you send your own reply. Your changes to it go too.",
+        "kept": "The draft you changed can no longer be published. Your text of it is kept here.",
+        "newer": "The AI has prepared another draft. It goes away when you send your own reply. Your text of the earlier one is kept here.",
+        "unsure": "It is not known yet whether the draft you changed was published. Your text of it is kept here."
+      },
+      "SEE": "See it",
+      "OUTDATED": "This draft can no longer be published: something has changed since the AI wrote it. Your text is kept here: copy it if you still need it.",
+      "OUTDATED_NEWER": "The AI has written another draft since, so this one can no longer be published. Your text is kept here: copy it if you still need it.",
+      "DROP": "Discard my text",
+      "DROP_NEWER": "Discard my text, show the new draft",
+      "REWRITTEN": "The words of this draft have changed. Read them again before you publish it.",
+      "DOUBT": {
+        "own": {
+          "open": "It is not known yet whether this reply was published. Refresh to see. Your text is kept here.",
+          "done": "It is still not known whether this reply was published. Look at the post itself before you write another one. Your text is kept here.",
+          "failed": "The comments could not be read now, so it is still not known whether this reply was published. Refresh again a little later."
+        },
+        "earlier": {
+          "open": "An earlier reply to this shopper may have been published. Refresh to see before you publish this draft.",
+          "done": "It is still not known whether the earlier reply was published, so this draft cannot be published. Look at the post itself: if the reply is not there, write your own.",
+          "failed": "The comments could not be read now, so it is still not known whether the earlier reply was published. Refresh again a little later."
+        }
+      },
+      "NOT_PUBLISHED": {
+        "permission_missing": "This draft was not published: {network} does not let the helpdesk reply here.",
+        "reconnect": "This draft was not published: the access to {network} has ended.",
+        "rate_limited": "This draft was not published: {network} was limiting the helpdesk. Try again in a few minutes.",
+        "meta_refused": "This draft was not published: {network} did not accept it.",
+        "meta_unavailable": "This draft was not published: {network} did not answer. You can try again.",
+        "answered_meanwhile": "This draft was not published: the store had written to this person meanwhile. Read that before you publish it.",
+        "outcome_unknown": "This draft was not published: it was not known whether an earlier reply to this shopper was out.",
+        "under_hidden": "This draft was not published: {network} takes no reply under a hidden comment.",
+        "other": "The last attempt to publish this draft did not work."
+      },
+      "LOST": "This comment can no longer be answered.",
+      "WHY": {
+        "due": "It is about to be published.",
+        "limits_not_set": "Whoever runs the installation has not set how many replies the AI may send by itself, so none go out.",
+        "limit_reached": "The AI has sent as many replies by itself as the installation allows for now.",
+        "rate_limited": "Meta takes no more replies from this account for now.",
+        "meta_unavailable": "Meta did not answer.",
+        "already_sending": "Something else was being done with these comments.",
+        "other": "It cannot be published right now."
+      },
+      "UNTIL": "It will be published by itself after {time}."
+    },
+    "REJECTION": {
+      "TITLE": "Reject this draft?",
+      "TEXT": {
+        "changed": "Your changes to it will be lost too."
+      },
+      "YES": "Reject",
+      "NO": "Keep editing"
+    },
+    "DROPPING": {
+      "TITLE": "Discard your text?",
+      "TEXT": {
+        "kept": "It has not been published, and it will be lost.",
+        "unknown": "This reply may already be published. Only the text here will be lost."
+      },
+      "YES": "Discard my text",
+      "NO": "Keep it"
+    },
+    "PREPARE": {
+      "OFFER": "The AI can prepare a draft for you to check.",
+      "UNBOUND": "Until this post has a product or link, the AI cannot name a price or give the link.",
+      "ASKED": "The AI is preparing a draft. It will appear here.",
+      "MISSED": "The AI has not prepared a draft. Try again, or write the reply yourself.",
+      "PREPARE": "Prepare a draft",
+      "ANYWAY": "Prepare without it"
+    },
     "ACTIONS": {
       "reply": "Reply",
       "chosen": "Replying",
@@ -1915,6 +2095,24 @@
       "TITLE": "Discard this text?",
       "TEXT": "This reply may already be published. If you leave, only the text here is lost.",
       "YES": "Discard the text",
+      "NO": "Stay here"
+    },
+    "DISCARD_DRAFT": {
+      "TITLE": "Leave without publishing?",
+      "TEXT": "Your changes to the AI’s draft have not been published. If you leave, they will be lost.",
+      "YES": "Discard my changes",
+      "NO": "Keep editing"
+    },
+    "DISCARD_BOTH": {
+      "TITLE": "Leave without sending?",
+      "TEXT": "This reply has not been sent, and your changes to the AI’s draft have not been published. If you leave, both will be lost.",
+      "YES": "Discard both",
+      "NO": "Keep writing"
+    },
+    "DISCARD_BOTH_UNKNOWN": {
+      "TITLE": "Discard both texts?",
+      "TEXT": "One of these replies may already be published; the other has not been sent. If you leave, both texts here will be lost.",
+      "YES": "Discard both",
       "NO": "Stay here"
     },
     "DELETION": {

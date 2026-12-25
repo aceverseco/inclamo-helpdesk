@@ -28,7 +28,8 @@ RSpec.describe Inclamo::Meta::Comments do
 
   it 'says what happens to every kind of comment, two of which are chosen for' do
     expect(described_class.modes('link_request' => 'automatic', 'product_question' => 'draft').to_a).to eq(
-      [%w[product_question draft], %w[link_request automatic], %w[complaint staff], %w[criticism staff], %w[insult staff], %w[spam skip]]
+      [%w[product_question draft], %w[link_request automatic], %w[complaint staff], %w[criticism staff], %w[insult staff], %w[team_request staff],
+       %w[spam skip]]
     )
   end
 

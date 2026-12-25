@@ -1,0 +1,26 @@
+# One product as a buyer is told of it in public: its price, whether it can be
+# bought now, and in which of its options.
+query product_offer($id: ID!) {
+  product(id: $id) {
+    id
+    title
+    status
+    isGiftCard
+    onlineStoreUrl
+    options {
+      name
+      values
+    }
+    priceRangeV2 {
+      minVariantPrice { amount currencyCode }
+      maxVariantPrice { amount }
+    }
+    variants(first: 100) {
+      pageInfo { hasNextPage }
+      nodes {
+        availableForSale
+        selectedOptions { name value }
+      }
+    }
+  }
+}

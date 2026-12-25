@@ -25,7 +25,8 @@ RSpec.describe Inclamo::Meta::CommentReader do
     let(:question) { facebook_comment('1001_1', attachment: 'photo') }
 
     it 'gives its newest posts with their comments in one call' do
-      answer = facebook_comment('1001_2', by: store, text: 'Alice, 80 euros', at: at + 1.minute, under: question, hidden: true, tags: ['5001'])
+      answer = facebook_comment('1001_2', by: store, text: 'Alice, 80 euros', at: at + 1.minute, under: question, hidden: true,
+                                          tags: { '5001' => 'Alice' })
       stub_facebook_posts(facebook_post(comments: [answer, question]), facebook_post('1002'))
 
       first, second = reader(page).newest.to_a
@@ -34,10 +35,11 @@ RSpec.describe Inclamo::Meta::CommentReader do
       expect(first.second.map(&:to_h)).to eq(
         [{ external_id: '1001_2', publication_id: '100000000000001_1001', parent_id: '1001_1', parent_author_id: '5001',
            author_id: MetaStubs::PAGE_ID, author_name: 'Example Boots', text: 'Alice, 80 euros', attachment_type: nil,
-           permalink: 'https://www.facebook.com/example/posts/1?comment_id=2', written_at: at + 1.minute, hidden: true, named: ['5001'] },
+           permalink: 'https://www.facebook.com/example/posts/1?comment_id=2', written_at: at + 1.minute, hidden: true, named: ['5001'],
+           tagged: [[0, 5]] },
          { external_id: '1001_1', publication_id: '100000000000001_1001', parent_id: nil, parent_author_id: nil, author_id: '5001',
            author_name: 'Alice', text: 'How much?', attachment_type: 'photo', permalink: 'https://www.facebook.com/example/posts/1?comment_id=1',
-           written_at: at, hidden: false, named: [] }]
+           written_at: at, hidden: false, named: [], tagged: [] }]
       )
       expect(first.third).to eq(described_class::ALWAYS)
       expect(second.first.id).to eq('100000000000001_1002')
@@ -175,10 +177,11 @@ RSpec.describe Inclamo::Meta::CommentReader do
       expect(publication).to have_attributes(id: MetaCommentStubs::MEDIA, account_name: 'example.boots')
       expect(comments.map(&:to_h)).to eq(
         [{ external_id: '1', publication_id: MetaCommentStubs::MEDIA, parent_id: nil, parent_author_id: nil, author_id: '6001',
-           author_name: 'alice.a', text: 'How much?', attachment_type: nil, permalink: nil, written_at: at, hidden: false, named: [] },
+           author_name: 'alice.a', text: 'How much?', attachment_type: nil, permalink: nil, written_at: at, hidden: false, named: [],
+           tagged: [] },
          { external_id: '2', publication_id: MetaCommentStubs::MEDIA, parent_id: '1', parent_author_id: '6001', author_id: MetaStubs::INSTAGRAM_ID,
            author_name: 'example.boots', text: '@alice.a @Bob_B. yes @carol', attachment_type: nil, permalink: nil, written_at: at + 1.minute,
-           hidden: false, named: %w[alice.a bob_b] }]
+           hidden: false, named: %w[alice.a bob_b], tagged: [] }]
       )
       expect(since).to eq(described_class::ALWAYS)
       own = described_class::INSTAGRAM

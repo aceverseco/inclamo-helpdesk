@@ -3,6 +3,8 @@
 require 'rails_helper'
 require Rails.root.join('custom/db/migrate/20261223200000_create_inclamo_meta_comment_sources')
 require Rails.root.join('custom/db/migrate/20261224100000_create_inclamo_meta_comments')
+require Rails.root.join('custom/db/migrate/20261224300000_add_ai_turns_to_inclamo_meta_comments')
+require Rails.root.join('custom/db/migrate/20261224310000_add_no_answer_to_inclamo_meta_comment_sources')
 
 # The table holds its rules by itself, whatever writes to it.
 RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/DescribeClass
@@ -25,11 +27,23 @@ RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/Descri
   end
 
   it 'runs down and up again, after the comments that belong to the sources' do
-    quietly { [CreateInclamoMetaComments, CreateInclamoMetaCommentSources].each { |one| one.new.migrate(:down) } }
+    all = [CreateInclamoMetaCommentSources, CreateInclamoMetaComments, AddAiTurnsToInclamoMetaComments, AddNoAnswerToInclamoMetaCommentSources]
+    quietly { all.reverse_each { |one| one.new.migrate(:down) } }
     expect(connection.table_exists?(table)).to be(false)
 
-    quietly { [CreateInclamoMetaCommentSources, CreateInclamoMetaComments].each { |one| one.new.migrate(:up) } }
+    quietly { all.each { |one| one.new.migrate(:up) } }
     expect(connection.index_exists?(table, [:account_id, :network, :source_id], unique: true)).to be(true)
+    expect(connection.column_exists?(table, :no_answer)).to be(true)
+  end
+
+  it 'gives what the AI has no answer to to the team where comments were set up before there was a choice' do
+    quietly { AddNoAnswerToInclamoMetaCommentSources.new.migrate(:down) }
+    Inclamo::MetaCommentSource.reset_column_information
+    insert_row
+
+    quietly { AddNoAnswerToInclamoMetaCommentSources.new.migrate(:up) }
+    Inclamo::MetaCommentSource.reset_column_information
+    expect(Inclamo::MetaCommentSource.sole.no_answer).to eq('staff')
   end
 
   it 'keeps one row for a source of an account' do
@@ -41,10 +55,12 @@ RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/Descri
     expect { insert_row(inbox_id: create(:inbox, account: account).id) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
-  it 'refuses an unknown network, an unknown state of the subscription and a source that never started' do
+  it 'refuses an unknown network, an unknown state of the subscription, a source that never started and an unknown answer to having none' do
     expect { insert_row(network: 'tiktok') }.to raise_error(ActiveRecord::StatementInvalid, /sources_network/)
     expect { insert_row(subscription_status: 'fine') }.to raise_error(ActiveRecord::StatementInvalid, /subscription_status/)
     expect { insert_row(activated_at: nil) }.to raise_error(ActiveRecord::NotNullViolation)
+    expect { insert_row(no_answer: 'draft') }.to raise_error(ActiveRecord::StatementInvalid, /sources_no_answer/)
+    expect { insert_row(no_answer: nil) }.to raise_error(ActiveRecord::NotNullViolation)
   end
 
   it 'goes with the inbox and with the account' do

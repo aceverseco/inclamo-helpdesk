@@ -2,7 +2,9 @@
 
 # Comments under published posts and Reels, a thread for each shopper under
 # each post (capability meta-comment-workspace), for the members of the
-# sources' inboxes. Only `refresh` asks Meta for comments.
+# sources' inboxes. Only `refresh` asks Meta for comments. `take` and
+# `give_back` say who answers in a thread (capability meta-comment-handoff),
+# `prepare` asks the AI for a draft; neither sends anything.
 class Api::V1::Accounts::Inclamo::MetaCommentThreadsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Inclamo::MetaThreadAnswers
 
@@ -36,7 +38,31 @@ class Api::V1::Accounts::Inclamo::MetaCommentThreadsController < Api::V1::Accoun
     render json: { sources: given }
   end
 
+  # POST .../meta/comment-threads/:id/take
+  def take
+    ::Inclamo::Meta::ThreadOwnership.take(thread, Current.user)
+    render json: { thread: detail(thread.id) }
+  end
+
+  # POST .../meta/comment-threads/:id/return
+  # What the shopper still waits for is the AI's to answer from here on.
+  def give_back
+    ::Inclamo::Meta::CommentTurns.later(thread) if ::Inclamo::Meta::ThreadOwnership.return_to_ai(thread)
+    render json: { thread: detail(thread.id) }
+  end
+
+  # POST .../meta/comment-threads/:id/draft
+  def prepare
+    asked = ::Inclamo::Meta::CommentTurns.ask(thread, asked_by: 'person', user: Current.user)
+    refuse!(asked, :conflict) if asked.is_a?(Symbol)
+    render json: { thread: detail(thread.id) }, status: :accepted
+  end
+
   private
+
+  def thread
+    @thread ||= ::Inclamo::MetaCommentThread.of_sources(Current.account.id, sources).find_by(id: params[:id]) || refuse!(:not_found, :not_found)
+  end
 
   def filter
     asked = params[:filter].presence || 'all'

@@ -16,7 +16,11 @@ module Inclamo
       CHOSEN = %w[product_question link_request].freeze
       CHOICES = %w[draft automatic].freeze
       # The other kinds, which nobody chooses for: the team answers, or nobody does.
-      FIXED = { 'complaint' => 'staff', 'criticism' => 'staff', 'insult' => 'staff', 'spam' => 'skip' }.freeze
+      # A `team_request` asks for a person, or speaks to the store's team itself.
+      FIXED = { 'complaint' => 'staff', 'criticism' => 'staff', 'insult' => 'staff', 'team_request' => 'staff', 'spam' => 'skip' }.freeze
+      # What an administrator lets happen to a question of the chosen kinds that
+      # the AI has no answer to: the team gets it, or nobody is called.
+      NO_ANSWER = %w[staff skip].freeze
 
       # The permissions without which comments do not come in, and those without
       # which nothing can be answered or hidden.

@@ -1,16 +1,18 @@
 <script setup>
-// Turns on the comments of one source, in two steps: who sends the replies,
-// and a look at the whole choice. A person checks every reply unless the
-// administrator chooses otherwise this time, for this source and for each kind
-// of comment. Nothing is sent before the last button.
+// Turns on the comments of one source, in two steps: who sends the replies and
+// what happens when the AI has none, and a look at the whole choice. A person
+// checks every reply, and the team gets what the AI cannot answer, unless the
+// administrator chooses otherwise this time, for this source and, where the AI
+// sends, for each kind of comment. Nothing is sent before the last button.
 import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useAlert } from 'dashboard/composables';
 import { Button } from '../ui/button';
 import NetworkMark from '../publications/NetworkMark.vue';
 import ModeList from './ModeList.vue';
+import WizardChoice from './WizardChoice.vue';
 import { commentsApi } from './comments';
-import { CHOSEN, explain, FIXED } from './source';
+import { CHOSEN, explain, FIXED, NO_ANSWER } from './source';
 import { t } from '../i18n';
 
 const props = defineProps({
@@ -26,6 +28,7 @@ const TITLE_ID = 'inclamo-comments-wizard-title';
 const STEP_ID = 'inclamo-comments-wizard-step';
 const QUESTION_ID = 'inclamo-comments-wizard-question';
 const ERROR_ID = 'inclamo-comments-wizard-error';
+const ALWAYS_ID = 'inclamo-comments-wizard-always';
 // How long the choice is in view before a press may confirm it: the second
 // press of a double click on Continue comes sooner than anyone can read.
 const READING_MS = 1_000;
@@ -37,6 +40,7 @@ const source = ref(null);
 const step = ref(1);
 const sending = ref('draft');
 const ticks = reactive({});
+const noAnswer = ref(NO_ANSWER[0]);
 const unread = ref(false);
 const saving = ref(false);
 const error = ref('');
@@ -74,6 +78,7 @@ const open = async one => {
   opened = true;
   source.value = one;
   sending.value = 'draft';
+  [noAnswer.value] = NO_ANSWER;
   CHOSEN.forEach(category => {
     ticks[category] = false;
   });
@@ -117,7 +122,7 @@ const confirm = async () => {
   saving.value = true;
   error.value = '';
   try {
-    const { data } = await commentsApi.setUp(source.value.id, chosen.value);
+    const { data } = await commentsApi.setUp(source.value.id, chosen.value, noAnswer.value);
     props.settled(data.source, null);
     if (mine === session) close();
   } catch (failure) {
@@ -162,27 +167,47 @@ defineExpose({ open });
           </h4>
         </div>
 
-        <fieldset v-if="step === 1" class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" :aria-labelledby="QUESTION_ID">
-          <div v-for="way in ['draft', 'automatic']" :key="way" class="flex flex-col gap-3 rounded-lg border p-3.5" :class="sending === way ? 'border-n-blue-8 bg-n-blue-2' : 'border-n-weak'">
-            <label class="!mb-0 flex cursor-pointer items-start gap-3 !leading-5">
-              <input v-model="sending" type="radio" name="inclamo-comments-sending" class="!m-0 !mt-0.5 !size-4 shrink-0" :value="way" :data-testid="`comments-mode-${way}`" />
-              <span class="flex min-w-0 flex-col gap-0.5">
-                <span class="font-medium text-n-slate-12">{{ t(`COMMENTS.WIZARD.WAYS.${way}`) }}</span>
-                <span class="font-normal text-n-slate-11">{{ t(`COMMENTS.WIZARD.HINTS.${way}`) }}</span>
-              </span>
-            </label>
-            <fieldset v-if="way === 'automatic' && sending === way" class="m-0 ms-7 flex min-w-0 flex-col gap-2 border-0 p-0" :aria-describedby="error ? ERROR_ID : undefined">
-              <legend class="mb-2 p-0 text-sm font-medium">{{ t('COMMENTS.WIZARD.WHICH') }}</legend>
-              <label v-for="category in CHOSEN" :key="category" class="!mb-0 flex cursor-pointer items-start gap-2.5 font-normal !leading-5">
-                <input v-model="ticks[category]" type="checkbox" class="!m-0 !mt-0.5 !size-4 shrink-0" :data-testid="`comments-category-${category}`" @change="error = ''" />
-                {{ t(`COMMENTS.CATEGORIES.${category}`) }}
-              </label>
-            </fieldset>
-          </div>
-        </fieldset>
+        <template v-if="step === 1">
+          <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" :aria-labelledby="QUESTION_ID">
+            <WizardChoice
+              v-for="way in ['draft', 'automatic']"
+              :key="way"
+              v-model="sending"
+              name="inclamo-comments-sending"
+              :value="way"
+              :title="t(`COMMENTS.WIZARD.WAYS.${way}`)"
+              :hint="t(`COMMENTS.WIZARD.HINTS.${way}`)"
+              :test-id="`comments-mode-${way}`"
+            >
+              <fieldset v-if="way === 'automatic' && sending === way" class="m-0 ms-7 flex min-w-0 flex-col gap-2 border-0 p-0" :aria-describedby="error ? ERROR_ID : undefined">
+                <legend class="mb-2 p-0 text-sm font-medium">{{ t('COMMENTS.WIZARD.WHICH') }}</legend>
+                <label v-for="category in CHOSEN" :key="category" class="!mb-0 flex cursor-pointer items-start gap-2.5 font-normal !leading-5">
+                  <input v-model="ticks[category]" type="checkbox" class="!m-0 !mt-0.5 !size-4 shrink-0" :data-testid="`comments-category-${category}`" @change="error = ''" />
+                  {{ t(`COMMENTS.CATEGORIES.${category}`) }}
+                </label>
+              </fieldset>
+            </WizardChoice>
+            <p class="mb-0 leading-5 text-n-slate-11">{{ t('COMMENTS.WIZARD.NO_AI') }}</p>
+          </fieldset>
+
+          <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" :aria-describedby="ALWAYS_ID">
+            <legend class="mb-3 p-0 text-base font-semibold">{{ t('COMMENTS.NO_ANSWER.TITLE') }}</legend>
+            <WizardChoice
+              v-for="way in NO_ANSWER"
+              :key="way"
+              v-model="noAnswer"
+              name="comments-no-answer"
+              :value="way"
+              :title="t(`COMMENTS.NO_ANSWER.WAYS.${way}`)"
+              :hint="t(`COMMENTS.NO_ANSWER.HINTS.${way}`)"
+              :test-id="`comments-no-answer-${way}`"
+            />
+            <p :id="ALWAYS_ID" class="mb-0 leading-5 text-n-slate-11">{{ t('COMMENTS.NO_ANSWER.ALWAYS') }}</p>
+          </fieldset>
+        </template>
 
         <template v-else>
-          <ModeList :modes="{ ...chosen, ...FIXED }" />
+          <ModeList :modes="{ ...chosen, ...FIXED }" :no-answer="noAnswer" />
           <p class="mb-0 flex items-start gap-2 rounded-lg bg-n-slate-3 px-3 py-2.5 leading-5 text-n-slate-11">
             <span class="i-lucide-info mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {{ t('COMMENTS.WIZARD.PRIVATE') }}

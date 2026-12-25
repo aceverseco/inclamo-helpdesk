@@ -25,7 +25,7 @@ import {
 
 const LINKS_ALONE = { product_question: 'draft', link_request: 'automatic' };
 // The kinds of comments nobody chooses for.
-const FIXED = { complaint: 'staff', criticism: 'staff', insult: 'staff', spam: 'skip' };
+const FIXED = { complaint: 'staff', criticism: 'staff', insult: 'staff', team_request: 'staff', spam: 'skip' };
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -95,11 +95,16 @@ async function logIn(page, popup, id, token, status = 200) {
 }
 
 const wizard = page => page.getByTestId('comments-wizard');
+// What happens when the AI has no answer: chosen in the wizard, changed on the card.
+const noAnswer = (page, choice) => wizard(page).locator(`input[name="comments-no-answer"][value="${choice}"]`);
+const noAnswerOf = (page, id) => card(page, id).getByTestId('comments-no-answer');
 async function openWizard(page, id) {
   await press(page, id, 'setup');
   await expect(wizard(page)).toBeVisible();
   await expect(page.getByTestId('comments-mode-draft')).toBeChecked();
   await expect(page.getByTestId('comments-mode-automatic')).not.toBeChecked();
+  await expect(noAnswer(page, 'staff')).toBeChecked();
+  await expect(noAnswer(page, 'skip')).not.toBeChecked();
 }
 async function confirm(page) {
   await expect(page.getByTestId('comments-confirm')).not.toHaveAttribute('aria-disabled', 'true');
@@ -292,13 +297,17 @@ test.describe('A source starts with explicit setup', () => {
       await expect(page.getByTestId('comments-confirm')).toHaveCount(0);
 
       await page.getByTestId('comments-category-link_request').check();
+      await noAnswer(page, 'skip').check();
       await page.getByTestId('comments-next').click();
       await expect(page.getByTestId('comments-confirm')).toBeVisible();
       expect(await kinds(wizard(page))).toEqual({ ...LINKS_ALONE, ...FIXED });
+      await expect(wizard(page)).toContainText('When the AI has no answer');
+      await expect(wizard(page)).toContainText('Leave it without a reply');
       await expect(wizard(page)).toContainText('The settings of private messages stay as they are');
       await page.screenshot({ path: info.outputPath('comments-wizard-check.png') });
       await page.getByTestId('comments-back').click();
       await expect(page.getByTestId('comments-category-link_request')).toBeChecked();
+      await expect(noAnswer(page, 'skip')).toBeChecked();
       await page.getByTestId('comments-cancel').click();
       await expect(wizard(page)).toBeHidden();
 
@@ -306,6 +315,7 @@ test.describe('A source starts with explicit setup', () => {
       await openWizard(page, onInstagram);
       await page.getByTestId('comments-next').click();
       await expect(page.getByTestId('comments-confirm')).toBeVisible();
+      await expect(wizard(page)).toContainText('Give it to the team');
       await page.keyboard.press('Escape');
       await expect(wizard(page)).toBeHidden();
       await expectState(page, onInstagram, 'off');
@@ -346,20 +356,23 @@ test.describe('A source starts with explicit setup', () => {
     await openWizard(page, onInstagram);
     await page.getByTestId('comments-mode-automatic').check();
     await page.getByTestId('comments-category-link_request').check();
+    await noAnswer(page, 'skip').check();
     await page.getByTestId('comments-next').click();
     await confirm(page);
     await expectState(page, onInstagram, 'on');
+    await expect(noAnswerOf(page, onFacebook)).toHaveValue('staff');
+    await expect(noAnswerOf(page, onInstagram)).toHaveValue('skip');
     await page.screenshot({ path: info.outputPath('comments-on.png') });
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoSidewaysScroll(page);
     await page.screenshot({ path: info.outputPath('comments-on-phone.png') });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    const setups = async () => (await comments()).sources.map(({ id, setup: { activated_at, activated_by, modes, subscription } }) => ({ id, activated_at, activated_by, modes, status: subscription.status }));
+    const setups = async () => (await comments()).sources.map(({ id, setup: { subscription, ...setup } }) => ({ id, ...setup, status: subscription.status }));
     const before = await setups();
     expect(before).toMatchObject([
-      { id: onFacebook, activated_by: { id: admin.userId }, modes: { ...DRAFTS, ...FIXED }, status: 'active' },
-      { id: onInstagram, activated_by: { id: admin.userId }, modes: { ...LINKS_ALONE, ...FIXED }, status: 'active' },
+      { id: onFacebook, activated_by: { id: admin.userId }, modes: { ...DRAFTS, ...FIXED }, no_answer: 'staff', status: 'active' },
+      { id: onInstagram, activated_by: { id: admin.userId }, modes: { ...LINKS_ALONE, ...FIXED }, no_answer: 'skip', status: 'active' },
     ]);
     // Facebook's comments are a field of the Page beside all that was there; Instagram's need none.
     expect(sorted(await meta.fields(shop))).toEqual(sorted([...fields, 'feed']));
@@ -408,6 +421,7 @@ test.describe('A source starts with explicit setup', () => {
         await member.get(COMMENTS),
         await member.post(COMMENTS, { source: onInstagram, modes: DRAFTS }),
         await member.post(COMMENTS, { source: onFacebook, modes: LINKS_ALONE }),
+        await member.patch(COMMENTS, { source: onFacebook, no_answer: 'skip' }),
         await member.post(`${COMMENTS}/access`, { source: onFacebook, user_token: login.user_token }),
         await member.post(`${COMMENTS}/subscription`, { source: onFacebook }),
       ];

@@ -23,8 +23,9 @@ module Inclamo
           link.blank? ? found : found.select { |thread| place(thread.post.permalink) == place(link) }
         end
 
-        # Everything this person wrote under the posts of every store here, and
-        # what the stores answered them. How many threads that were.
+        # Everything this person wrote under the posts of every store here, what
+        # the stores answered them and what the AI was going to. How many threads
+        # that were.
         def erase(thread)
           setups = Inclamo::MetaCommentSource.where(network: thread.source.network)
           theirs = Inclamo::MetaCommentThread.where(author_key: thread.author_key, meta_comment_source_id: setups.select(:id)).includes(:source).to_a
@@ -39,7 +40,18 @@ module Inclamo
           now = Time.current
           Inclamo::MetaCommentAction.where(comment_id: thread.comments.select(:id)).update_all(text: nil, updated_at: now)
           thread.comments.update_all(state: 'deleted', text: nil, attachment_type: nil, permalink: nil, updated_at: now)
+          empty_turns(thread, now)
           thread.update!(author_name: nil, author_key: "erased:#{SecureRandom.uuid}")
+        end
+
+        # Those that are not at Meta yet end, since their comment is gone. The
+        # thread is held: a decision or an approval that comes at this moment
+        # writes nothing any more.
+        def empty_turns(thread, now)
+          thread.with_lock do
+            thread.turns.end_overtaken
+            thread.turns.update_all(text: nil, updated_at: now)
+          end
         end
         # rubocop:enable Rails/SkipsModelValidations
 

@@ -1,5 +1,5 @@
 // The helpdesk's side of the tests of comments (capabilities meta-comment-access,
-// -intake, -workspace and -actions): the account "E2E Comments" of e2e/setup.rb,
+// -intake, -workspace, -actions, -agent, -drafts, -dispatch and -handoff): the account "E2E Comments" of e2e/setup.rb,
 // whose members and API `openHelpdesk` in a file's beforeAll finds, and the
 // Pages a test connects there. Every test connects Pages of its own and
 // `disconnectAll` in its afterEach removes them: a setup, and every comment
@@ -7,12 +7,14 @@
 import { expect } from '@playwright/test';
 import { signIn, apiAs, eventually, users } from './helpdesk.mjs';
 import { accountNamed, helpdeskUrl, within } from './website.mjs';
-import { meta, facebook, instagram, ALL_PERMISSIONS, LOGIN_PERMISSIONS } from './meta.mjs';
+import { standIn } from './agent.mjs';
+import { meta, person, facebook, instagram, facebookPost, ALL_PERMISSIONS, LOGIN_PERMISSIONS } from './meta.mjs';
 
 export const COMMENTS = '/inclamo/meta/comments';
 export const THREADS = '/inclamo/meta/comment-threads';
 export const ITEMS = '/inclamo/meta/comment-items';
 export const DRAFTS = { product_question: 'draft', link_request: 'draft' };
+export const AUTOMATIC = { product_question: 'automatic', link_request: 'draft' };
 
 export let account;
 export let everywhere; // the administrator's API with whole addresses
@@ -21,6 +23,7 @@ export let agent;
 export let outsider; // an agent of the account without an inbox
 export let elsewhere; // the administrator in the second account
 const connected = []; // [api, inbox id] of this test
+let withAgent = false; // whether this test connected the AI agent
 
 export async function openHelpdesk(playwright) {
   const request = await playwright.request.newContext({ baseURL: helpdeskUrl() });
@@ -60,10 +63,14 @@ export async function connect(name, scopes = LOGIN_PERMISSIONS) {
 
 export async function disconnect(api, inbox) {
   await api.delete(`/inboxes/${inbox}`);
-  await eventually(async () => (await api.get('/inboxes')).body.payload, inboxes => !inboxes.some(one => one.id === inbox), { timeout: 60_000 });
+  // Chatwoot answers 500 for the moment in which it has read an inbox whose
+  // channel is being deleted (Inbox#instagram?), so only a list counts.
+  await eventually(() => api.get('/inboxes'), ({ status, body }) => status === 200 && !body.payload.some(one => one.id === inbox), { timeout: 60_000 });
 }
 
 export async function disconnectAll() {
+  if (withAgent) await admin.delete('/inclamo/ai/connection');
+  withAgent = false;
   for (const [api, inbox] of connected.splice(0)) await disconnect(api, inbox);
 }
 
@@ -86,6 +93,15 @@ export async function started(name) {
   const shop = await staffed(name);
   for (const id of [facebook(shop), instagram(shop)]) await setUp(id, DRAFTS);
   return shop;
+}
+
+// A Page whose comments under Facebook posts are met as `modes` say, with one post on it.
+export async function postOf(name, modes = DRAFTS) {
+  const shop = await staffed(name);
+  await setUp(facebook(shop), modes);
+  const post = facebookPost({ on: shop, caption: `A lamp of ${name}` });
+  await meta.publish(post);
+  return { shop, post };
 }
 
 // --- comments in the helpdesk -------------------------------------------------
@@ -129,6 +145,20 @@ export const byText = threads => new Map(threads.flatMap(thread => thread.commen
 // The comment with this text, once the helpdesk has it.
 export const taken = async (text, api = agent) => byText(await takenIn(threads => byText(threads).has(text), api)).get(text);
 
+// Somebody asks this under a publication: the comment as the helpdesk has it,
+// with Meta's id of it as `external`.
+export async function asks(publication, text, by = person('Anna Example')) {
+  const external = await meta.comment(publication, { by, text });
+  return { ...(await taken(text)), external };
+}
+
+// The thread, once it is as `accept` wants it.
+export const threadOnce = (thread, accept, timeout = 90_000) => eventually(() => detailOf(thread), accept, { timeout });
+
+// What the store says under a publication now: [{ under, text }].
+export const repliesUnder = async (publication, shop) =>
+  (await meta.comments(publication)).filter(comment => comment.by === shop.page || comment.by === shop.instagram).map(({ under, text }) => ({ under, text }));
+
 // What the helpdesk did to comments at Meta since the calls were forgotten: ['POST /<id>/comments'].
 export const doneAtMeta = async () =>
   (await meta.requests()).requests.filter(call => call.method !== 'GET' && !call.path.endsWith('/subscribed_apps')).map(call => `${call.method} ${call.path.replace(/^\/v[\d.]+/, '')}`);
@@ -139,6 +169,39 @@ export async function expectNoConversation() {
   expect((await admin.get('/contacts')).body.meta.count, 'no contact appeared').toBe(0);
 }
 
+// --- the AI agent (docs/ai-connector.md §1.7 and §5.6) ----------------------------
+
+// What the helpdesk ends every public reply with that began as the AI's.
+export const MARKER = '(AI assistant)';
+
+// Connects the account to the stand-in agent, which answers the private messages
+// of the Page and keeps every question about comments until the test decides it.
+// `disconnectAll` ends it.
+export async function connectAgent({ inbox }) {
+  withAgent = true;
+  await standIn.commentRules(account);
+  const made = await admin.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: [inbox] });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  return standIn.connection(account);
+}
+
+// The question to the agent about the comment with this text that is not
+// decided yet, once it has it: the helpdesk asks a moment after the comment.
+export async function questionAbout(text) {
+  const about = turns => turns.findLast(({ turn, decisions }) => decisions.length === 0 && turn.comments.some(comment => comment.text === text));
+  return about(await eventually(() => standIn.commentTurns(account), turns => Boolean(about(turns)), { timeout: 90_000 })).turn;
+}
+
+// The agent's decision about it, a reply with this text or what is named of a
+// decision. Answers the helpdesk's { status, body }.
+export const decide = (turn, decision) => standIn.decide(turn.turn_id, typeof decision === 'string' ? { text: decision } : decision);
+
+// A reply to that comment, as the agent has just prepared it.
+export async function prepared(text, reply, state = 'draft') {
+  const answer = await decide(await questionAbout(text), reply);
+  expect(answer).toMatchObject({ status: 201, body: { state } });
+}
+
 // --- the Comments page ----------------------------------------------------------
 
 export const threadsPage = page => page.getByTestId('comment-threads');
@@ -147,6 +210,9 @@ export const item = (page, comment) => page.locator(`[data-testid="comment-item"
 // Its data-target is the comment the reply is for.
 export const composer = page => page.getByTestId('comment-composer');
 export const words = page => page.getByTestId('comment-text');
+// The reply the AI has prepared, and the one line that says who answers.
+export const draftCard = page => page.getByTestId('comment-draft');
+export const owner = page => page.getByTestId('comment-owner');
 export const filterBy = (page, name) => page.getByTestId(`comment-filter-${name}`);
 
 // The page of comments; the agent's unless another user is named.
@@ -174,4 +240,38 @@ export async function send(page) {
   await page.getByTestId('comment-send').click();
   const response = await answer;
   return { status: response.status(), body: await response.json() };
+}
+
+// Publishes the AI's draft as it stands on screen, and answers what the helpdesk said.
+export async function publish(page) {
+  // Buttons that have just appeared count only once there was time to read them.
+  await expect(page.getByTestId('comment-draft-publish')).not.toHaveAttribute('aria-disabled', 'true');
+  const answer = page.waitForResponse(response => /\/comment-turns\/\d+\/approve$/.test(new URL(response.url()).pathname));
+  await page.getByTestId('comment-draft-publish').click();
+  const response = await answer;
+  return { status: response.status(), body: await response.json() };
+}
+
+// Pictures of the page as it stands, for a person to look at: light and dark,
+// and both on a phone, where nothing may be wider than the window.
+export async function photograph(page, info, name) {
+  const { width, height } = page.viewportSize();
+  // Buttons are pale until there was time to read what they are about.
+  await page.waitForTimeout(1_000);
+  for (const [device, size] of [['', { width, height }], ['-phone', { width: 390, height: 844 }]]) {
+    await page.setViewportSize(size);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(dark => {
+        document.body.classList.toggle('dark', dark);
+        document.documentElement.style.setProperty('color-scheme', dark ? 'dark' : 'light');
+      }, theme === 'dark');
+      await page.screenshot({ path: info.outputPath(`${name}${device}-${theme}.png`), animations: 'disabled' });
+    }
+    await expectNoSidewaysScroll(page);
+  }
+  await page.evaluate(() => {
+    document.body.classList.remove('dark');
+    document.documentElement.style.setProperty('color-scheme', 'light');
+  });
+  await page.setViewportSize({ width, height });
 }

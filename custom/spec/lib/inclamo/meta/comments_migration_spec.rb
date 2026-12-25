@@ -3,6 +3,7 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/meta_comment_stubs')
 require Rails.root.join('custom/db/migrate/20261224100000_create_inclamo_meta_comments')
+require Rails.root.join('custom/db/migrate/20261224300000_add_ai_turns_to_inclamo_meta_comments')
 
 # The tables of the comments hold their rules by themselves, whatever writes to them.
 RSpec.describe 'The comments migration' do # rubocop:disable RSpec/DescribeClass
@@ -20,12 +21,12 @@ RSpec.describe 'The comments migration' do # rubocop:disable RSpec/DescribeClass
     connection.transaction(requires_new: true) { model.insert!({ created_at: now, updated_at: now, **facts }) } # rubocop:disable Rails/SkipsModelValidations
   end
 
-  it 'runs down and up again' do
-    ActiveRecord::Migration.suppress_messages { CreateInclamoMetaComments.new.migrate(:down) }
+  it "runs down and up again, after the AI's turns on the comments" do
+    ActiveRecord::Migration.suppress_messages { [AddAiTurnsToInclamoMetaComments, CreateInclamoMetaComments].each { |one| one.new.migrate(:down) } }
     expect(present).to eq([false])
     expect(connection.column_exists?(:inclamo_meta_comment_sources, :refreshed_at)).to be(false)
 
-    ActiveRecord::Migration.suppress_messages { CreateInclamoMetaComments.new.migrate(:up) }
+    ActiveRecord::Migration.suppress_messages { [CreateInclamoMetaComments, AddAiTurnsToInclamoMetaComments].each { |one| one.new.migrate(:up) } }
     expect(present).to eq([true])
   end
 

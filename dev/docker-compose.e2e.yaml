@@ -73,6 +73,10 @@ x-e2e: &e2e
     - FB_APP_ID=118000000000990
     # Every account may set comments up (docs/meta-comments.md).
     - INCLAMO_META_COMMENT_ACCOUNTS=*
+    # How much the AI may do under posts by itself, invented for the tests: only
+    # the seconds between two replies are ever reached, and they are long enough
+    # for a person to act on the reply that waits.
+    - INCLAMO_META_COMMENT_LIMITS=post_hour=50,account_hour=500,apart_seconds=60,turns_hour=2000,turns_day=5000
     # People of every account may answer Messenger and Instagram late
     # (docs/install.md); the helpdesk without provisioning lets nobody.
     - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*

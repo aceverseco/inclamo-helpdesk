@@ -23,7 +23,8 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
   ([guide](docs/posts-and-reels.md)).
 - The new comments under those posts, set up separately for each Page and
   Instagram account: read by shopper and post, answered in public, hidden and
-  deleted ([guide](docs/meta-comments.md)).
+  deleted, with drafts and, where that is chosen, replies of a connected AI agent
+  ([guide](docs/meta-comments.md)).
 - A store's own WhatsApp number through Meta's WhatsApp Cloud API: setup by hand,
   signed messages only, message templates and the health of the number
   ([guide](docs/whatsapp.md)).

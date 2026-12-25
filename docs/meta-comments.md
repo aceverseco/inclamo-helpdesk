@@ -2,21 +2,27 @@
 
 The comments under the posts and Reels of the connected Facebook Pages and of
 the Instagram accounts linked to them: read, answered in public, hidden and
-deleted in the helpdesk. The behavior is described in four contracts:
+deleted in the helpdesk, by people and, where one is connected, with an AI agent.
+The behavior is described in eight contracts:
 
 - [access and setup](behavior/meta-comment-access/spec.md)
 - [how comments come in](behavior/meta-comment-intake/spec.md)
 - [the Comments page](behavior/meta-comment-workspace/spec.md)
 - [replies and moderation](behavior/meta-comment-actions/spec.md)
+- [what the AI agent is asked](behavior/meta-comment-agent/spec.md)
+- [its drafts](behavior/meta-comment-drafts/spec.md)
+- [replies it sends by itself](behavior/meta-comment-dispatch/spec.md)
+- [who answers](behavior/meta-comment-handoff/spec.md)
 
 Comments are kept apart from conversations. They make no contact and no
 conversation, and the greeting, working hours, ratings, macros, automation rules
 and SLA timers of an inbox do not see them. Private messages do not depend on
 anything described here.
 
-**This version has no AI replies to comments.** The setup asks who sends the
-replies and keeps the answer; until there are such replies nothing is drafted
-and nothing is sent by itself, whatever was chosen. People answer all comments.
+The AI's replies need an AI agent that is connected to the account
+(**Settings → AI agent**) and knows comments. Without one people answer all
+comments, whatever the setup says. What this version does not do yet is listed
+[below](#what-is-not-here-yet).
 
 ## For the team
 
@@ -47,6 +53,10 @@ be answered like any other.
 | Needs reply | Somebody asked the store something and has no answer yet |
 | Answered | Every question has an answer, from the helpdesk or from Facebook or Instagram itself |
 | Hidden | At least one comment is hidden |
+| Drafts | The AI agent has prepared a reply that waits for a person |
+| Handed to team | It is the team's or a member's to answer, and has no answer yet |
+
+The last two are there only in an account with an AI agent.
 
 Comments that shoppers wrote to each other are marked **Between shoppers** and
 do not wait for an answer. A comment that answers another one shows it above its
@@ -81,6 +91,77 @@ sent again at once and is published once; another text waits for a refresh.
 A reply answers everything that person had asked under the post, as far as it had
 come in when the reply was sent. A question that came in later still waits.
 
+### Drafts of the AI agent
+
+A line marked **AI draft** has a reply the agent has prepared. Above it stands
+what stands above every public reply: from which account, before whom, under
+which comment. Change the words if you like and press **Publish**, or **Reject**
+it, or press **Write my own**: your own reply ends the draft.
+
+Every reply that began as the AI's ends with **(AI assistant)**, or
+**(ШІ-асистент)** when it is in Ukrainian, also after you have changed it. The
+words are added when it is published and cannot be taken off. Beside a published
+draft stand your name and **AI draft**.
+
+A draft ends by itself when something has changed: the shopper wrote more, the
+comment was hidden, deleted or answered, the post got another product or link.
+The agent is then asked anew. If you were changing the draft, your text stays
+until you discard it. When Meta refuses a reply, the draft stays with the reason.
+
+**Prepare a draft** asks the agent when there is no reply of it: for a comment it
+left alone, or after you have rejected a draft. The result always waits for you.
+Until the post has a product or link, the agent can name no price and give no
+link, so the page offers to add one first.
+
+### Replies the AI agent sends by itself
+
+Where an administrator has chosen that, a reply marked **Reply waits** is
+published without anybody pressing a button, as soon as it may. Usually that is
+at once. Otherwise the thread says what it waits for: the limits of the
+installation, Meta's own, or that Meta did not answer. It goes by itself later;
+you need not do anything. To stop it, reject it, send your own reply or take the
+comments over. What the AI has sent by itself is marked **AI agent**.
+
+Just before it is sent, all of it is looked at once more. A reply whose price is
+no longer true is not sent, and the agent is asked anew. One that Meta refuses
+becomes a draft. When Meta does not say whether a reply is out, no second one is
+sent: the next look at the comments shows it, or the comments go to your team.
+
+### Who answers
+
+Above the comments of a shopper stands who answers them: the AI agent, your team,
+or one person.
+
+- Answering, publishing a draft and rejecting one change nothing about that. The
+  agent goes on with what the shopper writes next.
+- **Take over** makes the comments yours. The agent's draft or its waiting reply
+  is gone for good, and it is not asked about this shopper under this post any
+  more.
+- **Return to the AI** gives them back. When a question still waits, the agent is
+  asked anew.
+
+The team gets these comments from the agent, with the reason in the thread:
+
+- complaints, criticism and insults, and those in which the shopper asks for a
+  person or for your team, always;
+- those the agent has no answer to, unless an administrator has chosen that they
+  stay without a reply;
+- what the agent calls urgent;
+- those to which it has written a text that must not be public, or that names a
+  price your store does not confirm, twice;
+- those the agent did not answer in time, or could not be asked about.
+
+They are under **Handed to team** until somebody has answered. A complaint, and
+what the agent calls urgent, is marked **Urgent**. A shopper who only bargains is
+no reason for the agent to call the team: it answers with the price of the store.
+
+Spam gets no reply and calls nobody. Neither does a comment the agent has no answer
+to, where an administrator has chosen that. Both stay the agent's and under **Needs
+reply**, and the thread says why the AI left them, so that you can answer. The
+agent does not come back to such a comment by itself, not even when the post has
+got a product since: press **Prepare a draft**, or answer it yourself. When the
+shopper writes something more, it is asked about all of it.
+
 ### Hiding and deleting
 
 **Hide** and **Show** change one comment at Meta. **Delete** asks first, because
@@ -92,7 +173,11 @@ refuses, the comment stays and the reason stands beside it.
 
 A thread shows what the post is about: the product or link chosen in
 [Posts & Reels](posts-and-reels.md), or **Add product or link**. It is one choice
-for the post, seen in every thread under it. Saving it sends nothing.
+for the post, seen in every thread under it. Saving it sends nothing. It is also
+what the AI agent knows of the post: it may name the price, the stock and the page
+of that product, or that link, and no other. A reply it was preparing with the
+earlier choice is not sent; it is asked anew, and what it answers is a draft even
+where its replies go by themselves.
 
 ## For administrators
 
@@ -120,18 +205,61 @@ Private messages are safe while you try:
 
 **Set up** opens two steps. First, who sends the replies: a person checks first
 (selected every time) or the AI sends by itself, and then only for the kinds you
-tick, questions about a product or requests for a link. Second, a look at the
-whole choice: complaints, criticism and insults go to your team, spam is
-skipped. Nothing starts before **Start receiving comments**; closing the window
-earlier changes nothing. As said above, in this version the choice is kept and
-has no effect.
+tick, questions about a product or requests for a link. In the same step, [what
+happens when the AI has no answer](#when-the-ai-has-no-answer). Second, a look at
+the whole choice: complaints, criticism, insults and requests for your team go to
+your team, spam is skipped. Nothing starts before **Start receiving comments**;
+closing the window earlier changes nothing.
+
+Both ways need a connected AI agent (**Settings → AI agent**). Which inboxes it
+answers in does not matter for comments, and connecting it starts no comments.
+Until an agent is connected your team answers everything; the choice is kept and
+counts from then on. The agent is asked about the comments of the last day and
+those that come after; older ones stay where they are.
+
+### When the AI has no answer
+
+A question about a product, or a request for a link, that the post, its product
+and its link do not answer is no work for the AI. Choose what happens to it:
+
+| Choice | What happens |
+| --- | --- |
+| **Give it to the team** (selected every time) | The comment is under **Handed to team**, with the reason |
+| **Leave it without a reply** | Nobody is called. The comment stays under **Needs reply**, and the thread says why the AI left it |
+
+It is the one choice you can change later: in **Settings → Comments**, on the line
+of the Page or Instagram account. It counts for what the AI decides from then on;
+what is with your team already, or was left without a reply, stays as it is.
+
+The team gets the comment whatever you choose here when it is urgent, when a member
+has asked for the draft, when the AI has left one of the shopper's questions out,
+and when it did not answer at all or wrote a text that must not be public, twice.
+Sources that were set up before there was this choice give it to the team.
+
+### What the AI sends without a check, and what it does not
+
+Also where you have chosen **The AI sends by itself**, a person looks first when
+
+- the kind of comment was not ticked;
+- the reply speaks of a price, a stock or any number that the store does not
+  confirm word for word, or of a discount, a code or a gift;
+- the reply is not in English, Ukrainian or Russian;
+- the reply leaves one of the shopper's questions out;
+- somebody has chosen another product or link for the post since the question;
+- a member has asked for the draft.
+
+The agent sees the public text of the post, its product or link, and what this
+shopper and the store said under it. It never sees who the shopper is, private
+messages, notes or orders. A name typed as any other word in a comment may reach
+it. The operator of the installation limits how much is sent by itself; your
+replies and the drafts you publish are not limited by that.
 
 Only comments written after the start come in. The settings of Messenger and
 Instagram Direct, and the AI agent that answers there, stay as they are.
 
-A setup cannot be changed or switched off on the page yet. It ends when the inbox
-of the Page is removed, and the comments taken in go with it; a Page connected
-again is set up again.
+Nothing else of a setup can be changed on the page yet, and it cannot be switched
+off there. It ends when the inbox of the Page is removed, and the comments taken in
+go with it; a Page connected again is set up again.
 
 ### What the page says
 
@@ -215,6 +343,38 @@ subscribed; the setups, their start time and the comments taken in are kept, and
 once the account is named again, what was written meanwhile comes in as far as
 Meta still lists it.
 
+### How much the AI may send by itself
+
+`INCLAMO_META_COMMENT_LIMITS` in the same file holds five whole numbers above
+zero, in one line without spaces:
+
+```
+INCLAMO_META_COMMENT_LIMITS=post_hour=…,account_hour=…,apart_seconds=…,turns_hour=…,turns_day=…
+```
+
+| Part | What it limits |
+| --- | --- |
+| `post_hour` | replies the AI sends by itself in an hour under one post |
+| `account_hour` | the same in one account, under all its posts |
+| `apart_seconds` | seconds between two of them in one account |
+| `turns_hour` | questions to the AI service in an hour, for one account |
+| `turns_day` | the same in a day |
+
+They hold for every account alike; no store sees or changes them. Without the
+variable, or while a part of it is missing or is not such a number, **nothing is
+sent by itself**: the replies wait, and the thread says that the installation has
+set no limits. They go once it has. Drafts, and what people publish, do not
+depend on it and are not counted.
+
+What a reply limit holds back keeps its place and goes later by itself. When the
+limit of questions is reached, the comments that come are asked about as places
+become free, the oldest first; what could not be asked about for a day goes to
+the team. After a change create the containers anew, as above.
+
+This version recommends no numbers: how much Meta takes from one Page before it
+holds the app back was not measured. Start with small ones, and look at the
+comments that wait.
+
 ### What one refresh reads
 
 For each source, every two minutes: the 50 newest posts with their newest
@@ -246,6 +406,10 @@ only through a webhook.
   its picture.
 - Of an action: which comment, what was done, the text of a reply, who did it
   and when.
+- Of the AI agent: which comments it was asked about and when, what kind it took
+  them for, the text it prepared, also one that was rejected or not sent, and
+  what became of it; and who answers each shopper. What is sent to it is not kept
+  here; what it keeps itself is for its operator to say.
 - Of Meta's notices: which comment they name, for seven days. Neither their text
   nor a reply being sent is written to the request log.
 
@@ -271,7 +435,9 @@ The first lists whom it may be about, namesakes too, and changes nothing. A link
 to a comment needs no name; a name needs no link, for a link that Facebook has
 shortened does not match. The second erases, in every account, what that person
 wrote under the posts, their name and id, and the text of the store's replies to
-them. An empty mark of each comment stays, so that it does not come in again.
+them, also of those an AI agent has drafted and not sent. An empty mark of each
+comment stays, so that it does not come in again. What the AI service was told of
+these comments is erased there, not here.
 
 The comments are still on Facebook or Instagram until the person or the store
 deletes them there; **Delete** on the Comments page does both at once. After a
@@ -289,6 +455,21 @@ again gets the private messages back.
 
 Each account reads the comments with its own access. A reply sent from one is
 seen in the others as the store's own.
+
+### What is not here yet
+
+- **Private messages.** Nothing answers a comment with a private message: the
+  replies of the AI and of people are public.
+- **The Inbox's queues.** Comments handed to the team are not in the queues
+  **Urgent** and **Handed over by AI** of the Inbox: on the Comments page they
+  are the filter **Handed to team**.
+- **Notifications.** Nobody is told of a new draft or of comments handed over;
+  look at the numbers beside the filters.
+- **Changing a setup.** Who sends the replies is chosen once, when the comments
+  of a source are started. Only what happens when the AI has no answer can be
+  changed later.
+- **Automatic replies in other languages** than English, Ukrainian and Russian:
+  they are drafts.
 
 ### Checked with the real Meta on 24 December 2026
 
@@ -345,7 +526,8 @@ before you rely on them:
 
 ## Testing without Meta
 
-The end-to-end tests (`e2e/tests/meta-comment-{access,intake,workspace,actions}.spec.mjs`,
+The end-to-end tests
+(`e2e/tests/meta-comment-{access,intake,workspace,actions,agent,drafts,dispatch,handoff}.spec.mjs`,
 one test per scenario of the contracts) run against `e2e/stand-in-meta/server.mjs`.
 It says what a Page's token may do, lists the Pages of a login, keeps and replaces
 a Page's subscription, and holds posts with comments in the shapes seen at Meta:
@@ -353,3 +535,8 @@ they are read, answered, hidden and deleted there. A test writes comments at it 
 a shopper or as the store, makes it fail or not answer, and has it send signed
 notices to the helpdesk. Facebook's login window is answered in the browser. The
 Pages, people, tokens and logins are invented.
+
+The AI agent is `e2e/stand-in-agent/server.mjs`: it takes the questions about
+comments, checks that each is one of the [connector's contract](ai-connector.md)
+and answers what a test tells it to. No model is asked, so the tests say what the
+helpdesk does with an answer and nothing of how good the answers are.

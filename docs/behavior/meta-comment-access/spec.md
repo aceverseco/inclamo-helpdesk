@@ -22,12 +22,12 @@ In an account the installation offers comments to, an administrator SHALL see fo
 
 ### Requirement: A source starts with explicit setup
 
-Each source SHALL receive comments only after an administrator has finished its wizard. Every time the wizard opens, checking by a person SHALL be selected; automatic sending SHALL require choosing it and at least one of two kinds of comments, questions about a product and requests for a link. Complaints, criticism and insults SHALL go to the team and spam SHALL be skipped. Closing the wizard before its last button SHALL change nothing. The start time SHALL be the server's and set once: repeating the same confirmation SHALL change nothing, and a different one for a source that has started SHALL be refused. The settings of private messages, including an AI agent that answers them, SHALL neither start a setup nor be changed by one. Renewing the access SHALL keep the choices and the start time. Removing the inbox SHALL end its setups.
+Each source SHALL receive comments only after an administrator has finished its wizard. Every time the wizard opens, checking by a person SHALL be selected; automatic sending SHALL require choosing it and at least one of two kinds of comments, questions about a product and requests for a link. Complaints, criticism, insults and requests for the team SHALL go to the team and spam SHALL be skipped. What happens to a comment the AI has no answer to SHALL be chosen in the wizard too, with giving it to the team selected at every opening; a source set up before there was that choice SHALL give it to the team. Closing the wizard before its last button SHALL change nothing. The start time SHALL be the server's and set once: repeating the same confirmation SHALL change nothing, and a different one for a source that has started SHALL be refused. What happens when the AI has no answer is the one choice an administrator SHALL be able to change after the start, at any time and whatever Meta allows then; changing it SHALL change nothing else of the setup and nothing of another source. The settings of private messages, including an AI agent that answers them, SHALL neither start a setup nor be changed by one. Renewing the access SHALL keep the choices and the start time. Removing the inbox SHALL end its setups.
 
 #### Scenario: Direct already automatic
 
 - **WHEN** the AI agent answers the private messages of a Page's inbox and an administrator opens the wizard of its Instagram account, looks at both ways and cancels
-- **THEN** drafts were selected at every opening, no comments are activated, and Direct stays automatic
+- **THEN** drafts, and the team for what the AI has no answer to, were selected at every opening, no comments are activated, and Direct stays automatic
 
 #### Scenario: Grant renewed
 
@@ -36,7 +36,7 @@ Each source SHALL receive comments only after an administrator has finished its 
 
 #### Scenario: Non-admin request
 
-- **WHEN** a member without administrative rights calls the setup, the login or the subscription directly
+- **WHEN** a member without administrative rights calls the setup, a change of it, the login or the subscription directly
 - **THEN** the request is refused, and access, setups and subscription stay as they were
 
 #### Scenario: Page connected anew

@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 require 'rake'
-require Rails.root.join('custom/spec/support/meta_comment_stubs')
+require Rails.root.join('custom/spec/support/meta_turn_stubs')
 
 RSpec.describe Inclamo::Erasure::Commenter do
   let(:account) { create(:account) }
@@ -30,6 +30,7 @@ RSpec.describe Inclamo::Erasure::Commenter do
       SELECT row_to_json(one)::text FROM inclamo_meta_comments one
       UNION ALL SELECT row_to_json(one)::text FROM inclamo_meta_comment_threads one
       UNION ALL SELECT row_to_json(one)::text FROM inclamo_meta_comment_actions one
+      UNION ALL SELECT row_to_json(one)::text FROM inclamo_meta_comment_turns one
     SQL
   end
 
@@ -56,6 +57,21 @@ RSpec.describe Inclamo::Erasure::Commenter do
     expect(kept.scan('A namesake').size).to eq(2)
     expect(setup.comments.order(:external_id).pluck(:external_id, :state)).to eq([%w[1001_1 deleted], %w[1001_2 deleted], %w[1001_3 visible]])
     expect(setup.threads.where.not(author_name: nil).pluck(:author_name)).to eq(['Alice'])
+  end
+
+  it 'erases what the AI has written to them, and nothing of it is sent any more' do
+    connect_ai_agent(account, [])
+    question = stored_comment(setup, '1001_1')
+    ended = %w[sent rejected stale unknown].map { |state| ai_turn(question, state: state, text: 'Alice, it is 90 euros') }
+    waiting = ai_turn(question, state: 'waiting', text: 'Alice, it is 90 euros', due_at: Time.current)
+    namesake = ai_turn(stored_comment(setup, '1001_3'), text: 'It is for a namesake')
+
+    described_class.erase(thread_of('1001_1'))
+
+    expect(kept).not_to include('90 euros')
+    expect(ended.map { |turn| turn.reload.state }).to eq(%w[sent rejected stale unknown])
+    expect(waiting.reload).to have_attributes(state: 'cancelled', problem: 'comment_deleted', text: nil, due_at: nil)
+    expect(namesake.reload).to have_attributes(state: 'draft', text: 'It is for a namesake')
   end
 
   it 'is a command that lists first and erases only when that is confirmed' do

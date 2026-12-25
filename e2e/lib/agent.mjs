@@ -74,6 +74,17 @@ export const standIn = {
   resetPersonas: () => control('POST', 'personas', { reset: true }),
   // The changes of the personas the stand-in was asked for, of one account.
   personaChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'persona_change' && entry.account_id === accountId),
+  // How the questions about an account's comments are met from now on
+  // (docs/ai-connector.md §1.7): { mode: 'unknown' | 'refuse' | 'failing',
+  // status, decisions: [{ asked, ...decision }] }, the decisions made at once
+  // about a comment that says `asked`. With neither, every question is kept
+  // until the test decides it.
+  commentRules: (accountId, rules = {}) => control('POST', 'comment-turns', { ...rules, account_id: accountId }),
+  // Those the stand-in has taken, the oldest first: [{ arrivals, turn, decisions }].
+  commentTurns: async accountId => (await control('GET', `comment-turns?account_id=${accountId}`)).turns,
+  // Decides one (§5.6), and answers the helpdesk's { status, body }: a reply to
+  // the last of its comments about all of them, unless `decision` says otherwise.
+  decide: (turnId, decision) => control('POST', 'comment-decision', { turn_id: turnId, decision }),
   // A reply with the credentials the stand-in holds, even after a disconnection:
   // through Chatwoot's message call, or the protected reply with `protected`.
   reply: (conversationId, { content, protected: isProtected = false, accountId } = {}) =>

@@ -21,6 +21,11 @@ that a hosted service or its external dependencies are operational.
   in the accounts the operator names, and are tested against the same stand-in.
   The guide says which calls were checked with Meta itself and which were not:
   the delivery of comments by Meta's webhooks was not.
+- An AI service that knows the [calls about comments](ai-connector.md) can draft
+  public replies and, within the limits the operator sets, send some by itself.
+  This was run only with the included stand-ins, which write no text: how good a
+  model's answers are, how much Meta takes from one Page, and how the checks of
+  its texts do with real comments have not been established. Begin with drafts.
 - [WhatsApp](whatsapp.md) numbers use the store's own business account and Meta app.
   The tests run them against the same stand-in; validate the setup, an incoming
   message and a template with your own number.

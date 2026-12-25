@@ -136,6 +136,8 @@ namespace :api, defaults: { format: 'json' } do
           get 'conversation_slas', to: '/api/v1/accounts/inclamo/conversation_sla_batches#index'
           # A finished call of the AI phone agent (docs/ai-connector-calls.md).
           post 'calls', to: '/api/v1/accounts/inclamo/ai_calls#create'
+          # What the AI agent decides about a shopper's comments (docs/ai-connector.md §5.6).
+          post 'comment-turns/:turn_id/decision', to: '/api/v1/accounts/inclamo/ai_comment_turns#decide'
           # The ticket of a request about one shopper, and its actions (administrators only).
           resources :shopper_requests, only: [:show] do
             member do
@@ -193,11 +195,17 @@ namespace :api, defaults: { format: 'json' } do
             delete 'binding', to: '/api/v1/accounts/inclamo/meta_bindings#destroy'
             get 'comments', to: '/api/v1/accounts/inclamo/meta_comments#index'
             post 'comments', to: '/api/v1/accounts/inclamo/meta_comments#create'
+            patch 'comments', to: '/api/v1/accounts/inclamo/meta_comments#update'
             post 'comments/access', to: '/api/v1/accounts/inclamo/meta_comments#access'
             post 'comments/subscription', to: '/api/v1/accounts/inclamo/meta_comments#subscription'
             get 'comment-threads', to: '/api/v1/accounts/inclamo/meta_comment_threads#index'
             post 'comment-threads/refresh', to: '/api/v1/accounts/inclamo/meta_comment_threads#refresh'
             get 'comment-threads/:id', to: '/api/v1/accounts/inclamo/meta_comment_threads#show'
+            post 'comment-threads/:id/take', to: '/api/v1/accounts/inclamo/meta_comment_threads#take'
+            post 'comment-threads/:id/return', to: '/api/v1/accounts/inclamo/meta_comment_threads#give_back'
+            post 'comment-threads/:id/draft', to: '/api/v1/accounts/inclamo/meta_comment_threads#prepare'
+            post 'comment-turns/:id/approve', to: '/api/v1/accounts/inclamo/meta_comment_turns#approve'
+            post 'comment-turns/:id/reject', to: '/api/v1/accounts/inclamo/meta_comment_turns#reject'
             post 'comment-items/:id/replies', to: '/api/v1/accounts/inclamo/meta_comment_items#reply'
             post 'comment-items/:id/hide', to: '/api/v1/accounts/inclamo/meta_comment_items#hide'
             post 'comment-items/:id/show', to: '/api/v1/accounts/inclamo/meta_comment_items#unhide'

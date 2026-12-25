@@ -1,11 +1,13 @@
 // Comments under the posts and Reels of the member's Facebook Pages and
 // Instagram accounts, and what a person does with them in public: a reply,
 // hiding, showing again and deleting. A thread is what one shopper wrote under
-// one publication, with what the store answered.
+// one publication, with what the store answered. Where the account has an AI
+// service, the thread also says who answers, and has the AI's draft.
 /* global axios */
 import ApiClient from 'dashboard/api/ApiClient';
 import { beginningOf } from '../../publications/publication';
-import { t } from '../../i18n';
+import { has, t } from '../../i18n';
+import { dateTime } from '../../format';
 
 class CommentThreadsAPI extends ApiClient {
   constructor() {
@@ -37,6 +39,27 @@ class CommentThreadsAPI extends ApiClient {
   moderate(commentId, action) {
     const address = `${this.url}/comment-items/${commentId}`;
     return action === 'delete' ? axios.delete(address) : axios.post(`${address}/${action}`);
+  }
+
+  // Who answers the comments. what: 'take', from the AI, the team or a
+  // colleague, or 'return', to the AI. Either ends what the AI has not sent.
+  own(id, what) {
+    return axios.post(`${this.url}/comment-threads/${id}/${what}`);
+  }
+
+  // Asks the AI for a draft; it comes with a later reading of the thread.
+  prepare(id) {
+    return axios.post(`${this.url}/comment-threads/${id}/draft`);
+  }
+
+  // Publishes a draft in the words the person leaves it in, or drops it.
+  // Whoever is second to approve one gets what became of it with the first.
+  approve(turnId, { operationId, text }) {
+    return axios.post(`${this.url}/comment-turns/${turnId}/approve`, { operation_id: operationId, text });
+  }
+
+  reject(turnId) {
+    return axios.post(`${this.url}/comment-turns/${turnId}/reject`);
   }
 }
 
@@ -88,9 +111,71 @@ export const firstLevel = comment => comment.reply_place?.under_id === comment.i
 // Whether a person may still answer the comment.
 export const answerable = comment => !comment.own && comment.state === 'visible';
 
+// The comment the network puts the reply under is hidden: none goes there.
+export const underHidden = comment => answerable(comment) && Boolean(comment.reply_place?.hidden);
+
+// Whether the store still owes the comment an answer.
+export const waits = comment => answerable(comment) && comment.kind === 'question' && !comment.answered_at;
+
+// What Meta was asked last about a reply to the comment: 'sending' while it is
+// under way, 'unknown' when nobody knows whether it is out, else ''.
+export const replying = comment => (comment?.pending?.kind === 'reply' ? comment.pending.state : '');
+
 // The comment a reply is for unless another one is chosen: the latest that
 // waits for the store, else the latest of the shopper.
 export const nextToAnswer = comments => {
   const open = comments.filter(answerable);
-  return open.filter(comment => comment.kind === 'question' && !comment.answered_at).at(-1) || open.at(-1) || null;
+  return open.filter(waits).at(-1) || open.at(-1) || null;
 };
+
+// The words of a reply without what the helpdesk puts around them: the name the
+// network needs before them and the marker after them.
+const bare = (text, { prefix, marker }) => {
+  let words = (text || '').replace(/\s+/g, ' ').trim();
+  if (prefix && words.startsWith(prefix.trim())) words = words.slice(prefix.trim().length).trim();
+  while (marker && words.endsWith(marker)) words = words.slice(0, -marker.length).trim();
+  return words;
+};
+// Whether a reply of the store is a draft in the words it was approved in, by
+// the person who looks. `approval`: { words, prefix, marker }. A marker of
+// another language, typed at the end, is taken away by the helpdesk too.
+export const isApproved = (comment, approval, viewerId) => {
+  const out = bare(comment.text, approval);
+  const words = bare(approval.words, approval);
+  if (out === words) return true;
+  return Boolean(comment.by_ai) && comment.sent_by?.id === viewerId && words.startsWith(out) && /^(\s*\([^()]*\))+$/.test(words.slice(out.length));
+};
+
+// Whether the account of a thread has an AI service. With one that does not know
+// comments, what the AI has drafted and why the team has a thread stay in view.
+export const hasAi = ({ ai }) => Boolean(ai) && (ai.available || ai.problem !== 'not_connected');
+
+// Who answers the comments of a thread. `mine`: it is the person who reads this.
+export const ownerName = ({ kind, name }, mine) => {
+  if (kind !== 'person') return t(`COMMENT_THREADS.OWNER.${kind}`);
+  if (mine) return t('COMMENT_THREADS.OWNER.you');
+  return name ? t('COMMENT_THREADS.OWNER.person', { name }) : t('COMMENT_THREADS.OWNER.somebody');
+};
+
+// The words for one of the helpdesk's codes. A newer helpdesk may have codes
+// this page does not know.
+const worded = (group, code, values) => t(`COMMENT_THREADS.${group}.${has(`COMMENT_THREADS.${group}.${code}`) ? code : 'other'}`, values);
+
+// Why the team has a thread.
+export const handedWhy = reason => worded('HANDED', reason);
+
+// Why a question that the AI has gets no reply of it: { reason: 'skipped' |
+// 'no_answer' | 'not_asked', category }, as the thread gives it. The kind of
+// comment says more than that it was skipped.
+export const leftWhy = ({ reason, category }) => worded('LEFT', reason === 'skipped' ? category : reason);
+
+// Why a reply of the AI waits and, when that is known, until when. One that
+// nothing stands in the way of goes out next.
+export const waitingWhy = ({ problem, due_at: due }) => {
+  if (!problem) return t('COMMENT_THREADS.DRAFT.WHY.due');
+  const why = worded('DRAFT.WHY', problem);
+  return due ? `${why} ${t('COMMENT_THREADS.DRAFT.UNTIL', { time: dateTime(due) })}` : why;
+};
+
+// Why a draft is still one although it was to be published.
+export const notPublishedWhy = (problem, network) => worded('DRAFT.NOT_PUBLISHED', problem, { network: t(`PUBLICATIONS.NETWORKS.${network}`) });

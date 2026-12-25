@@ -64,6 +64,10 @@ const FILES = {
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],
   'meta-comment-workspace': ['meta-comment-workspace.spec.mjs'],
   'meta-comment-actions': ['meta-comment-actions.spec.mjs'],
+  'meta-comment-agent': ['meta-comment-agent.spec.mjs'],
+  'meta-comment-drafts': ['meta-comment-drafts.spec.mjs'],
+  'meta-comment-dispatch': ['meta-comment-dispatch.spec.mjs'],
+  'meta-comment-handoff': ['meta-comment-handoff.spec.mjs'],
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
 };

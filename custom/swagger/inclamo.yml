@@ -3524,6 +3524,125 @@ paths:
               schema:
                 $ref: '#/components/schemas/CallRefusal'
 
+  /api/v1/accounts/{account_id}/inclamo/comment-turns/{turn_id}/decision:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - name: turn_id
+        in: path
+        required: true
+        description: The `turn_id` the helpdesk gave the AI service with the comments.
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [AI agent connector]
+      operationId: inclamoAiCommentTurnDecide
+      summary: Decide about a shopper's comments
+      description: |
+        The answer to a turn the helpdesk gave the AI service
+        (docs/ai-connector.md §1.7 and §5.6), once and within ten minutes.
+        What becomes of a reply is the administrator's choice for this kind
+        of comment: it is a draft for a person or waits to be sent by itself.
+        The AI service may be more careful than that choice, never less.
+
+        A reply that would be sent by itself is a draft when the text speaks of
+        a price, a gift, a discount or the stock in words that cannot be held
+        against the product, when its language is not English, Ukrainian or
+        Russian, when it leaves out a comment of the turn, and when the post was
+        given another product or link after the shopper wrote.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, disposition, urgent, covers, target]
+              properties:
+                category:
+                  type: string
+                  description: |
+                    What the comments are. `team_request`: the shopper asks for
+                    a person, or speaks to the store's team itself. It goes to
+                    the team whatever the disposition, as `complaint`,
+                    `criticism` and `insult` do.
+                  enum: [product_question, link_request, complaint, criticism, insult, team_request, spam]
+                disposition:
+                  type: string
+                  description: |
+                    `skip`: nothing has to be said. `handoff`, of a
+                    `product_question` or a `link_request` that is not urgent:
+                    the AI has no answer. The administrator chose what happens
+                    then: the team gets the comments, or they stay without a
+                    reply and nobody is called (`skipped`). Of any other kind,
+                    or urgent: a person should answer.
+                  enum: [reply, skip, handoff]
+                urgent:
+                  type: boolean
+                covers:
+                  type: array
+                  minItems: 1
+                  description: |
+                    The comments of the turn that the decision is about. A
+                    `skip` that leaves one out gives them all to the team.
+                  items:
+                    type: integer
+                target:
+                  type: integer
+                  description: The one of them that the reply goes to.
+                text:
+                  type: [string, 'null']
+                  description: The public reply, without the words that mark it as the AI's. Required for `reply`.
+                language:
+                  type: [string, 'null']
+                  description: The language of the text, for the words that mark it as the AI's. The account's when it is missing.
+                  examples: [en, uk]
+      responses:
+        '201':
+          description: Taken. What the turn is now.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state:
+                    type: string
+                    enum: [draft, waiting, skipped, handed]
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '404':
+          description: '`not_found`: the account has no such turn, or is not offered comments.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '409':
+          description: |
+            `turn_not_open`: decided already, older than ten minutes, or overtaken: the comments were answered, hidden,
+            deleted or changed, a person took them over, the post has another product, or the AI agent is not connected.
+            Nothing was done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: |
+            `invalid_decision`: it does not read, and may be sent again. `unsafe_text`, with the `reason`, or `no_product_facts`,
+            when the store does not say the price or the stock the text names: the text cannot stand under a post. Another text may be sent once; after that the comments are the team's.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      reason:
+                        type: string
+                        enum: [empty, too_long, variables, contact_details, order, web_address, names]
+
   # ──────────────────────────── TikTok Shop ────────────────────────────
   /api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}/tiktok/orders:
     parameters:
@@ -4324,6 +4443,11 @@ paths:
                       $ref: '#/components/schemas/CommentChoice'
                     link_request:
                       $ref: '#/components/schemas/CommentChoice'
+                no_answer:
+                  description: Can be changed later; see the PATCH of this address.
+                  default: staff
+                  allOf:
+                    - $ref: '#/components/schemas/CommentNoAnswer'
       responses:
         '200':
           description: The source was set up with the same choice before.
@@ -4351,7 +4475,7 @@ paths:
                 $ref: '#/components/schemas/CommentSourceRefusal'
         '422':
           description: |
-            `invalid_modes`; `receiver_not_ready`: the installation has no
+            `invalid_modes`; `invalid_no_answer`; `receiver_not_ready`: the installation has no
             Facebook app, or the app's secret is missing; or
             `permission_missing` with the `source`: Meta does not let its
             comments be received. Nothing was set up.
@@ -4363,6 +4487,51 @@ paths:
                   - $ref: '#/components/schemas/OverlayError'
         '502':
           $ref: '#/components/responses/MetaUnavailable'
+
+    patch:
+      tags: [Comments]
+      operationId: inclamoMetaCommentsNoAnswer
+      summary: Change what happens when the AI has no answer
+      description: |
+        The one choice of a source that can be changed once it is set up, at any
+        time and whatever Meta allows. It counts for what the AI service decides
+        from then on, also about comments it was asked about before; what has
+        been handed over or left without a reply stays as it is. Nothing else
+        that is sent is taken.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, no_answer]
+              properties:
+                source:
+                  type: string
+                  description: The `id` of one of `sources`.
+                  examples: ['facebook:100000000000001']
+                no_answer:
+                  $ref: '#/components/schemas/CommentNoAnswer'
+      responses:
+        '200':
+          description: The source as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSourceAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/CommentSourceNotFound'
+        '422':
+          description: '`invalid_no_answer`, or `not_set_up`. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/meta/comments/access:
     parameters:
@@ -4498,11 +4667,13 @@ paths:
           description: |
             `needs_reply`: a visible question to the store has no answer.
             `answered`: there are answered questions and none waiting. `hidden`:
-            a comment is hidden. A thread whose comments are all deleted is in
-            none of them.
+            a comment is hidden. `drafts`: the AI has drafted a reply for a
+            person to look at. `handed`: a question waits and the AI does not
+            answer it, because the thread was handed to the team or a person has
+            taken it. A thread whose comments are all deleted is in none of them.
           schema:
             type: string
-            enum: [all, needs_reply, answered, hidden]
+            enum: [all, needs_reply, answered, hidden, drafts, handed]
             default: all
         - name: source
           in: query
@@ -4536,7 +4707,7 @@ paths:
                       $ref: '#/components/schemas/CommentThread'
                   counts:
                     type: object
-                    required: [all, needs_reply, answered, hidden]
+                    required: [all, needs_reply, answered, hidden, drafts, handed]
                     properties:
                       all:
                         type: integer
@@ -4545,6 +4716,10 @@ paths:
                       answered:
                         type: integer
                       hidden:
+                        type: integer
+                      drafts:
+                        type: integer
+                      handed:
                         type: integer
                   next:
                     type: [string, 'null']
@@ -4626,6 +4801,150 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/CommentThreadNotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comment-threads/{id}/take:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentThreadId'
+    post:
+      tags: [Comment threads]
+      operationId: inclamoMetaCommentThreadTake
+      summary: Take a thread over
+      description: |
+        From the AI, the team or a colleague. What the AI has not sent there yet
+        is never sent, also after a return. A reply that is on its way to Meta
+        cannot be called back. Whoever has the thread already keeps it.
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentThreadAfterwards'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentThreadNotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comment-threads/{id}/return:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentThreadId'
+    post:
+      tags: [Comment threads]
+      operationId: inclamoMetaCommentThreadReturn
+      summary: Return a thread to the AI
+      description: |
+        The AI is asked anew about the questions that still wait; nothing it had
+        prepared before is sent.
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentThreadAfterwards'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentThreadNotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comment-threads/{id}/draft:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentThreadId'
+    post:
+      tags: [Comment threads]
+      operationId: inclamoMetaCommentThreadDraft
+      summary: Ask the AI for a draft
+      description: |
+        About the questions that wait in the thread. The draft comes later, as
+        `draft` of the thread, and is never sent by itself, whatever was chosen
+        for its kind of comment. While the AI is at these questions already it
+        is not asked again: its answer to them is the draft.
+      responses:
+        '202':
+          $ref: '#/components/responses/CommentThreadAfterwards'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentThreadNotFound'
+        '409':
+          description: |
+            `no_question`: nothing waits for a reply. `turn_open`: the reply of
+            the AI is there already, or on its way out. `ai_unavailable`: the account has no AI
+            service that answers comments, or the thread is not the AI's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comment-turns/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentTurnId'
+    post:
+      tags: [Comment threads]
+      operationId: inclamoMetaCommentTurnApprove
+      summary: Publish a draft of the AI
+      description: |
+        In the words of `text`, which may be others than the draft's. The
+        `marker` of the draft is always put at the end. The rules are those of
+        `inclamoMetaCommentReply`, and the thread stays with its owner.
+
+        A draft is published once. Whoever approves it at the same time or later
+        gets what became of it with the first: the thread, or the refusal. After
+        a refusal of Meta the draft stays, with the new words and the `problem`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [operation_id, text]
+              properties:
+                operation_id:
+                  type: string
+                  description: Made by the caller once for each press of the button; letters, digits, `-` and `_`.
+                  maxLength: 100
+                  examples: ['0b9c1f0e-5a55-4c4c-9b52-2f7a3f0d6a11']
+                text:
+                  type: string
+                  description: Without the marker, which counts to the network's limit as the `prefix` does. Never written to the log.
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentThreadAfterwards'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentThreadNotFound'
+        '409':
+          $ref: '#/components/responses/CommentDraftConflict'
+        '422':
+          description: |
+            Of the text: `text_empty`, `text_too_long`, `text_variables`,
+            `text_contact_details`, `text_order`. `invalid_operation`: no usable
+            `operation_id`. Of Meta: `permission_missing`, `reconnect` or
+            `meta_refused`. Nothing was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          $ref: '#/components/responses/CommentMetaUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/meta/comment-turns/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/CommentTurnId'
+    post:
+      tags: [Comment threads]
+      operationId: inclamoMetaCommentTurnReject
+      summary: Reject what the AI has prepared
+      description: |
+        A draft, or a reply that waits to be sent by itself. The question goes on
+        waiting for a person, and the thread stays with its owner.
+      responses:
+        '200':
+          $ref: '#/components/responses/CommentThreadAfterwards'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/CommentThreadNotFound'
+        '409':
+          $ref: '#/components/responses/CommentDraftConflict'
 
   /api/v1/accounts/{account_id}/inclamo/meta/comment-items/{id}/replies:
     parameters:
@@ -5069,6 +5388,20 @@ components:
       required: true
       schema:
         type: integer
+    CommentThreadId:
+      name: id
+      in: path
+      required: true
+      description: The `id` of a thread.
+      schema:
+        type: integer
+    CommentTurnId:
+      name: id
+      in: path
+      required: true
+      description: The `turn_id` of a thread's `draft`.
+      schema:
+        type: integer
     CommentId:
       name: id
       in: path
@@ -5508,12 +5841,25 @@ components:
     CommentConflict:
       description: |
         `comment_deleted`: the comment is gone from Meta. `already_sending`:
-        something is being done with it this moment. `outcome_unknown`: Meta did
+        something is being done with it this moment, or another reply to the same
+        shopper is on its way. `outcome_unknown`: Meta did
         not answer this call or an earlier reply, which may have been carried
         out all the same. Of a reply also `under_hidden`: Instagram takes none
         under a hidden comment (`reply_place`), and `answered_meanwhile`: the
         store has written there since the person looked (`seen`), or an earlier
         reply turned out to be there (`again`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
+    CommentDraftConflict:
+      description: |
+        What has happened to the draft since it was shown: `answered_meanwhile`,
+        `comment_deleted`, `comment_hidden`, `taken_over`, `binding_changed` (the
+        product or link of the post), `ai_unavailable` (the AI service was
+        disconnected) or `turn_not_open` (rejected, published, or a newer one is
+        there). As for any reply: `already_sending`, `under_hidden` and
+        `outcome_unknown`.
       content:
         application/json:
           schema:
@@ -7645,6 +7991,14 @@ components:
       type: string
       enum: [draft, automatic]
       description: '`draft`: a person checks the reply first; `automatic`: it is sent by itself.'
+    CommentNoAnswer:
+      type: string
+      enum: [staff, skip]
+      description: |
+        What happens to a question about a product and to a request for a link
+        that the AI has no answer to. `staff`: the team gets the comments.
+        `skip`: they stay without a reply, among those that need one, and
+        nobody is called.
     CommentSource:
       type: object
       required: [id, network, inbox_id, name, access, setup]
@@ -7691,7 +8045,7 @@ components:
         setup:
           type: [object, 'null']
           description: Null until an administrator sets the source up; no comments come in before.
-          required: [activated_at, activated_by, modes, subscription]
+          required: [activated_at, activated_by, modes, no_answer, subscription]
           properties:
             activated_at:
               type: string
@@ -7701,8 +8055,8 @@ components:
               $ref: '#/components/schemas/PersonRef'
             modes:
               type: object
-              description: What happens to each kind of comment; the last four are fixed.
-              required: [product_question, link_request, complaint, criticism, insult, spam]
+              description: What happens to each kind of comment; the last five are fixed.
+              required: [product_question, link_request, complaint, criticism, insult, team_request, spam]
               properties:
                 product_question:
                   $ref: '#/components/schemas/CommentChoice'
@@ -7714,8 +8068,12 @@ components:
                   const: staff
                 insult:
                   const: staff
+                team_request:
+                  const: staff
                 spam:
                   const: skip
+            no_answer:
+              $ref: '#/components/schemas/CommentNoAnswer'
             subscription:
               type: object
               description: What Meta said last of sending the comments.
@@ -7774,7 +8132,7 @@ components:
             enum: [permission, reconnect, rate_limited, unavailable, null]
     CommentThread:
       type: object
-      required: [id, source, network, account_name, author, status, last_comment, last_comment_at, post]
+      required: [id, source, network, account_name, author, status, last_comment, last_comment_at, post, owner, urgent, handoff_reason, ai, ai_left, draft]
       properties:
         id:
           type: integer
@@ -7823,6 +8181,94 @@ components:
               description: The `ref` of the publication, for `inclamoMetaBindingReplace` and its neighbours.
             publication:
               $ref: '#/components/schemas/Publication'
+        owner:
+          type: object
+          required: [kind, id, name]
+          description: Who answers the shopper. Of no meaning while the account has no AI service.
+          properties:
+            kind:
+              type: string
+              enum: [ai, team, person]
+            id:
+              type: [integer, 'null']
+              description: The member who has taken it, of `person` only.
+            name:
+              type: [string, 'null']
+        urgent:
+          type: boolean
+          description: The team was given it as urgent, and a question still waits.
+        handoff_reason:
+          type: [string, 'null']
+          description: |
+            Why the team was given it, null for any other owner. The kind of
+            comment: `complaint`, `criticism`, `insult`, `team_request`. What the
+            AI service made of it: `ai_handoff` (it has no answer, or asks for a
+            person), `no_reply` (it had no draft for a person who asked),
+            `unsafe_text`, `no_product_facts`, `not_answered`, `ai_refused`,
+            `not_supported`. `outcome_unknown`: nobody knows
+            whether a reply to the shopper, the AI's or a person's, is out. When
+            the AI could not be asked for a day: `not_asked`, or what had
+            overtaken its last answer, such as `product_changed`,
+            `binding_changed`, `comments_off` or `ai_disconnected`. Others may
+            be added.
+        ai:
+          type: object
+          required: [available, problem]
+          properties:
+            available:
+              type: boolean
+              description: Whether the account has an AI service that answers comments.
+            problem:
+              type: [string, 'null']
+              enum: [not_connected, not_supported, null]
+        ai_left:
+          type: [object, 'null']
+          description: Why a question that is still the AI's gets no reply of it. Null while it is at one, and when nothing waits.
+          required: [reason, category]
+          properties:
+            reason:
+              type: string
+              description: |
+                `skipped`: it has left the comments alone, as `category` says or
+                was chosen for it. `no_answer`: it has no answer, and the
+                administrator wants nobody called for that. `not_asked`: they
+                were here before the AI service was connected and are too old to
+                ask about.
+              enum: [skipped, no_answer, not_asked]
+            category:
+              type: [string, 'null']
+              enum: [product_question, link_request, complaint, criticism, insult, team_request, spam, null]
+        draft:
+          type: [object, 'null']
+          description: The reply the AI has prepared and that is not sent yet.
+          required: [turn_id, target_id, text, marker, category, state, due_at, problem]
+          properties:
+            turn_id:
+              type: integer
+            target_id:
+              type: integer
+              description: The comment it answers.
+            text:
+              type: string
+              description: Without the marker.
+            marker:
+              type: string
+              description: What the helpdesk puts at the end when it is published, in the language of the text.
+              examples: ['(AI assistant)']
+            category:
+              type: [string, 'null']
+              enum: [product_question, link_request, complaint, criticism, insult, team_request, spam, null]
+            state:
+              type: string
+              description: '`draft`: a person publishes or rejects it. `waiting`: it is sent by itself later.'
+              enum: [draft, waiting]
+            due_at:
+              type: [string, 'null']
+              format: date-time
+              description: When one that waits is tried next, if that is known.
+            problem:
+              type: [string, 'null']
+              description: What one that waits is waiting for, or why the last attempt to publish a draft failed, as the code of that refusal.
     CommentState:
       type: string
       enum: [visible, hidden, deleted]
@@ -7849,7 +8295,7 @@ components:
                   enum: [permission, reconnect, rate_limited, unavailable, null]
     CommentItem:
       type: object
-      required: [id, kind, own, author_name, text, attachment_type, permalink, written_at, state, answered_at, parent_id, reply_place, sent_by, pending]
+      required: [id, kind, own, author_name, text, attachment_type, permalink, written_at, state, answered_at, parent_id, reply_place, sent_by, by_ai, pending]
       properties:
         id:
           type: integer
@@ -7898,8 +8344,14 @@ components:
               type: boolean
               description: Whether the comment the reply will stand under is hidden. Instagram takes no reply there until it is shown again.
         sent_by:
-          description: Who wrote this reply of the store in the helpdesk; null for a shopper's comment and for one written in Meta's own apps.
+          description: |
+            Who sent this reply of the store from the helpdesk; null for a
+            shopper's comment, for one written in Meta's own apps and for one the
+            AI sent by itself.
           $ref: '#/components/schemas/PersonRef'
+        by_ai:
+          type: boolean
+          description: Whether this reply began as the AI's, also when `sent_by` has approved or changed it.
         pending:
           type: [object, 'null']
           description: What was asked of Meta for this comment last, while its outcome is not known.
