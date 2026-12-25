@@ -7,7 +7,8 @@
 # image of the tag; stop the helpdesk and its workers (intake stops for the
 # length of the upgrade); dump the database as it stands; run Chatwoot's and
 # the overlay's migrations with the new image; start; poll the health page for
-# five minutes; run a restore test.
+# five minutes; run a restore test. That test runs last, so one that is out of
+# date by now does not fail the upgrade; every other failing check does.
 #
 # When the migrations fail or the helpdesk does not become healthy, the
 # previous image and the dump taken after intake stopped are put back, the
@@ -77,6 +78,21 @@ roll_back() {
   die "upgrade to $tag failed ($reason); the previous image $state"
 }
 
+# Like wait_healthy, for the instance this upgrade started: a restore test out
+# of date is no reason to go back, the new one runs right after. Only when it
+# is the one failing check: the answer names them all.
+wait_upgraded() {
+  local deadline=$((SECONDS + $1)) answer=''
+  while :; do
+    if answer=$(health_probe); then return 0; fi
+    case $answer in *'"failing":["restore_test"]'*) return 0 ;; esac
+    [ "$SECONDS" -lt "$deadline" ] || break
+    sleep 5
+  done
+  warn "the helpdesk is not healthy: ${answer:-no answer from /inclamo/health}"
+  return 1
+}
+
 say 'dumping the database as it stands'
 if ! dump_database > "$work/database.dump" 2>> "$log"; then
   rm -f "$work/database.dump"
@@ -90,13 +106,13 @@ prepare_database >> "$log" 2>&1 || roll_back 'the migrations failed'
 
 say 'starting the stack and waiting for it to be healthy (up to five minutes)'
 compose up -d >> "$log" 2>&1 || roll_back 'the stack did not start'
-wait_healthy 300 || roll_back 'the helpdesk did not become healthy'
+wait_upgraded 300 || roll_back 'the helpdesk did not become healthy'
 
 rm -rf "$work"
 say "the instance runs $next"
 
 say 'running the restore test'
-"$DEPLOY_DIR/restore-test.sh" || die "the upgrade to $tag is in place and healthy, but the restore test failed (the alarm was sent)"
+"$DEPLOY_DIR/restore-test.sh" || die "the upgrade to $tag is in place, but the restore test failed (the alarm was sent)"
 
 rm -f "$log"
 say "upgrade to $tag finished"

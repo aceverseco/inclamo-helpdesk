@@ -316,6 +316,30 @@ async function withTargetRefusing(during) {
   }
 }
 
+// Ruby run inside the running helpdesk.
+function runRuby(ruby) {
+  const result = host(`${call} compose exec -T rails bundle exec rails runner -`, { input: `${ruby}\nputs 'RUBY_DONE'\n` });
+  expect(result.output).toContain('RUBY_DONE');
+  return result.stdout;
+}
+// A second account while `during` runs, whose store refuses the connection:
+// the development store, asked with a secret that is not the app's.
+async function withRefusingStore(during) {
+  const made = runRuby(`
+    account = Account.create!(name: 'Refusing Store')
+    connection = Inclamo::ShopifyConnection.create!(
+      account: account, auth_kind: 'client_credentials', shop_domain: '${env.SHOPIFY_BENCH_DOMAIN}',
+      client_id: '${env.SHOPIFY_BENCH_CLIENT_ID}', client_secret: 'not-the-secret-of-the-app', api_version: Inclamo::Shopify::API_VERSION
+    )
+    puts "REFUSING_CONNECTION #{connection.id}"`);
+  const [, connection] = made.match(/REFUSING_CONNECTION (\d+)/);
+  try {
+    return await during(connection);
+  } finally {
+    runRuby(`Inclamo::ShopifyConnection.find(${connection}).account.destroy!`);
+  }
+}
+
 // The retention of deploy/lib.sh, written again here: of the names, newest
 // first, the newest of each of the last 14 days and of each of the last 8
 // weeks (Monday to Sunday) that have a backup.
@@ -710,6 +734,42 @@ test('Failed backup raises the alarm', async () => {
 });
 
 // =============================================================================
+// Restore test
+// =============================================================================
+
+test('Restore test with one store that refuses', async () => {
+  test.setTimeout(minutes(20));
+  await withRefusingStore(async connection => {
+    const passed = script(deploy('restore-test.sh'));
+    expect(passed.status).toBe(0);
+    expect(passed.output).toMatch(new RegExp(`store connection ${connection} decrypts, but its store was not read: Inclamo::Shopify::Error::\\w+`));
+    expect(passed.output).toContain('restore test passed');
+  });
+});
+
+test('Restore test with no store that can be read', async () => {
+  test.setTimeout(minutes(20));
+  await forgetAlarms();
+  const recorded = readStatus().last_restore_test_at;
+  await withRefusingStore(async connection => {
+    // The other store waits for its administrator, so it is not asked.
+    const others = `Inclamo::ShopifyConnection.where.not(id: ${connection})`;
+    runRuby(`${others}.update_all(status: 'broken')`);
+    try {
+      const failed = script(deploy('restore-test.sh'));
+      expect(failed.status).not.toBe(0);
+      expect(failed.output).toContain('the store connection could not be read after the restore');
+    } finally {
+      runRuby(`${others}.update_all(status: 'working')`);
+    }
+  });
+  expect(readStatus().last_restore_test_at).toBe(recorded);
+  const texts = await alarms();
+  expect(texts).toHaveLength(1);
+  expect(texts[0]).toContain(`Restore test failed on ${domain}`);
+});
+
+// =============================================================================
 // Upgrade
 // =============================================================================
 
@@ -787,6 +847,22 @@ test('Upgrade to a newer tag', async ({ page }) => {
   // What was made before the upgrade is there.
   await expectPhotoOpens();
   await expectStoreReads();
+});
+
+test('Upgrade with a restore test that is out of date', async () => {
+  test.setTimeout(minutes(40));
+  const [, tag] = envValue('HELPDESK_IMAGE').match(/:([^:@]+)@sha256:/);
+  // The date as the scripts keep it: the backup before the upgrade writes the
+  // status file from it.
+  run(`date --utc --date '36 days ago' +%Y-%m-%dT%H:%M:%SZ > ${quote(join(places().stateDir, 'last-restore-test-at'))} && ${call} write_status`);
+  expect((await health()).body.failing).toEqual(['restore_test']);
+
+  const upgrade = script(`${deploy('upgrade.sh')} ${tag}`);
+  expect(upgrade.status).toBe(0);
+  expect(upgrade.output).toContain(`upgrade to ${tag} finished`);
+  expect(envValue('HELPDESK_IMAGE')).toContain(`:${tag}@sha256:`);
+  expect(Date.now() - Date.parse(readStatus().last_restore_test_at)).toBeLessThan(3_600_000);
+  await expectHealthy(30_000);
 });
 
 // =============================================================================

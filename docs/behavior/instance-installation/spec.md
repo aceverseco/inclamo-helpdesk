@@ -121,7 +121,7 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 ### Requirement: A backup restores to a working instance
 
-`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health.
+`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health. The restore test SHALL fail when a store connection does not decrypt with the restored data, and when none of the stores it asked could be read; a single store that refuses or does not answer SHALL be named in the output by the number of its connection and SHALL NOT fail the test.
 
 #### Scenario: Restore into an empty installation
 
@@ -133,9 +133,19 @@ Every night the instance SHALL back up its database, its attachments when they a
 - **WHEN** the restore is run without the restore key
 - **THEN** it stops before touching the database and says that the restore key is needed
 
+#### Scenario: Restore test with one store that refuses
+
+- **WHEN** the restore test runs while one connected store refuses its credentials and another one answers
+- **THEN** the test passes, and its output names the connection of the store that refused
+
+#### Scenario: Restore test with no store that can be read
+
+- **WHEN** the restore test runs and every store it asks refuses its credentials
+- **THEN** the test fails, the alarm reaches the operator's chat, and the date of the last successful test stays as it was
+
 ### Requirement: Upgrades go by image tag and are rolled back when they fail
 
-`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag.
+`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag. A last successful restore test that is too old, or none yet, SHALL NOT fail that health check when it is the only failing check: the upgrade runs a new restore test right after.
 
 #### Scenario: Upgrade to a newer tag
 
@@ -151,6 +161,11 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 - **WHEN** the instance is upgraded to a tag whose helpdesk does not become healthy
 - **THEN** the previous tag runs with the pre-upgrade database, and the alarm reaches the operator's chat naming the failed tag
+
+#### Scenario: Upgrade with a restore test that is out of date
+
+- **WHEN** the operator upgrades an instance whose last successful restore test is older than 35 days and whose other checks are good
+- **THEN** the instance stays on the new tag, a new restore test runs, and the health page answers 200
 
 ### Requirement: Health is visible from outside and failures reach the operator
 
