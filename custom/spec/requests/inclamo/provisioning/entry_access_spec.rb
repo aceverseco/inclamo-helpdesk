@@ -97,7 +97,7 @@ RSpec.describe 'App admin entry: who is asking', type: :request do
         expect_reused
 
         other_id = SecureRandom.uuid
-        ask_entry(request_id: other_id, body: { contract: 2 })
+        ask_entry(request_id: other_id, body: { contract: 3 })
         expect(response).to have_http_status(:unprocessable_entity)
         ask_entry(request_id: other_id)
         expect_reused

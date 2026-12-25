@@ -32,6 +32,17 @@ RSpec.describe Inclamo::Shopify::AppKey do
       end).to have_been_made.once
     end
 
+    # Version 2 of the contracts does not change this request, and an app of
+    # version 1 takes only 1 here: the helpdesk states 1 while it answers 2.
+    it 'states version 1, which an app of either version takes, while the answers state version 2' do
+      stub_store_key
+
+      ask
+
+      expect(Inclamo::Provisioning::CONTRACT).to eq(2)
+      expect(a_request(:post, store_key_url).with { |request| JSON.parse(request.body)['contract'] == 1 }).to have_been_made.once
+    end
+
     it 'reproduces the worked example of the contract' do
       with_modified_env INCLAMO_APP_PROVISIONING_SECRET: 'test-secret-not-for-production-0123456789abcdef', INCLAMO_APP_URL: 'https://app.example.com/helpdesk' do
         example_row = Inclamo::ProvisionedAccount.new(shop_domain: 'example-store.myshopify.com', state: 'active')
@@ -118,9 +129,16 @@ RSpec.describe Inclamo::Shopify::AppKey do
       expect(ask.access_token).to eq(StoreKeyStubs::KEY)
     end
 
+    it 'takes an answer of version 1, of version 2, or without a version' do
+      [key_answer, key_answer.merge(contract: 2), key_answer.except(:contract)].each do |answer|
+        stub_store_key(answer)
+        expect(ask.access_token).to eq(StoreKeyStubs::KEY)
+      end
+    end
+
     it 'refuses an answer without scopes, without a key or without a time' do
       [key_answer.except(:scopes), key_answer.except(:access_token), key_answer.except(:expires_at), key_answer(expires_at: 1.hour.from_now).merge(expires_at: 'soon'),
-       key_answer.merge(contract: 2)].each do |answer|
+       key_answer.merge(contract: 3)].each do |answer|
         stub_store_key(answer)
         expect { ask }.to raise_error(Inclamo::Shopify::Error::StoreDataUnavailable) { |error| expect(error.code).to eq('unreadable') }
       end

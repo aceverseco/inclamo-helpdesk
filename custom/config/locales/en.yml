@@ -7,6 +7,13 @@ en:
       mfa_setup: If your organization requires two-factor authentication, finish setup in the dashboard before signing in here.
     brand:
       welcome: Welcome to Inclamo
+    # A new user over the account's limit (Inclamo::UserLimit), in place of
+    # Chatwoot's "Account limit exceeded. Please purchase more licenses".
+    user_limit:
+      reached_plan:
+        one: Your plan includes %{count} user, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
+        other: Your plan includes up to %{count} users, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
+      reached: The helpdesk already has as many users as it allows. To add someone, remove a user first.
     shopify_connection:
       errors:
         forbidden: Only an administrator can manage the store connection.

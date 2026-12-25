@@ -90,8 +90,13 @@ jobs:
 
       - name: Run the overlay's specs, and Chatwoot's own around the classes it extends
         working-directory: build/chatwoot
+        # spec/builders/agent_builder_spec.rb is left out: one of its examples
+        # expects Chatwoot's own text for a user over the account's limit, which
+        # the overlay replaces (Inclamo::UserLimit::RefusalText); the overlay's
+        # specs cover the builder under a limit.
         run: >-
           bundle exec rspec --format progress custom/spec
+          spec/models/account_spec.rb spec/controllers/api/v1/accounts/agents_controller_spec.rb
           spec/models/macro_spec.rb spec/services/macros/execution_service_spec.rb spec/jobs/macros_execution_job_spec.rb
           spec/controllers/api/v1/accounts/macros_controller_spec.rb spec/models/automation_rule_spec.rb
           spec/requests/devise_overrides/passwords_controller_spec.rb spec/requests/devise_overrides/confirmations_controller_spec.rb

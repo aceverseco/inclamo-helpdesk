@@ -41,7 +41,7 @@ RSpec.describe 'App agent connection: disconnecting', type: :request do
     disconnect_agent
 
     expect(response).to have_http_status(:ok)
-    expect(answer).to eq('contract' => 1, 'state' => 'disconnected', 'ai_service_told' => true)
+    expect(answer).to eq('contract' => 2, 'state' => 'disconnected', 'ai_service_told' => true)
     expect(pending.map { |conversation| conversation.reload.status }).to eq(%w[open open])
     expect(bot_api(token, pending.first)).to have_http_status(:unauthorized)
     expect(Inbox.exists?(phone_id)).to be(true)
@@ -56,7 +56,7 @@ RSpec.describe 'App agent connection: disconnecting', type: :request do
     disconnect_agent
 
     expect(response).to have_http_status(:ok)
-    expect(answer).to eq('contract' => 1, 'state' => 'disconnected', 'ai_service_told' => false)
+    expect(answer).to eq('contract' => 2, 'state' => 'disconnected', 'ai_service_told' => false)
     expect(record.reload).to have_attributes(state: 'disconnected', removal_error: 'not_answered')
     expect(agent_bots_of(account)).to be_empty
   end
@@ -69,7 +69,7 @@ RSpec.describe 'App agent connection: disconnecting', type: :request do
     disconnect_agent
 
     expect(response).to have_http_status(:ok)
-    expect(answer).to eq('contract' => 1, 'state' => 'disconnected', 'ai_service_told' => true)
+    expect(answer).to eq('contract' => 2, 'state' => 'disconnected', 'ai_service_told' => true)
     expect(record.reload.disconnected_at).to eq(disconnected_at)
     expect(removal).to have_been_requested.once
   end
@@ -107,6 +107,6 @@ RSpec.describe 'App agent connection: disconnecting', type: :request do
     disconnect_agent('second-store.myshopify.com')
 
     expect(response).to have_http_status(:ok)
-    expect(answer).to eq('contract' => 1, 'state' => 'never_connected', 'ai_service_told' => true)
+    expect(answer).to eq('contract' => 2, 'state' => 'never_connected', 'ai_service_told' => true)
   end
 end

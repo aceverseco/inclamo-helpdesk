@@ -125,7 +125,7 @@ test.describe('A new account has its storefront inbox', () => {
     const answer = await storeApp.storefrontChat(shop.domain);
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
-      contract: 1, inbox_id: inboxes[0].id, website_token: inboxes[0].website_token, widget_base_url: helpdesk, state: 'active', outcome: 'existed',
+      contract: 2, inbox_id: inboxes[0].id, website_token: inboxes[0].website_token, widget_base_url: helpdesk, state: 'active', outcome: 'existed',
     });
     made.maple = { ...shop, inboxId: inboxes[0].id, token: inboxes[0].website_token };
   });
@@ -153,7 +153,7 @@ test.describe("The app's request finds or makes the storefront inbox", () => {
     const answer = await storeApp.storefrontChat(shop.domain, { storefront_url: `https://restored-${run}.example/collections/all?sort=price` });
 
     expect(answer.status).toBe(201);
-    expect(answer.body).toMatchObject({ contract: 1, widget_base_url: helpdesk, state: 'active', outcome: 'created' });
+    expect(answer.body).toMatchObject({ contract: 2, widget_base_url: helpdesk, state: 'active', outcome: 'created' });
     expect(answer.body.website_token).toBeTruthy();
     const inboxes = await inboxesOf(shop.account);
     expect(inboxes).toHaveLength(1);
@@ -357,7 +357,7 @@ test.describe('The app can ask about the storefront chat', () => {
     const answer = await storeApp.storefrontChatStatus(shop.domain);
 
     expect(answer.status).toBe(200);
-    expect(answer.body).toEqual({ contract: 1, inbox_id: shop.inboxId, website_token: shop.token, widget_base_url: helpdesk, state: 'active' });
+    expect(answer.body).toEqual({ contract: 2, inbox_id: shop.inboxId, website_token: shop.token, widget_base_url: helpdesk, state: 'active' });
   });
 
   test('A store without one', async () => {
@@ -432,7 +432,7 @@ test.describe('A suspended account has no storefront chat', () => {
     expect(direct.status).toBe(401);
     // The app is told the widget would not be served; the inbox and its token are kept.
     const status = await storeApp.storefrontChatStatus(shop.domain);
-    expect(status.body).toEqual({ contract: 1, inbox_id: shop.inboxId, website_token: shop.token, widget_base_url: helpdesk, state: 'suspended' });
+    expect(status.body).toEqual({ contract: 2, inbox_id: shop.inboxId, website_token: shop.token, widget_base_url: helpdesk, state: 'suspended' });
   });
 
   test('A request for a suspended account', async () => {

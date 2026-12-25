@@ -153,7 +153,7 @@ test.describe("The app connects the agent to a store's account", () => {
 
     expect(answer.status).toBe(201);
     expect(Object.keys(answer.body).sort()).toEqual(CONNECTED_KEYS);
-    expect(answer.body).toMatchObject({ contract: 1, state: 'connected', outcome: 'connected', inbox_ids: [shop.chat.inbox_id] });
+    expect(answer.body).toMatchObject({ contract: 2, state: 'connected', outcome: 'connected', inbox_ids: [shop.chat.inbox_id] });
     const phone = (await inboxesOf(shop)).find(inbox => inbox.id === answer.body.phone_inbox_id);
     expect(phone).toMatchObject({ name: 'Phone', channel_type: 'Channel::Api' });
     // The AI service was registered with the storefront inbox, as the helpdesk chose it.
@@ -309,7 +309,7 @@ test.describe('Asking again changes nothing', () => {
 
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
-      contract: 1, state: 'connected', outcome: 'existed', inbox_ids: [shop.chat.inbox_id], phone_inbox_id: shop.phoneInboxId, connected_at: shop.connectedAt,
+      contract: 2, state: 'connected', outcome: 'existed', inbox_ids: [shop.chat.inbox_id], phone_inbox_id: shop.phoneInboxId, connected_at: shop.connectedAt,
     });
     expect(await registrationsOf(shop)).toHaveLength(1);
     expect((await botsOf(shop)).map(bot => bot.id)).toEqual(bots.map(bot => bot.id));
@@ -374,7 +374,7 @@ test.describe('The app can ask how the connection is doing', () => {
     expect(answer.status).toBe(200);
     expect(Object.keys(answer.body).sort()).toEqual(STATUS_KEYS);
     expect(answer.body).toMatchObject({
-      contract: 1, state: 'connected', connected_via: 'app', inbox_ids: [shop.chat.inbox_id], phone_inbox_id: shop.phoneInboxId,
+      contract: 2, state: 'connected', connected_via: 'app', inbox_ids: [shop.chat.inbox_id], phone_inbox_id: shop.phoneInboxId,
       connected_at: shop.connectedAt, last_failed_at: null, last_error: null,
     });
     expect(Date.parse(answer.body.last_delivered_at)).toBeGreaterThan(0);
@@ -407,7 +407,7 @@ test.describe('The app can ask how the connection is doing', () => {
 
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual({
-      contract: 1, state: 'never_connected', connected_via: null, inbox_ids: [], phone_inbox_id: null,
+      contract: 2, state: 'never_connected', connected_via: null, inbox_ids: [], phone_inbox_id: null,
       connected_at: null, last_reply_at: null, last_delivered_at: null, last_failed_at: null, last_error: null,
     });
   });
@@ -429,7 +429,7 @@ test.describe('The app can disconnect the agent', () => {
 
     const done = await storeApp.agentDisconnect(shop.domain);
 
-    expect([done.status, done.body]).toEqual([200, { contract: 1, state: 'disconnected', ai_service_told: true }]);
+    expect([done.status, done.body]).toEqual([200, { contract: 2, state: 'disconnected', ai_service_told: true }]);
     for (const id of pending) expect(await statusOf(shop, id)).toBe('open');
     expect((await standIn.reply(pending[0], { accountId: shop.accountId })).status).toBe(401);
     expect((await standIn.connection(shop.accountId)).removed).toBe(true);
@@ -446,7 +446,7 @@ test.describe('The app can disconnect the agent', () => {
 
     const again = await storeApp.agentDisconnect(shop.domain);
 
-    expect([again.status, again.body]).toEqual([200, { contract: 1, state: 'disconnected', ai_service_told: true }]);
+    expect([again.status, again.body]).toEqual([200, { contract: 2, state: 'disconnected', ai_service_told: true }]);
     expect(await removals()).toBe(before);
     for (const id of shop.pending) expect(await statusOf(shop, id)).toBe('open');
     expect((await storeApp.agentStatus(shop.domain)).body.state).toBe('disconnected');
@@ -464,7 +464,7 @@ test.describe('A suspended account has no agent', () => {
 
     const removal = await storeApp.removal(shop.domain);
 
-    expect([removal.status, removal.body]).toEqual([200, { contract: 1, state: 'suspended' }]);
+    expect([removal.status, removal.body]).toEqual([200, { contract: 2, state: 'suspended' }]);
     // The AI service was told, with the bot's former token, and that token is refused.
     expect((await standIn.connection(shop.accountId)).removed).toBe(true);
     expect((await standIn.log()).filter(entry => entry.kind === 'removal' && entry.connection_id === connection.id)).toHaveLength(1);
