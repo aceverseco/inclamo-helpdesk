@@ -110,6 +110,7 @@ defineExpose({ open });
     :confirm-label="confirmLabel"
     :can-confirm="valid && !!preview"
     :build="build"
+    :about="order"
     @opened="reset"
     @refused="forget"
     @done="record => emit('done', record)"

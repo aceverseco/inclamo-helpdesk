@@ -47,6 +47,7 @@ defineExpose({ open });
     :not-allowed-text="t('INSERTS.DISCOUNT.NOT_ALLOWED')"
     :can-confirm="Boolean(chosenPreset)"
     :build="build"
+    :about="presets"
     @done="done"
   >
     <p class="text-xs text-n-slate-11">{{ t('INSERTS.DISCOUNT.INTRO') }}</p>

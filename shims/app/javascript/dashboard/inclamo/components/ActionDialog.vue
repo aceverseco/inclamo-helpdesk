@@ -6,6 +6,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import InclamoAPI from '../api';
 import { t } from '../i18n';
 import { newActionId } from '../format';
+import { sending, leftUnanswered, answered, sameUnanswered } from '../unanswered';
 
 const props = defineProps({
   conversationId: { type: [Number, String], required: true },
@@ -16,6 +17,9 @@ const props = defineProps({
   build: { type: Function, required: true },
   // What a refusal for want of the right says; by default, the order-actions role.
   notAllowedText: { type: String, default: '' },
+  // The order, the customer or the presets as the panel shows them, for an action
+  // that gives money or goods: until they are read again, the same is not given twice.
+  about: { type: [Object, Array], default: null },
 });
 
 const emit = defineEmits(['done', 'opened', 'refused']);
@@ -31,6 +35,8 @@ const settled = ref(false);
 const sent = ref(null);
 // The other conversation in which an earlier attempt is still open, when this one was refused for it.
 const elsewhere = ref(null);
+// `about` when the dialog was opened: a panel read again behind the dialog was not seen yet.
+let shown = null;
 
 // `earlier` is an attempt at this action that is still open: it is sent again
 // under its own id, instead of a second one beside it.
@@ -41,6 +47,7 @@ const open = (earlier = null) => {
   settled.value = false;
   sent.value = earlier && { action_name: earlier.action, order_id: earlier.order_id, params: earlier.again.params, action_id: earlier.action_id };
   elsewhere.value = null;
+  shown = props.about;
   emit('opened');
   dialog.value.open();
 };
@@ -60,9 +67,16 @@ const submit = async () => {
   busy.value = true;
   message.value = '';
   elsewhere.value = null;
-  sent.value = sent.value || { ...props.build(), action_id: actionId.value };
+  if (!sent.value) {
+    const request = props.build();
+    sent.value = { ...request, action_id: sameUnanswered(props.conversationId, request, shown) || actionId.value };
+  }
+  const id = sent.value.action_id;
+  sending(props.conversationId, sent.value, props.about);
   try {
     const { data } = await InclamoAPI.performAction(props.conversationId, sent.value);
+    if (['accepted', 'refused'].includes(data.outcome)) answered(id);
+    else leftUnanswered(id, props.about);
     if (data.outcome === 'accepted') {
       dialog.value.close();
       emit('done', data);
@@ -81,6 +95,7 @@ const submit = async () => {
     } else emit('done', data);
   } catch (error) {
     // No answer at all: the same request is kept, so trying again cannot act twice.
+    leftUnanswered(id, props.about);
     message.value = t('DIALOG.UNKNOWN');
   } finally {
     busy.value = false;

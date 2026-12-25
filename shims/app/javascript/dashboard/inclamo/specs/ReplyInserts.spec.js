@@ -197,6 +197,25 @@ describe('Discount code', () => {
     expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
+  it('gets the code already made when its answer was lost, and a new one from another preset', async () => {
+    InclamoAPI.performAction.mockRejectedValueOnce(new Error('network')).mockResolvedValue({ data: { outcome: 'accepted', action: 'discount', result: { code: 'THANKS-7KQ2M9XA' } } });
+    const wrapper = await open();
+    const give = async index => {
+      await findAll(wrapper, 'inclamo-discount-preset')[index].find('input').setValue(true);
+      await confirm(wrapper);
+      wrapper.findComponent({ name: 'Dialog' }).vm.close();
+      await find(wrapper, 'inclamo-discount-open').trigger('click');
+    };
+    await give(1);
+    await give(1);
+    await give(0);
+
+    const [first, second, other] = InclamoAPI.performAction.mock.calls.map(call => call[1].action_id);
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+    expect(insertIntoReply.mock.calls[0]).toEqual(['THANKS-7KQ2M9XA']);
+  });
+
   it('shows a preset for this customer as unavailable when the customer was not found, and picks one for anyone', async () => {
     InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'accepted', action: 'discount', result: { code: 'THANKS-ABCDEFGH' } } });
     const wrapper = await open({ customerMatched: false });
