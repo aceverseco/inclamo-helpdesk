@@ -194,7 +194,14 @@ steps 1 and 2 lifts that.
   shipped. Returning shipped items to a location is done in Shopify.
 - **Replacements.** A replacement is a new order with a total of zero: the
   items you keep, fully discounted, shipping free, to the address of the
-  original order. Stock is taken when it is created.
+  original order. Stock is taken when it is created. Units already refunded or
+  taken off the order are not offered, and a cancelled order has no
+  replacement.
+- **Shopify did not confirm.** When Shopify's answer to a refund, to a
+  cancellation with a refund or to a replacement is lost, the order shows
+  "Outcome unknown", and another one of that order is refused until it is
+  known how the first ended. Open the same action again in that conversation:
+  it sends the same request, which Shopify carries out at most once.
 - **New orders.** From a conversation an agent can build an order for its
   customer: products from your catalogue (searched by title or SKU), one
   discount for the whole order (a percentage or an amount), a shipping charge

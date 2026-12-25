@@ -71,6 +71,18 @@ describe('CancelDialog', () => {
     expect(wrapper.find('[data-testid="dialog"]').exists()).toBe(false);
   });
 
+  it('warns that the items have shipped, and leaves them out of stock unless the agent says they came back', async () => {
+    InclamoAPI.performAction.mockResolvedValue(accepted);
+    const wrapper = await open(CancelDialog, { order: order({ shipped: true }) });
+
+    expect(wrapper.find('[data-testid="inclamo-cancel-shipped"]').text()).toContain('have shipped');
+    await confirm(wrapper);
+    expect(sent().params.restock).toBe(false);
+
+    const unshipped = await open(CancelDialog, { order: order({ shipped: false }) });
+    expect(unshipped.find('[data-testid="inclamo-cancel-shipped"]').exists()).toBe(false);
+  });
+
   it('shows the reason of the store when it refuses, and stays open', async () => {
     InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'refused', refusal: 'store_refused', store_message: 'Cannot cancel an order with an active return' } });
     const wrapper = await open(CancelDialog);
@@ -165,6 +177,75 @@ describe('ActionDialog', () => {
   });
 });
 
+describe('An attempt of the same action that is still open', () => {
+  const preview = { data: { amount: '54.0', currency: 'EUR', destinations: [] } };
+  const attempt = (action, params, sum = {}) => ({ action, action_id: 'action-open-0001', order_id: 'gid://shopify/Order/1', outcome: 'unknown', again: { params, ...sum } });
+
+  it('is what the refund dialog shows and sends again, as it was', async () => {
+    InclamoAPI.performAction.mockResolvedValue(accepted);
+    // More than remains by now: whether the store takes it again is the store's to say.
+    const params = { mode: 'amount', amount: '60', restock: false, notify: true };
+    const wrapper = await open(RefundDialog, { openAttempt: attempt('refund', params, { amount: '60.0', currency: 'EUR' }) });
+
+    expect(wrapper.find('[data-testid="inclamo-refund-preview"]').text()).toContain('60');
+    expect(wrapper.find('[data-testid="inclamo-refund-amount"]').element.value).toBe('60');
+    expect(wrapper.find('[data-testid="inclamo-action-form"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="inclamo-action-sent-as-is"]').exists()).toBe(true);
+    await confirm(wrapper);
+
+    expect(InclamoAPI.refundPreview).not.toHaveBeenCalled();
+    expect(sent()).toEqual({ action_name: 'refund', order_id: 'gid://shopify/Order/1', params, action_id: 'action-open-0001' });
+  });
+
+  it('gives way to a new refund once the store has refused it', async () => {
+    InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'refused', refusal: 'store_refused', store_message: 'Too much' } });
+    InclamoAPI.refundPreview.mockResolvedValue(preview);
+    const wrapper = await open(RefundDialog, { openAttempt: attempt('refund', { mode: 'full' }, { amount: '54.0', currency: 'EUR' }) });
+    await confirm(wrapper);
+
+    expect(wrapper.find('[data-testid="inclamo-refund-preview"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+    await flush();
+    await confirm(wrapper);
+    expect(sent().action_id).not.toBe('action-open-0001');
+  });
+
+  it('is sent again by the cancellation and the replacement too', async () => {
+    InclamoAPI.cancelPreview.mockResolvedValue(preview);
+    InclamoAPI.performAction.mockResolvedValue(accepted);
+    const cancelled = { reason: 'FRAUD', refund: true, restock: false, notify: true };
+    const cancellation = await open(CancelDialog, { openAttempt: attempt('cancel', cancelled) });
+    expect(cancellation.find('[data-testid="inclamo-cancel-reason"]').element.value).toBe('FRAUD');
+    await confirm(cancellation);
+    expect(sent()).toMatchObject({ params: cancelled, action_id: 'action-open-0001' });
+
+    const items = [{ line_item_id: 'gid://shopify/LineItem/1', quantity: 1 }];
+    const replacement = await open(ReplacementDialog, { openAttempt: attempt('replacement', { items }) });
+    expect(replacement.find('[data-testid="inclamo-replacement-quantity-gid://shopify/LineItem/1"]').element.value).toBe('1');
+    await confirm(replacement);
+    expect(sent()).toMatchObject({ params: { items }, action_id: 'action-open-0001' });
+  });
+
+  it('leads to its conversation when it was made from another one', async () => {
+    InclamoAPI.refundPreview.mockResolvedValue(preview);
+    const held = id => ({ data: { outcome: 'refused', refusal: 'attempt_open', result: { open_attempt: { action: 'refund', conversation_id: id } } } });
+    const refuse = async id => {
+      InclamoAPI.performAction.mockResolvedValue(held(id));
+      const wrapper = await open(RefundDialog);
+      await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+      await flush();
+      await confirm(wrapper);
+      expect(wrapper.find('[data-testid="inclamo-action-message"]').text()).toContain('not confirmed by Shopify');
+      return wrapper;
+    };
+
+    const elsewhere = await refuse(12);
+    const link = elsewhere.findComponent({ name: 'RouterLink' });
+    expect(link.props('to')).toEqual({ name: 'inbox_conversation', params: { conversation_id: 12 } });
+    expect((await refuse(7)).findComponent({ name: 'RouterLink' }).exists()).toBe(false);
+  });
+});
+
 describe('RefundDialog', () => {
   const preview = { data: { amount: '20.0', currency: 'EUR', maximum: '54.0', destinations: [{ gateway: 'Visa', amount: '20.0' }], restocked_items: 0, notify: false } };
 
@@ -215,6 +296,35 @@ describe('RefundDialog', () => {
     expect(wrapper.find('[data-testid="dialog-confirm"]').attributes('disabled')).toBeDefined();
   });
 
+  it('drops a calculation that arrives after the form was changed', async () => {
+    let answer;
+    InclamoAPI.refundPreview.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    const wrapper = await open(RefundDialog);
+    await wrapper.find('[data-testid="inclamo-refund-mode-amount"]').setValue();
+    await wrapper.find('[data-testid="inclamo-refund-amount"]').setValue('20');
+    await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+    await wrapper.find('[data-testid="inclamo-refund-amount"]').setValue('50');
+    answer(preview);
+    await flush();
+
+    expect(wrapper.find('[data-testid="inclamo-refund-preview"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="dialog-confirm"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-testid="inclamo-refund-calculate"]').attributes('disabled')).toBeUndefined();
+  });
+
+  it('sends the amount it showed, and asks to calculate again when the order comes to another one by then', async () => {
+    InclamoAPI.refundPreview.mockResolvedValue(preview);
+    InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'refused', refusal: 'amount_changed' } });
+    const wrapper = await open(RefundDialog);
+    await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+    await flush();
+    await confirm(wrapper);
+
+    expect(sent().params.expected).toEqual({ amount: '20.0' });
+    expect(wrapper.find('[data-testid="inclamo-action-message"]').text()).toContain('calculate again');
+    expect(wrapper.find('[data-testid="inclamo-refund-preview"]').exists()).toBe(false);
+  });
+
   const returning = extra => ({ data: { ...preview.data, restocked_items: 1, restock_locations: [], left_out_items: 0, ...extra } });
   const calculateWithRestock = async wrapper => {
     await wrapper.find('[data-testid="inclamo-refund-restock"]').setValue(true);
@@ -231,7 +341,7 @@ describe('RefundDialog', () => {
     expect(wrapper.find('[data-testid="inclamo-refund-location"]').text()).toContain('Shop location');
     expect(wrapper.find('select').exists()).toBe(false);
     await confirm(wrapper);
-    expect(sent().params).toEqual({ mode: 'full', restock: true, notify: false });
+    expect(sent().params).toEqual({ mode: 'full', restock: true, notify: false, expected: { amount: '20.0' } });
   });
 
   it('says that the items stay out of stock when the app cannot read locations', async () => {
@@ -313,6 +423,17 @@ describe('ReplacementDialog', () => {
     await confirm(wrapper);
 
     expect(sent()).toMatchObject({ action_name: 'replacement', params: { items: [{ line_item_id: 'gid://shopify/LineItem/1', quantity: 1 }] } });
+  });
+
+  it('offers only what the order still holds: a refunded item is not sent again', async () => {
+    InclamoAPI.performAction.mockResolvedValue(accepted);
+    const [mug, plate] = order().items;
+    const wrapper = await open(ReplacementDialog, { order: order({ items: [{ ...mug, current_quantity: 1 }, { ...plate, current_quantity: 0 }] }) });
+
+    expect(wrapper.find('[data-testid="inclamo-replacement-quantity-gid://shopify/LineItem/2"]').exists()).toBe(false);
+    await wrapper.find('[data-testid="inclamo-replacement-quantity-gid://shopify/LineItem/1"]').setValue('2');
+    await confirm(wrapper);
+    expect(sent().params.items).toEqual([{ line_item_id: 'gid://shopify/LineItem/1', quantity: 1 }]);
   });
 
   it('never sends more than the original quantity, and nothing when no item is kept', async () => {

@@ -109,8 +109,10 @@ module Inclamo
 
       # Actions of this conversation that are not settled yet: a cancellation
       # the store is still working on, or an attempt whose answer was lost.
+      # With what the dialog of one needs to send it again.
       def open_actions
-        { open_actions: OrderAction.unsettled.where(account_id: @account.id, conversation_id: @conversation.id).order(:id).map(&:as_json) }
+        records = OrderAction.unsettled.where(account_id: @account.id, conversation_id: @conversation.id).order(:id)
+        { open_actions: records.map { |record| record.as_json.merge(again: OrderActionRunner.again(record)) } }
       end
 
       # Orders the customer has not paid yet, made from the helpdesk, with one

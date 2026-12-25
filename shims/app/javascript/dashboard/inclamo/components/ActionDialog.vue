@@ -29,13 +29,18 @@ const settled = ref(false);
 // have reached the store, so it is sent again exactly as it was, and the
 // form cannot be changed meanwhile: a change would not be what the store did.
 const sent = ref(null);
+// The other conversation in which an earlier attempt is still open, when this one was refused for it.
+const elsewhere = ref(null);
 
-const open = () => {
-  actionId.value = newActionId();
+// `earlier` is an attempt at this action that is still open: it is sent again
+// under its own id, instead of a second one beside it.
+const open = (earlier = null) => {
+  actionId.value = earlier?.action_id || newActionId();
   busy.value = false;
   message.value = '';
   settled.value = false;
-  sent.value = null;
+  sent.value = earlier && { action_name: earlier.action, order_id: earlier.order_id, params: earlier.again.params, action_id: earlier.action_id };
+  elsewhere.value = null;
   emit('opened');
   dialog.value.open();
 };
@@ -50,9 +55,11 @@ const explain = record => {
 };
 
 const submit = async () => {
-  if (busy.value || settled.value || !props.canConfirm) return;
+  // What was sent before does not depend on the form any more.
+  if (busy.value || settled.value || !(props.canConfirm || sent.value)) return;
   busy.value = true;
   message.value = '';
+  elsewhere.value = null;
   sent.value = sent.value || { ...props.build(), action_id: actionId.value };
   try {
     const { data } = await InclamoAPI.performAction(props.conversationId, sent.value);
@@ -68,6 +75,8 @@ const submit = async () => {
     if (data.outcome === 'refused') {
       actionId.value = newActionId();
       sent.value = null;
+      const held = data.result?.open_attempt?.conversation_id;
+      elsewhere.value = held && String(held) !== String(props.conversationId) ? held : null;
       emit('refused', data);
     } else emit('done', data);
   } catch (error) {
@@ -88,7 +97,7 @@ defineExpose({ open });
     :confirm-button-label="confirmLabel"
     :cancel-button-label="t('DIALOG.CLOSE')"
     :is-loading="busy"
-    :disable-confirm-button="!canConfirm || settled"
+    :disable-confirm-button="!(canConfirm || sent) || settled"
     overflow-y-auto
     @confirm="submit"
   >
@@ -98,6 +107,15 @@ defineExpose({ open });
       </fieldset>
       <p v-if="message" class="p-2 rounded-md bg-n-ruby-3 text-n-ruby-11" data-testid="inclamo-action-message">
         {{ message }}
+        <router-link
+          v-if="elsewhere"
+          :to="{ name: 'inbox_conversation', params: { conversation_id: elsewhere } }"
+          class="block underline"
+          data-testid="inclamo-action-elsewhere"
+          @click="dialog.close()"
+        >
+          {{ t('DIALOG.OPEN_CONVERSATION') }}
+        </router-link>
       </p>
       <p v-if="sent && !busy && !settled" class="text-xs text-n-slate-11" data-testid="inclamo-action-sent-as-is">
         {{ t('DIALOG.SENT_AS_IS') }}

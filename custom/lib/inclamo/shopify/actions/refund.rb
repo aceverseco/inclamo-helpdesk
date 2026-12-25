@@ -21,8 +21,13 @@ module Inclamo
       # without either nothing is restocked.
       class Refund < Base
         MODES = %w[full items shipping amount].freeze
-        RECORDED = %w[mode amount items shipping restock notify].freeze
+        # `expected` holds the amount the agent saw; a macro and an AI proposal send none.
+        RECORDED = %w[mode amount items shipping restock notify expected].freeze
         RESTOCK_SCOPES = %w[read_locations read_merchant_managed_fulfillment_orders].freeze
+
+        def self.at_stake(_record)
+          :money
+        end
 
         # What the confirmation shows: the amount, its currency and where the money goes.
         def preview
@@ -70,8 +75,16 @@ module Inclamo
 
         def prepare
           plan = build_plan
+          unchanged_since_preview!(plan)
           # Kept as text, so that it is sent again byte for byte.
           remember!(input: input_for(plan).to_json, total: plan[:total].to_s('F'), currency: currency, restocked_at: restocked_at(plan))
+        end
+
+        # The store is asked to give back only the amount the agent agreed to.
+        def unchanged_since_preview!(plan)
+          expected = params['expected']
+          seen = expected['amount'] if expected.is_a?(Hash)
+          raise Refused, 'amount_changed' if seen.present? && seen.to_s.to_d != plan[:total]
         end
 
         def matching_refund(order)

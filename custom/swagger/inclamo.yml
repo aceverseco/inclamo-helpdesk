@@ -1661,7 +1661,12 @@ paths:
         `params` depends on `action_name` and is read by the action's handler
         in custom/lib/inclamo/shopify/actions/ (for example `mode`/`amount`
         for a refund, `refund` for a cancellation, `lines`/`additions` for an
-        items edit, `lines`/`discount`/`shipping` for a new order); this
+        items edit, `lines`/`discount`/`shipping` for a new order). A refund
+        with `expected.amount` is refused with `amount_changed` when it comes
+        to another amount by then. While an earlier refund, refunding
+        cancellation or replacement of the order is not settled, another one
+        is refused with `attempt_open`; sending the earlier one again under
+        its own `action_id` settles it. This
         document does not restate each handler's parameters.
       requestBody:
         required: true
@@ -6421,6 +6426,9 @@ components:
               unit_price:
                 $ref: '#/components/schemas/Money'
               image_url: {type: ['string', 'null']}
+        shipped:
+          type: boolean
+          description: Whether something of the order has shipped.
         shipments:
           type: array
           items:
@@ -6570,7 +6578,17 @@ components:
         open_actions:
           type: array
           items:
-            $ref: '#/components/schemas/OrderAction'
+            allOf:
+              - $ref: '#/components/schemas/OrderAction'
+              - type: object
+                properties:
+                  again:
+                    type: [object, 'null']
+                    description: |
+                      What was sent, for an attempt that keeps others back
+                      until it is settled: its `params` and, for a refund, the
+                      `amount` and `currency` asked of the store.
+                    additionalProperties: true
     OrderAction:
       type: object
       properties:
@@ -6599,7 +6617,8 @@ components:
             `draft_name`, `total`, `invoice_url`, `invoice_sent`, `delivery`;
             for a discount `code`, `discount_id`; for an items edit also
             `difference`, `amount`, `currency`, `summary`, `invoice`,
-            `invoice_message`.
+            `invoice_message`; for the refusal `attempt_open`, `open_attempt`
+            with the earlier attempt's `action` and `conversation_id`.
           additionalProperties: true
         macro_id:
           type: [integer, 'null']

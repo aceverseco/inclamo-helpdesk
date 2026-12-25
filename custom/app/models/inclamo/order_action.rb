@@ -49,9 +49,10 @@ class Inclamo::OrderAction < ApplicationRecord
 
   # What the panel needs of the outcome. An items edit names what it means
   # for the money (owed, due back, none) and, when the order changed since
-  # the agent's summary, the new summary.
+  # the agent's summary, the new summary. An action refused for an earlier
+  # attempt that is still open names that one's action and conversation.
   def result
-    keys = %w[new_order_number new_order_id refunded] + NEW_ORDER_RESULT + DISCOUNT_RESULT
+    keys = %w[new_order_number new_order_id refunded open_attempt] + NEW_ORDER_RESULT + DISCOUNT_RESULT
     keys += %w[difference amount currency summary invoice invoice_message] if action == 'edit_items'
     progress.slice(*keys)
   end

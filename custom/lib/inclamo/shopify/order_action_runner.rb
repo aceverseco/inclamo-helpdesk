@@ -9,9 +9,12 @@ module Inclamo
     #      and no other request is working on it; refused when it belongs to
     #      another conversation, order or action
     #   2. the agent may not act, or the app lacks a scope -> refused, the store is not called
-    #   3. the order (or, for a customer's tags and note, the customer) is read;
+    #   3. an earlier attempt at the same money or goods of the order is not
+    #      settled -> it is settled by reading the store, and this one is refused
+    #      unless the store did nothing for the earlier one
+    #   4. the order (or, for a customer's tags and note, the customer) is read;
     #      it does not allow the action                    -> refused
-    #   4. the record is written, then the store is asked
+    #   5. the record is written, then the store is asked
     # An accepted action leaves a private note in the conversation.
     #
     # One request at a time works on an attempt: the one that created it,
@@ -20,7 +23,7 @@ module Inclamo
     # ended without finishing it.
     #
     # An order-less action (OrderAction::ORDER_LESS, e.g. a new order) skips
-    # step 3: it is about the customer matched to the conversation, whom its
+    # steps 3 and 4: it is about the customer matched to the conversation, whom its
     # handler gets with `customer:`. The handler's `refusal` replaces the
     # order's, and its record has no order id.
     #
@@ -61,6 +64,9 @@ module Inclamo
         return refuse!(record, refusal) if refusal
         return perform_order_less(record, extra) if record.order_less?
 
+        earlier = open_after_reading(record)
+        return hold_back!(record, earlier) if earlier
+
         subject = read(record)
         return refuse!(record, record.customer_action? ? 'unknown_customer' : 'unknown_order') unless subject
 
@@ -71,6 +77,10 @@ module Inclamo
         end
 
         record.save! # before the store is asked to change anything
+        # Of two sent at the same moment, the one whose record came last sees the other here.
+        earlier = open_beside(record).first
+        return hold_back!(record, earlier) if earlier
+
         run(record, handler_for(record, subject, extra))
       rescue Error => e
         # The store could not be read: nothing was attempted.
@@ -153,6 +163,14 @@ module Inclamo
         Actions::EditItems.new(store: StoreConnection.new(@connection), record: draft, order: order).preview
       end
 
+      # What the dialog of an open attempt shows and sends again under the same
+      # id; nil when a new attempt can be made beside it.
+      def self.again(record)
+        return unless HANDLERS.fetch(record.action).at_stake(record)
+
+        { params: record.params, amount: record.progress['total'], currency: record.progress['currency'] }
+      end
+
       # Settles what an earlier request left open, e.g. a cancellation the
       # store was still working on, by reading the store: nothing is sent to
       # it again. Called when the panel is read.
@@ -161,6 +179,29 @@ module Inclamo
       end
 
       private
+
+      # Unsettled attempts of any conversation at what this one gives (money
+      # back, or goods sent again) for the same order. One whose conversation
+      # was deleted cannot be sent again: what the store shows of it is final.
+      def open_beside(record)
+        stake = HANDLERS.fetch(record.action).at_stake(record)
+        return [] unless stake
+
+        OrderAction.unsettled.where(account_id: @account.id, order_id: record.order_id).where.not(action_id: record.action_id).where.not(conversation_id: nil)
+                   .order(:id).select { |other| HANDLERS.fetch(other.action).at_stake(other) == stake }
+      end
+
+      # The first of these that is still open once the store was read for it,
+      # or that turned out done: the agent confirmed without knowing of it.
+      def open_after_reading(record)
+        open_beside(record).each { |other| resolve(other) }.find { |other| other.outcome != 'refused' }
+      end
+
+      # Refused for the attempt that is open, naming the conversation where that one can be sent again.
+      def hold_back!(record, earlier)
+        record.progress = { 'open_attempt' => { 'action' => earlier.action, 'conversation_id' => earlier.conversation&.display_id } }
+        refuse!(record, 'attempt_open')
+      end
 
       # The order for a preview of an action, read when the agent, the
       # connection and the order allow the action; Actions::Refused otherwise.
@@ -282,6 +323,13 @@ module Inclamo
         return record if NOTE_ACTIONS.include?(record.action) && note_from(extra).nil?
         return record if gate(record.action, record.params)
 
+        if record.created_at < LEASE.ago
+          # Sent long ago: the store may no longer know the id, so what it did then is read first,
+          # and nothing is sent when it could not be read.
+          return record unless resolve(record)
+          return record if record.reload.settled?
+        end
+
         handler = handler_for_open(record, extra)
         return record unless handler
         return record unless (claimed = claim!(record))
@@ -319,10 +367,10 @@ module Inclamo
       # Settles an open attempt by reading the store (D7): the handlers of
       # this file `resolve` without asking the store to act. An attempt whose
       # request ended without finishing it, and that the store does not
-      # settle, is unknown.
+      # settle, is unknown. True when the store was read for it.
       def resolve(record)
         was = record.outcome
-        return unless (claimed = claim!(record))
+        return false unless (claimed = claim!(record))
 
         state = handler_for_open(record)&.resolve
         case state
@@ -331,12 +379,15 @@ module Inclamo
         else record.update!(outcome: was == 'pending' ? 'unknown' : was)
         end
         OrderReader.forget!(@account.id) if record.settled?
+        true
       rescue Actions::Refused => e
         record.update!(outcome: 'refused', refusal: e.code, store_message: e.message == e.code ? record.store_message : e.message, completed_at: Time.current)
         OrderReader.forget!(@account.id)
+        true
       rescue Error
         # The store could not be read: the attempt is left as it was.
         record.update!(outcome: was == 'pending' ? 'unknown' : was)
+        false
       ensure
         release!(record) if claimed
       end

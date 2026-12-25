@@ -1,7 +1,7 @@
 // Scenarios of behavior contract `order-tags-and-notes`. Each describe is a
 // requirement, each test one of its scenarios.
 import { test, expect } from '@playwright/test';
-import { signIn, openOrders, orderCard, apiAs, proxy, bench, eventually, runTag, users } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, orderCard, apiAs, proxy, bench, eventually, runTag, users, chooseQueue } from '../lib/helpdesk.mjs';
 import { openStore } from '../lib/store.mjs';
 
 const account = process.env.E2E_ACCOUNT_ID || '1';
@@ -203,6 +203,33 @@ test.describe('Customer tags and note need their own permission', () => {
 
     await expect(marks.getByTestId('inclamo-customer-note')).toHaveText('Prefers phone calls');
     expect((await store.readCustomer(maya)).note).toBe('Prefers phone calls');
+  });
+
+  test('Unsaved note and another customer', async ({ page }) => {
+    test.setTimeout(240_000);
+    const noah = await store.customer('Noah', { note: 'Calls first' });
+    await eventually(() => store.shopify('seeded_customers', { query: `email:${noah.email}` }), found => found.customers.nodes.length === 1, { timeout: 120_000, every: 3_000 });
+    await admin.conversation(await admin.inbox([admin.userId, agent.userId]), { name: 'Noah Marks', email: noah.email });
+    const held = (await store.readCustomer(maya)).note;
+    const section = await open(page, users.admin);
+    const marks = section.getByTestId('inclamo-customer-marks');
+    // From the list, without reloading the page; both panels are read by the time the note is written.
+    await chooseQueue(page, 'all');
+    const goTo = async (name, note) => {
+      await page.getByText(name, { exact: true }).first().click();
+      await expect(marks.getByTestId('inclamo-customer-note')).toHaveText(note, { timeout: 30_000 });
+    };
+    await goTo('Noah Marks', 'Calls first');
+    await goTo('Marks Example', held);
+
+    await marks.getByTestId('inclamo-customer-note-edit').click();
+    await marks.getByTestId('inclamo-customer-note-input').fill('Written about Maya');
+    await goTo('Noah Marks', 'Calls first');
+
+    await expect(marks.getByTestId('inclamo-customer-note-input')).toHaveCount(0);
+    expect(await calls('customer_note_update')).toEqual([]);
+    expect((await store.readCustomer(noah)).note).toBe('Calls first');
+    expect((await store.readCustomer(maya)).note).toBe(held);
   });
 
   test('Connection without the customer permission', async ({ page }) => {

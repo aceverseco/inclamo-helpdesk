@@ -124,4 +124,16 @@ RSpec.describe 'Inclamo order actions API', type: :request do
 
     expect(response.parsed_body['open_actions']).to contain_exactly(include('action' => 'cancel', 'outcome' => 'running', 'order_number' => '#1001'))
   end
+
+  it 'gives the panel what it needs to send an unconfirmed refund again as it was' do
+    Inclamo::OrderAction.create!(account: account, conversation: conversation, user: admin, action_id: 'action-refund-0009', action: 'refund', order_id: open_order['id'],
+                                 order_number: '#1001', outcome: 'unknown', params: { 'mode' => 'amount', 'amount' => '20' },
+                                 progress: { 'input' => { 'note' => 'Inclamo refund action-refund-0009' }.to_json, 'total' => '20.0', 'currency' => 'EUR' })
+    conversation.contact.update!(email: nil, phone_number: nil)
+
+    get "#{base}/panel", headers: admin.create_new_auth_token
+
+    expect(response.parsed_body['open_actions'].sole)
+      .to include('action_id' => 'action-refund-0009', 'again' => { 'params' => { 'mode' => 'amount', 'amount' => '20' }, 'amount' => '20.0', 'currency' => 'EUR' })
+  end
 end
