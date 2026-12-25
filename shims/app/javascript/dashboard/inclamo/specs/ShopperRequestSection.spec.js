@@ -232,6 +232,74 @@ describe('ShopperRequestSection', () => {
     });
   });
 
+  describe('going from one ticket to another', () => {
+    const lee = overrides => erasure({ id: 43, conversation_id: 8, email: 'lee@example.com', contacts: [{ id: 16, name: 'Lee Example', conversations: 1 }], ...overrides });
+    // Conversation 7 is Pat's ticket, 8 is Lee's. A request is answered when the test says so.
+    const open = () => {
+      dashboard.store = storeWith([
+        { id: 7, custom_attributes: { inclamo_shopper_request_id: 41 } },
+        { id: 8, custom_attributes: { inclamo_shopper_request_id: 43 } },
+      ]);
+      const answer = {};
+      shopperRequestsApi.read.mockImplementation(id => new Promise(resolve => { answer[id] = data => resolve({ data }); }));
+      return { answer, wrapper: mount(ShopperRequestSection, { props: { conversationId: 7 }, global: { stubs } }) };
+    };
+
+    it('drops the answer about the ticket left behind', async () => {
+      const { answer, wrapper } = open();
+      await wrapper.setProps({ conversationId: 8 });
+
+      answer[41](erasure());
+      await flush();
+      expect(wrapper.text()).not.toContain('pat@example.com');
+      expect(wrapper.text()).toContain('Loading');
+
+      answer[43](lee());
+      await flush();
+      expect(part(wrapper, 'email').text()).toContain('lee@example.com');
+    });
+
+    it('takes the card and its open dialog away at once, and deletes the data of the shopper it shows', async () => {
+      const { answer, wrapper } = open();
+      answer[41](erasure());
+      await flush();
+      await part(wrapper, 'delete').trigger('click');
+
+      await wrapper.setProps({ conversationId: 8 });
+      expect(wrapper.text()).not.toContain('pat@example.com');
+      expect(actionsOf(wrapper)).toEqual([]);
+      expect(wrapper.find('[data-testid="dialog"]').exists()).toBe(false);
+
+      answer[43](lee());
+      await flush();
+      shopperRequestsApi.act.mockResolvedValue({ data: lee(doneBy('team')) });
+      await part(wrapper, 'delete').trigger('click');
+      await wrapper.find('[data-testid="dialog-confirm"]').trigger('click');
+      await flush();
+      expect(shopperRequestsApi.act.mock.calls).toEqual([[43, 'delete', {}]]);
+    });
+
+    it('does not show the outcome of an action on the ticket left behind', async () => {
+      const { answer, wrapper } = open();
+      answer[41](erasure());
+      await flush();
+      let acted;
+      shopperRequestsApi.act.mockReturnValue(new Promise(resolve => { acted = resolve; }));
+      await part(wrapper, 'delete').trigger('click');
+      await wrapper.find('[data-testid="dialog-confirm"]').trigger('click');
+
+      await wrapper.setProps({ conversationId: 8 });
+      answer[43](lee());
+      await flush();
+      acted({ data: erasure(doneBy('team')) });
+      await flush();
+
+      expect(part(wrapper, 'done').exists()).toBe(false);
+      expect(part(wrapper, 'email').text()).toContain('lee@example.com');
+      expect(part(wrapper, 'delete').attributes('disabled')).toBeUndefined();
+    });
+  });
+
   it('tells a user who may not open the request so', async () => {
     dashboard.store = storeWith([{ id: 7, custom_attributes: { inclamo_shopper_request_id: 41 } }]);
     shopperRequestsApi.read.mockRejectedValue({ response: { status: 403, data: { error: 'forbidden' } } });
