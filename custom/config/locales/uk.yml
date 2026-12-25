@@ -52,6 +52,27 @@ uk:
         product_not_found: У підключеному магазині немає цього товару.
         product_unavailable: Цей товар зараз не можна пропонувати. Він у чернетках, в архіві або це подарункова картка.
         binding_conflict: Хтось інший змінив вибір для цієї публікації. Нічого не збережено; перевірте поточний вибір.
+    # Why the AI agent could not be connected, changed or asked for its
+    # personas, as custom/config/locales/en.yml has them.
+    ai_connection:
+      errors:
+        forbidden: Керувати ШІ-агентом може лише адміністратор.
+        encryption_not_configured: Щоб підключити ШІ-агента, у цій інсталяції спершу потрібно налаштувати шифрування.
+        invalid_code: Це недійсний код підключення.
+        no_inboxes: Виберіть для ШІ-агента принаймні одну вхідну скриньку.
+        invalid_inbox: Одну з вибраних вхідних скриньок не можна передати ШІ-агенту.
+        inbox_has_bot: Одна з вибраних вхідних скриньок уже має іншого бота.
+        already_connected: ШІ-агента вже підключено до цього облікового запису.
+        not_connected: ШІ-агента не підключено до цього облікового запису.
+        busy: Підключення саме зараз змінюється. Спробуйте трохи пізніше.
+        not_answered: Сервіс ШІ не відповів. Спробуйте трохи пізніше.
+        refused_without_message: Сервіс ШІ не прийняв код підключення.
+        refused_change_without_message: Сервіс ШІ відмовився змінити вхідні.
+        change_unsupported: Цей сервіс ШІ не може змінювати вхідні. Відключіть і підключіть його знову, щоб вибрати інші вхідні.
+        not_applied: Зміну вхідних не завершено, вони залишилися як були. Збережіть ще раз.
+        refused_personas_without_message: Сервіс ШІ відмовився показати або змінити персони.
+        personas_unsupported: Цей ШІ-агент не підтримує персон.
+        invalid_personas: Укажіть одного агента й персони, які треба ввімкнути або вимкнути.
     # Comments under posts and Reels: what Meta allows and what is set up, as
     # custom/config/locales/en.yml has them.
     meta_comments:

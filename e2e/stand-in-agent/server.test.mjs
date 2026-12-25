@@ -466,11 +466,14 @@ test("lists and switches the personas of the connection's agents by the AI servi
   const refused = await change(chat.agent_id, { order_status: true });
   await post('/__e2e/personas', { mode: 'unknown' });
   const unknown = [await read(), await change(chat.agent_id, { order_status: true })];
+  await post('/__e2e/personas', { mode: 'unknown_connection' });
+  const gone = await read();
   await post('/__e2e/personas', { reset: true });
   const after = await read();
 
   assert.deepEqual([refused.status, refused.body.message], [422, 'Not now.']);
   assert.deepEqual(unknown.map(answer => answer.status), [404, 404]);
+  assert.deepEqual([gone.status, gone.body.error], [404, 'unknown_connection']);
   assert.equal(state(after.body.agents[0], 'order_status').enabled, true);
   const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'persona_change' && entry.connection_id === id);
   assert.deepEqual(log.map(entry => entry.outcome), ['accepted', 'refused', 'refused', 'refused', 'refused', 'refused', 'refused', 'unknown']);

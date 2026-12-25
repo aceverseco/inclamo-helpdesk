@@ -31,12 +31,17 @@ While the account is connected to the AI agent, the "AI agent" page SHALL show a
 
 ### Requirement: An AI service without personas keeps working
 
-An AI service that does not implement the persona calls SHALL keep working with the helpdesk: the "AI agent" page SHALL say that the agent does not support personas, and the rest of the page SHALL work as before.
+An AI service that does not implement the persona calls SHALL keep working with the helpdesk: the "AI agent" page SHALL say that the agent does not support personas, and the rest of the page SHALL work as before. An AI service that has the calls and answers that it does not have the connection SHALL NOT be taken for one without personas: the page SHALL say that the agent is not connected.
 
 #### Scenario: The AI service has no persona calls
 
 - **WHEN** the AI service answers the persona calls with 404 and an administrator opens the "AI agent" page
 - **THEN** the page says the agent does not support personas and still shows the connection and its inboxes
+
+#### Scenario: The AI service does not have the connection
+
+- **WHEN** the AI service answers the persona calls with 404 `unknown_connection` and an administrator opens the "AI agent" page
+- **THEN** the Personas block says the agent is not connected, not that it does not support personas
 
 ### Requirement: Only administrators manage personas
 

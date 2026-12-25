@@ -15,7 +15,8 @@
 //   - lists the personas of a connection's two agents and switches them on
 //     and off (§1.6) by the AI service's rules, and logs the conversation
 //     attribute inclamo_persona a delivery carries; a switch under
-//     /__e2e/personas makes those calls refuse with a message or answer 404
+//     /__e2e/personas makes those calls refuse with a message, answer 404
+//     for a connection the AI service does not have, or answer 404
 //     as an AI service without them, and puts every persona back on;
 //   - takes the helpdesk's questions about comments under posts (§1.7), keeps
 //     each until a test decides it with the bot's token (§5.6), or decides it
@@ -109,7 +110,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // -> Set of slugs.
     personasOff: new Map(),
     // How the persona calls are answered: null (by the rules), or
-    // { mode: 'refuse' | 'unknown', status, error, message }.
+    // { mode: 'refuse' | 'unknown' | 'unknown_connection', status, error, message }.
     personaSwitch: null,
     // The questions about comments (§1.7), by turn id: { connection_id,
     // account_id, arrivals, turn, decisions: [{ decision, status, body }] }.
@@ -441,6 +442,10 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     if (setting.mode === 'unknown') {
       record({ ...entry, outcome: 'unknown' });
       return send(response, 404, { error: 'not_found' });
+    }
+    if (setting.mode === 'unknown_connection') {
+      record({ ...entry, outcome: 'unknown_connection' });
+      return send(response, 404, { error: 'unknown_connection', message: 'There is no such connection.' });
     }
     if (request.method === 'GET') {
       record({ ...entry, outcome: 'read' });
