@@ -243,9 +243,11 @@ first of every month, and every upgrade runs it: it restores a fresh dump into
 a throwaway stack on the machine (no published port), compares the numbers of
 users, conversations and attachments with the running instance, reads the
 store connection with the restored data, and checks that the objects of the
-last backup are on the target with the recorded checksums. It needs no restore
-key. The health page fails when the last successful test is older than 35
-days.
+last backup are on the target with the recorded checksums. A store that
+refuses or does not answer is named in the output by the number of its
+connection; the test fails when a connection does not decrypt, or when no
+store at all could be read. It needs no restore key. The health page fails
+when the last successful test is older than 35 days.
 
 ## Restore
 
@@ -315,7 +317,9 @@ polled for up to five minutes; a restore test.
   instance keeps running.
 - When the migrations fail or the helpdesk does not become healthy, the
   previous image and the dump taken after the helpdesk stopped are put back,
-  the stack is started, and the alarm names the failed tag.
+  the stack is started, and the alarm names the failed tag. A restore test
+  older than 35 days, or none yet, does not count here when it is the only
+  failing check: the upgrade runs a new one right after.
 
 The helpdesk does not take messages for the length of the upgrade (minutes).
 A rollback returns to the database of that moment; migrations are not run
