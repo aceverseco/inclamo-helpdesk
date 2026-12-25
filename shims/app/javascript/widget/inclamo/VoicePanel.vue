@@ -6,8 +6,9 @@
 // after the press. From the press on, while the call is being set up and
 // while it lasts, the panel says the visitor is talking to an AI agent. The
 // orb (VoiceOrb.vue) is the call's button, as on inclamo.com: pressed during
-// the call it ends it, pressed after the call it calls again. Every refusal
-// is said in words.
+// the call it ends it, pressed after the call it calls again. At most one call
+// is alive: a call that was ended while it was being set up closes whatever
+// its setup still opens. Every refusal is said in words.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { requestSession } from './voiceSession';
@@ -22,12 +23,16 @@ const state = ref('connecting');
 const retryAfter = ref(0);
 const speaking = ref(false);
 const level = ref(0);
+// Whether the browser holds the agent's voice back until the visitor presses.
+const soundBlocked = ref(false);
 const BLOCKED = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'];
+// How long the agent may take to join, as LiveKit's own web components wait.
+const AGENT_WAIT = 20000;
 const panel = ref(null);
 const orbColor = ref(FALLBACK_COLOR);
-let room = null;
+// The call the panel is in, { room, microphone }, or null.
+let call = null;
 let meter = null;
-let left = false;
 const players = [];
 
 const SAID = {
@@ -60,7 +65,7 @@ function stopMeter() {
 
 // The agent's voice level, for the orb.
 function listen() {
-  const agents = room ? [...room.remoteParticipants.values()] : [];
+  const agents = call ? [...call.room.remoteParticipants.values()] : [];
   speaking.value = agents.some(participant => participant.isSpeaking);
   level.value = Math.min(
     1,
@@ -68,36 +73,61 @@ function listen() {
   );
 }
 
+// Whether the agent is in the room, now or before it is waited for too long.
+function agentJoins(room) {
+  if (room.remoteParticipants.size) return true;
+  return new Promise(resolve => {
+    const late = setTimeout(() => resolve(false), AGENT_WAIT);
+    room.on(RoomEvent.ParticipantConnected, () => {
+      clearTimeout(late);
+      resolve(true);
+    });
+  });
+}
+
+// The microphone goes off first: leaving the room waits for the network.
+async function hangUp({ room, microphone }) {
+  microphone?.stop();
+  await room?.disconnect().catch(() => {});
+}
+
 async function leave(next) {
   if (next && active.value) state.value = next;
-  left = true;
   stopMeter();
+  soundBlocked.value = false;
   players.splice(0).forEach(element => element.remove());
-  const current = room;
-  room = null;
-  if (current) await current.disconnect().catch(() => {});
+  const ended = call;
+  call = null;
+  if (ended) await hangUp(ended);
 }
 
 async function start() {
+  const mine = { room: null, microphone: null };
+  const over = () => call !== mine;
+  call = mine;
   const answer = await requestSession();
-  if (left) return;
+  if (over()) return;
   if (answer.refusal) {
     retryAfter.value = answer.retryAfter || 0;
     state.value = answer.refusal;
     return;
   }
-  room = new Room();
+  const room = new Room();
+  mine.room = room;
   room.on(RoomEvent.TrackSubscribed, track => {
-    if (track.kind !== Track.Kind.Audio) return;
+    if (over() || track.kind !== Track.Kind.Audio) return;
     const element = track.attach();
     element.hidden = true;
     document.body.append(element);
     players.push(element);
   });
+  room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+    if (!over()) soundBlocked.value = !room.canPlaybackAudio;
+  });
   // The client says "disconnected" for a join that failed too, before the join
   // itself is refused: a call that never began has not ended.
   room.on(RoomEvent.Disconnected, () => {
-    if (!left) leave(state.value === 'live' ? 'ended' : 'unavailable');
+    if (!over()) leave(state.value === 'live' ? 'ended' : 'unavailable');
   });
   try {
     await room.connect(
@@ -105,27 +135,47 @@ async function start() {
       answer.session.participant_token
     );
   } catch {
+    if (!over()) await leave('unavailable');
+    return;
+  }
+  if (over()) {
+    await hangUp(mine);
+    return;
+  }
+  try {
+    [mine.microphone] = await room.localParticipant.createTracks({
+      audio: true,
+    });
+    if (!over()) await room.localParticipant.publishTrack(mine.microphone);
+  } catch (error) {
+    if (!over())
+      await leave(
+        BLOCKED.includes(error?.name) ? 'microphone_blocked' : 'unavailable'
+      );
+    return;
+  }
+  if (over()) {
+    await hangUp(mine);
+    return;
+  }
+  // A refusal to play is told by AudioPlaybackStatusChanged.
+  room.startAudio().catch(() => {});
+  const joined = await agentJoins(room);
+  if (over()) return;
+  if (!joined) {
     await leave('unavailable');
     return;
   }
-  if (left) return;
-  try {
-    await room.localParticipant.setMicrophoneEnabled(true);
-  } catch (error) {
-    await leave(
-      BLOCKED.includes(error?.name) ? 'microphone_blocked' : 'unavailable'
-    );
-    return;
-  }
-  if (left) return;
-  await room.startAudio().catch(() => {});
   state.value = 'live';
   meter = setInterval(listen, 100);
 }
 
+function turnSoundOn() {
+  call?.room.startAudio().catch(() => {});
+}
+
 function again() {
   if (active.value) return;
-  left = false;
   level.value = 0;
   speaking.value = false;
   state.value = 'connecting';
@@ -210,6 +260,11 @@ onBeforeUnmount(() => leave());
         {{ t('INCLAMO_VOICE.AI_AGENT') }}
       </p>
       <p role="status" aria-live="polite" class="voice-status">{{ status }}</p>
+      <div v-if="soundBlocked" role="alert">
+        <button type="button" class="voice-close" @click="turnSoundOn">
+          {{ t('INCLAMO_VOICE.SOUND_OFF') }}
+        </button>
+      </div>
       <p class="voice-hint">{{ t('INCLAMO_VOICE.TAP_TO_END') }}</p>
     </template>
     <template v-else>

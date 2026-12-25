@@ -18,25 +18,44 @@ config.global.plugins = [i18n];
 const AI_LINE = "You're talking to an AI agent.";
 
 // A fake media room in place of the LiveKit client: it records the order of
-// the calls and fails where a test asks it to.
+// the calls and fails, or waits, where a test asks it to. The agent is in the
+// room unless a test keeps it out.
 const fake = vi.hoisted(() => {
   const state = {
     calls: [],
     rooms: [],
+    microphones: [],
     connect: null,
     disconnectedFirst: false,
     microphone: null,
     beforeMicrophone: null,
+    agentAway: false,
+    soundRefused: false,
+    waits: {},
   };
   class Room {
     constructor() {
       this.handlers = {};
+      this.joined = false;
+      this.canPlaybackAudio = true;
       this.remoteParticipants = new Map();
+      if (!state.agentAway) this.remoteParticipants.set('agent', {});
       this.localParticipant = {
-        setMicrophoneEnabled: async on => {
+        createTracks: async options => {
           state.beforeMicrophone?.();
-          state.calls.push(['microphone', on]);
+          state.calls.push(['microphone', options.audio]);
+          await state.waits.microphone;
           if (state.microphone) throw state.microphone;
+          const track = { on: true };
+          track.stop = () => {
+            track.on = false;
+          };
+          state.microphones.push(track);
+          return [track];
+        },
+        publishTrack: async () => {
+          state.calls.push(['publish']);
+          await state.waits.publish;
         },
       };
       state.rooms.push(this);
@@ -53,14 +72,23 @@ const fake = vi.hoisted(() => {
         if (state.disconnectedFirst) this.handlers.Disconnected?.();
         throw state.connect;
       }
+      await state.waits.connect;
+      this.joined = true;
     }
 
     async startAudio() {
       state.calls.push(['audio']);
+      if (this.canPlaybackAudio === state.soundRefused) {
+        this.canPlaybackAudio = !state.soundRefused;
+        this.handlers.AudioPlaybackStatusChanged?.();
+      }
+      if (state.soundRefused) throw new Error('NotAllowedError');
     }
 
     async disconnect() {
       state.calls.push(['disconnect']);
+      await state.waits.disconnect;
+      this.joined = false;
       this.handlers.Disconnected?.();
     }
   }
@@ -71,6 +99,8 @@ vi.mock('livekit-client', () => ({
   RoomEvent: {
     TrackSubscribed: 'TrackSubscribed',
     Disconnected: 'Disconnected',
+    ParticipantConnected: 'ParticipantConnected',
+    AudioPlaybackStatusChanged: 'AudioPlaybackStatusChanged',
   },
   Track: { Kind: { Audio: 'audio' } },
 }));
@@ -84,10 +114,16 @@ const session = {
 const refusal = (status, data = {}) =>
   Object.assign(new Error('refused'), { response: { status, data } });
 const text = wrapper => wrapper.text().replace(/\s+/g, ' ');
+const joined = () => fake.state.rooms.filter(room => room.joined);
+const listening = () => fake.state.microphones.filter(track => track.on);
 
 beforeEach(() => {
   fake.state.calls = [];
   fake.state.rooms = [];
+  fake.state.microphones = [];
+  fake.state.agentAway = false;
+  fake.state.soundRefused = false;
+  fake.state.waits = {};
   fake.state.connect = null;
   fake.state.disconnectedFirst = false;
   fake.state.microphone = null;
@@ -96,6 +132,7 @@ beforeEach(() => {
   fake.post.mockReset();
   fake.post.mockImplementation(async (...args) => {
     fake.state.calls.push(['session', ...args]);
+    await fake.state.waits.session;
     return { data: session };
   });
 });
@@ -111,6 +148,7 @@ describe('Voice panel of the widget', () => {
       'session',
       'connect',
       'microphone',
+      'publish',
       'audio',
     ]);
     const [, url, body] = fake.state.calls[0];
@@ -228,9 +266,13 @@ describe('Voice panel of the widget', () => {
   it('ends the call with the orb, calls again with it, and leaves the call when the panel goes away', async () => {
     const wrapper = mount(VoicePanel);
     await flushPromises();
+    expect(listening()).toHaveLength(1);
+    // The microphone goes off even while the media server is slow to answer.
+    fake.state.waits.disconnect = new Promise(() => {});
     await wrapper.find('button.inclamo-voice-orb').trigger('click');
     await flushPromises();
 
+    expect(listening()).toHaveLength(0);
     expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
     expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
     const orb = wrapper.find('button.inclamo-voice-orb');
@@ -245,6 +287,7 @@ describe('Voice panel of the widget', () => {
       'session',
       'connect',
       'microphone',
+      'publish',
       'audio',
     ]);
     expect(text(wrapper)).toContain('Listening…');
@@ -256,6 +299,79 @@ describe('Voice panel of the widget', () => {
     other.unmount();
     expect(fake.state.calls.at(-1)).toEqual(['disconnect']);
     wrapper.unmount();
+  });
+
+  it.each(['session', 'connect', 'microphone', 'publish'])(
+    'leaves one call at most when a call is ended waiting for its %s and called again at once',
+    async step => {
+      let go;
+      fake.state.waits[step] = new Promise(resolve => {
+        go = resolve;
+      });
+      const wrapper = mount(VoicePanel);
+      await flushPromises();
+      const orb = wrapper.find('button.inclamo-voice-orb');
+      await orb.trigger('click');
+      expect(text(wrapper)).toContain('The call has ended.');
+      delete fake.state.waits[step];
+      await orb.trigger('click');
+      await flushPromises();
+      go();
+      await flushPromises();
+
+      expect(text(wrapper)).toContain('Listening…');
+      expect(joined()).toHaveLength(1);
+      expect(joined()[0]).toBe(fake.state.rooms.at(-1));
+      expect(listening()).toHaveLength(1);
+
+      await orb.trigger('click');
+      await flushPromises();
+      expect(joined()).toHaveLength(0);
+      expect(listening()).toHaveLength(0);
+    }
+  );
+
+  it('says it listens only once the agent is in the room', async () => {
+    fake.state.agentAway = true;
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(text(wrapper)).toContain('Connecting…');
+
+    const [room] = fake.state.rooms;
+    room.remoteParticipants.set('agent', {});
+    room.handlers.ParticipantConnected();
+    await flushPromises();
+    expect(text(wrapper)).toContain('Listening…');
+  });
+
+  it('leaves and says voice is not available when the agent does not join', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fake.state.agentAway = true;
+    const wrapper = mount(VoicePanel);
+    await vi.advanceTimersByTimeAsync(19000);
+    expect(text(wrapper)).toContain('Connecting…');
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Voice is not available now'
+    );
+    expect(joined()).toHaveLength(0);
+    expect(listening()).toHaveLength(0);
+  });
+
+  it('says when the browser holds the sound back, and turns it on with a press', async () => {
+    fake.state.soundRefused = true;
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    const sound = () => wrapper.find('[role="alert"] button');
+    expect(text(wrapper)).toContain('Listening…');
+    expect(sound().text()).toBe('The sound is off. Press to turn it on.');
+
+    fake.state.soundRefused = false;
+    await sound().trigger('click');
+    await flushPromises();
+    expect(sound().exists()).toBe(false);
+    expect(text(wrapper)).toContain('Listening…');
   });
 
   it('shows no orb after a refusal, only the words and a way to close', async () => {
