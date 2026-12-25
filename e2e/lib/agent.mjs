@@ -68,8 +68,9 @@ export const standIn = {
   // The requests for a voice session the stand-in received, of one inbox.
   voiceSessions: async inboxId => (await standIn.log()).filter(entry => entry.kind === 'voice_session' && entry.inbox_id === inboxId),
   // How the persona calls are answered from now on (docs/ai-connector.md
-  // §1.6): { mode: 'refuse' | 'unknown', status, error, message }; null
-  // answers by the rules again. `resetPersonas` also puts every persona back on.
+  // §1.6): { mode: 'refuse' | 'unknown' | 'unknown_connection', status, error,
+  // message }; null answers by the rules again. `resetPersonas` also puts
+  // every persona back on.
   personaSwitch: setting => control('POST', 'personas', setting || {}),
   resetPersonas: () => control('POST', 'personas', { reset: true }),
   // The changes of the personas the stand-in was asked for, of one account.

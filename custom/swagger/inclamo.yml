@@ -2907,7 +2907,8 @@ paths:
       description: |
         Read from the AI service each time (docs/ai-connector.md §1.6); the
         helpdesk keeps nothing of the answer. An AI service without the call
-        is no error: `supported` is false and `agents` empty.
+        is no error: `supported` is false and `agents` empty. One that does
+        not have the account's connection gives `not_connected` (404).
       x-required-role: administrator
       responses:
         '200':
@@ -2943,7 +2944,8 @@ paths:
         theirs. The AI service checks the change and answers with the agent
         after it; its refusal (the handoff persona, the last persona besides
         it, a persona the merchant cannot switch) comes back as `refused`
-        with the service's `message`.
+        with the service's `message`. An AI service that does not have the
+        account's connection gives `not_connected` (404).
       x-required-role: administrator
       requestBody:
         required: true

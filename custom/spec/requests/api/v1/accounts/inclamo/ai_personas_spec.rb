@@ -72,6 +72,35 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
       expect(body).to eq('supported' => false, 'agents' => [])
     end
 
+    it 'says the agent is not connected when the AI service does not have the connection' do
+      unknown = { status: 404, body: { error: 'unknown_connection', message: 'No such connection.' } }
+      stub_ai_personas(**unknown)
+      stub_ai_persona_change(**unknown, told: told)
+
+      read
+      expect(response).to have_http_status(:not_found)
+      expect(body['error']).to eq('not_connected')
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } })
+      expect(response).to have_http_status(:not_found)
+      expect(body['error']).to eq('not_connected')
+    end
+
+    it 'writes who switched which personas into the log, and nothing of a switch the AI service refused' do
+      logged = []
+      allow(Rails.logger).to receive(:info) { |*args, &block| logged << (args.first || block&.call).to_s }
+      switched = -> { logged.grep(/personas of account/) }
+
+      stub_ai_persona_change(status: 422, body: { error: 'persona_locked', message: 'Not now.' })
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false } })
+      expect(switched.call).to eq([])
+
+      stub_ai_persona_change(body: chat)
+      put_personas({ agent_id: 'auto_parts_chat_m42', enabled: { order_status: false, parts_finder: true } })
+      expect(switched.call).to eq(
+        ["[inclamo] the AI agent's personas of account #{account.id} were switched by user #{admin.id}: order_status off, parts_finder on"]
+      )
+    end
+
     it 'switches the personas named and answers the agent as the AI service leaves it' do
       stub_ai_persona_change(body: chat.merge(personas: [personas[0], personas[1].merge(enabled: false), personas[2]]), told: told)
 
@@ -131,6 +160,16 @@ RSpec.describe 'Inclamo AI agent personas API', type: :request do
       expect(read_stub).not_to have_been_requested
       expect(told).to eq([])
     end
+  end
+
+  it 'has every sentence of the AI connection in Ukrainian and speaks the language of the account' do
+    errors = %i[en uk].index_with { |locale| I18n.t('inclamo.ai_connection.errors', locale: locale) }
+    expect(errors[:uk].keys).to eq(errors[:en].keys)
+    expect(errors[:uk].values & errors[:en].values).to eq([])
+
+    account.update!(locale: 'uk')
+    read
+    expect(body['message']).to eq(errors[:uk][:not_connected])
   end
 
   it 'answers an account without a connection as not connected, and asks the AI service nothing' do

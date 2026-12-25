@@ -282,7 +282,8 @@ not follow a redirect.
 | Answer | Meaning |
 | --- | --- |
 | `200` with the body above | read, or changed: the page shows the answer |
-| `404`, `405` or `501` | the AI service has no such call: the page says the agent does not support personas |
+| `404 { "error": "unknown_connection" }` | the AI service has the call and not the connection: the page says the agent is not connected |
+| any other `404`, `405` or `501` | the AI service has no such call: the page says the agent does not support personas |
 | another `4xx { "error": "…", "message": "…" }` | refused (a locked persona, the last one on, an unknown agent or persona): `message` is shown to the administrator, nothing changes |
 | anything else, or nothing within 10 s | "the AI service did not answer"; nothing changes |
 
@@ -1064,7 +1065,8 @@ it, and can be switched to refuse the change, to stay silent and to answer
 For §1.6 the stand-in lists the same invented chat and voice agents for every
 connection and switches their personas as an AI service would: the handoff
 persona and the last persona on besides it stay on, and the voice agent's
-cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
+cannot be switched. It logs the `inclamo_persona` a delivery carries, can
+answer that it does not have the connection, and can
 be switched to refuse a change or to answer `404` as a service without the
 calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
 starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
