@@ -22,7 +22,7 @@ module Inclamo
           total: money('totalPriceSet'), current_total: money('currentTotalPriceSet'),
           refunded: money('totalRefundedSet'), shipping: money('totalShippingPriceSet'),
           refundable: { amount: refundable_amount.to_s('F'), currency: @node['currencyCode'] },
-          items: items, shipments: shipments, refunds: refunds,
+          items: items, shipments: shipments, shipped: shipped?, refunds: refunds,
           customer: customer, shipping_address: shipping_address,
           tags: Array(@node['tags']), note: @node['note'].presence,
           actions: actions
@@ -48,7 +48,7 @@ module Inclamo
       # the agent are checked elsewhere; this is about the order itself.
       def refusal(action)
         case action.to_s
-        when 'cancel' then 'already_cancelled' if cancelled?
+        when 'cancel', 'replacement' then 'already_cancelled' if cancelled?
         when 'refund' then 'nothing_to_refund' unless @node['refundable'] && refundable_amount.positive?
         when 'address'
           return 'already_cancelled' if cancelled?

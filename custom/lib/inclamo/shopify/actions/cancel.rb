@@ -13,6 +13,11 @@ module Inclamo
         POLL = 1
         NOT_CANCELLED = 'the store finished without cancelling the order'
 
+        # Refunded, a cancellation gives the money back as a refund does.
+        def self.at_stake(record)
+          :money if record.params['refund'] == true
+        end
+
         def initialize(sleeper: ->(seconds) { sleep(seconds) }, **rest)
           super(**rest)
           @sleeper = sleeper

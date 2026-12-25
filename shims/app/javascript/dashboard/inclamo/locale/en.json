@@ -138,6 +138,8 @@
       "no_summary": "Calculate the new total before saving.",
       "summary_changed": "The order changed in the store meanwhile. The new total is shown: check it and save again.",
       "store_refused": "Shopify refused the change.",
+      "amount_changed": "The order changed in the store meanwhile, and the refund comes to another amount. Nothing was refunded: calculate again.",
+      "attempt_open": "An earlier attempt on this order was not confirmed by Shopify, so nothing was done now. Check the order before trying again.",
       "unknown_preset": "This discount preset no longer exists. Reload the panel.",
       "customer_not_found": "This preset is for the customer of this conversation, who was not found in the store."
     },
@@ -202,7 +204,8 @@
       "PREVIEW_FAILED": "The cancellation details could not be confirmed. Retry before cancelling with a refund.",
       "RETRY": "Retry preview",
       "AMOUNT": "Refund on cancellation: {amount}",
-      "NO_REFUND": "No money will be refunded."
+      "NO_REFUND": "No money will be refunded.",
+      "SHIPPED": "Items of this order have shipped. Put them back in stock only if they came back."
     },
     "REFUND": {
       "TITLE": "Refund order {number}",
@@ -262,6 +265,7 @@
       "SCOPES_WRITE": "write_orders: cancel, refund, address, order tags and note. write_customers: customer tags and note. write_draft_orders and read_products: new and replacement orders. write_order_edits: change items and quantities. write_discounts: discount codes. read_locations and read_merchant_managed_fulfillment_orders: putting refunded items back in stock.",
       "CONFIRM": "Connect"
     },
+    "OPEN_CONVERSATION": "Open the conversation it was made from",
     "SENT_AS_IS": "What was sent can no longer be changed here: confirming again asks how that request ended."
   },
   "SETTINGS": {

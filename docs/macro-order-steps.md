@@ -70,6 +70,8 @@ conversation gets a private note naming the macro, the step and the reason:
 - the connected app lacks a scope, which the note names;
 - Shopify refused, with Shopify's own words, for example when nothing is left
   to refund because the macro already ran on this order;
+- an earlier refund, cancellation or replacement of this order is not
+  confirmed by Shopify yet, so nothing was done;
 - Shopify has not finished a cancellation yet, or did not confirm. Check the
   order in Shopify before telling the customer anything.
 - Shopify did the step, but the helpdesk failed right after it. The note says

@@ -9,6 +9,8 @@ const props = defineProps({
   conversationId: { type: [Number, String], required: true },
   order: { type: Object, required: true },
   canRefund: { type: Boolean, default: true },
+  // A cancellation of this order that is still open: the dialog shows it and sends it again.
+  openAttempt: { type: Object, default: null },
 });
 const emit = defineEmits(['done']);
 
@@ -34,12 +36,13 @@ const loadPreview = async () => {
   finally { if (ticket === generation) loading.value = false; }
 };
 const reset = () => {
-  Object.assign(form, { reason: 'CUSTOMER', refund: props.canRefund, restock: true, notify: false });
+  // What has shipped is not on the shelf: it goes back in stock only when the agent says so.
+  Object.assign(form, { reason: 'CUSTOMER', refund: props.canRefund, restock: !props.order.shipped, notify: false }, props.openAttempt?.again.params);
   loadPreview();
 };
 const build = () => ({ action_name: 'cancel', order_id: props.order.id, params: { ...form } });
 
-defineExpose({ open: () => frame.value.open() });
+defineExpose({ open: () => frame.value.open(props.openAttempt) });
 </script>
 
 <template>
@@ -68,7 +71,8 @@ defineExpose({ open: () => frame.value.open() });
     </label>
     <label class="flex items-center gap-2"><input v-model="form.refund" type="checkbox" :disabled="!canRefund" data-testid="inclamo-cancel-refund" @change="loadPreview" />{{ t('DIALOG.CANCEL.REFUND') }}</label>
     <p v-if="!canRefund" class="text-xs text-n-slate-11">{{ t('SETTINGS.ORDER_ROLES.REFUND_REQUIRED') }}</p>
-    <label class="flex items-center gap-2"><input v-model="form.restock" type="checkbox" />{{ t('DIALOG.CANCEL.RESTOCK') }}</label>
+    <p v-if="order.shipped" class="text-n-amber-11" data-testid="inclamo-cancel-shipped">{{ t('DIALOG.CANCEL.SHIPPED') }}</p>
+    <label class="flex items-center gap-2"><input v-model="form.restock" type="checkbox" data-testid="inclamo-cancel-restock" />{{ t('DIALOG.CANCEL.RESTOCK') }}</label>
     <label class="flex items-center gap-2"><input v-model="form.notify" type="checkbox" />{{ t('DIALOG.CANCEL.NOTIFY') }}</label>
   </ActionDialog>
 </template>

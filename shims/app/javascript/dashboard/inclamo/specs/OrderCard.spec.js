@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import OrderCard from '../components/OrderCard.vue';
-import { stubs, order, connection, agent, allowedAgent } from './helpers';
+import InclamoAPI from '../api';
+import { stubs, order, connection, agent, allowedAgent, flush } from './helpers';
 
 vi.mock('../api', () => ({ default: { performAction: vi.fn(), refundPreview: vi.fn() } }));
 
@@ -101,6 +102,19 @@ describe('OrderCard', () => {
     const notice = wrapper.find('[data-testid="inclamo-order-unknown"]');
     expect(notice.text()).toContain('Outcome unknown');
     expect(notice.find('a').attributes('href')).toContain('/orders/1');
+  });
+
+  it('opens a refund that was not confirmed instead of a new one, and has the order read again when an open attempt holds it back', async () => {
+    const attempt = { action: 'refund', action_id: 'action-open-0001', order_id: 'gid://shopify/Order/1', outcome: 'unknown', again: { params: { mode: 'full' }, amount: '54.0', currency: 'EUR' } };
+    InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'refused', refusal: 'attempt_open', result: {} } });
+    const wrapper = card({ openActions: [{ ...attempt, action: 'order_tags', action_id: 'action-open-0000', again: null }, attempt] });
+
+    await button(wrapper, 'refund').trigger('click');
+    await wrapper.find('[data-testid="dialog-confirm"]').trigger('click');
+    await flush();
+
+    expect(InclamoAPI.performAction.mock.calls.at(-1)[1].action_id).toBe('action-open-0001');
+    expect(wrapper.emitted('changed')).toHaveLength(1);
   });
 
   it('marks and unmarks the order the conversation is about', async () => {
