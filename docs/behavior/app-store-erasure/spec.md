@@ -134,7 +134,7 @@ On a valid request naming a shopper of a store by email, phone or both, the help
 
 ### Requirement: Data-request tickets and erasure tickets are the administrators'
 
-Tickets made by this capability SHALL live in an inbox of the account that only the account's administrators see, SHALL be told from shoppers' conversations by their inbox and a label, and SHALL NOT be held for the AI agent. Only an administrator of the account SHALL be able to delete, hold, lift a hold or mark a request answered; any other user SHALL be refused. Until a ticket is done it SHALL show the administrators the shopper's email and phone as Shopify gave them and SHALL link to each contact found.
+Tickets made by this capability SHALL live in an inbox of the account that only the account's administrators see, SHALL be told from shoppers' conversations by their inbox and a label, and SHALL NOT be held for the AI agent. Only an administrator of the account SHALL be able to delete, hold, lift a hold or mark a request answered; any other user SHALL be refused. Until a ticket is done it SHALL show the administrators the shopper's email and phone as Shopify gave them and SHALL link to each contact found. A ticket SHALL show and act on its own request only: nothing of a ticket opened before it SHALL stay on the screen, however late an answer about that one comes.
 
 #### Scenario: An agent of the team
 
@@ -145,6 +145,11 @@ Tickets made by this capability SHALL live in an inbox of the account that only 
 
 - **WHEN** an administrator opens a waiting erasure ticket
 - **THEN** they see the shopper's email and phone, the contacts found with links, the date of automatic deletion, and the actions "Delete" and "Hold"
+
+#### Scenario: From one ticket to another
+
+- **WHEN** an administrator goes from one shopper's ticket to another's, and the second request takes a while to load
+- **THEN** the first shopper's email, phone and actions are gone at once, and "Delete" then deletes the data of the second shopper and not of the first
 
 ### Requirement: An administrator deletes the shopper's data from the ticket
 
