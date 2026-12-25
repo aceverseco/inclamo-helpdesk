@@ -7,6 +7,7 @@
     "CONNECTING": "Connecting…",
     "LISTENING": "Listening…",
     "SPEAKING": "Speaking…",
+    "SOUND_OFF": "The sound is off. Press to turn it on.",
     "END": "End call",
     "AGAIN": "Call again",
     "TAP_TO_END": "Tap the orb to end the call.",

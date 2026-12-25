@@ -135,7 +135,7 @@ The widget SHALL retain native message delivery, uploads, session continuity and
 
 ### Requirement: Voice from the home screen
 
-The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default, only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents, marked as a voice call (a microphone, the words “Voice call with our AI agent” under its title and a moving sound wave), only when the switch is on, the account is listed and the account's live AI agent connection answers in the inbox. The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. From the press on, before the browser asks for the microphone and while the call lasts, the widget SHALL say that the visitor is talking to an AI agent. During the call the panel SHALL show an animated orb in the widget's colour (the Inclamo blue when that colour is grey or dark) that moves with the agent's voice; the orb SHALL be the call's button: pressing it ends the call, and pressing it after the call starts a new one. The helpdesk SHALL take at most `INCLAMO_WIDGET_VOICE_SESSION_LIMIT` requests for a session (6 by default) from one address for one website in 10 minutes, and SHALL answer the rest as a cap without asking the AI service. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
+The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default, only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents, marked as a voice call (a microphone, the words “Voice call with our AI agent” under its title and a moving sound wave), only when the switch is on, the account is listed and the account's live AI agent connection answers in the inbox. The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. From the press on, before the browser asks for the microphone and while the call lasts, the widget SHALL say that the visitor is talking to an AI agent. During the call the panel SHALL show an animated orb in the widget's colour (the Inclamo blue when that colour is grey or dark) that moves with the agent's voice; the orb SHALL be the call's button: pressing it ends the call, and pressing it after the call starts a new one. Ending the call, at any moment from the press on, SHALL turn the microphone off and leave the session, a session still being joined included, so that one visitor's panel never holds two calls. The panel SHALL say that it listens only once the agent is in the session; when the agent does not join within 20 seconds, the widget SHALL leave the session and say that voice is not available. When the browser does not let the agent's voice play, the panel SHALL say that the sound is off, with a button that turns it on. The helpdesk SHALL take at most `INCLAMO_WIDGET_VOICE_SESSION_LIMIT` requests for a session (6 by default) from one address for one website in 10 minutes, and SHALL answer the rest as a cap without asking the AI service. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
 
 #### Scenario: Visitor talks to the agent by voice
 
@@ -166,6 +166,21 @@ The editor SHALL offer a "Show the “Talk to us” button" switch on the home s
 
 - **WHEN** the browser asks for the microphone after the widget joined the session and the visitor refuses it
 - **THEN** the widget says the microphone is blocked, leaves the session and the visitor can still write in the chat
+
+#### Scenario: Visitor ends a call being set up and calls again
+
+- **WHEN** the visitor ends a call before it is joined and calls again at once
+- **THEN** only the second call is joined, and ending it leaves no session joined and the microphone off
+
+#### Scenario: The agent does not join
+
+- **WHEN** the widget joined the session and the agent is not in it within 20 seconds
+- **THEN** the widget never says that it listens, turns the microphone off, leaves the session and says voice is not available
+
+#### Scenario: The browser holds the sound back
+
+- **WHEN** the browser refuses to play the agent's voice
+- **THEN** the panel shows a button that says the sound is off, and pressing it turns the sound on without ending the call
 
 #### Scenario: Administrator turns voice on
 
