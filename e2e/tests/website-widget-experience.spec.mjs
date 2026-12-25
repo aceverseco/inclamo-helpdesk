@@ -646,6 +646,36 @@ test('The AI service has no voice', async ({ browser }) => {
   }
 });
 
+test('Visitor ends a call being set up and calls again', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  const shopper = await voiceVisitor(browser, voice.inbox);
+  // The first call's session is held back until the second call is under way.
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const answers = [];
+  await shopper.page.route(url => url.pathname === SESSIONS, async route => {
+    const first = answers.push(null) === 1;
+    const response = await route.fetch();
+    answers[first ? 0 : 1] = await response.json();
+    if (first) await held;
+    await route.fulfill({ response });
+  });
+  const joining = answer => shopper.sockets.filter(url => url.includes(answer.participant_token));
+
+  await shopper.talk.click();
+  await expect.poll(() => answers[0]).toBeTruthy();
+  await shopper.widget.getByRole('button', { name: 'End call' }).click();
+  await expect(shopper.said).toHaveText('The call has ended.');
+  await shopper.widget.getByRole('button', { name: 'Call again' }).click();
+  await expect.poll(() => answers[1] && joining(answers[1]).length > 0).toBe(true);
+  release();
+  // The stand-in's media address serves no media, so the second call is refused in words.
+  await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
+  expect(joining(answers[0])).toEqual([]);
+  await shopper.close();
+});
+
 test('Administrator turns voice on', async ({ page, browser }) => {
   await voiceReady();
   await voiceSetting(voice.inbox, false);

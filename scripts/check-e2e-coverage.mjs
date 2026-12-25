@@ -73,6 +73,10 @@ const FILES = {
 const ELSEWHERE = {
   'website-widget-experience › Voice from the home screen › Visitor blocks the microphone':
     'the browser asks for the microphone only after the widget joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("asks its helpdesk for a session, joins it, and only then turns the microphone on" and "says the microphone is blocked when the browser refuses it, and leaves the call")',
+  'website-widget-experience › Voice from the home screen › The agent does not join':
+    'the widget waits for the agent only after it joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says it listens only once the agent is in the room" and "leaves and says voice is not available when the agent does not join")',
+  'website-widget-experience › Voice from the home screen › The browser holds the sound back':
+    'needs the voice of an agent on a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says when the browser holds the sound back, and turns it on with a press")',
   'website-widget-experience › Voice from the home screen › Account is not in the rollout':
     'the test installation names every account in INCLAMO_WIDGET_VOICE_ACCOUNTS, as the other voice scenarios need; covered by custom/spec/requests/api/v1/accounts/inclamo/website_widgets_spec.rb ("offers the voice button only with the switch on, the account in the rollout and the AI agent answering in the inbox"), custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb (voice_off for an account the installation does not name) and shims/app/javascript/dashboard/inclamo/specs/WebsiteWidgetVoice.spec.js ("is not shown for an account outside the rollout")',
   'agent-inbox-selection › A change is never left half done › The helpdesk fails after the AI service accepted':
