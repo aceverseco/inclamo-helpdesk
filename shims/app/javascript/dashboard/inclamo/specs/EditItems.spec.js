@@ -204,6 +204,24 @@ describe('EditItemsDialog', () => {
     expect(find(wrapper, 'inclamo-edit-summary-added').text()).toContain('Snowboard · Ice: 1 added');
   });
 
+  it('adds a product once when the answer was lost and the same edit is saved from a dialog opened again', async () => {
+    InclamoAPI.editItemsPreview.mockResolvedValueOnce({ data: owedSummary() }).mockResolvedValue({ data: owedSummary({ total_after: money('3145.8'), balance: money('1399.9'), amount: '1399.9' }) });
+    InclamoAPI.performAction.mockRejectedValueOnce(new Error('network')).mockResolvedValue({ data: { outcome: 'accepted', action: 'edit_items', result: {} } });
+    const wrapper = await openDialog();
+    const addAndSave = async () => {
+      await addBoard(wrapper);
+      await calculate(wrapper);
+      await save(wrapper);
+    };
+    await addAndSave();
+    wrapper.findComponent({ name: 'Dialog' }).vm.close();
+    await wrapper.vm.open();
+    await addAndSave();
+
+    const [first, second] = InclamoAPI.performAction.mock.calls.map(call => call[1].action_id);
+    expect(second).toBe(first);
+  });
+
   it('offers an invoice when the customer owes, and sends it only without the notification', async () => {
     InclamoAPI.editItemsPreview.mockResolvedValue({ data: owedSummary() });
     InclamoAPI.performAction.mockResolvedValue({ data: { outcome: 'accepted', action: 'edit_items', result: { difference: 'owed', amount: '699.95', currency: 'UAH', invoice: 'sent' } } });

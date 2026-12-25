@@ -44,6 +44,7 @@ defineExpose({ open: () => frame.value.open(props.openAttempt) });
     :confirm-label="t('DIALOG.REPLACEMENT.CONFIRM')"
     :can-confirm="kept.length > 0"
     :build="build"
+    :about="order"
     @opened="reset"
     @done="record => emit('done', record)"
   >

@@ -38,7 +38,7 @@ An agent holding the new-order permission, and any administrator, SHALL be able 
 
 ### Requirement: The customer gets a payment link
 
-On confirmation the order SHALL be created in the store as unpaid, for that customer and their default address. The agent SHALL choose how the customer gets the payment link: the store emails its invoice to the customer's email, or the link is inserted into the reply the agent is writing. Emailing SHALL be offered only when the customer has an email. The helpdesk SHALL NOT mark the order as paid and SHALL NOT take a payment. When the store refuses to create the order, the dialog SHALL show the store's reason and nothing SHALL be created.
+On confirmation the order SHALL be created in the store as unpaid, for that customer and their default address. The agent SHALL choose how the customer gets the payment link: the store emails its invoice to the customer's email, or the link is inserted into the reply the agent is writing. Emailing SHALL be offered only when the customer has an email. The helpdesk SHALL NOT mark the order as paid and SHALL NOT take a payment. When the store refuses to create the order, the dialog SHALL show the store's reason and nothing SHALL be created. One confirmation SHALL create at most one order, also when no answer reached the browser and the agent confirms the same order again, in the same dialog or in one opened again.
 
 #### Scenario: Invoice sent by the store
 

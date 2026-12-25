@@ -31,7 +31,7 @@ test.beforeAll(async ({ playwright }) => {
   maya = await store.customer('Maya');
   noah = await store.customer('Noah');
   orders = {};
-  for (const [name, items] of [['view', 3], ['cancel', 1], ['refund', 1], ['address', 1], ['shipped', 1], ['replace', 3], ['stock', 2], ['lostRefund', 1], ['running', 1], ['held', 1], ['partly', 2]]) {
+  for (const [name, items] of [['view', 3], ['cancel', 1], ['refund', 1], ['address', 1], ['shipped', 1], ['replace', 3], ['stock', 2], ['lostRefund', 1], ['running', 1], ['held', 1], ['reopened', 1], ['partly', 2]]) {
     orders[name] = await store.order(maya, { items });
   }
   // Two units of each of three items: the first two items ship, the third does not.
@@ -332,6 +332,30 @@ test.describe('Refund an order fully or partly', () => {
     const again = await open(page, users.admin, orders.lostRefund.number);
     await expect(again.card.getByTestId('inclamo-order-unknown')).toHaveCount(0);
     expect((await again.card.getByTestId('inclamo-order-refunds').innerText()).replace(/,/g, '')).toContain((orders.lostRefund.total - 20).toFixed(2));
+  });
+
+  test('Dialog opened again without an answer', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.reopened.number);
+    const refund = async () => {
+      await enterAmount(page, card, '20');
+      await page.getByTestId('inclamo-refund-calculate').click();
+      await expect(page.getByTestId('inclamo-refund-preview')).toBeVisible({ timeout: 30_000 });
+      await confirm(page, /^Refund .+/);
+    };
+    // The helpdesk does what it was asked, and the browser never hears of it.
+    await page.route('**/inclamo/shopify/conversations/*/actions', async route => {
+      await route.fetch();
+      await route.abort();
+    }, { times: 1 });
+    await refund();
+    await expect(page.getByTestId('inclamo-action-message')).toContainText('outcome is unknown', { timeout: 30_000 });
+    expect(await refunded(orders.reopened)).toBe(20);
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+
+    await refund();
+    await expect(page.getByTestId('inclamo-action-dialog')).toHaveCount(0, { timeout: 30_000 });
+    expect((await store.read(orders.reopened)).refunds).toHaveLength(1);
+    await expect(card.getByTestId('inclamo-order-refunds')).toBeVisible({ timeout: 30_000 });
   });
 
   test('Another refund while one is not confirmed', async ({ page }) => {

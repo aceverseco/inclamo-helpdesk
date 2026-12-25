@@ -177,6 +177,105 @@ describe('ActionDialog', () => {
   });
 });
 
+describe('A dialog closed without an answer and opened again', () => {
+  const lost = () => InclamoAPI.performAction.mockRejectedValueOnce(new Error('network'));
+  const reopen = async wrapper => {
+    wrapper.findComponent({ name: 'Dialog' }).vm.close();
+    wrapper.vm.open();
+    await flush();
+  };
+  const refund = async (wrapper, amount) => {
+    InclamoAPI.refundPreview.mockResolvedValue({ data: { amount, currency: 'EUR', destinations: [] } });
+    await wrapper.find('[data-testid="inclamo-refund-mode-amount"]').setValue();
+    await wrapper.find('[data-testid="inclamo-refund-amount"]').setValue(amount);
+    await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+    await flush();
+    await confirm(wrapper);
+  };
+  const ids = () => InclamoAPI.performAction.mock.calls.map(call => call[1].action_id);
+  beforeEach(() => InclamoAPI.performAction.mockReset().mockResolvedValue(accepted));
+
+  it('sends the same refund under the same id, so the money goes back once', async () => {
+    lost();
+    InclamoAPI.refundPreview.mockResolvedValue({ data: { amount: '20.0', currency: 'EUR', destinations: [] } });
+    // Opened for what an items edit left due back, then for the same amount typed in.
+    const wrapper = await open(RefundDialog, {}, { amount: '20.0', currency: 'EUR' });
+    await wrapper.find('[data-testid="inclamo-refund-calculate"]').trigger('click');
+    await flush();
+    await confirm(wrapper);
+    await reopen(wrapper);
+    expect(wrapper.find('[data-testid="inclamo-action-form"]').attributes('disabled')).toBeUndefined();
+    await wrapper.find('[data-testid="inclamo-refund-restock"]').setValue(true);
+    await refund(wrapper, '20');
+
+    expect(ids()[1]).toBe(ids()[0]);
+    expect(wrapper.emitted('done')).toHaveLength(1);
+    // Answered by now: the same amount once more is a refund of its own.
+    await reopen(wrapper);
+    await refund(wrapper, '20');
+    expect(ids()[2]).not.toBe(ids()[0]);
+  });
+
+  it('sends a refund of another amount as a new one, and still knows the first', async () => {
+    lost();
+    const wrapper = await open(RefundDialog);
+    await refund(wrapper, '20');
+    await reopen(wrapper);
+    await refund(wrapper, '30');
+    expect(sent().params.amount).toBe('30');
+    expect(ids()[1]).not.toBe(ids()[0]);
+    expect(wrapper.emitted('done')).toHaveLength(1);
+
+    await reopen(wrapper);
+    await refund(wrapper, '20');
+    expect(ids()[2]).toBe(ids()[0]);
+  });
+
+  it('takes the same amount for a new refund once the panel was read again and shows the order as it is', async () => {
+    lost();
+    const wrapper = await open(RefundDialog);
+    await refund(wrapper, '20');
+    wrapper.findComponent({ name: 'Dialog' }).vm.close();
+    await wrapper.setProps({ order: order({ refundable: { amount: '34.0', currency: 'EUR' } }) });
+    await reopen(wrapper);
+    await refund(wrapper, '20');
+
+    expect(ids()[1]).not.toBe(ids()[0]);
+  });
+
+  it('knows the request while it is on its way, whatever the panel shows meanwhile', async () => {
+    let answer;
+    InclamoAPI.performAction.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    const wrapper = await open(RefundDialog);
+    await refund(wrapper, '20');
+    await wrapper.setProps({ order: order() });
+    await reopen(wrapper);
+    await refund(wrapper, '20');
+
+    expect(ids()).toHaveLength(2);
+    expect(ids()[1]).toBe(ids()[0]);
+    answer(accepted);
+    await flush();
+  });
+
+  it('sends the same replacement under the same id, and one of other items as a new one', async () => {
+    const mug = '[data-testid="inclamo-replacement-quantity-gid://shopify/LineItem/1"]';
+    lost();
+    lost();
+    const wrapper = await open(ReplacementDialog);
+    await confirm(wrapper);
+    await reopen(wrapper);
+    await wrapper.find(mug).setValue('1');
+    await confirm(wrapper);
+    await reopen(wrapper);
+    await confirm(wrapper);
+
+    const [all, one, again] = ids();
+    expect(one).not.toBe(all);
+    expect(again).toBe(all);
+  });
+});
+
 describe('An attempt of the same action that is still open', () => {
   const preview = { data: { amount: '54.0', currency: 'EUR', destinations: [] } };
   const attempt = (action, params, sum = {}) => ({ action, action_id: 'action-open-0001', order_id: 'gid://shopify/Order/1', outcome: 'unknown', again: { params, ...sum } });

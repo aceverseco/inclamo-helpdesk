@@ -53,7 +53,7 @@ An agent holding the order-actions role, and any administrator, SHALL be able to
 
 ### Requirement: The money difference is shown and settled
 
-Before saving the agent SHALL see the order's new total and the difference as the store calculates it: an amount the customer owes, an amount due back to the customer, or no difference. The agent SHALL be able to have the store notify the customer of the change. When the customer owes an amount, the agent SHALL be able to have the store email an invoice for it. When an amount is due back, saving SHALL NOT refund it; the panel SHALL say how much is due and SHALL offer the refund dialog with that amount. An unshipped item taken off the order SHALL go back to stock.
+Before saving the agent SHALL see the order's new total and the difference as the store calculates it: an amount the customer owes, an amount due back to the customer, or no difference. The agent SHALL be able to have the store notify the customer of the change. When the customer owes an amount, the agent SHALL be able to have the store email an invoice for it. When an amount is due back, saving SHALL NOT refund it; the panel SHALL say how much is due and SHALL offer the refund dialog with that amount. An unshipped item taken off the order SHALL go back to stock. When no answer reached the browser and the agent saves the same edit again, in the same dialog or in one opened again, a product SHALL be added once.
 
 #### Scenario: Customer owes more
 

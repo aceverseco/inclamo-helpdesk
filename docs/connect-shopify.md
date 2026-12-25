@@ -202,6 +202,11 @@ steps 1 and 2 lifts that.
   "Outcome unknown", and another one of that order is refused until it is
   known how the first ended. Open the same action again in that conversation:
   it sends the same request, which Shopify carries out at most once.
+- **The helpdesk did not answer.** When its answer does not reach the browser,
+  confirm the same again: a refund, a replacement, a new order, an added item
+  or a discount code is still made once. Another amount or other items are a
+  new request, and so is anything confirmed after the panel has refreshed: it
+  shows by then what was done.
 - **New orders.** From a conversation an agent can build an order for its
   customer: products from your catalogue (searched by title or SKU), one
   discount for the whole order (a percentage or an amount), a shipping charge

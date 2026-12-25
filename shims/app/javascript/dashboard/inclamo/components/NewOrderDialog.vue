@@ -151,6 +151,7 @@ defineExpose({ open });
     :confirm-label="t('NEW_ORDER.CONFIRM')"
     :can-confirm="canConfirm"
     :build="build"
+    :about="customer"
     @opened="reset"
     @done="done"
   >

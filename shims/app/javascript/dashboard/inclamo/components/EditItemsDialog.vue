@@ -140,6 +140,7 @@ defineExpose({ open: () => frame.value.open() });
     :confirm-label="t('EDIT_ITEMS.CONFIRM')"
     :can-confirm="canConfirm"
     :build="build"
+    :about="order"
     @opened="reset"
     @refused="refused"
     @done="record => emit('done', record)"

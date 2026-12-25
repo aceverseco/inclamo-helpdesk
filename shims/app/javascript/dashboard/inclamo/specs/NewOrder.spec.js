@@ -290,6 +290,28 @@ describe('NewOrderDialog', () => {
     expect(wrapper.emitted('done')).toHaveLength(1);
   });
 
+  it('makes the same order once when its answer was lost and the dialog was opened again, and a new one of other items', async () => {
+    InclamoAPI.performAction.mockRejectedValueOnce(new Error('network')).mockResolvedValue(accepted());
+    const wrapper = await open();
+    const make = async quantity => {
+      await addMug(wrapper);
+      await find(wrapper, 'inclamo-new-order-quantity').setValue(quantity);
+      await calculate(wrapper);
+      await find(wrapper, 'inclamo-new-order-delivery-email').setValue(true);
+      await confirm(wrapper);
+      wrapper.findComponent({ name: 'Dialog' }).vm.close();
+      await wrapper.vm.open();
+    };
+    await make('1');
+    await make('1');
+    await make('2');
+
+    const [first, second, other] = InclamoAPI.performAction.mock.calls.map(call => call[1].action_id);
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+    expect(wrapper.emitted('done')).toHaveLength(2);
+  });
+
   it('makes one line of a variant that the order held on several lines', async () => {
     InclamoAPI.newOrderPrefill.mockResolvedValue({
       data: { order_number: '#1001', lines: [{ product: mug, variant: mug.variants[0], quantity: 1 }, { product: mug, variant: mug.variants[0], quantity: 2 }], skipped: [] },
