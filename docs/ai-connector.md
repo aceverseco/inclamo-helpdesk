@@ -298,9 +298,10 @@ conversation as any other. Read it on the conversation's first turn only.
 An addition to contract 1 (§9). An AI service that does not implement it
 keeps working: the comments are then the team's to answer.
 
-Where an administrator has set comments up (`docs/meta-comments.md`), the
-helpdesk asks the AI service about each shopper's unanswered comments under a
-Facebook or Instagram post. There are two calls: this one, by which the helpdesk
+Where an administrator has set comments up and the operator of the helpdesk lets
+the AI answer them in the account (`docs/meta-comments.md`), the helpdesk asks the
+AI service about each shopper's unanswered comments under a Facebook or Instagram
+post. There are two calls: this one, by which the helpdesk
 hands over a **turn**, and the one of §5.6, by which the AI service gives its
 **decision** back a moment later. Both are plain HTTP with the token the AI
 service got when the connection was registered (§1.2, `bot.access_token`).
@@ -1109,9 +1110,9 @@ curl -i -X POST "$SERVICE_URL/connections/$CONNECTION_ID/comment-turns" \
 | your server gives no answer, or `503` | the same decision again, not later than ten minutes after the turn |
 
 **With a helpdesk.** Connect the AI service to a helpdesk whose operator has
-offered comments to the account (`docs/meta-comments.md`), set the comments of a
-test Page up with **A person checks first**, and write a comment from another
-person's account: the draft appears on the **Comments** page. The helpdesk's log
+offered comments to the account and lets the AI answer them there
+(`docs/meta-comments.md`), set the comments of a test Page up with
+**A person checks first**, and write a comment from another person's account: the draft appears on the **Comments** page. The helpdesk's log
 has a line `comment turn {turn_id}: …` for every decision, with the kind of comment
 and the outcome or the refusal, and never the text.
 

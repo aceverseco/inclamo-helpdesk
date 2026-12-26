@@ -102,10 +102,20 @@ module Inclamo
       def post(publication)
         return publication if publication.is_a?(MetaCommentPost)
 
+        keep_username(publication)
         @setup.posts.find_or_initialize_by(publication_id: publication.id).tap do |post|
           post.update!(kind: publication.type, caption: publication.caption&.first(ApplicationRecord::MAX_TEXT_COLUMN_LENGTH),
                        permalink: publication.permalink, preview_url: publication.preview_url, published_at: publication.published_at)
         end
+      end
+
+      # A publication of Instagram's names its account; where Meta left that out it
+      # goes by the name of the Page (Listing).
+      def keep_username(publication)
+        name = publication.account_name
+        return if @setup.network != 'instagram' || name.blank? || name == @setup.username
+
+        @setup.update!(username: name) unless name == @setup.inbox.name
       end
 
       def take_shoppers(remote)

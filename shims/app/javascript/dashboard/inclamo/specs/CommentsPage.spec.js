@@ -11,7 +11,7 @@ import en from '../locale/en.json';
 import uk from '../locale/uk.json';
 import { flush, RouterLinkStub, SettingsHeaderStub } from './helpers';
 import { allById, byId, dialogStubs, FACEBOOK, INSTAGRAM, later, refusal, teachDialog } from './publicationHelpers';
-import { buttonsOf, comments, DEAD, facebook, instagram, nameOf, RECEIVES_ONLY, REFUSED, row, setup, showPage, startHelpdesk, textOf, unread } from './commentHelpers';
+import { buttonsOf, comments, DEAD, facebook, instagram, nameOf, OF_THE_AI, RECEIVES_ONLY, REFUSED, row, setup, showPage, startHelpdesk, textOf, unread } from './commentHelpers';
 
 vi.mock('dashboard/composables/store', async () => {
   const { ref: made } = await import('vue');
@@ -91,6 +91,25 @@ describe('a source on the comments page', () => {
     // Neither a permission by Meta's name nor a text that is missing.
     expect(one.html()).not.toMatch(/pages_|instagram_|COMMENTS\./);
     expect(helpdesk.writes()).toEqual([]);
+  });
+
+  it.each([
+    ['is on', {}, 'on', ['On since Dec 1, 2026']],
+    ['is on, whatever was chosen while the AI was on', { setup: setup({ modes: { link_request: 'automatic' }, no_answer: 'skip' }) }, 'on', ['On since Dec 1, 2026']],
+    ['may receive no more', { access: REFUSED }, 'permission', ['Stopped', 'New comments do not come in.', 'not allowed to receive comments']],
+    ['was cut off by Facebook', { access: DEAD }, 'reconnect', ['Stopped', 'New comments do not come in. Facebook no longer accepts the access']],
+  ])('says where the AI is off for comments that the team answers them, and nothing of an AI, when it %s', async (_, facts, state, said) => {
+    await show([facebook({ setup: setup(), ...facts }), instagram()], { ai: false });
+
+    const one = row(wrapper, FACEBOOK);
+    expect(one.attributes('data-state')).toBe(state);
+    [...said, en.COMMENTS.TEAM.ANSWERS].forEach(words => expect(textOf(one)).toContain(words));
+    expect(textOf(one)).not.toContain('choices below');
+    expect(one.find('[data-mode], [data-no-answer], select').exists()).toBe(false);
+    // One that is not set up has nobody to name yet.
+    expect(byId(row(wrapper, INSTAGRAM), 'comments-team').exists()).toBe(false);
+    expect(textOf(byId(wrapper, 'comments-page'))).not.toMatch(OF_THE_AI);
+    expect(one.html()).not.toContain('COMMENTS.');
   });
 
   it('stands under its Page, beside the other one, each with its own state', async () => {

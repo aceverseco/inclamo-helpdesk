@@ -110,7 +110,7 @@ class Inclamo::MetaCommentTurn < ApplicationRecord
     return ['cancelled', comment_settled] if comment_settled
     return %w[stale binding_changed] unless thread.post.chosen_revision == binding_revision
 
-    %w[cancelled ai_disconnected] unless Inclamo::AiConnection.active_for(thread.account_id)
+    %w[cancelled ai_disconnected] unless Inclamo::Meta::Comments.ai_connection(thread.account_id)
   end
 
   # Why the comment waits for no reply any more, or nil.

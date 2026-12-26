@@ -15,7 +15,7 @@ A reply SHALL go by itself only when the store bears out every word it has of a 
 
 ### Requirement: Eligibility is checked at dispatch
 
-At the moment of sending, everything SHALL be looked at again: that the comment is there, visible and unanswered, that no other one of the shopper waits, that the thread has been the agent's all the time, that the publication has the same product or link, that the store still says what the reply says, that such comments are still answered by the AI, and that Meta lets the store reply. A reply that no longer holds SHALL NOT be sent; when Meta refuses it, it SHALL be a draft with the reason. A reply of which Meta did not say whether it was published SHALL NOT be sent again: the next look at the comments SHALL settle it, the agent SHALL NOT be asked about that shopper by itself before, and when the look does not find the reply, the thread SHALL go to the team.
+At the moment of sending, everything SHALL be looked at again: that the comment is there, visible and unanswered, that no other one of the shopper waits, that the thread has been the agent's all the time, that the publication has the same product or link, that the store still says what the reply says, that the AI may still answer comments of the account and such comments by itself, and that Meta lets the store reply. A reply that no longer holds SHALL NOT be sent; when Meta refuses it, it SHALL be a draft with the reason. A reply of which Meta did not say whether it was published SHALL NOT be sent again: the next look at the comments SHALL settle it, the agent SHALL NOT be asked about that shopper by itself before, and when the look does not find the reply, the thread SHALL go to the team.
 
 #### Scenario: Work changes while waiting
 

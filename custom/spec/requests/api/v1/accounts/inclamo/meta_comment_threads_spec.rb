@@ -306,6 +306,19 @@ RSpec.describe 'Inclamo comment threads API', type: :request do
       )
     end
 
+    it 'names the Instagram account that answers, and not the Page it is linked to' do
+      take_comments(instagram, remote_comment('18001', by: MetaCommentStubs::INSTAGRAM_ALICE),
+                    remote_comment('18002', by: MetaCommentStubs::INSTAGRAM_STORE, text: '99 EUR', at: written_at + 1.minute, parent_id: '18001',
+                                            parent_author_id: MetaCommentStubs::INSTAGRAM_ALICE.first))
+
+      thread = ask("/#{thread_of('18001', in_setup: instagram).id}")
+
+      expect(thread['account_name']).to eq('example.boots')
+      expect(thread['post']['publication']['account_name']).to eq('example.boots')
+      expect(thread['comments'].pluck('author_name')).to eq(%w[alice.a example.boots])
+      expect(ask['sources'].pluck('name')).to eq(['Example Boots', 'example.boots'])
+    end
+
     it 'says where a reply on Instagram really lands and how it begins there' do
       take_comments(instagram, remote_comment('18001', by: MetaCommentStubs::INSTAGRAM_BOB),
                     remote_comment('18002', by: MetaCommentStubs::INSTAGRAM_ALICE, at: written_at + 1.minute, parent_id: '18001',

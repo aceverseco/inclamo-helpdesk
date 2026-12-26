@@ -208,6 +208,14 @@ sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdes
 - Taking an account out of the variable, in the same way, is the way back. A
   reply that waits to be sent then fails with the reason.
 
+## Comments under Facebook and Instagram posts
+
+Two variables of the same file, written the same way and empty by default, open
+them: `INCLAMO_META_COMMENT_ACCOUNTS` names the accounts that are offered comments,
+and `INCLAMO_META_COMMENT_AI_ACCOUNTS` those among them whose comments a connected
+AI agent may answer; in the others people do. Read [meta-comments.md](meta-comments.md)
+first: switching comments on at Meta has an order.
+
 ## What the instance does not report
 
 The instance sends nothing about itself to Chatwoot's hub or to any other

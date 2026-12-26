@@ -10,6 +10,10 @@ module Inclamo
       # empty by default. Until Meta approves the permissions, only people with
       # a role in the installation's Facebook app can grant them.
       ACCOUNTS_VARIABLE = 'INCLAMO_META_COMMENT_ACCOUNTS'
+      # Those of them whose comments the connected AI service may answer, named
+      # the same way; nobody's by default. Elsewhere people answer them all, and
+      # an administrator reads nothing of an AI there.
+      AI_ACCOUNTS_VARIABLE = 'INCLAMO_META_COMMENT_AI_ACCOUNTS'
 
       # The kinds of comments an administrator decides about, and the decisions:
       # a person checks the reply first, or it is sent by itself.
@@ -21,6 +25,9 @@ module Inclamo
       # What an administrator lets happen to a question of the chosen kinds that
       # the AI has no answer to: the team gets it, or nobody is called.
       NO_ANSWER = %w[staff skip].freeze
+      # What nobody has to choose, and all that is taken where the AI is off: once
+      # it is switched on, a person checks each of its drafts.
+      CAREFUL = { modes: CHOSEN.index_with('draft').merge(FIXED), no_answer: 'staff' }.freeze
 
       # The permissions without which comments do not come in, and those without
       # which nothing can be answered or hidden.
@@ -47,15 +54,35 @@ module Inclamo
       module_function
 
       def offered_to?(account_id)
-        offered.include?('*') || offered.include?(account_id.to_s)
+        named?(ACCOUNTS_VARIABLE, account_id)
       end
 
       def any_offered?
-        offered.any?
+        named(ACCOUNTS_VARIABLE).any?
       end
 
-      def offered
-        ENV.fetch(ACCOUNTS_VARIABLE, '').split(',').map(&:strip).compact_blank
+      def ai_offered_to?(account_id)
+        named?(AI_ACCOUNTS_VARIABLE, account_id)
+      end
+
+      # The AI services that may answer comments: everything the AI does about
+      # comments asks here, so an account taken out of the list is as one
+      # without a service from that moment on.
+      def ai_connections
+        ids = named(AI_ACCOUNTS_VARIABLE)
+        ids.include?('*') ? AiConnection.active : AiConnection.active.where(account_id: ids)
+      end
+
+      def ai_connection(account_id)
+        ai_connections.find_by(account_id: account_id)
+      end
+
+      def named(variable)
+        ENV.fetch(variable, '').split(',').map(&:strip).compact_blank
+      end
+
+      def named?(variable, account_id)
+        named(variable).intersect?(['*', account_id.to_s])
       end
 
       # Whether this helpdesk can take comments in: Meta signs its notices with
@@ -73,6 +100,7 @@ module Inclamo
 
         CHOSEN.index_with { |kind| choice[kind] }.merge(FIXED)
       end
+      private_class_method :named, :named?
     end
   end
 end

@@ -7,17 +7,20 @@
 // against docs/ai-connector.md §1.7, keeps it until the test decides it with the
 // bot's token (§5.6), and tells what else it received. Meta is the stand-in of
 // e2e/stand-in-meta. Every test connects both anew in the account "E2E Comments"
-// and removes them afterwards (e2e/lib/comments.mjs). The product of one test is
-// the development store's.
+// and removes them afterwards (e2e/lib/comments.mjs); where the AI is off for
+// comments, that is "E2E Comments Second". The product of one test is the
+// development store's.
 import { test, expect } from '@playwright/test';
-import { proxy, bench, runTag } from '../lib/helpdesk.mjs';
+import { proxy, bench, runTag, signIn, users } from '../lib/helpdesk.mjs';
 import { standIn } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 import { editor, save, writeLink } from '../lib/publications.mjs';
-import { meta, facebook, person, facebookPost } from '../lib/meta.mjs';
+import { meta, facebook, person, facebookPost, ALL_PERMISSIONS } from '../lib/meta.mjs';
 import {
-  AUTOMATIC, DRAFTS, ITEMS, account, admin, agent, openHelpdesk, disconnectAll, staffed, setUp, postOf, asks, taken, refresh, detailOf, threadOnce,
-  repliesUnder, doneAtMeta, expectNoConversation, connectAgent, questionAbout, decide, prepared, draftCard, owner, item, words, openThreads, openThread, send,
+  AUTOMATIC, COMMENTS, DRAFTS, ITEMS, THREADS, account, admin, agent, elsewhere, secondAccount,
+  openHelpdesk, disconnectAll, connect, staffed, setUp, postOf, asks, taken, refresh, detailOf, threadOnce,
+  repliesUnder, doneAtMeta, expectNoConversation, connectAgent, questionAbout, decide, prepared,
+  threadsPage, threadCard, filterBy, draftCard, owner, item, words, openThreads, openThread, send,
 } from '../lib/comments.mjs';
 
 test.describe.configure({ timeout: 300_000 });
@@ -121,6 +124,82 @@ test.describe('An AI turn is explicitly authorized for comments', () => {
       await expect(page.getByTestId('comment-draft-text')).toHaveValue(`It costs 150 ${store.currency}: ${product.url}`);
       expect(await repliesUnder(post, shop)).toHaveLength(1);
     });
+  });
+});
+
+// --- The operator decides where the AI answers comments -----------------------------
+
+// What a person reads there speaks of no AI.
+const expectNoAi = async where => expect(await where.innerText()).not.toMatch(/\bAI\b|draft|by itself/i);
+
+test.describe('The operator decides where the AI answers comments', () => {
+  test('Setup where the AI is off', async ({ page }, info) => {
+    const shop = await connect('People alone', ALL_PERMISSIONS, elsewhere);
+    const id = facebook(shop);
+    const setupOf = async () => (await elsewhere.get(COMMENTS)).body.sources.find(source => source.id === id).setup;
+    expect((await elsewhere.get(`${COMMENTS}?fresh=1`)).body).toMatchObject({ receiver: true, ai: false });
+    // Nothing but the careful choice is taken, also from outside the page.
+    for (const choice of [{ modes: AUTOMATIC }, { modes: DRAFTS, no_answer: 'skip' }]) {
+      expect(await elsewhere.post(COMMENTS, { source: id, ...choice })).toMatchObject({ status: 422, body: { error: 'ai_not_offered' } });
+    }
+    expect(await setupOf()).toBeNull();
+
+    await signIn(page, users.admin);
+    await page.goto(`/app/accounts/${secondAccount}/settings/comments`);
+    const card = page.locator(`[data-testid="comments-source"][data-source="${id}"]`);
+    await expect(card).toHaveAttribute('data-state', 'off', { timeout: 45_000 });
+    await card.getByTestId('comments-setup').click();
+    const wizard = page.getByTestId('comments-wizard');
+    for (const said of ['Your team answers all comments', 'Earlier comments are not taken in', 'The settings of private messages stay as they are']) await expect(wizard).toContainText(said);
+    await expect(wizard.locator('input')).toHaveCount(0);
+    await expect(page.getByTestId('comments-next')).toHaveCount(0);
+    await expectNoAi(wizard);
+    await page.screenshot({ path: info.outputPath('comments-wizard-people.png') });
+    await expect(page.getByTestId('comments-confirm')).not.toHaveAttribute('aria-disabled', 'true');
+    await page.getByTestId('comments-confirm').click();
+
+    await expect(card).toHaveAttribute('data-state', 'on');
+    await expect(wizard).toBeHidden();
+    await expect(card).toContainText('Your team answers all comments');
+    await expect(card.getByTestId('comments-no-answer')).toHaveCount(0);
+    await expectNoAi(page.getByTestId('comments-page'));
+    await page.screenshot({ path: info.outputPath('comments-settings-people.png') });
+
+    // With this it begins once the operator switches the AI on.
+    expect(await setupOf()).toMatchObject({ modes: DRAFTS, no_answer: 'staff', subscription: { status: 'active' } });
+    expect(await elsewhere.patch(COMMENTS, { source: id, no_answer: 'skip' })).toMatchObject({ status: 422, body: { error: 'ai_not_offered' } });
+    expect(await setupOf()).toMatchObject({ no_answer: 'staff' });
+  });
+
+  test('Comments answered by people where the AI is off', async ({ page }, info) => {
+    // The agent answers private messages in both accounts, and comments in one.
+    const { shop: withAi, post: askedAbout } = await postOf('Switched on');
+    await connectAgent(withAi);
+    const shop = await connect('Switched off', ALL_PERMISSIONS, elsewhere);
+    const connection = await connectAgent(shop, elsewhere, secondAccount);
+    await setUp(facebook(shop), DRAFTS, elsewhere);
+    const post = facebookPost({ on: shop, caption: 'A lamp people speak for' });
+    await meta.publish(post);
+    const external = await meta.comment(post, { by: person('Anna Example'), text: 'Is it made of oak?' });
+    const comment = await taken('Is it made of oak?', elsewhere);
+
+    // The later question of the other account has reached the agent, and this one has not.
+    await asks(askedAbout, 'Is it made of pine?', person('Boris Example'));
+    await questionAbout('Is it made of pine?');
+    expect(await standIn.commentTurns(secondAccount)).toEqual([]);
+    expect(await noted(connection, 'delivery')).toEqual([]);
+    expect(await elsewhere.post(`${THREADS}/${comment.thread.id}/draft`, {})).toMatchObject({ status: 409, body: { error: 'ai_unavailable' } });
+
+    await openThreads(page, users.admin, secondAccount);
+    await openThread(page, comment.thread);
+    for (const part of [owner(page), draftCard(page), page.getByTestId('comment-prepare'), filterBy(page, 'drafts'), filterBy(page, 'handed')]) await expect(part).toHaveCount(0);
+    await expectNoAi(threadsPage(page));
+    await page.screenshot({ path: info.outputPath('comments-people.png') });
+    await words(page).fill('It is, from top to bottom');
+    expect((await send(page)).status).toBe(201);
+    await expect(threadCard(page, comment.thread)).toHaveAttribute('data-status', 'answered');
+    await expectNoAi(threadsPage(page));
+    expect(await repliesUnder(post, shop)).toEqual([{ under: external, text: 'It is, from top to bottom' }]);
   });
 });
 

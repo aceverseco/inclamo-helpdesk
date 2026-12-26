@@ -428,6 +428,14 @@ RSpec.describe Inclamo::Meta::CommentDecision do
       Inclamo::AiConnection.active_for(account.id).update!(state: 'disconnected')
       expect_closed
     end
+
+    it 'is about an account where the operator has switched the AI off for comments since' do
+      turn
+      offering_comments(ai: '') { expect_closed }
+
+      expect(ending(turn)).to eq(%w[cancelled ai_disconnected])
+      expect(turn.thread.reload.owner).to eq('ai')
+    end
   end
 
   describe 'a decision that does not read' do

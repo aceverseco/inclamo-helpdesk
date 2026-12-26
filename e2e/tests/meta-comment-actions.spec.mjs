@@ -55,7 +55,9 @@ test.describe('A public reply identifies its true audience', () => {
     await openThreads(page);
     await openThread(page, target.thread);
     await expectTarget(page, target);
-    for (const said of ['Public', shop.name, text]) await expect(page.getByTestId('comment-audience')).toContainText(said);
+    // Instagram publishes it as the Instagram account, not as the Page it is linked to.
+    for (const said of [`Public · from ${shop.username} ·`, text]) await expect(page.getByTestId('comment-audience')).toContainText(said);
+    await expect(page.getByTestId('comment-audience')).not.toContainText(shop.name);
     await expect(page.getByTestId('comment-place')).toContainText('under the first comment');
     await expect(page.getByTestId('comment-place')).toContainText('@boris.example');
     await expect(item(page, target).getByTestId('comment-elsewhere')).toBeVisible();

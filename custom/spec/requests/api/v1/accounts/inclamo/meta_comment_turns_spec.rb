@@ -191,6 +191,34 @@ RSpec.describe 'Inclamo AI turns on comments API', type: :request do
     end
   end
 
+  describe 'where the operator has the AI off for comments' do
+    around { |example| offering_comments(ai: '0') { example.run } }
+
+    it 'says that there is no AI service, and nothing of what the AI wrote before' do
+      take_comments(setup, remote_comment('1001_1'),
+                    remote_comment('1001_901', by: MetaCommentStubs::STORE, text: 'Yes', at: MetaCommentStubs::WRITTEN_AT + 1.minute,
+                                               parent_id: '1001_1', parent_author_id: MetaCommentStubs::ALICE.first))
+      reply = question.actions.create!(operation_id: 'a', kind: 'reply', text: 'Yes', state: 'done', external_id: '1001_901')
+      ai_turn(question, state: 'sent', action: reply)
+
+      expect(shown).to include('ai' => { 'available' => false, 'problem' => 'not_connected' }, 'ai_left' => nil, 'draft' => nil)
+      expect(shown['comments'].pluck('by_ai')).to eq([false, false])
+    end
+
+    it 'prepares no draft and publishes none' do
+      reply = stub_reply
+
+      press("comment-threads/#{thread.id}/draft")
+      expect(refused('ai_unavailable', 409)).to be(true)
+      expect(thread.turns).to be_empty
+
+      approve
+      expect(refused('ai_unavailable', 409)).to be(true)
+      expect(ending(turn)).to eq(%w[cancelled ai_disconnected])
+      expect(reply).not_to have_been_requested
+    end
+  end
+
   describe 'the filters' do
     def found(filter, as: agent)
       ask('comment-threads', as: as, filter: filter)['threads'].map { |one| one['author']['name'] }

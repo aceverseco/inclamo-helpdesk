@@ -4,7 +4,8 @@
 # Instagram accounts (capability meta-comment-access): what Meta allows for
 # each, taking a new login for it, setting them up, and changing what happens
 # when the AI has no answer. For administrators, in the accounts the
-# installation offers them to. No answer holds a token.
+# installation offers them to. Where it has the AI off for comments, nothing
+# about the AI can be chosen. No answer holds a token.
 class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Inclamo::MetaAnswers
   include ::Inclamo::RequireAdministrator
@@ -24,15 +25,14 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
   # GET .../meta/comments?fresh=1
   def index
     page = ::Inclamo::Meta::CommentSources.new(Current.account.id, sources, fresh: params[:fresh].to_s == '1')
-    render json: {
-      app: ::Inclamo::Meta.app_token.present?, receiver: ::Inclamo::Meta::Comments.receiver_ready?, sources: page.call
-    }
+    render json: { app: ::Inclamo::Meta.app_token.present?, receiver: ::Inclamo::Meta::Comments.receiver_ready?, ai: ai?, sources: page.call }
   end
 
   # POST .../meta/comments { source, modes: { product_question, link_request }, no_answer: 'staff' }
   # The last step of the wizard; nothing before it reaches the helpdesk.
   def create
     choice = { modes: chosen_modes, no_answer: chosen_no_answer(unsaid: 'staff') }
+    refuse!(:ai_not_offered) unless ai? || choice == ::Inclamo::Meta::Comments::CAREFUL
     return answer_set_up(choice) if setup
 
     refuse!(:receiver_not_ready) unless ::Inclamo::Meta::Comments.receiver_ready?
@@ -49,6 +49,7 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
   # part in it. It counts for what the AI decides from now on.
   def update
     no_answer = chosen_no_answer
+    refuse!(:ai_not_offered) unless ai?
     row = setup || refuse!(:not_set_up)
     row.update!(no_answer: no_answer)
     render json: { source: present }
@@ -92,6 +93,11 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
 
   def refuse_unless_offered
     refuse!(:not_offered, :not_found) unless ::Inclamo::Meta::Comments.offered_to?(Current.account.id)
+  end
+
+  # Whether the AI may answer comments of the account, connected or not.
+  def ai?
+    ::Inclamo::Meta::Comments.ai_offered_to?(Current.account.id)
   end
 
   def answer_silence

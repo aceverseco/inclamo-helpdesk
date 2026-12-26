@@ -291,6 +291,25 @@ RSpec.describe Inclamo::Meta::CommentIntake do
     end
   end
 
+  describe 'the name of an Instagram account' do
+    it 'is kept with the first comment, and again when Meta gives another one' do
+      take_comments(instagram, comment('1', by: MetaCommentStubs::INSTAGRAM_ALICE))
+      expect(instagram.reload.username).to eq('example.boots')
+
+      take_comments(instagram, comment('2', by: MetaCommentStubs::INSTAGRAM_ALICE),
+                    publication: comment_publication(instagram, account_name: 'example.shoes'))
+      expect(instagram.reload.username).to eq('example.shoes')
+    end
+
+    it 'is not the name of its Page, by which a publication goes that Meta names nobody for' do
+      take_comments(instagram, comment('1', by: MetaCommentStubs::INSTAGRAM_ALICE),
+                    publication: comment_publication(instagram, account_name: inbox.name))
+      take_comments(page, comment('1001_1'), publication: comment_publication(page, account_name: 'Another Page'))
+
+      expect([instagram, page].map { |setup| setup.reload.username }).to eq([nil, nil])
+    end
+  end
+
   describe "the store's own comment" do
     it 'from another application answers what the person asked before it, and nothing later' do
       take_comments(page, comment('1001_1'), comment('1001_2', at: at + 1.minute), comment('1001_9', by: MetaCommentStubs::BOB),

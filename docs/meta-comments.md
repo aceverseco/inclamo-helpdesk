@@ -19,10 +19,12 @@ conversation, and the greeting, working hours, ratings, macros, automation rules
 and SLA timers of an inbox do not see them. Private messages do not depend on
 anything described here.
 
-The AI's replies need an AI agent that is connected to the account
-(**Settings → AI agent**) and knows comments. Without one people answer all
-comments, whatever the setup says. What this version does not do yet is listed
-[below](#what-is-not-here-yet).
+People answer the comments. An AI agent does so too only where the operator of
+the installation has [switched it on](#where-the-ai-may-answer-comments) for the
+account, by default nowhere, and where an agent that knows comments is connected
+(**Settings → AI agent**). Until the operator has done so, your pages say nothing
+of an AI, and what this guide says of it does not concern you. What this version
+does not do yet is listed [below](#what-is-not-here-yet).
 
 ## For the team
 
@@ -56,7 +58,8 @@ be answered like any other.
 | Drafts | The AI agent has prepared a reply that waits for a person |
 | Handed to team | It is the team's or a member's to answer, and has no answer yet |
 
-The last two are there only in an account with an AI agent.
+The last two are there only where the AI may answer comments and an agent is
+connected.
 
 Comments that shoppers wrote to each other are marked **Between shoppers** and
 do not wait for an answer. A comment that answers another one shows it above its
@@ -70,7 +73,9 @@ is open stays, with the text you were writing, until you leave it.
 
 Choose the comment with **Reply**; the latest one that waits is chosen already.
 Above the text stands who speaks, that everyone will see it, and under which
-comment. Instagram puts replies under the first comment of a discussion only: a
+comment. On Instagram the Instagram account speaks, by its own name; until its
+first comment has come in, the helpdesk calls it by the name of its Page.
+Instagram puts replies under the first comment of a discussion only: a
 reply to somebody further down lands there too and begins with their name.
 
 A public reply cannot hold a variable in curly brackets, an email address, a
@@ -203,18 +208,24 @@ Private messages are safe while you try:
 
 ### Starting comments
 
-**Set up** opens two steps. First, who sends the replies: a person checks first
+**Set up** asks for one confirmation: your team answers all comments, only those
+written from now on come in, and private messages stay as they are. Nothing starts
+before **Start receiving comments**.
+
+Where the operator has switched the AI on for comments, there is something to
+choose, and **Set up** opens two steps. First, who sends the replies: a person checks first
 (selected every time) or the AI sends by itself, and then only for the kinds you
 tick, questions about a product or requests for a link. In the same step, [what
 happens when the AI has no answer](#when-the-ai-has-no-answer). Second, a look at
 the whole choice: complaints, criticism, insults and requests for your team go to
-your team, spam is skipped. Nothing starts before **Start receiving comments**;
-closing the window earlier changes nothing.
+your team, spam is skipped. Closing the window earlier changes nothing.
 
 Both ways need a connected AI agent (**Settings → AI agent**). Which inboxes it
 answers in does not matter for comments, and connecting it starts no comments.
 Until an agent is connected your team answers everything; the choice is kept and
-counts from then on. The agent is asked about the comments of the last day and
+counts from then on. Comments started before the operator switched the AI on begin
+with drafts that a person checks, and your team gets what the AI cannot answer. The
+agent is asked about the comments of the last day and
 those that come after; older ones stay where they are.
 
 ### When the AI has no answer
@@ -343,6 +354,27 @@ subscribed; the setups, their start time and the comments taken in are kept, and
 once the account is named again, what was written meanwhile comes in as far as
 Meta still lists it.
 
+### Where the AI may answer comments
+
+`INCLAMO_META_COMMENT_AI_ACCOUNTS` in the same file, written the same way: the
+accounts whose comments a connected AI agent may answer. They have to be offered
+comments as well. Empty, the default, is nobody: people answer all comments, also
+in an account whose AI agent answers private messages. The AI service then gets no
+comment of theirs, the pages of comments say nothing of an AI, and a choice about
+it or a request for a draft is refused.
+
+Sources that were started before their account is named go on with drafts that a
+person checks, and the team gets what the AI cannot answer: who sends the replies is
+chosen only when the comments of a source are started. The agent is asked about the
+comments of the last day that still wait; older ones that came while an agent was
+connected go to the team with the reason.
+
+Taking an account out counts from the moment the containers were created anew. What
+the AI has prepared there is not published any more, nor is a reply that waits to go
+by itself; within a minute it is gone. A reply that is at Meta already cannot be
+called back. The choices of the setup are kept: once the account is named again,
+they hold as before, automatic sending too.
+
 ### How much the AI may send by itself
 
 `INCLAMO_META_COMMENT_LIMITS` in the same file holds five whole numbers above
@@ -403,7 +435,7 @@ only through a webhook.
 - Of a comment: its text, its author's name and id at Meta, when and where it was
   written, its link, and whether it is hidden. Pictures and videos are not stored.
 - Of a post somebody commented on: its caption, link, date and the address of
-  its picture.
+  its picture. Of an Instagram account: its username.
 - Of an action: which comment, what was done, the text of a reply, who did it
   and when.
 - Of the AI agent: which comments it was asked about and when, what kind it took

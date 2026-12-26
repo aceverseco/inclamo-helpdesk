@@ -22,7 +22,8 @@ that a hosted service or its external dependencies are operational.
   The guide says which calls were checked with Meta itself and which were not:
   the delivery of comments by Meta's webhooks was not.
 - An AI service that knows the [calls about comments](ai-connector.md) can draft
-  public replies and, within the limits the operator sets, send some by itself.
+  public replies and, within the limits the operator sets, send some by itself,
+  only in the accounts the operator names for that; in the others people answer.
   This was run only with the included stand-ins, which write no text: how good a
   model's answers are, how much Meta takes from one Page, and how the checks of
   its texts do with real comments have not been established. Begin with drafts.

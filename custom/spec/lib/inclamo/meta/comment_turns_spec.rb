@@ -140,6 +140,7 @@ RSpec.describe Inclamo::Meta::CommentTurns do
 
       Inclamo::Meta::ThreadOwnership.return_to_ai(thread.reload)
       expect(offering_comments(accounts: '') { ask }).to eq(:ai_unavailable)
+      expect(offering_comments(ai: '') { ask }).to eq(:ai_unavailable)
 
       connection.update!(state: 'disconnected')
       expect(ask).to eq(:ai_unavailable)
@@ -291,6 +292,62 @@ RSpec.describe Inclamo::Meta::CommentTurns do
       travel(11.minutes) { every_minute }
 
       expect(reason).to eq(%w[team not_answered])
+    end
+  end
+
+  describe 'where the operator has the AI off for comments' do
+    def switched_off(&)
+      offering_comments(ai: "#{account.id}0", &)
+    end
+
+    def every_minute
+      Inclamo::Meta::CommentTurnsJob.perform_now
+    end
+
+    it 'asks nothing, whatever comes in and whoever asks, and says that there is no AI service' do
+      switched_off do
+        expect(described_class.unavailable(account.id)).to eq('not_connected')
+        expect { question }.not_to have_enqueued_job(Inclamo::Meta::CommentQuestionJob)
+        described_class.ask_now(thread)
+        expect(ask(asked_by: 'person', user: agent)).to eq(:ai_unavailable)
+        [1.minute, 2.days].each { |time| travel(time) { perform_enqueued_jobs { every_minute } } }
+      end
+
+      expect(thread.turns).to be_empty
+      expect(told).to be_empty
+      expect(reason).to eq(['ai', nil])
+    end
+
+    it 'does not put a question that was on its way' do
+      turn = ask
+      switched_off { described_class.put(turn) }
+
+      expect(told).to be_empty
+      expect(ending(turn)).to eq(%w[cancelled ai_disconnected])
+      expect(reason).to eq(['ai', nil])
+    end
+
+    it 'ends within a minute what was asked, drafted or waiting, of that account alone' do
+      other = create(:account)
+      connect_ai_agent(other, [])
+      other_setup = set_up_comments(create_page_inbox(other))
+      take_comments(other_setup, remote_comment('1001_1'))
+      kept = ai_turn(stored_comment(other_setup, '1001_1'))
+      turns = %w[asked draft waiting].map.with_index do |state, index|
+        ai_turn(taken("1001_1#{index}", by: ["7#{index}", "Shopper #{index}"]), state: state, created_at: 1.hour.ago)
+      end
+
+      offering_comments(ai: other.id) { every_minute }
+
+      expect(turns.map { |turn| ending(turn) }.uniq).to eq([%w[cancelled ai_disconnected]])
+      expect(turns.map { |turn| turn.thread.reload.owner }.uniq).to eq(['ai'])
+      expect(ending(kept)).to eq(['draft', nil])
+    end
+
+    it 'has the AI asked about what still waits once it is switched on' do
+      switched_off { question }
+
+      expect { travel(1.minute) { every_minute } }.to have_enqueued_job(Inclamo::Meta::CommentQuestionJob).with(thread.id)
     end
   end
 

@@ -4,6 +4,8 @@
 // checks every reply, and the team gets what the AI cannot answer, unless the
 // administrator chooses otherwise this time, for this source and, where the AI
 // sends, for each kind of comment. Nothing is sent before the last button.
+// Where the AI is off for comments there is nothing to choose: one look at what
+// begins, and the same careful choice is sent for the day it is switched on.
 import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useAlert } from 'dashboard/composables';
@@ -16,6 +18,8 @@ import { CHOSEN, explain, FIXED, NO_ANSWER } from './source';
 import { t } from '../i18n';
 
 const props = defineProps({
+  // Whether the AI may answer comments in this account.
+  ai: { type: Boolean, default: false },
   // Called with (source, refusal): the source as the helpdesk has it now, and
   // why it is not what this person asked for, if it is not. Not an event: that
   // would be lost when the answer comes after the page was left.
@@ -49,7 +53,17 @@ let timer = null;
 let session = 0;
 let opened = false;
 
-const chosen = computed(() => Object.fromEntries(CHOSEN.map(category => [category, sending.value === 'automatic' && ticks[category] ? 'automatic' : 'draft'])));
+// The list of accounts may change while the dialog is open.
+const choosing = computed(() => props.ai && step.value === 1);
+const chosen = computed(() => {
+  const way = category => (props.ai && sending.value === 'automatic' && ticks[category] ? 'automatic' : 'draft');
+  return Object.fromEntries(CHOSEN.map(category => [category, way(category)]));
+});
+const unanswered = computed(() => (props.ai ? noAnswer.value : NO_ANSWER[0]));
+const heading = computed(() => {
+  if (!props.ai) return t('COMMENTS.TEAM.ANSWERS');
+  return t(choosing.value ? 'COMMENTS.WIZARD.WHO' : 'COMMENTS.WIZARD.REVIEW');
+});
 const ready = computed(() => !saving.value && !unread.value);
 
 // The ticks belong to the choice they were made under.
@@ -84,7 +98,7 @@ const open = async one => {
   });
   saving.value = false;
   dialog.value.open();
-  await show(1);
+  await show(props.ai ? 1 : 2);
   // Chatwoot's dialog has no name of its own for a screen reader.
   frame.value?.closest('dialog')?.setAttribute('aria-labelledby', TITLE_ID);
 };
@@ -122,7 +136,7 @@ const confirm = async () => {
   saving.value = true;
   error.value = '';
   try {
-    const { data } = await commentsApi.setUp(source.value.id, chosen.value, noAnswer.value);
+    const { data } = await commentsApi.setUp(source.value.id, chosen.value, unanswered.value);
     props.settled(data.source, null);
     if (mine === session) close();
   } catch (failure) {
@@ -145,7 +159,7 @@ defineExpose({ open });
 </script>
 
 <template>
-  <Dialog ref="dialog" width="xl" :show-cancel-button="false" :show-confirm-button="false" @confirm="step === 1 ? next() : confirm()" @close="closed">
+  <Dialog ref="dialog" width="xl" :show-cancel-button="false" :show-confirm-button="false" @confirm="choosing ? next() : confirm()" @close="closed">
     <!-- Edge to edge inside Chatwoot's dialog: the buttons stay in view while the rest scrolls. -->
     <div v-if="source" ref="frame" class="-m-6 flex max-h-[calc(100dvh-3rem)] flex-col text-sm text-n-slate-12" data-testid="comments-wizard">
       <header class="flex shrink-0 items-center justify-between gap-3 border-b border-n-weak px-5 py-3.5">
@@ -161,13 +175,13 @@ defineExpose({ open });
 
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
         <div class="flex flex-col gap-1">
-          <span :id="STEP_ID" class="text-xs text-n-slate-11">{{ t('COMMENTS.WIZARD.STEP', { step }) }}</span>
-          <h4 :id="QUESTION_ID" ref="question" tabindex="-1" :aria-describedby="STEP_ID" class="m-0 text-base font-semibold outline-none">
-            {{ t(step === 1 ? 'COMMENTS.WIZARD.WHO' : 'COMMENTS.WIZARD.REVIEW') }}
+          <span v-if="ai" :id="STEP_ID" class="text-xs text-n-slate-11">{{ t('COMMENTS.WIZARD.STEP', { step }) }}</span>
+          <h4 :id="QUESTION_ID" ref="question" tabindex="-1" :aria-describedby="ai ? STEP_ID : undefined" class="m-0 text-base font-semibold outline-none">
+            {{ heading }}
           </h4>
         </div>
 
-        <template v-if="step === 1">
+        <template v-if="choosing">
           <fieldset class="m-0 flex min-w-0 flex-col gap-3 border-0 p-0" :aria-labelledby="QUESTION_ID">
             <WizardChoice
               v-for="way in ['draft', 'automatic']"
@@ -207,7 +221,8 @@ defineExpose({ open });
         </template>
 
         <template v-else>
-          <ModeList :modes="{ ...chosen, ...FIXED }" :no-answer="noAnswer" />
+          <ModeList v-if="ai" :modes="{ ...chosen, ...FIXED }" :no-answer="noAnswer" />
+          <p v-else class="mb-0 leading-5" data-testid="comments-team">{{ t('COMMENTS.TEAM.BEGINS') }}</p>
           <p class="mb-0 flex items-start gap-2 rounded-lg bg-n-slate-3 px-3 py-2.5 leading-5 text-n-slate-11">
             <span class="i-lucide-info mt-0.5 size-4 shrink-0" aria-hidden="true" />
             {{ t('COMMENTS.WIZARD.PRIVATE') }}
@@ -218,10 +233,10 @@ defineExpose({ open });
       <!-- Beside the button that caused it, in view however far the rest is scrolled. -->
       <p v-if="error" :id="ERROR_ID" role="alert" class="mx-5 mb-0 shrink-0 rounded-lg bg-n-ruby-3 px-3 py-2.5 leading-5 text-n-ruby-11" data-testid="comments-wizard-error">{{ error }}</p>
       <footer class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 py-3.5">
-        <Button v-if="step === 2" type="button" variant="ghost" class="me-auto aria-disabled:opacity-50" :aria-disabled="saving" data-testid="comments-back" @click="saving || show(1)">{{ t('COMMENTS.WIZARD.BACK') }}</Button>
+        <Button v-if="ai && step === 2" type="button" variant="ghost" class="me-auto aria-disabled:opacity-50" :aria-disabled="saving" data-testid="comments-back" @click="saving || show(1)">{{ t('COMMENTS.WIZARD.BACK') }}</Button>
         <Button type="button" variant="ghost" data-testid="comments-cancel" @click="close">{{ t('COMMENTS.WIZARD.CANCEL') }}</Button>
         <!-- Not disabled while it works: a disabled button would drop the keyboard's focus. -->
-        <Button v-if="step === 1" key="next" type="submit" data-testid="comments-next">{{ t('COMMENTS.WIZARD.NEXT') }}</Button>
+        <Button v-if="choosing" key="next" type="submit" data-testid="comments-next">{{ t('COMMENTS.WIZARD.NEXT') }}</Button>
         <Button v-else key="confirm" type="submit" class="aria-disabled:opacity-50" :aria-disabled="!ready" data-testid="comments-confirm">
           {{ t(saving ? 'COMMENTS.WIZARD.STARTING' : 'COMMENTS.WIZARD.START') }}
         </Button>

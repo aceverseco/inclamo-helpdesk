@@ -46,7 +46,7 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
       given = ask(:get)
 
       expect(response).to have_http_status(:ok)
-      expect(given.except('sources')).to eq('app' => true, 'receiver' => true)
+      expect(given.except('sources')).to eq('app' => true, 'receiver' => true, 'ai' => true)
       expect(given['sources']).to eq(
         [
           { 'id' => page, 'network' => 'facebook', 'inbox_id' => inbox.id, 'name' => 'Example Boots',
@@ -324,6 +324,47 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
 
       expect(rows.call.size).to eq(2)
       expect(stored.call).to eq(before)
+    end
+  end
+
+  describe 'where the operator has the AI off for comments' do
+    around { |example| offering_comments(ai: '0') { example.run } }
+
+    before do
+      stub_grants
+      stub_subscription
+    end
+
+    it 'says so with the list' do
+      expect(ask(:get)).to include('app' => true, 'receiver' => true, 'ai' => false)
+    end
+
+    it 'starts with drafts that a person checks and the team for the rest, which holds once the AI is switched on' do
+      expect(set_up['source']['setup']).to include('modes' => a_hash_including('product_question' => 'draft', 'link_request' => 'draft'),
+                                                   'no_answer' => 'staff')
+      expect(response).to have_http_status(:created)
+      set_up(no_answer: 'staff')
+      expect(response).to have_http_status(:ok)
+
+      setup = offering_comments { ask(:get) }['sources'].first['setup']
+      expect(setup['modes'].values.uniq).to eq(%w[draft staff skip])
+      expect(setup['no_answer']).to eq('staff')
+    end
+
+    it 'takes no choice about the AI, neither at the start nor later' do
+      by_itself = %i[product_question link_request].map { |kind| { modes: drafts.merge(kind => 'automatic') } }
+      [*by_itself, { no_answer: 'skip' }].each do |choice|
+        set_up(**choice)
+        expect(refused('ai_not_offered', 422)).to be(true), choice.to_s
+      end
+      expect(rows.call).to eq([])
+
+      set_up_comments(inbox)
+      %w[skip staff].each do |no_answer|
+        ask(:patch, source: page, no_answer: no_answer)
+        expect(refused('ai_not_offered', 422)).to be(true), no_answer
+      end
+      expect(rows.call.sole['no_answer']).to eq('staff')
     end
   end
 
