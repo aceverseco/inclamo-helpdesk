@@ -969,12 +969,13 @@ call needs no new connection.
 
 ### 5.7 WhatsApp conversations
 
-An administrator may give a WhatsApp inbox to the agent like any other
-([whatsapp.md](whatsapp.md)). §5.1 answers `"channel": "whatsapp"` for its
-conversations. The helpdesk decides it by the inbox: one of Meta's Cloud API or
-of 360dialog. A WhatsApp number connected through Twilio answers `null`, and
-what §5.4 and §7 say of an undelivered WhatsApp message does not hold for it:
-the conversation stays as it is.
+Where the operator allows it (`INCLAMO_WHATSAPP_AI_ACCOUNTS`,
+[whatsapp.md](whatsapp.md)), an administrator may give a WhatsApp inbox to the
+agent like any other; elsewhere it is refused as `invalid_inbox`. §5.1 answers
+`"channel": "whatsapp"` for its conversations. The helpdesk decides it by the
+inbox: one of Meta's Cloud API or of 360dialog. A WhatsApp number connected
+through Twilio answers `null`, and what §5.4 and §7 say of an undelivered
+WhatsApp message does not hold for it: the conversation stays as it is.
 
 - **Text only**, through §5.4. That call sends no message templates, the texts
   WhatsApp approves beforehand. Do not send one through Chatwoot's
