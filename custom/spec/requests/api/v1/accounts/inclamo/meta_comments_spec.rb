@@ -351,6 +351,16 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
       expect(setup['no_answer']).to eq('staff')
     end
 
+    it 'keeps what was chosen for a source before, automatic sending too, which holds once the AI is switched on' do
+      modes = Inclamo::Meta::Comments.modes('product_question' => 'automatic', 'link_request' => 'draft')
+      set_up_comments(inbox, modes: modes, no_answer: 'skip')
+
+      set_up(no_answer: 'staff')
+      expect(refused('already_set_up', 409)).to be(true)
+
+      expect(offering_comments { ask(:get) }['sources'].first['setup']).to include('modes' => modes, 'no_answer' => 'skip')
+    end
+
     it 'takes no choice about the AI, neither at the start nor later' do
       by_itself = %i[product_question link_request].map { |kind| { modes: drafts.merge(kind => 'automatic') } }
       [*by_itself, { no_answer: 'skip' }].each do |choice|

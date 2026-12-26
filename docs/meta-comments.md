@@ -223,10 +223,11 @@ your team, spam is skipped. Closing the window earlier changes nothing.
 Both ways need a connected AI agent (**Settings → AI agent**). Which inboxes it
 answers in does not matter for comments, and connecting it starts no comments.
 Until an agent is connected your team answers everything; the choice is kept and
-counts from then on. Comments started before the operator switched the AI on begin
-with drafts that a person checks, and your team gets what the AI cannot answer. The
-agent is asked about the comments of the last day and
-those that come after; older ones stay where they are.
+counts from then on. Comments started while the AI was off for them, with the one
+confirmation, begin with drafts that a person checks, and your team gets what the AI
+cannot answer. Those started with a choice go by that choice whenever the AI is on,
+automatic sending too, also when it was off in between. The agent is asked about the
+comments of the last day and those that come after; older ones stay where they are.
 
 ### When the AI has no answer
 
@@ -335,8 +336,9 @@ off before an earlier version is deployed.
 `INCLAMO_META_COMMENT_ACCOUNTS` in the instance's environment file (see
 [install.md](install.md)): account ids separated by commas, or `*` for all.
 Empty, the default, offers comments to nobody: the menus have no line for them and
-the pages, opened by their address, say so. After changing it, create the
-containers anew; `restart` would keep the old value:
+the pages, opened by their address, say so. An entry that is not an id names
+nobody: two ids with a space or a semicolon between them open neither account.
+After changing it, create the containers anew; `restart` would keep the old value:
 
 ```sh
 sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
@@ -363,11 +365,21 @@ in an account whose AI agent answers private messages. The AI service then gets 
 comment of theirs, the pages of comments say nothing of an AI, and a choice about
 it or a request for a draft is refused.
 
-Sources that were started before their account is named go on with drafts that a
-person checks, and the team gets what the AI cannot answer: who sends the replies is
-chosen only when the comments of a source are started. The agent is asked about the
-comments of the last day that still wait; older ones that came while an agent was
-connected go to the team with the reason.
+Who sends the replies is chosen only when the comments of a source are started.
+Those started while the AI was off for the account go on, once it is named, with
+drafts that a person checks, and the team gets what the AI cannot answer. The agent
+is asked about the comments of the last day that still wait; older ones that came
+while an agent was connected go to the team with the reason.
+
+**After an upgrade from a version without this variable** the AI is off for every
+account until you name it, also where it has answered comments before. The choices
+made in that version are kept, and Settings → Comments does not show them while the
+AI is off. Once you name the account they hold again: where an administrator chose
+**The AI sends by itself**, it does so **from that moment on, without a draft
+first**. To look at the choices before anything is sent, leave
+[`INCLAMO_META_COMMENT_LIMITS`](#how-much-the-ai-may-send-by-itself) out while you
+name the account: Settings → Comments shows them then, and no account's AI sends
+anything by itself until the limits are set again.
 
 Taking an account out counts from the moment the containers were created anew. What
 the AI has prepared there is not published any more, nor is a reply that waits to go

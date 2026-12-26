@@ -105,6 +105,16 @@ RSpec.describe Inclamo::Meta::CommentDecision do
     end
   end
 
+  it 'goes by what was chosen before the operator switched the AI on for the account' do
+    offering_comments(ai: '') do
+      send_by_itself(setup, 'product_question')
+      question
+      Inclamo::Meta::CommentTurnsJob.perform_now
+    end
+
+    expect(decide).to eq('waiting')
+  end
+
   describe 'a question the AI has no answer to' do
     def no_answer(on = asked, **)
       decide(on, disposition: 'handoff', text: nil, **)

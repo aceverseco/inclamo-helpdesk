@@ -77,8 +77,12 @@ module Inclamo
         ai_connections.find_by(account_id: account_id)
       end
 
+      # The accounts a variable names: ids, or `*`, as they were written. All
+      # who ask go by this one reading. An entry that is neither, such as two
+      # ids without a comma between them, names nobody: a query would take the
+      # digits it begins with for an id.
       def named(variable)
-        ENV.fetch(variable, '').split(',').map(&:strip).compact_blank
+        ENV.fetch(variable, '').split(',').map(&:strip).grep(/\A(?:\*|[1-9]\d*)\z/)
       end
 
       def named?(variable, account_id)
