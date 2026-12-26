@@ -16,10 +16,10 @@ Eight ready queues, installed for new and existing accounts:
 | Urgent | have urgent priority |
 | Handed over by AI | carry one of the AI agent's hand-over labels: `inclamo_handover`, `inclamo_error`, `inclamo_limit` |
 | Overdue | carry the label `sla-overdue` |
-| Delivery | carry `delivery`, `inclamo_intent_delivery`, `inclamo_intent_shipping_problem` or `inclamo_intent_order_status` |
-| Cancellation | carry `cancellation`, `inclamo_intent_cancellation` or `inclamo_intent_cancel_order` |
-| Damage | carry `damage`, `inclamo_intent_damage`, `inclamo_intent_damaged_in_transit` or `inclamo_intent_claim` |
-| Missing parts | carry `missing-parts`, `inclamo_intent_missing_parts` or `inclamo_parts_request` |
+| Delivery | carry `delivery`, `inclamo_intent_shipping_problem` or `inclamo_intent_order_status` |
+| Cancellation | carry `cancellation` or `inclamo_intent_cancel_order` |
+| Damage | carry `damage`, `inclamo_intent_damaged_in_transit` or `inclamo_intent_defect_claim` |
+| Missing parts | carry `missing-parts`, `inclamo_intent_missing_part` or `inclamo_parts_request` |
 | Return | carry `return`, `inclamo_intent_return` or `inclamo_intent_exchange` |
 
 The helpdesk keeps `sla-overdue` itself, from the SLA timers: it is added when
