@@ -40,8 +40,9 @@ module MetaAccessStubs
   end
 
   # The helpdesk takes comments in only with a Facebook app (use_facebook_app).
-  def offering_comments(accounts: '*', &)
-    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_GRAPH_URL: nil, &)
+  # `ai`: the accounts whose comments the AI may answer.
+  def offering_comments(accounts: '*', ai: '*', &)
+    with_modified_env(INCLAMO_META_COMMENT_ACCOUNTS: accounts.to_s, INCLAMO_META_COMMENT_AI_ACCOUNTS: ai.to_s, INCLAMO_META_GRAPH_URL: nil, &)
   end
 
   # `targets`: { permission => ids } of the permissions given for these only.

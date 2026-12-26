@@ -1745,6 +1745,10 @@
       "skip": "Skipped"
     },
     "LIMITED": "How many replies the AI may send by itself is set by whoever runs the installation. Until it is set, and whenever that many have gone out, the replies wait on the Comments page.",
+    "TEAM": {
+      "ANSWERS": "Your team answers all comments",
+      "BEGINS": "Comments written from now on come to the Comments page, and your team replies to them there. Earlier comments are not taken in."
+    },
     "NO_ANSWER": {
       "TITLE": "When the AI has no answer",
       "WAYS": {
@@ -1815,6 +1819,7 @@
       "already_set_up": "Someone else has set this up before you. Their choice is kept.",
       "not_set_up": "These comments are not set up any more.",
       "source_not_found": "This account is no longer connected to the helpdesk.",
+      "ai_not_offered": "The AI has been turned off for comments in this account, so your team answers them all. Nothing has changed.",
       "not_offered": "Comments are not available in this account yet.",
       "forbidden": "Only an administrator can do this.",
       "no_answer": "The helpdesk did not answer. Check the internet connection and try again.",

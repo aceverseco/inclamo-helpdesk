@@ -176,9 +176,11 @@ RSpec.describe Inclamo::Meta::UnaskedQuestions do
     expect(team).to eq(['ai', nil])
   end
 
-  it 'leaves everything where comments are not offered any more or no AI is connected' do
+  it 'leaves everything where comments are not offered any more, the AI is off for them or no AI is connected' do
     question
-    [1.minute, 2.days].each { |time| expect(offering_comments(accounts: '') { asked_after(time) }).to be_empty }
+    [{ accounts: '' }, { ai: '' }].each do |off|
+      [1.minute, 2.days].each { |time| expect(offering_comments(**off) { asked_after(time) }).to be_empty }
+    end
     Inclamo::AiConnection.active_for(account.id).update!(state: 'disconnected')
     [1.minute, 2.days].each { |time| expect(asked_after(time)).to be_empty }
     expect(team).to eq(['ai', nil])

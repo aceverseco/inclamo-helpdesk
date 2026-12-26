@@ -8,7 +8,7 @@ A thread is what one shopper wrote under one post or Reel, with what the store a
 
 ### Requirement: Explicit transfer controls ownership
 
-In an account with an AI agent a thread SHALL be the agent's until a member takes it over or it is handed to the team, and the page SHALL say whose it is. An own reply, publishing a draft and rejecting one SHALL leave it with its owner. Every member who works with the source SHALL be able to take a thread over, also from a colleague, and to return it to the agent. A change of the owner SHALL end for good whatever the agent has prepared there and not sent, and a member SHALL be asked first when that would lose a draft or a reply that waits; a reply that is at Meta already cannot be called back. While a thread is not the agent's, the agent SHALL NOT be asked about it. When it is returned with a question that waits, the agent SHALL be asked anew.
+In an account whose comments an AI agent answers a thread SHALL be the agent's until a member takes it over or it is handed to the team, and the page SHALL say whose it is. An own reply, publishing a draft and rejecting one SHALL leave it with its owner. Every member who works with the source SHALL be able to take a thread over, also from a colleague, and to return it to the agent. A change of the owner SHALL end for good whatever the agent has prepared there and not sent, and a member SHALL be asked first when that would lose a draft or a reply that waits; a reply that is at Meta already cannot be called back. While a thread is not the agent's, the agent SHALL NOT be asked about it. When it is returned with a question that waits, the agent SHALL be asked anew.
 
 #### Scenario: One-time intervention
 

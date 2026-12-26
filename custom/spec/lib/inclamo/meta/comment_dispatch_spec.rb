@@ -231,6 +231,14 @@ RSpec.describe Inclamo::Meta::CommentDispatch do
       expect(any_reply).not_to have_been_made
     end
 
+    it 'whether the AI may still answer comments of the account' do
+      turn = waiting
+      offering_comments(ai: "#{account.id}0") { dispatch }
+
+      expect(ending(turn)).to eq(%w[cancelled ai_disconnected])
+      expect(any_reply).not_to have_been_made
+    end
+
     it 'what the administrator has chosen by now' do
       expect(ended { setup.update!(modes: Inclamo::Meta::Comments.modes('product_question' => 'draft', 'link_request' => 'automatic')) })
         .to eq(['draft', nil])
@@ -450,6 +458,8 @@ RSpec.describe Inclamo::Meta::CommentDispatch do
 
       expect(read_at(10.seconds.from_now)).to eq('ai')
       expect(read_at(1.minute.from_now, problem: 'unavailable')).to eq('ai')
+      # Where the AI answers no comments nothing is kept from it.
+      expect(offering_comments(ai: '') { read_at(1.minute.from_now) }).to eq('ai')
       expect(read_at(1.minute.from_now)).to eq('team')
       expect(thread.handoff_reason).to eq('outcome_unknown')
     end

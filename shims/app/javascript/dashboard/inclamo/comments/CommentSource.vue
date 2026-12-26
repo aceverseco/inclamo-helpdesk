@@ -1,7 +1,8 @@
 <script setup>
 // The comments of one Page or Instagram account: whether they come in, what
 // stands in the way, and the one thing to do about it. Of a finished setup only
-// what happens when the AI has no answer can be changed.
+// what happens when the AI has no answer can be changed. Where the AI is off for
+// comments the team answers them all, and nothing is said of an AI.
 import { computed, ref } from 'vue';
 import { Button } from '../ui/button';
 import NetworkMark from '../publications/NetworkMark.vue';
@@ -18,6 +19,8 @@ const props = defineProps({
   receiver: { type: Boolean, default: false },
   // Whether the installation has a Facebook app to ask Meta with.
   app: { type: Boolean, default: false },
+  // Whether the AI may answer comments in this account.
+  ai: { type: Boolean, default: false },
   // Whether something is under way on the page, and what of it is this source's.
   busy: { type: Boolean, default: false },
   doing: { type: String, default: '' },
@@ -49,9 +52,10 @@ const dot = computed(() => {
 const text = computed(() => {
   const { answer, private_messages: messages } = props.source.access;
   if (state.value === 'unread') return props.app ? t('COMMENTS.TEXT.unread') : '';
-  if (state.value === 'reconnect') return t(setup.value ? 'COMMENTS.TEXT.reconnect_stopped' : 'COMMENTS.TEXT.reconnect');
+  if (state.value === 'reconnect' && setup.value && props.ai) return t('COMMENTS.TEXT.reconnect_stopped');
   const words = [];
-  if (setup.value && state.value === 'permission') words.push(t('COMMENTS.TEXT.stopped'));
+  if (setup.value && lost.value) words.push(t('COMMENTS.TEXT.stopped'));
+  if (state.value === 'reconnect') return [...words, t('COMMENTS.TEXT.reconnect')].join(' ');
   if (state.value === 'failed') words.push(t('COMMENTS.TEXT.failed'));
   if (waiting.value && props.receiver) words.push(t('COMMENTS.TEXT.waiting'));
   if (state.value === 'permission') words.push(t(answer ? 'COMMENTS.TEXT.no_receive' : 'COMMENTS.TEXT.no_access'));
@@ -104,7 +108,8 @@ const actions = computed(() =>
         </span>
       </div>
       <p v-if="text" :id="`${id}-text`" class="mb-0 max-w-2xl break-words leading-5">{{ text }}</p>
-      <ModeList v-if="setup" :modes="chosen" :no-answer="noAnswer" :control="`${id}-no-answer`">
+      <p v-if="setup && !ai" class="mb-0 text-n-slate-11" data-testid="comments-team">{{ t('COMMENTS.TEAM.ANSWERS') }}</p>
+      <ModeList v-else-if="setup" :modes="chosen" :no-answer="noAnswer" :control="`${id}-no-answer`">
         <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <!-- Not disabled while it works: that would drop the keyboard's focus. -->
           <select

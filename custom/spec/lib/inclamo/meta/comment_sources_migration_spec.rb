@@ -5,6 +5,7 @@ require Rails.root.join('custom/db/migrate/20261223200000_create_inclamo_meta_co
 require Rails.root.join('custom/db/migrate/20261224100000_create_inclamo_meta_comments')
 require Rails.root.join('custom/db/migrate/20261224300000_add_ai_turns_to_inclamo_meta_comments')
 require Rails.root.join('custom/db/migrate/20261224310000_add_no_answer_to_inclamo_meta_comment_sources')
+require Rails.root.join('custom/db/migrate/20261226100000_add_username_to_inclamo_meta_comment_sources')
 
 # The table holds its rules by itself, whatever writes to it.
 RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/DescribeClass
@@ -27,13 +28,14 @@ RSpec.describe 'The comment sources migration' do # rubocop:disable RSpec/Descri
   end
 
   it 'runs down and up again, after the comments that belong to the sources' do
-    all = [CreateInclamoMetaCommentSources, CreateInclamoMetaComments, AddAiTurnsToInclamoMetaComments, AddNoAnswerToInclamoMetaCommentSources]
+    all = [CreateInclamoMetaCommentSources, CreateInclamoMetaComments, AddAiTurnsToInclamoMetaComments, AddNoAnswerToInclamoMetaCommentSources,
+           AddUsernameToInclamoMetaCommentSources]
     quietly { all.reverse_each { |one| one.new.migrate(:down) } }
     expect(connection.table_exists?(table)).to be(false)
 
     quietly { all.each { |one| one.new.migrate(:up) } }
     expect(connection.index_exists?(table, [:account_id, :network, :source_id], unique: true)).to be(true)
-    expect(connection.column_exists?(table, :no_answer)).to be(true)
+    expect(%i[no_answer username].map { |column| connection.column_exists?(table, column) }).to eq([true, true])
   end
 
   it 'gives what the AI has no answer to to the team where comments were set up before there was a choice' do

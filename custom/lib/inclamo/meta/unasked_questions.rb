@@ -53,7 +53,7 @@ module Inclamo
         overtaken = MetaCommentThread.sanitize_sql([OVERTAKEN, { anew: CommentTurns::ANEW }])
         questions = MetaComment.waiting.where(created_at: ..CommentTurns::GATHER.ago)
         MetaCommentThread.where(owner: 'ai').joins(:comments).merge(questions)
-                         .joins(overtaken).merge(AiConnection.active)
+                         .joins(overtaken).merge(Comments.ai_connections)
                          .where.not(MetaCommentTurn.standing.where(ON_THIS).arel.exists).where("#{SINCE} >= ? OR #{ITS_OWN}", LOOKED_FOR.ago)
                          .group(:id).order(:last_comment_at)
                          .select('inclamo_meta_comment_threads.*', "MAX(#{SINCE}) AS asked_since")

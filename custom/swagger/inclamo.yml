@@ -4391,7 +4391,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [app, receiver, sources]
+                required: [app, receiver, ai, sources]
                 properties:
                   app:
                     type: boolean
@@ -4399,6 +4399,9 @@ paths:
                   receiver:
                     type: boolean
                     description: Whether this helpdesk takes comments in. While it does not, nothing can be set up; access can be given.
+                  ai:
+                    type: boolean
+                    description: Whether the operator lets the AI answer comments in this account, connected or not. While it is false, people answer them all and no choice about the AI is taken.
                   sources:
                     type: array
                     items:
@@ -4419,7 +4422,8 @@ paths:
         again changes nothing. The Page's subscription at Meta is brought in
         order in the same request; when Meta refuses that, the source stays set
         up and `setup.subscription` says so. The settings of private messages
-        are not touched.
+        are not touched. Where `ai` is false, only `draft` for both kinds and
+        `staff` for `no_answer` are taken: they hold once the AI is switched on.
       x-required-role: administrator
       requestBody:
         required: true
@@ -4475,7 +4479,9 @@ paths:
                 $ref: '#/components/schemas/CommentSourceRefusal'
         '422':
           description: |
-            `invalid_modes`; `invalid_no_answer`; `receiver_not_ready`: the installation has no
+            `invalid_modes`; `invalid_no_answer`; `ai_not_offered`: another
+            choice than drafts and the team, where the operator has the AI off
+            for comments; `receiver_not_ready`: the installation has no
             Facebook app, or the app's secret is missing; or
             `permission_missing` with the `source`: Meta does not let its
             comments be received. Nothing was set up.
@@ -4527,7 +4533,7 @@ paths:
         '404':
           $ref: '#/components/responses/CommentSourceNotFound'
         '422':
-          description: '`invalid_no_answer`, or `not_set_up`. Nothing was changed.'
+          description: '`invalid_no_answer`, `not_set_up`, or `ai_not_offered`: the operator has the AI off for comments in this account. Nothing was changed.'
           content:
             application/json:
               schema:
@@ -5857,8 +5863,8 @@ components:
         What has happened to the draft since it was shown: `answered_meanwhile`,
         `comment_deleted`, `comment_hidden`, `taken_over`, `binding_changed` (the
         product or link of the post), `ai_unavailable` (the AI service was
-        disconnected) or `turn_not_open` (rejected, published, or a newer one is
-        there). As for any reply: `already_sending`, `under_hidden` and
+        disconnected, or may not answer comments here any more) or
+        `turn_not_open` (rejected, published, or a newer one is there). As for any reply: `already_sending`, `under_hidden` and
         `outcome_unknown`.
       content:
         application/json:
@@ -8014,7 +8020,7 @@ components:
           type: integer
         name:
           type: string
-          description: The name of the Page's inbox.
+          description: The name of the Page's inbox; of an Instagram account its username, once a comment under one of its posts has come in.
         access:
           type: object
           required: [status, missing, receive, answer, private_messages]
@@ -8219,6 +8225,7 @@ components:
               type: boolean
               description: Whether the account has an AI service that answers comments.
             problem:
+              description: '`not_connected` also where the operator has the AI off for comments.'
               type: [string, 'null']
               enum: [not_connected, not_supported, null]
         ai_left:
@@ -8351,7 +8358,7 @@ components:
           $ref: '#/components/schemas/PersonRef'
         by_ai:
           type: boolean
-          description: Whether this reply began as the AI's, also when `sent_by` has approved or changed it.
+          description: Whether this reply began as the AI's, also when `sent_by` has approved or changed it. Not said where the operator has the AI off for comments.
         pending:
           type: [object, 'null']
           description: What was asked of Meta for this comment last, while its outcome is not known.

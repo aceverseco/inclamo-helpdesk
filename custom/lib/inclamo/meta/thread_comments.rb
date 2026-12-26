@@ -60,8 +60,11 @@ module Inclamo
         user && { id: user.id, name: user.available_name }
       end
 
-      # Whether it began as the AI's, whoever approved or changed it.
+      # Whether it began as the AI's, whoever approved or changed it. Where the
+      # operator has the AI off for comments nothing is said of it.
       def by_ai?(comment)
+        return false unless Comments.ai_offered_to?(@setup.account_id)
+
         @by_ai ||= MetaCommentTurn.where(action_id: sent.values.map(&:id)).pluck(:action_id).to_set
         comment.store? && @by_ai.include?(sent[comment.external_id]&.id)
       end

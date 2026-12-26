@@ -1,7 +1,8 @@
 // The helpdesk's side of the tests of comments (capabilities meta-comment-access,
 // -intake, -workspace, -actions, -agent, -drafts, -dispatch and -handoff): the account "E2E Comments" of e2e/setup.rb,
 // whose members and API `openHelpdesk` in a file's beforeAll finds, and the
-// Pages a test connects there. Every test connects Pages of its own and
+// Pages a test connects there. The AI may answer comments in that account; in
+// "E2E Comments Second" it may not (e2e/run.sh). Every test connects Pages of its own and
 // `disconnectAll` in its afterEach removes them: a setup, and every comment
 // taken in with it, ends only with its inbox.
 import { expect } from '@playwright/test';
@@ -21,21 +22,23 @@ export let everywhere; // the administrator's API with whole addresses
 export let admin;
 export let agent;
 export let outsider; // an agent of the account without an inbox
-export let elsewhere; // the administrator in the second account
+export let elsewhere; // the administrator in the second account, where the AI is off for comments
+export let secondAccount;
 const connected = []; // [api, inbox id] of this test
-let withAgent = false; // whether this test connected the AI agent
+const withAgent = []; // the accounts this test connected to the AI agent, by their api
 
 export async function openHelpdesk(playwright) {
   const request = await playwright.request.newContext({ baseURL: helpdeskUrl() });
   everywhere = await apiAs(request, users.admin);
   account = await accountNamed(everywhere, 'E2E Comments');
   admin = within(everywhere, account);
-  elsewhere = within(everywhere, await accountNamed(everywhere, 'E2E Comments Second'));
+  secondAccount = await accountNamed(everywhere, 'E2E Comments Second');
+  elsewhere = within(everywhere, secondAccount);
   agent = within(await apiAs(request, users.agent), account);
   outsider = within(await apiAs(request, users.secondAdmin), account);
   // What a run that broke off left on a stack that was kept.
-  await admin.delete('/inclamo/ai/connection');
   for (const api of [admin, elsewhere]) {
+    await api.delete('/inclamo/ai/connection');
     for (const inbox of (await api.get('/inboxes')).body.payload.filter(one => one.page_id)) await disconnect(api, inbox.id);
   }
 }
@@ -51,11 +54,11 @@ export async function register(api, shop, token) {
 // A Page connected with an Instagram account, whose access holds `scopes`.
 // Chatwoot asks for the Instagram account at an address no test reaches, so it
 // comes with the login of the comments page.
-export async function connect(name, scopes = LOGIN_PERMISSIONS) {
+export async function connect(name, scopes = LOGIN_PERMISSIONS, api = admin) {
   const shop = await meta.page(name);
-  shop.inbox = await register(admin, shop, shop.token);
+  shop.inbox = await register(api, shop, shop.token);
   const login = await meta.login({ on: shop, scopes, token: shop.token });
-  const linked = await admin.post(`${COMMENTS}/access`, { source: facebook(shop), user_token: login.user_token });
+  const linked = await api.post(`${COMMENTS}/access`, { source: facebook(shop), user_token: login.user_token });
   expect(linked.status, JSON.stringify(linked.body)).toBe(200);
   expect(linked.body.sources.map(source => source.id)).toEqual([facebook(shop), instagram(shop)]);
   return shop;
@@ -69,8 +72,7 @@ export async function disconnect(api, inbox) {
 }
 
 export async function disconnectAll() {
-  if (withAgent) await admin.delete('/inclamo/ai/connection');
-  withAgent = false;
+  for (const api of withAgent.splice(0)) await api.delete('/inclamo/ai/connection');
   for (const [api, inbox] of connected.splice(0)) await disconnect(api, inbox);
 }
 
@@ -177,12 +179,12 @@ export const MARKER = '(AI assistant)';
 // Connects the account to the stand-in agent, which answers the private messages
 // of the Page and keeps every question about comments until the test decides it.
 // `disconnectAll` ends it.
-export async function connectAgent({ inbox }) {
-  withAgent = true;
-  await standIn.commentRules(account);
-  const made = await admin.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: [inbox] });
+export async function connectAgent({ inbox }, api = admin, id = account) {
+  withAgent.push(api);
+  await standIn.commentRules(id);
+  const made = await api.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: [inbox] });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
-  return standIn.connection(account);
+  return standIn.connection(id);
 }
 
 // The question to the agent about the comment with this text that is not
@@ -216,9 +218,9 @@ export const owner = page => page.getByTestId('comment-owner');
 export const filterBy = (page, name) => page.getByTestId(`comment-filter-${name}`);
 
 // The page of comments; the agent's unless another user is named.
-export async function openThreads(page, user = users.agent) {
+export async function openThreads(page, user = users.agent, id = account) {
   await signIn(page, user);
-  await page.goto(`/app/accounts/${account}/comments`);
+  await page.goto(`/app/accounts/${id}/comments`);
   await expect(threadsPage(page)).toBeVisible({ timeout: 45_000 });
 }
 

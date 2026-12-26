@@ -7,7 +7,7 @@ import CommentsPage from '../comments/CommentsPage.vue';
 import en from '../locale/en.json';
 import { flush, RouterLinkStub, SettingsHeaderStub } from './helpers';
 import { allById, byId, dialogStubs, FACEBOOK, INSTAGRAM, later, refusal, teachDialog } from './publicationHelpers';
-import { comments, facebook, instagram, REFUSED, row, setup, showPage, startHelpdesk, textOf } from './commentHelpers';
+import { buttonsOf, comments, facebook, instagram, OF_THE_AI, REFUSED, row, setup, showPage, startHelpdesk, textOf } from './commentHelpers';
 
 vi.mock('dashboard/composables/store', async () => {
   const { ref: made } = await import('vue');
@@ -359,6 +359,71 @@ describe('the comments wizard', () => {
     expect(document.getElementById(heading().getAttribute('aria-describedby')).textContent).toBe('Step 2 of 2');
     expect(find('comments-confirm').attributes('type')).toBe('submit');
     expect(helpdesk.writes()).toEqual([]);
+  });
+
+  describe('where the AI is off for comments', () => {
+    // The one step is in view long enough to be read.
+    const openAndRead = async (id = INSTAGRAM) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      row(wrapper, id).find('[data-testid="comments-setup"]').element.click();
+      await vi.advanceTimersByTimeAsync(1_000);
+      vi.useRealTimers();
+      await flush();
+    };
+    const without = () => helpdesk.axios.get.mockResolvedValue(comments([facebook(), instagram({ name: 'example.lamps' })], { ai: false }));
+
+    it('is one plain confirmation without a word about an AI', async () => {
+      wrapper.unmount();
+      without();
+      wrapper = await showPage();
+      await openFor();
+
+      const words = textOf(find('comments-wizard'));
+      [en.COMMENTS.TEAM.ANSWERS, en.COMMENTS.TEAM.BEGINS, en.COMMENTS.WIZARD.PRIVATE, 'example.lamps'].forEach(one => expect(words).toContain(one));
+      expect(words).not.toMatch(OF_THE_AI);
+      expect(words).not.toContain('Step');
+      expect(find('comments-wizard').findAll('input, fieldset, [data-mode], [data-no-answer]')).toEqual([]);
+      expect(buttonsOf(find('comments-wizard')).filter(Boolean)).toEqual(['Cancel', 'Start receiving comments']);
+      expect(document.activeElement.textContent.trim()).toBe(en.COMMENTS.TEAM.ANSWERS);
+      expect(document.activeElement.hasAttribute('aria-describedby')).toBe(false);
+      // Not the second press of the double click that opened it.
+      await press('comments-confirm', 2);
+      expect(helpdesk.writes()).toEqual([]);
+    });
+
+    it('sends the careful choice, for the day the AI is switched on', async () => {
+      wrapper.unmount();
+      without();
+      wrapper = await showPage();
+      helpdesk.axios.post.mockResolvedValue({ data: { source: instagram({ setup: setup() }) } });
+      await openAndRead();
+      await wrapper.find('dialog form').trigger('submit');
+      await flush();
+
+      expect(helpdesk.writes()).toEqual([['comments', { source: INSTAGRAM, modes: DRAFTS, no_answer: 'staff' }]]);
+      expect(isOpen()).toBe(false);
+      expect(row(wrapper, INSTAGRAM).attributes('data-state')).toBe('on');
+      expect(textOf(row(wrapper, INSTAGRAM))).not.toMatch(OF_THE_AI);
+      expect(toasts).toEqual([en.COMMENTS.STARTED]);
+    });
+
+    it('becomes that confirmation when the AI is switched off before the last press, and forgets what was chosen', async () => {
+      await openFor();
+      await choose('comments-mode-automatic');
+      await choose('comments-category-product_question');
+      await choose('comments-no-answer-skip');
+      await review();
+      helpdesk.axios.post.mockRejectedValueOnce(refusal(422, { error: 'ai_not_offered' }));
+      helpdesk.axios.post.mockResolvedValue({ data: { source: instagram({ setup: setup() }) } });
+      without();
+      await press('comments-confirm');
+
+      expect(find('comments-wizard-error').text()).toBe(en.COMMENTS.ERRORS.ai_not_offered);
+      expect(find('comments-team').text()).toBe(en.COMMENTS.TEAM.BEGINS);
+      expect(find('comments-back').exists()).toBe(false);
+      await press('comments-confirm');
+      expect(helpdesk.writes().at(-1)).toEqual(['comments', { source: INSTAGRAM, modes: DRAFTS, no_answer: 'staff' }]);
+    });
   });
 
   it('is closed with the page that the settings frame keeps', async () => {

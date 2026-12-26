@@ -23,7 +23,9 @@ export const setup = ({ modes, subscription, ...overrides } = {}) => ({
 
 export const facebook = (overrides = {}) => ({ id: FACEBOOK, network: 'facebook', inbox_id: 3, name: 'Example Lamps', access: access(), setup: null, ...overrides });
 export const instagram = (overrides = {}) => ({ ...facebook(), id: INSTAGRAM, network: 'instagram', ...overrides });
-export const comments = (sources, overrides = {}) => ({ data: { app: true, receiver: true, sources, ...overrides } });
+export const comments = (sources, overrides = {}) => ({ data: { app: true, receiver: true, ai: true, sources, ...overrides } });
+// What nobody reads where the AI is off for comments.
+export const OF_THE_AI = /\bAI\b|draft|by itself|without a check|no answer/i;
 
 export const startHelpdesk = () => {
   const axios = { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() };

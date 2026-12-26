@@ -50,7 +50,8 @@ module Inclamo
                                .where('inclamo_meta_comment_threads.owner_revision = inclamo_meta_comment_turns.thread_revision')
         read_since(turns).each { |turn| ThreadOwnership.hand_over(turn.thread, reason: 'outcome_unknown') }
 
-        asked = MetaCommentThread.where(owner: 'ai', account_id: AiConnection.active.select(:account_id), id: MetaComment.waiting.select(:thread_id))
+        asked = MetaCommentThread.where(owner: 'ai', account_id: Comments.ai_connections.select(:account_id),
+                                        id: MetaComment.waiting.select(:thread_id))
         replies = MetaCommentAction.where(kind: 'reply', state: %w[sending unknown]).joins(comment: { thread: :source }).merge(asked)
         threads = MetaCommentThread.where(id: read_since(replies).select('inclamo_meta_comments.thread_id'))
         threads.select(&:doubt_open?).each { |thread| ThreadOwnership.hand_over(thread, reason: 'outcome_unknown') }

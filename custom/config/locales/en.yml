@@ -344,6 +344,7 @@ en:
         source_not_found: This Page or Instagram account is not available to you.
         invalid_modes: Choose what happens to questions about a product and to requests for a link.
         invalid_no_answer: "Choose what happens when the AI has no answer: give the comment to the team, or leave it without a reply."
+        ai_not_offered: The AI is off for comments in this account, so your team answers them all. Whoever runs this installation can turn it on.
         receiver_not_ready: This installation has no Facebook app, or the app's secret is missing, so comments cannot be set up.
         permission_missing: Facebook does not let the helpdesk receive comments here. Give access first. Nothing was set up.
         already_set_up: Someone else has already set up comments here with other choices. Nothing was changed.

@@ -5,7 +5,8 @@ module Inclamo
     # The AI's part in threads of comments as the workspace shows it
     # (capabilities meta-comment-handoff and meta-comment-drafts): who answers,
     # why the team has a thread, and the reply the AI has prepared. An account
-    # without an AI service gets the same fields, with `available` false.
+    # without an AI service for its comments gets the same fields, with
+    # `available` false.
     class ThreadAi
       # The rows are those of CommentThreads.
       def initialize(account_id, rows)
@@ -70,7 +71,7 @@ module Inclamo
       def connected_at
         return @connected_at if defined?(@connected_at)
 
-        connection = AiConnection.active_for(@account_id)
+        connection = Comments.ai_connection(@account_id)
         @connected_at = connection && (connection.connected_at || connection.created_at)
       end
 

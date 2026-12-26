@@ -27,7 +27,7 @@ The page SHALL show with a draft that the reply is public, from which account, t
 
 ### Requirement: A draft that no longer holds is not published
 
-A draft SHALL end when the shopper writes something more, the comment is changed, hidden, deleted or answered, the publication gets another product or link, the thread changes hands or the agent is disconnected; where the question still waits and is the agent's, the agent SHALL be asked anew. The page SHALL then say that the draft can no longer be published, and SHALL keep the words a member has changed in it until that member discards them. When Meta refuses the reply or the access is missing, the draft SHALL stay with the words of the member and the reason, and MAY be published again. When Meta does not say whether it published the reply, the page SHALL say so, and nothing more SHALL be sent to that shopper before a look at the comments.
+A draft SHALL end when the shopper writes something more, the comment is changed, hidden, deleted or answered, the publication gets another product or link, the thread changes hands, the agent is disconnected or the operator switches the AI off for comments of the account; where the question still waits and is the agent's, the agent SHALL be asked anew. The page SHALL then say that the draft can no longer be published, and SHALL keep the words a member has changed in it until that member discards them. When Meta refuses the reply or the access is missing, the draft SHALL stay with the words of the member and the reason, and MAY be published again. When Meta does not say whether it published the reply, the page SHALL say so, and nothing more SHALL be sent to that shopper before a look at the comments.
 
 #### Scenario: Another link under a draft
 

@@ -209,6 +209,13 @@ RSpec.describe Inclamo::Meta::CommentDrafts do
       ends_with('cancelled', 'ai_disconnected', :ai_unavailable)
     end
 
+    it 'is the AI switched off for the comments of the account' do
+      offering_comments(ai: '') do
+        Inclamo::Meta::CommentTurns.end_without_ai
+        ends_with('cancelled', 'ai_disconnected', :ai_unavailable)
+      end
+    end
+
     it 'leaves other threads and other posts alone' do
       bobs = ai_turn(taken('1001_5', by: MetaCommentStubs::BOB))
       take_comments(setup, remote_comment('1002_1'), publication: comment_publication(setup, '1002'))

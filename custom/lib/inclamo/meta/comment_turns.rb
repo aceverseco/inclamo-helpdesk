@@ -23,7 +23,7 @@ module Inclamo
 
       # Why the AI cannot be asked about comments of the account, or nil.
       def unavailable(account_id)
-        connection = AiConnection.active_for(account_id)
+        connection = Comments.ai_connection(account_id)
         return 'not_connected' unless connection&.agent_bot_id
 
         'not_supported' if ::Redis::Alfred.get(unsupported_key(connection))
@@ -37,7 +37,7 @@ module Inclamo
       # Called when a thread has a question the AI has not seen, or has it
       # again. What was prepared without that question is not sent any more.
       def later(thread)
-        return if AiConnection.active_for(thread.account_id).nil?
+        return if Comments.ai_connection(thread.account_id).nil?
 
         thread.with_lock do
           next unless thread.ai?
@@ -80,7 +80,7 @@ module Inclamo
       # (CommentDecision). Raises Ai::Error::NotAnswered when it says nothing.
       def put(turn)
         facts = PostFacts.of(turn.thread.post)
-        connection = AiConnection.active_for(turn.thread.account_id)
+        connection = Comments.ai_connection(turn.thread.account_id)
         token = connection&.agent_bot&.access_token&.token
         return unless still_asked?(turn)
         return give_up(turn, 'ai_disconnected') unless token
@@ -108,6 +108,13 @@ module Inclamo
       # Those the AI service took, or never got, and did not answer in time.
       def give_up_on_silence
         MetaCommentTurn.where(state: 'asked', created_at: ...ANSWERED_WITHIN.ago).includes(:thread).each { |turn| give_up(turn, 'not_answered') }
+      end
+
+      # Those of accounts whose comments the AI may not answer any more: the
+      # operator tells nobody when the list changes. The thread stays as it was.
+      def end_without_ai
+        threads = MetaCommentThread.where.not(account_id: Comments.ai_connections.select(:account_id))
+        MetaCommentTurn.where(thread_id: threads.select(:id)).end_overtaken
       end
 
       # Whether the turn is about what is still so. The caller holds the thread;

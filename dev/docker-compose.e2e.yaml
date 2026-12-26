@@ -73,6 +73,9 @@ x-e2e: &e2e
     - FB_APP_ID=118000000000990
     # Every account may set comments up (docs/meta-comments.md).
     - INCLAMO_META_COMMENT_ACCOUNTS=*
+    # The AI may answer comments in one account of the tests alone: e2e/run.sh
+    # names "E2E Comments" once it is there, and in the others people answer.
+    - INCLAMO_META_COMMENT_AI_ACCOUNTS=${INCLAMO_META_COMMENT_AI_ACCOUNTS:-}
     # How much the AI may do under posts by itself, invented for the tests: only
     # the seconds between two replies are ever reached, and they are long enough
     # for a person to act on the reply that waits.

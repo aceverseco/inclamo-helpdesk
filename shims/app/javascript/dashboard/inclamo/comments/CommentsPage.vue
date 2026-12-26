@@ -18,7 +18,7 @@ import { explain, loginFor, stateOf } from './source';
 import { t } from '../i18n';
 
 const { accountId } = useAccount();
-// { app, receiver, sources }, as the helpdesk gave it last.
+// { app, receiver, ai, sources }, as the helpdesk gave it last.
 const page = ref(null);
 const loading = ref(false);
 const failed = ref('');
@@ -226,6 +226,7 @@ onActivated(() => loading.value || load());
                 :page-name-id="one.nameId"
                 :receiver="page.receiver"
                 :app="app"
+                :ai="page.ai"
                 :busy="busy"
                 :doing="doing(source)"
                 :notice="notice.id === source.id ? notice.text : ''"
@@ -236,7 +237,7 @@ onActivated(() => loading.value || load());
           </section>
         </template>
       </div>
-      <CommentWizard ref="wizard" :settled="settled" @unsure="load()" @close="keepFocus(inWizard)" />
+      <CommentWizard ref="wizard" :ai="page?.ai" :settled="settled" @unsure="load()" @close="keepFocus(inWizard)" />
     </template>
   </SettingsLayout>
 </template>

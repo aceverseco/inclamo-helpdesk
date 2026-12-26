@@ -105,6 +105,16 @@ RSpec.describe Inclamo::Meta::CommentDecision do
     end
   end
 
+  it 'goes by what was chosen before the operator switched the AI on for the account' do
+    offering_comments(ai: '') do
+      send_by_itself(setup, 'product_question')
+      question
+      Inclamo::Meta::CommentTurnsJob.perform_now
+    end
+
+    expect(decide).to eq('waiting')
+  end
+
   describe 'a question the AI has no answer to' do
     def no_answer(on = asked, **)
       decide(on, disposition: 'handoff', text: nil, **)
@@ -427,6 +437,14 @@ RSpec.describe Inclamo::Meta::CommentDecision do
       turn
       Inclamo::AiConnection.active_for(account.id).update!(state: 'disconnected')
       expect_closed
+    end
+
+    it 'is about an account where the operator has switched the AI off for comments since' do
+      turn
+      offering_comments(ai: '') { expect_closed }
+
+      expect(ending(turn)).to eq(%w[cancelled ai_disconnected])
+      expect(turn.thread.reload.owner).to eq('ai')
     end
   end
 

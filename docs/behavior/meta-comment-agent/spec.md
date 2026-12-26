@@ -8,7 +8,7 @@ A thread is what one shopper wrote under one post or Reel, with what the store a
 
 ### Requirement: An AI turn is explicitly authorized for comments
 
-The helpdesk SHALL ask the connected agent about comments only of a source that is set up, in an account the installation offers comments to, and only while the thread is the agent's. The inboxes the agent answers in SHALL give it no comment: a comment SHALL reach it by the call for comments alone and never as an event of its bot. A turn SHALL hold the comments of one shopper that wait under one publication, the twenty latest at most, what that shopper and the store said there before, the publication, and its product as the store has it at that moment or the link chosen for it. It SHALL hold neither the shopper's name nor their id, and no other shopper's comment, private message, note, order or contact; whom a text tags or calls with a sign, email addresses, and the shopper's name in the words of the store SHALL be left out of it. Every turn SHALL be put and decided by itself, however many are open at the time. Comments that come within fifteen seconds of each other SHALL make one turn, a thread SHALL have one open turn at most, and a comment that comes or changes meanwhile SHALL end it and begin another with all that waits.
+The helpdesk SHALL ask the connected agent about comments only of a source that is set up, in an account the installation offers comments to and lets the AI answer them in, and only while the thread is the agent's. The inboxes the agent answers in SHALL give it no comment: a comment SHALL reach it by the call for comments alone and never as an event of its bot. A turn SHALL hold the comments of one shopper that wait under one publication, the twenty latest at most, what that shopper and the store said there before, the publication, and its product as the store has it at that moment or the link chosen for it. It SHALL hold neither the shopper's name nor their id, and no other shopper's comment, private message, note, order or contact; whom a text tags or calls with a sign, email addresses, and the shopper's name in the words of the store SHALL be left out of it. Every turn SHALL be put and decided by itself, however many are open at the time. Comments that come within fifteen seconds of each other SHALL make one turn, a thread SHALL have one open turn at most, and a comment that comes or changes meanwhile SHALL end it and begin another with all that waits.
 
 #### Scenario: Direct bot without comments
 
@@ -19,6 +19,20 @@ The helpdesk SHALL ask the connected agent about comments only of a source that 
 
 - **WHEN** a shopper whom the store has greeted before asks for the price and for the height under a post with a product, and another shopper asks something there
 - **THEN** one turn holds both questions, what was said before without names, and the product with its price, nothing in it is of the other shopper, and the reply is for the comment the agent has chosen
+
+### Requirement: The operator decides where the AI answers comments
+
+The operator of the installation SHALL name the accounts whose comments the AI may answer; by default there SHALL be none, and an entry that is not an account's id SHALL name none. In every other account people SHALL answer all comments, also when an agent is connected there for private messages: the agent SHALL be asked about no comment, no reply of it SHALL be prepared or published, and a choice about the AI and a request for a draft SHALL be refused with the reason. Neither the settings of comments nor the Comments page SHALL speak of an AI there, and the wizard SHALL be one confirmation: the team answers all comments, only those written from then on come in, and private messages keep their settings. A setup finished so SHALL begin, once the AI is switched on, with drafts that a person checks and with the team for what the AI has no answer to. A setup finished with a choice about the AI, before the account was taken out or in a version in which the operator had no such say, SHALL keep that choice while the AI is off, and it SHALL hold once the account is named, automatic sending included. Taking an account out SHALL count at once: what the agent has prepared there and not sent, a reply that waits to go by itself included, SHALL never be published.
+
+#### Scenario: Setup where the AI is off
+
+- **WHEN** an administrator of an account the operator has not named asks for automatic replies past the page, and then starts the comments of a Page on it
+- **THEN** the first is refused, the page asks for one confirmation and speaks of no AI, and the setup holds drafts and the team for the day the AI is switched on, which cannot be changed before
+
+#### Scenario: Comments answered by people where the AI is off
+
+- **WHEN** the agent answers the private messages of two accounts, the operator has named one of them for comments, and shoppers ask something in both
+- **THEN** the agent is asked about the comment of the named account alone, in the other one a request for a draft is refused, the page shows no owner, draft or filter of the AI's, and a person's reply is published
 
 ### Requirement: An agent decision is scoped and current
 
