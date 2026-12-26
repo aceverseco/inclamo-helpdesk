@@ -32,7 +32,9 @@ RSpec.describe Inclamo::Ai::InboxChoice do
   end
 
   describe 'a WhatsApp number' do
-    let!(:number) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox }
+    let!(:number) do
+      create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+    end
     let!(:twilio) { create(:channel_twilio_sms, :whatsapp, account: account).inbox }
     let!(:sms) { create(:channel_twilio_sms, account: account).inbox }
 
