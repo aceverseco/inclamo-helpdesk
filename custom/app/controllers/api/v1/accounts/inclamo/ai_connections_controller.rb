@@ -105,7 +105,8 @@ class Api::V1::Accounts::Inclamo::AiConnectionsController < Api::V1::Accounts::B
     }
   end
 
-  # Every inbox the agent could answer in: all but the Phone inbox. One with
+  # Every inbox the agent could answer in: all but the Phone inbox, and a
+  # WhatsApp number only where the agent is offered for WhatsApp. One with
   # another bot or Dialogflow is listed and cannot be picked; the agent's own
   # bot is not another. `pending_for_agent` counts the inbox's Pending
   # conversations whose AI assignee is the agent's bot: those a change that
@@ -115,7 +116,8 @@ class Api::V1::Accounts::Inclamo::AiConnectionsController < Api::V1::Accounts::B
     connected = active ? record.answering_inbox_ids : []
     own_bot_id = active ? record.agent_bot_id : nil
     pending = pending_for_agent(own_bot_id)
-    Current.account.inboxes.order(:id).reject { |inbox| inbox.id == record&.phone_inbox_id }.map do |inbox|
+    listed = Current.account.inboxes.order(:id).reject { |inbox| inbox.id == record&.phone_inbox_id }
+    listed.select { |inbox| ::Inclamo::Ai::InboxChoice.offered?(inbox, own_bot_id) }.map do |inbox|
       other_bot = ::Inclamo::Ai::InboxChoice.other_provider(inbox, own_bot_id)
       { id: inbox.id, name: inbox.name, channel_type: inbox.channel_type, connected: connected.include?(inbox.id), other_bot: other_bot,
         selectable: other_bot.nil?, pending_for_agent: pending.fetch(inbox.id, 0) }

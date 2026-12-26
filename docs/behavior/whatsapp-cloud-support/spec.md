@@ -182,12 +182,17 @@ The Account Health tab of a number SHALL say whether it can send messages, as Me
 
 ### Requirement: An administrator can give a number to the AI agent
 
-An administrator MAY give the inbox of a WhatsApp number to the AI agent in Settings > AI agent; without that choice the agent SHALL NOT answer there. The agent SHALL answer there before the team and, like the team, only within 24 hours of the customer's latest message. It SHALL be told that the channel of such a conversation is WhatsApp.
+In an account the operator names in `INCLAMO_WHATSAPP_AI_ACCOUNTS` an administrator MAY give the inbox of a WhatsApp number to the AI agent in Settings > AI agent; by default no account is named, people answer, that page SHALL NOT list the numbers, and the server SHALL refuse one. A number the agent already answers SHALL stay listed there until an administrator takes it back. Without the administrator's choice the agent SHALL NOT answer there. The agent SHALL answer there before the team and, like the team, only within 24 hours of the customer's latest message. It SHALL be told that the channel of such a conversation is WhatsApp.
 
 #### Scenario: Customer answered by the AI agent
 
 - **WHEN** an administrator gives a number's inbox to the AI agent in Settings > AI agent and a customer then writes to the number
 - **THEN** the agent is told that the channel is WhatsApp, its answer reaches the customer once, and the conversation is Pending with the agent
+
+#### Scenario: Number of an account where people answer
+
+- **WHEN** an administrator of an account the operator has not named opens Settings > AI agent, or sends the number's inbox to the server with a connection code
+- **THEN** the page lists the other inboxes and not the number, and the server refuses it and connects nothing
 
 ### Requirement: The team learns when the AI agent did not get through
 

@@ -31,6 +31,41 @@ RSpec.describe Inclamo::Ai::InboxChoice do
     expect { choose([flow.id]) }.to raise_error(Inclamo::Ai::Error::InboxHasBot)
   end
 
+  describe 'a WhatsApp number' do
+    let!(:number) { create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox }
+    let!(:twilio) { create(:channel_twilio_sms, :whatsapp, account: account).inbox }
+    let!(:sms) { create(:channel_twilio_sms, account: account).inbox }
+
+    def offered(accounts, &)
+      with_modified_env(INCLAMO_WHATSAPP_AI_ACCOUNTS: accounts, &)
+    end
+
+    it 'is refused where people answer WhatsApp, also one connected through Twilio' do
+      [nil, '', (account.id + 1).to_s].each do |accounts|
+        offered(accounts) do
+          expect { choose([website.id, number.id]) }.to raise_error(Inclamo::Ai::Error::InvalidInbox)
+          expect { choose([twilio.id]) }.to raise_error(Inclamo::Ai::Error::InvalidInbox)
+          expect(choose([website.id, sms.id])).to eq([website, sms])
+        end
+      end
+    end
+
+    it 'may be given to the agent in an account the operator names' do
+      ['*', "#{account.id + 1}, #{account.id}"].each do |accounts|
+        offered(accounts) { expect(choose([number.id, twilio.id])).to eq([number, twilio]) }
+      end
+    end
+
+    it 'stays with the agent that already answers there' do
+      create(:agent_bot_inbox, inbox: number, agent_bot: our_bot)
+
+      offered(nil) do
+        expect(choose([website.id, number.id], own_bot_id: our_bot.id)).to eq([website, number])
+        expect(described_class.offered?(number, other_bot.id)).to be(false)
+      end
+    end
+  end
+
   describe 'an empty choice' do
     it 'is refused by default, as connecting with a code needs an inbox' do
       expect { choose([]) }.to raise_error(Inclamo::Ai::Error::NoInboxes)

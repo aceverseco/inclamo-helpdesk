@@ -85,6 +85,10 @@ name of an approved template blocked for 30 days.
 
 ### The AI agent
 
+Your team answers WhatsApp. In an account the operator has opened for it
+([below](#the-ai-agent-in-whatsapp)) an administrator can give a number to the AI
+agent; elsewhere **Settings → AI agent** does not list the numbers.
+
 The AI agent answers in WhatsApp only when an administrator chooses the number's
 inbox. Open **Settings → AI agent**, tick the inbox under **Inboxes the agent
 answers in** and press **Save**. If the agent is not connected yet, paste its
@@ -182,6 +186,15 @@ When an account is taken out, a campaign that is being sent is finished, and a
 planned one is not sent. If the account is named again within three days after
 the planned time, it is sent then: delete the ones that are no longer wanted
 through the API first.
+
+### The AI agent in WhatsApp
+
+`INCLAMO_WHATSAPP_AI_ACCOUNTS`, written in the same way, names the accounts whose
+administrators may give a WhatsApp number to a connected AI agent, whichever way
+the number is connected. It is empty by default: people answer, **Settings → AI
+agent** does not list the numbers, and the server refuses one. A number the agent
+already answers when its account is taken out stays with the agent until an
+administrator takes it back on that page.
 
 ### Upgrading: every message needs a signature
 

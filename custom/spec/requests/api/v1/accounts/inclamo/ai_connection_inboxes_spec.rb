@@ -54,6 +54,25 @@ RSpec.describe 'Inclamo AI agent connection API: changing the inboxes', type: :r
       expect_no_credentials(record)
     end
 
+    it 'lists and takes a WhatsApp number only where the agent is offered for WhatsApp' do
+      number = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+      stub_ai_inbox_change(told: told)
+
+      with_modified_env(INCLAMO_WHATSAPP_AI_ACCOUNTS: nil) do
+        save([website.id, number.id])
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(body['error']).to eq('invalid_inbox')
+        get path, headers: admin.create_new_auth_token, as: :json
+        expect(body['inboxes'].pluck('id')).to eq([website.id, email.id])
+      end
+      expect(told).to be_empty
+
+      with_modified_env(INCLAMO_WHATSAPP_AI_ACCOUNTS: account.id.to_s) { save([website.id, number.id]) }
+      expect(response).to have_http_status(:ok)
+      expect(body['inboxes'].pluck('id')).to eq([website.id, email.id, number.id])
+      expect(told).to eq([[website.id, number.id]])
+    end
+
     it 'takes the ids as strings, and an empty list' do
       stub_ai_inbox_change(told: told)
 

@@ -51,6 +51,9 @@ x-e2e: &e2e
     # Every account may offer voice in its website widget; the setting of each
     # inbox and the AI agent connection still decide (docs/website-widget.md).
     - INCLAMO_WIDGET_VOICE_ACCOUNTS=*
+    # The AI agent may be given WhatsApp numbers here (docs/whatsapp.md); in the
+    # helpdesk without provisioning it may not, as by default.
+    - INCLAMO_WHATSAPP_AI_ACCOUNTS=*
     # The TikTok Shop app of this stack (docs/tiktok-shop-channel.md): its
     # open API and authorization server are the stand-in TikTok Shop
     # (honoured only with INCLAMO_E2E=1). The app's secret,
