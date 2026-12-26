@@ -103,7 +103,7 @@ RSpec.describe 'Inclamo comments of Pages and Instagram accounts API', type: :re
       allow(Facebook::Messenger::Subscriptions).to receive(:unsubscribe)
       inbox.destroy!
 
-      expect(ask(:get)).to eq('app' => true, 'receiver' => true, 'sources' => [])
+      expect(ask(:get)).to eq('app' => true, 'receiver' => true, 'ai' => true, 'sources' => [])
     end
 
     it 'says that there is no Facebook app and no receiver, and asks Meta nothing then' do
