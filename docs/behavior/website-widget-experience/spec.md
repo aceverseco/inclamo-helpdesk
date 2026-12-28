@@ -149,7 +149,7 @@ The editor SHALL offer a "Show the “Talk to us” button" switch on the home s
 
 #### Scenario: Visitor presses on another website
 
-- **WHEN** the widget of an inbox runs on a page whose origin is neither the inbox's website (with or without `www.`) nor one of its allowed domains, and the visitor presses “Talk to us”
+- **WHEN** the widget of an inbox runs on a page whose origin is neither the inbox's website (with or without `www.`) nor one of its allowed domains, nor the Shopify address of the store whose storefront inbox it is (capability `app-storefront-chat`), and the visitor presses “Talk to us”
 - **THEN** the helpdesk refuses with `foreign_site`, the AI service is not called and the widget says voice is not available
 
 #### Scenario: Too many calls

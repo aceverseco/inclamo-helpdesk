@@ -296,6 +296,10 @@ if defined?(Sidekiq::Cron::Job)
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')
+    # Storefront inboxes follow their stores' primary domains, once a day
+    # (docs/app-provisioning-setup.md).
+    Sidekiq::Cron::Job.create(name: 'inclamo_storefront_address_job', cron: '20 5 * * *',
+                              class: 'Inclamo::StorefrontAddressJob', queue: 'scheduled_jobs')
     # TikTok Shop (docs/tiktok-shop-channel.md): messages the webhook missed,
     # access tokens that run out soon, the shops' products. Each does nothing
     # on an installation without the TikTok Shop app.

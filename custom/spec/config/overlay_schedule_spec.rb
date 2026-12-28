@@ -57,6 +57,16 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     with_modified_env(INCLAMO_ERASURE_CHECK_SECONDS: '5', INCLAMO_E2E: '1') { expect(Inclamo::Erasure.check_cron).to eq('*/5 * * * * *') }
   end
 
+  it 'holds the daily reading of the stores\' domains, once a day' do
+    reading = entries.find { |entry| entry[:name] == 'inclamo_storefront_address_job' }
+    day = Time.utc(2026, 1, 1)..Time.utc(2026, 1, 2)
+
+    expect(reading).to eq(name: 'inclamo_storefront_address_job', cron: '20 5 * * *', class: 'Inclamo::StorefrontAddressJob', queue: 'scheduled_jobs')
+    expect(Sidekiq::Cron::Job.new(reading)).to be_valid
+    expect(Fugit.parse_cron(reading[:cron]).within(day).count).to eq(1)
+    expect(reading[:class].constantize.new.queue_name).to eq(reading[:queue])
+  end
+
   it 'asks for nothing outside Sidekiq\'s own process' do
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(false)

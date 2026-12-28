@@ -109,6 +109,16 @@ const ELSEWHERE = {
     "needs an installation with the shared secret and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/requests/inclamo/provisioning/store_access_spec.rb (no request for a key without the app's address, or without an HTTPS one)",
   'app-store-access › Requests for a key are recorded without the key › A refusal is recorded':
     'the record is a table no address or page shows; covered by custom/spec/lib/inclamo/shopify/app_key_spec.rb ("records each outcome with the time, the account and the store, without a key or a signature")',
+  "app-storefront-chat › The storefront inbox carries the store's real address › The team saves another address at the same moment":
+    'needs an administrator\'s save between two statements of one transaction; covered by custom/spec/lib/inclamo/provisioning/storefront_address_spec.rb ("leaves the address an administrator saves at the same moment")',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › An inbox made before this change":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("gives the inbox the store\'s own domain, without a request from the app") and custom/spec/jobs/inclamo/storefront_address_job_spec.rb',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › The team's address is met by the reading":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb, which runs the command and reads its lines',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › One store does not answer":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb (each way a store is not read, with its reason) and custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb (the other stores are read)',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › The answer is about another store":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("when the answer is about another store")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':

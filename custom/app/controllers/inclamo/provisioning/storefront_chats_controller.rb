@@ -5,11 +5,13 @@
 # a request id once and are recorded as the store app's other calls, which is
 # what this controller takes from the one it extends.
 class Inclamo::Provisioning::StorefrontChatsController < Inclamo::Provisioning::StoresController
-  # PUT: the store has its storefront inbox. Find it, or create it.
+  # PUT: the store has its storefront inbox. Find it, or create it. An inbox
+  # that existed takes the address the request names, unless the team set its
+  # own; the answer is the same either way, and the record tells them apart.
   def update
     payload = Inclamo::Provisioning::StorefrontChatPayload.new(request.raw_post)
     result = Inclamo::Provisioning::StorefrontChat.new(@verdict.shop_domain, website_url: payload.storefront_url).call
-    record("chat_#{result.outcome}")
+    record(result.address&.changed? ? 'chat_address_changed' : "chat_#{result.outcome}")
     render json: chat_body(result).merge(outcome: result.outcome), status: result.outcome == 'created' ? :created : :ok
   rescue Inclamo::Provisioning::Payload::Invalid => e
     record('chat_refused')

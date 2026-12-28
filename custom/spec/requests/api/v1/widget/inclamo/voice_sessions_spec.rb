@@ -99,6 +99,70 @@ RSpec.describe 'Website widget voice sessions', type: :request do
     expect(lines).to include("[inclamo] voice session refused for inbox #{inbox.id} of account #{account.id}: foreign_site")
   end
 
+  context "with a store's storefront inbox" do
+    let(:shopify) { 'example-store.myshopify.com' }
+    let!(:row) { Inclamo::ProvisionedAccount.create!(shop_domain: shopify, account: account, storefront_inbox: inbox) }
+
+    def name!(address)
+      row.with_lock { Inclamo::Provisioning::StorefrontAddress.name!(row, address) }
+    end
+
+    def expect_only_served(served, refused)
+      stub_service
+      served.each do |host|
+        ask(page_origin: "https://#{host}")
+        expect(response).to have_http_status(:created), host
+      end
+      refused.each do |host|
+        ask(page_origin: "https://#{host}")
+        expect(response).to have_http_status(:forbidden), host
+        expect(response.parsed_body).to include('error' => 'foreign_site')
+      end
+    end
+
+    before { channel.update!(website_url: "https://#{shopify}") }
+
+    it "takes the store's own domain, with or without www, and its Shopify address, and no name like them" do
+      name!('https://maple.example')
+
+      expect_only_served(['maple.example', 'www.maple.example', shopify],
+                         ['maple.example.org', 'shop-maple.example', 'maple.example.elsewhere.example', 'another-store.myshopify.com',
+                          "www.#{shopify}", "#{shopify}.elsewhere.example"])
+    end
+
+    it 'takes the store with www as its main domain without it as well' do
+      name!('https://www.maple.example')
+
+      expect_only_served(['www.maple.example', 'maple.example', shopify], ['shop.maple.example'])
+    end
+
+    it "takes only the team's address once the team set its own" do
+      name!('https://maple.example')
+      channel.update!(website_url: 'https://workshop.example')
+
+      expect_only_served(['workshop.example'], ['maple.example', shopify])
+    end
+
+    it 'refuses a request that names no page' do
+      name!('https://maple.example')
+      stub = stub_service
+
+      [nil, '', 'null'].each do |origin|
+        ask(page_origin: origin)
+        expect(response.parsed_body).to include('error' => 'foreign_site'), origin.inspect
+      end
+      expect(stub).not_to have_been_requested
+    end
+
+    it "gives the store's Shopify address to no other website inbox of the account" do
+      row.update!(storefront_inbox: create(:channel_widget, account: account, website_url: "https://#{shopify}").inbox)
+      name!('https://maple.example')
+      channel.update!(website_url: 'https://maple.example')
+
+      expect_only_served(['maple.example'], [shopify])
+    end
+  end
+
   context 'without the switch, the rollout or the AI agent' do
     it 'refuses with voice_off while the switch is off' do
       stub = stub_service

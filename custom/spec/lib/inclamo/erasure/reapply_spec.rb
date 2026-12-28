@@ -86,6 +86,7 @@ RSpec.describe Inclamo::Erasure::Reapply, type: :request do
 
     it 'erases the store again, finishes the restored record, and reports it' do
       account_id = account.id
+      provisioned.update!(storefront_url: 'https://maple.example')
 
       started = perform_enqueued_jobs { described_class.new(journal).call }
 
@@ -94,7 +95,7 @@ RSpec.describe Inclamo::Erasure::Reapply, type: :request do
       expect(Account.exists?(account_id)).to be(false)
       expect(Conversation.where(account_id: account_id)).to be_empty
       expect(Inclamo::Erasure::Leftovers.account(account_id)).to eq([])
-      expect(provisioned).to have_attributes(state: 'erased', account_id: nil)
+      expect(provisioned).to have_attributes(state: 'erased', account_id: nil, storefront_url: nil)
       expect(Inclamo::ErasureRequest.stores.pluck(:state)).to eq(['erased'])
     end
 
