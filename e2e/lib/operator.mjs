@@ -2,6 +2,7 @@
 // website account, run in the helpdesk's own image (e2e/operator/server.mjs),
 // and a deletion in Chatwoot's console.
 import { expect } from '@playwright/test';
+import { personApi, setPassword } from './app.mjs';
 import { users } from './helpdesk.mjs';
 
 const operatorUrl = () => process.env.E2E_OPERATOR_URL || 'http://operator:8094';
@@ -27,6 +28,38 @@ export async function makeWebsiteAccount({ email, website, language = 'uk', host
     link: stdout.match(/^https?:\/\/\S+$/m)?.[0] ?? null,
   };
 }
+
+const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Unique per worker as well: a worker started again after a failure makes people of its own.
+const once = Date.now().toString(36);
+
+// A website account of an invented person who has set a password with the link:
+// { email, password } to sign in with, the account, its website and its website
+// inbox as the API lists it, and that API as its administrator. Its dashboard is
+// in `language`. Each run of the command takes a while: up to a minute or so.
+export async function newWebsiteAccount(name, { language = 'en' } = {}) {
+  const email = `e2e-${run}-${once}-${name}@example.test`;
+  const host = `e2e-${run}-${once}-${name}.example`;
+  const password = `Own-${once}-Passw0rd!`;
+  const answer = await makeWebsiteAccount({ email, website: host, language });
+  expect(answer.status, answer.stderr).toBe(0);
+  expect(await setPassword(answer.link, password)).toBe(200);
+  const account = (await personApi(email, password)).within(answer.accountId);
+  const [inbox] = (await account.get('/inboxes')).body.payload;
+  return { email, password, language, accountId: answer.accountId, website: `https://${host}`, account, inbox };
+}
+
+// The stack's agent (`users.agent`) joins a website account as an agent, in
+// every inbox it has. Answers the agent's id, which `agentLeaves` takes.
+export async function agentJoins(site) {
+  const joined = await site.account.post('/agents', { name: 'E2E Agent', email: users.agent.email, role: 'agent' });
+  expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+  for (const inbox of (await site.account.get('/inboxes')).body.payload) {
+    expect((await site.account.post('/inbox_members', { inbox_id: inbox.id, user_ids: [joined.body.id] })).status).toBe(200);
+  }
+  return joined.body.id;
+}
+export const agentLeaves = (site, id) => site.account.delete(`/agents/${id}`);
 
 // Deletes an account or a user in the console's list, as the operator does:
 // `kind` is `accounts` or `users`, `search` finds the row in the list.

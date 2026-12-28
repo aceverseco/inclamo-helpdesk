@@ -4,6 +4,10 @@
 // webhook notifications signed with the stack's app secret, and tells what
 // the helpdesk sent; and TikTok Shop's authorization page, which the browser
 // is sent to by Connect and which is answered here, never opened.
+import { expect } from '@playwright/test';
+import { signInWith } from './app.mjs';
+
+const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
 const tiktokUrl = () => process.env.E2E_TIKTOK_URL || 'http://stand-in-tiktok:8092';
 
 async function control(method, path, body) {
@@ -75,6 +79,26 @@ export async function sellerAuthorizes(page, shopIds, options = {}) {
     },
     { times: 1 }
   );
+}
+
+// Connect and TikTok's page as the browser goes through them, without the
+// browser: the callback's cookie is the one Connect set. `administrator` is the
+// { email, password } of one of the account's. Answers what the callback says
+// of the connection.
+export async function connectThroughCallback(administrator, accountId, shopIds) {
+  const session = await signInWith(administrator.email, administrator.password);
+  expect(session.headers).toBeTruthy();
+  const started = await fetch(`${helpdeskUrl()}/api/v1/accounts/${accountId}/inclamo/tiktok_shop/connections/connect`, {
+    method: 'POST',
+    headers: { ...session.headers, 'Content-Type': 'application/json' },
+  });
+  expect(started.status).toBe(200);
+  const cookie = started.headers.getSetCookie().map(line => line.split(';')[0]).join('; ');
+  const asked = new URL((await started.json()).authorize_url);
+  const { location } = await tiktok.authorize({ service_id: asked.searchParams.get('service_id'), state: asked.searchParams.get('state'), shop_ids: shopIds });
+  const back = await fetch(location, { headers: { cookie }, redirect: 'manual' });
+  expect(back.status).toBe(302);
+  return new URL(back.headers.get('location'), helpdeskUrl()).searchParams.get('result');
 }
 
 // TikTok's ids are long numbers; these are made up, and unique in the run.

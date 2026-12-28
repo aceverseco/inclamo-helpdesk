@@ -171,6 +171,17 @@ export async function shopperOn(browser, inbox) {
   };
 }
 
+// A shopper's conversation in the website chat of `inbox`, begun with `text`: its id.
+export async function writtenOnWebsite(browser, api, inbox, text) {
+  const shopper = await shopperOn(browser, inbox);
+  try {
+    await shopper.write(text);
+    return (await conversationWith(api, text)).id;
+  } finally {
+    await shopper.close();
+  }
+}
+
 // Keeps the whole deliveries of a conversation in the run's output, as samples
 // for docs/ai-connector.md (task 3.6). The output is not published by CI.
 export async function keepPayloads(name, conversationId) {

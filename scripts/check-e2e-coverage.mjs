@@ -20,7 +20,7 @@ for (const directory of specsDirs) {
 // Which test file carries which capability; a file may be flat (tests named
 // after scenarios) or grouped by requirement (describe blocks).
 const FILES = {
-  'workspace-widgets': ['workspace-widgets.spec.mjs'],
+  'workspace-widgets': ['workspace-widgets.spec.mjs', 'workspace-widgets-without-store.spec.mjs'],
   'in-product-support': ['in-product-support.spec.mjs'],
   'inclamo-product-design': ['inclamo-product-design.spec.mjs'],
   'helpdesk-visual-theme': ['dashboard-theme.spec.mjs'],
@@ -29,7 +29,7 @@ const FILES = {
   'widget-voice-availability': ['widget-voice-availability.spec.mjs'],
   'workspace-brand-logo': ['workspace-brand-logo.spec.mjs'],
   'shopify-connection': ['shopify-connection.spec.mjs'],
-  'conversation-order-panel': ['order-panel-reading.spec.mjs', 'order-panel-actions.spec.mjs'],
+  'conversation-order-panel': ['order-panel-reading.spec.mjs', 'order-panel-actions.spec.mjs', 'order-panel-without-store.spec.mjs'],
   'reply-order-variables': ['reply-order-variables.spec.mjs'],
   'store-data-rules': ['store-data-rules.spec.mjs'],
   'order-tags-and-notes': ['order-tags-and-notes.spec.mjs'],
@@ -73,6 +73,7 @@ const FILES = {
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
   'website-account': ['website-account.spec.mjs'],
+  'account-without-store': ['account-without-store.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
