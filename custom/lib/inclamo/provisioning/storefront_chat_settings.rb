@@ -25,14 +25,17 @@ module Inclamo
         { working_hours_enabled: true, timezone: zone }
       end
 
-      # For a chat made before these settings: gives it those its team left at
-      # Chatwoot's defaults, and leaves the others as they are. Answers the
-      # names of the columns it changed.
+      # For a chat made before these settings (StorefrontSettingsReport): gives
+      # it those its team left at Chatwoot's defaults, and leaves the others as
+      # they are. The hours only where the account's AI agent answers in the
+      # inbox, so that its widget is online at any hour: elsewhere it would
+      # begin to say "We are away" outside them while the team is there and
+      # answers. Answers the names of the columns it changed.
       def complete!(inbox)
         channel = inbox.channel
         channel.reply_time = of_channel[:reply_time] if default?(channel, 'reply_time')
         channel.end_conversation = false if default?(channel, 'feature_flags')
-        inbox.assign_attributes(of_inbox(inbox.account)) if default_hours?(inbox)
+        inbox.assign_attributes(of_inbox(inbox.account)) if default_hours?(inbox) && WebsiteWidget::Voice.connection_for(inbox)
         changed = channel.changed + inbox.changed
         Inbox.transaction do
           channel.save!

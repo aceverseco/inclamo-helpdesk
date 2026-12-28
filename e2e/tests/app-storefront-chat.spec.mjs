@@ -232,6 +232,26 @@ test.describe('A storefront inbox starts with settings a new store can keep', ()
     await expect(shopper.widget.getByTitle('End Conversation', { exact: true })).toHaveCount(0);
     await shopper.close();
   });
+
+  test('A time zone the page of business hours did not list', async ({ page }) => {
+    const shop = await newStore('toronto', { timezone: 'America/Toronto' });
+    const [{ id }] = await websiteInboxesOf(shop.account);
+    const hours = async () => (await shop.account.get(`/inboxes/${id}`)).body;
+    expect(await hours()).toMatchObject({ working_hours_enabled: true, timezone: 'America/Toronto' });
+
+    // Past Chatwoot's own first-run form, finished the way that form finishes it.
+    expect((await shop.account.patch('/onboarding', { onboarding_step: 'account_details' })).status).toBe(200);
+    await signIn(page, { email: shop.admin.email, password: password(shop.name) });
+    await page.goto(`/app/accounts/${shop.accountId}/settings/inboxes/${id}/business-hours`);
+    await expect(page.getByRole('button', { name: 'America/Toronto', exact: true })).toBeVisible({ timeout: 45_000 });
+
+    // The team stops answering on Fridays, and nothing else.
+    await page.getByRole('row').filter({ hasText: 'Friday' }).locator('input[name="enable-day"]').uncheck();
+    await page.getByRole('button', { name: 'Update business hours settings', exact: true }).click();
+
+    const saved = await eventually(hours, inbox => inbox.working_hours.find(day => day.day_of_week === 5).closed_all_day === true);
+    expect(saved).toMatchObject({ working_hours_enabled: true, timezone: 'America/Toronto' });
+  });
 });
 
 test.describe('An account has one storefront inbox', () => {
