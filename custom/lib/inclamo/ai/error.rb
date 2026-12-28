@@ -58,6 +58,10 @@ module Inclamo
       # or off; the AI service is not asked.
       class InvalidPersonas < Error; end
 
+      # The AI service has no call for comments: it answered 404, 405 or 501
+      # (docs/ai-connector.md §1.7).
+      class CommentsUnsupported < Error; end
+
       # The AI service gave no voice session (docs/ai-connector.md §1.5).
       # `reason` is for the log: `unsupported` (404, 405, 501), `unauthorized`
       # (401), `malformed` (a 201 without a session), or the AI service's own

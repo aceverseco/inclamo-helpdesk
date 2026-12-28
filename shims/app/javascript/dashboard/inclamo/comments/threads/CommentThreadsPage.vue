@@ -18,7 +18,8 @@ import { t } from '../../i18n';
 const { accountId } = useAccount();
 const role = useMapGetter('getCurrentRole');
 const administrator = computed(() => role.value === 'administrator');
-const { filters, filtered, threads, counts, sources, lost, next, loading, failed, refreshing, openId, thread, threadFailed, load, open, readThread, took, chose, refresh, clearFilters } = useThreads(accountId);
+const viewerId = useMapGetter('getCurrentUserID');
+const { filters, filtered, threads, counts, sources, lost, hasAi, next, loading, failed, refreshing, openId, thread, threadFailed, load, open, readThread, took, chose, refresh, clearFilters } = useThreads(accountId);
 
 const list = ref(null);
 const pane = ref(null);
@@ -103,6 +104,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
         :threads="threads"
         :counts="counts"
         :sources="sources"
+        :has-ai="hasAi"
         :nothing="nothing"
         :has-more="Boolean(next)"
         :loading="loading"
@@ -127,6 +129,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
           :gone="threadFailed === 'gone'"
           :refreshing="refreshing"
           :administrator="administrator"
+          :viewer-id="viewerId"
           :account-id="accountId"
           :took="took"
           :reread="readThread"

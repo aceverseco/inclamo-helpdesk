@@ -10,7 +10,7 @@ RSpec.describe 'The schedule of the comments of Pages' do # rubocop:disable RSpe
     allow(Sidekiq::Cron::Job).to receive_messages(load_from_hash!: nil, load_from_hash: nil, destroy: nil)
   end
 
-  it 'reads new comments every two minutes, repairs subscriptions hourly and clears notices daily, on the queue of the schedule' do
+  it 'reads new comments every two minutes, looks after the AI\'s work every minute, repairs subscriptions hourly and clears notices daily' do
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
@@ -21,7 +21,8 @@ RSpec.describe 'The schedule of the comments of Pages' do # rubocop:disable RSpe
       { name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *', class: 'Inclamo::Meta::SubscriptionRepairJob', queue: 'scheduled_jobs' },
       { name: 'inclamo_meta_comment_refresh_job', cron: '*/2 * * * *', class: 'Inclamo::Meta::CommentRefreshAllJob', queue: 'scheduled_jobs' },
       { name: 'inclamo_meta_comment_event_cleanup_job', cron: '50 3 * * *', class: 'Inclamo::Meta::CommentEventCleanupJob',
-        queue: 'scheduled_jobs' }
+        queue: 'scheduled_jobs' },
+      { name: 'inclamo_meta_comment_turns_job', cron: '* * * * *', class: 'Inclamo::Meta::CommentTurnsJob', queue: 'scheduled_jobs' }
     )
     entries.each do |entry|
       expect(Sidekiq::Cron::Job.new(entry)).to be_valid

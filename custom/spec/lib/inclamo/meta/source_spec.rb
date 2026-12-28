@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require Rails.root.join('custom/spec/support/meta_stubs')
+require Rails.root.join('custom/spec/support/meta_access_stubs')
 
 RSpec.describe Inclamo::Meta::Source do
   let(:account) { create(:account) }
@@ -21,6 +21,17 @@ RSpec.describe Inclamo::Meta::Source do
 
     expect(sources.map(&:id)).to eq(["facebook:#{MetaStubs::PAGE_ID}", "instagram:#{MetaStubs::INSTAGRAM_ID}"])
     expect(sources.map { |source| [source.inbox.id, source.name, source.token] }.uniq).to eq([[inbox.id, 'Example Boots', MetaStubs::PAGE_TOKEN]])
+  end
+
+  it 'calls an Instagram account by the name Meta gave with its comments, in the account that has them' do
+    set_up_comments(inbox)
+    set_up_comments(create_page_inbox(create(:account), instagram_id: MetaStubs::INSTAGRAM_ID), network: 'instagram', username: 'another.name')
+    names = -> { described_class.visible_to(agent).map(&:name) }
+    setup = set_up_comments(inbox, network: 'instagram')
+    expect(names.call).to eq(['Example Boots', 'Example Boots'])
+
+    setup.update!(username: 'example.boots')
+    expect(names.call).to eq(['Example Boots', 'example.boots'])
   end
 
   it 'names a Page without Instagram alone' do

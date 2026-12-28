@@ -3,7 +3,8 @@
 module Inclamo
   module Meta
     # Answers, hides, shows or deletes one comment at Meta, for a person
-    # (capability meta-comment-actions). The action is written down before Meta
+    # (capability meta-comment-actions), or answers it for the AI (capability
+    # meta-comment-dispatch). The action is written down before Meta
     # is called, so that the same one asked for twice is carried out once, and
     # one that Meta never answered is known to be open. Nothing here goes
     # through Chatwoot's messages: no variable is filled in, no greeting or
@@ -47,6 +48,7 @@ module Inclamo
         action.state == 'unknown' || (action.state == 'sending' && action.updated_at < AT_WORK_FOR.ago)
       end
 
+      # `user`: nil for a reply that the AI sends by itself, which takes a `turn`.
       def initialize(comment, user:, deadline:)
         @comment = comment
         @setup = comment.source
@@ -60,14 +62,22 @@ module Inclamo
       # looked for once more even so.
       # `seen`: the highest id of the store's comments the person saw in the
       # thread, 0 for none; nil when the caller does not say.
-      def reply(text, operation_id, again: false, seen: nil)
+      # `turn`: the AI's turn the text comes from. It is told of the action in
+      # the same write, so that it always knows what may be out.
+      def reply(text, operation_id, again: false, seen: nil, turn: nil)
+        act('reply', operation_id, text: publishable(text), again: again, seen: seen, turn: turn)
+      end
+
+      # The text as it would be published under the comment. Refused when it may
+      # not be, before Meta is asked anything.
+      def publishable(text)
         # No database takes this character, and nobody sees it.
         text = text.to_s.delete("\u0000").strip
         prefix = prefix_for(text)
         problem = PublicText.problem(text, limit: PublicText::LIMITS.fetch(@setup.network) - prefix.length)
         refuse!(:"text_#{problem}") if problem
 
-        act('reply', operation_id, text: "#{prefix}#{text}", again: again, seen: seen)
+        "#{prefix}#{text}"
       end
 
       def hide
@@ -88,7 +98,7 @@ module Inclamo
         return if done_before?(operation_id)
 
         refuse!(:comment_deleted) if @comment.deleted?
-        source = allowed_source
+        source = allowed_source(known[:turn])
         look_for_first if known[:again]
         action = take(kind, operation_id, text, **known)
         carry_out(action, source) if action
@@ -106,16 +116,23 @@ module Inclamo
 
       # The source with the access it has now, as Meta says it at this moment.
       # Whoever lost the inbox while Meta was asked does nothing any more.
-      def allowed_source
+      def allowed_source(turn)
         channel = @setup.inbox.channel
         grants = GrantsReader.read([channel], fresh: true, deadline: brief).fetch(channel.id)
-        source = Source.visible_now_to(@user).find { |one| one.id == @setup.source && one.inbox.id == @setup.inbox_id }
+        source = sources(turn).find { |one| one.id == @setup.source && one.inbox.id == @setup.inbox_id }
         refuse!(:not_found) unless source
 
         refuse_unless_answerable(CommentAccess.of(source, grants))
         source
       rescue Error
         refuse!(:meta_unavailable)
+      end
+
+      # Nobody has to be a member of the inbox for the AI to answer in it.
+      def sources(turn)
+        return Source.visible_now_to(@user) if @user
+
+        turn ? ApplicationRecord.uncached { Inbox.where(id: @setup.inbox_id).flat_map { |inbox| Source.of(inbox) } } : []
       end
 
       def refuse_unless_answerable(access)
@@ -140,35 +157,42 @@ module Inclamo
       end
 
       # Writes the action down, unless something stands in its way.
-      def take(kind, operation_id, text, **known)
+      def take(kind, operation_id, text, turn: nil, **known)
         @comment.with_lock do
           # A request remembers what it has read, and others were at work since.
           ApplicationRecord.uncached do
             next if done_before?(operation_id)
 
-            refuse_while_open
-            refuse_reply(**known) if kind == 'reply'
+            refuse_while_open(kind)
+            refuse_reply(turn: turn, **known) if kind == 'reply'
+            refuse!(:taken_over) if turn && !MetaCommentThread.exists?(id: turn.thread_id, owner: 'ai', owner_revision: turn.thread_revision)
             @comment.actions.find_or_initialize_by(operation_id: operation_id)
                     .tap { |action| action.update!(kind: kind, text: text, user: @user, state: 'sending', problem: nil) }
+                    .tap { |action| turn&.update!(action: action) }
           end
         end
       rescue ActiveRecord::RecordNotFound
         refuse!(:not_found)
       end
 
-      # One at a time per comment.
-      def refuse_while_open
+      # One at a time per comment, and one reply at a time per thread: two people,
+      # or a person and the AI, would answer the same questions twice.
+      def refuse_while_open(kind)
         refuse!(:comment_deleted) if @comment.deleted?
-        refuse!(:already_sending) if @comment.actions.where(state: 'sending').any? { |one| !self.class.unknown?(one) }
+        started = @comment.actions.where(state: 'sending')
+        started = started.or(MetaCommentAction.where(kind: 'reply', state: 'sending', comment_id: @comment.thread.comment_ids)) if kind == 'reply'
+        refuse!(:already_sending) if started.any? { |one| !self.class.unknown?(one) }
       end
 
       # No second reply while the first may be out, nor over one of the store
-      # that the person has not seen: a colleague may have been quicker. Meta of
-      # Instagram: "You cannot reply to hidden comments."
-      def refuse_reply(again:, seen:)
+      # that the person has not seen: a colleague may have been quicker. A reply
+      # of the AI's answers all that the shopper has asked, so it also waits for
+      # the end of one under another of their comments. Meta of Instagram: "You
+      # cannot reply to hidden comments."
+      def refuse_reply(again:, seen:, turn:)
         hidden = @setup.comments.exists?(external_id: place.external_id, state: 'hidden')
         refuse!(:under_hidden) if hidden && @setup.network == 'instagram'
-        refuse!(:outcome_unknown) if !again && reply_open?
+        refuse!(:outcome_unknown) if !again && (reply_open? || (turn && @comment.thread.reply_in_doubt))
         refuse!(:answered_meanwhile) if seen && MetaComment.where(thread_id: @comment.thread_id, kind: 'store').where.not(state: 'deleted')
                                                            .exists?(['id > ?', seen])
       end
@@ -204,7 +228,9 @@ module Inclamo
         case action.kind
         when 'reply' then keep_reply(action, source)
         when 'delete' then remove
-        else @comment.with_lock { @comment.update!(state: action.kind == 'hide' ? 'hidden' : 'visible') unless @comment.deleted? }
+        else
+          @comment.with_lock { @comment.update!(state: action.kind == 'hide' ? 'hidden' : 'visible') unless @comment.deleted? }
+          MetaCommentTurn.where(thread_id: @comment.thread_id).end_overtaken
         end
       end
 

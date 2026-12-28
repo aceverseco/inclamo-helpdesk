@@ -52,13 +52,14 @@ module MetaCommentStubs
     time.utc.strftime('%Y-%m-%dT%H:%M:%S+0000')
   end
 
-  # `under`: another such comment. `tags`: the ids of the people the text names.
-  def facebook_comment(id, by: ALICE, text: 'How much?', at: WRITTEN_AT, under: nil, hidden: false, attachment: nil, tags: [])
+  # `under`: another such comment. `tags`: the people the text names, their ids
+  # with what it calls them.
+  def facebook_comment(id, by: ALICE, text: 'How much?', at: WRITTEN_AT, under: nil, hidden: false, attachment: nil, tags: {})
     {
       id: id, message: text, from: meta_person(by, :name), created_time: meta_time(at), is_hidden: hidden,
       parent: under&.slice(:id, :from), attachment: attachment && { type: attachment },
       permalink_url: "https://www.facebook.com/example/posts/1?comment_id=#{id.split('_').last}",
-      message_tags: tags.map { |tag| { id: tag, name: 'Somebody', type: 'user', offset: 0, length: 8 } }.presence
+      message_tags: tags.map { |tag, name| { id: tag, name: name, type: 'user', offset: text.index(name), length: name.length } }.presence
     }.compact
   end
 

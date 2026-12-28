@@ -13,7 +13,7 @@ module Inclamo
 
       def initialize(raw_body)
         body = parse(raw_body)
-        invalid!('contract_unsupported', "contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!('contract_unsupported', "contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
 
         staff = body['staff'].is_a?(Hash) ? body['staff'] : {}
         @email = EntryPayload.email(staff['email']) || invalid!('staff_email_missing', 'staff.email is absent or does not read as an email')

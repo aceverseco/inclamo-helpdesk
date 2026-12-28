@@ -25,7 +25,7 @@ RSpec.describe 'App storefront chat: the record of attempts', type: :request do
     expect_recorded('chat_existed', ids[1])
     ask_for_chat(request_id: ids[2], with: { storefront_url: 'http://not-https.example' })
     expect_recorded('chat_refused', ids[2])
-    ask_for_chat(request_id: ids[3], body: { contract: 2 })
+    ask_for_chat(request_id: ids[3], body: { contract: 3 })
     expect_recorded('chat_refused', ids[3])
     ask_for_chat('unknown-store.myshopify.com', request_id: ids[4])
     expect_recorded('chat_refused', ids[4], 'unknown-store.myshopify.com')

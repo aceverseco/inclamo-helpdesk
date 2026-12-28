@@ -35,12 +35,22 @@ module Inclamo
         "#{network}:#{external_id}"
       end
 
+      # Whose name shoppers see: an Instagram account answers as itself. It is
+      # not known before its first comment, and goes by the name of its Page then.
       def name
-        inbox.name
+        @name ||= username || inbox.name
       end
 
       def token
         inbox.channel.page_access_token
+      end
+
+      private
+
+      def username
+        return unless network == 'instagram'
+
+        MetaCommentSource.where(account_id: inbox.account_id, network: network, source_id: external_id).pick(:username)
       end
     end
   end

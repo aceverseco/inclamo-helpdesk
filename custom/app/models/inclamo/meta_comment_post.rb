@@ -15,4 +15,16 @@ class Inclamo::MetaCommentPost < ApplicationRecord
   def key
     [source.network, source.source_id, publication_id]
   end
+
+  # The product or link chosen for it in this account: an
+  # Inclamo::MetaPostBinding, whose choice may have been cleared, or nil.
+  def chosen
+    Inclamo::MetaPostBinding.find_by(account_id: source.account_id, network: source.network, source_id: source.source_id,
+                                     publication_id: publication_id)
+  end
+
+  # Raised by every change of that choice, 0 before the first.
+  def chosen_revision
+    chosen&.revision.to_i
+  end
 end

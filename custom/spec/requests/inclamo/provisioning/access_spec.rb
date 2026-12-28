@@ -213,13 +213,13 @@ RSpec.describe 'App provisioning: who is asking', type: :request do
       it 'does not act again: a removal repeated under its id after a restoration leaves the account active' do
         provision
         remove_app(request_id: request_id)
-        expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+        expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
         provision(admin: { email: 'sam@example.test', name: 'Sam Example' })
         expect(response.parsed_body['outcome']).to eq('restored')
 
         remove_app(request_id: request_id)
 
-        expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+        expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
         expect(provisioned.account.reload).to be_active
       end
 
@@ -300,7 +300,7 @@ RSpec.describe 'App provisioning: who is asking', type: :request do
         body = JSON.generate(provisioning_body)
         digest = Inclamo::Provisioning::RequestStore.digest(method: 'PUT', path: provisioning_path, body: body)
         Inclamo::Provisioning::RequestStore.reserve(request_id, digest)
-        first = { 'contract' => 1, 'outcome' => 'existed' }
+        first = { 'contract' => 2, 'outcome' => 'existed' }
         Thread.new do
           sleep 0.3
           Inclamo::Provisioning::RequestStore.keep(request_id, digest, status: 200, body: first.to_json, outcome: 'existed')

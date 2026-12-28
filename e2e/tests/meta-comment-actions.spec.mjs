@@ -11,7 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { meta, person, facebookPost, instagramPost, ALL_PERMISSIONS } from '../lib/meta.mjs';
 import {
-  admin, agent, openHelpdesk, disconnectAll, started, listOf, detailOf, taken, refresh, doneAtMeta, expectNoConversation,
+  admin, agent, openHelpdesk, disconnectAll, started, listOf, detailOf, taken, refresh, repliesUnder, doneAtMeta, expectNoConversation,
   threadCard, item, composer, words, filterBy, openThreads, openThread, send,
 } from '../lib/comments.mjs';
 
@@ -38,8 +38,6 @@ async function asked(name, ...texts) {
   const { thread } = await taken(texts.at(-1));
   return { shop, post, ids, thread, comments: (await detailOf(thread)).comments };
 }
-// What the store says under a publication now: [{ under, text }].
-const repliesUnder = async (publication, by) => (await meta.comments(publication)).filter(comment => comment.by === by).map(({ under, text }) => ({ under, text }));
 
 // --- A public reply identifies its true audience --------------------------------
 
@@ -57,7 +55,9 @@ test.describe('A public reply identifies its true audience', () => {
     await openThreads(page);
     await openThread(page, target.thread);
     await expectTarget(page, target);
-    for (const said of ['Public', shop.name, text]) await expect(page.getByTestId('comment-audience')).toContainText(said);
+    // Instagram publishes it as the Instagram account, not as the Page it is linked to.
+    for (const said of [`Public · from ${shop.username} ·`, text]) await expect(page.getByTestId('comment-audience')).toContainText(said);
+    await expect(page.getByTestId('comment-audience')).not.toContainText(shop.name);
     await expect(page.getByTestId('comment-place')).toContainText('under the first comment');
     await expect(page.getByTestId('comment-place')).toContainText('@boris.example');
     await expect(item(page, target).getByTestId('comment-elsewhere')).toBeVisible();
@@ -71,7 +71,7 @@ test.describe('A public reply identifies its true audience', () => {
     expect(reply).toMatchObject({ own: true, text: '@boris.example Yes, it is made for the garden', sent_by: { id: agent.userId } });
     await expect(item(page, reply)).toContainText('Public');
     await expect(item(page, reply)).toContainText(reply.sent_by.name);
-    expect(await repliesUnder(photo, shop.instagram)).toEqual([{ under: first, text: reply.text }]);
+    expect(await repliesUnder(photo, shop)).toEqual([{ under: first, text: reply.text }]);
     expect(await doneAtMeta()).toEqual([`POST /${first}/replies`]);
   });
 
@@ -95,7 +95,7 @@ test.describe('A public reply identifies its true audience', () => {
     await meta.grant(shop.token, { scopes: ALL_PERMISSIONS });
     expect((await send(page)).status).toBe(201);
     await expect(words(page)).toHaveValue('');
-    expect(await repliesUnder(post, shop.page)).toEqual([{ under: ids[0], text: answer }]);
+    expect(await repliesUnder(post, shop)).toEqual([{ under: ids[0], text: answer }]);
   });
 
   test('Meta does not say whether the reply was published', async ({ page }, info) => {
@@ -123,7 +123,7 @@ test.describe('A public reply identifies its true audience', () => {
     const after = await detailOf(thread);
     expect(after.status).toBe('answered');
     expect(after.comments.filter(comment => comment.own)).toMatchObject([{ text: answer, sent_by: { id: agent.userId } }]);
-    expect(await repliesUnder(post, shop.page)).toEqual([{ under: ids[0], text: answer }]);
+    expect(await repliesUnder(post, shop)).toEqual([{ under: ids[0], text: answer }]);
     expect(await doneAtMeta()).toEqual([`POST /${ids[0]}/comments`]);
   });
 });
@@ -162,7 +162,7 @@ test.describe('Public content stays separate from private data', () => {
     await words(page).fill(answer);
     expect((await send(page)).status).toBe(201);
     await refresh();
-    expect(await repliesUnder(post, shop.page)).toEqual([{ under: ids[0], text: answer }]);
+    expect(await repliesUnder(post, shop)).toEqual([{ under: ids[0], text: answer }]);
     expect(await doneAtMeta()).toEqual([`POST /${ids[0]}/comments`]);
   });
 });
@@ -191,7 +191,7 @@ test.describe('Moderation targets a single comment', () => {
 
     // Two calls about one comment, and nobody was answered.
     expect(await doneAtMeta()).toEqual([`POST /${ids[0]}`, `POST /${ids[0]}`]);
-    expect((await listOf()).counts).toEqual({ all: 1, needs_reply: 1, answered: 0, hidden: 0 });
+    expect((await listOf()).counts).toEqual({ all: 1, needs_reply: 1, answered: 0, hidden: 0, drafts: 0, handed: 0 });
     expect((await detailOf(thread)).comments.map(comment => comment.answered_at)).toEqual([null, null]);
   });
 
@@ -247,12 +247,12 @@ test.describe('Moderation targets a single comment', () => {
     await expectTarget(page, goes);
     await expect(words(page)).toHaveValue(answer);
     await expect(page.getByTestId('comment-send')).toHaveAttribute('aria-disabled', 'true');
-    expect(await repliesUnder(post, shop.page)).toEqual([]);
+    expect(await repliesUnder(post, shop)).toEqual([]);
     await item(page, stays).getByTestId('comment-reply').click();
     await page.getByTestId('comment-confirm-yes').click();
     await expectTarget(page, stays);
     await words(page).fill(answer);
     expect((await send(page)).status).toBe(201);
-    expect(await repliesUnder(post, shop.page)).toEqual([{ under: ids[0], text: answer }]);
+    expect(await repliesUnder(post, shop)).toEqual([{ under: ids[0], text: answer }]);
   });
 });

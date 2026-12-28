@@ -1,9 +1,12 @@
 <script setup>
 // Writes a public reply to one comment. Who says it, who will see it and where
 // it lands stay in view beside the text, and the text stays until Meta has it.
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Button } from '../../ui/button';
-import { answerable, firstLevel, saidIn } from './threads';
+import ReplyAudience from './ReplyAudience.vue';
+import ReplyDoubt from './ReplyDoubt.vue';
+import { useReadingTime } from './useReadingTime';
+import { answerable, underHidden } from './threads';
 import { t } from '../../i18n';
 
 const props = defineProps({
@@ -29,56 +32,27 @@ const emit = defineEmits(['update:text', 'send', 'refresh']);
 const NOTES_ID = 'inclamo-comment-composer-notes';
 const field = ref(null);
 
-const network = computed(() => t(`PUBLICATIONS.NETWORKS.${props.network}`));
-const place = computed(() => {
-  const { prefix } = props.target.reply_place || {};
-  const words = [];
-  // Also when the helpdesk does not have the comment it will stand under.
-  if (!firstLevel(props.target)) {
-    words.push(props.under ? t('COMMENT_THREADS.COMPOSER.PLACE', { network: network.value, text: saidIn(props.under) }) : t('COMMENT_THREADS.COMPOSER.PLACE_FIRST', { network: network.value }));
-  }
-  if (prefix) words.push(t('COMMENT_THREADS.COMPOSER.PREFIX', { name: prefix.trim() }));
-  return words.join(' ');
-});
 // The comment was hidden or deleted while the reply was being written.
 const lost = computed(() => !answerable(props.target));
-// The one the reply would stand under is hidden: Instagram takes none there.
-const covered = computed(() => !lost.value && Boolean(props.target.reply_place?.hidden));
-const ready = computed(() => Boolean(props.text.trim()) && !props.busy && !lost.value && !covered.value && !props.held);
+const covered = computed(() => underHidden(props.target));
+// Words that were here before the composer was: it has come back in place of a
+// draft, and with Send where Publish stood. What is typed here needs no reading.
+const unread = props.text ? useReadingTime(() => props.target.id) : ref(false);
+const ready = computed(() => Boolean(props.text.trim()) && !props.busy && !unread.value && !lost.value && !covered.value && !props.held);
 const send = () => {
   if (ready.value) emit('send');
 };
-const refreshButton = ref(null);
-// The button goes away with the doubt: the keyboard goes on in the text.
-watch(
-  () => Boolean(props.doubt),
-  async there => {
-    if (there || document.activeElement !== refreshButton.value?.$el) return;
-    await nextTick();
-    field.value?.focus();
-  }
-);
+const focus = () => field.value?.focus();
 
-defineExpose({ focus: () => field.value?.focus() });
+defineExpose({ focus });
 </script>
 
 <template>
   <div class="flex flex-col gap-2" data-testid="comment-composer" :data-target="target.id">
-    <div :id="NOTES_ID" class="flex flex-col gap-0.5 text-xs leading-5 text-n-slate-11">
-      <p class="mb-0 line-clamp-2 break-words" data-testid="comment-audience">
-        <span class="i-lucide-globe me-1 inline-block size-3.5 align-[-0.1875rem]" aria-hidden="true" />{{ t('COMMENT_THREADS.COMPOSER.AUDIENCE', { account: accountName, text: saidIn(target) }) }}
-      </p>
-      <p v-if="place" class="mb-0 break-words" data-testid="comment-place">{{ place }}</p>
-    </div>
+    <ReplyAudience :id="NOTES_ID" :target="target" :under="under" :network="network" :account-name="accountName" />
     <p v-if="lost" role="status" class="mb-0 rounded-lg bg-n-amber-3 px-3 py-2 text-xs leading-5" data-testid="comment-target-lost">{{ t('COMMENT_THREADS.COMPOSER.LOST') }}</p>
-    <p v-else-if="covered" role="status" class="mb-0 rounded-lg bg-n-amber-3 px-3 py-2 text-xs leading-5" data-testid="comment-under-hidden">{{ t('COMMENT_THREADS.COMPOSER.UNDER_HIDDEN', { network }) }}</p>
-    <div v-if="doubt" role="alert" class="flex flex-wrap items-center gap-2 rounded-lg bg-n-amber-3 px-3 py-2 text-xs leading-5" data-testid="comment-doubt">
-      <span class="min-w-0 break-words">{{ doubt }}</span>
-      <!-- Not disabled while it works: a disabled button would drop the keyboard's focus. -->
-      <Button ref="refreshButton" type="button" variant="outline" size="xs" class="aria-disabled:opacity-60" :aria-disabled="refreshing" data-testid="comment-doubt-refresh" @click="emit('refresh')">
-        {{ t(refreshing ? 'COMMENT_THREADS.COMPOSER.REFRESHING' : 'PUBLICATIONS.REFRESH') }}
-      </Button>
-    </div>
+    <p v-else-if="covered" role="status" class="mb-0 rounded-lg bg-n-amber-3 px-3 py-2 text-xs leading-5" data-testid="comment-under-hidden">{{ t('COMMENT_THREADS.COMPOSER.UNDER_HIDDEN', { network: t(`PUBLICATIONS.NETWORKS.${network}`) }) }}</p>
+    <ReplyDoubt v-if="doubt" :text="doubt" :refreshing="refreshing" @refresh="emit('refresh')" @left="nextTick(focus)" />
     <p v-else-if="problem && !covered" role="alert" class="mb-0 break-words rounded-lg bg-n-ruby-3 px-3 py-2 text-xs leading-5 text-n-ruby-11" data-testid="comment-problem">{{ problem }}</p>
     <textarea
       ref="field"

@@ -31,7 +31,7 @@ RSpec.describe 'App agent connection: the status call', type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(answer).to eq(
-      'contract' => 1, 'state' => 'never_connected', 'connected_via' => nil, 'inbox_ids' => [], 'phone_inbox_id' => nil,
+      'contract' => 2, 'state' => 'never_connected', 'connected_via' => nil, 'inbox_ids' => [], 'phone_inbox_id' => nil,
       'connected_at' => nil, 'last_reply_at' => nil, 'last_delivered_at' => nil, 'last_failed_at' => nil, 'last_error' => nil
     )
   end
@@ -45,7 +45,7 @@ RSpec.describe 'App agent connection: the status call', type: :request do
     ask_agent_status
 
     expect(answer).to eq(
-      'contract' => 1, 'state' => 'connected', 'connected_via' => 'app', 'inbox_ids' => [storefront.id],
+      'contract' => 2, 'state' => 'connected', 'connected_via' => 'app', 'inbox_ids' => [storefront.id],
       'phone_inbox_id' => record.phone_inbox_id, 'connected_at' => record.connected_at.utc.iso8601,
       'last_reply_at' => '2026-11-17T11:40:12Z', 'last_delivered_at' => '2026-11-17T11:40:10Z', 'last_failed_at' => nil, 'last_error' => nil
     )

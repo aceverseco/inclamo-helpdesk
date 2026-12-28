@@ -7,7 +7,7 @@ import { Button } from '../../ui/button';
 import NetworkMark from '../../publications/NetworkMark.vue';
 import ActivityTime from '../../workspace/ActivityTime.vue';
 import { META_COMMENTS_ROUTE } from '../../routes';
-import { authorOf, saidIn } from './threads';
+import { authorOf, hasAi as isWithAi, saidIn } from './threads';
 import { t } from '../../i18n';
 
 const props = defineProps({
@@ -17,6 +17,8 @@ const props = defineProps({
   threads: { type: Array, required: true },
   counts: { type: Object, required: true },
   sources: { type: Array, default: null },
+  // Whether the account has an AI service: only then is it spoken of.
+  hasAi: { type: Boolean, default: false },
   // Why the member has none of them, when that is so.
   nothing: { type: String, default: '' },
   hasMore: { type: Boolean, default: false },
@@ -31,10 +33,15 @@ const props = defineProps({
 const emit = defineEmits(['open', 'load', 'more', 'refresh', 'filter', 'clear']);
 
 const FILTERS = ['all', 'needs_reply', 'answered', 'hidden'];
+const FILTERS_WITH_AI = ['all', 'needs_reply', 'drafts', 'handed', 'answered', 'hidden'];
 const STATUSES = {
   needs_reply: 'bg-n-blue-3 text-n-blue-11',
   answered: 'bg-n-teal-3 text-n-teal-11',
   hidden: 'bg-n-slate-3 text-n-slate-11',
+  urgent: 'bg-n-ruby-3 text-n-ruby-11',
+  draft: 'bg-n-iris-3 text-n-iris-11',
+  waiting: 'bg-n-amber-3 text-n-slate-12',
+  handed: 'bg-n-blue-3 text-n-blue-11',
 };
 
 const heading = ref(null);
@@ -45,6 +52,13 @@ const problems = computed(() => (props.sources || []).filter(source => source.pr
 const needsAccess = ({ problem }) => ['permission', 'reconnect'].includes(problem);
 const settings = computed(() => ({ name: META_COMMENTS_ROUTE, params: { accountId: props.accountId } }));
 const networkOf = ({ network }) => t(`PUBLICATIONS.NETWORKS.${network}`);
+// The one thing about a thread that says best what it needs now.
+const statusOf = ({ status, urgent, draft, owner, ai }) => {
+  if (!isWithAi({ ai }) || status !== 'needs_reply') return status;
+  if (urgent) return 'urgent';
+  if (draft) return draft.state;
+  return owner?.kind === 'team' ? 'handed' : status;
+};
 const secondsOf = time => Date.parse(time) / 1000;
 const saidLast = ({ last_comment: last }) => (last.own ? t('COMMENT_THREADS.STORE_SAID', { text: saidIn(last) }) : saidIn(last));
 
@@ -111,7 +125,7 @@ defineExpose({ goBack, goOn });
       </select>
       <div class="-mx-1 flex flex-wrap gap-0.5" role="group" :aria-label="t('COMMENT_THREADS.FILTER')">
         <button
-          v-for="one in FILTERS"
+          v-for="one in hasAi ? FILTERS_WITH_AI : FILTERS"
           :key="one"
           type="button"
           class="shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium"
@@ -163,7 +177,7 @@ defineExpose({ goBack, goOn });
         <li v-for="thread in threads" :key="thread.id">
           <button
             type="button"
-            class="flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-3 text-start focus-visible:!-outline-offset-2"
+            class="flex w-full items-start gap-2.5 rounded-lg border border-solid px-2.5 py-3 text-start focus-visible:!-outline-offset-2"
             :class="thread.id === openId ? 'border-n-blue-6 bg-n-blue-2' : 'border-transparent hover:bg-n-alpha-1'"
             :aria-current="thread.id === openId ? 'true' : undefined"
             data-testid="comment-thread"
@@ -181,7 +195,7 @@ defineExpose({ goBack, goOn });
               <span class="flex min-w-0 items-center gap-1.5 text-xs text-n-slate-11">
                 <NetworkMark :network="thread.network" />
                 <span class="min-w-0 truncate" :title="thread.account_name">· {{ thread.account_name }}</span>
-                <span v-if="STATUSES[thread.status]" class="ms-auto shrink-0 rounded px-1.5 py-0.5 font-medium" :class="STATUSES[thread.status]">{{ t(`COMMENT_THREADS.STATUSES.${thread.status}`) }}</span>
+                <span v-if="STATUSES[statusOf(thread)]" class="ms-auto shrink-0 rounded px-1.5 py-0.5 font-medium" :class="STATUSES[statusOf(thread)]" data-testid="comment-status">{{ t(`COMMENT_THREADS.STATUSES.${statusOf(thread)}`) }}</span>
               </span>
             </span>
           </button>

@@ -191,7 +191,7 @@ RSpec.describe 'App provisioning: limits', type: :request do
         expect(response.parsed_body['state']).to eq('suspended')
       end
       remove_app(store(1), headers: outside)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
     end
   end
 

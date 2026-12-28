@@ -17,6 +17,10 @@
 //     attribute inclamo_persona a delivery carries; a switch under
 //     /__e2e/personas makes those calls refuse with a message or answer 404
 //     as an AI service without them, and puts every persona back on;
+//   - takes the helpdesk's questions about comments under posts (§1.7), keeps
+//     each until a test decides it with the bot's token (§5.6), or decides it
+//     at once by the test's rules; a switch under /__e2e/comment-turns makes
+//     the call answer 404 as an AI service without it, refuse, or fail;
 //   - checks each delivery's signature, refuses a timestamp older than five
 //     minutes, drops a delivery id it has seen, answers 200 at once and then
 //     takes its turn through the helpdesk's API with the bot's token,
@@ -50,6 +54,8 @@ import { fileURLToPath } from 'node:url';
 export const MAX_AGE_SECONDS = 300;
 // The channel of a TikTok Shop conversation (docs/ai-connector.md §5.5).
 const TIKTOK_SHOP = 'tiktok_shop';
+// How a decision about comments reads when a test does not say otherwise (§5.6).
+const DECISION = { category: 'product_question', disposition: 'reply', urgent: false, text: null, language: 'en' };
 
 // The personas of every connection's agents (§1.6), invented: a chat agent
 // whose classifier moves the conversation between its personas, and a voice
@@ -105,6 +111,14 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // How the persona calls are answered: null (by the rules), or
     // { mode: 'refuse' | 'unknown', status, error, message }.
     personaSwitch: null,
+    // The questions about comments (§1.7), by turn id: { connection_id,
+    // account_id, arrivals, turn, decisions: [{ decision, status, body }] }.
+    commentTurns: new Map(),
+    // How an account's questions are met, by account id: { mode: 'unknown' |
+    // 'refuse' | 'failing', status, decisions }. `decisions`: what to answer at
+    // once, each { asked, ...decision } to the turn with a comment that says
+    // `asked`; a turn that none is for is kept until the test decides it.
+    commentRules: new Map(),
   };
   const say = (...args) => quiet || console.log('stand-in:', ...args);
   const record = entry => {
@@ -464,6 +478,54 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     return send(response, 200, listed(connection, agent));
   }
 
+  // POST /connections/{id}/comment-turns: a question about a shopper's comments
+  // (§1.7). The same turn may come again: it is one question all the same.
+  function commentTurn(request, id, raw, response) {
+    const connection = state.connections.get(id);
+    if (!connection || connection.removed || bearer(request) !== connection.bot.access_token) return send(response, 401, { error: 'unauthorized', message: 'Unknown connection.' });
+    const data = parse(raw);
+    const entry = { kind: 'comment_turn', connection_id: id, account_id: connection.account_id, turn_id: data?.turn_id ?? null, asked_by: data?.asked_by ?? null };
+    const answer = (status, outcome, body) => {
+      record({ ...entry, outcome, answered: status });
+      return send(response, status, body);
+    };
+    const wrong = problemOfCommentTurn(data);
+    if (wrong) return answer(400, 'invalid', { error: 'invalid', message: `The question is not one of contract 1: ${wrong}.` });
+    const rules = state.commentRules.get(connection.account_id) || {};
+    if (rules.mode === 'unknown') return answer(rules.status || 404, 'unknown', { error: 'not_found' });
+    if (rules.mode === 'refuse') return answer(rules.status || 403, 'refused', { error: 'refused', message: 'Refused on purpose.' });
+    if (rules.mode === 'failing') return answer(rules.status || 503, 'failing', { error: 'failing_on_purpose' });
+    const known = state.commentTurns.get(data.turn_id);
+    if (known) {
+      known.arrivals += 1;
+      return answer(202, 'again');
+    }
+    const turn = { connection_id: id, account_id: connection.account_id, arrivals: 1, turn: data, decisions: [] };
+    state.commentTurns.set(data.turn_id, turn);
+    if (state.commentTurns.size > 500) state.commentTurns.delete(state.commentTurns.keys().next().value);
+    answer(202, 'accepted');
+    const rule = (rules.decisions || []).find(({ asked }) => data.comments.some(comment => comment.text.includes(asked)));
+    if (!rule) return undefined;
+    const { asked, ...decision } = rule;
+    const deciding = decide(turn, decision).catch(error => say(`a decision failed: ${error.name}`));
+    state.queues.set(`comment:${data.turn_id}`, deciding);
+    return undefined;
+  }
+
+  // The decision about a turn (§5.6), with the token of the connection it came
+  // to: about all of its comments, the reply to the last, unless said.
+  async function decide(turn, given) {
+    const ids = turn.turn.comments.map(comment => comment.id);
+    const decision = { ...DECISION, covers: ids, target: ids.at(-1), ...given };
+    const result = await helpdesk(state.connections.get(turn.connection_id), 'POST', `/inclamo/comment-turns/${turn.turn.turn_id}/decision`, decision);
+    turn.decisions.push({ decision, ...result });
+    record({
+      kind: 'comment_decision', account_id: turn.account_id, turn_id: turn.turn.turn_id, category: decision.category,
+      disposition: decision.disposition, status: result.status, answer: result.body?.state ?? result.body?.error ?? null, reason: result.body?.reason ?? null,
+    });
+    return result;
+  }
+
   function delivery(request, id, raw, response) {
     const connection = state.connections.get(id);
     const deliveryId = request.headers['x-chatwoot-delivery'];
@@ -557,6 +619,26 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       if (data.reset) state.personasOff.clear();
       return send(response, 200, { personas: state.personaSwitch });
     }
+    // How the questions about an account's comments are met from now on (see
+    // commentRules); without a mode and decisions they are kept for the test.
+    if (request.method === 'POST' && path === '/__e2e/comment-turns') {
+      const { account_id: accountId, ...rules } = data;
+      if (!Number.isInteger(accountId)) return send(response, 400, { error: 'account_id' });
+      state.commentRules.set(accountId, rules);
+      return send(response, 200, { comment_turns: rules });
+    }
+    // The questions about an account's comments, the oldest first.
+    if (request.method === 'GET' && path === '/__e2e/comment-turns') {
+      const wanted = Number(new URL(request.url, 'http://stand-in').searchParams.get('account_id'));
+      return send(response, 200, { turns: [...state.commentTurns.values()].filter(turn => turn.account_id === wanted) });
+    }
+    // Decides a turn now, also one that is decided or overtaken already, and
+    // answers what the helpdesk said to it.
+    if (request.method === 'POST' && path === '/__e2e/comment-decision') {
+      const turn = state.commentTurns.get(data.turn_id);
+      if (!turn) return send(response, 404, {});
+      return send(response, 200, await decide(turn, data.decision || {}));
+    }
     if (request.method === 'POST' && path === '/__e2e/fail') {
       state.failWith = data.status ? Number(data.status) : null;
       return send(response, 200, { fail_with: state.failWith });
@@ -625,6 +707,8 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
           if (request.method === 'POST' && voice) return voiceSession(request, decodeURIComponent(voice[1]), raw, response);
           const persona = path.match(/^\/connections\/([^/]+)\/personas$/);
           if ((request.method === 'GET' || request.method === 'PUT') && persona) return personas(request, decodeURIComponent(persona[1]), raw, response);
+          const comments = path.match(/^\/connections\/([^/]+)\/comment-turns$/);
+          if (request.method === 'POST' && comments) return commentTurn(request, decodeURIComponent(comments[1]), raw, response);
           const hook = path.match(/^\/webhooks\/([^/]+)$/);
           if (request.method === 'POST' && hook) return delivery(request, hook[1], raw, response);
           record({ kind: 'unknown_request', method: request.method, path });
@@ -650,6 +734,29 @@ export function verify(secret, headers, raw, now = Date.now()) {
   if (!timestamp || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return 'bad_signature';
   if (Math.abs(now / 1000 - Number(timestamp)) > MAX_AGE_SECONDS) return 'old_timestamp';
   return 'valid';
+}
+
+// What keeps a question about comments from being one of contract 1
+// (docs/ai-connector.md §1.7), or null.
+export function problemOfCommentTurn(data) {
+  const text = value => typeof value === 'string';
+  const orNull = (value, right) => value === null || right(value);
+  const said = (item, right) => right(item) && text(item.text) && text(item.written_at);
+  const { source, post, comments, earlier, reply } = data || {};
+  const product = post?.product;
+  const checks = {
+    contract: () => data?.contract === 1,
+    turn_id: () => text(data.turn_id) && data.turn_id !== '',
+    asked_by: () => ['comment', 'person'].includes(data.asked_by),
+    source: () => ['facebook', 'instagram'].includes(source?.network) && text(source.name),
+    post: () => ['post', 'reel'].includes(post?.kind) && ['caption', 'permalink', 'published_at', 'link'].every(field => orNull(post[field], text)),
+    product: () => orNull(product, () => text(product?.title) && text(product.currency) && typeof product.available === 'boolean' && Array.isArray(product.options)
+      && orNull(product.url, text) && orNull(product.price, text)),
+    comments: () => Array.isArray(comments) && comments.length > 0 && comments.every(comment => said(comment, item => Number.isInteger(item?.id))),
+    earlier: () => Array.isArray(earlier) && earlier.every(one => said(one, item => ['shopper', 'store'].includes(item?.from))),
+    reply: () => Number.isInteger(reply?.max_length) && orNull(reply.language, text),
+  };
+  return Object.keys(checks).find(name => !checks[name]()) ?? null;
 }
 
 function bearer(request) {

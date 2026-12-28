@@ -5,8 +5,9 @@ module Inclamo
     # Which inboxes may be the agent's: one rule for connecting
     # (Inclamo::Ai::Connect) and for changing the inboxes of a connection
     # (Inclamo::Ai::ChangeInboxes). Every chosen id must be an inbox of the
-    # account, none the Phone inbox, and none may have another bot or a
-    # Dialogflow integration (Chatwoot allows one bot provider per inbox,
+    # account, none the Phone inbox, none a WhatsApp number where the agent is
+    # not offered for WhatsApp, and none may have another bot or a Dialogflow
+    # integration (Chatwoot allows one bot provider per inbox,
     # app/models/concerns/inbox_bot_status.rb).
     module InboxChoice
       module_function
@@ -23,9 +24,20 @@ module Inclamo
         inboxes = account.inboxes.where(id: ids).to_a
         raise Error::InvalidInbox, 'not an inbox of the account' if inboxes.size != ids.size
         raise Error::InvalidInbox, 'the Phone inbox takes no turns of the agent' if phone_inbox_id && ids.include?(phone_inbox_id)
+        raise Error::InvalidInbox, 'people answer WhatsApp in this account' unless inboxes.all? { |inbox| offered?(inbox, own_bot_id) }
         raise Error::InboxHasBot, 'an inbox has another bot' if inboxes.any? { |inbox| other_provider(inbox, own_bot_id) }
 
         inboxes.sort_by { |inbox| ids.index(inbox.id) }
+      end
+
+      # Whether the agent may be given this inbox at all. One it already answers
+      # in stays its own, so that the other inboxes can still be changed and an
+      # administrator can take this one back.
+      def offered?(inbox, own_bot_id = nil)
+        return true unless WhatsappCloud::AiAgent.number?(inbox)
+
+        WhatsappCloud::AiAgent.offered_to?(inbox.account_id) ||
+          (own_bot_id.present? && AgentBotInbox.active.exists?(inbox_id: inbox.id, agent_bot_id: own_bot_id))
       end
 
       # 'Agent Bot' or 'Dialogflow' when the inbox has a bot other than

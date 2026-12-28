@@ -67,8 +67,9 @@ end
 
 # Two accounts for the comments page, both without an inbox: every test connects
 # Pages of its own (e2e/tests/meta-comment-*.spec.mjs). In the first the
-# agent and the second administrator are agents; the second account is for a
-# Page connected twice.
+# agent and the second administrator are agents, and the AI may answer comments;
+# the second account is for a Page connected twice, and people answer there
+# (INCLAMO_META_COMMENT_AI_ACCOUNTS in e2e/run.sh).
 { 'E2E Comments' => { admin => :administrator, agent => :agent, second => :agent },
   'E2E Comments Second' => { admin => :administrator } }.each do |name, members|
   comments_account = Account.find_or_create_by!(name: name)
@@ -146,4 +147,5 @@ end
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)
 
+puts "E2E_COMMENTS_ACCOUNT_ID=#{Account.find_by!(name: 'E2E Comments').id}"
 puts "E2E_ACCOUNT_ID=#{account.id}"

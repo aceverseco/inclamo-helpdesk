@@ -72,6 +72,9 @@ Rails.application.config.to_prepare do
   SuperAdmin::Devise::SessionsController.prepend(Inclamo::Authentication::SuperAdminSession)
   Message.include(Inclamo::Support::NativeEvents)
   Conversation.include(Inclamo::Support::NativeEvents)
+  # A new user over the account's limit is refused with the plan's text in
+  # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
+  AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
 end
 
 # Order steps in macros (see Inclamo::Shopify::MacroSteps). Chatwoot's hook
@@ -298,6 +301,9 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::Meta::CommentRefreshAllJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_event_cleanup_job', cron: '50 3 * * *',
                               class: 'Inclamo::Meta::CommentEventCleanupJob', queue: 'scheduled_jobs')
+    # The AI's work on comments: what was left unanswered, unsent or unasked.
+    Sidekiq::Cron::Job.create(name: 'inclamo_meta_comment_turns_job', cron: '* * * * *',
+                              class: 'Inclamo::Meta::CommentTurnsJob', queue: 'scheduled_jobs')
   end
 end
 

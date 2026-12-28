@@ -47,7 +47,32 @@ export const summary = (id, overrides = {}) => ({
 });
 export const detail = (id, comments, overrides = {}) => ({ ...summary(id, { last_comment: lastOf(comments) }), comments, answer: { allowed: true, problem: null }, ...overrides });
 
-export const counts = (overrides = {}) => ({ all: 0, needs_reply: 0, answered: 0, hidden: 0, ...overrides });
+// A thread of an account with an AI service, and what the AI has drafted in it.
+// Whatever else a thread is made of goes in as `overrides`.
+export const MARKER = '(AI assistant)';
+export const aiDraft = (targetId, overrides = {}) => ({
+  turn_id: 70 + targetId,
+  target_id: targetId,
+  text: 'It is 40 cm high.',
+  marker: MARKER,
+  category: 'product_question',
+  state: 'draft',
+  due_at: null,
+  problem: null,
+  ...overrides,
+});
+export const withAi = (overrides = {}) => ({
+  ai: { available: true, problem: null },
+  owner: { kind: 'ai', id: null, name: null },
+  urgent: false,
+  handoff_reason: null,
+  ai_left: null,
+  draft: null,
+  ...overrides,
+});
+export const heldBy = (id, name) => ({ owner: { kind: 'person', id, name } });
+
+export const counts = (overrides = {}) => ({ all: 0, needs_reply: 0, drafts: 0, handed: 0, answered: 0, hidden: 0, ...overrides });
 export const page = (threads, overrides = {}) => ({ data: { threads, counts: counts({ all: threads.length }), next: null, sources: [source()], ...overrides } });
 export const onNetwork = (network, id) => ({ network, source: network === 'instagram' ? INSTAGRAM : FACEBOOK, post: { ref: `ref-${id}`, publication: publication(id, { network }) } });
 
@@ -68,10 +93,10 @@ export const startHelpdesk = () => {
       if (id) return reads.thread(Number(id));
       return url.endsWith('/binding') ? reads.binding(params) : reads.list(JSON.parse(JSON.stringify(params)));
     }),
-    // act(what, the comment, what was sent): what it answers is the action's answer.
+    // act(what, the comment, thread or draft, what was sent): what it answers is the action's answer.
     post: vi.fn((url, body) => {
       if (url.endsWith('/comment-threads/refresh')) return refresh(body.source);
-      const [, id, what] = url.match(/\/comment-items\/(\d+)\/(replies|hide|show)$/) || [];
+      const [, id, what] = url.match(/\/comment-(?:items|threads|turns)\/(\d+)\/(replies|hide|show|take|return|draft|approve|reject)$/) || [];
       return act(what, Number(id), body && JSON.parse(JSON.stringify(body)));
     }),
     delete: vi.fn(url => act('delete', Number(url.match(/\/comment-items\/(\d+)$/)[1]))),
@@ -99,3 +124,9 @@ export const write = async (wrapper, text) => {
   await byId(wrapper, 'comment-text').setValue(text);
 };
 export const written = wrapper => byId(wrapper, 'comment-text').element.value;
+// What the helpdesk has now, as the next reading of the thread finds it.
+export const becomes = async (helpdesk, thread) => {
+  helpdesk.thread.mockResolvedValue({ data: thread });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+};

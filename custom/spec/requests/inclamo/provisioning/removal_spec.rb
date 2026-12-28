@@ -33,7 +33,7 @@ RSpec.describe 'App provisioning: removal, suspension and restoration', type: :r
         .and not_change { account.messages.count }.and not_change { account.users.count }
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
       expect(account.reload).to be_suspended
       expect(provisioned).to be_suspended
       expect(account).to have_attributes(name: 'Renamed By The Team', locale: 'fr')
@@ -51,7 +51,7 @@ RSpec.describe 'App provisioning: removal, suspension and restoration', type: :r
       expect { remove_app }.to not_change { account.conversations.count }.and(not_change { account.reload.updated_at })
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'suspended')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'suspended')
       expect(account.reload).to be_suspended
     end
 
@@ -59,11 +59,11 @@ RSpec.describe 'App provisioning: removal, suspension and restoration', type: :r
       expect { remove_app('unknown-store.myshopify.com') }.to not_change(Inclamo::ProvisionedAccount, :count)
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
       expect(account.reload).to be_active
 
       remove_app('shop.example.com')
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
     end
 
     it 'suspends the store whatever the case of the domain' do
@@ -130,7 +130,7 @@ RSpec.describe 'App provisioning: removal, suspension and restoration', type: :r
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to eq(
-        'contract' => 1, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
+        'contract' => 2, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
         'state' => 'active', 'outcome' => 'restored', 'created_at' => account.created_at.utc.iso8601, 'admin_is_member' => true
       )
       expect(account.reload).to be_active

@@ -83,8 +83,13 @@ echo "e2e: starting $HELPDESK_IMAGE as project $project"
 compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta >/dev/null
 compose run --rm -T rails bundle exec rails db:chatwoot_prepare >/dev/null
 # The users' passwords reach the container from the stack's env file.
-account=$(compose run --rm -T rails bundle exec rails runner - < "$root/e2e/setup.rb" | sed -n 's/^E2E_ACCOUNT_ID=//p' | tail -1)
-[ -n "$account" ] || { echo "e2e: the helpdesk could not be prepared" >&2; exit 1; }
+printed=$(compose run --rm -T rails bundle exec rails runner - < "$root/e2e/setup.rb") || true
+value_of() { printf '%s\n' "$printed" | tr -d '\r' | sed -n "s/^$1=//p" | tail -1; }
+account=$(value_of E2E_ACCOUNT_ID)
+# The one account whose comments the AI may answer (dev/docker-compose.e2e.yaml).
+INCLAMO_META_COMMENT_AI_ACCOUNTS=$(value_of E2E_COMMENTS_ACCOUNT_ID)
+[ -n "$account" ] && [ -n "$INCLAMO_META_COMMENT_AI_ACCOUNTS" ] || { echo "e2e: the helpdesk could not be prepared" >&2; exit 1; }
+export INCLAMO_META_COMMENT_AI_ACCOUNTS
 compose up -d rails sidekiq rails-unprovisioned >/dev/null
 
 echo "e2e: waiting for the helpdesk"

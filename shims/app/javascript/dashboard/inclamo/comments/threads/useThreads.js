@@ -4,13 +4,15 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useAlert } from 'dashboard/composables';
 import { publicationKey } from '../../publications/publication';
-import { codeOf, threadsApi } from './threads';
+import { codeOf, hasAi as isWithAi, threadsApi } from './threads';
 import { t } from '../../i18n';
 
 const FOLLOW_MS = 15_000;
 const SEARCH_DELAY = 300;
 const EVERYTHING = { filter: 'all', source: '', query: '' };
-const NOBODY = { all: 0, needs_reply: 0, answered: 0, hidden: 0 };
+const NOBODY = { all: 0, needs_reply: 0, drafts: 0, handed: 0, answered: 0, hidden: 0 };
+// What only an account with an AI service has.
+const OF_THE_AI = ['drafts', 'handed'];
 
 export function useThreads(accountId) {
   const filters = reactive({ ...EVERYTHING });
@@ -20,6 +22,9 @@ export function useThreads(accountId) {
   const sources = ref(null);
   // Whether the member had some here and has none any more.
   const lost = ref(false);
+  // Whether the account has an AI service for comments. Each thread says
+  // so; an empty list says nothing, and what was known goes on.
+  const hasAi = ref(false);
   const next = ref(null);
   // 'list' or 'more': what is being read for the person.
   const loading = ref('');
@@ -38,6 +43,8 @@ export function useThreads(accountId) {
   let asked = 0;
   let owed = false;
   let read = 0;
+  // { since, done }: the reading of the open thread that is under way.
+  let reading = null;
   let searching = null;
   let following = null;
   let running = null;
@@ -74,6 +81,8 @@ export function useThreads(accountId) {
       threads.value = more ? [...threads.value.filter(({ id }) => !listed.has(id)), ...found] : found;
       next.value = data.next;
       counts.value = data.counts;
+      if (found.length) hasAi.value = found.some(isWithAi);
+      if (!hasAi.value && OF_THE_AI.includes(filters.filter)) filters.filter = 'all';
       lost.value = !data.sources.length && (lost.value || Boolean(sources.value?.length));
       sources.value = data.sources;
       if (failed.value?.at !== 'refresh') failed.value = null;
@@ -111,10 +120,7 @@ export function useThreads(accountId) {
     threadFailed.value = '';
     if (JSON.stringify(fresh) !== JSON.stringify(thread.value)) thread.value = fresh;
   };
-  // Resolves with whether the thread is on screen as the helpdesk has it now.
-  const readThread = async () => {
-    const id = openId.value;
-    if (!id) return false;
+  const askForThread = async id => {
     read += 1;
     const mine = read;
     try {
@@ -127,6 +133,21 @@ export function useThreads(accountId) {
       else if (!thread.value) threadFailed.value = 'failed';
       return false;
     }
+  };
+  // Resolves with whether the thread is on screen as the helpdesk has it now.
+  // `join`: one that is being read already will do, for whoever only looks
+  // whether anything is new. Asked anew each time, a helpdesk slower than that
+  // would never be heard. One that has been under way for long may be lost.
+  const readThread = ({ join = false } = {}) => {
+    if (!openId.value) return Promise.resolve(false);
+    if (!join || !reading || Date.now() - reading.since > FOLLOW_MS) {
+      const mine = { since: Date.now(), done: askForThread(openId.value) };
+      reading = mine;
+      mine.done.then(() => {
+        if (reading === mine) reading = null;
+      });
+    }
+    return reading.done;
   };
   const open = id => {
     openId.value = id;
@@ -191,6 +212,7 @@ export function useThreads(accountId) {
         threads.value = [];
         sources.value = null;
         lost.value = false;
+        hasAi.value = false;
       }
       await load();
       // Only on entering: later on the helpdesk asks Meta by itself.
@@ -210,7 +232,7 @@ export function useThreads(accountId) {
     // A refresh ends with the same.
     if (document.hidden || refreshing.value) return;
     follow();
-    if (threadFailed.value !== 'gone') readThread();
+    if (threadFailed.value !== 'gone') readThread({ join: true });
   };
   onMounted(() => {
     following = setInterval(followAll, FOLLOW_MS);
@@ -225,5 +247,5 @@ export function useThreads(accountId) {
     read += 1;
   });
 
-  return { filters, filtered, threads, counts, sources, lost, next, loading, failed, refreshing, openId, thread, threadFailed, load, open, readThread, took, chose, refresh, clearFilters };
+  return { filters, filtered, threads, counts, sources, lost, hasAi, next, loading, failed, refreshing, openId, thread, threadFailed, load, open, readThread, took, chose, refresh, clearFilters };
 }
