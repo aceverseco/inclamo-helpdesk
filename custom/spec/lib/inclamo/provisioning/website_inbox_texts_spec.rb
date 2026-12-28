@@ -27,8 +27,8 @@ RSpec.describe Inclamo::Provisioning::WebsiteInboxTexts do
     {
       'en' => {
         'title' => 'A heading', 'tagline' => 'A line under it.',
-        'store' => [{ 'label' => 'First', 'message' => 'The first message.' }, { 'label' => 'Second', 'message' => 'Another message.' },
-                    { 'label' => 'Third', 'message' => 'The last message.' }],
+        'store' => [{ 'label' => 'One button', 'message' => 'The first message.' }, { 'label' => 'Another button', 'message' => 'Another message.' },
+                    { 'label' => 'Last button', 'message' => 'The last message.' }],
         'no_store' => [{ 'label' => 'Only one', 'message' => 'Its message.' }]
       }
     }
@@ -84,7 +84,7 @@ RSpec.describe Inclamo::Provisioning::WebsiteInboxTexts do
 
     expect(described_class.in_language('en', store: true)).to include(title: 'A heading', tagline: 'A line under it.')
     expect(described_class.in_language('en', store: true)[:starters].pluck('id', 'label', 'enabled'))
-      .to eq([['starter-1', 'First', true], ['starter-2', 'Second', true], ['starter-3', 'Third', true]])
+      .to eq([['starter-1', 'One button', true], ['starter-2', 'Another button', true], ['starter-3', 'Last button', true]])
     expect(described_class.in_language('en', store: false)[:starters])
       .to eq([{ 'id' => 'starter-1', 'label' => 'Only one', 'message' => 'Its message.', 'enabled' => true }])
     ['uk', 'pt_BR', nil].each { |language| expect(described_class.in_language(language, store: true)).to be_nil }
@@ -102,7 +102,7 @@ RSpec.describe Inclamo::Provisioning::WebsiteInboxTexts do
       expect(faults(false => good['en'])).to eq(['false: is no language of Chatwoot'])
       expect(faults('de' => good['en'])).to eq(['de: has no list of what its words must not name'])
       expect(faults('en' => good['en'].except('no_store'))).to eq(['en: needs title, tagline, store and no_store'])
-      expect(faults(with_words('store' => [{ 'label' => 'First' }]))).to eq(['en: has a button without its label or message'])
+      expect(faults(with_words('store' => [{ 'label' => 'One button' }]))).to eq(['en: has a button without its label or message'])
     end
 
     it 'finds what the widget editor would refuse' do
