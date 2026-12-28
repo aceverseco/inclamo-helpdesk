@@ -9,10 +9,14 @@
 // invented `myshopify.com` domains of this run and the people are created by
 // the calls themselves, so nothing here asks Shopify anything and no user or
 // inbox of the other files is touched.
+//
+// The daily reading of the stores' domains and a save that lands in the middle
+// of a replacement are not here, each named with its reason in the checker.
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi } from '../lib/app.mjs';
 import { signIn, eventually } from '../lib/helpdesk.mjs';
-import { storeBrowser, waitForWidget, published, widgetConfig, websiteInbox } from '../lib/website.mjs';
+import { storeBrowser, waitForWidget, published, widgetConfig, websiteInbox, toHome } from '../lib/website.mjs';
+import { standIn, againstAiService } from '../lib/agent.mjs';
 
 test.use(storeBrowser);
 
@@ -272,6 +276,151 @@ test.describe('An account has one storefront inbox', () => {
     expect(answers.map(answer => answer.body.outcome).sort()).toEqual(['created', 'existed']);
     expect(answers[0].body.website_token).toBe(answers[1].body.website_token);
     expect((await websiteInboxesOf(shop.account)).map(inbox => inbox.website_token)).toEqual([answers[0].body.website_token]);
+  });
+});
+
+test.describe("The storefront inbox carries the store's real address", () => {
+  const addressOf = async shop => (await shop.account.get(`/inboxes/${shop.inboxId}`)).body.website_url;
+  // The app names `address` (nothing when it is undefined): the inbox existed, and is the same one.
+  async function named(shop, address) {
+    const answer = await storeApp.storefrontChat(shop.domain, address === undefined ? {} : { storefront_url: address });
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({
+      contract: 2, inbox_id: shop.inboxId, website_token: shop.token, widget_base_url: helpdesk, state: 'active', outcome: 'existed',
+    });
+  }
+
+  test('A new store on its own domain', async () => {
+    const shop = await newStore('domain');
+    const [{ id }] = await websiteInboxesOf(shop.account);
+    const inbox = (await shop.account.get(`/inboxes/${id}`)).body;
+    expect(inbox.website_url).toBe(`https://${shop.domain}`);
+    made.domain = { ...shop, inboxId: id, token: inbox.website_token };
+
+    await named(made.domain, `https://domain-${run}.example`);
+
+    // The address, and nothing else of the inbox.
+    expect((await shop.account.get(`/inboxes/${id}`)).body).toEqual({ ...inbox, website_url: `https://domain-${run}.example` });
+  });
+
+  test('The store moves to another domain', async () => {
+    const shop = made.domain;
+
+    await named(shop, `https://moved-${run}.example`);
+
+    expect(await addressOf(shop)).toBe(`https://moved-${run}.example`);
+  });
+
+  test('The store goes back to its Shopify address', async () => {
+    const shop = made.domain;
+
+    await named(shop, `https://${shop.domain}`);
+
+    expect(await addressOf(shop)).toBe(`https://${shop.domain}`);
+  });
+
+  test('No address is named', async () => {
+    const shop = made.domain;
+    await named(shop, `https://domain-${run}.example`);
+
+    await named(shop);
+
+    expect(await addressOf(shop)).toBe(`https://domain-${run}.example`);
+  });
+
+  test('The team set the address by hand', async () => {
+    const shop = made.domain;
+    // Another site, and the store's own domain written with a path.
+    for (const own of [`https://workshop-${run}.example`, `https://domain-${run}.example/en`]) {
+      expect((await shop.account.patch(`/inboxes/${shop.inboxId}`, { channel: { website_url: own } })).status).toBe(200);
+
+      for (const address of [`https://moved-${run}.example`, `https://domain-${run}.example`]) await named(shop, address);
+
+      expect(await addressOf(shop)).toBe(own);
+    }
+  });
+});
+
+test.describe("Voice is served on the store's own pages only", () => {
+  const SESSIONS = '/api/v1/widget/inclamo/voice_sessions';
+  const sessionsOf = async shop => (await standIn.voiceSessions(shop.inboxId)).length;
+
+  // A store whose AI agent the app connected and whose widget offers voice. Its
+  // own domain is the host the stand-in app serves the storefront page on.
+  async function voiceStore() {
+    test.skip(againstAiService, 'only the stand-in agent answers a request for a voice session');
+    if (made.voice) return made.voice;
+    const shop = await newStore('voice');
+    const chat = await storeApp.storefrontChat(shop.domain, { storefront_url: `https://${new URL(storefrontUrl(shop.domain)).hostname}` });
+    expect(chat.body.outcome).toBe('existed');
+    const agent = await storeApp.agent(shop.domain);
+    expect([agent.status, agent.body.inbox_ids], JSON.stringify(agent.body)).toEqual([201, [chat.body.inbox_id]]);
+    await published(shop.account, chat.body.inbox_id, value => {
+      value.settings.voice = true;
+    });
+    made.voice = { ...shop, inboxId: chat.body.inbox_id, token: chat.body.website_token };
+    return made.voice;
+  }
+
+  // The widget's own request as it leaves a page of `host`: with the token the
+  // widget page gives a new visitor, and the page's origin.
+  async function askFrom(shop, host) {
+    const frame = await fetch(`${helpdesk}/widget?website_token=${shop.token}`, { headers: { 'User-Agent': BROWSER } });
+    const [, visitor] = (await frame.text()).match(/window\.authToken = '([^']+)'/);
+    const answer = await fetch(`${helpdesk}${SESSIONS}?website_token=${shop.token}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': visitor },
+      body: JSON.stringify({ page_origin: `https://${host}`, time_zone: 'Europe/Kyiv' }),
+    });
+    return { status: answer.status, error: (await answer.json()).error };
+  }
+  const SERVED = { status: 201, error: undefined };
+  const FOREIGN = { status: 403, error: 'foreign_site' };
+
+  test("A shopper on the store's own domain", async ({ browser }) => {
+    const shop = await voiceStore();
+    const before = await sessionsOf(shop);
+    const shopper = await shopperOn(browser, shop.domain);
+    await shopper.launcher.click();
+    await toHome(shopper);
+
+    const answered = shopper.page.waitForResponse(response => new URL(response.url()).pathname === SESSIONS && response.request().method() === 'POST');
+    await shopper.widget.getByRole('button', { name: 'Talk to us', exact: true }).click();
+
+    expect((await answered).status()).toBe(201);
+    expect(await sessionsOf(shop)).toBe(before + 1);
+    await shopper.close();
+  });
+
+  test("A page on the store's Shopify address", async () => {
+    const shop = await voiceStore();
+    const before = await sessionsOf(shop);
+
+    expect(await askFrom(shop, shop.domain)).toEqual(SERVED);
+
+    expect(await sessionsOf(shop)).toBe(before + 1);
+  });
+
+  test('A page on a similar address', async () => {
+    const shop = await voiceStore();
+    expect((await storeApp.storefrontChat(shop.domain, { storefront_url: 'https://example.com' })).status).toBe(200);
+    const before = await sessionsOf(shop);
+
+    for (const host of ['example.com.other.test', 'notexample.com', 'shop.example.com']) expect(await askFrom(shop, host), host).toEqual(FOREIGN);
+    expect(await sessionsOf(shop)).toBe(before);
+
+    // The domain itself is served.
+    expect(await askFrom(shop, 'example.com')).toEqual(SERVED);
+  });
+
+  test("The Shopify address under the team's own address", async () => {
+    const shop = await voiceStore();
+    expect((await shop.account.patch(`/inboxes/${shop.inboxId}`, { channel: { website_url: `https://workshop-${run}.example` } })).status).toBe(200);
+    const before = await sessionsOf(shop);
+
+    expect(await askFrom(shop, shop.domain)).toEqual(FOREIGN);
+
+    expect(await sessionsOf(shop)).toBe(before);
   });
 });
 

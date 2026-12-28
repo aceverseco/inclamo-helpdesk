@@ -50,7 +50,7 @@ On a valid request from the store app for a store that has an active provisioned
 
 ### Requirement: An account has one storefront inbox
 
-The helpdesk SHALL keep at most one inbox per account as the storefront inbox made this way. A request for an account that has its storefront inbox SHALL answer with the same inbox and the same token, SHALL say it already existed, and SHALL NOT create an inbox or change its name, its address or any of its settings. Two requests arriving together SHALL end with one inbox. Website inboxes the team made themselves SHALL NOT be counted, changed or reported.
+The helpdesk SHALL keep at most one inbox per account as the storefront inbox made this way. A request for an account that has its storefront inbox SHALL answer with the same inbox and the same token, SHALL say it already existed, and SHALL NOT create an inbox or change its name or any of its settings, except its website address as "The storefront inbox carries the store's real address" allows. Two requests arriving together SHALL end with one inbox. Website inboxes the team made themselves SHALL NOT be counted, changed or reported.
 
 #### Scenario: The request is repeated
 
@@ -71,6 +71,88 @@ The helpdesk SHALL keep at most one inbox per account as the storefront inbox ma
 
 - **WHEN** two valid requests arrive together for a store whose account has no storefront inbox
 - **THEN** both are answered with the same website token and the account has one storefront inbox
+
+### Requirement: The storefront inbox carries the store's real address
+
+The website address of a storefront inbox SHALL be the address last named for the store, until the team sets another. The inbox's address SHALL be taken as the store's when it is the store's Shopify address or the address last named for the store; any other address SHALL be taken as the team's and SHALL NOT be changed. A valid request from the app that names an address for a store whose inbox carries the store's address SHALL set the named address and SHALL answer exactly as for an inbox that existed. A request that names no address SHALL change no address. Setting the address SHALL change nothing else of the inbox: not its token, name, look, greeting, hours, members or allowed domains.
+
+#### Scenario: A new store on its own domain
+
+- **WHEN** the app creates the account of a store and then sends the request for its storefront chat naming the store's own domain
+- **THEN** the answer says the inbox already existed and the inbox carries the store's own domain
+
+#### Scenario: The store moves to another domain
+
+- **WHEN** the inbox carries the domain last named for the store and the app names another
+- **THEN** the inbox carries the new domain and the same token
+
+#### Scenario: The store goes back to its Shopify address
+
+- **WHEN** the inbox carries the store's own domain and the app names the store's Shopify address
+- **THEN** the inbox carries the Shopify address
+
+#### Scenario: The team set the address by hand
+
+- **WHEN** an administrator set an address that is neither the store's Shopify address nor the one last named, and the app names a domain
+- **THEN** the inbox keeps the administrator's address
+
+#### Scenario: No address is named
+
+- **WHEN** the inbox carries the store's own domain and the app sends the request without an address
+- **THEN** the address stays as it was
+
+#### Scenario: The team saves another address at the same moment
+
+- **WHEN** an administrator's address is saved while the helpdesk is about to replace the store's old one
+- **THEN** the administrator's address stays
+
+### Requirement: The helpdesk finds the store's address by itself
+
+At least once a day the helpdesk SHALL read the primary domain of every store that has an active account, a storefront inbox and a working store connection, and SHALL treat it as an address named for the store. The operator SHALL be able to run the same reading at once, for all stores or for one, and SHALL be told for each store whether the address was changed, was already right, was left because the team set it, or could not be read and why. A store whose address cannot be read SHALL keep its address and SHALL NOT stop the reading of the others. An answer that is not about the account's own store SHALL change nothing.
+
+#### Scenario: An inbox made before this change
+
+- **WHEN** a store on its own domain has an inbox that still carries its Shopify address and the reading runs
+- **THEN** the inbox carries the store's own domain, without a request from the app
+
+#### Scenario: The team's address is met by the reading
+
+- **WHEN** the reading runs for a store whose team set its own address
+- **THEN** the address stays and the operator is told it was left
+
+#### Scenario: One store does not answer
+
+- **WHEN** one store's connection is broken or Shopify does not answer for it
+- **THEN** its address stays, the operator is told the reason, and the other stores are read
+
+#### Scenario: The answer is about another store
+
+- **WHEN** the account's store connection leads to a store other than the one the account was made for
+- **THEN** the inbox's address stays and the operator is told why
+
+### Requirement: Voice is served on the store's own pages only
+
+The helpdesk SHALL ask for a voice session only for a page whose host is the host of the inbox's website address, with or without `www.`, or one of the inbox's allowed domains. While a storefront inbox carries the address last named for the store, a page on the store's Shopify address SHALL be served as well. Every other page SHALL be refused as another website, and the AI service SHALL NOT be called for it. A host that only contains, extends or shares the ending of the store's domain SHALL be refused.
+
+#### Scenario: A shopper on the store's own domain
+
+- **WHEN** the inbox carries the store's own domain, voice is offered, and a shopper on that domain presses "Talk to us"
+- **THEN** the AI service is asked for a session
+
+#### Scenario: A page on the store's Shopify address
+
+- **WHEN** the inbox carries the store's own domain and "Talk to us" is pressed on a page of the store's Shopify address
+- **THEN** the AI service is asked for a session
+
+#### Scenario: A page on a similar address
+
+- **WHEN** the inbox carries `https://example.com` and the page's host is `example.com.other.test`, `notexample.com` or `shop.example.com`
+- **THEN** each is refused as another website and the AI service is not called
+
+#### Scenario: The Shopify address under the team's own address
+
+- **WHEN** the team set its own address and "Talk to us" is pressed on a page of the store's Shopify address
+- **THEN** it is refused as another website, as before this change
 
 ### Requirement: Only public values leave the helpdesk
 
