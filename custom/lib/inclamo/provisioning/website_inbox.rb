@@ -4,8 +4,9 @@ module Inclamo
   module Provisioning
     # The website inbox a new account of a hosted helpdesk starts with: one
     # maker for every way such an account is made, so that all of them start the
-    # same (capability default-website-widget). Today that is the store app's
-    # (StorefrontChat). An inbox made in the dashboard does not come here.
+    # same (capability default-website-widget): the store app's request
+    # (StorefrontChat) and a website's (WebsiteAccountForProvedEmail). An inbox
+    # made in the dashboard does not come here.
     #
     # Everything set here is a start and the team's to change; nothing sets it
     # again. Only what differs from the defaults of Chatwoot and of
