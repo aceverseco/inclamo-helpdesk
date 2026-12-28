@@ -18,7 +18,14 @@ x-people: &people
   STAND_SECOND_ADMIN_EMAIL: marketplaces-second-admin@example.test
   STAND_SECOND_ADMIN_PASSWORD: Synthetic-markets-only-3!
 
+# The application of OLX in Ukraine, entered for the helpdesk and known to the
+# stand-in, which plays OLX and compares them.
+x-olx: &olx
+  OLX_UA_CLIENT_ID: '200001'
+  OLX_UA_CLIENT_SECRET: marketplaces-only-olx-secret-000
+
 x-environment: &environment
+  <<: *olx
   RAILS_ENV: production
   NODE_ENV: production
   INSTALLATION_ENV: docker
@@ -44,8 +51,11 @@ x-environment: &environment
   INCLAMO_E2E: '1'
   # The platforms offered, and where each of them is (honoured only with
   # INCLAMO_E2E=1): the address stands for the platform's whole base, so
-  # https://my.prom.ua/api/v1/chat/rooms is asked for as /prom/chat/rooms.
-  INCLAMO_MARKETPLACES: prom
+  # https://my.prom.ua/api/v1/chat/rooms is asked for as /prom/chat/rooms. For
+  # OLX that is the whole site: https://www.olx.ua/api/partner/threads is
+  # /olx/api/partner/threads.
+  INCLAMO_MARKETPLACES: olx,prom
+  INCLAMO_MARKETPLACE_OLX_URL: http://stand-in-marketplaces:8094/olx
   INCLAMO_MARKETPLACE_PROM_URL: http://stand-in-marketplaces:8094/prom
 
 x-app: &app
@@ -100,8 +110,11 @@ services:
     image: node:24-alpine
     command: node /marketplaces/server.mjs
     environment:
+      <<: *olx
       PORT: 8094
       PUBLIC_URL: http://stand-in-marketplaces:8094
+      # The return address entered for the application at OLX.
+      OLX_UA_CALLBACK_URL: http://helpdesk:3000/inclamo/olx/callback
     volumes:
       - ../stand-in-marketplaces:/marketplaces:ro
   stand-in-agent:

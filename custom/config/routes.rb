@@ -5,7 +5,8 @@
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
-# TikTok Shop's signed webhook and authorization callback.
+# TikTok Shop's signed webhook and authorization callback, the return from a
+# marketplace's sign-in.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -50,6 +51,11 @@ get '/inclamo/widget-images/:id', to: 'inclamo/widget_images#show'
 # address TikTok sends the seller's browser back to after authorizing the app.
 post '/inclamo/tiktok-shop/webhooks', to: 'inclamo/tiktok_shop/webhooks#create', format: false
 get '/inclamo/tiktok-shop/callback', to: 'inclamo/tiktok_shop/callbacks#show', format: false
+
+# Marketplaces with a sign-in: where the platform sends the seller's browser
+# back. The address is entered in the application at the platform
+# (Inclamo::Marketplaces.return_url), so it does not change.
+get '/inclamo/olx/callback', to: 'inclamo/marketplaces/callbacks#show', defaults: { platform: 'olx' }, format: false
 
 scope '/inclamo/support/v1', controller: 'inclamo/support/intake', defaults: { format: 'json' } do
   post 'register', action: :register
@@ -183,12 +189,13 @@ namespace :api, defaults: { format: 'json' } do
             end
           end
           # The account's shops on marketplaces, connected with a key of the
-          # platform (administrators only).
+          # platform or by signing in there (administrators only).
           namespace :marketplaces do
             get 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#index'
             post 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#create'
             put 'connections/:id/credentials', to: '/api/v1/accounts/inclamo/marketplace_connections#replace_credentials'
             delete 'connections/:id', to: '/api/v1/accounts/inclamo/marketplace_connections#destroy'
+            post 'authorizations', to: '/api/v1/accounts/inclamo/marketplace_authorizations#create'
           end
           # Published posts and Reels of the account's Facebook Pages and Instagram
           # accounts, the product or link bound to each, and their comments: what

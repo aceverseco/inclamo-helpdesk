@@ -153,6 +153,38 @@ RSpec.describe Inclamo::MarketplaceConnection do
     end
   end
 
+  describe '#refuse!' do
+    it 'stops a connected shop, keeps what it was read with, and says why' do
+      record = create(:inclamo_marketplace_connection, :signed_in, :with_inbox, :with_feeds)
+      kept = row(record).slice('credentials', 'credential_digest', 'external_account_id', 'inbox_id', 'started_at')
+
+      record.refuse!
+
+      expect(row(record)).to include('status' => 'refused', 'problem' => 'key_refused', 'problem_at' => be_present, **kept)
+      expect(record.feeds.count).to eq(1)
+    end
+
+    it 'leaves a shop alone that was disconnected meanwhile, or stopped for another reason' do
+      gone = create(:inclamo_marketplace_connection)
+      stopped = create(:inclamo_marketplace_connection, :refused, problem: 'connected_elsewhere')
+      described_class.find(gone.id).disconnect!
+
+      expect(gone.refuse!).to have_attributes(status: 'disconnected', problem: nil)
+      expect(stopped.refuse!.reload.problem).to eq('connected_elsewhere')
+    end
+  end
+
+  it 'erases the access of an account that signed in, and keeps its country' do
+    record = create(:inclamo_marketplace_connection, :signed_in)
+    expect(row(record)['credentials']).not_to match(/access-for-specs|refresh-for-specs/)
+
+    record.disconnect!
+
+    expect(row(record)).to include('credentials' => nil, 'credential_digest' => nil, 'credential_expires_at' => nil, 'renewal_expires_at' => nil)
+    expect(record.country).to eq('ua')
+    expect(build(:inclamo_marketplace_connection).country).to be_nil
+  end
+
   it 'takes its feeds along, and goes with its account' do
     connection = create(:inclamo_marketplace_connection, :with_feeds)
     other = create(:inclamo_marketplace_connection, :with_feeds)

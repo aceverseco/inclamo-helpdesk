@@ -142,12 +142,16 @@ export async function manageTab(page) {
 }
 
 // The helpdesk's API as one signed-in user, for preparing and checking what
-// the interface shows. `request` is Playwright's API context.
-const apis = new Map();
+// the interface shows. `request` is Playwright's API context. Each context has
+// its own: a test file closes its context at the end, and the next file runs in
+// the same process.
+const apis = new WeakMap();
 
 export async function apiAs(request, user, accountId = process.env.E2E_ACCOUNT_ID || '1') {
-  if (!apis.has(user.email)) apis.set(user.email, await newApi(request, user, accountId));
-  return apis.get(user.email);
+  if (!apis.has(request)) apis.set(request, new Map());
+  const known = apis.get(request);
+  if (!known.has(user.email)) known.set(user.email, await newApi(request, user, accountId));
+  return known.get(user.email);
 }
 
 async function newApi(request, user, accountId) {
@@ -167,6 +171,8 @@ async function newApi(request, user, accountId) {
   const api = {
     userId,
     accountId,
+    // The user's session, as a browser keeps it (signIn).
+    headers,
     get: path => call('get', path),
     post: (path, data) => call('post', path, data),
     put: (path, data) => call('put', path, data),

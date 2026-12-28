@@ -1,6 +1,7 @@
 // The marketplaces page over the helpdesk's answers, in the shapes it gives them.
-import { h, KeepAlive, ref } from 'vue';
+import { h, KeepAlive, reactive, ref } from 'vue';
 import { mount } from '@vue/test-utils';
+import { routeLocationKey, routerKey } from 'vue-router';
 import MarketplacesPage from '../components/MarketplacesPage.vue';
 import { flush, RouterLinkStub, SettingsHeaderStub, SettingsLayoutStub } from './helpers';
 import { byId, dialogStubs, teachDialog } from './publicationHelpers';
@@ -27,6 +28,18 @@ export const other = (overrides = {}) => ({
   credential_fields: [{ name: 'login', kind: 'text', secret: false, required: true }, token, { name: 'valid_until', kind: 'date', secret: false, required: true }],
   ...overrides,
 });
+// A marketplace with a sign-in of its own: no key to ask for, and a site in
+// each country the operator has an application for.
+export const olx = (overrides = {}) => ({
+  key: 'olx',
+  title: 'OLX',
+  offered: true,
+  counterpart: 'buyer',
+  oauth: true,
+  credential_fields: [],
+  countries: [{ code: 'ua', title: 'OLX.ua' }],
+  ...overrides,
+});
 export const shop = (overrides = {}) => ({
   id: 5,
   platform: 'prom',
@@ -42,8 +55,11 @@ export const shop = (overrides = {}) => ({
   connected_at: '2026-12-01T10:00:00Z',
   disconnected_at: null,
   last_success_at: null,
+  country: null,
   ...overrides,
 });
+export const olxAccount = (overrides = {}) =>
+  shop({ id: 7, platform: 'olx', title: 'OLX', name: 'Example Workshop', inbox_id: 11, inbox_name: 'OLX · Example Workshop', country: 'ua', ...overrides });
 export const answer = (connections = [shop()], overrides = {}) => ({ data: { encryption_configured: true, platforms: [prom()], connections, ...overrides } });
 
 // Every request goes through `axios`, so nothing the page asks for passes unseen.
@@ -55,14 +71,20 @@ export const startHelpdesk = () => {
   return { ...axios, writes };
 };
 
-// The page as the settings frame holds it; `shown` leaves it for another page.
-export const showPage = async () => {
+// The page as the settings frame holds it, at an address with the given query;
+// `shown` leaves it for another page.
+export const showPage = async (query = {}) => {
   teachDialog();
+  const route = reactive({ query });
+  const router = { replace: vi.fn(to => Object.assign(route, to)) };
   const shown = ref(true);
   const frame = { render: () => h(KeepAlive, null, { default: () => (shown.value ? h(MarketplacesPage) : h('p')) }) };
   const wrapper = mount(frame, {
     attachTo: document.body,
-    global: { stubs: { ...dialogStubs, SettingsLayout: SettingsLayoutStub, BaseSettingsHeader: SettingsHeaderStub, RouterLink: RouterLinkStub } },
+    global: {
+      provide: { [routeLocationKey]: route, [routerKey]: router },
+      stubs: { ...dialogStubs, SettingsLayout: SettingsLayoutStub, BaseSettingsHeader: SettingsHeaderStub, RouterLink: RouterLinkStub },
+    },
   });
   await flush();
   const find = id => byId(wrapper, `inclamo-marketplaces-${id}`);
@@ -80,5 +102,5 @@ export const showPage = async () => {
     shown.value = value;
     await flush();
   };
-  return { wrapper, find, press, fill, show, value: field => find(`field-${field}`).element.value };
+  return { wrapper, route, find, press, fill, show, value: field => find(`field-${field}`).element.value };
 };

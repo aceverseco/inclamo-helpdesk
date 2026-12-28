@@ -1,19 +1,27 @@
 # Shops on marketplaces
 
-An administrator connects a shop on a marketplace to the helpdesk with a key of
-that platform, and the shop's dialogs get an inbox of their own beside the
-other channels. This version knows one platform, Prom.ua (`prom`), where buyers
-write to the seller. The behavior is described in
-[behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md).
+An administrator connects a shop on a marketplace to the helpdesk, and the shop's
+dialogs get an inbox of their own beside the other channels. This version knows
+two platforms, and on both of them buyers write to the seller:
 
-**This version only connects shops.** It checks the key, makes the inbox and
-keeps both. It does not bring in the messages yet, and a reply written in such
-an inbox does not reach the buyer: it is marked failed, with the reason. Until a
-later version adds both, keep the setting of section 1 empty on an installation
-people work in, and answer in the marketplace's own cabinet.
+- Prom.ua (`prom`), where a shop is connected with a key made in its cabinet;
+- OLX in Ukraine (`olx`), where there is no such key: the seller signs in at OLX
+  and allows the access. It needs an application OLX approved for the operator of
+  the installation (section 9).
+
+The behavior is described in
+[behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md)
+and [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md).
+
+**This version only connects shops.** It checks the key or the sign-in, makes the
+inbox and keeps both. It does not bring in the messages yet, and a reply written
+in such an inbox does not reach the buyer: it is marked failed, with the reason.
+Until a later version adds both, keep the setting of section 1 empty on an
+installation people work in, and answer in the marketplace's own cabinet.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 8 for
-the administrator of an account.
+the administrator of an account. What is different on OLX is in section 9, for the
+operator, and in section 10, for the administrator.
 
 ## 1. Offer a platform
 
@@ -22,14 +30,14 @@ the administrator of an account.
 can be connected on, by their short names and separated by commas:
 
 ```
-INCLAMO_MARKETPLACES=prom
+INCLAMO_MARKETPLACES=prom,olx
 ```
 
 It is empty by default, and then no shop can be connected. There is no word for
 "all": each platform is switched on knowingly. A name this version does not know
-is ignored, and the log says so once. After changing the variable create the
-containers anew, as [install.md](install.md) shows; `restart` would keep the old
-value.
+is ignored, and the log says so once; so is `olx` while the application of
+section 9 is not entered. After changing the variable create the containers anew,
+as [install.md](install.md) shows; `restart` would keep the old value.
 
 The setting is for the whole installation: every account on it is offered the
 same platforms. **Settings, Marketplaces** is in the menu of administrators
@@ -37,19 +45,21 @@ while the setting names a platform, or while a shop is connected somewhere on
 the installation.
 
 Taking a platform off the setting only stops new connections. The shops already
-connected stay connected, and their administrators can still give them a new key
-or disconnect them.
+connected stay connected, and their administrators can still give them a new key,
+sign in again or disconnect them.
 
 ## 2. What the installation needs
 
-- **Encryption.** The keys are stored encrypted, so the three
+- **Encryption.** Keys and accesses are stored encrypted, so the three
   `ACTIVE_RECORD_ENCRYPTION_*` keys must be set, as they are on every instance
   `deploy/install.sh` sets up. Without them a shop cannot be connected: the page
   says so and offers no button for it.
-- **Outgoing HTTPS** to the platform. For Prom.ua that is `https://my.prom.ua`,
-  under `/api/v1`. The helpdesk waits ten seconds at most for the answer to a
-  key. Nothing has to reach the helpdesk from outside, and the platform needs no
-  address of yours.
+- **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
+  `/api/v1`, for OLX `https://www.olx.ua`. The helpdesk waits ten seconds at most
+  for the answer to a key, and twelve for all it asks when a seller comes back
+  from OLX.
+- **An address of yours** only for OLX, which sends the seller's browser back to
+  the helpdesk (section 9). No platform calls the helpdesk itself.
 
 ## 3. What the helpdesk keeps
 
@@ -59,6 +69,12 @@ shop's number on the platform where that is known, the day the key ends if it
 was entered, and the inbox. The key is in no page, no answer of the API and no
 log. An installation that reports errors to Sentry (`SENTRY_DSN`) sends what was
 typed in a form along with an error; the key is taken out of the report first.
+
+For an OLX account the name and the number are OLX's own, and in place of the key
+there is the access OLX gave: two tokens, encrypted, and when each of them ends.
+OLX also tells the account's email and phone; neither is kept. The code a seller
+comes back with is used once and not kept, and all three are out of the same
+places as a key.
 
 Disconnecting a shop erases its key and the fingerprint. The rest stays with the
 inbox, so that the shop can come back to it. Deleting the inbox, or the account,
@@ -149,14 +165,133 @@ helpdesk deletes an inbox in the background, so this may take a moment.
 Only the buyer. A dialog begins on the marketplace, so the inbox is not offered
 when somebody starts a new conversation from a contact.
 
-## 9. Testing without a marketplace
+## 9. OLX: the application of your installation
 
-The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`, one test per
-scenario of the behavior contract) run on a stack without a store
-(`e2e/marketplaces`), against a stand-in for the marketplaces
-(`e2e/stand-in-marketplaces`) that answers and refuses as the platform's
-documentation says. No live shop or key is used. They need Docker, and an image
-of the helpdesk:
+A seller does not give the helpdesk a key of OLX. He signs in on OLX's own page
+and allows an *application* to act for his account. OLX approves an application
+for a company, and one application serves every seller of the installation.
+Without one, OLX is not offered.
+
+**Every installation needs an application of its own.** This repository holds
+none, and nobody may lend you theirs. In the
+[terms of the developer portal](https://developer.olx.ua/doc/regulations.uk.pdf),
+section 2, point 5a, the developer guarantees that «він не передаватиме Ключ API
+OLX третім особам» (he will not pass the OLX API key to third parties) and answers
+for what anybody does with a key he passed on. So do not enter an application you
+were given, and do not put yours on a server that is not yours.
+
+**The approval is OLX's decision, and it may be a refusal**: the terms leave OLX
+that right (section 2, point 8). OLX also asks not to register end sellers "as if
+they were Partners"; a partner is the company that builds the integration. If you
+run the helpdesk for your own shop only, ask OLX before you count on it.
+
+### File the application
+
+1. Sign in at [developer.olx.ua](https://developer.olx.ua) with an OLX account of
+   your company and fill in the partner's details: the company with its tax ID and
+   website, what the application is for, its owner, contacts and a phone number.
+2. Add the application: its name, its website, a description and the redirect URI.
+   The redirect URI is the address OLX sends the seller back to:
+
+   ```
+   https://<address of your helpdesk>/inclamo/olx/callback
+   ```
+
+   It begins with the same address as `FRONTEND_URL` in the environment file,
+   letter for letter. OLX takes only HTTPS addresses that are open to the public,
+   not `localhost`. Several are separated by a space.
+3. In the description say what the helpdesk does: it reads the chats about the
+   seller's adverts, shows them to the seller's team, and sends the team's answers
+   to the same chats. It writes to nobody first and changes no adverts.
+4. Wait for the letter. Until then the portal shows "waiting for acceptance", then
+   "active" or "declined". OLX names no term.
+
+### Enter it
+
+When the application is active, open **Your apps** and press **Generate new
+secret**. OLX shows the secret once. Put the id and the secret into the
+environment file, name `olx` in the list, and create the containers anew:
+
+```
+INCLAMO_MARKETPLACES=prom,olx
+OLX_UA_CLIENT_ID=<client id>
+OLX_UA_CLIENT_SECRET=<client secret>
+```
+
+Both are needed: with one of them OLX stays off the page, and the log says that its
+application is not set. Keep the secret in that file only. Whoever has it can act
+as your application.
+
+This version knows OLX in Ukraine. In every other country OLX is a site of its
+own, with its own accounts and its own applications; the page does not offer those
+countries, and the API refuses them.
+
+### When the secret is replaced
+
+**Generate new secret** ends the old secret at once. From that moment until the
+new one is in the environment file and the containers are created anew:
+
+- nobody can connect an OLX account. The page says that OLX does not let this
+  helpdesk read chats and that the operator has to settle it. It says the same when
+  OLX approved the application without the chats, or for less than the helpdesk asks
+  for. When OLX has switched it off, the seller may be stopped on OLX's own page
+  already;
+- the helpdesk cannot renew the accesses it has, which OLX gives for minutes only.
+  It does not take that for a refusal by the sellers: their accounts stay
+  connected, and with the new secret it goes on by itself.
+
+So have the environment file open before you press the button. Do the same at once
+when the secret may have been seen by somebody else.
+
+OLX does not say whether the accesses sellers gave earlier outlive a new secret. If
+one does not, its administrator signs in again (section 10).
+
+## 10. OLX: connect an account
+
+1. Open **Settings, Marketplaces** and press **Connect an OLX account**. The page
+   says what OLX will ask for. OLX has no permission for the chats alone, so it
+   asks for the whole account; the helpdesk uses the chats, the buyers' names and
+   the titles of the adverts.
+2. Press **Go to OLX**, sign in there with the account that posts the adverts, and
+   allow the access. The password is entered on OLX's page only.
+3. OLX brings you back. The helpdesk reads the account and its chats, and only when
+   both could be read does it make anything.
+
+The new inbox is called "OLX · *name of the OLX account*". All that sections 5, 7
+and 8 say about members, the AI agent, disconnecting, deleting and who writes first
+holds for it too. There is no key and no last day to enter: the helpdesk renews
+the access by itself whenever it needs it. An access that is not renewed for thirty
+days ends, and the seller has to sign in again. This version does not read the chats
+yet, so that will happen to every account connected with it.
+
+Come back within thirty minutes and in the same browser. When nothing was
+connected, the page says why, and you can start again there:
+
+| The page says | What to do |
+| --- | --- |
+| OLX gave no access. Nothing was connected. | The access was not allowed at OLX. Start again and allow it. |
+| The sign-in took too long or was opened in another browser. | Start again and finish in the browser you started in. It says the same when you have signed out of the helpdesk there meanwhile or somebody else has signed in, and when an address of an earlier sign-in is opened again. |
+| OLX did not confirm the sign-in. | Start again. The code OLX sends you back with works once and for ten minutes. |
+| OLX does not let this helpdesk read chats. | It is not about your account: the operator has to look at the application (section 9). |
+| This OLX account is already connected elsewhere on this installation. | An account is connected once on an installation. Disconnect it there first. The page does not say which account of the helpdesk that is. |
+| You signed in to another OLX account. | You pressed **Sign in again** beside one account and were signed in at OLX with another. Sign out at OLX and try again. |
+| OLX does not answer. | Try again in a few minutes. |
+
+**Sign in again** beside an account gives the helpdesk a new access to it, and
+brings a disconnected one back to the same inbox. Connecting such an account as if
+it were new does the same: OLX tells whose account it is.
+
+**Disconnect** erases the access in the helpdesk. OLX has no call to end it on its
+side, so remove the application in the settings of the OLX account as well.
+
+## 11. Testing without a marketplace
+
+The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs` and
+`e2e/tests/olx-connection.spec.mjs`, one test per scenario of the behavior
+contracts) run on a stack without a store (`e2e/marketplaces`), against a stand-in
+for the marketplaces (`e2e/stand-in-marketplaces`) that answers and refuses as the
+platforms' documentation says. No live shop, key or application is used, and the
+browser never opens OLX. They need Docker, and an image of the helpdesk:
 
 ```sh
 scripts/assemble.sh build/chatwoot

@@ -1636,19 +1636,45 @@
       "NOTHING_ENTERED": "Enter a new key or a new date."
     },
     "OPTIONAL": "{field} (optional)",
+    "SIGN_IN": {
+      "AGAIN": "Sign in again",
+      "GO": "Go to {platform}",
+      "GOING": "Opening {platform}…",
+      "ENDED": "{platform} no longer lets us in: the access ran out or was taken back. New messages do not come in.",
+      "STOPPED": "Messages do not come in. Sign in again, and they come to the same inbox.",
+      "ANOTHER_ACCOUNT": "You signed in to another {platform} account, not to the one of this connection. Nothing was changed. Sign out at {platform} and try again.",
+      "RESULTS": {
+        "connected": "The {platform} account is connected.",
+        "reconnected": "The {platform} account is connected again, with its earlier inbox.",
+        "declined": "{platform} gave no access. Nothing was connected.",
+        "state_invalid": "The sign-in took too long or was opened in another browser. Start again.",
+        "code_refused": "{platform} did not confirm the sign-in. Start again.",
+        "application_refused": "{platform} does not let this helpdesk read chats. The operator of this installation has to settle it with {platform}.",
+        "connected_elsewhere": "This {platform} account is already connected elsewhere on this installation.",
+        "another_account": "You signed in to another {platform} account. This connection belongs to {name}. Nothing was changed. Sign out at {platform} and try again.",
+        "no_answer": "{platform} does not answer. Try again in a few minutes."
+      }
+    },
     "FIELDS": {
       "platform": "Marketplace",
+      "country": "Country",
       "name": "Shop name",
       "token": "Key",
       "credential_expires_on": "Key is valid until"
     },
     "PLATFORMS": {
+      "olx": {
+        "CONNECT": "Connect an OLX account",
+        "BEFORE_SIGN_IN": "You will sign in at OLX. Use the account that posts your adverts. OLX has no permission for chats alone and asks for access to the whole account. We use only the chats, the buyers' names and the titles of your adverts. We never see your password.",
+        "DISCONNECTING": "To end the access on the OLX side too, remove this application in the settings of your OLX account."
+      },
       "prom": {
         "KEY_PLACE": "In the Prom cabinet: Settings, API tokens. Open \"Chat: read and write\"."
       }
     },
     "ERRORS": {
       "platform_not_offered": "This marketplace cannot be connected on this helpdesk.",
+      "country_not_offered": "{platform} of this country is not offered here.",
       "key_refused": "{platform} does not accept this key. It is wrong or out of date.",
       "right_missing": "The key works but may not read chats. Open \"{right}\" for it in the cabinet.",
       "no_answer": "{platform} does not answer. Try again in a few minutes.",

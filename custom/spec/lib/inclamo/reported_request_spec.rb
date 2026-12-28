@@ -9,12 +9,15 @@ RSpec.describe Inclamo::ReportedRequest do
 
   # The body in the report of a request with it.
   def reported(body, type: 'application/json')
-    env = Rack::MockRequest.env_for('/api/v1/example', :method => 'POST', :input => body, 'CONTENT_TYPE' => type)
+    report_of(Rack::MockRequest.env_for('/api/v1/example', :method => 'POST', :input => body, 'CONTENT_TYPE' => type))['data']
+  end
+
+  def report_of(env)
     Sentry.with_scope do |scope|
       scope.set_rack_env(env)
       Sentry.capture_message('example')
     end
-    reports.last['request']['data']
+    reports.last['request']
   end
 
   it 'hides what the request log hides, however deep, and keeps the rest' do
@@ -28,6 +31,28 @@ RSpec.describe Inclamo::ReportedRequest do
   it 'hides it in a form too' do
     expect(reported('user[password]=pass-a&user[name]=Example', type: 'application/x-www-form-urlencoded'))
       .to eq('user' => { 'password' => '[FILTERED]', 'name' => 'Example' })
+  end
+
+  it 'hides it in the query of the address, in that of the page before and in the cookies' do
+    query = 'code=code-a&state=state-a&user%5Bpassword%5D=pass-a&page=2'
+    request = report_of(Rack::MockRequest.env_for("/example?#{query}", 'HTTP_REFERER' => "https://example.com/before?#{query}",
+                                                                       'HTTP_COOKIE' => 'inclamo_marketplaces_sign_in=cookie-a; theme=dark'))
+    hidden = 'code=[FILTERED]&page=2&state=[FILTERED]&user[password]=[FILTERED]'
+
+    expect(CGI.unescape(request['query_string'])).to eq(hidden)
+    expect(CGI.unescape(request['headers']['Referer'])).to eq("https://example.com/before?#{hidden}")
+    expect(request['cookies']).to eq('inclamo_marketplaces_sign_in' => '[FILTERED]', 'theme' => 'dark')
+    expect(request['url']).to end_with('/example')
+  end
+
+  it 'keeps an address without secrets as it is, and leaves out a query that cannot be read' do
+    request = report_of(Rack::MockRequest.env_for('/example', 'HTTP_REFERER' => 'https://example.com/before'))
+    expect(request).to include('headers' => include('Referer' => 'https://example.com/before'))
+    expect(request['query_string']).to be_blank
+
+    ['a=1&a[b]=code-a', 'code=%E0&state[=x'].each do |query|
+      expect(report_of(Rack::MockRequest.env_for('/example').merge('QUERY_STRING' => query))['query_string']).not_to match(/code-a|%E0/)
+    end
   end
 
   it 'leaves out a body that cannot be read or was cut short' do

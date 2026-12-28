@@ -100,8 +100,9 @@ const WORDS = {
   },
 };
 
+// A country is refused only before a sign-in: MarketplaceSignIn.spec.js.
 it('has a text for every refusal it is tested with, and no other', () => {
-  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual(Object.keys(WORDS.en.errors).sort()));
+  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual([...Object.keys(WORDS.en.errors), 'country_not_offered'].sort()));
 });
 
 describe.each(Object.entries(WORDS))('connecting a shop (%s)', (language, words) => {

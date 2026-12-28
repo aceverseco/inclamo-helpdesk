@@ -3,11 +3,11 @@
 // the platforms' side of every call the helpdesk makes, so that the channel
 // runs without a marketplace and without a store.
 //
-// The first part of the path names the platform: /prom/... is Prom. What a
-// platform answers, its paths, authorization, field names and errors, is in
-// platforms/<key>.mjs, with the helpers of common.mjs; this file has the
-// control API, the answers a test asks for in place of the usual ones, and the
-// two lists of what the helpdesk did.
+// The first part of the path names the platform: /prom/... is Prom, /olx/...
+// is OLX. What a platform answers, its paths, authorization, field names and
+// errors, is in platforms/<key>.mjs, with the helpers of common.mjs; this file
+// has the control API, the answers a test asks for in place of the usual ones,
+// and the two lists of what the helpdesk did.
 //
 // A test drives it through /__e2e (JSON in, JSON out). <key> is a platform:
 //
@@ -25,48 +25,53 @@
 //   GET    /__e2e/<key>/sent        what the helpdesk sent, the oldest first
 //   GET    /__e2e/<key>/requests    the calls received, the oldest first
 //   DELETE /__e2e/log               forgets both lists of every platform
+//   POST   /__e2e/<key>/<other>     what only this platform has, such as signing in
 //
-// `sent` and `requests` take ?shop=, ?thread= and ?call=. A key is named there
-// only by the shop it belongs to (`shop` is null for a key no shop has), and no
-// key is ever logged or answered. No dependencies: node >= 20.
+// `sent` and `requests` take ?shop=, ?thread= and ?call=. A key or a token is
+// named there only by the shop it belongs to (`shop` is null for one no shop
+// has), and none is ever logged. No dependencies: node >= 20.
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { ControlError, parse } from './common.mjs';
+import { olx } from './platforms/olx.mjs';
 import { prom } from './platforms/prom.mjs';
 
 // What a platform module gives:
 //   key                 its name in the path;
 //   calls               the names of the calls it answers;
-//   create({ publicUrl, now })   the platform with nobody on it yet:
+//   refusals            the names a rule may give its `error`, where there are any;
+//   create({ publicUrl, now, env })   the platform with nobody on it yet:
 //     identify(asked)   what a request is: { call, shop, thread, site, query, sending },
 //                       `call` null for a path the platform does not have and
 //                       `sending` { text, files } for a call that sends a message;
 //     perform(asked, named)      carries it out: { status, body, headers, message_id, reason },
 //                       `reason` when a message was not taken;
-//     refusal(rule), throttled(rule)   the platform's own way to say either;
+//     refusal(rule, named), throttled(rule)   the platform's own way to say either;
 //     control           { shops, threads, messages, settings }, each a function of
-//                       the test's body, and edit(body) and dialog(query).
-export const PLATFORMS = [prom];
+//                       the test's body, edit(body) and dialog(query), and `own`,
+//                       the functions only this platform has, where there are any.
+export const PLATFORMS = [olx, prom];
 
 // One rule of `behaviour.next`. The first rule that fits a call and has times
 // left meets it: `call` is one of the platform's calls or '*', and `shop`,
 // `thread` and `site` narrow it. `times` is a number (1) or 'always'.
-//   refuse       the platform's own refusal, or `status`, with `message`;
-//   throttle     too many requests, wait `retry_after` seconds (5; null names no time);
+//   refuse       the platform's own refusal, or `status`, with `message`, or
+//                `error`, one of the platform's `refusals`;
+//   throttle     too many requests, wait `retry_after` seconds (on Prom 5; null names no time);
 //   drop_answer  the call is carried out and the connection breaks before the
 //                answer: the helpdesk cannot know whether it was taken;
 //   hold         the call is carried out and its answer comes after `ms`
 //                (60000), or as soon as a new list is given.
 // With `perform: false` the last two do not carry the call out: it was lost on
 // its way, and the connection breaks.
-const RULE = ['call', 'answer', 'times', 'shop', 'thread', 'site', 'status', 'message', 'retry_after', 'ms', 'perform'];
+const RULE = ['call', 'answer', 'times', 'shop', 'thread', 'site', 'status', 'error', 'message', 'retry_after', 'ms', 'perform'];
 const ANSWERS = ['refuse', 'throttle', 'drop_answer', 'hold'];
 const LIST_LIMIT = 5_000;
 
-export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false, now = () => Date.now() } = {}) {
+export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false, now = () => Date.now(), env = process.env } = {}) {
   const say = (...args) => quiet || console.log('stand-in marketplaces:', ...args);
   const state = new Map(
-    platforms.map(platform => [platform.key, { platform, plays: platform.create({ publicUrl, now }), rules: [], held: new Set(), sent: [], requests: [] }])
+    platforms.map(platform => [platform.key, { platform, plays: platform.create({ publicUrl, now, env }), rules: [], held: new Set(), sent: [], requests: [] }])
   );
   const keep = (list, entry) => {
     list.push(entry);
@@ -118,7 +123,7 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     };
 
     if (rule?.answer === 'throttle' || rule?.answer === 'refuse') {
-      const answer = rule.answer === 'throttle' ? plays.throttled(rule) : plays.refusal(rule);
+      const answer = rule.answer === 'throttle' ? plays.throttled(rule) : plays.refusal(rule, named);
       settle(answer);
       return finish(answer);
     }
@@ -145,6 +150,9 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
       if (unknown) throw new ControlError(`a rule has no field ${unknown}`);
       if (rule.call !== '*' && !place.platform.calls.includes(rule.call)) throw new ControlError(`call is * or one of ${place.platform.calls.join(', ')}`);
       if (!ANSWERS.includes(rule.answer)) throw new ControlError(`answer is one of ${ANSWERS.join(', ')}`);
+      if (rule.error !== undefined && !place.platform.refusals?.includes(rule.error)) {
+        throw new ControlError(`error is one of ${place.platform.refusals?.join(', ') ?? 'none on this platform'}`);
+      }
       const times = rule.times ?? 1;
       if (times !== 'always' && !(Number.isInteger(times) && times > 0)) throw new ControlError("times is a whole number from 1, or 'always'");
       return { ...rule, ms: rule.ms ?? 60_000, left: times === 'always' ? Infinity : times };
@@ -173,6 +181,7 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     if (method === 'POST' && action === 'behaviour') return [200, behaviour(place, data)];
     if (method === 'POST' && ['shops', 'threads', 'messages'].includes(action)) return [201, plays.control[action](data)];
     if (method === 'POST' && action === 'settings') return [200, plays.control.settings(data)];
+    if (method === 'POST' && Object.hasOwn(plays.control.own ?? {}, action ?? '')) return [200, plays.control.own[action](data)];
     return [404, { error: 'not_found' }];
   }
 

@@ -6,6 +6,8 @@ module Inclamo
     # (capability marketplace-connection): the platform is asked first, and only
     # a key it took makes a connection, with the lists to read and an API inbox
     # named "<platform> · <shop name>". They are made together or not at all.
+    # `save` alone is for an account that signed in at its platform (SignIn),
+    # which was asked there.
     #
     # The new inbox is the team's. It is not given to the account's AI agent:
     # an administrator chooses it for the agent as any other inbox.
@@ -33,20 +35,20 @@ module Inclamo
 
       def call
         raise Refusal, :platform_not_offered unless Marketplaces.offered?(@platform)
+        raise Refusal, :authorization_needed if Marketplaces.adapter_class(@platform).oauth?
         raise Refusal.new(:field_missing, field: 'name') if @name.empty?
 
         key = EnteredKey.new(platform: @platform, credentials: @credentials, expires_on: @expires_on)
         save(key, key.check!)
       end
 
-      private
-
-      def save(key, identity)
+      # `key`: an EnteredKey or a GrantedAccess the platform took.
+      def save(key, identity, options: {})
         now = Time.current
         Refusal.when_taken do
           Inclamo::MarketplaceConnection.transaction do
             connection = Inclamo::MarketplaceConnection.create!(
-              account: @account, platform: @platform, name: @name, external_account_id: identity.external_account_id,
+              account: @account, platform: @platform, name: @name, external_account_id: identity.external_account_id, options: options,
               started_at: now - CLOCK_DIFFERENCE, connected_at: now, last_success_at: now, **key.attributes(identity)
             )
             connection.update!(inbox: make_inbox)
@@ -55,6 +57,8 @@ module Inclamo
           end
         end
       end
+
+      private
 
       # No webhook: the helpdesk itself sends the replies to the platform.
       def make_inbox

@@ -100,6 +100,18 @@ module Inclamo
         false
       end
 
+      # Whether the installation has all the platform asks of it. A platform
+      # with a sign-in asks for an application of the installation.
+      def self.configured?
+        true
+      end
+
+      # [Country] a seller can sign in for: those whose application the
+      # installation has. Empty where the platform is one for all countries.
+      def self.countries
+        []
+      end
+
       # Where the platform is called: the adapter's BASE_URL.
       def self.base_url
         Marketplaces.stand_in_url(key) || self::BASE_URL
@@ -159,6 +171,9 @@ module Inclamo
 
       # Signing in at the platform, only where `oauth?`: the page the seller is
       # sent to, then Tokens for the code he comes back with, and new Tokens.
+      # Unauthorized means that the platform does not take the code, or that the
+      # seller's access is over; what is wrong with the installation's
+      # application is Forbidden, and never said against the seller.
       def authorize_url(_state)
         raise NotImplementedError
       end
@@ -167,6 +182,7 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # Only Marketplaces.with_fresh_token asks for them: it also keeps them.
       def renew
         raise NotImplementedError
       end
@@ -179,11 +195,16 @@ module Inclamo
         connection.credentials.to_h[name]
       end
 
+      # The same for a platform that has one address for all its shops.
+      def base_url
+        self.class.base_url
+      end
+
       # Http::Answer of one call, or the error its status stands for. Every call
       # of an adapter goes through here. `right` names what the key must be
       # allowed for it.
       def request(method, path, query: {}, headers: {}, body: nil, right: nil)
-        uri = URI.parse("#{self.class.base_url}#{path}")
+        uri = URI.parse("#{base_url}#{path}")
         uri.query = URI.encode_www_form(query) if query.present?
         answer = Http.request(method, uri, headers: headers, body: body)
         raise error_for(answer, right) unless answer.success?

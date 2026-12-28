@@ -75,6 +75,20 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
     self
   end
 
+  # The platform no longer takes the shop's key or access: the shop stops until
+  # it gets another one, and keeps its place until then. A shop somebody
+  # disconnected meanwhile stays disconnected.
+  def refuse!(problem = 'key_refused')
+    with_lock { update!(status: 'refused', problem: problem, problem_at: Time.current) if connected? }
+    self
+  end
+
+  # Where the account is at home on a platform with a site in each country;
+  # nil elsewhere.
+  def country
+    options.to_h['country']
+  end
+
   # Never prints the key or its digest.
   def inspect
     "#<#{self.class.name} id=#{id.inspect} account_id=#{account_id.inspect} platform=#{platform.inspect} " \
