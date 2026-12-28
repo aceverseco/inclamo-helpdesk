@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 ### Requirement: Catalog and supported placements
 
-The workspace SHALL offer a catalog of available widgets with a name, description and supported placement. The supported placements SHALL be the conversation's right sidebar and the workspace header's icon bar. Users SHALL add and remove catalog widgets without installing code or configuring external endpoints. Removing a widget SHALL affect its placement, not its underlying data or integration.
+The workspace SHALL offer a catalog of available widgets with a name, description and supported placement. The supported placements SHALL be the conversation's right sidebar and the workspace header's icon bar. Users SHALL add and remove catalog widgets without installing code or configuring external endpoints. Removing a widget SHALL affect its placement, not its underlying data or integration. In an account without a store (`account-without-store`) the order list and the purchase statistics SHALL NOT be in the catalog or in a layout's list of widgets, and their saved places SHALL be kept.
 
 #### Scenario: Add and remove a card
 
@@ -16,6 +16,11 @@ The workspace SHALL offer a catalog of available widgets with a name, descriptio
 
 - **WHEN** an agent attempts to place an order-list card in the header icon bar
 - **THEN** the placement is rejected without changing the saved layout
+
+#### Scenario: Catalog of an account without a store
+
+- **WHEN** a member of an account without a store opens the widget catalog, and the account later gets a store connection
+- **THEN** the order list and the purchase statistics are not offered before, and are at their saved places after
 
 ### Requirement: Initial widgets use existing data
 
@@ -102,13 +107,18 @@ The header SHALL render enabled icon widgets in stable user-defined order betwee
 
 ### Requirement: Optional widgets preserve essential workflows
 
-Hiding optional cards SHALL NOT make essential customer, conversation or commerce tools permanently unreachable. The existing Manage area or equivalent native route SHALL retain access to permitted contact details/actions, order access, labels, assignment, notes, attributes, files and history. Opening configuration or changing a layout SHALL preserve the conversation selection and unsent message draft.
+Hiding optional cards SHALL NOT make essential customer, conversation or commerce tools permanently unreachable. The existing Manage area or equivalent native route SHALL retain access to permitted contact details/actions, labels, assignment, notes, attributes, files and history, and to orders in an account that has a store. Opening configuration or changing a layout SHALL preserve the conversation selection and unsent message draft.
 
 #### Scenario: Agent hides all customer cards
 
-- **WHEN** an agent removes the three initial sidebar cards
+- **WHEN** an agent of an account with a store removes the three initial sidebar cards
 - **THEN** the sidebar presents an add-widget affordance and permitted underlying tools remain reachable through Manage
 - **AND** sending a reply, managing the conversation and accessing an order still work
+
+#### Scenario: Manage in an account without a store
+
+- **WHEN** an agent of an account without a store opens Manage in a conversation from the website chat
+- **THEN** contact details, labels, assignment, notes, attributes, files and history are there, and there is no place for orders
 
 ### Requirement: Context and failures stay isolated
 

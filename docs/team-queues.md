@@ -22,6 +22,12 @@ Eight ready queues, installed for new and existing accounts:
 | Missing parts | carry `missing-parts`, `inclamo_intent_missing_parts` or `inclamo_parts_request` |
 | Return | carry `return`, `inclamo_intent_return` or `inclamo_intent_exchange` |
 
+The last five are about orders. An account that belongs to a website
+([An account for a website](app-provisioning-setup.md#an-account-for-a-website))
+gets them hidden, and only "Urgent", "Handed over by AI" and "Overdue" are in its
+navigation. An administrator shows any of them at **Settings → Team queues**;
+nothing hides or shows them again later, a store connected afterwards included.
+
 The helpdesk keeps `sla-overdue` itself, from the SLA timers: it is added when
 a target is missed and removed when that target is no longer unmet (the first
 response arrived and the resolution target is not missed) or the conversation
