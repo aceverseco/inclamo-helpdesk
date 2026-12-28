@@ -26,9 +26,10 @@ RSpec.describe Inclamo::Marketplaces do
     it 'ignores a key it does not know and logs it once' do
       allow(Rails.logger).to receive(:warn)
 
-      3.times { expect(offered('prom,no-such-market')).to eq(['prom']) }
+      # Once in the life of the process, so the key is named in no other spec.
+      3.times { expect(offered('prom,market-of-this-example')).to eq(['prom']) }
 
-      expect(Rails.logger).to have_received(:warn).with(/INCLAMO_MARKETPLACES names "no-such-market"/).once
+      expect(Rails.logger).to have_received(:warn).with(/INCLAMO_MARKETPLACES names "market-of-this-example"/).once
     end
   end
 
