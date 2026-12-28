@@ -71,6 +71,7 @@ const FILES = {
   'meta-comment-handoff': ['meta-comment-handoff.spec.mjs'],
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
+  'website-account': ['website-account.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -122,6 +123,10 @@ const ELSEWHERE = {
     'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("when the answer is about another store")',
   "default-website-widget › A new hosted account's website inbox starts ready › The settings cannot be saved":
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/storefront_chat_account_spec.rb ("leaves nothing behind when the widget\'s settings cannot be saved, and the app\'s retry makes all of it")',
+  'website-account › A website account is made whole › Something fails half-way':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
+  'website-account › A person has one account of their own › Two attempts at once':
+    'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':
