@@ -1,0 +1,209 @@
+# frozen_string_literal: true
+
+module Inclamo
+  module Marketplaces
+    # One marketplace as the engine sees it (capability marketplace-connection).
+    # The class answers for the platform without the network; an instance does
+    # one piece of work with one shop. It knows the platform's paths, fields,
+    # errors and time zone, and touches no account, conversation, key row or
+    # job: it reads the connection it is given and returns Values.
+    #
+    # Everything an instance does raises Marketplaces::Error and nothing else.
+    # The specs every adapter passes: custom/spec/support/marketplace_adapter_contract.rb.
+    class Adapter
+      include Values
+
+      PURPOSES = %i[check poll reply].freeze
+      COUNTERPARTS = %i[buyer platform_operator platform_support].freeze
+
+      # --- The platform ---------------------------------------------------
+
+      # Its name in INCLAMO_MARKETPLACES and in the tables.
+      def self.key
+        raise NotImplementedError
+      end
+
+      # Its name for people; the site's own where a platform has several.
+      def self.title(_site = nil)
+        raise NotImplementedError
+      end
+
+      # Who writes to the shop there: one of COUNTERPARTS.
+      def self.counterpart
+        raise NotImplementedError
+      end
+
+      # The form for a key: [Field].
+      def self.credential_fields
+        raise NotImplementedError
+      end
+
+      # What is read of a shop: [Feed].
+      def self.feeds(_connection)
+        raise NotImplementedError
+      end
+
+      # Whether a message may open a conversation: one of the shop's, or of the
+      # side that writes to it. A notice opens none.
+      def self.opens_conversation?(message)
+        [:shop, counterpart == :buyer ? :buyer : :platform].include?(message.author)
+      end
+
+      # The shop's own number read out of the names of its dialogs, or nil
+      # while it is not certain.
+      def self.own_account(_thread_ids)
+        nil
+      end
+
+      # Whether the dialog is another shop's.
+      def self.foreign?(_thread_id, _own_account)
+        false
+      end
+
+      # Whether a dialog's number is one on the whole platform.
+      def self.thread_ids_unique?
+        false
+      end
+
+      # Whether the platform says who wrote a message.
+      def self.author_roles?
+        true
+      end
+
+      # How long before a token ends it is renewed, in seconds.
+      def self.renew_ahead
+        120
+      end
+
+      # The channel the AI agent is told.
+      def self.channel(_site)
+        key
+      end
+
+      def self.rules
+        raise NotImplementedError
+      end
+
+      # The most the platform is asked from one address.
+      def self.requests_per_minute
+        raise NotImplementedError
+      end
+
+      # When to look at a reply whose fate is :unknown or :waiting, in seconds
+      # after it left.
+      def self.settle_after(_state)
+        [15, 45, 120]
+      end
+
+      # Whether a shop is connected by signing in at the platform.
+      def self.oauth?
+        false
+      end
+
+      # Where the platform is called: the adapter's BASE_URL.
+      def self.base_url
+        Marketplaces.stand_in_url(key) || self::BASE_URL
+      end
+
+      # --- Work with a shop -----------------------------------------------
+
+      def initialize(connection, purpose:)
+        raise ArgumentError, "unknown purpose #{purpose.inspect}" unless PURPOSES.include?(purpose)
+
+        @connection = connection
+        @purpose = purpose
+      end
+
+      # A real reading call with the key: Identity, any field of it may be nil.
+      # Nothing need be saved for it.
+      def check
+        raise NotImplementedError
+      end
+
+      # Page: the feed's dialogs since the cursor; without one, as they are now.
+      def list(_feed, cursor:)
+        raise NotImplementedError
+      end
+
+      # Reading: everything written in the dialog at or after `since`.
+      def read(_thread, since:)
+        raise NotImplementedError
+      end
+
+      # Yields the file as an IO.
+      def open_file(_remote_file)
+        raise NotImplementedError
+      end
+
+      # [Unit]: a reply in the order its parts leave.
+      def plan(_reply)
+        raise NotImplementedError
+      end
+
+      # Delivery of one Unit.
+      def deliver(_thread, _unit)
+        raise NotImplementedError
+      end
+
+      # How our own message is known when it is read back: a digest of its text
+      # with the whitespace squeezed, or of its files' names and sizes. Nil for
+      # a message with neither.
+      def fingerprint(message)
+        text = message.text.to_s.squish
+        said = text.presence || Array(message.files).map { |file| [file.name, file.size] }.presence
+        Digest::SHA256.hexdigest(said.to_json) if said
+      end
+
+      # For a key that dies without use.
+      def keep_alive; end
+
+      # Signing in at the platform, only where `oauth?`: the page the seller is
+      # sent to, then Tokens for the code he comes back with, and new Tokens.
+      def authorize_url(_state)
+        raise NotImplementedError
+      end
+
+      def exchange(_code)
+        raise NotImplementedError
+      end
+
+      def renew
+        raise NotImplementedError
+      end
+
+      private
+
+      attr_reader :connection, :purpose
+
+      def credential(name)
+        connection.credentials.to_h[name]
+      end
+
+      # Http::Answer of one call, or the error its status stands for. Every call
+      # of an adapter goes through here. `right` names what the key must be
+      # allowed for it.
+      def request(method, path, query: {}, headers: {}, body: nil, right: nil)
+        uri = URI.parse("#{self.class.base_url}#{path}")
+        uri.query = URI.encode_www_form(query) if query.present?
+        answer = Http.request(method, uri, headers: headers, body: body)
+        raise error_for(answer, right) unless answer.success?
+
+        answer
+      end
+
+      def error_for(answer, right)
+        status = answer.status
+        message = "#{self.class.key} answered #{status}"
+        case status
+        when 401 then Error::Unauthorized.new(message, http_status: status)
+        when 403 then Error::Forbidden.new(message, right: right, http_status: status)
+        when 404 then Error::NotFound.new(message, http_status: status)
+        when 429 then Error::Throttled.new(message, retry_after: answer.retry_after, http_status: status)
+        when 400..499 then Error::Refused.new(message, http_status: status)
+        when 500.. then Error::Unavailable.new(message, http_status: status)
+        else Error::InvalidResponse.new(message, http_status: status)
+        end
+      end
+    end
+  end
+end

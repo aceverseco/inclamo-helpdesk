@@ -1,0 +1,346 @@
+// Settings → Marketplaces: what each shop of the list says and offers, in both
+// languages. Connecting and changing a key: MarketplaceConnectDialog.spec.js.
+import { emitter } from 'shared/helpers/mitt';
+import settingsPages from '../settingsPages';
+import { setLanguage } from '../i18n';
+import { RouterLinkStub } from './helpers';
+import { nameOf } from './commentHelpers';
+import { later, refusal } from './publicationHelpers';
+import { answer, other, prom, shop, showPage, startHelpdesk } from './marketplaceHelpers';
+
+const { dispatch } = vi.hoisted(() => ({ dispatch: vi.fn() }));
+vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ dispatch }), useMapGetter: () => ({ value: false }) }));
+vi.mock('dashboard/routes/dashboard/settings/SettingsLayout.vue', async () => ({ default: (await import('./helpers')).SettingsLayoutStub }));
+vi.mock('dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue', async () => ({ default: (await import('./helpers')).SettingsHeaderStub }));
+
+const TODAY = new Date(2026, 11, 28, 12);
+const REFUSED = { status: 'refused', problem: 'key_refused', problem_at: '2026-12-27T10:00:00Z' };
+const DISCONNECTED = { status: 'disconnected', disconnected_at: '2026-12-27T10:00:00Z' };
+
+let helpdesk;
+let page;
+const open = async (...given) => {
+  helpdesk.get.mockResolvedValue(answer(...given));
+  page = await showPage();
+};
+const text = id => page.find(id).text();
+const seen = id => page.find(id).exists();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: TODAY });
+  dispatch.mockClear();
+  helpdesk = startHelpdesk();
+});
+afterEach(() => {
+  page?.wrapper.unmount();
+  page = null;
+  setLanguage('en');
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('is a settings page for administrators only, offered where the installation has marketplaces', async () => {
+  const entry = settingsPages.find(({ path }) => path === 'marketplaces');
+  const globalConfig = window.globalConfig;
+
+  expect([entry.name, entry.permissions, entry.label()]).toEqual(['inclamo_marketplaces', ['administrator'], 'Marketplaces']);
+  setLanguage('uk');
+  expect(entry.label()).toBe('Маркетплейси');
+  expect((await entry.component()).default.__name).toBe('MarketplacesPage');
+  expect(
+    [{ INCLAMO_MARKETPLACES: true }, { INCLAMO_MARKETPLACES: false }, {}, undefined].map(config => {
+      window.globalConfig = config;
+      return entry.visible();
+    })
+  ).toEqual([true, false, false, false]);
+  window.globalConfig = globalConfig;
+});
+
+const WORDS = {
+  en: {
+    title: 'Marketplaces',
+    connect: 'Connect a shop',
+    status: { connected: 'Connected', refused: 'Stopped', disconnected: 'Disconnected' },
+    key: { connected: 'New key or date', refused: 'New key', disconnected: 'Connect again' },
+    disconnect: 'Disconnect',
+    inbox: 'Inbox: Prom.ua · Example Lamps',
+    counterpart: {
+      buyer: 'Buyers write here.',
+      platform_operator: "The marketplace's operator writes here, not the buyer.",
+      platform_support: "The marketplace's support writes here, not the buyer.",
+    },
+    problems: {
+      key_refused: 'Prom.ua no longer accepts the key, so messages do not come in. Enter a new key.',
+      right_missing: "The key may no longer read chats, so messages do not come in. Open that right for it in the marketplace's cabinet and enter the key again.",
+      connected_elsewhere: 'This shop is already connected on this installation, so messages do not come in here.',
+      something_new: 'Messages do not come in. Enter a new key.',
+    },
+    stopped: 'Messages do not come in. Connect the shop again, and they come to the same inbox.',
+    left: 'Messages do not come in. The conversations stay in the inbox.',
+    until: 'The key is valid until Jan 11, 2027',
+    ends: {
+      '2027-01-11': 'The key ends in 14 days. Enter a new key or a new date.',
+      '2026-12-29': 'The key ends tomorrow. Enter a new key or a new date.',
+      '2026-12-28': 'The key ends today. Enter a new key or a new date.',
+      '2026-12-27': 'By the date you entered, the key has ended. Enter a new key or a new date.',
+    },
+    confirm: 'Messages will stop coming. The conversations stay.',
+    disconnected: 'Example Lamps is disconnected.',
+    noAnswer: 'Prom.ua does not answer. Try again in a few minutes.',
+    encryption: 'Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.',
+    notOffered: 'No new shop can be connected: this helpdesk offers no marketplace. Its operator can add one.',
+    none: 'No shop is connected yet.',
+  },
+  uk: {
+    title: 'Маркетплейси',
+    connect: 'Підключити магазин',
+    status: { connected: 'Підключено', refused: 'Зупинено', disconnected: 'Відключено' },
+    key: { connected: 'Новий ключ або дата', refused: 'Новий ключ', disconnected: 'Підключити знову' },
+    disconnect: 'Відключити',
+    inbox: 'Вхідні: Prom.ua · Example Lamps',
+    counterpart: {
+      buyer: 'Тут пишуть покупці.',
+      platform_operator: 'Тут пише оператор маркетплейсу, а не покупець.',
+      platform_support: 'Тут пише підтримка маркетплейсу, а не покупець.',
+    },
+    problems: {
+      key_refused: 'Prom.ua більше не приймає ключ, тому повідомлення не надходять. Введіть новий ключ.',
+      right_missing: 'Ключ більше не має доступу до чатів, тому повідомлення не надходять. Відкрийте йому цей доступ у кабінеті маркетплейсу й введіть ключ ще раз.',
+      connected_elsewhere: 'Цей магазин уже підключено в цій системі, тому повідомлення сюди не надходять.',
+      something_new: 'Повідомлення не надходять. Введіть новий ключ.',
+    },
+    stopped: 'Повідомлення не надходять. Підключіть магазин знову, і вони приходитимуть у ту саму вхідну скриньку.',
+    left: 'Повідомлення не надходять. Розмови залишаються у вхідних.',
+    until: 'Ключ діє до 11 січ. 2027 р.',
+    ends: {
+      '2027-01-11': 'Ключ діє ще 14 днів. Введіть новий ключ або нову дату.',
+      '2026-12-29': 'Термін дії ключа закінчується завтра. Введіть новий ключ або нову дату.',
+      '2026-12-28': 'Термін дії ключа закінчується сьогодні. Введіть новий ключ або нову дату.',
+      '2026-12-27': 'За вказаною датою термін дії ключа минув. Введіть новий ключ або нову дату.',
+    },
+    confirm: 'Повідомлення більше не надходитимуть. Розмови залишаться.',
+    disconnected: 'Example Lamps відключено.',
+    noAnswer: 'Prom.ua не відповідає. Спробуйте за кілька хвилин.',
+    encryption: 'Щоб підключити магазин, у цьому хелпдеску має бути налаштоване шифрування. Зверніться до його оператора.',
+    notOffered: 'Підключити новий магазин не можна: у цьому хелпдеску немає доступних маркетплейсів. Додати їх може його оператор.',
+    none: 'Жоден магазин ще не підключено.',
+  },
+};
+
+describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, words) => {
+  beforeEach(() => setLanguage(language));
+
+  it('shows a connected shop with its inbox, and offers a new key or date and to disconnect', async () => {
+    await open([shop({ credential_expires_on: '2027-01-12' })]);
+
+    expect(page.wrapper.find('[data-testid="settings-title"]').text()).toBe(words.title);
+    expect([text('name'), text('platform-title'), text('status'), text('counterpart')]).toEqual(['Example Lamps', 'Prom.ua', words.status.connected, words.counterpart.buyer]);
+    expect(text('inbox')).toBe(words.inbox);
+    expect(page.wrapper.findComponent(RouterLinkStub).props('to')).toEqual({ name: 'inbox_dashboard', params: { inbox_id: 9 } });
+    expect([text('connect'), text('key'), text('disconnect')]).toEqual([words.connect, words.key.connected, words.disconnect]);
+    // The same words stand beside every shop: a screen reader adds which one it is.
+    expect([nameOf(page.find('key')), nameOf(page.find('disconnect'))]).toEqual([`${words.key.connected} Example Lamps`, `${words.disconnect} Example Lamps`]);
+    expect([seen('ends'), seen('problem'), seen('stopped'), seen('none')]).toEqual([false, false, false, false]);
+  });
+
+  it.each(Object.keys(WORDS.en.problems))('says why a refused shop stopped, and offers a new key: %s', async problem => {
+    await open([shop({ ...REFUSED, problem, credential_expires_on: '2026-12-27' })]);
+
+    expect([text('status'), text('problem'), text('key'), text('disconnect')]).toEqual([words.status.refused, words.problems[problem], words.key.refused, words.disconnect]);
+    expect(seen('ends')).toBe(false);
+  });
+
+  it('offers to connect a disconnected shop again, and keeps the way to its conversations', async () => {
+    await open([shop(DISCONNECTED)]);
+
+    expect([text('status'), text('stopped'), text('key'), text('inbox')]).toEqual([words.status.disconnected, words.stopped, words.key.disconnected, words.inbox]);
+    expect(seen('disconnect')).toBe(false);
+  });
+
+  it.each(Object.keys(WORDS.en.counterpart))('says who is on the other side: %s', async counterpart => {
+    await open([shop({ counterpart })]);
+
+    expect(text('counterpart')).toBe(words.counterpart[counterpart]);
+  });
+
+  it('warns of the end of a key from 14 days before it', async () => {
+    const days = ['2027-01-12', ...Object.keys(words.ends)];
+    await open(days.map((day, id) => shop({ id, credential_expires_on: day })));
+
+    const rows = page.wrapper.findAll('[data-testid="inclamo-marketplaces-connection"]');
+    const part = (row, id) => row.find(`[data-testid="inclamo-marketplaces-${id}"]`);
+    expect(part(rows[0], 'ends').exists()).toBe(false);
+    expect(rows.slice(1).map(row => part(row, 'ends').text())).toEqual(Object.values(words.ends));
+    expect(part(rows[1], 'valid-until').text().replace(/\s/g, ' ')).toBe(words.until);
+  });
+
+  it('disconnects a shop only after a yes', async () => {
+    await open();
+    await page.press('disconnect');
+    expect(text('confirm')).toContain(words.confirm);
+    await page.press('confirm-no');
+    expect(helpdesk.writes()).toEqual([]);
+
+    await page.press('disconnect');
+    helpdesk.delete.mockResolvedValue({});
+    helpdesk.get.mockResolvedValue(answer([shop(DISCONNECTED)]));
+    await page.press('confirm-yes');
+
+    expect(helpdesk.writes()).toEqual([['delete', 'marketplaces/connections/5']]);
+    expect([text('done'), text('status')]).toEqual([words.disconnected, words.status.disconnected]);
+    expect(page.find('done').element.closest('[role="status"]')).not.toBeNull();
+    // The button that was pressed is gone; the shop's other one is where it was.
+    expect(document.activeElement).toBe(page.find('key').element);
+  });
+
+  it('says in the confirmation why a shop was not disconnected', async () => {
+    await open();
+    await page.press('disconnect');
+    helpdesk.delete.mockRejectedValue(refusal(502, { error: 'no_answer', message: 'In the language of the account.' }));
+    await page.press('confirm-yes');
+
+    expect([page.find('confirm-error').attributes('role'), text('confirm-error')]).toEqual(['alert', words.noAnswer]);
+    expect(document.activeElement).toBe(page.find('confirm-yes').element);
+    expect(text('status')).toBe(words.status.connected);
+  });
+
+  it('manages the shops of a marketplace that is offered no longer, and connects no new one', async () => {
+    await open([shop(), shop({ id: 6, ...DISCONNECTED })], { platforms: [prom({ offered: false })] });
+
+    expect([text('not-offered'), seen('connect')]).toEqual([words.notOffered, false]);
+    const [working, left] = page.wrapper.findAll('[data-testid="inclamo-marketplaces-connection"]');
+    expect(working.findAll('button').map(button => button.text())).toEqual([words.key.connected, words.disconnect]);
+    expect(left.findAll('button').map(button => button.text())).toEqual([words.key.disconnected]);
+  });
+
+  // As after a return to an earlier version of the helpdesk.
+  it('asks for no key of a marketplace it does not know', async () => {
+    await open([shop({ ...DISCONNECTED, platform: 'unknown', title: 'unknown', counterpart: null })]);
+
+    expect([seen('key'), text('stopped'), seen('counterpart')]).toEqual([false, words.left, false]);
+  });
+
+  it('asks for no key without encryption, and still disconnects', async () => {
+    await open([shop()], { encryption_configured: false });
+
+    expect([text('no-encryption'), seen('connect'), seen('key'), seen('disconnect')]).toEqual([words.encryption, false, false, true]);
+  });
+
+  it('says when no shop is connected', async () => {
+    await open([], { platforms: [prom(), other()] });
+
+    expect([text('none'), text('connect')]).toEqual([words.none, words.connect]);
+  });
+
+  it('has no word about an AI', async () => {
+    await open([shop({ credential_expires_on: '2026-12-29' }), shop({ id: 6, ...REFUSED }), shop({ id: 7, ...DISCONNECTED })]);
+
+    expect(page.wrapper.text()).not.toMatch(/\bAI\b|ШІ/);
+  });
+});
+
+describe('the list', () => {
+  it('says when it could not be loaded, and tries again', async () => {
+    helpdesk.get.mockRejectedValue(new Error('offline'));
+    page = await showPage();
+    expect([page.find('failed').attributes('role'), seen('page')]).toEqual(['alert', false]);
+
+    helpdesk.get.mockResolvedValue(answer());
+    await page.press('reload');
+    expect([seen('failed'), text('name')]).toEqual([false, 'Example Lamps']);
+  });
+
+  it('is read anew when the administrator comes back: an inbox deleted meanwhile took its shop along', async () => {
+    await open();
+    await page.show(false);
+    helpdesk.get.mockResolvedValue(answer([]));
+    await page.show(true);
+
+    expect([seen('connection'), seen('none')]).toEqual([false, true]);
+  });
+
+  it('keeps the later of two readings', async () => {
+    await open();
+    const [first, second] = [later(), later()];
+    helpdesk.get.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await page.show(false);
+    await page.show(true);
+    await page.show(false);
+    await page.show(true);
+
+    second.resolve(answer([shop({ name: 'Later' })]));
+    first.resolve(answer([shop({ name: 'Earlier' })]));
+    await page.show(true);
+
+    expect(text('name')).toBe('Later');
+  });
+});
+
+describe('the confirmation', () => {
+  it('has a name, takes the focus to the safe answer, and gives it back', async () => {
+    await open();
+    await page.press('disconnect');
+
+    expect(nameOf({ attributes: name => page.find('confirm').element.closest('dialog').getAttribute(name) })).toBe('Disconnect Example Lamps?');
+    expect(document.activeElement).toBe(page.find('confirm-no').element);
+    await page.press('confirm-no');
+    expect(document.activeElement).toBe(page.find('disconnect').element);
+  });
+
+  it('sends one request however often it is pressed', async () => {
+    await open();
+    await page.press('disconnect');
+    const sent = later();
+    helpdesk.delete.mockReturnValue(sent.promise);
+    await page.press('confirm-yes');
+    expect([text('confirm-yes'), page.find('confirm-yes').attributes('aria-disabled')]).toEqual(['Disconnecting…', 'true']);
+    await page.press('confirm-yes');
+
+    expect(helpdesk.writes()).toHaveLength(1);
+    sent.resolve({});
+  });
+
+  it('tells whoever has closed it that the shop was not disconnected', async () => {
+    const toasts = [];
+    emitter.on('newToastMessage', toast => toasts.push(toast.message));
+    await open();
+    await page.press('disconnect');
+    const sent = later();
+    helpdesk.delete.mockReturnValue(sent.promise);
+    await page.press('confirm-yes');
+    await page.press('confirm-no');
+    sent.reject(new Error('offline'));
+    await page.show(true);
+    emitter.all.delete('newToastMessage');
+
+    expect(toasts).toEqual(['That did not work. Look at the list of shops before you try again.']);
+  });
+
+  it('leaves alone what was opened after it, once the shop is disconnected', async () => {
+    await open([shop(), shop({ id: 6, name: 'Second Example Shop' })]);
+    await page.press('disconnect');
+    const sent = later();
+    helpdesk.delete.mockReturnValue(sent.promise);
+    await page.press('confirm-yes');
+    await page.press('confirm-no');
+    const second = page.wrapper.findAll('[data-testid="inclamo-marketplaces-disconnect"]')[1].element;
+    second.focus();
+    second.click();
+    await page.show(true);
+    sent.resolve({});
+    await page.show(true);
+
+    expect(page.find('confirm').find('h3').text()).toBe('Disconnect Second Example Shop?');
+    expect(document.activeElement).toBe(page.find('confirm-no').element);
+    expect(text('done')).toBe('Example Lamps is disconnected.');
+  });
+
+  it('is closed with the page', async () => {
+    await open();
+    await page.press('disconnect');
+    const { element } = page.wrapper.find('dialog[open]');
+    await page.show(false);
+
+    expect(element.open).toBe(false);
+  });
+});

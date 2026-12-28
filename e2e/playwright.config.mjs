@@ -7,8 +7,9 @@ export default defineConfig({
   testDir: './tests',
   // These files run against stacks of their own, with their own configs:
   // e2e/theme/run.sh (playwright.theme.config.mjs; dashboard-theme.spec.mjs only with THEME_LEGACY=1,
-  // which no workflow runs: it was written for the theme before the workspace redesign) and
-  // e2e/workspace-support/run.sh (playwright.workspace-support.config.mjs);
+  // which no workflow runs: it was written for the theme before the workspace redesign),
+  // e2e/workspace-support/run.sh (playwright.workspace-support.config.mjs) and
+  // e2e/marketplaces/run.sh (playwright.marketplaces.config.mjs);
   // e2e/install-run.sh installs its own instance (playwright.install.config.mjs).
   testIgnore: [
     'instance-installation.spec.mjs',
@@ -17,6 +18,9 @@ export default defineConfig({
     'inclamo-onboarding.spec.mjs',
     'workspace-widgets.spec.mjs',
     'in-product-support.spec.mjs',
+    'marketplace-connection.spec.mjs',
+    'marketplace-inbound.spec.mjs',
+    'marketplace-replies.spec.mjs',
   ],
   fullyParallel: false,
   workers: 1,

@@ -118,12 +118,22 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# Marketplaces: the key of a shop, whatever fields the platform's form has. The
+# whole name hides everything under it.
+Rails.application.config.filter_parameters |= [/\Acredentials\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
 # WhatsApp: the two-step PIN Chatwoot sets when it registers a number. The token
 # and the app secret are hidden by the names above.
 Rails.application.config.filter_parameters |= [:verification_pin, :api_key]
+
+# What those names hide in the request log is hidden in the reports to Sentry
+# too (Inclamo::ReportedRequest). Chatwoot loads Sentry only where SENTRY_DSN is
+# set.
+Rails.application.config.to_prepare do
+  Inclamo::ReportedRequest.install if defined?(Sentry)
+end
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -139,8 +149,8 @@ Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
 end
 
-# A reply in an external channel's inbox goes to its platform (TikTok Shop),
-# not out by email as Chatwoot sends an API inbox's
+# A reply in an external channel's inbox goes to its platform (TikTok Shop, a
+# marketplace), not out by email as Chatwoot sends an API inbox's
 # (Inclamo::ExternalChannels::SendReplyRouting). The job has no extension
 # hook, so it is prepended here, again after every code reload.
 Rails.application.config.to_prepare do
@@ -151,6 +161,12 @@ end
 # (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
+# The dashboard's page says whether the settings menu has the marketplaces
+# (Inclamo::Marketplaces::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::Marketplaces::DashboardConfig)
 end
 
 # Comments under posts and Reels: the dashboard's page says whether this

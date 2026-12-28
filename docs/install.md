@@ -216,6 +216,19 @@ and `INCLAMO_META_COMMENT_AI_ACCOUNTS` those among them whose comments a connect
 AI agent may answer; in the others people do. Read [meta-comments.md](meta-comments.md)
 first: switching comments on at Meta has an order.
 
+## Shops on marketplaces
+
+`INCLAMO_MARKETPLACES` in the same file names the marketplaces whose shops the
+accounts of the installation may connect, by short names separated by commas.
+This version knows one, `prom` (Prom.ua). Empty, the default, offers none, and
+there is no word for all. Unlike the variables above it does not name accounts:
+it is the same for everybody. Create the containers anew after changing it, as
+above.
+
+Taking a marketplace out stops new connections only; the shops connected before
+stay. Read [marketplaces.md](marketplaces.md) first: this version connects shops
+but does not carry their messages yet.
+
 ## What the instance does not report
 
 The instance sends nothing about itself to Chatwoot's hub or to any other

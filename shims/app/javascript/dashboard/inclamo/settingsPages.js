@@ -4,7 +4,7 @@
 // sidebar knows: `comments`, whether they are offered to this account. Load the
 // page only when its route opens: the settings frame itself imports the router.
 import { t } from './i18n';
-import { ORDER_ROLES_ROUTE, RULE_PRESETS_ROUTE, DISCOUNT_SETTINGS_ROUTE, SLA_POLICIES_ROUTE, AI_AGENT_ROUTE, SETUP_ROUTE, TEAM_QUEUES_ROUTE, TIKTOK_SHOP_ROUTE, META_COMMENTS_ROUTE } from './routes';
+import { ORDER_ROLES_ROUTE, RULE_PRESETS_ROUTE, DISCOUNT_SETTINGS_ROUTE, SLA_POLICIES_ROUTE, AI_AGENT_ROUTE, SETUP_ROUTE, TEAM_QUEUES_ROUTE, TIKTOK_SHOP_ROUTE, MARKETPLACES_ROUTE, META_COMMENTS_ROUTE } from './routes';
 
 export default [
   {
@@ -95,6 +95,17 @@ export default [
     // Only an installation with a TikTok Shop app offers the channel
     // (Inclamo::TiktokShop::DashboardConfig).
     visible: () => window.globalConfig?.INCLAMO_TIKTOK_SHOP === true,
+  },
+  {
+    name: MARKETPLACES_ROUTE,
+    path: 'marketplaces',
+    label: () => t('MARKETPLACES.TITLE'),
+    icon: 'i-lucide-store',
+    component: () => import('./components/MarketplacesPage.vue'),
+    permissions: ['administrator'],
+    // Offered where the operator has named a marketplace, or a shop is still
+    // connected to one named before.
+    visible: () => window.globalConfig?.INCLAMO_MARKETPLACES === true,
   },
   {
     name: META_COMMENTS_ROUTE,

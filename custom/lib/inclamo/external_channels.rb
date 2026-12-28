@@ -7,7 +7,8 @@ module Inclamo
   # asks here and names no platform: where a reply leaves, the public inbox
   # API, the Orders section, matching with the store's customers, the AI
   # agent's rights over orders, the channel the AI agent is told, a reply of
-  # the AI agent that did not leave, deleting the inbox.
+  # the AI agent that did not leave, starting a conversation, deleting the
+  # inbox.
   #
   # An inbox belongs to an external channel by the connection stored for it,
   # never by an attribute: those of a conversation, a contact and an inbox can
@@ -22,10 +23,14 @@ module Inclamo
   #   send_service           the class that sends a reply (`new(message:).perform`);
   #   store_refusal          the error that refuses the connected store's orders;
   #   panel_state            the state of the Orders section instead of the store's;
+  #   allows?(what)          whether the platform lets the helpdesk do it by
+  #                          itself or first: :greeting, :out_of_office,
+  #                          :auto_resolve (the account's automatic texts),
+  #                          :survey, :start_conversation;
   #   inbox_deleted!         what is due before the inbox is deleted.
   module ExternalChannels
     # By name, so that a code reload leaves no stale class here.
-    PROVIDERS = %w[Inclamo::TiktokShop::ExternalChannel].freeze
+    PROVIDERS = %w[Inclamo::TiktokShop::ExternalChannel Inclamo::Marketplaces::ExternalChannel].freeze
 
     module_function
 
