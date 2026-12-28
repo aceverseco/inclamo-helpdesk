@@ -9,5 +9,15 @@ namespace :inclamo do
     rescue Inclamo::Provisioning::LinkRefused => e
       abort "Not linked: #{e.message}"
     end
+
+    desc "Give storefront inboxes their stores' own domains now, as the daily run does: " \
+         'inclamo:provisioning:storefront_address[shop_domain], or without a domain for every active store with a storefront inbox'
+    task :storefront_address, [:shop_domain] => :environment do |_task, args|
+      report = Inclamo::Provisioning::StorefrontReport.new(args[:shop_domain])
+      abort "No account for #{args[:shop_domain]}." if report.rows.empty? && args[:shop_domain].present?
+
+      report.each_line { |line| puts line }
+      puts report.total
+    end
   end
 end

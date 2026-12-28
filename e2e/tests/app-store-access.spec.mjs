@@ -15,6 +15,7 @@
 //
 // Two scenarios are not here, each named with its reason in the checker: an
 // installation without the app's address, and the record of key requests.
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { signIn, openOrders, orderCard, apiAs, proxy, bench, users, eventually, runTag } from '../lib/helpdesk.mjs';
 import { storeApp, storeKeys, setPassword, personApi } from '../lib/app.mjs';
@@ -191,6 +192,16 @@ test.describe('A provisioned account is connected to its store through the app',
     expect(connection).toMatchObject({ status: 'working', auth_kind: 'app_key', shop_domain: benchDomain, managed_by_app: true });
     expect(connection.shop_name).toBeTruthy();
     expect(await keyRequests()).toEqual([expect.objectContaining({ signed: true, status: 200, account_id: shop.accountId, scopes: expect.arrayContaining(TEN) })]);
+
+    // The key also reads the store's primary domain, which its storefront inbox
+    // follows (capability app-storefront-chat): the store itself is asked, with
+    // the helpdesk's own document.
+    const read = await fetch(`https://${benchDomain}${GRAPHQL}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': benchToken },
+      body: JSON.stringify({ query: readFileSync(new URL('../../custom/graphql/shopify/shop_domain.graphql', import.meta.url), 'utf8') }),
+    });
+    expect(await read.json()).toMatchObject({ data: { shop: { myshopifyDomain: benchDomain, primaryDomain: { host: expect.stringMatching(/^[a-z0-9.-]+\.[a-z]+$/) } } } });
 
     // A conversation of a customer the store knows shows their orders.
     shop.conversation = await conversationIn(shop, maya.email);

@@ -113,7 +113,8 @@ module Inclamo
                  Inclamo::ErasureRequest.new(kind: 'store', shop_domain: domain, received_at: time(line['received_at']) || Time.current)
         record.update!(state: 'erasing', account_id: account.id, completed_at: nil)
         row = ProvisionedAccount.lock.find_by(account_id: account.id)
-        row&.update!(state: 'erasing', account_id: nil, erase_after: nil, storefront_inbox_id: nil, store_access_url: nil)
+        row&.update!(state: 'erasing', account_id: nil, erase_after: nil, storefront_inbox_id: nil, store_access_url: nil,
+                     storefront_url: nil)
         record
       end
 

@@ -57,7 +57,8 @@ RSpec.describe 'App storefront chat: the inbox made with the account', type: :re
         'contract' => 2, 'inbox_id' => inbox.id, 'website_token' => inbox.channel.website_token,
         'widget_base_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active', 'outcome' => 'existed'
       )
-      expect(inbox.channel.reload.website_url).to eq("https://#{store}")
+      # The account's request makes the inbox before the app knows the store's own domain.
+      expect(inbox.channel.reload.website_url).to eq('https://example-store.example')
     end
 
     it 'makes the administrator a member also when the installation already knew them' do

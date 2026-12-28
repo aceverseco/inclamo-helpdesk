@@ -9,11 +9,15 @@ module Inclamo
     # rename it and keep website inboxes of their own.
     #
     # The inbox is an ordinary website inbox with Chatwoot's defaults. Nothing
-    # of it is changed after it is made, and no agent bot is attached here: an
-    # inbox made while the account's AI agent is connected is then given to the
-    # agent by Inclamo::Ai::ChangeInboxes (capability agent-inbox-selection).
+    # of it is changed after it is made but its website address, which follows
+    # the store until the team sets its own (StorefrontAddress). No agent bot is
+    # attached here: an inbox made while the account's AI agent is connected is
+    # then given to the agent by Inclamo::Ai::ChangeInboxes (capability
+    # agent-inbox-selection).
     class StorefrontChat
-      Result = Struct.new(:row, :inbox, :outcome, keyword_init: true)
+      # `address`: what came of the address the request named for an inbox that
+      # existed (StorefrontAddress::Result); nil when it named none.
+      Result = Struct.new(:row, :inbox, :outcome, :address, keyword_init: true)
 
       # The request cannot be served for this store; `code` is the contract's.
       class Refused < StandardError
@@ -33,13 +37,15 @@ module Inclamo
 
       # Makes the storefront inbox of an account that has none. The caller
       # holds the store's row (its lock, or the transaction that inserted it).
-      # `website_url` is the storefront's address; the store's own Shopify
-      # address when none is given.
+      # `website_url` is the storefront's address, kept as the one last named
+      # for the store; the store's own Shopify address when none is given.
       def self.create!(row, account, website_url = nil)
-        channel = Channel::WebWidget.create!(account_id: account.id, website_url: website_url.presence || "https://#{row.shop_domain}")
+        address = website_url.presence || StorefrontAddress.shopify(row.shop_domain)
+        channel = Channel::WebWidget.create!(account_id: account.id, website_url: address)
         inbox = account.inboxes.create!(name: account.name, channel: channel)
         # People conversations can be assigned to; whom else to add is the team's choice.
         inbox.add_members(account.administrators.pluck(:id))
+        row.storefront_url = website_url if website_url.present?
         row.update!(storefront_inbox: inbox)
         inbox
       end
@@ -58,25 +64,36 @@ module Inclamo
         @website_url = website_url
       end
 
-      # Finds the store's storefront inbox or makes it. The row is locked, so
-      # two requests arriving together end with one inbox. Safe to repeat.
+      # Finds the store's storefront inbox, and gives it the address the
+      # request named unless the team set its own, or makes it. The row is
+      # locked, so two requests arriving together end with one inbox. Safe to
+      # repeat.
       def call
         row = Provisioning.store_domain(@shop_domain) && ProvisionedAccount.for_store(@shop_domain)
         raise Refused, 'no_account' unless row&.account
 
         result = row.with_lock do
           account = row.account
+          # The store's erasure began while this request waited for the row.
+          raise Refused, 'no_account' unless account
           raise Refused, 'account_suspended' if row.suspended? || account.suspended?
 
           inbox = row.storefront_inbox
-          next Result.new(row: row, inbox: inbox, outcome: 'existed') if inbox
+          next Result.new(row: row, inbox: inbox, outcome: 'existed', address: named(row)) if inbox
 
           Result.new(row: row, inbox: self.class.create!(row, account, @website_url), outcome: 'created')
         end
         # Once the new inbox is committed, so that nothing the agent's side
         # does can undo it.
         Ai::ChangeInboxes.add_storefront_inbox(result.row.account, result.inbox) if result.outcome == 'created'
+        StorefrontAddress.announce(result.address)
         result
+      end
+
+      private
+
+      def named(row)
+        StorefrontAddress.name!(row, @website_url) if @website_url.present?
       end
     end
   end

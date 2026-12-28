@@ -73,6 +73,7 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       removal = stub_ai_removal
       token = AgentBot.find(connection.agent_bot_id).access_token.token
       ids = { account: account.id, conversation: conversation.id, message: message.id, contact: contact.id, inbox: inbox.id }
+      provisioned.update!(storefront_url: 'https://maple.example')
 
       erase!
 
@@ -91,7 +92,7 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       expect(Inclamo::Erasure::Leftovers.account(ids[:account])).to eq([])
       expect(removal.with(headers: { 'Authorization' => "Bearer #{token}" })).to have_been_requested.once
       expect(provisioned).to have_attributes(state: 'erased', account_id: nil, erased_at: Time.current, erase_after: nil,
-                                             storefront_inbox_id: nil, store_access_url: nil)
+                                             storefront_inbox_id: nil, store_access_url: nil, storefront_url: nil)
       expect(store_record).to have_attributes(state: 'erased', account_id: ids[:account], completed_at: Time.current)
       expect(events_of.last).to eq('erased')
     end

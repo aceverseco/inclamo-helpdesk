@@ -52,7 +52,8 @@ module Inclamo
           record = Inclamo::ErasureRequest.scheduled_store(row.shop_domain) ||
                    Inclamo::ErasureRequest.new(kind: 'store', shop_domain: row.shop_domain, received_at: now)
           record.update!(state: 'erasing', account_id: account.id)
-          row.update!(state: 'erasing', account_id: nil, erase_after: nil, storefront_inbox_id: nil, store_access_url: nil)
+          row.update!(state: 'erasing', account_id: nil, erase_after: nil, storefront_inbox_id: nil, store_access_url: nil,
+                      storefront_url: nil)
           record
         end
       end
