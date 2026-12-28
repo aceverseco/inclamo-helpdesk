@@ -28,8 +28,10 @@ RSpec.describe 'Website widget voice sessions', type: :request do
     Inclamo::WebsiteWidget.create!(account: account, inbox: inbox, settings: { 'voice' => true })
   end
 
-  def ask(page_origin: 'https://shop.example.test', time_zone: 'Europe/Kyiv', token: visitor_token, address: '203.0.113.7', to: path)
+  def ask(page_origin: 'https://shop.example.test', time_zone: 'Europe/Kyiv', token: visitor_token, address: '203.0.113.7',
+          forwarded_for: nil, to: path)
     headers = { 'REMOTE_ADDR' => address }
+    headers['X-Forwarded-For'] = forwarded_for if forwarded_for
     headers['X-Auth-Token'] = token if token
     post to, params: { page_origin: page_origin, time_zone: time_zone }, headers: headers, as: :json
   end
@@ -363,6 +365,25 @@ RSpec.describe 'Website widget voice sessions', type: :request do
         other = create(:channel_widget, account: account)
         ask(to: "/api/v1/widget/inclamo/voice_sessions?website_token=#{other.website_token}")
         expect(response).not_to have_http_status(:too_many_requests)
+      end
+    end
+
+    it 'counts by the address the AI service is given, for visitors behind one proxy too' do
+      stub_service
+      given = lambda do |address|
+        a_request(:post, service_url).with { |request| JSON.parse(request.body).dig('visitor', 'ip') == address }
+      end
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: '1' do
+        ask(forwarded_for: '198.51.100.1')
+        expect(response).to have_http_status(:created)
+        ask(forwarded_for: '198.51.100.2')
+        expect(response).to have_http_status(:created)
+        expect(given.call('198.51.100.1')).to have_been_made.once
+        expect(given.call('198.51.100.2')).to have_been_made.once
+
+        ask(forwarded_for: '198.51.100.1', address: '203.0.113.8')
+        expect(response).to have_http_status(:too_many_requests)
+        expect(given.call('198.51.100.1')).to have_been_made.once
       end
     end
   end
