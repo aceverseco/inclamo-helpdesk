@@ -107,7 +107,7 @@ RSpec.describe 'Return from a sign-in at a marketplace', type: :request do
     olx_account(chats: olx_answer({ error: { status: 403 } }, status: 403))
     come_back(state_of(press_button))
     expect(result).to eq('application_refused')
-    expect([Inclamo::MarketplaceConnection.count, Inbox.count]).to eq([0, 0])
+    expect([Inclamo::MarketplaceConnection.count, account.inboxes.count]).to eq([0, 0])
   end
 
   describe 'what is refused before OLX is asked' do
