@@ -24,7 +24,7 @@ RSpec.describe 'App provisioning: the store has an account', type: :request do
       expect(response).to have_http_status(:created)
       account = provisioned.account
       expect(response.parsed_body.except('password_setup_url')).to eq(
-        'contract' => 1, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
+        'contract' => 2, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
         'state' => 'active', 'outcome' => 'created', 'created_at' => account.created_at.utc.iso8601, 'admin_is_member' => true
       )
       expect(account).to have_attributes(name: 'Example Store', locale: 'fr', status: 'active')
@@ -335,7 +335,7 @@ RSpec.describe 'App provisioning: the store has an account', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body).to eq(
-        'contract' => 1, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
+        'contract' => 2, 'account_id' => account.id, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL,
         'state' => 'active', 'outcome' => 'existed', 'created_at' => account.created_at.utc.iso8601, 'admin_is_member' => true
       )
       expect(Inclamo::ProvisionedAccount.where(shop_domain: ProvisioningRequests::STORE).count).to eq(1)

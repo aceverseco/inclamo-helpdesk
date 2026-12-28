@@ -96,7 +96,7 @@ RSpec.describe 'App store erasure: who is asking', type: :request do
 
     it 'records every refused attempt' do
       ask_erasure(secret: 'another-secret-0123456789abcdef-0123456789abcdef')
-      ask_erasure(body: { contract: 2 })
+      ask_erasure(body: { contract: 3 })
 
       expect(events_of.last(2)).to eq(%w[refused refused])
     end

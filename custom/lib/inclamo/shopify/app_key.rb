@@ -137,7 +137,7 @@ module Inclamo
       private
 
       def body
-        @body ||= { contract: Provisioning::CONTRACT, account_id: @account_id, scopes: @scopes }.to_json
+        @body ||= { contract: Provisioning::STORE_KEY_CONTRACT, account_id: @account_id, scopes: @scopes }.to_json
       end
 
       def post(address)
@@ -204,7 +204,7 @@ module Inclamo
       end
 
       def grant(answer)
-        raise unreadable unless answer['contract'].nil? || answer['contract'] == Provisioning::CONTRACT
+        raise unreadable unless answer['contract'].nil? || Provisioning::CONTRACTS.include?(answer['contract'])
 
         token = answer['access_token']
         scopes = answer['scopes']

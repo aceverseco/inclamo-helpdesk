@@ -135,7 +135,7 @@ test.describe("A store's erasure is scheduled, not immediate", () => {
     expect(answer.status).toBe(200);
     expect(answer.provisioning).toBe('1');
     expect(Object.keys(answer.body).sort()).toEqual(['contract', 'erase_after', 'state']);
-    expect(answer.body).toMatchObject({ contract: 1, state: 'scheduled' });
+    expect(answer.body).toMatchObject({ contract: 2, state: 'scheduled' });
     const eraseAfter = Date.parse(answer.body.erase_after);
     expect(eraseAfter).toBeGreaterThan(made.oak.refusedAt);
     expect(eraseAfter).toBeLessThanOrEqual(Date.now() + 7 * 24 * 3600 * 1000);
@@ -148,13 +148,13 @@ test.describe("A store's erasure is scheduled, not immediate", () => {
   test('The request is repeated', async () => {
     const answer = await storeApp.erasure(made.oak.domain);
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'scheduled', erase_after: made.oak.eraseAfter }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'scheduled', erase_after: made.oak.eraseAfter }]);
   });
 
   test('A store without an account', async () => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const answer = await storeApp.erasure(store('never'));
-      expect([answer.status, answer.body, answer.provisioning]).toEqual([200, { contract: 1, state: 'none' }, '1']);
+      expect([answer.status, answer.body, answer.provisioning]).toEqual([200, { contract: 2, state: 'none' }, '1']);
     }
     expect((await storeApp.status(store('never'))).body).toEqual(NO_ACCOUNT);
   });
@@ -228,8 +228,8 @@ test.describe('A due erasure destroys the account and everything in it', () => {
     expect((await wren.get(`/api/v1/accounts/${ash.accountId}/contacts`)).status).not.toBe(200);
     made.ash.erasedAt = erased.body.erased_at;
     // Asking again answers the same, and the removal finds no account.
-    expect((await storeApp.erasure(ash.domain)).body).toEqual({ contract: 1, state: 'erased', erased_at: made.ash.erasedAt });
-    expect((await storeApp.removal(ash.domain)).body).toEqual({ contract: 1, state: 'none' });
+    expect((await storeApp.erasure(ash.domain)).body).toEqual({ contract: 2, state: 'erased', erased_at: made.ash.erasedAt });
+    expect((await storeApp.removal(ash.domain)).body).toEqual({ contract: 2, state: 'none' });
   });
 
   test('The widget of an erased store', async ({ browser }) => {
@@ -392,7 +392,7 @@ test.describe('A request to erase one shopper becomes a ticket', () => {
 
     expect([answer.status, answer.provisioning]).toEqual([200, '1']);
     expect(Object.keys(answer.body).sort()).toEqual(['contacts', 'contract', 'conversations', 'delete_after', 'state']);
-    expect(answer.body).toMatchObject({ contract: 1, state: 'waiting', contacts: 1, conversations: 2 });
+    expect(answer.body).toMatchObject({ contract: 2, state: 'waiting', contacts: 1, conversations: 2 });
     expect(Date.parse(answer.body.delete_after)).toBeGreaterThan(Date.now());
     const all = await tickets(maple);
     expect(all).toHaveLength(1);
@@ -420,7 +420,7 @@ test.describe('A request to erase one shopper becomes a ticket', () => {
 
     const answer = await storeApp.shopperErasure(maple.domain, { shopper: { email: maple.pat.email, phone: maple.pat.phone }, order_ids: ['299938'] });
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'waiting', contacts: 1, conversations: 2, delete_after: maple.deleteAfter }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'waiting', contacts: 1, conversations: 2, delete_after: maple.deleteAfter }]);
     expect(await tickets(maple)).toHaveLength(1);
   });
 
@@ -444,7 +444,7 @@ test.describe('A request to erase one shopper becomes a ticket', () => {
 
     const answer = await storeApp.shopperErasure(maple.domain, { shopper: { email: `nobody-${run}@shoppers.example.test`, phone: '+15550000000' } });
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'none', contacts: 0 }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'none', contacts: 0 }]);
     expect(await tickets(maple)).toHaveLength(1);
     expect(await maple.api.conversationCount(maple.accountId)).toBe(before);
   });
@@ -608,7 +608,7 @@ test.describe('An administrator can hold the deletion with a reason', () => {
     const counts = await storeApp.shopperRequests(maple.domain);
     expect([counts.status, counts.body]).toEqual([
       200,
-      { contract: 1, erasures: { waiting: 0, held: 2, overdue: 0 }, data_requests: { waiting: 0, overdue: 0 }, account_state: 'active' },
+      { contract: 2, erasures: { waiting: 0, held: 2, overdue: 0 }, data_requests: { waiting: 0, overdue: 0 }, account_state: 'active' },
     ]);
     made.hal = { ...hal, ticket };
     // The administrator was told of this ticket once, by its first note; the
@@ -670,7 +670,7 @@ test.describe('Without a decision the helpdesk deletes after the waiting time', 
       timeout: 60_000, every: 3_000,
     });
 
-    expect(answer.body).toMatchObject({ contract: 1, state: 'done', done_by: 'automatic' });
+    expect(answer.body).toMatchObject({ contract: 2, state: 'done', done_by: 'automatic' });
     // Installing the app again shows the shopper's contact and conversation are gone.
     expect((await storeApp.provision(fir.domain, { admin: fir.admin })).body).toMatchObject({ outcome: 'restored', account_id: fir.accountId });
     expect(await contactExists(fir, fir.sam.contactId)).toBe(false);
@@ -703,7 +703,7 @@ test.describe("A request for one shopper's data becomes a ticket", () => {
 
     const answer = await storeApp.dataRequest(maple.domain, { shopper: { email: jo.email, phone: jo.phone }, order_ids: ['1001'] });
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'waiting', contacts: 1, conversations: 3, account_state: 'active' }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'waiting', contacts: 1, conversations: 3, account_state: 'active' }]);
     const raw = JSON.stringify(answer.body);
     for (const text of [jo.email, jo.phone, 'Shopper jo', 'Question', '/contacts/']) expect(raw).not.toContain(text);
     const ticket = await newestTicket(maple);
@@ -722,7 +722,7 @@ test.describe("A request for one shopper's data becomes a ticket", () => {
 
     const answer = await storeApp.dataRequest(maple.domain, { shopper: { email: `nobody-${run}@shoppers.example.test` } });
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'none', contacts: 0, conversations: 0 }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'none', contacts: 0, conversations: 0 }]);
     expect(await tickets(maple)).toHaveLength(before);
   });
 
@@ -757,7 +757,7 @@ test.describe('The app learns the state of requests without shopper data', () =>
 
     expect(answer.status).toBe(200);
     expect(Object.keys(answer.body).sort()).toEqual(['contract', 'held_at', 'state']);
-    expect(answer.body).toMatchObject({ contract: 1, state: 'held' });
+    expect(answer.body).toMatchObject({ contract: 2, state: 'held' });
     const raw = JSON.stringify(answer.body);
     for (const text of ['payment dispute', maple.admin.name, maple.admin.email, hal.email, hal.phone]) expect(raw).not.toContain(text);
   });

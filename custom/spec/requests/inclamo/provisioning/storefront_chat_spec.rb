@@ -29,7 +29,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
       inbox = storefront_inbox
       expect(response).to have_http_status(:created)
       expect(answer).to eq(
-        'contract' => 1, 'inbox_id' => inbox.id, 'website_token' => inbox.channel.website_token,
+        'contract' => 2, 'inbox_id' => inbox.id, 'website_token' => inbox.channel.website_token,
         'widget_base_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active', 'outcome' => 'created'
       )
       expect(inbox.channel).to be_a(Channel::WebWidget)
@@ -163,7 +163,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
     end
 
     it 'refuses a contract it does not speak, and a body that is not a JSON object' do
-      [{ contract: 2 }, { contract: '1' }, { storefront_url: 'https://maple-and-oak.example' }, '', 'contract=1', '[1]', 'null'].each do |body|
+      [{ contract: 3 }, { contract: '1' }, { storefront_url: 'https://maple-and-oak.example' }, '', 'contract=1', '[1]', 'null'].each do |body|
         expect { ask_for_chat(body: body) }.to nothing_created
         expect_refused('contract_unsupported')
       end
@@ -211,7 +211,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
         expect { ask_for_chat }.to nothing_created
         expect(response).to have_http_status(:ok)
         expect(answer).to eq(
-          'contract' => 1, 'inbox_id' => inbox.id, 'website_token' => token,
+          'contract' => 2, 'inbox_id' => inbox.id, 'website_token' => token,
           'widget_base_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active', 'outcome' => 'existed'
         )
       end
@@ -310,7 +310,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
       expect(response).to have_http_status(:ok)
       expect(answer).to eq(
-        'contract' => 1, 'inbox_id' => inbox.id, 'website_token' => inbox.channel.website_token,
+        'contract' => 2, 'inbox_id' => inbox.id, 'website_token' => inbox.channel.website_token,
         'widget_base_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active'
       )
       expect(response.body).not_to include(inbox.channel.hmac_token)
@@ -337,7 +337,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
       expect(response).to have_http_status(:ok)
       expect(answer).to eq(
-        'contract' => 1, 'inbox_id' => storefront_inbox.id, 'website_token' => token,
+        'contract' => 2, 'inbox_id' => storefront_inbox.id, 'website_token' => token,
         'widget_base_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'suspended'
       )
     end
