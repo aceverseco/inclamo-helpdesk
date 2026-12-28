@@ -246,6 +246,32 @@ RSpec.describe Inclamo::Shopify::MacroSteps do
       expect(sent).to be_empty
     end
 
+    it 'stops at a replacement of a cancelled order, and says so before the macro runs' do
+      stub_shopify(:order_details, data: { order: order.merge('cancelledAt' => '2026-11-06T12:00:00Z') })
+      macro = macro_with('inclamo_replacement', 'send_message')
+      preview = described_class::Preview.new(macro: macro, conversation: conversation, account_user: AccountUser.find_by(account: account, user: admin)).as_json
+
+      run(macro)
+
+      expect(preview[:steps].first).to include(step: 'inclamo_replacement', refusal: 'already_cancelled')
+      expect(mutation_requests('replacement_draft_create')).not_to have_been_made
+      expect(notes.last).to include('the order is already cancelled')
+      expect(sent).to be_empty
+    end
+
+    it 'stops while an earlier refund of the order is not confirmed, saying so' do
+      stub_suggestion
+      stub_shopify(:order_details_limited, data: { order: order })
+      Inclamo::OrderAction.create!(account: account, conversation: conversation, user: admin, action_id: 'action-refund-0001', action: 'refund', order_id: order['id'],
+                                   outcome: 'unknown', progress: { 'input' => { 'note' => 'Inclamo refund action-refund-0001' }.to_json, 'total' => '20.0', 'currency' => currency })
+
+      run(macro_with('inclamo_refund_full', 'send_message'))
+
+      expect(mutation_requests('refund_create')).not_to have_been_made
+      expect(notes.last).to include('an earlier attempt on this order has not been confirmed by Shopify')
+      expect(sent).to be_empty
+    end
+
     it 'stops while the store is still cancelling, so the confirmation is not sent too early' do
       stub_const('Inclamo::Shopify::Actions::Cancel::WAIT', 0)
       stub_shopify(:order_cancel, data: { orderCancel: { job: { id: 'gid://shopify/Job/1', done: false }, orderCancelUserErrors: [] } })

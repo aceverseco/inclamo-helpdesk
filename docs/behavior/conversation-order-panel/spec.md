@@ -113,12 +113,17 @@ Administrators SHALL always be able to perform order actions. An agent SHALL be 
 
 ### Requirement: Cancel an order
 
-The agent SHALL be able to cancel an order that the store allows to be cancelled. The confirmation SHALL ask for a reason from the store's list, whether to refund the payment, whether to restock, and whether to notify the customer, and SHALL state that cancellation cannot be undone. The panel SHALL show the order as "cancelling" until the store confirms, and the final state afterwards.
+The agent SHALL be able to cancel an order that the store allows to be cancelled. The confirmation SHALL ask for a reason from the store's list, whether to refund the payment, whether to restock, and whether to notify the customer, and SHALL state that cancellation cannot be undone. For an order with any shipment the confirmation SHALL say that items have shipped, and putting them back in stock SHALL be off until the agent chooses it. The panel SHALL show the order as "cancelling" until the store confirms, and the final state afterwards.
 
 #### Scenario: Unfulfilled paid order
 
 - **WHEN** the agent cancels an unfulfilled paid order with refund and restock, and confirms
 - **THEN** the store cancels and refunds the order, the panel shows it as cancelled, and a private note records the cancellation
+
+#### Scenario: Shipped order
+
+- **WHEN** the agent opens the cancellation of an order that has a shipment
+- **THEN** the confirmation warns that items have shipped, and putting them back in stock is not chosen
 
 #### Scenario: Order the store will not cancel
 
@@ -127,7 +132,7 @@ The agent SHALL be able to cancel an order that the store allows to be cancelled
 
 ### Requirement: Refund an order fully or partly
 
-The agent SHALL be able to refund an order: the full remaining amount, selected line items with quantities, shipping, or a custom amount up to what remains refundable. The confirmation SHALL show the amount and currency, where the money goes, whether items are restocked and whether the customer is notified. An amount above what remains refundable SHALL be refused before the store is called. One confirmation SHALL result in at most one refund, also when the request is repeated after a network failure. When the agent asks for the items to be put back in stock, they SHALL go back into stock without the agent choosing where: items that have shipped at the location the store proposes for their return, items that have not shipped at the location that keeps them for shipping. The confirmation SHALL name the location. An item the store names no location for SHALL be refunded without restocking, and the confirmation SHALL say so. Putting items back in stock needs the scopes `read_locations` and `read_merchant_managed_fulfillment_orders`: without either the refund SHALL remain available, the items SHALL stay out of stock, and the confirmation SHALL say so and name the missing scope.
+The agent SHALL be able to refund an order: the full remaining amount, selected line items with quantities, shipping, or a custom amount up to what remains refundable. The confirmation SHALL show the amount and currency, where the money goes, whether items are restocked and whether the customer is notified. An amount above what remains refundable SHALL be refused before the store is called. The amount SHALL be calculated again after any change of the form, and a calculation that arrives after a change SHALL be dropped. When the refund comes to another amount than the confirmation showed, it SHALL be refused before the store is asked for it. One confirmation SHALL result in at most one refund, also when the request is repeated after a network failure. While the outcome of a refund, or of a cancellation that refunds, is not known, the store SHALL be read for it before another refund or refunding cancellation of that order, from any conversation, and the new one SHALL be refused unless the store did nothing for the earlier one. The refusal SHALL lead to the conversation of the earlier attempt, where the same request can be sent again as it was. When the agent asks for the items to be put back in stock, they SHALL go back into stock without the agent choosing where: items that have shipped at the location the store proposes for their return, items that have not shipped at the location that keeps them for shipping. The confirmation SHALL name the location. An item the store names no location for SHALL be refunded without restocking, and the confirmation SHALL say so. Putting items back in stock needs the scopes `read_locations` and `read_merchant_managed_fulfillment_orders`: without either the refund SHALL remain available, the items SHALL stay out of stock, and the confirmation SHALL say so and name the missing scope.
 
 #### Scenario: Partial refund by amount
 
@@ -159,10 +164,30 @@ The agent SHALL be able to refund an order: the full remaining amount, selected 
 - **WHEN** the agent enters 60.00 EUR for an order with 54.00 EUR refundable
 - **THEN** the form refuses the amount and the store is not called
 
+#### Scenario: Form changed during the calculation
+
+- **WHEN** the agent asks for the calculation, changes the amount before it arrives, and it arrives then
+- **THEN** it is not shown, and the refund cannot be confirmed until it is calculated again
+
+#### Scenario: Amount changed before the confirmation
+
+- **WHEN** the dialog shows everything that remains of an order, a part of it is refunded elsewhere, and the agent confirms
+- **THEN** the refund is refused, the store is not asked for it, and the agent is asked to calculate again
+
 #### Scenario: Repeat after a lost answer
 
 - **WHEN** the refund request reached the store, the answer was lost, and the same confirmation is sent again
 - **THEN** the store holds one refund, and the panel shows it once
+
+#### Scenario: Another refund while one is not confirmed
+
+- **WHEN** the outcome of a refund is not known and an agent confirms a refund of the same order from another conversation of the customer
+- **THEN** the second refund is refused, the store is not asked for it, and the refusal leads to the conversation of the first
+
+#### Scenario: Unconfirmed refund sent again
+
+- **WHEN** the outcome of a refund is not known and the agent opens the refund of that order again in the same conversation
+- **THEN** the dialog shows the refund that was sent, without a way to change it, and confirming makes that one refund
 
 ### Requirement: Change the shipping address
 
@@ -180,12 +205,22 @@ The agent SHALL be able to change the shipping address of an order that has no s
 
 ### Requirement: Duplicate an order as a free replacement
 
-The agent SHALL be able to duplicate an order of the customer as a replacement that costs the customer nothing. The dialog SHALL start from all items of the original order; the agent SHALL be able to lower quantities and remove items, and SHALL NOT be able to add items or change prices. The replacement SHALL go to the customer and the shipping address of the original order, with the items fully discounted and shipping free. The confirmation SHALL list the items and state that a new order will be created in the store, that stock will be taken, and that the customer is charged nothing. An accepted replacement SHALL be a new order in the store, marked as a replacement and naming the original order number. One confirmation SHALL result in at most one replacement order, also when the request is repeated after a network failure. When the store does not create the order, nothing unfinished SHALL be left behind unnoticed: an unfinished draft is removed, or named in the message with a link to it.
+The agent SHALL be able to duplicate an order of the customer as a replacement that costs the customer nothing. The dialog SHALL start from all items the order still holds, without the units that were refunded or removed; the agent SHALL be able to lower quantities and remove items, and SHALL NOT be able to add items or change prices. A quantity above what the order still holds SHALL be refused. For a cancelled order the action SHALL NOT be offered, and the panel SHALL say why. The replacement SHALL go to the customer and the shipping address of the original order, with the items fully discounted and shipping free. The confirmation SHALL list the items and state that a new order will be created in the store, that stock will be taken, and that the customer is charged nothing. An accepted replacement SHALL be a new order in the store, marked as a replacement and naming the original order number. One confirmation SHALL result in at most one replacement order, also when the request is repeated after a network failure. While an earlier replacement of the order may still be completed, another one SHALL be refused as a second refund is. When the store does not create the order, nothing unfinished SHALL be left behind unnoticed: an unfinished draft is removed, or named in the message with a link to it.
 
 #### Scenario: Damaged item reshipped
 
 - **WHEN** the agent duplicates order #1042, keeps one of its three items, and confirms
 - **THEN** the store holds a new order with that one item at a total of 0, marked as a replacement of #1042, the panel shows the new order, and a private note names both order numbers
+
+#### Scenario: Item already refunded
+
+- **WHEN** one of the two items of an order was refunded and the agent opens the replacement
+- **THEN** the dialog offers only the other item, and a request naming the refunded one is refused before anything is created
+
+#### Scenario: Cancelled order
+
+- **WHEN** the order is cancelled
+- **THEN** the replacement is unavailable with the reason that the order is cancelled
 
 #### Scenario: Item no longer in stock
 

@@ -22,12 +22,23 @@ module Inclamo
           { shop_domain: connection.shop_domain }
         end
 
+        # A replacement whose draft was not recorded in time is never completed
+        # (see `call`), so nothing is sent by it and it holds no other back.
+        def self.at_stake(record)
+          :goods unless record.outcome == 'unknown' && record.progress['draft_id'].blank?
+        end
+
+        # The units of a line the order holds now.
+        def self.units_of(line)
+          (line['currentQuantity'] || line['quantity']).to_i
+        end
+
         # The units the order holds now, line by line: what was refunded or
         # removed by an edit is no longer the customer's. A replacement asked
         # for without items sends these.
         def self.lines_left(order)
           Array(order.dig('lineItems', 'nodes')).filter_map do |line|
-            left = (line['currentQuantity'] || line['quantity']).to_i
+            left = units_of(line)
             { 'line_item_id' => line['id'], 'quantity' => left } if left.positive?
           end
         end
@@ -44,11 +55,12 @@ module Inclamo
           return :unknown if @record.progress['creation_attempted'] && !draft_id
           return finish_from_store if @record.progress['draft_id'] && completed_at_store?
 
-          lines = kept_lines # validated before anything is created
-          create_draft unless @record.progress['draft_id']
+          lines = kept_lines unless draft_id # validated before anything is created
+          create_draft unless draft_id
           # Whether the store acted is not known after a lost answer: the draft
           # may be the order by now, so it stays then.
           removing_draft_on_failure(draft_id, @record.progress['draft_name'], @shop_domain) do
+            lines ||= kept_lines # sent again: the order may hold less by now
             update_draft(lines) unless @record.progress['updated']
             complete_draft
           end
@@ -71,7 +83,7 @@ module Inclamo
         end
 
         # The original order's lines the agent kept, with the quantity for
-        # each; when none were named, every unit the order holds now.
+        # each, at most what the order holds now; when none were named, all of that.
         def kept_lines
           originals = Array(@order.dig('lineItems', 'nodes'))
           wanted = Array(params['items']).map { |item| item.to_h.stringify_keys }
@@ -80,7 +92,7 @@ module Inclamo
           kept = wanted.map do |item|
             line = by_id[item['line_item_id']] or raise Refused, 'unknown_item'
             quantity = item['quantity'].to_i
-            raise Refused, 'invalid_quantity' unless quantity.between?(1, line['quantity'].to_i)
+            raise Refused, 'invalid_quantity' unless quantity.between?(1, self.class.units_of(line))
 
             [line, quantity]
           end

@@ -275,6 +275,43 @@ describe('Changing tags and notes', () => {
       expect(wrapper.find('[data-testid="inclamo-order-note"]').text()).toBe('Customer asked for delivery after 6 pm');
     });
 
+    it('does not carry a note being written over to another customer', async () => {
+      const other = { ...matched(), customer: { ...customer, id: 'gid://shopify/Customer/2', name: 'Noah Example', note: 'Calls first' }, orders: [] };
+      InclamoAPI.getPanel.mockImplementation(async id => ({ data: id === 8 ? other : matched() }));
+      InclamoAPI.marks.mockResolvedValue(storeHolds(['wholesale'], 'Pays by invoice'));
+      const wrapper = mount(OrdersSection, { props: { conversationId: 8 }, global: { stubs } });
+      await flush();
+      // Both panels are read already, so the switch back shows no spinner in between.
+      await wrapper.setProps({ conversationId: 7 });
+      await flush();
+      await wrapper.find('[data-testid="inclamo-customer-note-edit"]').trigger('click');
+      await flush();
+      await wrapper.find('[data-testid="inclamo-customer-note-input"]').setValue('About Maya');
+      await wrapper.setProps({ conversationId: 8 });
+      await flush();
+
+      expect(has(wrapper, 'inclamo-customer-note-input')).toBe(false);
+      expect(wrapper.find('[data-testid="inclamo-customer-note"]').text()).toBe('Calls first');
+      expect(InclamoAPI.performAction).not.toHaveBeenCalled();
+    });
+
+    it('does not carry a note being written over to the next order looked up by its number', async () => {
+      const wrapper = await section({ state: 'limited', viewer: admin, connection: scoped({}, { customer_data: 'limited' }), can: { order_marks: true, customer_marks: false }, page: null, open_actions: [] });
+      const find = async (number, id) => {
+        InclamoAPI.lookup.mockResolvedValue({ data: { found: true, order: order({ ...tagged, id, number: `#${number}`, customer: null }) } });
+        await wrapper.find('[data-testid="inclamo-lookup-number"]').setValue(number);
+        await wrapper.find('[data-testid="inclamo-lookup"]').trigger('submit');
+        await flush();
+      };
+      InclamoAPI.marks.mockResolvedValue(storeHolds(['gift'], 'Leave at the door'));
+      await find('1001', 'gid://shopify/Order/1');
+      await wrapper.find('[data-testid="inclamo-order-note-edit"]').trigger('click');
+      await flush();
+      await find('1002', 'gid://shopify/Order/2');
+
+      expect(has(wrapper, 'inclamo-order-note-input')).toBe(false);
+    });
+
     it('adds a customer tag and edits the customer note by the customer id', async () => {
       InclamoAPI.performAction.mockResolvedValue(accepted);
       InclamoAPI.marks.mockResolvedValue(storeHolds(['VIP', 'wholesale'], 'Pays by invoice'));

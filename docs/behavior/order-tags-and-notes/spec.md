@@ -47,7 +47,7 @@ An agent holding the order-actions role, and any administrator, SHALL be able to
 
 ### Requirement: Customer tags and note need their own permission
 
-Changing the customer's tags or note SHALL need the order-actions role and the `write_customers` scope on the connection. Without that scope the customer's tags and note SHALL be shown without controls, with one line saying which permission the merchant's app lacks.
+Changing the customer's tags or note SHALL need the order-actions role and the `write_customers` scope on the connection. Without that scope the customer's tags and note SHALL be shown without controls, with one line saying which permission the merchant's app lacks. A note being written SHALL belong to the customer it was opened for: when the panel turns to another customer, the editor SHALL close and nothing SHALL be saved to that customer.
 
 #### Scenario: Agent adds a customer tag
 
@@ -58,6 +58,11 @@ Changing the customer's tags or note SHALL need the order-actions role and the `
 
 - **WHEN** an agent with the role replaces the customer's note with "Prefers phone calls"
 - **THEN** the customer has that note in the store
+
+#### Scenario: Unsaved note and another customer
+
+- **WHEN** an agent is writing the note of a customer and goes to the conversation of another customer without saving
+- **THEN** the other customer's own note is shown, no editor is open, and nothing is saved
 
 #### Scenario: Connection without the customer permission
 

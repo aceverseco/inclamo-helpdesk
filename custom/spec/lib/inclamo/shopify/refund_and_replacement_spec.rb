@@ -69,6 +69,18 @@ RSpec.describe Inclamo::Shopify::OrderActionRunner, 'refund and replacement' do
       expect(notes).to be_empty
     end
 
+    it 'refunds the amount the agent saw, and refuses when it is another one by now' do
+      stub_suggestion(amount: '34.0')
+      stub_refund('34.0')
+
+      stale = refund({ 'mode' => 'full', 'expected' => { 'amount' => '54.0' } })
+
+      expect(stale).to have_attributes(outcome: 'refused', refusal: 'amount_changed')
+      expect(mutation_requests('refund_create')).not_to have_been_made
+      expect(refund({ 'mode' => 'full', 'expected' => { 'amount' => '34.00' } }, id: 'action-refund-0002').outcome).to eq('accepted')
+      expect(mutation_requests('refund_create')).to have_been_made.once
+    end
+
     it 'refuses an amount that is not a positive number' do
       expect(refund({ 'mode' => 'amount', 'amount' => '-5' }, id: 'action-refund-0002').refusal).to eq('invalid_amount')
       expect(refund({ 'mode' => 'amount', 'amount' => 'ten' }, id: 'action-refund-0003').refusal).to eq('invalid_amount')
@@ -403,6 +415,86 @@ RSpec.describe Inclamo::Shopify::OrderActionRunner, 'refund and replacement' do
         expect(first.reload).to have_attributes(outcome: 'refused', refusal: 'store_unreachable')
         expect(mutation_requests('refund_create')).not_to have_been_made
       end
+
+      describe 'and the money of the order is to be given back again' do
+        let(:elsewhere) { create(:conversation, account: account) }
+
+        def from(other)
+          described_class.new(account: account, account_user: AccountUser.find_by(account: account, user: admin), conversation: other)
+        end
+
+        it 'refuses another refund while the first may have been made, and names the conversation of the first' do
+          first = lose_refund
+          order_with_refunds
+
+          second = from(elsewhere).perform(action: 'refund', action_id: 'action-refund-0002', order_id: order['id'], params: { 'mode' => 'amount', 'amount' => '20.00' })
+
+          expect(second).to have_attributes(outcome: 'refused', refusal: 'attempt_open')
+          expect(second.as_json[:result]).to eq('open_attempt' => { 'action' => 'refund', 'conversation_id' => conversation.display_id })
+          expect(first.reload.outcome).to eq('unknown')
+          expect(mutation_requests('refund_create')).to have_been_made.once
+        end
+
+        it 'refuses it also when the store shows only now that it made the first' do
+          first = lose_refund
+          order_with_refunds(made('20.0'))
+
+          expect(refund({ 'mode' => 'amount', 'amount' => '20.00' }, id: 'action-refund-0002')).to have_attributes(outcome: 'refused', refusal: 'attempt_open')
+          expect(first.reload.outcome).to eq('accepted')
+          expect(mutation_requests('refund_create')).to have_been_made.once
+        end
+
+        it 'refuses a cancellation that refunds, not one that does not' do
+          lose_refund
+          order_with_refunds
+          stub_const('Inclamo::Shopify::Actions::Cancel::POLL', 0)
+          stub_shopify(:order_cancel, data: { orderCancel: { job: { id: 'gid://shopify/Job/1', done: true }, orderCancelUserErrors: [] } })
+          stub_shopify(:job_status, data: { job: { id: 'gid://shopify/Job/1', done: true } })
+          cancel = ->(id, back) { runner.perform(action: 'cancel', action_id: id, order_id: order['id'], params: { 'reason' => 'customer', 'refund' => back }) }
+
+          expect(cancel.call('action-cancel-0001', true)).to have_attributes(outcome: 'refused', refusal: 'attempt_open')
+          expect(mutation_requests('order_cancel')).not_to have_been_made
+
+          stub_shopify(:order_details_limited, data: { order: order.merge('cancelledAt' => '2026-11-05T12:00:00Z') })
+          expect(cancel.call('action-cancel-0002', false).outcome).to eq('accepted')
+        end
+
+        it 'makes it once the first is known not to have been sent' do
+          silent = stub_request(:post, shopify_graphql_url).with { |r| JSON.parse(r.body)['query'].include?('query refund_suggestion') }.to_timeout
+          first = refund({ 'mode' => 'amount', 'amount' => '20.00' })
+          remove_request_stub(silent)
+          stub_suggestion
+          stub_refund('20.0')
+
+          expect(refund({ 'mode' => 'amount', 'amount' => '20.00' }, id: 'action-refund-0002').outcome).to eq('accepted')
+          expect(first.reload.outcome).to eq('refused')
+        end
+
+        it 'sends the first again under its own id, unless the store has made it by then' do
+          first = lose_refund
+          first.update!(created_at: 1.day.ago)
+          order_with_refunds
+          stub_refund('20.0')
+
+          expect(refund({ 'mode' => 'amount', 'amount' => '20.00' })).to have_attributes(id: first.id, outcome: 'accepted')
+          expect(mutation_requests('refund_create') { |variables| variables['key'] == 'action-refund-0001' }).to have_been_made.twice
+
+          first.reload.update!(outcome: 'unknown', progress: first.progress.except('refund_id'))
+          order_with_refunds(made('20.0'))
+          expect(refund({ 'mode' => 'amount', 'amount' => '20.00' }).outcome).to eq('accepted')
+          expect(mutation_requests('refund_create')).to have_been_made.twice
+        end
+
+        it 'does not send an old one again while the store cannot be read for it' do
+          first = lose_refund
+          first.update!(created_at: 1.day.ago)
+          stub_request(:post, shopify_graphql_url).with { |r| JSON.parse(r.body)['query'].include?('query order_details_limited') }.to_timeout
+          stub_refund('20.0')
+
+          expect(refund({ 'mode' => 'amount', 'amount' => '20.00' })).to have_attributes(id: first.id, outcome: 'unknown')
+          expect(mutation_requests('refund_create')).to have_been_made.once
+        end
+      end
     end
 
     it 'shows the reason of the store when it refuses the refund' do
@@ -483,6 +575,21 @@ RSpec.describe Inclamo::Shopify::OrderActionRunner, 'refund and replacement' do
     it 'does not let the agent add quantity or unknown items, and creates nothing then' do
       expect(replace({ 'items' => [{ 'line_item_id' => lines.first['id'], 'quantity' => lines.first['quantity'] + 1 }] }).refusal).to eq('invalid_quantity')
       expect(replace({ 'items' => [{ 'line_item_id' => 'gid://shopify/LineItem/0', 'quantity' => 1 }] }, id: 'action-replacement-0002').refusal).to eq('unknown_item')
+      expect(mutation_requests('replacement_draft_create')).not_to have_been_made
+    end
+
+    it 'does not send again a unit the order no longer holds' do
+      lines.first['currentQuantity'] = 0
+      stub_shopify(:order_details, data: { order: order })
+
+      expect(replace.refusal).to eq('invalid_quantity')
+      expect(mutation_requests('replacement_draft_create')).not_to have_been_made
+    end
+
+    it 'is not made for a cancelled order' do
+      stub_shopify(:order_details, data: { order: order.merge('cancelledAt' => '2026-11-05T12:00:00Z') })
+
+      expect(replace.refusal).to eq('already_cancelled')
       expect(mutation_requests('replacement_draft_create')).not_to have_been_made
     end
 
@@ -634,6 +741,51 @@ RSpec.describe Inclamo::Shopify::OrderActionRunner, 'refund and replacement' do
       expect(mutation_requests('replacement_draft_update')).not_to have_been_made
       expect(mutation_requests('replacement_draft_complete')).not_to have_been_made
       expect(notes).to be_empty
+    end
+
+    describe 'when another replacement of the order is still open' do
+      # The first replacement: its draft is made, and the answer to its completion is lost.
+      def lose_replacement
+        stub_draft_create
+        stub_draft_update
+        lost = stub_request(:post, shopify_graphql_url).with { |r| JSON.parse(r.body)['query'].include?('mutation replacement_draft_complete') }.to_timeout
+        replace.tap do
+          remove_request_stub(lost)
+          stub_draft_complete
+          stub_shopify(:replacement_draft, data: { draftOrder: { id: draft_id, name: '#D7', status: 'OPEN', order: nil } })
+        end
+      end
+
+      it 'refuses a second one, and completes the first when that is sent again' do
+        first = lose_replacement
+
+        expect(replace(id: 'action-replacement-0002')).to have_attributes(outcome: 'refused', refusal: 'attempt_open')
+        expect(replace).to have_attributes(id: first.id, outcome: 'accepted')
+        expect(mutation_requests('replacement_draft_create')).to have_been_made.once
+      end
+
+      it 'removes the draft of the first when the order no longer holds what it was to send' do
+        lose_replacement
+        lines.first['currentQuantity'] = 0
+        stub_shopify(:order_details, data: { order: order })
+        Inclamo::Shopify::OrderReader.forget!(account.id)
+        stub_draft_delete
+
+        expect(replace).to have_attributes(outcome: 'refused', refusal: 'invalid_quantity')
+        expect(mutation_requests('replacement_draft_delete')).to have_been_made.once
+      end
+
+      it 'does not wait for one that can never become an order: its draft was not named in time' do
+        lost = stub_request(:post, shopify_graphql_url).with { |r| JSON.parse(r.body)['query'].include?('mutation replacement_draft_create') }.to_timeout
+        first = replace
+        remove_request_stub(lost)
+        stub_draft_create
+        stub_draft_update
+        stub_draft_complete
+
+        expect(replace(id: 'action-replacement-0002').outcome).to eq('accepted')
+        expect(first.reload.outcome).to eq('unknown')
+      end
     end
 
     it 'does not repeat creation after a worker stops before recording the draft id' do

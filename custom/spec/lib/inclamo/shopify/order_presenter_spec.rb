@@ -15,6 +15,7 @@ RSpec.describe Inclamo::Shopify::OrderPresenter do
     expect(order[:shipments].map { |shipment| shipment[:tracking].first }).to all(include(:company, :number, :url))
     expect(order[:shipments].flat_map { |shipment| shipment[:tracking].pluck(:company) }).to eq(['DHL Express', 'UPS'])
     expect(order[:actions]['address']).to eq(allowed: false, reason: 'already_shipped')
+    expect(order[:shipped]).to be(true)
     expect(order[:shipping_address]).to include(city: 'Springfield', country_code: 'US')
   end
 
@@ -43,6 +44,7 @@ RSpec.describe Inclamo::Shopify::OrderPresenter do
     expect(order[:items].size).to eq(3)
     expect(order[:items]).to all(include(:title, :quantity, :unit_price))
     expect(order[:number]).to start_with('#')
+    expect(order[:shipped]).to be(false)
     expect(order[:admin_url]).to match(%r{\Ahttps://admin\.shopify\.com/store/example-store/orders/\d+\z})
     expect(order[:actions].values).to all(eq(allowed: true, reason: nil))
   end
@@ -60,12 +62,13 @@ RSpec.describe Inclamo::Shopify::OrderPresenter do
     expect(order[:items].find { |item| item[:id] == mug['id'] }).to include(quantity: 2, current_quantity: 1)
   end
 
-  it 'offers neither cancellation nor an address change for a cancelled order' do
+  it 'offers neither cancellation, nor an address change, nor a replacement for a cancelled order' do
     order = present('orders_by_number_cancelled', ['orders', 'nodes', 0])
 
     expect(order[:cancelled_at]).to be_present
     expect(order[:actions]['cancel'][:reason]).to eq('already_cancelled')
     expect(order[:actions]['address'][:reason]).to eq('already_cancelled')
+    expect(order[:actions]['replacement'][:reason]).to eq('already_cancelled')
   end
 
   it "shows the order's tags and note" do

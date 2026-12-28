@@ -20,6 +20,8 @@ const props = defineProps({
   marked: { type: Boolean, default: false },
   // The unsettled action record of this order, if any (cancelling, outcome unknown).
   openAction: { type: Object, default: null },
+  // All of them: a dialog sends its own again instead of starting a second one.
+  openActions: { type: Array, default: () => [] },
   startOpen: { type: Boolean, default: false },
   // The panel's can.order_marks: this member may change the order's tags and note.
   canChangeMarks: { type: Boolean, default: false },
@@ -55,6 +57,11 @@ const whyNot = action => {
 const cancelling = computed(() => props.openAction?.action === 'cancel' && props.openAction?.outcome === 'running');
 const unknown = computed(() => props.openAction?.outcome === 'unknown');
 const start = action => dialogs[action].value.open();
+const openAttempt = action => props.openActions.find(attempt => attempt.action === action && attempt.again) || null;
+// Refused because the order, or an attempt at it, is not as this card shows it: both are read again.
+const afterRefusal = record => {
+  if (['attempt_open', 'amount_changed'].includes(record.refusal)) emit('changed', record);
+};
 
 // "Edit items" is offered only when it can be done: to whoever may act, on a
 // connection with the scope, for an order with something left to ship. When
@@ -231,10 +238,10 @@ const afterEdit = record => {
         <p v-if="edited.invoice === 'unknown'" class="text-n-amber-11" data-testid="inclamo-edited-invoice">{{ t('ORDER.EDITED.INVOICE_UNKNOWN') }}</p>
       </div>
     </div>
-    <CancelDialog :can-refund="canPerform(viewer, 'refund')" :ref="element => (dialogs.cancel.value = element)" :conversation-id="conversationId" :order="order" @done="record => emit('changed', record)" />
-    <RefundDialog :ref="element => (dialogs.refund.value = element)" :conversation-id="conversationId" :order="order" @done="afterRefund" />
+    <CancelDialog :can-refund="canPerform(viewer, 'refund')" :ref="element => (dialogs.cancel.value = element)" :conversation-id="conversationId" :order="order" :open-attempt="openAttempt('cancel')" @refused="afterRefusal" @done="record => emit('changed', record)" />
+    <RefundDialog :ref="element => (dialogs.refund.value = element)" :conversation-id="conversationId" :order="order" :open-attempt="openAttempt('refund')" @refused="afterRefusal" @done="afterRefund" />
     <AddressDialog :ref="element => (dialogs.address.value = element)" :conversation-id="conversationId" :order="order" @done="record => emit('changed', record)" />
-    <ReplacementDialog :ref="element => (dialogs.replacement.value = element)" :conversation-id="conversationId" :order="order" @done="record => emit('changed', record)" />
+    <ReplacementDialog :ref="element => (dialogs.replacement.value = element)" :conversation-id="conversationId" :order="order" :open-attempt="openAttempt('replacement')" @refused="afterRefusal" @done="record => emit('changed', record)" />
     <EditItemsDialog :ref="element => (dialogs.edit_items.value = element)" :conversation-id="conversationId" :order="order" @done="afterEdit" />
   </div>
 </template>

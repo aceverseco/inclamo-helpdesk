@@ -269,6 +269,21 @@ describe('OrdersSection', () => {
     expect(InclamoAPI.chooseCustomer).toHaveBeenCalledWith(7, 'gid://shopify/Customer/1');
   });
 
+  it('reads the panel again after an action on an order found by its number, for the attempts still open on it', async () => {
+    const found = { state: 'none', viewer: allowedAgent, connection: connection(), candidates: [] };
+    const wrapper = await show({ ...found, open_actions: [] });
+    InclamoAPI.lookup.mockResolvedValue({ data: { found: true, order: order() } });
+    await wrapper.find('[data-testid="inclamo-lookup-number"]').setValue('1001');
+    await wrapper.find('[data-testid="inclamo-lookup"]').trigger('submit');
+    await flush();
+
+    InclamoAPI.getPanel.mockResolvedValue({ data: { ...found, open_actions: [{ action: 'refund', action_id: 'action-open-0001', order_id: 'gid://shopify/Order/1', outcome: 'unknown', again: null }] } });
+    wrapper.findComponent({ name: 'OrderCard' }).vm.$emit('changed');
+    await flush();
+
+    expect(has(wrapper, 'inclamo-order-unknown')).toBe(true);
+  });
+
   it('says so when no order has the number', async () => {
     const wrapper = await show({ state: 'none', viewer: agent, connection: connection(), candidates: [] });
     InclamoAPI.lookup.mockResolvedValue({ data: { found: false } });

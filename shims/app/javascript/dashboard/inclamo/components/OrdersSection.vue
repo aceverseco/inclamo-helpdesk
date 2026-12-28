@@ -79,7 +79,7 @@ const appActions = computed(() => (connection.value.actions || []).map(action =>
       ? t('ORDERS.APP.MISSING_SCOPE', { scopes: (action.missing_scopes || []).join(', ') })
       : t(`ORDER.WHY_NOT.${action.reason}`),
 })));
-const openActionFor = order => (panel.value?.open_actions || []).find(action => action.order_id === order.id) || null;
+const openActionsFor = order => (panel.value?.open_actions || []).filter(action => action.order_id === order.id);
 
 // A new order is offered to whoever may act on orders; when the connected app
 // lacks a scope for it, a line names the scope instead.
@@ -151,6 +151,9 @@ const findOrder = async () => {
     if (entry.value === current) lookupBusy.value = false;
   }
 };
+
+// After an action on an order found by its number: the panel holds the attempts still open on it.
+const refreshFound = () => Promise.all([refreshPanel(), findOrder()]);
 
 const choose = customerId => mutate(id => InclamoAPI.chooseCustomer(id, customerId));
 const forget = () => mutate(id => InclamoAPI.forgetCustomer(id));
@@ -413,6 +416,7 @@ watch(entry, () => {
         </div>
         <slot name="labels" />
         <MarksBlock
+          :key="panel.customer.id"
           subject="customer"
           :subject-id="panel.customer.id"
           :conversation-id="conversationId"
@@ -482,7 +486,8 @@ watch(entry, () => {
           :connection="connection"
           :viewer="viewer"
           :marked="order.id === markedId"
-          :open-action="openActionFor(order)"
+          :open-action="openActionsFor(order)[0]"
+          :open-actions="openActionsFor(order)"
           :can-change-marks="!!can.order_marks"
           can-order-again
           @changed="load"
@@ -535,15 +540,17 @@ watch(entry, () => {
         </p>
         <template v-else>
           <OrderCard
+            :key="lookupResult.order.id"
             :conversation-id="conversationId"
             :order="lookupResult.order"
             :connection="connection"
             :viewer="viewer"
             :marked="lookupResult.order.id === markedId"
-            :open-action="openActionFor(lookupResult.order)"
+            :open-action="openActionsFor(lookupResult.order)[0]"
+            :open-actions="openActionsFor(lookupResult.order)"
             :can-change-marks="!!can.order_marks"
             start-open
-            @changed="findOrder"
+            @changed="refreshFound"
             @mark="mark"
             @unmark="unmark"
           />

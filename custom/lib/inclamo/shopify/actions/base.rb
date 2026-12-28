@@ -32,6 +32,13 @@ module Inclamo
           {}
         end
 
+        # What this attempt gives that one order must not be given twice while
+        # the outcome of the attempt is not known: `:money` or `:goods`. Nil when
+        # it gives neither.
+        def self.at_stake(_record)
+          nil
+        end
+
         # Where an open attempt stands, found by reading the store: :accepted,
         # :running, nil when the store does not tell, or Refused. Used when the
         # panel is read, so an action whose `call` would ask the store to act

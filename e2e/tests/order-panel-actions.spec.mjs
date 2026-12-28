@@ -31,7 +31,7 @@ test.beforeAll(async ({ playwright }) => {
   maya = await store.customer('Maya');
   noah = await store.customer('Noah');
   orders = {};
-  for (const [name, items] of [['view', 3], ['cancel', 1], ['refund', 1], ['address', 1], ['shipped', 1], ['replace', 3], ['stock', 2], ['lostRefund', 1], ['running', 1]]) {
+  for (const [name, items] of [['view', 3], ['cancel', 1], ['refund', 1], ['address', 1], ['shipped', 1], ['replace', 3], ['stock', 2], ['lostRefund', 1], ['running', 1], ['held', 1], ['partly', 2]]) {
     orders[name] = await store.order(maya, { items });
   }
   // Two units of each of three items: the first two items ship, the third does not.
@@ -147,6 +147,14 @@ test.describe('Cancel an order', () => {
     expect(await admin.notes(conversation.id)).toContain(`Cancelled order ${orders.cancel.number}. Reason: customer. Payment refunded. Items restocked.`);
   });
 
+  test('Shipped order', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.shipped.number);
+    await card.getByTestId('inclamo-action-cancel').click();
+
+    await expect(page.getByTestId('inclamo-cancel-shipped')).toContainText('have shipped');
+    await expect(page.getByTestId('inclamo-cancel-restock')).not.toBeChecked();
+  });
+
   test('Order the store will not cancel', async ({ page }) => {
     const { card } = await open(page, users.admin, orders.cancel.number);
 
@@ -179,6 +187,52 @@ test.describe('Refund an order fully or partly', () => {
     expect(Number(held.totalRefundedSet.shopMoney.amount)).toBe(20);
     expect((await after.getByTestId('inclamo-order-refunds').innerText()).replace(/,/g, '')).toContain((orders.refund.total - 20).toFixed(2));
     expect((await admin.notes(conversation.id)).some(note => /^Refunded 20(\.0+)? \w+ on order /.test(note) && note.includes(orders.refund.number))).toBe(true);
+  });
+
+  // The refund dialog of an order with this amount in it, up to the calculation.
+  const enterAmount = async (page, card, amount) => {
+    await card.getByTestId('inclamo-action-refund').click();
+    await page.getByTestId('inclamo-refund-mode-amount').check();
+    await page.getByTestId('inclamo-refund-amount').fill(amount);
+  };
+
+  test('Form changed during the calculation', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.view.number);
+    let release;
+    const changed = new Promise(resolve => { release = resolve; });
+    await page.route('**/actions/refund_preview', async route => {
+      const response = await route.fetch();
+      await changed;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await enterAmount(page, card, '5');
+    const late = page.waitForResponse('**/actions/refund_preview');
+    await page.getByTestId('inclamo-refund-calculate').click();
+    await page.getByTestId('inclamo-refund-amount').fill('7');
+    release();
+    await late;
+    await page.waitForTimeout(500);
+
+    await expect(page.getByTestId('inclamo-refund-preview')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Refund', exact: true }).last()).toBeDisabled();
+    await page.getByTestId('inclamo-refund-calculate').click();
+    await expect(page.getByTestId('inclamo-refund-preview')).toContainText('7');
+  });
+
+  test('Amount changed before the confirmation', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.refund.number);
+    await card.getByTestId('inclamo-action-refund').click();
+    await page.getByTestId('inclamo-refund-calculate').click();
+    await expect(page.getByTestId('inclamo-refund-preview')).toBeVisible();
+    const before = await refunded(orders.refund);
+    expect((await act(admin, 'refund', orders.refund, { mode: 'amount', amount: '5' })).body.outcome).toBe('accepted');
+    await proxy.reset();
+    await confirm(page, /^Refund .+/);
+
+    await expect(page.getByTestId('inclamo-action-message')).toContainText('calculate again', { timeout: 30_000 });
+    await expect(page.getByTestId('inclamo-refund-preview')).toHaveCount(0);
+    expect(await calls('refund_create')).toEqual([]);
+    expect(await refunded(orders.refund)).toBe(before + 5);
   });
 
   // One unit of one item of the order that is kept for this, refunded with
@@ -279,6 +333,41 @@ test.describe('Refund an order fully or partly', () => {
     await expect(again.card.getByTestId('inclamo-order-unknown')).toHaveCount(0);
     expect((await again.card.getByTestId('inclamo-order-refunds').innerText()).replace(/,/g, '')).toContain((orders.lostRefund.total - 20).toFixed(2));
   });
+
+  test('Another refund while one is not confirmed', async ({ page }) => {
+    test.setTimeout(150_000);
+    // The store never gets the first refund, and nothing tells the helpdesk so.
+    await proxy.rule({ match: { operation: 'refund_create' }, effect: 'hang', times: 1 });
+    expect((await act(admin, 'refund', orders.held, { mode: 'amount', amount: '20' })).body.outcome).toBe('unknown');
+
+    const elsewhere = await admin.conversation(inbox, { name: 'Actions Example', email: maya.email });
+    await signIn(page, users.admin);
+    const section = await openOrders(page, account, elsewhere.id);
+    await expect(section).toHaveAttribute('data-state', 'matched');
+    await enterAmount(page, await orderCard(section, orders.held.number), '20');
+    await page.getByTestId('inclamo-refund-calculate').click();
+    await expect(page.getByTestId('inclamo-refund-preview')).toBeVisible();
+    await confirm(page, /^Refund .+/);
+
+    await expect(page.getByTestId('inclamo-action-message')).toContainText('not confirmed by Shopify', { timeout: 30_000 });
+    expect(await calls('refund_create')).toHaveLength(1);
+    expect(await refunded(orders.held)).toBe(0);
+    await page.getByTestId('inclamo-action-elsewhere').click();
+    await expect(page).toHaveURL(new RegExp(`/conversations/${conversation.id}$`));
+  });
+
+  test('Unconfirmed refund sent again', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.held.number);
+    await expect(card.getByTestId('inclamo-order-unknown')).toBeVisible();
+    await card.getByTestId('inclamo-action-refund').click();
+    await expect(page.getByTestId('inclamo-refund-preview')).toContainText('20');
+    await expect(page.getByTestId('inclamo-refund-amount')).toBeDisabled();
+    await confirm(page, /^Refund .+/);
+
+    await expect.poll(() => refunded(orders.held), { timeout: 30_000 }).toBe(20);
+    expect((await store.read(orders.held)).refunds).toHaveLength(1);
+    await expect(card.getByTestId('inclamo-order-unknown')).toHaveCount(0, { timeout: 30_000 });
+  });
 });
 
 test.describe('Change the shipping address', () => {
@@ -337,6 +426,26 @@ test.describe('Duplicate an order as a free replacement', () => {
     expect(held.note).toContain(orders.replace.number);
     await expect(section.getByTestId(`inclamo-order-${created.name}`)).toBeVisible({ timeout: 30_000 });
     expect(await admin.notes(conversation.id)).toContain(`Created replacement order ${created.name} for order ${orders.replace.number}, free of charge.`);
+  });
+
+  test('Item already refunded', async ({ page }) => {
+    const [gone, left] = orders.partly.lineItems.nodes;
+    expect((await act(admin, 'refund', orders.partly, { mode: 'items', items: [{ line_item_id: gone.id, quantity: 1 }] })).body.outcome).toBe('accepted');
+    const { card } = await open(page, users.admin, orders.partly.number);
+    await card.getByTestId('inclamo-action-replacement').click();
+
+    await expect(page.locator('[data-testid^="inclamo-replacement-quantity-"]')).toHaveCount(1);
+    await expect(page.getByTestId(`inclamo-replacement-quantity-${left.id}`)).toHaveValue('1');
+    const direct = await act(admin, 'replacement', orders.partly, { items: [{ line_item_id: gone.id, quantity: 1 }] });
+    expect(direct.body).toMatchObject({ outcome: 'refused', refusal: 'invalid_quantity' });
+    expect(await calls('replacement_draft_create')).toEqual([]);
+  });
+
+  test('Cancelled order', async ({ page }) => {
+    const { card } = await open(page, users.admin, orders.cancel.number);
+
+    await expect(card.getByTestId('inclamo-action-replacement')).toBeDisabled();
+    await expect(card.getByTestId('inclamo-action-replacement')).toHaveAttribute('title', 'The order is cancelled.');
   });
 
   test('Item no longer in stock', async ({ page }) => {

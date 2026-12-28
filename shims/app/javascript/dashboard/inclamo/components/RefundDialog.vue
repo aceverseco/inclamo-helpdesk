@@ -8,6 +8,8 @@ import { money } from '../format';
 const props = defineProps({
   conversationId: { type: [Number, String], required: true },
   order: { type: Object, required: true },
+  // A refund of this order that is still open: the dialog shows it and sends it again.
+  openAttempt: { type: Object, default: null },
 });
 const emit = defineEmits(['done']);
 
@@ -39,11 +41,30 @@ const params = () => {
   if (form.mode === 'items') return { ...base, items: chosenItems.value, shipping: form.shipping };
   return base;
 };
-const build = () => ({ action_name: 'refund', order_id: props.order.id, params: params() });
+// With the amount on screen, so that another one is not refunded.
+const build = () => ({ action_name: 'refund', order_id: props.order.id, params: { ...params(), expected: { amount: preview.value.amount } } });
+
+let generation = 0;
+// The form is not what was calculated any more: neither the amount on screen
+// nor one still on its way from the store holds for it.
+const forget = () => {
+  generation += 1;
+  preview.value = null;
+  calculating.value = false;
+};
 
 const reset = () => {
-  Object.assign(form, { mode: 'full', amount: '', shipping: false, restock: false, notify: false, quantities: {} });
-  preview.value = null;
+  const { params: asked = {}, amount, currency } = props.openAttempt?.again || {};
+  Object.assign(form, {
+    mode: asked.mode || 'full',
+    amount: asked.amount || '',
+    shipping: asked.shipping === true,
+    restock: asked.restock === true,
+    notify: asked.notify === true,
+    quantities: Object.fromEntries((asked.items || []).map(item => [item.line_item_id, item.quantity])),
+  });
+  forget();
+  if (amount) preview.value = { amount, currency };
   previewError.value = '';
   dueBack.value = null;
 };
@@ -51,16 +72,17 @@ const reset = () => {
 // What exactly will be refunded and where the money goes, asked from the store.
 const calculate = async () => {
   if (!valid.value) return;
+  forget();
+  const ticket = generation;
   calculating.value = true;
   previewError.value = '';
   try {
     const { data } = await InclamoAPI.refundPreview(props.conversationId, props.order.id, params());
-    preview.value = data;
+    if (ticket === generation) preview.value = data;
   } catch (error) {
-    preview.value = null;
-    previewError.value = error.response?.data?.message || t('DIALOG.FAILED_PLAIN');
+    if (ticket === generation) previewError.value = error.response?.data?.message || t('DIALOG.FAILED_PLAIN');
   } finally {
-    calculating.value = false;
+    if (ticket === generation) calculating.value = false;
   }
 };
 
@@ -70,8 +92,8 @@ const confirmLabel = computed(() =>
 
 // `due` ({ amount, currency }) opens it for an amount, e.g. what an items edit left due back.
 const open = (due = null) => {
-  frame.value.open();
-  if (!due) return;
+  frame.value.open(props.openAttempt);
+  if (!due || props.openAttempt) return;
   form.mode = 'amount';
   form.amount = String(due.amount);
   dueBack.value = due;
@@ -89,6 +111,7 @@ defineExpose({ open });
     :can-confirm="valid && !!preview"
     :build="build"
     @opened="reset"
+    @refused="forget"
     @done="record => emit('done', record)"
   >
     <p v-if="dueBack" class="rounded-md bg-n-alpha-1 p-2" data-testid="inclamo-refund-due-back">
@@ -96,7 +119,7 @@ defineExpose({ open });
     </p>
     <div class="flex flex-col gap-1">
       <label v-for="mode in ['full', 'items', 'amount']" :key="mode" class="flex items-center gap-2">
-        <input v-model="form.mode" type="radio" :value="mode" :data-testid="`inclamo-refund-mode-${mode}`" @change="preview = null" />
+        <input v-model="form.mode" type="radio" :value="mode" :data-testid="`inclamo-refund-mode-${mode}`" @change="forget" />
         {{ t(`DIALOG.REFUND.MODE.${mode}`) }}
       </label>
     </div>
@@ -109,7 +132,7 @@ defineExpose({ open });
         step="0.01"
         class="rounded-[var(--inclamo-control-radius,0.375rem)] border border-n-weak bg-n-alpha-black2 px-2 py-1.5"
         data-testid="inclamo-refund-amount"
-        @input="preview = null"
+        @input="forget"
       />
       <span v-if="aboveMaximum" class="text-n-ruby-11" data-testid="inclamo-refund-above">
         {{ t('DIALOG.REFUND.ABOVE', { amount: money(order.refundable.amount, order.refundable.currency) }) }}
@@ -125,13 +148,13 @@ defineExpose({ open });
           :max="item.refundable_quantity"
           class="w-16 rounded-[var(--inclamo-control-radius,0.375rem)] border border-n-weak bg-n-alpha-black2 px-2 py-1"
           :data-testid="`inclamo-refund-quantity-${index}`"
-          @input="preview = null"
+          @input="forget"
         />
       </label>
-      <label class="flex items-center gap-2"><input v-model="form.shipping" type="checkbox" @change="preview = null" />{{ t('DIALOG.REFUND.SHIPPING') }}</label>
+      <label class="flex items-center gap-2"><input v-model="form.shipping" type="checkbox" @change="forget" />{{ t('DIALOG.REFUND.SHIPPING') }}</label>
     </div>
-    <label class="flex items-center gap-2"><input v-model="form.restock" type="checkbox" data-testid="inclamo-refund-restock" @change="preview = null" />{{ t('DIALOG.REFUND.RESTOCK') }}</label>
-    <label class="flex items-center gap-2"><input v-model="form.notify" type="checkbox" @change="preview = null" />{{ t('DIALOG.REFUND.NOTIFY') }}</label>
+    <label class="flex items-center gap-2"><input v-model="form.restock" type="checkbox" data-testid="inclamo-refund-restock" @change="forget" />{{ t('DIALOG.REFUND.RESTOCK') }}</label>
+    <label class="flex items-center gap-2"><input v-model="form.notify" type="checkbox" @change="forget" />{{ t('DIALOG.REFUND.NOTIFY') }}</label>
     <button
       v-if="!preview"
       type="button"
