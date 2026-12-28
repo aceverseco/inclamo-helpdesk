@@ -114,6 +114,10 @@ e998e5d380d68fdee097092d6a4a4d14dcab5df0 app/javascript/dashboard/routes/dashboa
 329b634f488e993d22a1a778aedbbc853925bacf app/javascript/dashboard/routes/dashboard/settings/inbox/FinishSetup.vue
 246dd3f4ad52f234d71312f39f4c43d570698861 app/javascript/dashboard/routes/dashboard/settings/inbox/specs/FinishSetup.spec.js
 
+# The Business hours page of an inbox: ours is Chatwoot's component, extended,
+# with the inbox's own time zone in its list.
+62c420048d73e551f80bf88a0db0f5f768781f01 app/javascript/dashboard/routes/dashboard/settings/inbox/components/WeeklyAvailability.vue
+
 # Screens the workspace redraws, carried whole: each is Chatwoot's component
 # with the workspace's drawing in it (docs/inclamo-product-design.md).
 def75b2a2ae5c6f5d1b033bc7f797d170b076746 app/javascript/dashboard/components-next/sidebar/Sidebar.vue

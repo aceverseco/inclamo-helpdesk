@@ -497,18 +497,40 @@ to 17, in the time zone the app gave for the store) and shows the shopper no
 button that ends the conversation. The team changes any of this in the inbox's
 settings. An account whose time zone nobody gave keeps business hours off.
 
+The page **Business hours** offers the inbox's own time zone also when Chatwoot's
+list lacks it, as it does America/Toronto or Europe/Kyiv, so a change of
+anything else on the page keeps the zone.
+
 Chats made before this are not changed by an upgrade. Give them the same
-settings with one run of
+settings with one run after it, naming the time of the upgrade with its zone:
 
 ```sh
-bundle exec rails inclamo:provisioning:storefront_chat_settings
+bundle exec rails 'inclamo:provisioning:storefront_chat_settings[2026-01-31T09:30:00Z]'
 ```
 
-It changes only what the store's team left at Chatwoot's defaults, and prints
-for each store which columns it changed. From then on an SLA policy that
-counts business hours only counts by those hours in these chats. Run it once: a
-team that later chooses one of those defaults on purpose would have it changed
-by a second run.
+It takes only chats made before that time, changes only what the store's team
+left at Chatwoot's defaults, and prints a line for each store and a total:
+
+```
+example-store.myshopify.com, account 42: changed feature_flags, reply_time, working_hours_enabled, timezone
+second-store.myshopify.com, account 43: changed feature_flags, reply_time
+third-store.myshopify.com, account 44: nothing to change
+fourth-store.myshopify.com, account 45: not changed, ActiveRecord::LockWaitTimeout
+4 stores: 2 changed, 1 with nothing to change, 1 failed
+```
+
+- Business hours are turned on only in a chat the account's AI agent answers
+  in, where the widget is online at any hour. Elsewhere they stay off: with
+  them the widget would say "We are away at the moment" on a Saturday while the
+  team is there and answers.
+- Where they are turned on, an SLA policy that counts business hours only
+  counts by those hours in the chat from then on.
+- A chat that could not be saved is named with the error, and the run goes on
+  with the next. Run it again for those. Otherwise run it once: a team that
+  later chooses one of those defaults on purpose would have it changed by a
+  second run.
+- Without a time, or with one that lacks its zone or is not past, it stops and
+  changes nothing.
 
 ## Users per account
 
