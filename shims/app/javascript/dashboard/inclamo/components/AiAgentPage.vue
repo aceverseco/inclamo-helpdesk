@@ -17,7 +17,9 @@ import AiInboxChoice from './AiInboxChoice.vue';
 import AiPersonas from './AiPersonas.vue';
 import { t, has } from '../i18n';
 import { dateTime } from '../format';
+import { useWithoutStore } from '../withoutStore';
 
+const withoutStore = useWithoutStore();
 const page = ref(null);
 const loading = ref(true);
 const failed = ref(false);
@@ -255,7 +257,8 @@ onMounted(load);
           <p v-if="chosen.length === 0" data-testid="inclamo-ai-change-calls-only">{{ t('SETTINGS.AI_AGENT.CHANGE.CALLS_ONLY') }}</p>
         </div>
       </Dialog>
-      <AiPolicyEditor />
+      <!-- What the AI may do with a store's orders. -->
+      <AiPolicyEditor v-if="!withoutStore" />
     </template>
   </SettingsLayout>
 </template>

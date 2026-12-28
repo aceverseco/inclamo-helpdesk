@@ -10,6 +10,12 @@ class InclamoAPI extends ApiClient {
     return `${this.url}/shopify/conversations/${id}`;
   }
 
+  // What the helpdesk says of an account. It is asked while the address may
+  // still be another account's, so the account is named.
+  getStatus(accountId) {
+    return axios.get(`${this.apiVersion}/accounts/${accountId}/inclamo/status`);
+  }
+
   getConnection() {
     return axios.get(`${this.url}/shopify/connection`);
   }
