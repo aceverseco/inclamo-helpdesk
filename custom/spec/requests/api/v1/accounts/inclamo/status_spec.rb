@@ -21,7 +21,8 @@ RSpec.describe 'Inclamo overlay status', type: :request do
       'overlay_version' => Inclamo::Overlay.version,
       'chatwoot_version' => Inclamo::Overlay.chatwoot_version,
       'migrations_pending' => false,
-      'meta_comments' => false
+      'meta_comments' => false,
+      'without_store' => false
     )
     expect(Inclamo::Overlay.chatwoot_version).to eq("v#{Chatwoot.config[:version]}")
   end
@@ -33,6 +34,16 @@ RSpec.describe 'Inclamo overlay status', type: :request do
     end
 
     expect(offered).to eq([false, true, true])
+  end
+
+  it 'says of a website account that it has no store, until it gets one' do
+    Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
+    get path, headers: agent.create_new_auth_token, as: :json
+    expect(response.parsed_body['without_store']).to be(true)
+
+    create(:inclamo_shopify_connection, account: account)
+    get path, headers: agent.create_new_auth_token, as: :json
+    expect(response.parsed_body['without_store']).to be(false)
   end
 
   it 'does not answer a user of another account' do

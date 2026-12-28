@@ -53,6 +53,47 @@ RSpec.describe Inclamo::Presets do
     end
   end
 
+  # A website account's queues about orders start hidden (capability
+  # account-without-store); every other account's do not, as above.
+  describe 'the team queues of a website account' do
+    let(:account) do
+      Inclamo::Provisioning::WebsiteAccountForProvedEmail
+        .new(email: 'owner@example.test', website_url: 'https://example.com', language: 'en', made_via: 'operator').call.account
+    end
+    let(:hidden) { queues.where(hidden: true).pluck(:key) }
+    let(:shown) { queues.where(hidden: false).pluck(:key) }
+
+    it 'are the same eight, and only the ones that need no store are shown' do
+      expect(queues.pluck(:key)).to eq(Inclamo::TeamQueues::READY.keys)
+      expect(shown).to eq(%w[urgent ai_handover overdue])
+      expect(hidden).to eq(%w[delivery cancellation damage missing_parts return])
+      expect(account.labels.pluck(:title)).to match_array(%w[sla-overdue delivery cancellation damage missing-parts return])
+      expect(described_class.incomplete.where(id: account.id)).to be_empty
+    end
+
+    it 'stay as an administrator leaves them, through another installation and a repair' do
+      queues.find_by(key: 'return').update!(hidden: false)
+      queues.find_by(key: 'urgent').update!(hidden: true)
+      # What the repair is for: a queue that is not there. It comes back hidden.
+      queues.find_by(key: 'damage').destroy!
+
+      described_class.install(account)
+      Inclamo::PresetsRepairJob.perform_now
+
+      expect(shown).to eq(%w[ai_handover overdue return])
+      expect(hidden).to eq(%w[urgent delivery cancellation damage missing_parts])
+    end
+
+    it 'stay as they are when the account gets a store' do
+      queues.find_by(key: 'delivery').update!(hidden: false)
+      create(:inclamo_shopify_connection, account: account)
+
+      described_class.install(account)
+
+      expect(shown).to eq(%w[urgent ai_handover overdue delivery])
+    end
+  end
+
   describe 'the migration for accounts older than the ready presets' do
     require Rails.root.join('custom/db/migrate/20261112100200_install_inclamo_ready_presets')
 
@@ -67,6 +108,21 @@ RSpec.describe Inclamo::Presets do
 
       expect(queues.pluck(:key)).to eq(Inclamo::TeamQueues::READY.keys)
       expect(replies.count).to eq(5)
+    end
+
+    # An installation moving up from before the ready queues runs this migration
+    # first and the one of the website accounts later.
+    it 'serves accounts of a database that has no website accounts yet' do
+      require Rails.root.join('custom/db/migrate/20261229100000_create_inclamo_website_accounts')
+      queues.delete_all
+      ActiveRecord::Migration.suppress_messages { CreateInclamoWebsiteAccounts.new.migrate(:down) }
+
+      migration.up
+
+      expect(queues.where(hidden: false).pluck(:key)).to eq(Inclamo::TeamQueues::READY.keys)
+    ensure
+      ActiveRecord::Migration.suppress_messages { CreateInclamoWebsiteAccounts.new.migrate(:up) }
+      Inclamo::WebsiteAccount.reset_column_information
     end
 
     it 'fails, naming the account it could not serve, and still serves the others' do

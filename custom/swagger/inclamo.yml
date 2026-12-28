@@ -216,7 +216,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, without_store]
                 properties:
                   overlay_version:
                     type: string
@@ -229,6 +229,9 @@ paths:
                   meta_comments:
                     type: boolean
                     description: Whether the installation offers this account the comments of its Facebook Pages and Instagram accounts.
+                  without_store:
+                    type: boolean
+                    description: Whether the account was made for a website and has no store. The dashboard shows it nothing of a store.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -6170,6 +6173,7 @@ components:
       properties:
         checks:
           type: object
+          description: What setup needs. In an account without a store (`without_store`) only `channels` is there.
           properties:
             store: {type: boolean}
             channels: {type: boolean}
@@ -6215,6 +6219,19 @@ components:
           type: boolean
         ai_state:
           type: [string, 'null']
+        without_store:
+          type: boolean
+          description: Whether the account was made for a website and has no store.
+        website:
+          type: [object, 'null']
+          description: The oldest website inbox of an account without a store. Null when it has none, and for every other account.
+          properties:
+            inbox_id:
+              type: integer
+            address:
+              type: string
+            website_token:
+              type: string
         managed_by_app:
           type: boolean
         through_app:
