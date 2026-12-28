@@ -23,6 +23,8 @@ const state = ref('connecting');
 const retryAfter = ref(0);
 const speaking = ref(false);
 const level = ref(0);
+// Whether the agent has dropped out of a call under way and is waited for.
+const agentGone = ref(false);
 // Whether the browser holds the agent's voice back until the visitor presses.
 const soundBlocked = ref(false);
 const BLOCKED = ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'];
@@ -46,13 +48,15 @@ const message = computed(() => {
   return SAID[state.value] ? t(SAID[state.value]) : '';
 });
 const active = computed(() => ['connecting', 'live'].includes(state.value));
+// Nobody listens: the call is being set up, or its agent is gone.
+const waiting = computed(() => state.value === 'connecting' || agentGone.value);
 const orbState = computed(() => {
-  if (state.value === 'connecting') return 'connecting';
+  if (waiting.value) return 'connecting';
   if (state.value !== 'live') return 'idle';
   return speaking.value ? 'speaking' : 'listening';
 });
 const status = computed(() => {
-  if (state.value === 'connecting') return t('INCLAMO_VOICE.CONNECTING');
+  if (waiting.value) return t('INCLAMO_VOICE.CONNECTING');
   return t(
     speaking.value ? 'INCLAMO_VOICE.SPEAKING' : 'INCLAMO_VOICE.LISTENING'
   );
@@ -78,7 +82,7 @@ function agentJoins(room) {
   if (room.remoteParticipants.size) return true;
   return new Promise(resolve => {
     const late = setTimeout(() => resolve(false), AGENT_WAIT);
-    room.on(RoomEvent.ParticipantConnected, () => {
+    room.once(RoomEvent.ParticipantConnected, () => {
       clearTimeout(late);
       resolve(true);
     });
@@ -94,6 +98,7 @@ async function hangUp({ room, microphone }) {
 async function leave(next) {
   if (next && active.value) state.value = next;
   stopMeter();
+  agentGone.value = false;
   soundBlocked.value = false;
   players.splice(0).forEach(element => element.remove());
   const ended = call;
@@ -121,8 +126,26 @@ async function start() {
     document.body.append(element);
     players.push(element);
   });
-  room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+  const readSound = () => {
     if (!over()) soundBlocked.value = !room.canPlaybackAudio;
+  };
+  // Until the microphone is there the client also says that the sound is held
+  // back while its audio only starts: no sound was refused yet.
+  room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+    if (mine.microphone) readSound();
+  });
+  // An agent that drops out of a call is waited for as at the start: the
+  // client says that everybody is gone when it joins the room anew, too. The
+  // call stays live meanwhile, since an agent that ends it may leave just
+  // before the room closes, and that call has ended.
+  room.on(RoomEvent.ParticipantDisconnected, async () => {
+    if (over() || state.value !== 'live') return;
+    if (agentGone.value || room.remoteParticipants.size) return;
+    agentGone.value = true;
+    const back = await agentJoins(room);
+    if (over()) return;
+    agentGone.value = false;
+    if (!back) await leave('ended');
   });
   // The client says "disconnected" for a join that failed too, before the join
   // itself is refused: a call that never began has not ended.
@@ -158,8 +181,11 @@ async function start() {
     await hangUp(mine);
     return;
   }
-  // A refusal to play is told by AudioPlaybackStatusChanged.
-  room.startAudio().catch(() => {});
+  // A refusal to play is read from the room once it has tried.
+  room
+    .startAudio()
+    .catch(() => {})
+    .then(readSound);
   const joined = await agentJoins(room);
   if (over()) return;
   if (!joined) {
@@ -208,7 +234,7 @@ onBeforeUnmount(() => leave());
       v-if="active || state === 'ended'"
       type="button"
       class="inclamo-voice-orb"
-      :class="{ connecting: state === 'connecting', speaking }"
+      :class="{ connecting: waiting, speaking }"
       :style="{ '--level': level }"
       :aria-label="t(active ? 'INCLAMO_VOICE.END' : 'INCLAMO_VOICE.AGAIN')"
       :aria-pressed="active"
@@ -220,7 +246,7 @@ onBeforeUnmount(() => leave());
       </span>
       <span class="orb-glyph" aria-hidden="true">
         <svg
-          v-if="state === 'connecting'"
+          v-if="waiting"
           class="spin"
           viewBox="0 0 24 24"
           fill="none"

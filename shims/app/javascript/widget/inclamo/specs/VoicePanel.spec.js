@@ -31,6 +31,7 @@ const fake = vi.hoisted(() => {
     beforeMicrophone: null,
     agentAway: false,
     soundRefused: false,
+    soundStartsLate: false,
     waits: {},
   };
   class Room {
@@ -66,8 +67,19 @@ const fake = vi.hoisted(() => {
       return this;
     }
 
+    once(event, handler) {
+      return this.on(event, (...args) => {
+        delete this.handlers[event];
+        handler(...args);
+      });
+    }
+
     async connect(url, token) {
       state.calls.push(['connect', url, token]);
+      if (state.soundStartsLate) {
+        this.canPlaybackAudio = false;
+        this.handlers.AudioPlaybackStatusChanged?.();
+      }
       if (state.connect) {
         if (state.disconnectedFirst) this.handlers.Disconnected?.();
         throw state.connect;
@@ -100,6 +112,7 @@ vi.mock('livekit-client', () => ({
     TrackSubscribed: 'TrackSubscribed',
     Disconnected: 'Disconnected',
     ParticipantConnected: 'ParticipantConnected',
+    ParticipantDisconnected: 'ParticipantDisconnected',
     AudioPlaybackStatusChanged: 'AudioPlaybackStatusChanged',
   },
   Track: { Kind: { Audio: 'audio' } },
@@ -116,6 +129,15 @@ const refusal = (status, data = {}) =>
 const text = wrapper => wrapper.text().replace(/\s+/g, ' ');
 const joined = () => fake.state.rooms.filter(room => room.joined);
 const listening = () => fake.state.microphones.filter(track => track.on);
+// The media client's word that the agent is in the room, or gone from it.
+const agentComes = room => {
+  room.remoteParticipants.set('agent', {});
+  room.handlers.ParticipantConnected?.();
+};
+const agentGoes = room => {
+  room.remoteParticipants.delete('agent');
+  room.handlers.ParticipantDisconnected?.();
+};
 
 beforeEach(() => {
   fake.state.calls = [];
@@ -123,6 +145,7 @@ beforeEach(() => {
   fake.state.microphones = [];
   fake.state.agentAway = false;
   fake.state.soundRefused = false;
+  fake.state.soundStartsLate = false;
   fake.state.waits = {};
   fake.state.connect = null;
   fake.state.disconnectedFirst = false;
@@ -359,6 +382,62 @@ describe('Voice panel of the widget', () => {
     expect(listening()).toHaveLength(0);
   });
 
+  it('waits for an agent that drops out of a call, and goes on when it is back', async () => {
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(text(wrapper)).toContain('Listening…');
+
+    // As at a full reconnect too: everybody is gone first, then back.
+    const [room] = fake.state.rooms;
+    for (let times = 0; times < 2; times += 1) {
+      agentGoes(room);
+      // eslint-disable-next-line no-await-in-loop
+      await flushPromises();
+      expect(text(wrapper)).toContain('Connecting…');
+      expect(text(wrapper)).not.toContain('Listening…');
+      expect(joined()).toEqual([room]);
+      expect(listening()).toHaveLength(1);
+
+      agentComes(room);
+      // eslint-disable-next-line no-await-in-loop
+      await flushPromises();
+      expect(text(wrapper)).toContain('Listening…');
+    }
+    expect(fake.state.rooms).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('ends the call when the agent that dropped out does not come back', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const wrapper = mount(VoicePanel);
+    await vi.advanceTimersByTimeAsync(0);
+    agentGoes(fake.state.rooms[0]);
+    await vi.advanceTimersByTimeAsync(19000);
+    expect(text(wrapper)).toContain('Connecting…');
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
+    expect(joined()).toHaveLength(0);
+    expect(listening()).toHaveLength(0);
+  });
+
+  it('says the call has ended when the agent is gone just before the room closes', async () => {
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    const [room] = fake.state.rooms;
+    agentGoes(room);
+    await flushPromises();
+    room.handlers.Disconnected();
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').text()).toBe('The call has ended.');
+
+    // The next call begins anew, whatever the last one waited for.
+    await wrapper.find('button.inclamo-voice-orb').trigger('click');
+    await flushPromises();
+    expect(text(wrapper)).toContain('Listening…');
+    wrapper.unmount();
+  });
+
   it('says when the browser holds the sound back, and turns it on with a press', async () => {
     fake.state.soundRefused = true;
     const wrapper = mount(VoicePanel);
@@ -372,6 +451,34 @@ describe('Voice panel of the widget', () => {
     await flushPromises();
     expect(sound().exists()).toBe(false);
     expect(text(wrapper)).toContain('Listening…');
+  });
+
+  it('does not say that the sound is off while the sound only starts', async () => {
+    fake.state.soundStartsLate = true;
+    let go;
+    fake.state.waits.microphone = new Promise(resolve => {
+      go = resolve;
+    });
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(text(wrapper)).toContain('Connecting…');
+    expect(text(wrapper)).not.toContain('The sound is off');
+
+    go();
+    await flushPromises();
+    expect(text(wrapper)).toContain('Listening…');
+    expect(text(wrapper)).not.toContain('The sound is off');
+    wrapper.unmount();
+  });
+
+  it('says that the sound is off when it was held back from the start and is refused after the microphone', async () => {
+    fake.state.soundStartsLate = true;
+    // The client has said it already, so it does not say it again.
+    fake.state.soundRefused = true;
+    const wrapper = mount(VoicePanel);
+    await flushPromises();
+    expect(text(wrapper)).toContain('The sound is off. Press to turn it on.');
+    wrapper.unmount();
   });
 
   it('shows no orb after a refusal, only the words and a way to close', async () => {
