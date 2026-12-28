@@ -32,6 +32,11 @@ RSpec.describe Inclamo::Provisioning::Claim do
     user.update!(otp_required_for_login: true, consumed_timestep: 1)
   end
 
+  it 'is given the user with an email, whatever its case, and nobody for another one' do
+    expect(described_class.user_of('Alex@Example.test')).to eq(user)
+    expect(described_class.user_of('sam@example.test')).to be_nil
+  end
+
   describe 'an unconfirmed user' do
     it 'is confirmed, with a password nobody knows, and gets no letter' do
       expect { claim }.to not_have_enqueued_job(ActionMailer::MailDeliveryJob).and not_change { ActionMailer::Base.deliveries.size }
@@ -231,12 +236,56 @@ RSpec.describe Inclamo::Provisioning::Claim do
       expect(NotificationSubscription.where(user_id: user.id)).to be_empty
     end
 
+    it 'does not delete the user' do
+      copy = copies.first
+      claim
+      before = stored
+
+      expect_refused(copy, &:destroy)
+
+      expect(stored).to eq(before)
+      expect(AccessToken.find_by(owner: user)).to be_present
+    end
+
+    # Chatwoot reads the user anew under a lock before it turns the factor on.
+    it 'turns on no second factor and gets no backup codes' do
+      user.enable_two_factor!
+      copy = copies.first
+      claim
+      before = stored
+
+      expect_refused(copy) { |one| one.mfa_service.verify_and_activate! }
+
+      expect(stored).to eq(before)
+    end
+
+    it 'is known by the user it read, also when it reads them anew' do
+      copy = copies.first
+      expect(copy).not_to be_inclamo_claimed_since_read
+      claim
+
+      expect(copy).to be_inclamo_claimed_since_read
+      expect(copy.reload).to be_inclamo_claimed_since_read
+      expect_refused(copy) { |one| one.update!(name: 'Stranger') }
+      expect(user).not_to be_inclamo_claimed_since_read
+      expect(User.find(user.id)).not_to be_inclamo_claimed_since_read
+    end
+
+    it 'is not taken for one by a user read with some of the columns only' do
+      partly = User.select(:id, :name).find(user.id)
+      claim
+
+      expect(partly).not_to be_inclamo_claimed_since_read
+    end
+
     it 'writes as before when the user was confirmed by their own letter, or is unconfirmed still' do
       copies[0].update!(display_name: 'Unconfirmed')
       user.confirm
       copies[1].update!(display_name: 'Confirmed')
 
       expect(user.reload).to have_attributes(display_name: 'Confirmed', confirmed_at: be_present)
+      copies[2].destroy!
+      expect(User.exists?(user.id)).to be(false)
     end
   end
 

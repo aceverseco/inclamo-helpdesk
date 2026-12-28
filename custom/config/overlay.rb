@@ -80,9 +80,15 @@ Rails.application.config.to_prepare do
   # inside a transaction that is then undone (Inclamo::Provisioning::Claim), it
   # would do so to somebody who never left.
   Agents::DestroyJob.enqueue_after_transaction_commit = :always
-  # A request that began with a sign-in Claim replaced writes nothing after it
-  # (Inclamo::Provisioning::Claim::Guard).
+  # A request that began with a sign-in Claim replaced changes nothing of the
+  # user after it and shows nothing (Inclamo::Provisioning::Claim).
+  User.include(Inclamo::Provisioning::Claim::Holder)
   [User, AccessToken, NotificationSubscription].each { |model| model.include(Inclamo::Provisioning::Claim::Guard) }
+  [ApplicationController, Api::V1::Accounts::Conversations::DirectUploadsController].each do |controller|
+    controller.include(Inclamo::Provisioning::Claim::AnswerGuard)
+  end
+  AccessTokenAuthHelper.prepend(Inclamo::Provisioning::Claim::KeyGuard)
+  RoomChannel.prepend(Inclamo::Provisioning::Claim::ChannelGuard)
 end
 
 # Order steps in macros (see Inclamo::Shopify::MacroSteps). Chatwoot's hook

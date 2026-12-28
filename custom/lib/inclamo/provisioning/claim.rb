@@ -19,7 +19,8 @@ module Inclamo
     # It is all done or none of it: in one transaction, the caller's when there
     # is one, so a caller that fails or refuses later leaves the user as they
     # were. A confirmed user is not touched, whatever they hold. A request of
-    # the earlier holder that is still under way writes nothing after it (Guard).
+    # the earlier holder that is still under way changes nothing of the user
+    # after it (Guard) and shows nothing (AnswerGuard, KeyGuard, ChannelGuard).
     class Claim
       # What was done, for the record: never an email, a name or a key.
       Claimed = Struct.new(:user_id, :left_account_ids, keyword_init: true)
@@ -28,6 +29,15 @@ module Inclamo
       # until they set one of their own.
       def self.unusable_password
         "#{SecureRandom.alphanumeric(48)}aA1!"
+      end
+
+      # The user with that email, their row locked until the caller's
+      # transaction ends. Whoever is changing them at that moment, or moving
+      # them to another email by a letter opened just now, is waited for: a
+      # user who moved away is not found, and nobody deletes or moves the one
+      # who is found before the caller is done.
+      def self.user_of(email)
+        User.lock.find_by(email: email&.downcase)
       end
 
       # `name` replaces the one the user has, when it is given.

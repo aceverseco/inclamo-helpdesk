@@ -50,25 +50,28 @@ module Inclamo
         return refusal(:no_account) unless account
         return refusal(:account_suspended) if !row.active? || account.suspended?
 
-        user = User.from_email(email)
-        return refusal(:not_a_user, user) unless user && AccountUser.exists?(account_id: account.id, user_id: user.id)
-
-        claimed, refused = claim(user)
+        user, claimed, refused = admit(email, account)
         refused ? refusal(refused, user) : given(user, account, claimed)
       end
 
       private
 
-      # What Claim did and why the user is refused, one of them nil: the two
-      # are one transaction, and a refusal leaves the user as they were.
-      def claim(user)
-        claimed = refused = nil
+      # The user with the email, what Claim did and why they are refused. It is
+      # one transaction, and a refusal leaves the user as they were.
+      def admit(email, account)
+        user = claimed = refused = nil
         ActiveRecord::Base.transaction(requires_new: true) do
-          claimed = Claim.new(user).call
-          refused = refused_as(user)
+          user = Claim.user_of(email)
+          refused = :not_a_user unless member?(user, account)
+          claimed = Claim.new(user).call unless refused
+          refused ||= refused_as(user)
           raise ActiveRecord::Rollback if refused
         end
-        [(claimed unless refused), refused]
+        [user, (claimed unless refused), refused]
+      end
+
+      def member?(user, account)
+        user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
       end
 
       def refused_as(user)

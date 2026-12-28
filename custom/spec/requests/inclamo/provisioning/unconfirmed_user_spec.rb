@@ -126,6 +126,94 @@ RSpec.describe 'App provisioning: an email registered and never confirmed', type
     end
   end
 
+  # The stranger's request was let in with the session or the key that worked
+  # then, and by the time it is answered the merchant has the store's account.
+  describe 'a request of the stranger under way' do
+    let!(:account) { store_account }
+
+    let!(:strangers) do
+      register(api_only: true)
+      { session: session_of(response), key: { 'api_access_token' => response.parsed_body.dig('data', 'access_token') } }
+    end
+
+    # As the app's request does it, which knows nothing of the stranger's.
+    def claim_and_place
+      asking = Current.user
+      Current.user = nil
+      user = User.from_email(email)
+      Inclamo::Provisioning::Claim.new(user).call
+      create(:account_user, user: user, account: account, role: :administrator)
+    ensure
+      Current.user = asking
+    end
+
+    def claimed_during(controller, action)
+      allow_any_instance_of(controller).to receive(action).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+        claim_and_place
+        original.call(*args)
+      end
+    end
+
+    def expect_withheld(status = :conflict)
+      user = User.from_email(email)
+      expect(user).to be_confirmed
+      expect(response).to have_http_status(status)
+      [user.access_token.token, user.pubsub_token, account.name].each { |after| expect(response.body).not_to include(after) }
+    end
+
+    {
+      'the profile' => [Api::V1::ProfilesController, :show, :get, '/api/v1/profile'],
+      'the profile read anew' => [Api::V1::ProfilesController, :avatar, :delete, '/api/v1/profile/avatar'],
+      'the session' => [DeviseOverrides::TokenValidationsController, :validate_token, :get, '/auth/validate_token']
+    }.each do |what, (controller, action, method, path)|
+      it "is not answered with #{what}" do
+        claimed_during(controller, action)
+
+        public_send(method, path, headers: strangers[:session])
+
+        expect_withheld
+      end
+    end
+
+    it 'is not answered to the API key either' do
+      claimed_during(Api::V1::ProfilesController, :show)
+
+      get '/api/v1/profile', headers: strangers[:key]
+
+      expect_withheld
+    end
+
+    # The key was found, and its user is read after the claim.
+    [[:get, '/api/v1/profile'], [:post, '/api/v1/profile/reset_access_token']].each do |method, path|
+      it "is not let in by a key that was good a moment before: #{path}" do
+        allow(AccessToken).to receive(:find_by).and_wrap_original { |original, *args| original.call(*args).tap { claim_and_place } }
+
+        public_send(method, path, headers: strangers[:key])
+
+        expect_withheld(:unauthorized)
+      end
+    end
+
+    it 'is not answered with an address to upload a file to' do
+      conversation = create(:conversation, account: User.from_email(email).accounts.sole)
+      claimed_during(Api::V1::Accounts::Conversations::DirectUploadsController, :create)
+
+      post "/api/v1/accounts/#{conversation.account_id}/conversations/#{conversation.display_id}/direct_uploads",
+           params: { blob: { filename: 'a.png', byte_size: 1, checksum: 'abc', content_type: 'image/png' } }, headers: strangers[:session]
+
+      expect_withheld
+    end
+
+    it 'is answered as before when nobody was made safe meanwhile' do
+      strangers.each_value do |headers|
+        get '/api/v1/profile', headers: headers
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to include('email' => email, 'confirmed' => false)
+      end
+    end
+  end
+
   describe 'the ways the store\'s request finds them' do
     let(:own_password) { 'OwnPassword1!' }
 

@@ -616,9 +616,12 @@ SELECT user_id, role, created_at FROM account_users WHERE account_id = 17 AND in
 ```
 
 A dashboard open at that moment with an earlier session is refused its next
-request. A live connection it already had to an account of the user is not cut:
-it can go on showing that account's changes to contacts until it drops or the
-web process restarts.
+request. A request it has under way is answered `409`: it shows nothing, and
+changes nothing of the user's sign-in. What else it was making at that moment
+stays, so a webhook, say, can be a second younger than the `user_claimed` row.
+A live connection the dashboard already had to an account of the user is not
+cut: it can go on showing that account's changes to contacts until it drops or
+the web process restarts.
 
 A person you added by hand to an account that is no store's, before they
 confirmed their email, leaves it as well: add them again.

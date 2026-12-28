@@ -125,8 +125,24 @@ When a valid request of the store app gives something to a user who never confir
 
 #### Scenario: A request of the stranger is under way
 
-- **WHEN** the stranger's request to change the password, the email or the API key was let in before the user was made safe and is still running
-- **THEN** it is refused, changes nothing and shows no key
+- **WHEN** the stranger's request to change the password, the email, the second factor or the API key, or to delete the user, was let in before the user was made safe and is still running
+- **THEN** it is refused and changes nothing
+
+#### Scenario: A page of the stranger is under way
+
+- **WHEN** the stranger's request to read their profile or anything else, or to open a live connection, was let in before the user was made safe and is answered after it
+- **THEN** the answer is a refusal, with no API key, no key of live updates and nothing of the store's account in it
+
+#### Scenario: The stranger's letter is opened at the same moment
+
+- **WHEN** the letter that moves the user to the stranger's email is opened just before the app's request that makes or restores the store's account, naming the merchant's email, looks for that user
+- **THEN** the store's account goes to a new user with the merchant's email, and that request gives the user who moved away nothing
+- **AND** a request that finds the account there is, or asks for an entry, is answered that the person is no user of it, and carries no link and no address
+
+#### Scenario: The user was about to be deleted
+
+- **WHEN** an administrator removed the user, confirmed or not, from their last account, and the app's request makes them the store's administrator before the helpdesk has deleted them
+- **THEN** they are not deleted and stay the store's administrator
 
 #### Scenario: The person is no user of the account there is
 

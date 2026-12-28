@@ -84,7 +84,7 @@ module Inclamo
       # is made safe now; a user who is not of the account is not touched.
       def existed(row, account)
         keep_user_limit(account)
-        user = User.from_email(@payload.admin_email)
+        user = Claim.user_of(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
         claimed = claim(user) if member
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
@@ -133,7 +133,7 @@ module Inclamo
       end
 
       def ensure_room_for_admin!(account)
-        user = User.from_email(@payload.admin_email)
+        user = Claim.user_of(@payload.admin_email)
         return if user && AccountUser.exists?(account_id: account.id, user_id: user.id)
         return if UserLimit.room?(account)
 
@@ -153,7 +153,7 @@ module Inclamo
       # confirmation or invitation letter is sent. Nothing of a known and
       # confirmed user is touched.
       def administrator
-        user = User.from_email(@payload.admin_email)
+        user = Claim.user_of(@payload.admin_email)
         if user
           claimed = claim(user)
           return [user, claimed.present?, claimed]

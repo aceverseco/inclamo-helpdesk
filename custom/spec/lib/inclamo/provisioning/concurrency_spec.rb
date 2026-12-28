@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/at_once')
 
 # Two requests for one new store at the same moment. Each thread needs its own
 # database connection and has to see the other's commit, so this example runs
@@ -21,7 +22,7 @@ RSpec.describe Inclamo::Provisioning::Provision do
   after do
     account_ids = Inclamo::ProvisionedAccount.where(shop_domain: domain).pluck(:account_id).compact
     account_ids |= Account.where(name: 'Concurrent Store').pluck(:id)
-    user_ids = User.where(email: emails).pluck(:id)
+    user_ids = User.where(email: [*emails, "owner-#{emails.first}"]).pluck(:id)
     Inclamo::ProvisionedAccount.where(shop_domain: domain).or(Inclamo::ProvisionedAccount.where(account_id: account_ids)).delete_all
     NotificationSetting.where(account_id: account_ids).or(NotificationSetting.where(user_id: user_ids)).delete_all
     AccountUser.where(account_id: account_ids).delete_all
@@ -142,9 +143,10 @@ RSpec.describe Inclamo::Provisioning::Provision do
       expect(user.reload).to be_confirmed
     end
 
-    # The stranger's request is let in with the session that still works while
-    # the claim is not committed, and waits for it to write.
-    it 'gives the holder of the earlier session no API key when they ask for one meanwhile' do
+    # What the stranger's browser is answered while the account is being made.
+    # Their request is let in with the session that still works while the claim
+    # is not committed, and waits for it to write.
+    def stranger_asks_meanwhile(method, path)
       headers = user.create_new_auth_token.slice('access-token', 'token-type', 'client', 'expiry', 'uid')
       claimed = Queue.new
       allow(AccountBuilder).to receive(:new).and_wrap_original do |original, **arguments|
@@ -156,19 +158,79 @@ RSpec.describe Inclamo::Provisioning::Provision do
         ActiveRecord::Base.connection_pool.with_connection do
           claimed.pop
           session = ActionDispatch::Integration::Session.new(Rails.application)
-          session.post('/api/v1/profile/reset_access_token', headers: headers)
+          session.public_send(method, path, headers: headers)
           session.response
         rescue ActiveRecord::StaleObjectError
           nil
         end
       end
 
-      call_together([described_class.new(payload(emails.first))])
-      answer = stranger.value
+      [call_together([described_class.new(payload(emails.first))]).sole, stranger.value]
+    end
+
+    it 'gives the holder of the earlier session no API key when they ask for one meanwhile' do
+      _result, answer = stranger_asks_meanwhile(:post, '/api/v1/profile/reset_access_token')
 
       expect(answer&.status).to be_in([nil, 401, 409])
       expect(answer&.body.to_s).not_to include(user.reload.access_token.token)
       expect(user).to be_confirmed
     end
+
+    it 'does not let the holder of the earlier session delete the user meanwhile' do
+      result, answer = stranger_asks_meanwhile(:delete, '/auth')
+
+      expect(answer&.status).to be_in([nil, 401, 404, 409])
+      expect(user_of_link(result)).to eq(user)
+      expect(user.reload.accounts).to contain_exactly(result.account)
+    end
+
+    # The stranger asked to move the user to an email of their own, and opens
+    # the letter at the same moment: it has moved them and is not committed yet.
+    def while_a_letter_moves_them
+      user.update_columns(unconfirmed_email: emails.second)
+      moved = Queue.new
+      letter = apart do
+        ActiveRecord::Base.transaction do
+          User.find(user.id).confirm
+          moved << true
+          sleep 1
+        end
+      end
+      moved.pop(timeout: 10)
+      yield.tap { letter.join }
+    end
+
+    it 'gives the account to a new user when a letter moves the one there was to another email meanwhile' do
+      result = while_a_letter_moves_them { described_class.new(payload(emails.first)).call }
+
+      expect(user.reload).to have_attributes(email: emails.second, confirmed_at: be_present)
+      expect(user.accounts).to be_empty
+      expect(result.claimed).to be_nil
+      expect(result.account.users.sole).to have_attributes(email: emails.first, confirmed_at: be_present)
+      expect(user_of_link(result)).to eq(result.account.users.sole)
+    end
+
+    it 'lets nobody in when a letter moves the invited user to another email meanwhile' do
+      account = described_class.new(payload("owner-#{emails.first}")).call.account
+      create(:account_user, account: account, user: user, role: :agent, inviter: account.administrators.sole)
+      body = { contract: 1, staff: { email: emails.first, email_verified: true } }.to_json
+
+      result = while_a_letter_moves_them { Inclamo::Provisioning::Entry.new(domain, body).call }
+
+      expect(result).to have_attributes(outcome: 'entry_not_a_user', user_id: nil, claimed: nil)
+      expect(user.reload.email).to eq(emails.second)
+    end
+  end
+
+  # Chatwoot queues the deletion of a person removed from their last account.
+  it 'keeps a user whose deletion was queued before, when it runs meanwhile' do
+    person = create(:user, email: emails.first)
+    request = -> { described_class.new(payload(emails.first)).call }
+    deletion = -> { Inclamo::RemovedAgentJob.perform_now(User.find(person.id)) }
+
+    waited, result, = one_held(AccountBuilder, :new, request, deletion)
+
+    expect(waited).to be(true)
+    expect(person.reload.accounts).to contain_exactly(result.account)
   end
 end
