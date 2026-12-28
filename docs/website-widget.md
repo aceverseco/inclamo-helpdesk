@@ -17,6 +17,10 @@ Behavior links to native inbox **business-hours**, **pre-chat-form**, **csat**, 
 
 Save publishes native and extension values in one transaction. A failing save retains the draft and leaves the previous publication intact. A concurrent publication or native settings edit returns HTTP 409; the editor keeps the unsaved input and offers a reload. Unsaved settings are neither stored in administrator localStorage nor shared with other administrators.
 
+## Online while the AI agent answers
+
+In an inbox the account's AI agent answers in, the widget says "We are online" with the expected reply time at any hour and with nobody of the team online. The inbox's unavailable message is not sent while the agent holds the conversation; after a hand-over Chatwoot's own rule decides again: outside business hours, on the visitor's next message, not within five minutes after a reply (the agent's included), and only on a day no other automatic message (the greeting, the request for an email) was sent in the conversation. The business hours stay the team's: campaigns limited to them and SLA timers go by them as before. An inbox without the agent shows the team's presence and hours as Chatwoot does.
+
 ## Supported settings
 
 - Three enabled starters and six enabled help links, at most 30 stored entries of each kind; stable ids survive reordering. Settings saved earlier with more enabled starters are not rewritten: the website gets the first three in the saved order, and the editor asks to switch the rest off before the next save. Labels: 60 characters; starter messages: 500. Welcome heading: 120; tagline: 255.

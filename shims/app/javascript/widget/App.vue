@@ -26,7 +26,9 @@ import {
 } from './constants/widgetBusEvents';
 import { useDarkMode } from 'widget/composables/useDarkMode';
 import { useRouter } from 'vue-router';
-import { useAvailability } from 'widget/composables/useAvailability';
+// The team's hours, which campaigns for business hours only go by: the
+// overlay's own useAvailability is online whenever the AI agent answers.
+import { useAvailability } from 'widget/composables/useAvailability.chatwoot';
 import { SDK_SET_BUBBLE_VISIBILITY } from '../shared/constants/sharedFrameEvents';
 import { emitter } from 'shared/helpers/mitt';
 
