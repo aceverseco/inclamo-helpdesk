@@ -15,6 +15,7 @@ class Inclamo::Provisioning::EntriesController < Inclamo::Provisioning::StoresCo
   # POST entry: a one-time address for the person, or why not.
   def create
     result = Inclamo::Provisioning::Entry.new(@verdict.shop_domain, request.raw_post).call
+    record_claim(result.claimed, result.account_id)
     record(result.outcome, result.user_id)
     render json: result.body, status: result.status
   rescue Inclamo::Provisioning::Payload::Invalid => e

@@ -29,6 +29,38 @@ super_admin = SuperAdmin.find_by(email: super_email) || SuperAdmin.new(email: su
 super_admin.assign_attributes(password: super_password, password_confirmation: super_password, confirmed_at: Time.current)
 super_admin.save!
 
+# Emails a stranger registered on Chatwoot's sign-up page, which is closed
+# here, and never confirmed: what the store app's requests make of such a user
+# is under test. Each has the password, a session, the API key and the letter
+# that e2e/lib/app.mjs (`registered`) knows. One has a second factor too, one
+# asked for the user to be moved to another email, and one still has the
+# account its registration made, with a colleague in it, who is confirmed.
+registered_password = ENV.fetch('STAND_REGISTERED_PASSWORD')
+registered = lambda do |name, **attributes|
+  email = "e2e-registered-#{name}@example.test"
+  user = User.find_by(email: email) || User.new(email: email)
+  user.skip_confirmation_notification!
+  user.assign_attributes(name: 'E2E Somebody Else', password: registered_password, confirmed_at: nil, confirmation_token: "letter-#{name}", **attributes)
+  user.save!
+  user
+end
+%w[home link keys factor moved outsider twins account entry enforced].each do |name|
+  session = { 'token' => DeviseTokenAuth::TokenFactory.token_hash(registered_password), 'expiry' => 1.day.from_now.to_i }
+  user = registered.call(name, tokens: { 'e2e-registered' => session })
+  AccessToken.find_by!(owner: user).update!(token: "#{name}-#{registered_password}")
+  AccountUser.where(user: user).delete_all
+end
+User.find_by!(email: 'e2e-registered-moved@example.test').update_columns(unconfirmed_email: 'e2e-stranger@example.test')
+User.find_by!(email: 'e2e-registered-factor@example.test').tap do |user|
+  user.enable_two_factor!
+  user.update!(otp_required_for_login: true)
+end
+registered_account = Account.find_or_create_by!(name: 'E2E Registered')
+[User.find_by!(email: 'e2e-registered-account@example.test'),
+ registered.call('colleague', confirmed_at: Time.current, confirmation_token: nil)].each do |user|
+  AccountUser.find_or_create_by!(account: registered_account, user: user) { |member| member.role = :administrator }
+end
+
 # An empty account for onboarding; no customer channel or conversation exists.
 setup_account = Account.find_or_create_by!(name: 'E2E Setup')
 admin = User.find_by!(email: ENV.fetch('STAND_ADMIN_EMAIL'))

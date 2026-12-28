@@ -7,14 +7,15 @@
 // the one-time address the helpdesk answers, as the app would send it there.
 // The stores are invented `myshopify.com` domains of this run, and their
 // people are made by provisioning or invited by those people, so no user of
-// the other files is touched.
+// the other files is touched; two of the invited are emails a stranger
+// registered and never confirmed (e2e/setup.rb).
 //
 // Three scenarios are not here, each named with its reason in the checker:
 // the request limits (the stack runs without Rack::Attack) and the two about
 // the record of attempts and the request log (no address shows them).
 import { test, expect } from '@playwright/test';
 import { createHmac } from 'node:crypto';
-import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi, signInWith } from '../lib/app.mjs';
+import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi, signInWith, registered, openLetter } from '../lib/app.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const store = name => `e2e-${run}-entry-${name}.myshopify.com`;
@@ -165,8 +166,8 @@ test.describe("Only users of the store's account get in", () => {
     const answer = await storeApp.entry(first.domain, { staff: { email: stranger.email } });
 
     expect([answer.status, answer.body, answer.provisioning]).toEqual([403, NOT_A_USER, '1']);
-    // No user came of it: a later provisioning request for that person makes
-    // one, which it tells by the password link it gives only to a person it created.
+    // No confirmed user came of it: a later provisioning request for that person
+    // carries a password link, which one the installation knew would not get.
     const later = await storeApp.provision(store('stranger-later'), { admin: stranger });
     expect(later.status).toBe(201);
     expect(later.body.password_setup_url).toBeTruthy();
@@ -352,6 +353,31 @@ test.describe('A user with a pending invitation gets in', () => {
     const session = await enter(page, await addressFor(first.domain, ivy.email), first.accountId);
 
     expect((await asSession(session, '/api/v1/profile')).body).toMatchObject({ email: ivy.email, confirmed: true });
+  });
+
+  test('A password set before the email was proved', async ({ page }) => {
+    const { first } = await stores();
+    const { email, password: strangers } = registered('entry');
+    expect((await first.api.post(`/api/v1/accounts/${first.accountId}/agents`, { name: 'Entry Registered', email, role: 'agent' })).status).toBe(200);
+
+    const session = await enter(page, await addressFor(first.domain, email), first.accountId);
+
+    expect((await asSession(session, '/api/v1/profile')).body).toMatchObject({ email, confirmed: true });
+    expect((await signInWith(email, strangers)).status).toBe(401);
+  });
+
+  test('The account requires two-factor authentication', async () => {
+    const strict = await storeWithAdministrator('strict', 'sofia');
+    const { email, letter } = registered('enforced');
+    const account = `/api/v1/accounts/${strict.accountId}`;
+    expect((await strict.api.post(`${account}/agents`, { name: 'Entry Enforced', email, role: 'agent' })).status).toBe(200);
+    expect((await strict.api.patch(account, { enforce_mfa: true })).status).toBe(200);
+
+    const answer = await storeApp.entry(strict.domain, { staff: { email } });
+
+    expect([answer.status, answer.body.error]).toEqual([403, 'two_factor']);
+    // The letter the person has still confirms them.
+    expect(await openLetter(letter)).toBe(200);
   });
 });
 

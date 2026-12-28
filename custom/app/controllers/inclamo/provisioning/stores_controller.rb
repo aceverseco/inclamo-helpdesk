@@ -18,6 +18,7 @@ class Inclamo::Provisioning::StoresController < ActionController::API
   # PUT: the store has an account. Create it, find it or restore it.
   def update
     result = Inclamo::Provisioning::Provision.new(Inclamo::Provisioning::Payload.new(request.raw_post, @verdict.shop_domain)).call
+    record_claim(result.claimed, result.account.id)
     record('erasure_cancelled') if result.erasure_cancelled
     record(result.outcome)
     Inclamo::Shopify::AppConnection.after_provisioning(result)
@@ -107,6 +108,19 @@ class Inclamo::Provisioning::StoresController < ActionController::API
   def record(outcome)
     @outcome = outcome
     Inclamo::ProvisioningEvent.record(outcome: outcome, shop_domain: @verdict.shop_domain, request_id: @verdict.request_id)
+  end
+
+  # The request met a user who never confirmed the email and made them safe
+  # (Inclamo::Provisioning::Claim): one entry more beside the request's own,
+  # once, and the accounts the user left, which the record has no place for,
+  # by number in the log.
+  def record_claim(claimed, account_id)
+    return unless claimed
+
+    Inclamo::ProvisioningEvent.record(outcome: 'user_claimed', shop_domain: @verdict.shop_domain, request_id: @verdict.request_id,
+                                      account_id: account_id, user_id: claimed.user_id)
+    Rails.logger.info("[inclamo provisioning] unconfirmed user #{claimed.user_id} made safe for account #{account_id}, " \
+                      "accounts left: #{claimed.left_account_ids.join(', ').presence || 'none'}")
   end
 
   def account_body(row, account)
