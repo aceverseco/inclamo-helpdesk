@@ -24,6 +24,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [app-storefront-chat](app-storefront-chat/spec.md)
 - [call-conversations](call-conversations/spec.md)
 - [conversation-order-panel](conversation-order-panel/spec.md)
+- [google-sign-in](google-sign-in/spec.md)
 - [helpdesk-onboarding](helpdesk-onboarding/spec.md)
 - [helpdesk-visual-theme](helpdesk-visual-theme/spec.md)
 - [in-product-support](in-product-support/spec.md)

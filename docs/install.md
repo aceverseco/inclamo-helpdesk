@@ -225,6 +225,14 @@ hub. Two consequences: the super-admin console does not announce new Chatwoot
 versions, so follow this repository's releases; and Chatwoot's mobile app gets
 no push notifications from the instance.
 
+Nor does the login page load anything from Google, unless you set up sign-in with
+Google for a hosted helpdesk
+([Signing in with Google](app-provisioning-setup.md#signing-in-with-google)).
+Then Google learns the instance's address from the person who signs in, and
+nothing else about it. An instance installed by this page alone has no such
+button. A public Help Center loads what its administrator added to it, such as
+Google's analytics or a YouTube video.
+
 ## Backups
 
 `inclamo-helpdesk-backup.timer` runs `deploy/backup.sh` every night (02:30

@@ -17,11 +17,17 @@ import { useBranding } from 'shared/composables/useBranding';
 import AnalyticsHelper from 'dashboard/helper/AnalyticsHelper';
 import { SESSION_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import { getLoginRedirectURL, getSignupRoute } from 'v3/helpers/AuthHelper';
+import {
+  googleSignInMessage,
+  offersGoogleSignIn,
+  secondFactorToken,
+} from 'dashboard/inclamo/googleSignIn';
 
 // components
 import SimpleDivider from '../../components/Divider/SimpleDivider.vue';
 import FormInput from '../../components/Form/Input.vue';
 import GoogleOAuthButton from '../../components/GoogleOauth/Button.vue';
+import GoogleSignInButton from 'dashboard/inclamo/components/GoogleSignInButton.vue';
 import Spinner from 'shared/components/Spinner.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -45,6 +51,7 @@ export default {
   components: {
     FormInput,
     GoogleOAuthButton,
+    GoogleSignInButton,
     Spinner,
     NextButton,
     SimpleDivider,
@@ -118,6 +125,11 @@ export default {
         Boolean(window.chatwootConfig.googleOAuthClientId)
       );
     },
+    // Our own way in with Google, where the operator set it up. Chatwoot's
+    // above has a client of its own.
+    showGoogleSignIn() {
+      return offersGoogleSignIn();
+    },
     showSignupLink() {
       return (
         window.chatwootConfig.signupEnabled === 'true' ||
@@ -160,6 +172,7 @@ export default {
     },
   },
   created() {
+    this.askForSecondFactor();
     if (this.ssoAuthToken) {
       this.submitLogin();
     }
@@ -170,7 +183,9 @@ export default {
       this.$nextTick(() => {
         const messageKey = ERROR_MESSAGES[this.authError] ?? 'LOGIN.API.UNAUTH';
         // Use a method to get the translated text to avoid dynamic key warning
-        const translatedMessage = this.getTranslatedMessage(messageKey);
+        const translatedMessage =
+          googleSignInMessage(this.authError) ??
+          this.getTranslatedMessage(messageKey);
         useAlert(translatedMessage, { duration: AUTH_ERROR_TOAST_DURATION });
         // wait for idle state
         this.requestIdleCallbackPolyfill(() => {
@@ -182,6 +197,19 @@ export default {
     }
   },
   methods: {
+    // A user with a second factor comes back from Google with a token for the
+    // code form behind the `#`. It is taken out of the address at once, and
+    // with it out of the page's place in the browser's history.
+    askForSecondFactor() {
+      if (!this.showGoogleSignIn) return;
+
+      const token = secondFactorToken(this.$route.hash);
+      if (!token) return;
+
+      this.mfaToken = token;
+      this.mfaRequired = true;
+      this.$router.replace({ query: this.$route.query, hash: '' });
+    },
     getTranslatedMessage(key) {
       // Avoid dynamic key warning by handling each case explicitly
       switch (key) {
@@ -463,7 +491,7 @@ export default {
       v-else
       class="bg-white shadow sm:mx-auto mt-11 sm:w-full sm:max-w-lg dark:bg-n-solid-2 p-11 sm:shadow-lg sm:rounded-lg"
       :class="{
-        'mb-8 mt-15': !showGoogleOAuth,
+        'mb-8 mt-15': !showGoogleOAuth && !showGoogleSignIn,
         'animate-wiggle': loginApi.hasErrored,
       }"
     >
@@ -474,6 +502,7 @@ export default {
             :redirect-url="redirectUrl"
             :sso-account-id="ssoAccountId"
           />
+          <GoogleSignInButton v-if="showGoogleSignIn" />
           <div v-if="showSamlLogin" class="text-center">
             <router-link
               :to="samlLoginRoute"
@@ -489,7 +518,7 @@ export default {
             </router-link>
           </div>
           <SimpleDivider
-            v-if="showGoogleOAuth || showSamlLogin"
+            v-if="showGoogleOAuth || showGoogleSignIn || showSamlLogin"
             :label="$t('COMMON.OR')"
             class="uppercase"
           />

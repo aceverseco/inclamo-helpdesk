@@ -9,7 +9,9 @@
 # (docs/app-store-access.md), which also name the account.
 # `user_claimed` stands beside the outcome of a request that met a user who
 # never confirmed the email (Inclamo::Provisioning::Claim), and names the user
-# and the store's account.
+# and the store's account. A sign-in with Google that met such a user records
+# it alone, without a store or a request id, and names the account the user
+# came in to (Inclamo::GoogleSignInController).
 # ERASURE_OUTCOMES are those of the erasure requests (docs/app-store-erasure.md);
 # `erasure_cancelled` and the completion `erased` are recorded without a request id.
 class Inclamo::ProvisioningEvent < ApplicationRecord

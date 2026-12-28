@@ -132,6 +132,9 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
+# are hidden above, the person's Workspace here, as a whole name.
+Rails.application.config.filter_parameters |= [/\Ahd\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -145,6 +148,12 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.instal
 # A staff member's entry has limits of its own, after those
 # (Inclamo::Provisioning::EntryLimits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.install }
+# So do attempts to come in with Google (Inclamo::GoogleSignIn::Limits). A
+# Google client of which only one value is set is named in the log at start.
+Rails.application.config.after_initialize do
+  Inclamo::GoogleSignIn::Limits.install
+  Inclamo::GoogleSignIn.warn_of_half_a_client
+end
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
 # Chatwoot's webhook sender has no extension hook, so it is prepended here,
@@ -164,6 +173,12 @@ end
 # (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
+# The login page offers to sign in with Google where the operator set it up
+# (Inclamo::GoogleSignIn::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
 end
 
 # Comments under posts and Reels: the dashboard's page says whether this

@@ -66,7 +66,7 @@ module Inclamo
           row.update!(account: account)
           StorefrontChat.create!(row, account)
           Result.new(row: row, account: account, outcome: 'created', admin_is_member: true, claimed: claimed,
-                     password_setup_url: (password_link(user) if no_password))
+                     password_setup_url: (Provisioning.password_link(user) if no_password))
         end
       end
 
@@ -88,7 +88,7 @@ module Inclamo
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
         claimed = claim(user) if member
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
-                   password_setup_url: (password_link(user) if member && (claimed || never_signed_in?(user))))
+                   password_setup_url: (Provisioning.password_link(user) if member && (claimed || never_signed_in?(user))))
       end
 
       # The people of the earlier install may be gone, so the person named now
@@ -111,7 +111,7 @@ module Inclamo
         membership = AccountUser.find_or_initialize_by(account_id: account.id, user_id: user.id)
         membership.update!(role: :administrator)
         Result.new(row: row, account: account, outcome: 'restored', admin_is_member: true, claimed: claimed, erasure_cancelled: cancelled,
-                   password_setup_url: (password_link(user) if no_password || never_signed_in?(user)))
+                   password_setup_url: (Provisioning.password_link(user) if no_password || never_signed_in?(user)))
       end
 
       # The store's account was erased (or is being erased): a new one is made
@@ -124,7 +124,7 @@ module Inclamo
         row.update!(account: account, state: 'active', erase_after: nil, erased_at: nil)
         StorefrontChat.create!(row, account)
         Result.new(row: row, account: account, outcome: 'created', admin_is_member: true, claimed: claimed,
-                   password_setup_url: (password_link(user) if no_password))
+                   password_setup_url: (Provisioning.password_link(user) if no_password))
       end
 
       # The limit the request states, when it states one; null removes it.
@@ -185,13 +185,6 @@ module Inclamo
 
       def known_timezone?
         @payload.timezone.present? && TZInfo::Timezone.all_identifiers.include?(@payload.timezone)
-      end
-
-      # The helpdesk's own password page with a Devise reset token made now:
-      # single use, and valid for the installation's `reset_password_within`.
-      def password_link(user)
-        token = user.send(:set_reset_password_token)
-        "#{Provisioning.helpdesk_url}/app/auth/password/edit?#{{ reset_password_token: token }.to_query}"
       end
     end
   end

@@ -8,10 +8,13 @@
 # (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta's Graph API lists
 # the published posts of the test Pages and answers for their access and
 # subscriptions, and knows WhatsApp numbers and takes their messages
-# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). Never for an instance that
-# serves real customers: the proxy sees the store's access token, the stand-in
-# app creates accounts for whoever reaches it, and Chatwoot is let reach private
-# addresses so that it can call the stand-in.
+# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). A stand-in for Google's sign-in
+# says who a person is for the helpdesk that offers it
+# (e2e/stand-in-google/server.mjs). Never for an instance that serves real
+# customers: the proxy sees the store's access token, the stand-in app creates
+# accounts for whoever reaches it, the stand-in Google signs anybody in as
+# anybody, and Chatwoot is let reach private addresses so that it can call the
+# stand-in.
 #
 #   docker compose -f dev/docker-compose.yaml -f dev/docker-compose.e2e.yaml up -d
 x-e2e: &e2e
@@ -149,6 +152,53 @@ services:
       - FB_APP_SECRET=${FB_APP_SECRET:-}
     volumes:
       - ../e2e/stand-in-meta:/meta:ro
+    restart: unless-stopped
+  # Google's page to choose an account and its token address, for the helpdesk
+  # below: it knows that helpdesk's client and its one redirect address.
+  stand-in-google:
+    image: node:24-alpine
+    command: node /google/server.mjs
+    environment:
+      - PORT=8094
+      - INCLAMO_GOOGLE_CLIENT_ID=e2e-google-client
+      - INCLAMO_GOOGLE_CLIENT_SECRET=${E2E_GOOGLE_CLIENT_SECRET:-}
+      - REDIRECT_URIS=http://rails-google:3000/inclamo/google/callback
+    volumes:
+      - ../e2e/stand-in-google:/google:ro
+    restart: unless-stopped
+  # The same helpdesk as a hosted installation whose operator set up signing in
+  # with Google (docs/app-provisioning-setup.md), on the same database. That way
+  # in is open only with request limits on, which every other test needs off, so
+  # it has a process of its own. Google's two addresses are the stand-in's
+  # (honoured only with INCLAMO_E2E=1); the client's secret is made for the
+  # stack. Started as the one below is.
+  rails-google:
+    profiles: ['google']
+    extra_hosts:
+      - 'graph.facebook.com:127.0.0.1'
+    image: ${HELPDESK_IMAGE:-chatwoot/chatwoot:v4.19.1-ce}
+    env_file: ${HELPDESK_ENV_FILE:-.env}
+    environment:
+      - NODE_ENV=production
+      - RAILS_ENV=production
+      - INSTALLATION_ENV=docker
+      - INCLAMO_E2E=1
+      - ENABLE_RACK_ATTACK=true
+      - FRONTEND_URL=http://rails-google:3000
+      - INCLAMO_SHOPIFY_BASE_URL=http://shopify-proxy:8080
+      - INCLAMO_APP_URL=http://stand-in-app:8091/helpdesk
+      - INCLAMO_META_GRAPH_URL=http://stand-in-meta:8093
+      - INCLAMO_GOOGLE_CLIENT_ID=e2e-google-client
+      - INCLAMO_GOOGLE_CLIENT_SECRET=${E2E_GOOGLE_CLIENT_SECRET:-}
+      - INCLAMO_GOOGLE_AUTHORIZE_URL=http://stand-in-google:8094/o/oauth2/v2/auth
+      - INCLAMO_GOOGLE_TOKEN_URL=http://stand-in-google:8094/token
+    entrypoint: docker/entrypoints/rails.sh
+    command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - storage:/app/storage
     restart: unless-stopped
   # The same helpdesk as an installation whose operator set no provisioning
   # secret (every self-hosted one), on the same database. It has no approval for

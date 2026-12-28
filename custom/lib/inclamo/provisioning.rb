@@ -89,6 +89,13 @@ module Inclamo
         ENV.fetch('FRONTEND_URL', '').strip.chomp('/')
       end
 
+      # The helpdesk's own password page with a Devise reset token made now:
+      # single use, and valid for the installation's `reset_password_within`.
+      def password_link(user)
+        token = user.send(:set_reset_password_token)
+        "#{helpdesk_url}/app/auth/password/edit?#{{ reset_password_token: token }.to_query}"
+      end
+
       def store_domain(text)
         domain = text.to_s.strip.downcase
         domain if SHOP_DOMAIN.match?(domain)

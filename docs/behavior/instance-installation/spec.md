@@ -93,12 +93,17 @@ Files attached to conversations SHALL be kept outside the containers, in the con
 
 ### Requirement: The instance reports nothing about itself to third parties
 
-The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub.
+The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub. Where the operator set up sign-in with Google, Google SHALL learn the instance's address from the person who uses it, and nothing else about the instance; where the operator did not, the login page SHALL load nothing from Google.
 
 #### Scenario: Daily jobs and onboarding send nothing to the hub
 
 - **WHEN** the instance completes onboarding and runs its daily scheduled jobs
 - **THEN** no request leaves the instance for Chatwoot's hub
+
+#### Scenario: Google was not set up
+
+- **WHEN** somebody opens the login page of an instance whose operator did not set up sign-in with Google
+- **THEN** the page loads nothing from Google
 
 ### Requirement: Nightly backups leave the machine encrypted
 

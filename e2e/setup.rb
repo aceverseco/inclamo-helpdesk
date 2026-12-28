@@ -34,19 +34,21 @@ super_admin.save!
 # is under test. Each has the password, a session, the API key and the letter
 # that e2e/lib/app.mjs (`registered`) knows. One has a second factor too, one
 # asked for the user to be moved to another email, and one still has the
-# account its registration made, with a colleague in it, who is confirmed.
+# account its registration made, with a colleague in it, who is confirmed. One
+# is at gmail.com, for signing in with Google, and can be nobody's: Google gives
+# out no address with a hyphen.
 registered_password = ENV.fetch('STAND_REGISTERED_PASSWORD')
-registered = lambda do |name, **attributes|
-  email = "e2e-registered-#{name}@example.test"
+registered = lambda do |name, at: 'example.test', **attributes|
+  email = "e2e-registered-#{name}@#{at}"
   user = User.find_by(email: email) || User.new(email: email)
   user.skip_confirmation_notification!
   user.assign_attributes(name: 'E2E Somebody Else', password: registered_password, confirmed_at: nil, confirmation_token: "letter-#{name}", **attributes)
   user.save!
   user
 end
-%w[home link keys factor moved outsider twins account entry enforced].each do |name|
+%w[home link keys factor moved outsider twins account entry enforced google].each do |name|
   session = { 'token' => DeviseTokenAuth::TokenFactory.token_hash(registered_password), 'expiry' => 1.day.from_now.to_i }
-  user = registered.call(name, tokens: { 'e2e-registered' => session })
+  user = registered.call(name, at: name == 'google' ? 'gmail.com' : 'example.test', tokens: { 'e2e-registered' => session })
   AccessToken.find_by!(owner: user).update!(token: "#{name}-#{registered_password}")
   AccountUser.where(user: user).delete_all
 end
