@@ -9,7 +9,8 @@
 // tried, through the one every other file uses, on the same database. The
 // stores and people are of this run; one email a stranger registered and never
 // confirmed (e2e/setup.rb). The gmail.com addresses can be nobody's: Google
-// gives out none with a hyphen.
+// gives out none with a hyphen. Two tests are about the process where people
+// can make an account too (e2e/tests/website-sign-up.spec.mjs).
 //
 // All attempts here come from one network address, which may start 30 in five
 // minutes: a test starts one or two, and "Too many attempts" names addresses
@@ -20,7 +21,10 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { totp, nextStep } from '../lib/authenticator.mjs';
-import { google, googleHelpdeskUrl, isGoogles } from '../lib/google.mjs';
+import {
+  google, googleHelpdeskUrl, isGoogles, pressTheButton, comeWithGoogle, sessionOf, profileOf, signedIn, turnedAway, roles, setPasswordAndFactor,
+} from '../lib/google.mjs';
+import { PAGE_SAYS, SIGN_UP_PAGE, onSignUpPage, signUpHelpdeskUrl, signUpQuickly } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const person = (name, at = 'gmail.com') => ({ email: `e2e-${run}-google-${name}@${at}`, name: `Google ${name[0].toUpperCase()}${name.slice(1)}` });
@@ -53,20 +57,6 @@ async function invite(store, { email, name }) {
   return invited.body;
 }
 
-// From the login page to Google's.
-async function pressTheButton(page) {
-  await page.goto(`${helpdesk}/app/login`);
-  await page.getByRole('link', { name: 'Sign in with Google' }).click();
-  await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
-}
-
-// The whole way: Google knows the account and the person chooses it.
-async function comeWithGoogle(page, email, account = {}) {
-  await google.account(email, account);
-  await pressTheButton(page);
-  await page.getByRole('link', { name: email, exact: true }).click();
-}
-
 // The way as far as the address Google sends the browser back to, not opened.
 async function answerOfGoogle(page, email) {
   await google.account(email);
@@ -78,39 +68,6 @@ async function answerOfGoogle(page, email) {
   expect(address.startsWith(`${helpdesk}${CALLBACK}?`)).toBe(true);
   return address;
 }
-
-// The dashboard's session in the browser, as its script reads it; null when none.
-async function sessionOf(page) {
-  const cookie = (await page.context().cookies(helpdesk)).find(entry => entry.name === 'cw_d_session_info');
-  if (!cookie) return null;
-  const all = JSON.parse(decodeURIComponent(cookie.value));
-  return Object.fromEntries(['access-token', 'token-type', 'client', 'expiry', 'uid'].map(name => [name, all[name]]));
-}
-
-async function profileOf(session) {
-  const response = await fetch(`${helpdesk}/api/v1/profile`, { headers: session });
-  return response.ok ? response.json() : null;
-}
-
-// The dashboard of the account, and the person's profile as their session reads it.
-async function signedIn(page, accountId) {
-  await expect(page).toHaveURL(new RegExp(`/app/accounts/${accountId}(/|$)`), { timeout: 45_000 });
-  const session = await sessionOf(page);
-  expect(session).not.toBeNull();
-  const profile = await profileOf(session);
-  expect(profile).not.toBeNull();
-  return profile;
-}
-
-// The login page with its message, when it has one, and nobody signed in.
-async function turnedAway(page, message) {
-  if (message) await expect(page.getByText(message).first()).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page).toHaveURL(`${helpdesk}/app/login`);
-  expect(await sessionOf(page)).toBeNull();
-}
-
-const roles = profile => profile.accounts.map(account => [account.id, account.role]);
 
 test.describe.configure({ mode: 'serial' });
 
@@ -134,6 +91,17 @@ test.describe('The login page offers Google and creates nothing', () => {
     expect(await page.evaluate(() => window.chatwootConfig.googleOAuthClientId)).toBe('');
   });
 
+  test('A person who signed up on the website comes back', async ({ page }) => {
+    const { email } = person('back');
+    const { accountId, landed } = await signUpQuickly(email, `e2e-${run}-google-back.example`);
+    expect(accountId, landed).not.toBeNull();
+
+    // With nothing kept from then, and never a password.
+    await comeWithGoogle(page, email, {}, signUpHelpdeskUrl());
+
+    expect(roles(await signedIn(page, accountId, signUpHelpdeskUrl()))).toEqual([[accountId, 'administrator']]);
+  });
+
   test('An unknown e-mail on the login page', async ({ page }) => {
     const store = await storeOf('merchant');
     const stranger = person('stranger');
@@ -146,6 +114,18 @@ test.describe('The login page offers Google and creates nothing', () => {
     expect(await invite(store, stranger)).toMatchObject({ confirmed: false, name: stranger.name });
     await comeWithGoogle(page, stranger.email);
     expect(roles(await signedIn(page, store.accountId))).toEqual([[store.accountId, 'agent']]);
+  });
+
+  test('An unknown e-mail while sign-up is open', async ({ page }) => {
+    const store = await storeOf('merchant');
+    const visitor = person('visitor');
+
+    await comeWithGoogle(page, visitor.email, { name: 'Named by Google' }, signUpHelpdeskUrl());
+
+    await onSignUpPage(page, PAGE_SAYS.noAccount);
+    await expect(page).toHaveURL(`${signUpHelpdeskUrl()}${SIGN_UP_PAGE}?notice=no-account`);
+    // Nothing came of it here either.
+    expect(await invite(store, visitor)).toMatchObject({ confirmed: false, name: visitor.name });
   });
 });
 
@@ -313,29 +293,14 @@ test.describe('The second factor is not skipped', () => {
 
     await comeWithGoogle(page, newcomer.email);
 
-    // First a password, by a link that works once.
-    await expect(page).toHaveURL(/\/app\/auth\/password\/edit\?reset_password_token=/, { timeout: 45_000 });
-    expect(await sessionOf(page)).toBeNull();
-    const link = page.url();
-    await page.locator('input[name="password"]').fill(password('newcomer'));
-    await page.locator('input[name="confirm_password"]').fill(password('newcomer'));
-    await page.getByTestId('submit_button').click();
-    await expect(page.locator('input[name="email_address"]')).toBeVisible({ timeout: 45_000 });
-    expect(await sessionOf(page)).toBeNull();
+    // First a password, by a link that works once, then the second factor, and
+    // no session on the way.
+    let link;
+    await setPasswordAndFactor(page, newcomer.email, password('newcomer'), async () => {
+      expect(await sessionOf(page)).toBeNull();
+      link ??= page.url();
+    });
     expect(await setPassword(link, password('another'))).toBe(422);
-
-    // Then the second factor, which the login page sets up.
-    await page.locator('input[name="email_address"]').fill(newcomer.email);
-    await page.locator('input[name="password"]').fill(password('newcomer'));
-    const answered = page.waitForResponse(response => new URL(response.url()).pathname === '/auth/sign_in');
-    await page.getByTestId('submit_button').click();
-    const { secret } = await (await answered).json();
-    await expect(page.getByRole('heading', { name: 'Set up two-factor authentication' })).toBeVisible();
-    expect(await sessionOf(page)).toBeNull();
-    await page.locator('input[maxlength="6"]').fill(totp(secret));
-    await page.getByRole('button', { name: 'Verify & Continue' }).click();
-    await page.locator('input[type="checkbox"]').check();
-    await page.getByRole('button', { name: 'Complete Setup' }).click();
 
     // Only then the account.
     const profile = await signedIn(page, store.accountId);

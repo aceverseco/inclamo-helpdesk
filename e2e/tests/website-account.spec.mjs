@@ -3,10 +3,11 @@
 // on that.
 //
 // The accounts are made by the operator's command, run in the helpdesk's own
-// image (e2e/operator/server.mjs); no page makes one yet. The websites and the
-// people are invented and of this run. The email of the person a stranger
-// invited is one that e2e/setup.rb registered and nobody confirmed, so the
-// password, the session and the API key from before can be tried afterwards.
+// image (e2e/operator/server.mjs); those people make on their own page are in
+// website-sign-up.spec.mjs. The websites and the people are invented and of
+// this run. The email of the person a stranger invited is one that e2e/setup.rb
+// registered and nobody confirmed, so the password, the session and the API key
+// from before can be tried afterwards.
 // The words of a new inbox are the tests' own, in Ukrainian alone
 // (e2e/fixtures/website_inbox_texts.json).
 //

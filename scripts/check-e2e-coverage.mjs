@@ -74,6 +74,7 @@ const FILES = {
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
   'website-account': ['website-account.spec.mjs'],
+  'website-sign-up': ['website-sign-up.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -139,6 +140,12 @@ const ELSEWHERE = {
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
   'website-account › A person has one account of their own › Two attempts at once':
     'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
+  'website-sign-up › Website sign-up is closed unless the operator opens it › A captcha key is missing':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/page_spec.rb (both addresses are unknown without each of the settings, and nothing is made) and custom/spec/lib/inclamo/website_sign_up_spec.rb (each missing setting closes it and is named by the command, without a value)',
+  'website-sign-up › One sign-up makes one account › Something fails half-way':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/website_sign_up/account_spec.rb ("meets a failure half-way: nothing is left, and the next attempt makes all")',
+  'website-sign-up › Attempts are recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/log_spec.rb (one line for every outcome, and nothing personal or secret in any line)',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':

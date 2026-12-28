@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isGoogles } from '../lib/google.mjs';
+import { SIGN_UP_PAGE, SIGN_UP_START, isCaptchas } from '../lib/signUp.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -606,6 +607,22 @@ test('Google was not set up', async ({ page }) => {
   }
   await expectHealthy();
   expect((await http.get(`${origin}${googleStart}`, { failOnStatusCode: false })).status()).toBe(404);
+});
+
+test('Sign-up was not opened', async ({ page }) => {
+  test.setTimeout(minutes(5));
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.goto(`${origin}/app/login`);
+  await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter(isCaptchas)).toEqual([]);
+  await expect(page.getByTestId('inclamo-website-sign-up')).toHaveCount(0);
+  expect((await http.get(`${origin}${SIGN_UP_PAGE}`, { failOnStatusCode: false })).status()).toBe(404);
+  expect((await http.post(`${origin}${SIGN_UP_START}`, { failOnStatusCode: false })).status()).toBe(404);
+  const settings = run(`${call} compose exec -T rails bundle exec rake inclamo:sign_in:status`);
+  expect(settings).toContain('INCLAMO_SIGNUP_GOOGLE: missing');
+  expect(settings).toContain('Website sign-up with Google is closed.');
 });
 
 test('An invitation reaches the agent', async ({ page }) => {

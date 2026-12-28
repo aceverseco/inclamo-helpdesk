@@ -1,11 +1,14 @@
-// The operator of the test stack at the server's command line: runs the
+// The operator of the test stack. At the server's command line they run the
 // command that makes a website account (docs/app-provisioning-setup.md, "An
-// account for a website") as a process of its own in the helpdesk's image, with
-// the settings of that helpdesk, and hands a test what it printed. It runs
-// that one command and nothing else.
+// account for a website"), as a process of its own in the helpdesk's image with
+// the settings of that helpdesk, and hand a test what it printed; that one
+// command and nothing else. And they have the chat the helpdesk posts its alarms
+// to (ALERT_WEBHOOK_URL).
 //
 //   POST /website-account  { email, website, language, hosted }
 //     → { status, stdout, stderr }
+//   POST /chat             { text }: a line for the chat, as a webhook takes it
+//   GET  /chat             → { lines }: the lines so far, oldest first
 //
 // `hosted: false` runs it as on an installation whose operator set no secret of
 // a store app. For a test stack only: whoever reaches it can make accounts.
@@ -27,11 +30,22 @@ const make = ({ email, website, language, hosted = true }) =>
     );
   });
 
-async function answer(request) {
-  if (request.method !== 'POST' || request.url !== '/website-account') return [404, { error: 'not_found' }];
+const chat = [];
+
+async function read(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  return [200, await make(JSON.parse(Buffer.concat(chunks).toString('utf8')))];
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function answer(request) {
+  const route = `${request.method} ${request.url}`;
+  if (route === 'POST /website-account') return [200, await make(await read(request))];
+  if (route === 'GET /chat') return [200, { lines: chat }];
+  if (route !== 'POST /chat') return [404, { error: 'not_found' }];
+
+  chat.push((await read(request)).text);
+  return [200, {}];
 }
 
 createServer(async (request, response) => {

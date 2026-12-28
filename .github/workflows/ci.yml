@@ -150,6 +150,8 @@ jobs:
         run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/whatsapp.test.mjs
       - name: The stand-in for Google signs and refuses as Google's pages say
         run: node --test e2e/stand-in-google/server.test.mjs
+      - name: The stand-in for hCaptcha answers and refuses as hCaptcha's guide says
+        run: node --test e2e/stand-in-captcha/server.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot
