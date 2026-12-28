@@ -55,6 +55,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [store-data-rules](store-data-rules/spec.md)
 - [team-queues](team-queues/spec.md)
 - [tiktok-shop-channel](tiktok-shop-channel/spec.md)
+- [website-account](website-account/spec.md)
 - [website-widget-experience](website-widget-experience/spec.md)
 - [website-widget-settings](website-widget-settings/spec.md)
 - [whatsapp-cloud-support](whatsapp-cloud-support/spec.md)

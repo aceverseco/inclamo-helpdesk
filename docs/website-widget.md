@@ -50,7 +50,7 @@ A visitor may talk to the account's AI agent by voice in the browser, from a "Ta
 
 ## What a new hosted account starts with
 
-The website inbox the helpdesk makes for a new account (the storefront chat of a store the operator's app provisioned, `docs/app-provisioning-setup.md`) starts ready to use. The contract is `docs/behavior/default-website-widget/spec.md`. One class makes it, `Inclamo::Provisioning::WebsiteInbox`; any other way of making hosted accounts is to call the same one.
+The website inbox the helpdesk makes for a new account (the storefront chat of a store the operator's app provisioned, or the inbox of an account that belongs to a website, both in `docs/app-provisioning-setup.md`) starts ready to use. The contract is `docs/behavior/default-website-widget/spec.md`. One class makes it, `Inclamo::Provisioning::WebsiteInbox`; any other way of making hosted accounts is to call the same one.
 
 | Value | Start |
 | --- | --- |
