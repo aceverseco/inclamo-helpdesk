@@ -49,6 +49,10 @@ RSpec.describe 'The deletion of a website account', type: :request do
   it 'in the operator\'s console leaves no record, and the person, who stays, can get another' do
     first = make
     create(:conversation, account: first.account, inbox: first.account.inboxes.sole)
+    # Rows that hold an account back: the setup was opened and finished, and a
+    # right of the AI changed (Custom::DeleteObjectJob removes them first).
+    Inclamo::SetupState.create!(account: first.account, completed_at: Time.current)
+    Inclamo::AiPolicy.create!(account: first.account, action: 'cancel', mode: 'forbidden')
     console = create(:super_admin)
 
     sign_in(console, scope: :super_admin)
@@ -57,7 +61,7 @@ RSpec.describe 'The deletion of a website account', type: :request do
     perform_enqueued_jobs(only: DeleteObjectJob)
 
     expect(Account.exists?(first.account.id)).to be(false)
-    expect(Inclamo::WebsiteAccount.count).to eq(0)
+    expect([Inclamo::WebsiteAccount, Inclamo::SetupState, Inclamo::AiPolicy].map(&:count)).to eq([0, 0, 0])
     expect(User.from_email(email)).to eq(first.user)
     expect_another(first.account)
   end

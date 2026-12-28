@@ -107,10 +107,19 @@ module Inclamo
         end
       end
 
-      # The overlay's tables whose rows hold an account back: an erasure
-      # deletes their rows of the account before the account itself.
+      # The overlay's tables whose rows hold an account back: whatever deletes
+      # an account deletes its rows of these first (Erasure::Store, and
+      # Custom::DeleteObjectJob for every other way).
       def holding_account
         LIST.select { |table, columns| columns['account_id'] == :restrict && KEPT.exclude?(table) }.keys
+      end
+
+      # Deletes the account's rows of these tables: of the ones that hold it
+      # back, unless others are named.
+      def delete_rows(account_id, tables = holding_account)
+        tables.each do |table|
+          connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE account_id = #{connection.quote(Integer(account_id))}")
+        end
       end
 
       def connection
