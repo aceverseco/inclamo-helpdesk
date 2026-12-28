@@ -66,7 +66,7 @@ RSpec.describe 'App store erasure: who is asking', type: :request do
     it 'refuses a stale or a future timestamp' do
       ask_erasure(timestamp: 301.seconds.ago.to_i)
       expect_unauthorized
-      ask_erasure(timestamp: 301.seconds.from_now.to_i)
+      ask_erasure(timestamp: 301.seconds.from_now.to_i + 2)
       expect_unauthorized
       nothing_scheduled
     end

@@ -2,10 +2,11 @@
 
 # Voice in the website widget (capability website-widget-experience;
 # docs/ai-connector.md §1.5). A widget offers its "Talk to us" button only
-# while three things hold: the inbox's `voice` setting is on, the installation
+# while four things hold: the inbox's `voice` setting is on, the installation
 # names the account in INCLAMO_WIDGET_VOICE_ACCOUNTS (account ids separated by
-# commas, or `*`; empty by default, so no account has voice), and the
-# account's AI agent answers in the inbox, the one that can take the call.
+# commas, or `*`; empty by default, so no account has voice), the account's AI
+# agent answers in the inbox, the one that can take the call, and the AI
+# service has not said that voice is off (capability widget-voice-availability).
 # The voice endpoint checks the same, then the page the widget is framed in.
 module Inclamo::WebsiteWidget::Voice
   ACCOUNTS_VARIABLE = 'INCLAMO_WIDGET_VOICE_ACCOUNTS'
@@ -25,12 +26,14 @@ module Inclamo::WebsiteWidget::Voice
   end
 
   # The connection that answers the inbox's voice sessions, or nil while the
-  # switch is off, the account is not in the rollout or no agent answers.
+  # switch is off, the account is not in the rollout, no agent answers or the
+  # AI service can take no calls.
   def connection_offering(inbox, settings = nil)
     settings ||= Inclamo::WebsiteWidget.find_by(inbox_id: inbox.id)&.settings || {}
     return unless settings['voice'] == true && rollout?(inbox.account_id)
 
-    connection_for(inbox)
+    record = connection_for(inbox)
+    record if record&.voice_available?
   end
 
   # Whether the page the widget is framed in is the inbox's site: its host is

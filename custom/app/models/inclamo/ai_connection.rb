@@ -69,6 +69,17 @@ class Inclamo::AiConnection < ApplicationRecord
     active? && answering_inbox_ids.include?(inbox_id.to_i)
   end
 
+  # Whether the AI service can take voice calls now, as it was last known: at
+  # the moment kept with "off", voice is back by itself (Inclamo::Ai::VoiceState).
+  def voice_available?(at: Time.current)
+    !voice_off || (voice_off_until.present? && voice_off_until <= at)
+  end
+
+  # That state as the row was read with it, for a write over nothing newer.
+  def voice_columns
+    { voice_off: voice_off, voice_off_until: voice_off_until, voice_off_reason: voice_off_reason }
+  end
+
   def reload(...)
     forget_answering_inbox_ids
     super

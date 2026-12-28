@@ -177,6 +177,20 @@ RSpec.describe 'App admin entry: limits', type: :request do
       end
     end
 
+    it 'counts by the address the application reads, for people behind one proxy too' do
+      with_modified_env INCLAMO_APP_PROVISIONING_ENTRY_OPEN_LIMIT: '1' do
+        person = browser.merge('X-Forwarded-For' => '198.51.100.1')
+        get "/inclamo/entry/#{SecureRandom.urlsafe_base64(32)}", headers: person
+        url = given_url
+
+        open_entry(url, headers: person.merge('REMOTE_ADDR' => '203.0.113.10'))
+        expect(dashboard_session).to be_nil
+
+        open_entry(url, headers: browser.merge('X-Forwarded-For' => '198.51.100.2'))
+        expect(dashboard_session).to be_present
+      end
+    end
+
     it 'leaves Chatwoot\'s limit on password sign-ins from one address as it is' do
       6.times do |index|
         post '/auth/sign_in', params: { email: 'alex@example.test', password: "wrong-#{index}" }, headers: outside, as: :json

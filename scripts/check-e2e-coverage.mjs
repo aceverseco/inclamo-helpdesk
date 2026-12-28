@@ -26,6 +26,7 @@ const FILES = {
   'helpdesk-visual-theme': ['dashboard-theme.spec.mjs'],
   'website-widget-experience': ['website-widget-experience.spec.mjs'],
   'website-widget-settings': ['website-widget-settings.spec.mjs'],
+  'widget-voice-availability': ['widget-voice-availability.spec.mjs'],
   'workspace-brand-logo': ['workspace-brand-logo.spec.mjs'],
   'shopify-connection': ['shopify-connection.spec.mjs'],
   'conversation-order-panel': ['order-panel-reading.spec.mjs', 'order-panel-actions.spec.mjs'],
@@ -79,8 +80,14 @@ const FILES = {
 const ELSEWHERE = {
   'website-widget-experience › Voice from the home screen › Visitor blocks the microphone':
     'the browser asks for the microphone only after the widget joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("asks its helpdesk for a session, joins it, and only then turns the microphone on" and "says the microphone is blocked when the browser refuses it, and leaves the call")',
+  'website-widget-experience › Voice from the home screen › The agent does not join':
+    'the widget waits for the agent only after it joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says it listens only once the agent is in the room" and "leaves and says voice is not available when the agent does not join")',
+  'website-widget-experience › Voice from the home screen › The browser holds the sound back':
+    'needs the voice of an agent on a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says when the browser holds the sound back, and turns it on with a press")',
   'website-widget-experience › Voice from the home screen › Account is not in the rollout':
     'the test installation names every account in INCLAMO_WIDGET_VOICE_ACCOUNTS, as the other voice scenarios need; covered by custom/spec/requests/api/v1/accounts/inclamo/website_widgets_spec.rb ("offers the voice button only with the switch on, the account in the rollout and the AI agent answering in the inbox"), custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb (voice_off for an account the installation does not name) and shims/app/javascript/dashboard/inclamo/specs/WebsiteWidgetVoice.spec.js ("is not shown for an account outside the rollout")',
+  'widget-voice-availability › The operator can follow the state › A merchant asks where the button went':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_voice_spec.rb ("has a line for each change of the state, and none for a message said again", "has a line for each refused message, also when one of Chatwoot\'s own checks refused it", "has other in the place of a reason that is no short code, and never its text") and custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb ("leaves a line with the AI service\'s code and the moment voice is back, and nothing about the visitor")',
   'agent-inbox-selection › A change is never left half done › The helpdesk fails after the AI service accepted':
     'needs the helpdesk to fail inside its own transaction after the AI service accepted, which nothing the tests drive can cause; covered by custom/spec/lib/inclamo/ai/change_inboxes_spec.rb ("keeps the earlier inboxes, asks the AI service to take the earlier list back and says the change was not completed") and custom/spec/requests/api/v1/accounts/inclamo/ai_connection_inboxes_spec.rb ("answers 500 when the change was not completed, and the next read says so")',
   "app-provisioned-account › A new administrator can set a password of their own › The link's time has passed":
