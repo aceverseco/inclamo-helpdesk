@@ -56,6 +56,8 @@ module Inclamo
         # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
         # ids only.
         'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
+        # How a website's account was made: it goes with the account.
+        'inclamo_website_accounts' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }
       }.freeze
