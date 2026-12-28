@@ -1,0 +1,78 @@
+# website-account
+
+Behavior contract for this source revision.
+
+An account of a hosted helpdesk that belongs to a website and not to a Shopify
+store: what it starts with, what is kept about how it was made, and who counts
+as having one already. In this version the operator makes it, by a command
+(`docs/app-provisioning-setup.md`); no page offers one.
+
+### Requirement: A website account is made whole
+
+When a website account is made for a person whose email was just proved, the helpdesk SHALL create, all together or not at all: a confirmed user with that email and the name given (the email when none is given) when no user has it; an account named after the website's host, in the language given; the person as its administrator; the website inbox every new hosted account starts with (`default-website-widget`), for that website; and the record of how it was made. No letter SHALL be sent. A new user SHALL have no password anybody knows. A user who never confirmed the email SHALL first be made safe as `app-provisioned-account` says for an unconfirmed user. The account SHALL open in the dashboard without Chatwoot's first-run questions.
+
+#### Scenario: A new person
+
+- **WHEN** a website account is made for a new email and `example.com`
+- **THEN** that person is administrator of the account "example.com", which has one website inbox for `https://example.com`, and no letter was sent
+
+#### Scenario: Something fails half-way
+
+- **WHEN** the inbox cannot be created
+- **THEN** no user, no account and no record exist, and the next attempt makes all of them
+
+### Requirement: A person has one account of their own
+
+A person's own account SHALL be one they belong to without having been invited by anybody. No website account SHALL be made for a person who has one. An account they were only invited to SHALL NOT count, whether or not they ever came in there; such a membership SHALL stay with its role when their own account is made.
+
+#### Scenario: A store's administrator
+
+- **WHEN** a website account is asked for a person whose store's account was made by the store app
+- **THEN** nothing is made, and their accounts and password are as they were
+
+#### Scenario: A stranger invited the address
+
+- **WHEN** an administrator of another account added a person's address as an agent, nobody opened the invitation, and a website account is made for that person
+- **THEN** they are administrator of a new account of their own, no password or session from before works, and they are still an agent of the other account
+
+#### Scenario: Two attempts at once
+
+- **WHEN** two attempts for the same person arrive at the same moment
+- **THEN** one user and one website account exist
+
+### Requirement: A website account has at most 5 users
+
+A website account SHALL start with a limit of 5 users, the administrator included. Who is refused SHALL be told that the helpdesk has as many users as it allows and that a user has to be removed first, and SHALL NOT be sent to Shopify.
+
+#### Scenario: The sixth user
+
+- **WHEN** the administrator invites four people and then a fifth
+- **THEN** the four are added, and the fifth is refused with a text that does not name Shopify
+
+### Requirement: The record goes with the account
+
+The helpdesk SHALL keep, for each website account, who it was made for, when, which way, in which language, and the version and time of the terms accepted, and SHALL keep no email, name or network address there. The record SHALL be deleted together with the account, by an erasure as by the operator's console, and SHALL NOT stop either. A person whose website account was deleted SHALL be able to get another.
+
+#### Scenario: The account is deleted
+
+- **WHEN** the operator deletes a website account and another is made for the same person
+- **THEN** nothing of the first record is left, and the new account is empty
+
+#### Scenario: The person is deleted
+
+- **WHEN** the user a website account was made for is deleted and the account stays
+- **THEN** the record stays without the person, and the account still counts as a website account
+
+### Requirement: The operator can make a website account
+
+On a hosted installation (one with the store app's shared secret) the operator SHALL be able to make a website account by a command on the server, whether or not sign-up is open. The record SHALL say that the operator made it, and name no terms. The command SHALL answer with the account's number and, for a person without a password, a link to set one, which works once and SHALL NOT be written to any log. Elsewhere it SHALL be refused.
+
+#### Scenario: Our own account before the opening
+
+- **WHEN** sign-up is closed and the operator runs the command for an address of their team and a website
+- **THEN** the account exists as sign-up would make it, and the person sets a password with the link and signs in
+
+#### Scenario: A self-hosted installation
+
+- **WHEN** the command is run on an installation without the store app's shared secret
+- **THEN** it is refused and nothing is made

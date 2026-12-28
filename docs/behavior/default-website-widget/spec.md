@@ -2,12 +2,12 @@
 
 Behavior contract for this source revision.
 
-A new account of a hosted helpdesk, one the operator's store app made, gets a
-website chat that is ready to use: a look, voice switched on and, when the
-operator has approved words for them, a greeting and starter buttons in the
-account's language. Every part of it is the merchant's to change. The words
-and the accounts that may offer voice are the operator's
-(`docs/website-widget.md`).
+A new account of a hosted helpdesk, one the operator's store app made or one
+that belongs to a website (`website-account`), gets a website chat that is
+ready to use: a look, voice switched on and, when the operator has approved
+words for them, a greeting and starter buttons in the account's language. Every
+part of it is the merchant's to change. The words and the accounts that may
+offer voice are the operator's (`docs/website-widget.md`).
 
 ### Requirement: A new hosted account's website inbox starts ready
 

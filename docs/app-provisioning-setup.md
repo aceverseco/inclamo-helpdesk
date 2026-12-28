@@ -7,8 +7,9 @@ suspends it when the app is removed from the store and restores it when the
 app returns. What the app sends and what it is answered is the contract in
 `docs/app-provisioning.md`; what the helpdesk promises is the behavior contract
 [app-provisioned-account](behavior/app-provisioned-account/spec.md). This page
-is the installation's side: the secret, its rotation, the limits, the record
-and the task for accounts made by hand.
+is the installation's side: the secret, its rotation, the limits, the record,
+the task for accounts made by hand and the one for
+[an account of a website](#an-account-for-a-website) without a store.
 
 An installation that does not set the secret has none of this. Its
 addresses under `/inclamo/provisioning/` answer `404` like any unknown address,
@@ -489,6 +490,62 @@ to undo a link.
 The task works whether or not the secret is set, so accounts can be linked
 before provisioning is turned on.
 
+## An account for a website
+
+An account of a hosted helpdesk can belong to a website and not to a Shopify
+store (behavior contract [website-account](behavior/website-account/spec.md)).
+In this version one task makes it, for accounts of the operator's own, such as
+the team's: do not make one for a client this way, since nobody accepts your
+terms on it.
+
+```sh
+bundle exec rails 'inclamo:website_accounts:make[person@example.com,example.com,en]'
+```
+
+The arguments are the person's email, the website and the language, one of
+Chatwoot's codes (`en`, `uk`, `pt_BR`). Nobody proves the email here: be sure
+that it is the person's. The website is read as `https://` and its host, so
+`example.com` and `https://example.com/shop` are the same; a name in other
+letters is given in its `xn--` form.
+
+All of this is made together or not at all: the person's user, confirmed and
+without a letter; the account, named after the host, with 5 users at most and
+the person as its administrator; its website inbox, as
+[every new hosted account starts with](website-widget.md#what-a-new-hosted-account-starts-with);
+and the record. Its business hours are off, since nobody gave a time zone. The
+task answers:
+
+```
+Account 42 is made for https://example.com.
+The person sets a password with this link. It works once, for 6 hours:
+https://helpdesk.example.com/app/auth/password/edit?reset_password_token=...
+```
+
+- **The link signs in whoever opens it.** It is printed here and written to no
+  log, so give it to the person over a channel you trust. Run the task in the
+  running container, with `docker compose exec`: what a container made for one
+  command (`docker compose run`) prints is kept in Docker's own log until that
+  container is removed.
+- **One person, one account of their own.** A person who has one, made by the
+  store app, by a registration, in the super admin console or by this task, gets
+  no other: the task says `Nothing was made` and that account's number. An
+  account somebody only invited them to does not count.
+- Run it again for a person who never signed in, and it prints a new link; the
+  earlier one stops working. A person who has signed in gets none.
+- A user who never confirmed the email is made safe first, as
+  [below](#an-email-registered-and-never-confirmed).
+- It is refused without `INCLAMO_APP_PROVISIONING_SECRET`, and for an email, a
+  website or a language it cannot read, and then changes nothing.
+
+The log has one line for each run, by numbers:
+
+```
+[inclamo] website account made: account 42, user 7, by operator
+```
+
+The account can be tied to a store later with `inclamo:provisioning:link`
+(above). It stays a website account.
+
 ## The settings a storefront chat starts with
 
 A storefront chat is a website inbox with Chatwoot's defaults, except that it
@@ -552,7 +609,9 @@ do not. While the account has as many users as its limit, an invitation
 text that names the limit and points to a paid plan in the app, in place of
 Chatwoot's "Account limit exceeded. Please purchase more licenses". Nobody is
 removed when the limit is lower than the number of users the account already
-has; only new invitations are refused. A store that installs the app again,
+has; only new invitations are refused. An account that belongs to a website
+starts with a limit of 5, and its text points nobody to Shopify: it says that a
+user has to be removed first. A store that installs the app again,
 named by a person who is not a user of its full account, is refused as
 `user_limit_reached` and nothing changes: the account stays suspended, and an
 erasure the app asked for while the store was gone stays scheduled and runs on
@@ -708,6 +767,9 @@ itself. The accounts the user left are in the web process's log, by number:
 [inclamo provisioning] unconfirmed user 42 made safe for account 17, accounts left: 12
 ```
 
+A row without a store and a request id is of
+[an account for a website](#an-account-for-a-website), made for such a user.
+
 Next to `created` there is nothing more to do: the user had no place in the
 store's account before. Next to `existed`, `restored` or `entry_given` they may
 have had one, with whatever sign-in they held then. If they were its
@@ -777,6 +839,12 @@ LIMIT 50;
   password link, a website token or a key. Rows older than 90
   days are removed once a day by `Inclamo::ProvisioningEventsCleanupJob`, on
   the `scheduled_jobs` queue of the normal Sidekiq schedule.
+- `inclamo_website_accounts`: one row per account that belongs to a website,
+  with the user it was made for, the way (`operator` for the task above), the
+  account's language at that moment, the version and the time of the terms the
+  person accepted (empty for `operator`) and the time it was made. It holds no
+  email, no name and no network address. It is deleted with its account,
+  whichever way that goes; when the user is deleted it stays without them.
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.
