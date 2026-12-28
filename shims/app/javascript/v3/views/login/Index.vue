@@ -22,6 +22,10 @@ import {
   offersGoogleSignIn,
   secondFactorToken,
 } from 'dashboard/inclamo/googleSignIn';
+import {
+  offersWebsiteSignUp,
+  WEBSITE_SIGN_UP_PATH,
+} from 'dashboard/inclamo/websiteSignUp';
 
 // components
 import SimpleDivider from '../../components/Divider/SimpleDivider.vue';
@@ -73,6 +77,7 @@ export default {
     return {
       replaceInstallationName,
       inclamoLogo: '/brand-assets/inclamo-logo-combined.jpg',
+      websiteSignUpPath: WEBSITE_SIGN_UP_PATH,
       v$: useVuelidate(),
     };
   },
@@ -129,6 +134,10 @@ export default {
     // above has a client of its own.
     showGoogleSignIn() {
       return offersGoogleSignIn();
+    },
+    // Our own sign-up page takes the place of Chatwoot's form.
+    showWebsiteSignUp() {
+      return offersWebsiteSignUp();
     },
     showSignupLink() {
       return (
@@ -446,9 +455,24 @@ export default {
       <h2 class="mt-6 text-3xl font-medium text-center text-n-slate-12">
         {{ replaceInstallationName($t('LOGIN.TITLE')) }}
       </h2>
-      <p v-if="showSignupLink" class="mt-3 text-sm text-center text-n-slate-11">
+      <p
+        v-if="showWebsiteSignUp || showSignupLink"
+        class="mt-3 text-sm text-center text-n-slate-11"
+      >
         {{ $t('COMMON.OR') }}
-        <router-link :to="signupRoute" class="lowercase text-link text-n-brand">
+        <a
+          v-if="showWebsiteSignUp"
+          :href="websiteSignUpPath"
+          data-testid="inclamo-website-sign-up"
+          class="lowercase text-link text-n-brand"
+        >
+          {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
+        </a>
+        <router-link
+          v-else
+          :to="signupRoute"
+          class="lowercase text-link text-n-brand"
+        >
           {{ $t('LOGIN.CREATE_NEW_ACCOUNT') }}
         </router-link>
       </p>

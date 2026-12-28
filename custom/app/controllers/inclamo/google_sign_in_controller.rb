@@ -5,6 +5,10 @@
 # person's browser back to. Browser redirects, not an API; while the operator
 # has not set it up neither address is known (custom/config/routes.rb).
 #
+# An attempt of the sign-up page (capability website-sign-up,
+# Inclamo::WebsiteSignUp) comes back here too: who the person is and where they
+# are led are its own, the ways to come in are the same.
+#
 # Every way on is a bare Location. `redirect_to` would write the address to
 # the log, and it may carry an attempt's state, a token or a password link.
 class Inclamo::GoogleSignInController < ActionController::Base
@@ -28,7 +32,7 @@ class Inclamo::GoogleSignInController < ActionController::Base
   def callback
     attempt = taken_attempt
     identity = Inclamo::GoogleSignIn::Identity.new(Inclamo::GoogleSignIn::Exchange.identity_token(authorization_code), attempt)
-    let_in Inclamo::GoogleSignIn::Admission.new(identity).call
+    let_in admission(identity).call
   rescue Inclamo::GoogleSignIn::Refused => e
     turn_away e.outcome
   end
@@ -49,12 +53,21 @@ class Inclamo::GoogleSignInController < ActionController::Base
   # browser's own attempt can still be finished.
   def taken_attempt
     attempts = Inclamo::GoogleSignIn::Attempt
-    attempt = attempts.take(params[:state], cookies[attempts::COOKIE])
-    refuse attempt.outcome unless attempt.valid?
-    cookies.delete(attempts::COOKIE, path: Inclamo::GoogleSignIn::CALLBACK_PATH)
-    # Nothing else is started here yet.
-    refuse :attempt_unknown unless attempt.purpose == attempts::SIGN_IN
-    attempt
+    cookie = attempts.own_cookie(params[:state])
+    cookie = attempts::COOKIE unless cookies.key?(cookie)
+    @attempt = attempts.take(params[:state], cookies[cookie])
+    refuse @attempt.outcome unless @attempt.valid?
+    cookies.delete(cookie, path: Inclamo::GoogleSignIn::CALLBACK_PATH)
+    refuse :attempt_unknown unless [attempts::SIGN_IN, attempts::SIGN_UP].include?(@attempt.purpose)
+    @attempt
+  end
+
+  def signing_up?
+    @attempt&.purpose == Inclamo::GoogleSignIn::Attempt::SIGN_UP
+  end
+
+  def admission(identity)
+    signing_up? ? Inclamo::WebsiteSignUp::Admission.new(identity, @attempt.carried) : Inclamo::GoogleSignIn::Admission.new(identity)
   end
 
   def authorization_code
@@ -108,7 +121,19 @@ class Inclamo::GoogleSignInController < ActionController::Base
 
   def turn_away(outcome, result = nil)
     note outcome, result
-    go_to Inclamo::GoogleSignIn.login_page(LOGIN_PAGES.fetch(outcome, :failed))
+    go_to page_after(outcome)
+  end
+
+  # The page the person came from. While people can sign up, the one for that
+  # is also where the login page sends a person without an account. A user the
+  # login page would refuse is told so there.
+  def page_after(outcome)
+    sign_up = Inclamo::WebsiteSignUp
+    if sign_up.open?
+      return sign_up.page_after(outcome, language: @attempt.carried['language']) if signing_up? && outcome != :refused
+      return sign_up.page_after(outcome) if outcome == :no_account
+    end
+    Inclamo::GoogleSignIn.login_page(LOGIN_PAGES.fetch(outcome, :failed))
   end
 
   def go_to(address)
@@ -120,6 +145,8 @@ class Inclamo::GoogleSignInController < ActionController::Base
   def note(outcome, result)
     user = result&.user
     account_id = user&.active_account_user&.account_id
+    return Inclamo::WebsiteSignUp.note(outcome, user_id: user&.id, account_id: account_id, made: result&.made) if signing_up?
+
     line = ["outcome: #{outcome}", ("user: #{user.id}" if user), ("account: #{account_id}" if account_id), made_safe(result, account_id)]
     Rails.logger.info("[inclamo google sign-in] #{line.compact.join(', ')}")
   end

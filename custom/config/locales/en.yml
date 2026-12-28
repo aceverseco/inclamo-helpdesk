@@ -492,3 +492,30 @@ en:
         reminder_data_request: "Reminder: a shopper asked for a copy of their data on %{date}. Answer the shopper and mark the request answered."
       errors:
         forbidden: Only an administrator can act on a request about a shopper's data.
+    # The page on which a person makes an account without a Shopify store
+    # (custom/app/views/inclamo/website_sign_up). `notices` are what it says to
+    # a person who comes back to it or whose form stops there.
+    website_sign_up:
+      title: Create your Inclamo Helpdesk account
+      line: Free for up to 5 people. No card needed.
+      website: Your website
+      accept_html: "I accept %{terms} and %{privacy}"
+      terms: the terms
+      privacy: the privacy policy
+      button: Continue with Google
+      shopify: Have a Shopify store? Install the Inclamo app, and the account is made there.
+      languages:
+        en: English
+        uk: Українська
+      notices:
+        no_account: There is no account with this e-mail yet. Create one here.
+        other_mailbox: Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password.
+        throw_away: Please use a permanent e-mail address.
+        too_many_today: We cannot create more accounts today. Please come back tomorrow.
+        try_again: That did not work. Please try again.
+        website_unreadable: This does not look like the address of a website. Enter it like example.com.
+        terms_missing: To continue, please accept the terms and the privacy policy.
+        terms_changed: The terms have changed. Please read them and accept them again.
+        too_many_attempts:
+          one: Too many attempts from your network. Please try again in %{count} minute.
+          other: Too many attempts from your network. Please try again in %{count} minutes.

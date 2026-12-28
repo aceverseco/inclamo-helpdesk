@@ -6,7 +6,7 @@
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
 # TikTok Shop's signed webhook and authorization callback, the two addresses
-# of signing in with Google.
+# of signing in with Google and the two of signing up on the website.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -50,6 +50,14 @@ end
 constraints(->(_request) { Inclamo::GoogleSignIn.open? }) do
   get '/inclamo/sign-in/google', to: 'inclamo/google_sign_in#start', format: false
   get '/inclamo/google/callback', to: 'inclamo/google_sign_in#callback', format: false
+end
+
+# Making an account without a Shopify store (Inclamo::WebsiteSignUp): the page,
+# and where its form leads. Asked at each request too, and closed unless the
+# operator opened it. Google sends the browser back to the address above.
+constraints(->(_request) { Inclamo::WebsiteSignUp.open? }) do
+  get '/inclamo/sign-up', to: 'inclamo/website_sign_up#show', format: false
+  post '/inclamo/sign-up/google', to: 'inclamo/website_sign_up#google', format: false
 end
 
 # Signed delivery of validated website-widget images.

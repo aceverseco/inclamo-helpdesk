@@ -15,8 +15,10 @@ module Inclamo
     #   - its `nonce` comes back inside Google's identity token, so a token made
     #     for another attempt is not taken (Identity).
     module Attempt
-      # What an attempt may be for.
+      # What an attempt may be for: coming in from the login page, or making an
+      # account on the sign-up page (WebsiteSignUp).
       SIGN_IN = 'sign_in'
+      SIGN_UP = 'sign_up'
 
       LIFETIME = 15.minutes
       KEY = 'INCLAMO_GOOGLE_ATTEMPT::%<digest>s'
@@ -63,6 +65,14 @@ module Inclamo
       # a link followed from another site, which `lax` lets through.
       def cookie(issued, request)
         { value: issued.browser_token, path: CALLBACK_PATH, httponly: true, same_site: :lax, secure: request.ssl?, expires: LIFETIME.from_now }
+      end
+
+      # The cookie's name for an attempt to sign up. A person may have the
+      # sign-up page open in two tabs, and both end in their one account, so
+      # each attempt has a cookie of its own. The login page's button has COOKIE
+      # for all of its presses: a later one takes the place of the one before.
+      def own_cookie(state)
+        "#{COOKIE}_#{digest(state).first(16)}"
       end
 
       def digest(value)

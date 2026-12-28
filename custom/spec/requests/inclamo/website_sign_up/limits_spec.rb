@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require Rails.root.join('custom/spec/support/website_sign_up_requests')
+
+# How many attempts to sign up one network address may make: five in half an
+# hour. The day's number for the whole installation is in account_spec.rb.
+RSpec.describe 'Website sign-up: attempts from one network address', type: :request do
+  include_context 'with website sign-up'
+
+  let(:captcha) { a_request(:post, WebsiteSignUpRequests::CAPTCHA_URL) }
+
+  # The half hour a limit counts starts at fixed times: here ten minutes into
+  # one.
+  before { travel_to(Time.zone.at((Time.now.to_i / 1800 * 1800) + 600)) }
+
+  def continue_from(address = '203.0.113.9', headers: {}, **)
+    continue_with_google(headers: { 'REMOTE_ADDR' => address }.merge(headers), **)
+  end
+
+  def at_google?
+    response.location.to_s.start_with?('https://accounts.google.com/')
+  end
+
+  # The page again, with the time to come back and what was entered.
+  def expect_refused(line = 'Too many attempts from your network. Please try again in 20 minutes.')
+    expect(response).to have_http_status(:too_many_requests)
+    expect(response.headers['Retry-After']).to eq('1200')
+    expect(response.headers['Cache-Control']).to eq('no-store')
+    expect(said).to eq(line)
+    expect(document.at_css("[name='sign_up[website]']")['value']).to eq('example.com')
+    expect(response.location).to be_nil
+  end
+
+  it 'refuses the sixth with the time to try again, and takes one from another address' do
+    5.times do
+      continue_from
+      expect(at_google?).to be(true)
+    end
+
+    continue_from
+    expect_refused
+    expect(captcha).to have_been_made.times(5)
+    expect(attempt_keys.size).to eq(5)
+
+    continue_from('203.0.113.10')
+    expect(at_google?).to be(true)
+  end
+
+  it 'says it in the language of the page' do
+    6.times { continue_from(lang: 'uk') }
+
+    expect_refused('Забагато спроб із вашої мережі. Спробуйте, будь ласка, ще раз через 20 хвилин.')
+    expect(document.at_css('html')['lang']).to eq('uk')
+  end
+
+  it 'counts an attempt the page turned back too, and is over after half an hour' do
+    5.times { continue_from(website: 'my shop') }
+    continue_from
+    expect_refused
+
+    travel_to(30.minutes.from_now) { continue_from }
+
+    expect(at_google?).to be(true)
+  end
+
+  it 'counts the visitor and not the web server in front, and takes no address a visitor names for themselves' do
+    in_front = '10.0.0.2'
+    5.times { |number| continue_from(in_front, headers: { 'HTTP_X_FORWARDED_FOR' => "192.0.2.#{number}, 198.51.100.7" }) }
+    expect(at_google?).to be(true)
+
+    continue_from(in_front, headers: { 'HTTP_X_FORWARDED_FOR' => '192.0.2.200, 198.51.100.7' })
+    expect_refused
+    continue_from(in_front, headers: { 'HTTP_X_FORWARDED_FOR' => '198.51.100.8' })
+    expect(at_google?).to be(true)
+  end
+
+  it 'holds neither the page, nor signing in, nor the way back from Google' do
+    continue_from
+    attempt = asked
+    5.times { continue_from }
+    expect_refused
+
+    get WebsiteSignUpRequests::PAGE, headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+    expect(response).to have_http_status(:ok)
+    get GoogleSignInRequests::START, headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+    expect(at_google?).to be(true)
+    @asked = attempt
+    stub_google(token: identity_token)
+    get GoogleSignInRequests::CALLBACK, params: { state: attempt['state'], code: GoogleSignInRequests::CODE },
+                                        headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+    expect(dashboard_session).to be_present
+  end
+
+  it 'is the operator\'s to change, and five again for a number that does not read' do
+    with_modified_env(INCLAMO_SIGNUP_ADDRESS_LIMIT: '2') do
+      2.times { continue_from }
+      expect(at_google?).to be(true)
+      continue_from
+      expect_refused
+    end
+
+    ['', '0', '-1', 'many'].each do |number|
+      with_modified_env(INCLAMO_SIGNUP_ADDRESS_LIMIT: number) { continue_from }
+      expect(at_google?).to be(true)
+      Rack::Attack.cache.store.clear
+    end
+  end
+
+  it 'counts nothing while sign-up is closed' do
+    with_modified_env(INCLAMO_SIGNUP_GOOGLE: nil) { 6.times { continue_from } }
+    expect(response).to have_http_status(:not_found)
+
+    continue_from
+
+    expect(at_google?).to be(true)
+  end
+end

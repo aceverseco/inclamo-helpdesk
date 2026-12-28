@@ -30,9 +30,11 @@ RSpec.describe Inclamo::GoogleSignIn do
     task.invoke
   end
 
-  # Runs the command and checks that no value is in what it prints.
+  # Runs the command and checks that no value is in what it prints. After these
+  # lines come those of signing up on the website
+  # (custom/spec/lib/inclamo/website_sign_up_spec.rb).
   def expect_status(*lines)
-    expect { run }.to output("#{lines.join("\n")}\n").to_stdout
+    expect { run }.to output("#{(lines + Inclamo::WebsiteSignUp.status).join("\n")}\n").to_stdout
     values.each_value { |value| expect(lines.join).not_to include(value) }
   end
 

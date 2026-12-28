@@ -138,6 +138,9 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
 # are hidden above, the person's Workspace here, as a whole name.
 Rails.application.config.filter_parameters |= [/\Ahd\z/]
+# The sign-up page (Inclamo::WebsiteSignUp): the website a person names, and the
+# captcha's answer, which its script sends under two names.
+Rails.application.config.filter_parameters |= ['sign_up.website', /\A(?:h-captcha|g-recaptcha)-response\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -159,6 +162,12 @@ Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.i
 Rails.application.config.after_initialize do
   Inclamo::GoogleSignIn::Limits.install
   Inclamo::GoogleSignIn.warn_of_half_a_client
+end
+# And attempts to make an account (Inclamo::WebsiteSignUp::Limits). A sign-up
+# the operator switched on while something it needs is missing is named too.
+Rails.application.config.after_initialize do
+  Inclamo::WebsiteSignUp::Limits.install
+  Inclamo::WebsiteSignUp.warn_when_it_stays_closed
 end
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
@@ -186,6 +195,21 @@ end
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
 end
+
+# On a hosted installation Chatwoot's own registration is closed, whatever its
+# setting says (Inclamo::ClosedRegistration), and the login page links to our
+# sign-up page while that is open (Inclamo::WebsiteSignUp::LoginPageConfig).
+# None of these has an extension hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  GlobalConfigService.singleton_class.prepend(Inclamo::ClosedRegistration::Setting)
+  Api::V1::AccountsController.prepend(Inclamo::ClosedRegistration::Form)
+  DeviseOverrides::OmniauthCallbacksController.prepend(Inclamo::ClosedRegistration::Google)
+  DashboardController.prepend(Inclamo::WebsiteSignUp::LoginPageConfig)
+end
+
+# Chatwoot looks a new user's picture up in a job that is given their email,
+# and ActiveJob writes a job's arguments to the log. Nobody's email is there.
+Rails.application.config.to_prepare { Avatar::AvatarFromGravatarJob.log_arguments = false }
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one

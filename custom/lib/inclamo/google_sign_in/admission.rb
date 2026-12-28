@@ -24,6 +24,14 @@ module Inclamo
 
       REFUSED = %i[no_account refused].freeze
 
+      # How a user who may come in does so (4 to 6), from the login page and
+      # from the sign-up page (WebsiteSignUp::Admission).
+      def self.way_in(user)
+        return :code_asked if user.mfa_enabled?
+
+        user.mfa_enforcement_pending? ? :password_page : :signed_in
+      end
+
       def initialize(identity)
         @identity = identity
       end
@@ -46,9 +54,8 @@ module Inclamo
       def outcome_for(user)
         return :no_account unless user && AccountUser.exists?(user_id: user.id)
         return :refused unless user.active_for_authentication?
-        return :code_asked if user.mfa_enabled?
 
-        user.mfa_enforcement_pending? ? :password_page : :signed_in
+        Admission.way_in(user)
       end
     end
   end

@@ -10,8 +10,11 @@ module Inclamo
     class Identity
       ISSUERS = %w[https://accounts.google.com accounts.google.com].freeze
       GMAIL = '@gmail.com'
+      MAX_NAME = 255
 
-      attr_reader :email
+      # `name` is nil when Google gives none. Only somebody new gets it
+      # (WebsiteSignUp); a user keeps the one they have.
+      attr_reader :email, :name
 
       # Raises Refused with the first thing that is wrong.
       def initialize(token, attempt)
@@ -23,6 +26,7 @@ module Inclamo
         refuse(:email_unverified) unless claims['email_verified'] == true
 
         @email = Provisioning::EntryPayload.email(claims['email']) || refuse(:email_unreadable)
+        @name = claims['name'].strip.first(MAX_NAME).presence if claims['name'].is_a?(String)
         @workspace = claims['hd']
       end
 

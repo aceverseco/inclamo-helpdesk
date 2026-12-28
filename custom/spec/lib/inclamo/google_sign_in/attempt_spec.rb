@@ -74,4 +74,14 @@ RSpec.describe Inclamo::GoogleSignIn::Attempt do
     expect(plain[:expires]).to be_within(1.minute).of(15.minutes.from_now)
     expect(secure[:secure]).to be(true)
   end
+
+  it 'can have a cookie of its own, by a name that says nothing of its state' do
+    another = described_class.issue(purpose: described_class::SIGN_UP)
+    name = described_class.own_cookie(issued.state)
+
+    expect(name).to match(/\Ainclamo_google_attempt_\h{16}\z/)
+    expect(described_class.own_cookie(issued.state)).to eq(name)
+    expect(described_class.own_cookie(another.state)).not_to eq(name)
+    expect(issued.state.downcase).not_to include(name.last(16))
+  end
 end
