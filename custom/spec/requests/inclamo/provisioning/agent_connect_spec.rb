@@ -31,7 +31,7 @@ RSpec.describe 'App agent connection: connecting', type: :request do
       record = connection_of(account)
       expect(response).to have_http_status(:created)
       expect(answer).to eq(
-        'contract' => 1, 'state' => 'connected', 'outcome' => 'connected', 'inbox_ids' => [storefront.id],
+        'contract' => 2, 'state' => 'connected', 'outcome' => 'connected', 'inbox_ids' => [storefront.id],
         'phone_inbox_id' => record.phone_inbox_id, 'connected_at' => record.connected_at.utc.iso8601
       )
       expect(Inbox.find(record.phone_inbox_id)).to have_attributes(name: 'Phone', channel_type: 'Channel::Api', account_id: account.id)
@@ -142,7 +142,7 @@ RSpec.describe 'App agent connection: connecting', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(answer).to eq(
-        'contract' => 1, 'state' => 'connected', 'outcome' => 'existed', 'inbox_ids' => [storefront.id],
+        'contract' => 2, 'state' => 'connected', 'outcome' => 'existed', 'inbox_ids' => [storefront.id],
         'phone_inbox_id' => record.phone_inbox_id, 'connected_at' => record.connected_at.utc.iso8601
       )
       expect(registration).to have_been_requested.once
@@ -314,7 +314,7 @@ RSpec.describe 'App agent connection: connecting', type: :request do
     it 'refuses another contract version, a body that is not JSON and a missing token, before any request' do
       registration = stub_ai_registration
 
-      connect_agent(with: { contract: 2 })
+      connect_agent(with: { contract: 3 })
       expect(answer).to include('error' => 'contract_unsupported')
       connect_agent(body: 'not json')
       expect(answer).to include('error' => 'contract_unsupported')

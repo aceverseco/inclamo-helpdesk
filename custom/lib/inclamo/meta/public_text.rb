@@ -162,7 +162,7 @@ module Inclamo
       def like_sizes_or_prices?(values)
         values.max < 200 || values.min >= 1000 || values.all? { |value| (value % 5).zero? || value % 10 == 9 }
       end
-      private_class_method :private_part, :plain, :phone?, :figures?, :quantity?, :range?, :row?, :like_sizes_or_prices?
+      private_class_method :private_part, :phone?, :figures?, :quantity?, :range?, :row?, :like_sizes_or_prices?
     end
   end
 end

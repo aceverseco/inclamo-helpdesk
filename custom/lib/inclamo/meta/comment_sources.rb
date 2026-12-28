@@ -32,7 +32,7 @@ module Inclamo
         by = row.activated_by
         {
           activated_at: row.activated_at.utc.iso8601, activated_by: by && { id: by.id, name: by.available_name },
-          modes: row.modes.slice(*Comments::CHOSEN, *Comments::FIXED.keys),
+          modes: row.every_mode, no_answer: row.no_answer,
           subscription: { status: row.subscription_status, problem: row.subscription_problem, checked_at: row.subscription_checked_at&.utc&.iso8601 }
         }
       end

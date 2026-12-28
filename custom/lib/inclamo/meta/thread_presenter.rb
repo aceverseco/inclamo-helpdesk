@@ -22,7 +22,8 @@ module Inclamo
                                   .includes(:updated_by).index_by(&:key)
         presenter = BindingPresenter.new(Shopify::ProductFacts.new(Shopify::Catalogue.new(@account_id)), bindings.values)
         latest = latest_comments(rows)
-        rows.map { |row| summary(row, latest[row.id], bindings, presenter) }
+        ai = ThreadAi.new(@account_id, rows)
+        rows.map { |row| summary(row, latest[row.id], bindings, presenter).merge(ai.of(row)) }
       end
 
       # One thread with its comments, the oldest first, and whether Meta takes

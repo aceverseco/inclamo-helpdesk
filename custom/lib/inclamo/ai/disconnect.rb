@@ -27,6 +27,8 @@ module Inclamo
           hand_over(record)
           Ai.remove_bot(bot)
           record.update!(state: 'disconnected', disconnected_at: Time.current, removal_error: nil)
+          # What it has not sent under posts yet (capability meta-comment-drafts).
+          MetaCommentTurn.of_account(@account.id).end_overtaken
           tell_service(record, token)
           record
         end

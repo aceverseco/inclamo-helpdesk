@@ -10,7 +10,7 @@ module Inclamo
       class InvalidCursor < StandardError; end
 
       PER_PAGE = 25
-      FILTERS = %w[all needs_reply answered hidden].freeze
+      FILTERS = %w[all needs_reply answered hidden drafts handed].freeze
       QUERY_LIMIT = 200 # characters
       # The time and the id of the last row of a page: a thread that moves up
       # meanwhile neither repeats a row further on nor hides one.
@@ -53,28 +53,35 @@ module Inclamo
         MetaComment.where(thread_id: @threads.select(:id)).where.not(kind: 'store').find_by(id: id)
       end
 
+      # One of the AI's turns in them, or nil.
+      def turn(id)
+        MetaCommentTurn.where(thread_id: @threads.select(:id)).find_by(id: id)
+      end
+
       private
 
       # { filter => SQL }. A hidden question nobody answered is not waiting,
-      # and it is not answered either.
+      # and it is not answered either. Handed to people is what still waits for
+      # them: with an answer it leaves by itself.
       def conditions
         @conditions ||= begin
           waiting = having(MetaComment.waiting)
           answered = having(MetaComment.where(kind: 'question').where.not(state: 'deleted').where.not(answered_at: nil))
           {
             'all' => having(MetaComment.where.not(state: 'deleted')), 'needs_reply' => waiting,
-            'answered' => "(#{answered} AND NOT #{waiting})", 'hidden' => having(MetaComment.where(state: 'hidden'))
+            'answered' => "(#{answered} AND NOT #{waiting})", 'hidden' => having(MetaComment.where(state: 'hidden')),
+            'drafts' => having(MetaCommentTurn.where(state: 'draft')), 'handed' => "(inclamo_meta_comment_threads.owner <> 'ai' AND #{waiting})"
           }
         end
       end
 
-      def having(comments)
-        "EXISTS (#{comments.where('inclamo_meta_comments.thread_id = inclamo_meta_comment_threads.id').select('1').to_sql})"
+      def having(rows)
+        "EXISTS (#{rows.where("#{rows.table_name}.thread_id = inclamo_meta_comment_threads.id").select('1').to_sql})"
       end
 
       def with_facts(rows)
         facts = conditions.except('all').map { |name, condition| "#{condition} AS #{name}" }
-        rows.select('inclamo_meta_comment_threads.*', *facts).preload(:source, :post)
+        rows.select('inclamo_meta_comment_threads.*', *facts).preload(:source, :post, :assignee)
       end
 
       def counts(found)

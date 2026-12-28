@@ -18,7 +18,7 @@ import { explain, loginFor, stateOf } from './source';
 import { t } from '../i18n';
 
 const { accountId } = useAccount();
-// { app, receiver, sources }, as the helpdesk gave it last.
+// { app, receiver, ai, sources }, as the helpdesk gave it last.
 const page = ref(null);
 const loading = ref(false);
 const failed = ref('');
@@ -154,6 +154,21 @@ const retry = async source => {
   }
 };
 
+const chooseNoAnswer = async (source, noAnswer) => {
+  if (!begin('no_answer', source)) return;
+  try {
+    const { data } = await commentsApi.setNoAnswer(source.id, noAnswer);
+    putSource(data.source);
+    useAlert(t(`COMMENTS.NO_ANSWER.SAVED.${data.source.setup.no_answer}`));
+  } catch (error) {
+    say(explain(error), source);
+    await load();
+  } finally {
+    working.value = null;
+    keepFocus(source.id);
+  }
+};
+
 // The source the wizard was opened for.
 let inWizard = null;
 const setUp = source => {
@@ -211,16 +226,18 @@ onActivated(() => loading.value || load());
                 :page-name-id="one.nameId"
                 :receiver="page.receiver"
                 :app="app"
+                :ai="page.ai"
                 :busy="busy"
                 :doing="doing(source)"
                 :notice="notice.id === source.id ? notice.text : ''"
                 @press="action => press[action](source)"
+                @no-answer="choice => chooseNoAnswer(source, choice)"
               />
             </ul>
           </section>
         </template>
       </div>
-      <CommentWizard ref="wizard" :settled="settled" @unsure="load()" @close="keepFocus(inWizard)" />
+      <CommentWizard ref="wizard" :ai="page?.ai" :settled="settled" @unsure="load()" @close="keepFocus(inWizard)" />
     </template>
   </SettingsLayout>
 </template>

@@ -14,9 +14,15 @@ class CommentsAPI extends ApiClient {
     return axios.get(this.url, { params: { fresh: fresh ? 1 : undefined } });
   }
 
-  // modes: { product_question, link_request }, each 'draft' or 'automatic'.
-  setUp(source, modes) {
-    return axios.post(this.url, { source, modes });
+  // modes: { product_question, link_request }, each 'draft' or 'automatic';
+  // noAnswer: 'staff' or 'skip'.
+  setUp(source, modes, noAnswer) {
+    return axios.post(this.url, { source, modes, no_answer: noAnswer });
+  }
+
+  // The one choice of a finished setup that can still be changed.
+  setNoAnswer(source, noAnswer) {
+    return axios.patch(this.url, { source, no_answer: noAnswer });
   }
 
   // The token of a person's Facebook login, for the source's Page.

@@ -67,7 +67,7 @@ test.describe('Ingestion uses the source activation boundary', () => {
     const { sources } = await refresh();
     expect(sources).toMatchObject([facebook(shop), instagram(shop)].map(id => ({ id, problem: null, refreshed_at: expect.any(String) })));
 
-    expect((await listOf()).counts).toEqual({ all: 2, needs_reply: 2, answered: 0, hidden: 0 });
+    expect((await listOf()).counts).toEqual({ all: 2, needs_reply: 2, answered: 0, hidden: 0, drafts: 0, handed: 0 });
     const threads = await threadsOf();
     for (const publication of publications) {
       const [thread, ...more] = threads.filter(one => one.source === publication.source);
@@ -247,7 +247,7 @@ test.describe('Only eligible shopper comments wait for an answer', () => {
     // Only what was said to the store since its last answer waits for one.
     const waiting = threads.flatMap(thread => thread.comments).filter(comment => comment.kind === 'question' && !comment.answered_at).map(comment => comment.text);
     expect(waiting.sort()).toEqual([`@${shop.username} how much is the green one?`, 'At what temperature?'].sort());
-    expect((await listOf()).counts).toEqual({ all: 4, needs_reply: 2, answered: 0, hidden: 0 });
+    expect((await listOf()).counts).toEqual({ all: 4, needs_reply: 2, answered: 0, hidden: 0, drafts: 0, handed: 0 });
 
     // The helpdesk's own reply is one comment, whoever tells of it, and it is known who sent it.
     const own = byText(threads);

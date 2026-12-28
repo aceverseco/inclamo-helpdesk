@@ -15,14 +15,17 @@ export const unread = status => ({ status, missing: [], receive: null, answer: n
 export const setup = ({ modes, subscription, ...overrides } = {}) => ({
   activated_at: '2026-12-01T10:00:00Z',
   activated_by: { id: 5, name: 'Maya Example' },
-  modes: { product_question: 'draft', link_request: 'draft', complaint: 'staff', criticism: 'staff', insult: 'staff', spam: 'skip', ...modes },
+  modes: { product_question: 'draft', link_request: 'draft', complaint: 'staff', criticism: 'staff', insult: 'staff', team_request: 'staff', spam: 'skip', ...modes },
+  no_answer: 'staff',
   subscription: { status: 'active', problem: null, checked_at: '2026-12-23T09:00:00Z', ...subscription },
   ...overrides,
 });
 
 export const facebook = (overrides = {}) => ({ id: FACEBOOK, network: 'facebook', inbox_id: 3, name: 'Example Lamps', access: access(), setup: null, ...overrides });
 export const instagram = (overrides = {}) => ({ ...facebook(), id: INSTAGRAM, network: 'instagram', ...overrides });
-export const comments = (sources, overrides = {}) => ({ data: { app: true, receiver: true, sources, ...overrides } });
+export const comments = (sources, overrides = {}) => ({ data: { app: true, receiver: true, ai: true, sources, ...overrides } });
+// What nobody reads where the AI is off for comments.
+export const OF_THE_AI = /\bAI\b|draft|by itself|without a check|no answer/i;
 
 export const startHelpdesk = () => {
   const axios = { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() };

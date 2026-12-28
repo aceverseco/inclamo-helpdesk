@@ -18,14 +18,14 @@ module Inclamo
       MAX_TEXT = 255
       MAX_URL = 2048
 
-      attr_reader :shop_domain, :shop_name, :locale, :timezone, :admin_email, :admin_name, :store_access_url
+      attr_reader :shop_domain, :shop_name, :locale, :timezone, :admin_email, :admin_name, :store_access_url, :user_limit
 
       # `address_domain` is the {shop_domain} of the request's address.
       def initialize(raw_body, address_domain)
         body = parse(raw_body)
         shop = hash(body['shop'])
         admin = hash(body['admin'])
-        invalid!('contract_unsupported', "contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!('contract_unsupported', "contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
 
         @shop_domain = read_domain(shop['domain'], address_domain)
         @shop_name = text(shop['name']) || invalid!('shop_name_missing', 'shop.name is absent or empty')
@@ -36,9 +36,26 @@ module Inclamo
         @store_access_url = read_url(body['store_access_url'])
         @locale = read_locale(shop['locale'])
         @timezone = text(shop['timezone'])
+        @user_limit_given = body.key?('userLimit')
+        @user_limit = read_user_limit(body['userLimit'])
+      end
+
+      # Whether the request states the account's user limit at all: `userLimit`
+      # absent leaves the limit the account has, null removes it.
+      def user_limit_given?
+        @user_limit_given
       end
 
       private
+
+      # How many users the account may have (Inclamo::UserLimit): a whole
+      # number from 1 to 1000, or null for no limit.
+      def read_user_limit(value)
+        return if value.nil?
+        return value if value.is_a?(Integer) && UserLimit::RANGE.cover?(value)
+
+        invalid!('user_limit_invalid', "userLimit is not null or a whole number from #{UserLimit::RANGE.min} to #{UserLimit::RANGE.max}")
+      end
 
       # A body that is not a JSON object states no contract version at all.
       def parse(raw_body)

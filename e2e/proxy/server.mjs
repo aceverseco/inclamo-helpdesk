@@ -89,8 +89,8 @@ const patches = {
   // store is password-protected and gives none; value.urls maps product ids
   // to the address the product has once the store opens.
   storefront: (payload, value) => {
-    for (const node of payload.data?.products?.nodes || []) {
-      if (value.urls[node.id]) node.onlineStoreUrl = value.urls[node.id];
+    for (const node of [payload.data?.product, ...(payload.data?.products?.nodes || [])]) {
+      if (value.urls[node?.id]) node.onlineStoreUrl = value.urls[node.id];
     }
     return payload;
   },

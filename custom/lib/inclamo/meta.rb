@@ -7,9 +7,12 @@ module Inclamo
   # and the comments shoppers write under them: what Meta lets the helpdesk do
   # with them (meta-comment-access), how they come in (meta-comment-intake),
   # where the team reads them (meta-comment-workspace) and what it does about
-  # them (meta-comment-actions). Two things are ever written at Meta: a Page's
-  # subscription, and what a person does to one comment. No post is published
-  # and nothing is answered by itself.
+  # them (meta-comment-actions); what the connected AI service is asked about
+  # them (meta-comment-agent) and which of its replies go out by themselves
+  # (meta-comment-dispatch). Two things are ever written at Meta: a Page's
+  # subscription, and what a person or the AI does about one comment. No post is
+  # published, and nothing is answered by itself unless the administrator chose
+  # so and the operator has set the limits for it.
   module Meta
     GRAPH_URL = 'https://graph.facebook.com'
     GRAPH_VERSION = 'v25.0'

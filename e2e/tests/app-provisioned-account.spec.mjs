@@ -38,6 +38,27 @@ async function storeWithAdministrator(storeName, personName, shop = {}) {
   return { answer, admin, accountId: answer.body.account_id, api: await personApi(admin.email, password(personName)) };
 }
 
+// A request of contract version 2 that states the account's user limit: a
+// number, or null for any number of users.
+const limitedBody = (domain, admin, userLimit) => ({
+  contract: 2,
+  shop: { domain, name: `Store ${domain}`, locale: 'en', timezone: 'Etc/UTC' },
+  admin: { ...admin, email_verified: true },
+  userLimit,
+});
+
+// A new store on a plan of `userLimit` users, its administrator signed in.
+async function limitedStore(storeName, personName, userLimit) {
+  const admin = person(personName);
+  const answer = await storeApp.provision(store(storeName), { body: limitedBody(store(storeName), admin, userLimit) });
+  expect(answer.status).toBe(201);
+  expect(await setPassword(answer.body.password_setup_url, password(personName))).toBe(200);
+  return { admin, accountId: answer.body.account_id, api: await personApi(admin.email, password(personName)) };
+}
+
+const invite = (shop, name) => shop.api.post(`/api/v1/accounts/${shop.accountId}/agents`, { ...person(name), role: 'agent' });
+const PLAN_TEXT = /up to 5 users.*paid plan/;
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe("The app's request creates an account for a store", () => {
@@ -47,7 +68,7 @@ test.describe("The app's request creates an account for a store", () => {
     const answer = await storeApp.provision(store('maple'), { shop: { name, locale: 'en', timezone: 'America/New_York' }, admin });
 
     expect(answer.status).toBe(201);
-    expect(answer.body).toMatchObject({ contract: 1, helpdesk_url: helpdesk, state: 'active', outcome: 'created', admin_is_member: true });
+    expect(answer.body).toMatchObject({ contract: 2, helpdesk_url: helpdesk, state: 'active', outcome: 'created', admin_is_member: true });
     expect(answer.provisioning).toBe('1');
     expect(Number.isInteger(answer.body.account_id)).toBe(true);
     expect(Number.isNaN(Date.parse(answer.body.created_at))).toBe(false);
@@ -311,7 +332,7 @@ test.describe('Removing the app suspends the account', () => {
 
     const answer = await storeApp.removal(store('river'));
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'suspended' }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'suspended' }]);
     expect((await storeApp.status(store('river'))).body).toMatchObject({ account_id: river.accountId, state: 'suspended' });
     expect(await river.api.opens(river.accountId)).toBe(401);
     // That its conversations, contacts and settings are still stored is what
@@ -321,12 +342,12 @@ test.describe('Removing the app suspends the account', () => {
   test('The notice is repeated', async () => {
     const answer = await storeApp.removal(store('river'));
 
-    expect([answer.status, answer.body]).toEqual([200, { contract: 1, state: 'suspended' }]);
+    expect([answer.status, answer.body]).toEqual([200, { contract: 2, state: 'suspended' }]);
     expect((await storeApp.status(store('river'))).body).toMatchObject({ account_id: made.river.accountId, state: 'suspended' });
     expect(await made.river.rita.opens(made.river.accountId)).toBe(401);
     // A notice for a store that never had an account is answered as done too.
     const unknown = await storeApp.removal(store('never'));
-    expect([unknown.status, unknown.body]).toEqual([200, { contract: 1, state: 'none' }]);
+    expect([unknown.status, unknown.body]).toEqual([200, { contract: 2, state: 'none' }]);
   });
 
   test('A user of two accounts', async () => {
@@ -377,6 +398,70 @@ test.describe('Installing again restores the same account', () => {
       ].sort(byEmail)
     );
   });
+
+  test('A new person installs again into a full account', async () => {
+    // A plan of two users, both taken.
+    const elm = await limitedStore('elm', 'emma', 2);
+    expect((await invite(elm, 'eli')).status).toBe(200);
+    expect((await storeApp.removal(store('elm'))).body.state).toBe('suspended');
+
+    const refused = await storeApp.provision(store('elm'), { body: limitedBody(store('elm'), person('ezra'), 2) });
+
+    expect([refused.status, refused.body.error]).toEqual([422, 'user_limit_reached']);
+    expect((await storeApp.status(store('elm'))).body.state).toBe('suspended');
+    expect(await signInWith(person('ezra').email, password('ezra'))).toMatchObject({ status: 401 });
+
+    const restored = await storeApp.provision(store('elm'), { body: limitedBody(store('elm'), elm.admin, 2) });
+    expect(restored.body).toMatchObject({ account_id: elm.accountId, outcome: 'restored', state: 'active' });
+    expect((await elm.api.members(elm.accountId)).map(member => member.email).sort()).toEqual([person('eli').email, elm.admin.email].sort());
+  });
+});
+
+test.describe('The app sets how many users an account may have', () => {
+  test('A store on a plan of five users', async () => {
+    const linden = await limitedStore('linden', 'lena', 5);
+    made.linden = linden;
+
+    for (const name of ['lin1', 'lin2', 'lin3', 'lin4']) expect((await invite(linden, name)).status).toBe(200);
+    const refused = await invite(linden, 'lin5');
+
+    expect(refused.status).toBe(402);
+    expect(refused.body.error).toMatch(PLAN_TEXT);
+    expect(await linden.api.members(linden.accountId)).toHaveLength(5);
+  });
+
+  test('The store moves to a plan without a limit', async () => {
+    const { linden } = made;
+    const answer = await storeApp.provision(store('linden'), { body: limitedBody(store('linden'), linden.admin, null) });
+    expect([answer.status, answer.body.outcome]).toEqual([200, 'existed']);
+
+    expect((await invite(linden, 'lin5')).status).toBe(200);
+    expect(await linden.api.members(linden.accountId)).toHaveLength(6);
+  });
+
+  test('An account has more users than its new limit', async () => {
+    const { linden } = made;
+    expect((await invite(linden, 'lin6')).status).toBe(200);
+
+    const answer = await storeApp.provision(store('linden'), { body: limitedBody(store('linden'), linden.admin, 5) });
+
+    expect([answer.status, answer.body.outcome]).toEqual([200, 'existed']);
+    expect(await linden.api.members(linden.accountId)).toHaveLength(7);
+    const refused = await invite(linden, 'lin7');
+    expect(refused.status).toBe(402);
+    expect(refused.body.error).toMatch(PLAN_TEXT);
+    expect(await linden.api.members(linden.accountId)).toHaveLength(7);
+  });
+
+  test('A limit that does not read', async () => {
+    const { linden } = made;
+    const answer = await storeApp.provision(store('linden'), { body: limitedBody(store('linden'), linden.admin, 0) });
+
+    expect([answer.status, answer.body.error]).toEqual([422, 'user_limit_invalid']);
+    // Still five: the seventh user's place is not there, and the eighth is refused.
+    const refused = await invite(linden, 'lin7');
+    expect([refused.status, refused.body.error]).toEqual([402, expect.stringMatching(PLAN_TEXT)]);
+  });
 });
 
 test.describe('The app can ask what a store has', () => {
@@ -385,7 +470,7 @@ test.describe('The app can ask what a store has', () => {
 
     expect(answer.status).toBe(200);
     // These fields and no other: nothing about users or conversations.
-    expect(answer.body).toEqual({ contract: 1, account_id: made.maple.accountId, helpdesk_url: helpdesk, state: 'active', created_at: made.maple.createdAt });
+    expect(answer.body).toEqual({ contract: 2, account_id: made.maple.accountId, helpdesk_url: helpdesk, state: 'active', created_at: made.maple.createdAt });
   });
 
   test('A store without an account', async () => {

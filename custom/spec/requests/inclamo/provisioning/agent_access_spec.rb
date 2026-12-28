@@ -136,7 +136,7 @@ RSpec.describe 'App agent connection: who is asking and for which account', type
       expect(ask_agent_status).to have_http_status(:ok)
       expect(response.parsed_body['state']).to eq('never_connected')
       expect(disconnect_agent).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'never_connected', 'ai_service_told' => true)
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'never_connected', 'ai_service_told' => true)
     end
   end
 end

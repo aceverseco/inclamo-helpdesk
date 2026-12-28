@@ -24,7 +24,7 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       expect { ask_erasure }.to not_change(Conversation, :count).and not_change(Contact, :count)
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'scheduled', 'erase_after' => '2026-11-27T10:00:00Z')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'scheduled', 'erase_after' => '2026-11-27T10:00:00Z')
       expect(response.headers['X-Inclamo-Provisioning']).to eq('1')
       expect(provisioned).to have_attributes(state: 'suspended', account_id: account.id, erase_after: now + 7.days)
       expect(account.reload).to be_suspended
@@ -39,7 +39,7 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       travel 2.days
       expect { ask_erasure }.not_to change(Inclamo::ErasureRequest, :count)
 
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'scheduled', 'erase_after' => '2026-11-27T10:00:00Z')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'scheduled', 'erase_after' => '2026-11-27T10:00:00Z')
       expect(provisioned.erase_after).to eq(now + 7.days)
       expect(store_record.received_at).to eq(now)
     end
@@ -67,17 +67,17 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       Inclamo::Erasure::Store.begin!(provisioned)
 
       ask_erasure
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'erasing')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'erasing')
       expect(events_of.last).to eq('erasing')
 
       run_erasures_now
       ask_erasure
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'erased', 'erased_at' => (now + 7.days + 1.minute).utc.iso8601)
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'erased', 'erased_at' => (now + 7.days + 1.minute).utc.iso8601)
       expect(events_of.last).to eq('erased')
     end
 
     it 'refuses a body that states no contract it speaks, and schedules nothing' do
-      ['{"contract":2}', '', '[]', 'not json'].each do |body|
+      ['{"contract":3}', '', '[]', 'not json'].each do |body|
         ask_erasure(body: body)
         expect(response).to have_http_status(:unprocessable_entity)
         expect(response.parsed_body).to include('error' => 'contract_unsupported')
@@ -120,7 +120,7 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       %w[unknown-store.myshopify.com shop.example.com].each do |domain|
         expect { ask_erasure(domain) }.not_to change(Inclamo::ErasureRequest, :count)
         expect(response).to have_http_status(:ok)
-        expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+        expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
       end
       expect(Inclamo::ProvisionedAccount.count).to eq(0)
       expect(events_of('unknown-store.myshopify.com')).to eq(['none'])
@@ -161,7 +161,7 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       expect(provisioned).to have_attributes(state: 'suspended', erase_after: nil)
 
       ask_erasure
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'scheduled', 'erase_after' => '2026-12-07T10:00:00Z')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'scheduled', 'erase_after' => '2026-12-07T10:00:00Z')
       expect(Inclamo::ErasureRequest.stores.pluck(:state)).to contain_exactly('cancelled', 'scheduled')
     end
   end
@@ -212,7 +212,7 @@ RSpec.describe 'App store erasure: scheduling and cancelling', type: :request do
       expect(response.parsed_body).to eq('error' => 'no_account')
 
       remove_app
-      expect(response.parsed_body).to eq('contract' => 1, 'state' => 'none')
+      expect(response.parsed_body).to eq('contract' => 2, 'state' => 'none')
       expect(provisioned.state).to eq('erased')
     end
   end

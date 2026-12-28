@@ -55,8 +55,9 @@ test.afterEach(async () => {
   const numbers = connected.splice(0);
   for (const [api, inbox] of numbers) await api.delete(`/inboxes/${inbox}`);
   // A number is removed in the background, and Meta is told of it then: left
-  // to itself, that call would stand in the next test's record.
-  for (const [api, inbox] of numbers) await eventually(() => inboxes(api), all => all.every(one => one.id !== inbox), { timeout: 45_000 });
+  // to itself, that call would stand in the next test's record. Chatwoot has no
+  // list, but a 500, for the moment in which the inbox outlives its channel.
+  for (const [api, inbox] of numbers) await eventually(() => inboxes(api), all => all?.every(one => one.id !== inbox), { timeout: 45_000 });
 });
 
 // --- helpers of this file ---------------------------------------------------
@@ -939,6 +940,28 @@ test.describe('An administrator can give a number to the AI agent', () => {
       expect(await statusOf(id)).toBe('pending');
     } finally {
       await admin.delete('/inclamo/ai/connection');
+    }
+  });
+
+  test('Number of an account where people answer', async ({ page }) => {
+    // The second helpdesk process of the stack names no account (dev/docker-compose.e2e.yaml).
+    const shop = await connect('People only');
+    const other = (await admin.post('/inboxes', { name: `Other ${Date.now()}`, channel: { type: 'api' } })).body;
+    const there = `${unprovisionedUrl()}/api/v1/accounts/${account}/inclamo/ai/connection`;
+    try {
+      await signIn(page, users.admin);
+      const [session] = await page.context().cookies();
+      await page.context().addCookies([{ name: session.name, value: session.value, url: unprovisionedUrl() }]);
+      await page.goto(`${unprovisionedUrl()}/app/accounts/${account}/settings/ai-agent`);
+      const settings = page.getByTestId('inclamo-ai-page');
+      await expect(settings.getByTestId(`inclamo-ai-inbox-${other.id}`)).toBeVisible({ timeout: 45_000 });
+      await expect(settings.getByTestId(`inclamo-ai-inbox-${shop.inbox}`)).toHaveCount(0);
+
+      const refused = await main.post(there, { connection_code: await standIn.pairingCode(), inbox_ids: [other.id, shop.inbox] });
+      expect(refused).toMatchObject({ status: 422, body: { error: 'invalid_inbox' } });
+      expect((await main.get(there)).body).toMatchObject({ connected: false });
+    } finally {
+      await admin.delete(`/inboxes/${other.id}`);
     }
   });
 });

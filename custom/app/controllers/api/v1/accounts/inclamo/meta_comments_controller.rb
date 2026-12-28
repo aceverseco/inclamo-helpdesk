@@ -2,8 +2,10 @@
 
 # Comments under the posts and Reels of the account's Facebook Pages and
 # Instagram accounts (capability meta-comment-access): what Meta allows for
-# each, taking a new login for it, and setting them up. For administrators, in
-# the accounts the installation offers them to. No answer holds a token.
+# each, taking a new login for it, setting them up, and changing what happens
+# when the AI has no answer. For administrators, in the accounts the
+# installation offers them to. Where it has the AI off for comments, nothing
+# about the AI can be chosen. No answer holds a token.
 class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::BaseController
   include Api::V1::Accounts::Inclamo::MetaAnswers
   include ::Inclamo::RequireAdministrator
@@ -23,24 +25,34 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
   # GET .../meta/comments?fresh=1
   def index
     page = ::Inclamo::Meta::CommentSources.new(Current.account.id, sources, fresh: params[:fresh].to_s == '1')
-    render json: {
-      app: ::Inclamo::Meta.app_token.present?, receiver: ::Inclamo::Meta::Comments.receiver_ready?, sources: page.call
-    }
+    render json: { app: ::Inclamo::Meta.app_token.present?, receiver: ::Inclamo::Meta::Comments.receiver_ready?, ai: ai?, sources: page.call }
   end
 
-  # POST .../meta/comments { source, modes: { product_question, link_request } }
+  # POST .../meta/comments { source, modes: { product_question, link_request }, no_answer: 'staff' }
   # The last step of the wizard; nothing before it reaches the helpdesk.
   def create
-    modes = chosen_modes
-    return answer_set_up(modes) if setup
+    choice = { modes: chosen_modes, no_answer: chosen_no_answer(unsaid: 'staff') }
+    refuse!(:ai_not_offered) unless ai? || choice == ::Inclamo::Meta::Comments::CAREFUL
+    return answer_set_up(choice) if setup
 
     refuse!(:receiver_not_ready) unless ::Inclamo::Meta::Comments.receiver_ready?
     refuse_unless_received
-    started = ::Inclamo::MetaCommentSource.start(Current.account, source_now, modes: modes, user: Current.user)
-    return answer_set_up(modes) unless started
+    started = ::Inclamo::MetaCommentSource.start(Current.account, source_now, **choice, user: Current.user)
+    return answer_set_up(choice) unless started
 
     bring_subscription_in_order
     render json: { source: present }, status: :created
+  end
+
+  # PATCH .../meta/comments { source, no_answer }
+  # The one choice that can be changed after the start, at any time: Meta has no
+  # part in it. It counts for what the AI decides from now on.
+  def update
+    no_answer = chosen_no_answer
+    refuse!(:ai_not_offered) unless ai?
+    row = setup || refuse!(:not_set_up)
+    row.update!(no_answer: no_answer)
+    render json: { source: present }
   end
 
   # POST .../meta/comments/access { source, user_token }
@@ -83,6 +95,11 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
     refuse!(:not_offered, :not_found) unless ::Inclamo::Meta::Comments.offered_to?(Current.account.id)
   end
 
+  # Whether the AI may answer comments of the account, connected or not.
+  def ai?
+    ::Inclamo::Meta::Comments.ai_offered_to?(Current.account.id)
+  end
+
   def answer_silence
     yield
   rescue ::Inclamo::Meta::Error => e
@@ -93,6 +110,11 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
   def chosen_modes
     choice = params[:modes].to_unsafe_h if params[:modes].is_a?(ActionController::Parameters)
     ::Inclamo::Meta::Comments.modes(choice) || refuse!(:invalid_modes)
+  end
+
+  def chosen_no_answer(unsaid: nil)
+    choice = params.fetch(:no_answer, unsaid)
+    ::Inclamo::Meta::Comments::NO_ANSWER.include?(choice) ? choice : refuse!(:invalid_no_answer)
   end
 
   # As Meta says it at this moment, not a minute ago.
@@ -115,8 +137,10 @@ class Api::V1::Accounts::Inclamo::MetaCommentsController < Api::V1::Accounts::Ba
 
   # The same choice twice is one person's second click; another one is a second
   # person's, who learns what the first has chosen.
-  def answer_set_up(modes)
-    refuse!(:already_set_up, :conflict, source: present) unless setup.modes == modes
+  def answer_set_up(choice)
+    row = setup
+    known = { modes: row.every_mode, no_answer: row.no_answer }
+    refuse!(:already_set_up, :conflict, source: present) unless known == choice
 
     render json: { source: present }
   end

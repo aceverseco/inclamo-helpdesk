@@ -5,7 +5,11 @@ import { has, t } from '../i18n';
 // The kinds of comments an administrator chooses for, and the kinds that
 // always go one way, in the order they are shown.
 export const CHOSEN = ['product_question', 'link_request'];
-export const FIXED = { complaint: 'staff', criticism: 'staff', insult: 'staff', spam: 'skip' };
+export const FIXED = { complaint: 'staff', criticism: 'staff', insult: 'staff', team_request: 'staff', spam: 'skip' };
+
+// What may happen to a question the AI has no answer to: the team gets it, or
+// it stays without a reply. The first one holds until somebody chooses.
+export const NO_ANSWER = ['staff', 'skip'];
 
 // off, on, permission, reconnect, failed or unread. A source that may not be
 // answered still takes its comments in, so that alone does not change it.

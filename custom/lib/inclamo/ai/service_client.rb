@@ -5,8 +5,9 @@ module Inclamo
     # The calls the helpdesk makes to the AI service: registering a
     # connection, removing it (design D3, D4; docs/ai-connector.md §1),
     # changing its inboxes (capability agent-inbox-selection, §1.4), asking
-    # for a voice session for a website visitor (§1.5) and reading and
-    # switching the merchant's personas (capability agent-personas, §1.6).
+    # for a voice session for a website visitor (§1.5), reading and
+    # switching the merchant's personas (capability agent-personas, §1.6) and
+    # asking about shoppers' comments (capability meta-comment-agent, §1.7).
     #
     # All go through Chatwoot's SSRF filter the way SafeFetch sends a webhook
     # (lib/safe_fetch/fetcher.rb): private and internal addresses are refused
@@ -119,6 +120,22 @@ module Inclamo
           raise Error::NotAnswered, 'the AI service answered 200 without the agent'
         end
         raise persona_failure(status, response)
+      end
+
+      # POST {service_url}/connections/{id}/comment-turns with the bot's token
+      # and the turn (Inclamo::Meta::TurnPayload). 202 says that the AI service
+      # has it and will answer with the call of §5.6; 404, 405 and 501 say it has
+      # no such call; another 4xx is a refusal; anything else, or nothing in
+      # time, is no answer.
+      def comment_turn(service_url:, connection_id:, token:, turn:, time_limit: TIME_LIMIT)
+        body = { contract: CONTRACT, **turn }.to_json
+        response = request(:post, "#{connection_url(service_url, connection_id)}/comment-turns", token: token, body: body, time_limit: time_limit)
+        status = response.code.to_i
+        return true if status == 202
+        raise Error::CommentsUnsupported, "the AI service answered #{status}" if UNKNOWN_CALL.include?(status)
+        raise refusal_from(response) if (400..499).cover?(status) && status != 429
+
+        raise Error::NotAnswered, "the AI service answered #{status}"
       end
 
       private

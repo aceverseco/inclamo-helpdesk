@@ -19,7 +19,7 @@ module Inclamo
 
       def initialize(raw_body)
         body = parse(raw_body)
-        invalid!('contract_unsupported', "contract must be #{CONTRACT}") unless body['contract'] == CONTRACT
+        invalid!('contract_unsupported', "contract must be #{CONTRACTS.join(' or ')}") unless CONTRACTS.include?(body['contract'])
 
         address = body['service_url'].is_a?(String) ? AgentServices.normalize(body['service_url']) : nil
         invalid!('service_url_invalid', 'service_url is not an absolute HTTPS address') unless address
