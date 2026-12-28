@@ -19,7 +19,8 @@
 //     body of at most 2000 characters, project;
 //   - POST /chat/send_attachments, multipart: room_ident or user_id, one or more
 //     `attachments` of at most 10 MB, attachments_type IMAGE (jpg, png) or FILE
-//     (pdf), project; no text goes with them;
+//     (pdf), project; one kind a request, and no text goes with them: a field
+//     `body` beside the files is no error, and the buyer never sees it;
 //   - POST /chat/mark_message_read, JSON: message_id (a number), room_id (the
 //     uuid of a message, not the number of a room);
 //   - a refusal of these three comes under HTTP 200 as { status: 'error',
@@ -42,13 +43,23 @@
 //     line of the platform the platform's name, never the buyer's;
 //   - a file's address opens without the token;
 //   - reading the history marks nothing as read; 429 has a Retry-After.
-// Three points can be switched with POST /__e2e/prom/settings, to test each way:
-//   message_id  'data' (the schema: { status, data: { message_id } }) or 'top'
-//               (the example: { status, message_id }), for send_message;
-//   date_from   'after' leaves out what was sent in that very second, 'from'
-//               has it too;
-//   context     'message' is a message of its own before the text it came with,
-//               'text' is in the fields of the text itself.
+// Some points can be switched with POST /__e2e/prom/settings, to test each way;
+// the first of each is the likeliest, and the usual one:
+//   message_id    'data' (the schema: { status, data: { message_id } }), 'top'
+//                 (the example: { status, message_id }), for send_message only, or
+//                 'none': neither sending call names the message;
+//   own_id        'same': the history has a message that was sent under the number
+//                 the answer named; 'other': under another;
+//   markup        'kept': the history gives a text as it was written; 'escaped': as
+//                 HTML, with &lt; for < and <br> for a new line; 'removed': HTML tags
+//                 are taken out of it, and the buyer does not see them either;
+//   refused_with  200 (documented: the refusal is in the body) or 400 { error }, the
+//                 form of Prom's other sections;
+//   text_limit    2000 (documented) or 1000, which an integrator keeps to;
+//   date_from     'after' leaves out what was sent in that very second, 'from'
+//                 has it too;
+//   context       'message' is a message of its own before the text it came with,
+//                 'text' is in the fields of the text itself.
 //
 // The control API's own fields for Prom (../server.mjs has the rest):
 //
@@ -74,21 +85,35 @@
 //             over the message as it is answered, for one that makes no sense:
 //             { date_sent: 'yesterday' }. `shop` and `site` are needed only where two
 //             rooms have one ident. Answers { ids }
+//
+// The list `sent` has of each sending call { text, attachments_type, files },
+// each file with its name, the type its part named, its size and its sha256; and
+// `told_id`, the number the answer named, where `message_id` is the one the
+// message has in the dialog.
 import { randomUUID } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
-import { ControlError, allow, fileOf, oneOf, parse, seconds } from '../common.mjs';
+import { ControlError, allow, fileOf, inShort, oneOf, parse, seconds } from '../common.mjs';
 
 const SITES = ['promua', 'biglua'];
 const RIGHTS = ['write', 'read', 'none', 'revoked'];
 const ROOM_STATUSES = ['active', 'archived', 'banned'];
 // Prom's type of a message by its author; the last two are is_sender false.
 const TYPES = { buyer: 'message', shop: 'message', system: 'system', platform: 'notification' };
-const TEXT_LIMIT = 2000;
 const FILE_LIMIT = 10 * 1024 * 1024;
 const FILE_TYPES = { IMAGE: ['image/jpeg', 'image/png'], FILE: ['application/pdf'] };
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
 
-const USUAL = { message_id: 'data', date_from: 'after', context: 'message' };
+const SETTINGS = {
+  message_id: ['data', 'top', 'none'],
+  own_id: ['same', 'other'],
+  markup: ['kept', 'escaped', 'removed'],
+  refused_with: [200, 400],
+  text_limit: [2000, 1000],
+  date_from: ['after', 'from'],
+  context: ['message', 'text'],
+};
+const USUAL = Object.fromEntries(Object.entries(SETTINGS).map(([name, [usual]]) => [name, usual]));
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '\n': '<br>' };
 
 const CALLS = {
   rooms: ['GET', '/chat/rooms'],
@@ -102,7 +127,6 @@ const CALLS = {
 const PARAMETERS = ['status', 'date_from', 'date_to', 'limit', 'offset', 'sort', 'project', 'user_id', 'room_ident'];
 
 const ok = data => ({ status: 200, body: { status: 'ok', data } });
-const refused = reason => ({ status: 200, body: { status: 'error', message: reason }, reason });
 const failed = (status, error = STATUS_CODES[status]) => ({ status, body: { error }, reason: error });
 const unauthorized = () => failed(401, 'Not Authenticated');
 
@@ -122,6 +146,7 @@ function create({ publicUrl, now }) {
   const files = new Map(); // uid -> what fileOf makes, and its room
   const settings = { ...USUAL };
 
+  const refused = reason => (settings.refused_with === 400 ? failed(400, reason) : { status: 200, body: { status: 'error', message: reason }, reason });
   const inOrder = messages => [...messages].sort((a, b) => a.at - b.at || a.id - b.id);
   const lastOf = room => inOrder(room.messages).at(-1);
 
@@ -137,6 +162,10 @@ function create({ publicUrl, now }) {
   }
 
   // --- Prom's own form of a room and a message ---------------------------------
+
+  // A text as people see it on Prom, and as the history has it.
+  const shown = text => (settings.markup === 'removed' ? text?.replace(/<[^<>]+>/g, '') ?? null : text);
+  const told = text => (settings.markup === 'escaped' ? text?.replace(/[&<>"'\n]/g, one => ENTITIES[one]) ?? null : shown(text));
 
   const roomAnswer = room => ({
     id: room.id,
@@ -160,7 +189,7 @@ function create({ publicUrl, now }) {
     id: message.id,
     room_id: room.uuid,
     room_ident: room.ident,
-    body: message.text,
+    body: told(message.text),
     date_sent: written(message.at),
     date_edited: message.edited_at && written(message.edited_at),
     type: message.type,
@@ -262,6 +291,15 @@ function create({ publicUrl, now }) {
     return { ...Object.fromEntries([...form].filter(([, value]) => typeof value === 'string')), attachments };
   }
 
+  // The answer to a message that was taken: its number at the place the settings
+  // name, and maybe not the one it has in the history.
+  function taken(call, { id }) {
+    const said = settings.own_id === 'other' ? nextNumber() : id;
+    if (settings.message_id === 'none') return { status: 200, body: { status: 'ok' }, message_id: id, told_id: null };
+    const answer = settings.message_id === 'top' && call === 'send_message' ? { status: 200, body: { status: 'ok', message_id: said } } : ok({ message_id: said });
+    return { ...answer, message_id: id, told_id: said };
+  }
+
   // room_ident counts before user_id.
   const roomOf = (shop, body) =>
     rooms.find(room => room.shop === shop && room.site === body?.project && (body.room_ident ? room.ident === body.room_ident : String(room.buyer.id) === String(body.user_id)));
@@ -275,9 +313,8 @@ function create({ publicUrl, now }) {
     if (room.status === 'banned') return refused('The room is banned');
     if (call === 'send_message') {
       const length = typeof body.body === 'string' ? [...body.body].length : 0;
-      if (length < 1 || length > TEXT_LIMIT) return refused(`body: 1 to ${TEXT_LIMIT} characters`);
-      const { id } = addMessage(room, { author: 'shop', type: 'message', text: body.body });
-      return { ...(settings.message_id === 'top' ? { status: 200, body: { status: 'ok', message_id: id } } : ok({ message_id: id })), message_id: id };
+      if (length < 1 || length > settings.text_limit) return refused(`body: 1 to ${settings.text_limit} characters`);
+      return taken(call, addMessage(room, { author: 'shop', type: 'message', text: body.body }));
     }
     const allowed = FILE_TYPES[body.attachments_type];
     if (!allowed) return refused('attachments_type: IMAGE or FILE');
@@ -285,8 +322,7 @@ function create({ publicUrl, now }) {
     const wrong = body.attachments.find(file => !allowed.includes(file.content_type));
     if (wrong) return refused(`Not allowed Content-Type: ${wrong.content_type} for attachments type: ${body.attachments_type}`);
     if (body.attachments.some(file => file.bytes.length > FILE_LIMIT)) return refused('attachments: at most 10 MB a file');
-    const { id } = addMessage(room, { author: 'shop', type: 'attachment', attached: body.attachments });
-    return { ...ok({ message_id: id }), message_id: id };
+    return taken(call, addMessage(room, { author: 'shop', type: 'attachment', attached: body.attachments }));
   }
 
   function markRead(shop, body) {
@@ -319,7 +355,7 @@ function create({ publicUrl, now }) {
     const room = body && (call === 'mark_message_read' ? rooms.find(one => one.uuid === body.room_id) : roomOf(access?.shop, body));
     Object.assign(named, { body, thread: room?.ident ?? body?.room_ident, site: room?.site ?? body?.project });
     if (call !== 'mark_message_read') {
-      named.sending = { text: body?.body ?? null, files: (body?.attachments ?? []).map(({ name, content_type, bytes }) => ({ name, content_type, size: bytes.length })) };
+      named.sending = { text: body?.body ?? null, attachments_type: body?.attachments_type ?? null, files: (body?.attachments ?? []).map(inShort) };
     }
     return named;
   }
@@ -435,8 +471,8 @@ function create({ publicUrl, now }) {
         id: message.id,
         author: message.author,
         type: message.type,
-        text: message.text,
-        files: message.attachments.map(file => ({ name: file.name, content_type: file.content_type, size: file.bytes.length })),
+        text: shown(message.text),
+        files: message.attachments.map(inShort),
         written_at: `${written(message.at)}Z`,
         edited_at: message.edited_at && `${written(message.edited_at)}Z`,
         read: message.read,
@@ -444,10 +480,8 @@ function create({ publicUrl, now }) {
     },
 
     settings(data) {
-      allow(data, Object.keys(settings));
-      if (data.message_id !== undefined) oneOf(data.message_id, ['data', 'top'], 'message_id');
-      if (data.date_from !== undefined) oneOf(data.date_from, ['after', 'from'], 'date_from');
-      if (data.context !== undefined) oneOf(data.context, ['message', 'text'], 'context');
+      allow(data, Object.keys(SETTINGS));
+      Object.entries(data).forEach(([name, value]) => oneOf(value, SETTINGS[name], name));
       return { ...Object.assign(settings, data) };
     },
 

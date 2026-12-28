@@ -78,6 +78,17 @@ RSpec.describe 'Marketplace conversations', type: :request do
       expect(read).to include('channel' => 'prom', 'counterpart' => 'buyer', 'subject' => order)
     end
 
+    it 'says what the platform takes in a reply, and nothing where the platform is not known any more' do
+      dialog
+      expect(read['channel_rules']).to eq('text_limit' => 2000, 'links' => true, 'contacts' => true, 'forbidden' => [])
+
+      shop.update_columns(platform: 'test')
+      expect(read['channel_rules']).to eq('text_limit' => 100, 'links' => false, 'contacts' => false, 'forbidden' => ['<'])
+
+      shop.update_columns(platform: 'no-such-market')
+      expect(read).to include('channel_rules' => nil, 'counterpart' => nil)
+    end
+
     it "names the platform's operator where the dialogs are with him, and no subject where there is none" do
       test_market.other_side = :platform_operator
       shop.update_columns(platform: 'test')

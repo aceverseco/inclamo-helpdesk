@@ -168,6 +168,15 @@ RSpec.describe Inclamo::AiAgentListener do
       expect(whatsapp.reload.status).to eq('pending')
     end
 
+    # Meta tells it within seconds.
+    it 'leaves a conversation closed that the agent has resolved' do
+      message = by(bot)
+      whatsapp.update!(status: :resolved)
+      fail_message(message)
+
+      expect(whatsapp.reload).to be_resolved
+    end
+
     it 'is heard of through the job that carries every change of a message' do
       message = by(bot)
       perform_enqueued_jobs(only: EventDispatcherJob) { message.update!(status: :failed, external_error: '131031: Locked') }
@@ -221,6 +230,31 @@ RSpec.describe Inclamo::AiAgentListener do
 
       expect(buyers.reload.status).to eq('open')
       expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    # A marketplace may tell it minutes after the agent has resolved.
+    it 'opens a conversation the agent has resolved meanwhile, once, and counts the wait from then' do
+      messages = Array.new(2) { by(bot) }
+      by(nil, content_attributes: { automation_rule_id: 1 })
+      buyers.update!(status: :resolved, waiting_since: nil)
+      messages.each { |message| refuse(message) }
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil, waiting_since: be_present)
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it 'leaves a resolved conversation closed when somebody has written since' do
+      message = by(bot)
+      since = [create(:message, conversation: buyers, account: account, inbox: shop_inbox, message_type: :incoming, sender: buyers.contact),
+               by(agent), by(nil, content_attributes: { external_echo: true })]
+      since.each do |one|
+        Message.where(id: since).where.not(id: one.id).update_all(private: true)
+        one.update_columns(private: false)
+        buyers.reload.update!(status: :resolved)
+        message.update!(status: :sent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+      end
     end
 
     it "changes nothing for a private note, a person's message and a message of another bot" do

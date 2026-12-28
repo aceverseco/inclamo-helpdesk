@@ -132,6 +132,8 @@ module Inclamo
         marker = thread.seen_marker
         reading = reading_of(thread)
         messages = unerased(thread, reading.messages)
+        raise Error::InvalidResponse, 'more was written than is shown' if reading.short && hides_some?(thread, messages, reading.short)
+
         learn(thread, messages, reading.buyer)
         file(thread, messages, reading.buyer) ? thread.read!(marker, closed: reading.closed) : put_off(id)
       rescue StandardError => e
@@ -140,6 +142,16 @@ module Inclamo
 
         report("dialog #{id}", e)
         put_off(id)
+      end
+
+      # The platform wrote of something new and does not show it: the dialog goes
+      # on waiting, and the settings page names the trouble. A reply of ours is
+      # nothing new, but it is one `more` that the platform counts.
+      def hides_some?(thread, messages, more)
+        Sending::OwnReplies.new(thread, Marketplaces.adapter_class(@connection.platform)).read_back!(messages)
+        return false if thread.message_keys.where(external_id: messages.map(&:external_id)).count < messages.size
+
+        thread.news_among(messages) < (more == true ? 1 : more)
       end
 
       # The reading ends where copying the files took the time there was, or where
@@ -174,7 +186,7 @@ module Inclamo
           return Values::Reading.new(messages: brought.messages, closed: thread.closed, buyer: brought.buyer)
         end
 
-        from = since(thread)
+        from = thread.read_from
         reading = ask { |adapter| adapter.read(thread, since: from) }
         @answered = true
         reading.buyer || brought.nil? ? reading : reading.with(buyer: brought.buyer)
@@ -197,13 +209,6 @@ module Inclamo
           platform = Marketplaces.adapter_class(@connection.platform)
           thread.begun? || brought.messages.none? { |one| one.written_at >= started_at && platform.opens_conversation?(one) }
         end
-      end
-
-      # A message that is being tried may be older than others that are filed.
-      def since(thread)
-        filed_until = thread.filed_until if thread.conversation_id && thread.message_keys.tried.none?
-        from = filed_until ? filed_until - OVERLAP : [thread.created_at, thread.last_message_at].compact.min - PAST
-        [from, thread.erased_at].compact.max
       end
 
       def unerased(thread, messages)

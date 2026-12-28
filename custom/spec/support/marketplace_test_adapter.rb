@@ -2,6 +2,7 @@
 
 require Rails.root.join('custom/spec/support/marketplace_calls')
 require Rails.root.join('custom/spec/support/marketplace_test_dialogs')
+require Rails.root.join('custom/spec/support/marketplace_test_sending')
 
 # A marketplace of the specs' own, for what no platform in use can show. It
 # asks no network: `shops` says which key belongs to which shop number (nil
@@ -15,12 +16,14 @@ require Rails.root.join('custom/spec/support/marketplace_test_dialogs')
 class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
   # `dialogs` are what its shops have to read.
   include Inclamo::Marketplaces::TestDialogs::Reading
+  # `sending` is how it takes a reply.
+  include Inclamo::Marketplaces::TestSending::Delivering
 
   KEY = 'test'
 
   class << self
     attr_accessor :shops, :failure, :other_side, :signs_in, :sites, :grants, :renewals
-    attr_reader :calls, :dialogs
+    attr_reader :calls, :dialogs, :sending
 
     def reset!
       @shops = {}
@@ -32,6 +35,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
       @renewals = []
       @calls = []
       @dialogs = Inclamo::Marketplaces::TestDialogs.new
+      @sending = Inclamo::Marketplaces::TestSending.new(@dialogs)
     end
 
     def key

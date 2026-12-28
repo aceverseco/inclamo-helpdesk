@@ -68,7 +68,7 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # Everything the platform had shown up to `marker` is filed. What it has
   # shown since stays to be read.
   def read!(marker, closed: self.closed)
-    update!(read_marker: marker, closed: closed, failures: 0, read_after: nil)
+    update!(read_marker: marker, closed: closed, failures: 0, read_after: nil, read_at: Time.current)
   end
 
   # Not read, or not all of it filed: another try later, while the other
@@ -90,6 +90,26 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # The time of the last message that was filed, or nil.
   def filed_until
     Message.where(id: message_keys.received.select(:chatwoot_message_id)).maximum(:created_at)
+  end
+
+  # From when on its messages are to be asked for, so that nothing is missed that
+  # is not filed yet. A message that is being tried may be older than others
+  # that are filed.
+  def read_from
+    filed_until = self.filed_until if conversation_id && message_keys.tried.none?
+    from = filed_until - Inclamo::Marketplaces::Poll::OVERLAP if filed_until
+    from ||= [created_at, last_message_at].compact.min - Inclamo::Marketplaces::Poll::PAST
+    [from, erased_at].compact.max
+  end
+
+  # How many of these messages the platform has got since the dialog was last
+  # read: those that have no key, and those that got theirs after it, a reply of
+  # ours or what was read before a reply of the AI agent left. All of them, where
+  # nobody knows when it was read.
+  def news_among(messages)
+    keys = message_keys.where(external_id: messages.map(&:external_id))
+    since = read_at ? keys.where.not(created_at: ..read_at).or(keys.sent.where.not(updated_at: ..read_at)) : keys
+    messages.size - keys.count + since.count
   end
 
   # When the buyer was erased; nothing written before that is read again.

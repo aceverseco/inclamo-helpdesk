@@ -7854,6 +7854,9 @@ components:
         subject:
           description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
           $ref: '#/components/schemas/MarketplaceSubject'
+        channel_rules:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceChannelRules'
         status:
           type: string
         inbox_id:
@@ -8125,6 +8128,25 @@ components:
               kind: {type: string, enum: [text, date]}
               secret: {type: boolean}
               required: {type: boolean}
+    MarketplaceChannelRules:
+      type: ['object', 'null']
+      description: What the platform takes in a reply; null for a platform this version does not know. The helpdesk checks every reply before it leaves.
+      required: [text_limit, links, contacts, forbidden]
+      properties:
+        text_limit:
+          type: integer
+          description: Characters in one message, in UTF-16 units.
+          examples: [2000]
+        links:
+          type: boolean
+          description: Whether web addresses and domains are allowed.
+        contacts:
+          type: boolean
+          description: Whether phone numbers and email addresses are allowed.
+        forbidden:
+          type: array
+          description: The signs it refuses, each of one character or more.
+          items: {type: string}
     MarketplaceCounterpart:
       type: ['string', 'null']
       enum: [buyer, platform_operator, platform_support, null]

@@ -229,14 +229,15 @@ OLX also needs `OLX_UA_CLIENT_ID` and `OLX_UA_CLIENT_SECRET`, an application OLX
 approved for you with the return address
 `https://<address of the helpdesk>/inclamo/olx/callback`. Its terms forbid passing
 the secret on, so every installation files one of its own
-([marketplaces.md](marketplaces.md), section 9). Without both variables OLX is not
+([marketplaces.md](marketplaces.md), section 11). Without both variables OLX is not
 offered.
 
 Taking a marketplace out stops new connections only; the shops connected before
-stay, and go on being read. Read [marketplaces.md](marketplaces.md) first: in this
-version messages come in and replies do not leave yet, so leave it empty on an
-installation people work in. A worker (Sidekiq) reads the shops, and asks more of
-the platforms with every shop: [scaling.md](scaling.md) has the numbers.
+stay, and go on being read and answered. Read [marketplaces.md](marketplaces.md)
+first: offer `prom` only after you have tried it with one shop (section 1), and leave
+`olx` out on an installation people work in, because in this version its chats do not
+come in and replies to them do not leave. A worker (Sidekiq) reads the shops, and asks
+more of the platforms with every shop: [scaling.md](scaling.md) has the numbers.
 
 ## What the instance does not report
 

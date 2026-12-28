@@ -282,6 +282,47 @@ test('a quiet agent takes its turns, does nothing in them, and answers again whe
   ]);
 });
 
+test("answers with the texts a test gives, at once or when it is let go, and only that account's agent", async () => {
+  const { connection_id: id } = await connect();
+  const log = async kind => (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === kind);
+  const deliver = async body => {
+    const raw = JSON.stringify(body);
+    assert.equal((await post(`/webhooks/${id}`, raw, signed(raw))).status, 200);
+  };
+  const said = () => calls.filter(call => call.method === 'POST').map(call => [call.url.split('/').slice(-2).join('/'), call.body.content]);
+  const text = '**Yes**, it is.\n\n- one\n- two';
+  for (const wrong of [{ answers: [] }, { account_id: 1, answers: 'Yes' }, { account_id: 1, answers: [{ txt: 'Yes' }] }, { account_id: 1, answers: [{ text: 5 }] }]) {
+    assert.equal((await post('/__e2e/answers', wrong)).status, 400, JSON.stringify(wrong));
+  }
+
+  // In place of its rules, by which the word "person" would hand over.
+  await post('/__e2e/answers', { account_id: 77, answers: [{ text: 'Another account' }] });
+  assert.equal((await post('/__e2e/answers', { account_id: 1, answers: [{ asked: 'blue', text: 'In blue too', hold: true }, { text }] })).status, 200);
+  calls.length = 0;
+  await deliver(event({ content: 'I want a person' }));
+  await agent.idle();
+  assert.deepEqual(said(), [['41/reply', text]]);
+
+  // Held: the turn is taken, and nothing is said until the test lets go.
+  calls.length = 0;
+  const before = (await log('held')).length;
+  await deliver(event({ id: 905, content: 'And in blue?' }));
+  for (let attempt = 0; attempt < 100 && (await log('held')).length === before; attempt += 1) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual((await log('held')).slice(before).map(entry => [entry.conversation_id, entry.message_id]), [[41, 905]]);
+  assert.deepEqual(said(), []);
+  assert.deepEqual((await post('/__e2e/release', {})).body, { released: 1 });
+  await agent.idle();
+  assert.deepEqual(said(), [['41/reply', 'In blue too']]);
+  assert.equal((await log('action')).at(-1).status, 200);
+
+  // By its rules again.
+  await post('/__e2e/answers', { account_id: 1 });
+  calls.length = 0;
+  await deliver(event({ id: 906, content: 'And in blue?' }));
+  await agent.idle();
+  assert.deepEqual(said(), [['41/reply', 'Hello, I am the AI agent. How can I help?']]);
+});
+
 test('answers 503 when told to, and takes deliveries again after', async () => {
   const { connection_id: id } = await connect();
   await post('/__e2e/fail', { status: 503 });
@@ -611,6 +652,12 @@ test('refuses a question about comments that is not one of the contract', async 
   assert.equal(problemOfCommentTurn({ ...right, post: { ...right.post, product: null, link: 'https://example.com/sale' } }), null);
   assert.equal(problemOfCommentTurn(null), 'contract');
   assert.equal((await ask(id, { ...right, comments: [] })).status, 400);
+});
+
+test('closes no connection a test keeps for its next call', async () => {
+  const { headers } = await fetch(`${agentUrl}/__e2e/log`);
+
+  assert.deepEqual([headers.get('connection'), headers.get('keep-alive')], ['keep-alive', null], 'a time after which it is closed');
 });
 
 test('keeps no token or secret in its log', async () => {

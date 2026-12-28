@@ -306,10 +306,72 @@ en:
         another_shop: "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\"."
         encryption_missing: Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.
         field_missing: "Fill in \"%{field}\"."
-      # Why a reply did not leave (Inclamo::Marketplaces::SendService): stored on
-      # the message as its error, in the account's language.
-      send_errors:
+      # Why a reply did not leave, or did not arrive (Inclamo::Marketplaces::
+      # NotSent): stored on the message as its error, in the account's language.
+      # The names are the codes; `marketplace` stands in where no name is known,
+      # and `other` is said for a code that has no sentence.
+      replies:
+        marketplace: the marketplace
+        not_connected: The shop is not connected, so the reply was not sent. An administrator can connect it in Settings, Marketplaces.
+        no_right: "The key may not send messages. Open \"%{right}\" in the %{platform} cabinet."
+        no_right_unnamed: "%{platform} does not let this shop send messages. Check in the %{platform} cabinet what is allowed."
+        application_refused: "%{platform} does not accept this helpdesk's application, so the reply was not sent. Tell the helpdesk's operator."
+        not_allowed: "%{platform} does not allow \"%{fragment}\". Change the text and send it again."
+        too_long: "%{platform} takes only one message of up to %{limit} characters. Make the text shorter and send it again."
+        empty: "Nothing is left to send: %{platform} does not allow what the reply had. Write a new text."
+        unsupported: "%{platform} cannot show a message of this kind, so it was not sent. Write it as text."
+        automatic_text: "%{platform} takes no automatic texts, so this one was not sent."
+        file: "%{platform} takes only %{types} up to %{size} MB. Nothing was sent."
+        file_type: "%{platform} does not take the file \"%{name}\": only %{types} up to %{size} MB. Nothing was sent."
+        file_too_large: "The file \"%{name}\" is too large: %{platform} takes %{types} up to %{size} MB. Nothing was sent."
+        file_missing: A file of this reply could not be read. Nothing was sent. Attach it again.
+        files_not_taken: "%{platform} takes no files here. Nothing was sent. Send the text without a file."
+        text_only: "%{platform} takes only text here. Nothing was sent. Send the text without a file."
+        text_required: "%{platform} takes a file only together with a text. Nothing was sent. Add a text and send it again."
+        file_without_text: "%{platform} takes a file only together with a text. Nothing was sent. Add a text and send it again."
+        too_many_files: "Files in one reply on %{platform}: %{limit} at most. Nothing was sent."
+        slow_down: "%{platform} asks us to slow down, so the reply was not sent. Send it again in a minute."
+        slow_down_longer: "%{platform} asks us to slow down, so the reply was not sent. Send it again in %{minutes} min."
+        no_answer: "%{platform} does not answer, so the reply was not sent. Send it again in a few minutes."
+        refused: "%{platform} refused the reply: %{reason}"
+        refused_silently: "%{platform} refused the reply and did not say why."
+        not_arrived: "The reply is not in the dialog on %{platform}. You can send it again."
+        unknown: "We could not check whether %{platform} took the reply. Look there before sending again."
+        answered_already: "The shop has already answered on %{platform}, so the AI agent's reply was not sent."
+        not_read: "We could not read the dialog on %{platform}, so the AI agent's reply was not sent."
+        partly: "%{sent} of %{total} parts were sent. Sending again sends the rest."
+        partly_anew: "%{sent} of %{total} parts were sent. Send the rest as a new reply."
+        cut_otherwise: "A part of this reply was sent before, and the rest no longer fits it. See on %{platform} what arrived, and write the rest as a new reply."
+        blocked: "%{platform} blocked this reply: %{reason}. Write a new text."
+        blocked_silently: "%{platform} blocked this reply. Write a new text."
+        closed: "The dialog is closed on %{platform}."
+        no_dialog: "This dialog is not found on %{platform}, so the reply was not sent."
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
+        unexpected: "The reply could not be sent to %{platform}. Send it again in a minute."
+        other: "%{platform} does not take this reply as it is, so it was not sent. Change it and send it again."
+        # What is said instead where a part of the reply has arrived.
+        rest:
+          not_connected: The shop is not connected. An administrator can connect it in Settings, Marketplaces.
+          application_refused: "%{platform} does not accept this helpdesk's application. Tell the helpdesk's operator."
+          empty: "%{platform} does not allow what the rest of the reply had."
+          file: "%{platform} takes only %{types} up to %{size} MB."
+          file_type: "%{platform} does not take the file \"%{name}\": only %{types} up to %{size} MB."
+          file_too_large: "The file \"%{name}\" is too large: %{platform} takes %{types} up to %{size} MB."
+          file_missing: A file of this reply could not be read.
+          files_not_taken: "%{platform} takes no files here."
+          text_only: "%{platform} takes only text here."
+          text_required: "%{platform} takes a file only together with a text."
+          file_without_text: "%{platform} takes a file only together with a text."
+          too_many_files: "Files in one reply on %{platform}: %{limit} at most."
+          slow_down: "%{platform} asks us to slow down. Wait a minute."
+          slow_down_longer: "%{platform} asks us to slow down. Wait %{minutes} min."
+          no_answer: "%{platform} does not answer. Wait a few minutes."
+          not_arrived: "The rest of the reply is not in the dialog on %{platform}."
+          answered_already: "The shop has already answered on %{platform}, so the rest of the AI agent's reply was not sent."
+          not_read: "We could not read the dialog on %{platform}, so the rest of the AI agent's reply was not sent."
+          no_dialog: "This dialog is not found on %{platform} any more."
+          unexpected: "The rest of the reply could not be sent to %{platform}."
+          other: "%{platform} does not take the rest of this reply as it is."
       # The page of a return from a platform's sign-in that names no account, in
       # the browser's language (Inclamo::Marketplaces::CallbacksController).
       callback:

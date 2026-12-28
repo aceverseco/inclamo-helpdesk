@@ -158,6 +158,15 @@ Rails.application.config.to_prepare do
   SendReplyJob.prepend(Inclamo::ExternalChannels::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::ExternalChannels::SendReplyRouting)
 end
 
+# The satisfaction survey and the account's text at automatic resolution are not
+# made where an external channel's platform does not let them through
+# (Inclamo::ExternalChannels::AutomaticTexts). Neither service has an extension
+# hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  CsatSurveyService.prepend(Inclamo::ExternalChannels::AutomaticTexts::Survey)
+  MessageTemplates::Template::AutoResolve.prepend(Inclamo::ExternalChannels::AutomaticTexts::AutoResolve)
+end
+
 # An answer the shop gave on the platform itself is read after it was given:
 # reports count it from the buyer's message
 # (Inclamo::ExternalChannels::AnswerTimes). The listener has no extension hook;

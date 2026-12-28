@@ -565,7 +565,7 @@ messages of the conversation.
 name, such as `"prom"`, for a conversation of a shop on a marketplace (§5.8),
 and `null` for every other conversation. More values will come: treat a
 `channel` you do not know as an ordinary chat. A marketplace's conversation has
-two more fields, `counterpart` and `subject` (§5.8).
+three more fields, `counterpart`, `subject` and `channel_rules` (§5.8).
 
 ### 5.2 Labels
 
@@ -635,9 +635,11 @@ helpdesk then marks the message as failed and gives the conversation to the
 team, once, with the same hand-over as `toggle_status open`. You get
 `message_updated` for the message, with the reason in
 `content_attributes.external_error`, and `conversation_status_changed`: stop,
-and do not send the message again. In the inboxes of Chatwoot's other channels
-(the website, email, Messenger and the like) the team sees the failed message
-and the conversation stays as it is.
+and do not send the message again. An external channel may tell it minutes later:
+then a conversation you have resolved meanwhile is opened for the team too, unless
+the customer or a person has written in it since. In the inboxes of Chatwoot's
+other channels (the website, email, Messenger and the like) the team sees the
+failed message and the conversation stays as it is.
 
 ### 5.5 TikTok Shop conversations
 
@@ -1026,7 +1028,8 @@ the platform's time in `created_at`. §5.1 answers for such a conversation:
 {
   "channel": "prom",
   "counterpart": "buyer",
-  "subject": { "type": "order", "id": "7001", "title": null, "url": "https://my.prom.ua/cms/order/edit/7001" }
+  "subject": { "type": "order", "id": "7001", "title": null, "url": "https://my.prom.ua/cms/order/edit/7001" },
+  "channel_rules": { "text_limit": 2000, "links": true, "contacts": true, "forbidden": [] }
 }
 ```
 
@@ -1035,6 +1038,7 @@ the platform's time in `created_at`. §5.1 answers for such a conversation:
 | `channel` | the marketplace. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
 | `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one |
 | `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. The address is the shop's own page of it: it is not for the buyer. `null` when the platform names nothing |
+| `channel_rules` | what the platform takes in a reply: `text_limit` characters in one message; whether `links` (web addresses, domains) and `contacts` (phone numbers, email addresses) are allowed; `forbidden`, the signs it refuses, each of one character or more. `null` for a marketplace this version of the helpdesk no longer knows |
 
 - **What the past is.** The conversation of a dialog that is older than the
   connection begins with its last messages. They give no events: read them with
@@ -1052,9 +1056,25 @@ the platform's time in `created_at`. §5.1 answers for such a conversation:
   `409 {"error": "marketplace_conversation"}`, and no store customer is matched
   for the buyer. A phone the platform gives is in the contact's custom attribute
   `marketplace_phone`; `phone_number` in the events stays `null`.
-- **Replies.** §5.4 takes a reply, and it does not leave for a marketplace yet:
-  the message is marked as failed and the team gets the conversation, as after any
-  reply an external channel did not deliver.
+- **Replies.** Send them through §5.4, as everywhere, and write them within
+  `channel_rules`: what the helpdesk has to take out of a text can take its sense
+  along. It checks every reply before it leaves. Yours becomes plain text:
+  markdown and HTML tags go and their words stay, a table becomes lines; the
+  address of a link stays beside its words where links are allowed. Where links or
+  contacts are not allowed they are taken out, and a forbidden sign gives way to a
+  word or a dash.
+  A reply longer than `text_limit` leaves as several messages split between
+  sentences, or not at all on a platform that takes one message only. Length is
+  counted in UTF-16 units, so an emoji counts as two or more.
+- **The dialog is read once more before your reply leaves.** When the shop has
+  answered on the platform meanwhile, or the dialog cannot be read, the reply is
+  not sent. It is then marked as failed and the team gets the conversation, as
+  after any reply the platform refuses or that has nothing left (§5.4). A new
+  message of the buyer does not hold the reply: you get a turn for it.
+- **A reply may fail later than at once.** When the platform does not say whether it
+  took a reply, the helpdesk looks for it in the dialog for two minutes and does not
+  send it again. Until then the message reads as sent; when it is not there, the same
+  follows: it is marked as failed, and the team gets the conversation.
 
 ## 6. Labels
 
@@ -1082,7 +1102,7 @@ Created at connection; an existing label of the same title is left alone.
 | the shop answers on the platform itself: in TikTok's Seller Center (§5.5) or a marketplace's cabinet (§5.8) | Open, the AI assignee cleared; a conversation of a marketplace that begins with such an answer starts Open | gets `conversation_status_changed`, stops |
 | a marketplace no longer takes the shop's key, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
-| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
+| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation and nobody has written since | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -1211,9 +1231,9 @@ a WhatsApp or TikTok Shop conversation in which a message of the agent was not
 delivered (§5.4, §7) is a seventh: an AI service sees it as any other take-over by the team. The
 `channel` `"whatsapp"` (§5.1, §5.7) is an eighth: an AI service that does not know
 the value ignores it, and answers as in any other conversation. Conversations of
-a marketplace (§5.8), with its name as the `channel` and the fields `counterpart`
-and `subject`, are a ninth: an AI service that does not know them ignores all
-three and answers as in any other conversation.
+a marketplace (§5.8), with its name as the `channel` and the fields `counterpart`,
+`subject` and `channel_rules`, are a ninth: an AI service that does not know them
+ignores all four and answers as in any other conversation.
 
 ## 10. Event examples
 

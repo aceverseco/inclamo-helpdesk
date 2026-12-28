@@ -29,6 +29,10 @@ module Inclamo
         ROOM = /\A(\d+)_(\d+)_buyer\z/
         # The group of rights the chat calls need.
         CHAT = :chat
+        # Prom takes pictures and documents by one call, a kind of them at a time.
+        PICTURE = %r{\Aimage/}
+        # A file of the largest size takes longer to leave than a text.
+        FILE_TIME_LIMIT = 60 # seconds
         # Two users: one dialog may be a chat with another seller, and its
         # name holds that seller's number.
         CERTAIN_FROM = 2
@@ -109,7 +113,60 @@ module Inclamo
           download(remote_file, &)
         end
 
+        # No text goes with a file. Each file is a message of its own: Prom may
+        # take several at once and does not say as how many messages they show.
+        def plan(reply)
+          Text.split(reply.text.to_s, self.class.rules.text_limit).map { |text| Unit.new(kind: :text, text: text, files: []) } +
+            Array(reply.files).map { |file| Unit.new(kind: :files, text: nil, files: [file]) }
+        end
+
+        def deliver(thread, unit)
+          room = { room_ident: thread.external_id, project: project(thread.site) }
+          answer = unit.kind == :text ? send_text(room, unit.text) : send_file(room, unit.files.first)
+          Delivery.new(external_id: number_in(answer), state: :accepted, reason: nil)
+        end
+
+        # A name may come back otherwise than it was sent, and one that is not
+        # known again would be sent twice: a file is known by its size.
+        def fingerprint(message)
+          return super if message.text.present?
+
+          super(message.with(files: Array(message.files).map { |file| file.with(name: nil) }))
+        end
+
         private
+
+        def send_text(room, text)
+          answered(:post, '/chat/send_message', headers: headers.merge('content-type' => 'application/json; charset=utf-8'),
+                                                body: room.merge(body: text).to_json, right: CHAT)
+        end
+
+        def send_file(room, file)
+          form = form_with(room, file)
+          answered(:post, '/chat/send_attachments', headers: headers.merge('content-type' => form.content_type), body: form.to_s, right: CHAT,
+                                                    time_limit: FILE_TIME_LIMIT)
+        end
+
+        # Prom checks the type that is named with the file. It is read before the
+        # request begins, so whatever our storage has against it, it has not left.
+        def form_with(room, file)
+          fields = room.merge(attachments_type: file.content_type.match?(PICTURE) ? 'IMAGE' : 'FILE')
+          form = fields.each_with_object(Multipart.new) { |(name, value), made| made.field(name, 'text/plain; charset=utf-8', value) }
+          form.file('attachments', file)
+        rescue StandardError
+          raise Error::Refused.new('a file of the reply could not be read', reason: :file_missing), cause: nil
+        end
+
+        # The number of the message: the documents have it under `data` in one
+        # place and beside `status` in another. Without one it is known when the
+        # dialog is read; an answer that is no yes leaves its fate open.
+        def number_in(answer)
+          data = answer['data'].is_a?(Hash) ? answer['data'] : {}
+          number = data['message_id'] || answer['message_id']
+          raise Error::InvalidResponse, 'prom did not say whether it took the message' unless number || answer['status'] == 'ok'
+
+          number.to_s[/\A\d+\z/]
+        end
 
         # All entries of a dialog from then on, page by page. A page may bring
         # nothing new and have more behind it: where a second fills it, the next
@@ -133,8 +190,7 @@ module Inclamo
         # [entries, whether there may be more]: messages of a site, or of one
         # dialog of it, the oldest first.
         def history(site, from:, offset:, room: nil)
-          project = SITES.fetch(site) { raise Error::NotFound, 'prom has no such site' }
-          query = { project: project, date_from: from.strftime(TIME), sort: 'asc', limit: MESSAGES, offset: offset, room_ident: room }.compact
+          query = { project: project(site), date_from: from.strftime(TIME), sort: 'asc', limit: MESSAGES, offset: offset, room_ident: room }.compact
           rows = data(:get, '/chat/messages_history', query: query, right: CHAT)['messages']
           raise Error::InvalidResponse, 'prom answered without messages' unless rows.is_a?(Array)
 
@@ -144,6 +200,10 @@ module Inclamo
           later = Time.current.utc
           entries = rows.grep(Hash).reverse.map { |row| Entry.new(row, later).tap { |entry| later = entry.written_at } }.reverse
           [entries, rows.size >= MESSAGES]
+        end
+
+        def project(site)
+          SITES.fetch(site) { raise Error::NotFound, 'prom has no such site' }
         end
 
         # Where a list goes on: [date_from, offset].
@@ -201,14 +261,20 @@ module Inclamo
                     phone: own.filter_map(&:buyer_phone).last, attributes: {})
         end
 
-        # What an answer holds. A failure may also come with the status 200,
-        # and then only its body tells.
+        # What an answer holds.
         def data(method, path, **)
-          payload = request(method, path, headers: headers, **).json
+          payload = answered(method, path, headers: headers, **)
+          payload['data'].is_a?(Hash) ? payload['data'] : {}
+        end
+
+        # A failure may also come with the status 200, and then only its body
+        # tells.
+        def answered(method, path, **)
+          payload = request(method, path, **).json
           raise Error::InvalidResponse, 'prom answered in another form' unless payload.is_a?(Hash)
           raise Error::Refused.new('prom refused the request', reason: words(payload['message'])) if payload['status'] == 'error'
 
-          payload['data'].is_a?(Hash) ? payload['data'] : {}
+          payload
         end
 
         def words(message)

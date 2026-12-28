@@ -60,6 +60,13 @@ two workers never read one shop at the same time.
   seconds, which is an estimate and not a measurement, 100 shops keep between two
   and three threads busy. Measure the latency of `scheduled_jobs`, and add workers
   when it grows past the interval.
+- **Replies** leave from the queue `high`, one of a dialog at a time. A reply costs a
+  call for each message it is split into and for each file, one more when it is the AI
+  agent's, whose dialog is read again first, and up to three when the platform did not
+  say whether it took it. A file holds its worker thread until it is sent, sixty
+  seconds at most. A reply is not put off: when the minute is used up, or the platform
+  asks to slow down, it fails with that reason and a person sends it again. So keep
+  well under the table where a team answers a lot.
 - **Another address.** The calls are counted in Redis by the platform and the name
   of the address, `INCLAMO_MARKETPLACE_EGRESS`, for the whole installation. Workers
   behind an outgoing address of their own get a name of their own there and with it

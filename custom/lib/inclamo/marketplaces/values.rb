@@ -68,8 +68,13 @@ module Inclamo
       Subject = Data.define(:type, :id, :title, :url)
 
       # A dialog's messages, oldest first. `buyer` where the feed does not name one.
-      Reading = Data.define(:messages, :closed, :buyer) do
-        def initialize(messages:, closed:, buyer: nil) = super
+      # `short`: the platform counts more messages than when the dialog was last
+      # read and does not show all it counts: how many more, or true where that
+      # is not known. When none of those shown is new here, and replies of ours do
+      # not make up for the number, that is a trouble, and not a dialog with
+      # nothing new.
+      Reading = Data.define(:messages, :closed, :buyer, :short) do
+        def initialize(messages:, closed:, buyer: nil, short: false) = super
       end
 
       # `label` is a locale key for a message with no plain text of its own.
@@ -79,6 +84,13 @@ module Inclamo
       RemoteMessage = Data.define(:external_id, :author, :author_id, :author_name, :text, :label, :files, :written_at, :edited_at,
                                   :delivery, :reason, :subject, :unreadable) do
         def initialize(author_id: nil, author_name: nil, unreadable: false, **) = super
+
+        # An answer of the shop: the AI agent stops for it, whoever reads it. It is
+        # decided here alone. Where the platform does not say who wrote
+        # (Adapter.author_roles?), the adapter has to name the shop's own people.
+        def from_shop?
+          author == :shop && !unreadable
+        end
 
         # Never prints what somebody wrote.
         def inspect
@@ -90,8 +102,46 @@ module Inclamo
       # A file at the platform; `ref` is what the adapter opens it by.
       RemoteFile = Data.define(:name, :content_type, :size, :ref)
 
+      # A file of a reply, as the engine gives it to `plan` and `deliver`.
+      # `content_type` is what its bytes say, whatever it is called. `open`
+      # yields the file; `url` is an https address for a platform that fetches it
+      # itself, good for 24 hours without a sign-in, and made only when asked for.
+      ReplyFile = Data.define(:name, :content_type, :size, :url, :opener) do
+        alias_method :address, :url
+        private :address
+
+        def url
+          address.respond_to?(:call) ? address.call : address
+        end
+
+        def open(&)
+          opener.call(&)
+        end
+
+        # Whoever has the address has the file, and a name may be a person's.
+        def inspect
+          "#<#{self.class.name} content_type=#{content_type.inspect} size=#{size.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
+
+      # A whole reply fit for the platform (Outgoing), which `plan` cuts into units.
+      Reply = Data.define(:text, :files) do
+        # Never prints what somebody wrote.
+        def inspect
+          "#<#{self.class.name} length=#{text.to_s.length} files=#{Array(files).size}>"
+        end
+        alias_method :to_s, :inspect
+      end
+
       # What leaves for the platform in one call.
-      Unit = Data.define(:kind, :text, :files)
+      Unit = Data.define(:kind, :text, :files) do
+        # The same.
+        def inspect
+          "#<#{self.class.name} kind=#{kind.inspect} files=#{Array(files).size}>"
+        end
+        alias_method :to_s, :inspect
+      end
 
       # `external_id` is nil where the platform names none.
       Delivery = Data.define(:external_id, :state, :reason)

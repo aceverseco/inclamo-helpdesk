@@ -113,6 +113,42 @@ RSpec.describe Inclamo::MarketplaceThread do
     end
   end
 
+  describe 'what the platform has got since the last reading' do
+    let(:shown) { %w[1 2 3].map { |id| Struct.new(:external_id).new(id) } }
+
+    before do
+      freeze_time
+      thread.read!(thread.seen_marker)
+      create(:inclamo_marketplace_message_key, thread: thread, external_id: '1', created_at: 1.minute.ago)
+    end
+
+    it 'is every message without a key, and every one that got its key later' do
+      expect(thread.news_among(shown)).to eq(2)
+
+      travel 1.minute
+      create(:inclamo_marketplace_message_key, thread: thread, external_id: '2')
+      expect(thread.news_among(shown)).to eq(2)
+
+      thread.read!(thread.seen_marker)
+      expect(thread.news_among(shown)).to eq(1)
+    end
+
+    it 'has a reply of ours that left before the reading and was known by its id only after it' do
+      key = create(:inclamo_marketplace_message_key, thread: thread, kind: 'pending', external_id: nil, part: 1, attempts: 1, chatwoot_message_id: 5,
+                                                     created_at: 1.minute.ago, updated_at: 1.minute.ago)
+      travel 1.minute
+      key.update!(kind: 'sent', external_id: '2')
+
+      expect(thread.news_among(shown.first(2))).to eq(1)
+    end
+
+    it 'is all that is shown while the dialog was never read' do
+      thread.update!(read_at: nil)
+
+      expect(thread.news_among(shown)).to eq(3)
+    end
+  end
+
   it 'waits a minute, five and then fifteen after each failure' do
     freeze_time
     waits = Array.new(5) do

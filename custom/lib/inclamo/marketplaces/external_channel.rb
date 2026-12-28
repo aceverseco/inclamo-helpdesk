@@ -55,9 +55,10 @@ module Inclamo
       end
 
       # `counterpart` is who writes to the shop: the buyer, or the platform's
-      # own operator or support.
+      # own operator or support. `channel_rules` is what a reply may hold there;
+      # the check before it leaves stays the helpdesk's (Outgoing).
       def ai_facts(conversation)
-        { counterpart: adapter&.counterpart, subject: dialog(conversation)&.subject&.to_h }
+        { counterpart: adapter&.counterpart, subject: dialog(conversation)&.subject&.to_h, channel_rules: adapter&.rules&.for_ai }
       end
 
       def allows?(what)
@@ -69,6 +70,10 @@ module Inclamo
       # The platforms are asked for messages, they do not send them.
       def answers_read_later?
         true
+      end
+
+      def reply_written!(message)
+        Sending::Promise.make!(message)
       end
 
       # The connection goes with its inbox, and with it the key and what was

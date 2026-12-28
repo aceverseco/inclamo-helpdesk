@@ -35,6 +35,9 @@ module Inclamo
   #                          read here some time after it was given, so that
   #                          reports go by the platform's times (AnswerTimes); an
   #                          entry that is told of it at once need not answer;
+  #   reply_written!(message)  a reply was written, or Retry was pressed: its job
+  #                          is about to be queued, and may be lost; an entry that
+  #                          does not look after it need not answer;
   #   inbox_deleted!         what is due before the inbox is deleted.
   module ExternalChannels
     # By name, so that a code reload leaves no stale class here.
@@ -67,6 +70,12 @@ module Inclamo
     def answers_read_later?(inbox)
       entry = self.for(inbox)
       entry.respond_to?(:answers_read_later?) && entry.answers_read_later?
+    end
+
+    # In the transaction that saves the reply, so it is quick and never fails.
+    def reply_written!(message)
+      entry = self.for(message.inbox)
+      entry.reply_written!(message) if entry.respond_to?(:reply_written!)
     end
 
     # Whether the contact is a buyer of an external channel, in any inbox.
