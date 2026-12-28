@@ -1,7 +1,7 @@
 // What a visitor of the merchant's site gets from the configured website
 // widget: launcher, suggested intents, the native conversation rules, help
-// links, page visibility, language, small screens, native transport, voice and
-// the persona a starter opens the conversation in.
+// links, page visibility, language, small screens, native transport, voice,
+// the persona a starter opens the conversation in and who is said to be here.
 // The tests use a website inbox of their own and a Help Center of the test
 // account.
 import { test, expect } from '@playwright/test';
@@ -762,5 +762,84 @@ test("The intent's persona is switched off", async ({ page }) => {
     await expect(entries.nth(1).getByLabel(PERSONA).locator('option')).toHaveText(['The agent decides', 'Order status']);
   } finally {
     await standIn.resetPersonas();
+  }
+});
+
+// --- Online while the AI agent answers ---------------------------------------------
+// Two inboxes of the voice tests, one the AI agent answers in and one it does
+// not, both closed on every day of the week.
+
+const UNAVAILABLE_MESSAGE = 'We answer Monday to Friday.';
+const closedWeek = [0, 1, 2, 3, 4, 5, 6].map(day => ({ day_of_week: day, closed_all_day: true, open_all_day: false }));
+
+// Closes the inbox and answers what gives it its settings back.
+async function closed(target, changes = {}) {
+  await published(admin, target.id, baseline());
+  const before = (await admin.get(`/inboxes/${target.id}`)).body;
+  const answer = await admin.patch(`/inboxes/${target.id}`, { working_hours_enabled: true, working_hours: closedWeek, channel: { reply_time: 'in_a_day' }, ...changes });
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return () => admin.patch(`/inboxes/${target.id}`, {
+    working_hours_enabled: before.working_hours_enabled, working_hours: before.working_hours, enable_email_collect: before.enable_email_collect,
+    out_of_office_message: before.out_of_office_message, channel: { reply_time: before.reply_time },
+  });
+}
+
+test('Closed, and the AI agent answers', async ({ browser }) => {
+  await voiceReady();
+  const open = await closed(voice.inbox);
+  try {
+    const shopper = await visitor(browser, voice.inbox);
+    await shopper.open();
+    await toHome(shopper);
+    await expect(shopper.widget.getByText('We are online', { exact: true })).toBeVisible();
+    await expect(shopper.widget.getByText('Typically replies in a day', { exact: true }).first()).toBeVisible();
+    await expect(shopper.widget.getByText(/We will be back/)).toHaveCount(0);
+    await shopper.close();
+  } finally {
+    await open();
+  }
+});
+
+test('Closed, and no AI agent answers', async ({ browser }) => {
+  await voiceReady();
+  const open = await closed(voice.unanswered);
+  try {
+    const shopper = await visitor(browser, voice.unanswered);
+    await shopper.open();
+    await toHome(shopper);
+    await expect(shopper.widget.getByText('We are away at the moment', { exact: true })).toBeVisible();
+    await expect(shopper.widget.getByText('We are online', { exact: true })).toHaveCount(0);
+    await shopper.close();
+  } finally {
+    await open();
+  }
+});
+
+test('The unavailable message waits for the hand-over', async ({ browser }) => {
+  await voiceReady();
+  const open = await closed(voice.inbox, { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: false });
+  const write = async (shopper, text) => {
+    await shopper.widget.locator('#chat-input').fill(text);
+    await shopper.widget.locator('#chat-input').press('Enter');
+    await expect(shopper.widget.getByText(text, { exact: true })).toBeVisible();
+  };
+  try {
+    const shopper = await visitor(browser, voice.inbox);
+    await shopper.open();
+    await toHome(shopper);
+    await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
+    const created = conversationCreated(shopper.page);
+    await write(shopper, 'I would like a person to look at my order.');
+    const { id } = await (await created).json();
+
+    // The stand-in agent hands it over with a note for the team and no reply.
+    await eventually(async () => (await admin.get(`/conversations/${id}`)).body.status, status => status === 'open');
+    expect((await messagesOf(admin, id)).map(message => message.content)).not.toContain(UNAVAILABLE_MESSAGE);
+
+    await write(shopper, 'Is anybody there?');
+    await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
+    await shopper.close();
+  } finally {
+    await open();
   }
 });
