@@ -140,58 +140,27 @@ module Inclamo
         raise Refused.new('user_limit_reached', 'the account has as many users as its limit allows and the named person is not one of them')
       end
 
-      # No session was ever given to them: the login page counts its sign-ins
-      # (Devise's sign_in_count), and every session, the password page's
-      # included, is a token of the user.
       def never_signed_in?(user)
-        user.sign_in_count.to_i.zero? && user.tokens.blank?
+        PasswordLink.never_signed_in?(user)
       end
 
-      # The user with that email, or a new confirmed one; whether no password
-      # signs them in yet, so they get a link to set one; and what Claim did.
-      # A new user gets a password nobody knows, as one made safe does; no
-      # confirmation or invitation letter is sent. Nothing of a known and
-      # confirmed user is touched.
-      def administrator
-        user = Claim.user_of(@payload.admin_email)
-        if user
-          claimed = claim(user)
-          return [user, claimed.present?, claimed]
-        end
+      def password_link(user)
+        PasswordLink.make(user)
+      end
 
-        user = User.new(name: @payload.admin_name, email: @payload.admin_email, password: Claim.unusable_password)
-        user.skip_confirmation!
-        user.save!
-        [user, true, nil]
+      # The user with that email, or a new confirmed one (NewAccount).
+      def administrator
+        NewAccount.administrator(email: @payload.admin_email, name: @payload.admin_name)
       end
 
       def claim(user)
         Claim.new(user, name: @payload.admin_name).call
       end
 
-      # Chatwoot's own account building, so a new account gets everything
-      # Chatwoot and the overlay set up for one. The store's name, language and
-      # time zone are used here and never afterwards.
+      # The store's name, language and time zone are used here and never
+      # afterwards.
       def build_account(user)
-        current = Current.account
-        _user, account = AccountBuilder.new(account_name: @payload.shop_name, email: user.email, user: user).perform
-        account.locale = @payload.locale if Account.locales.key?(@payload.locale)
-        account.custom_attributes = account.custom_attributes.merge('timezone' => @payload.timezone) if known_timezone?
-        account.save! if account.changed?
-        account
-      ensure
-        Current.account = current
-      end
-
-      def known_timezone?
-        @payload.timezone.present? && TZInfo::Timezone.all_identifiers.include?(@payload.timezone)
-      end
-
-      # The helpdesk's own password page with a Devise reset token made now:
-      # single use, and valid for the installation's `reset_password_within`.
-      def password_link(user)
-        token = user.send(:set_reset_password_token)
-        "#{Provisioning.helpdesk_url}/app/auth/password/edit?#{{ reset_password_token: token }.to_query}"
+        NewAccount.build(user, name: @payload.shop_name, locale: @payload.locale, timezone: @payload.timezone)
       end
     end
   end

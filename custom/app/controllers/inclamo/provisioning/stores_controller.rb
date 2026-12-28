@@ -110,17 +110,10 @@ class Inclamo::Provisioning::StoresController < ActionController::API
     Inclamo::ProvisioningEvent.record(outcome: outcome, shop_domain: @verdict.shop_domain, request_id: @verdict.request_id)
   end
 
-  # The request met a user who never confirmed the email and made them safe
-  # (Inclamo::Provisioning::Claim): one entry more beside the request's own,
-  # once, and the accounts the user left, which the record has no place for,
-  # by number in the log.
+  # The request met a user who never confirmed the email and made them safe:
+  # one entry more beside the request's own, once.
   def record_claim(claimed, account_id)
-    return unless claimed
-
-    Inclamo::ProvisioningEvent.record(outcome: 'user_claimed', shop_domain: @verdict.shop_domain, request_id: @verdict.request_id,
-                                      account_id: account_id, user_id: claimed.user_id)
-    Rails.logger.info("[inclamo provisioning] unconfirmed user #{claimed.user_id} made safe for account #{account_id}, " \
-                      "accounts left: #{claimed.left_account_ids.join(', ').presence || 'none'}")
+    Inclamo::Provisioning::Claim.record(claimed, account_id: account_id, shop_domain: @verdict.shop_domain, request_id: @verdict.request_id)
   end
 
   def account_body(row, account)

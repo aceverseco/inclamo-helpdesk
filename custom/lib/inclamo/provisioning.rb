@@ -94,6 +94,15 @@ module Inclamo
         domain if SHOP_DOMAIN.match?(domain)
       end
 
+      # A Chatwoot locale code (`pt_BR`) or a BCP 47 tag (`pt-BR`), as
+      # Chatwoot's code; nil for a value Chatwoot does not have.
+      def language(value)
+        return unless value.is_a?(String)
+
+        wanted = value.strip.tr('-', '_').downcase
+        Account.locales.keys.find { |code| code.downcase == wanted }
+      end
+
       # Ties an account made by hand to its store, so the store's later request
       # finds it instead of creating a second one.
       def link!(shop_domain, account_id)

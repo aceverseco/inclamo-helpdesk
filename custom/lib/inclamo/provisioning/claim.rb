@@ -7,8 +7,9 @@ module Inclamo
     # user holds is known to be the person's: whoever made it may have the
     # password, a session, an API key, a phone that gets its notices, a second
     # factor or a letter that moves it to an email of their own. The caller has
-    # the word of somebody who verified the email (the store app, for Shopify)
-    # and calls this before it gives the user an account, an address or a link.
+    # the word of somebody who verified the email (the store app, for Shopify),
+    # or proved it itself (WebsiteAccountForProvedEmail), and calls this before
+    # it gives the user an account, an address or a link.
     #
     # Everything is replaced or removed, and the user is confirmed without a
     # letter: until now nobody opened one sent to that email, since both the
@@ -38,6 +39,19 @@ module Inclamo
       # who is found before the caller is done.
       def self.user_of(email)
         User.lock.find_by(email: email&.downcase)
+      end
+
+      # Writes down what was done for `account_id`, once: an entry of the
+      # provisioning record, with the store app's request when there was one,
+      # and the accounts the user left, which the record has no place for, by
+      # number in the log. Nothing for a nil `claimed`.
+      def self.record(claimed, account_id:, shop_domain: nil, request_id: nil)
+        return unless claimed
+
+        ProvisioningEvent.record(outcome: 'user_claimed', shop_domain: shop_domain, request_id: request_id,
+                                 account_id: account_id, user_id: claimed.user_id)
+        Rails.logger.info("[inclamo provisioning] unconfirmed user #{claimed.user_id} made safe for account #{account_id}, " \
+                          "accounts left: #{claimed.left_account_ids.join(', ').presence || 'none'}")
       end
 
       # `name` replaces the one the user has, when it is given.

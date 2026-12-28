@@ -34,7 +34,7 @@ module Inclamo
         @admin_name = text(admin['name']) || @admin_email
         invalid!('admin_email_unverified', 'admin.email_verified must be true') unless admin['email_verified'] == true
         @store_access_url = read_url(body['store_access_url'])
-        @locale = read_locale(shop['locale'])
+        @locale = Provisioning.language(shop['locale'])
         @timezone = text(shop['timezone'])
         @user_limit_given = body.key?('userLimit')
         @user_limit = read_user_limit(body['userLimit'])
@@ -78,15 +78,6 @@ module Inclamo
         return email if email.length <= MAX_TEXT && Devise.email_regexp.match?(email)
 
         invalid!('admin_email_missing', 'admin.email is absent or does not read as an email')
-      end
-
-      # A Chatwoot locale code (`pt_BR`) or a BCP 47 tag (`pt-BR`), as
-      # Chatwoot's code; nil for a value Chatwoot does not have.
-      def read_locale(value)
-        return unless value.is_a?(String)
-
-        wanted = value.strip.tr('-', '_').downcase
-        Account.locales.keys.find { |code| code.downcase == wanted }
       end
 
       # The app's address for this store's key requests: absent (or null) is
