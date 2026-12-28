@@ -12,7 +12,7 @@ import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.v
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
 import { tiktokShopApi } from '../tiktokShop';
 import { AI_AGENT_ROUTE } from '../routes';
-import { t } from '../i18n';
+import { t, has } from '../i18n';
 import { date } from '../format';
 
 // What the callback can say (Inclamo::TiktokShop::CallbacksController).
@@ -40,6 +40,12 @@ const result = ref({
 
 const connections = computed(() => page.value?.connections || []);
 const offered = computed(() => Boolean(page.value?.configured && page.value?.encryption_configured));
+// Why the server refused, by its code and in the interface's language; a code
+// without a text here gets the general one.
+const refusal = (error, general) => {
+  const code = error?.response?.data?.error;
+  return code && has(`TIKTOK_SHOP.SETTINGS.ERRORS.${code}`) ? t(`TIKTOK_SHOP.SETTINGS.ERRORS.${code}`) : general;
+};
 const shopName = connection => connection.shop_name || connection.shop_id;
 const expiresSoon = connection => {
   if (connection.status !== 'connected' || !connection.authorization_expires_at) return false;
@@ -66,7 +72,7 @@ const connect = async () => {
     const { data } = await tiktokShopApi.connect();
     window.open(data.authorize_url, '_self');
   } catch (error) {
-    actionError.value = error.response?.data?.message || t('TIKTOK_SHOP.SETTINGS.CONNECT_FAILED');
+    actionError.value = refusal(error, t('TIKTOK_SHOP.SETTINGS.CONNECT_FAILED'));
     busy.value = false;
   }
 };
@@ -79,7 +85,7 @@ const disconnect = async connection => {
     disconnecting.value = null;
     await load();
   } catch (error) {
-    actionError.value = error.response?.data?.message || t('TIKTOK_SHOP.SETTINGS.DISCONNECT_FAILED');
+    actionError.value = refusal(error, t('TIKTOK_SHOP.SETTINGS.DISCONNECT_FAILED'));
   } finally {
     busy.value = false;
   }

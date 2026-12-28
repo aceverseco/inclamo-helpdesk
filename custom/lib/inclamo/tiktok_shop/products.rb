@@ -54,16 +54,17 @@ module Inclamo
       end
 
       # The product as TikTok lists it now, its SKUs written to the map, when
-      # it is live; nil when it is not, or TikTok does not know it.
+      # it is live; nil when it is not, or TikTok does not know it. TikTok
+      # refusing to answer or failing is raised: it says nothing of the product.
       def live_product(product_id)
-        return unless Mapping.valid_id?(product_id)
+        return unless Mapping.number?(product_id)
 
         detail = client.product(product_id.to_s)
         store!(detail, at: Time.current) if detail['id'].to_s == product_id.to_s
         return unless detail['id'].to_s == product_id.to_s && detail['status'] == LIVE_PRODUCT_STATUS
 
         @connection.products.live.where(product_id: product_id.to_s).order(:id).first
-      rescue Error::NotFound, Error::Refused => e
+      rescue Error::NotFound => e
         Rails.logger.info("[inclamo] TikTok Shop product #{product_id} not read for connection #{@connection.id}: #{e.class.name} #{e.code}")
         nil
       end

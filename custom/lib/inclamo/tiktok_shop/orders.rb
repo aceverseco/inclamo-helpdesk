@@ -8,7 +8,9 @@ module Inclamo
     # buyer is the conversation's buyer (TikTok's `user_id`, the id the
     # conversation's contact was made for, Mapping.buyer_user_id) are ever
     # answered; another buyer's order is answered exactly as an order that
-    # does not exist. Nothing here changes an order.
+    # does not exist. TikTok refusing to answer (a permission the app was not
+    # given, for one) or failing is neither: it is raised, and nobody is told
+    # that there is no such order. Nothing here changes an order.
     #
     # An order is presented with the field names of the contract (`Order`):
     # TikTok's own status words, its times as ISO-8601, its total, its items
@@ -47,26 +49,28 @@ module Inclamo
         with_after_sales([self.class.present(order)]).sole.merge(tracking: tracking(order['id'].to_s))
       end
 
-      # TikTok's order when it is one of the buyer's, else nil. A refusal for
-      # the id itself (unknown, malformed, not the seller's) counts as not
-      # found; failures of TikTok itself are raised.
+      # TikTok's order when it is one of the buyer's, else nil: no order has
+      # this id, it is not the seller's, or it is another buyer's. Any other
+      # refusal, and a failure of TikTok itself, is raised.
       def owned(order_id)
-        return unless buyer_user_id && Mapping.valid_id?(order_id)
+        return unless buyer_user_id && Mapping.number?(order_id)
 
         data = client.order_detail([order_id.to_s])
         order = Array(data['orders']).find { |one| one.is_a?(Hash) && one['id'].to_s == order_id.to_s }
         order if order && buyers?(order)
-      rescue Error::NotFound, Error::Refused => e
+      rescue Error::NotFound => e
         Rails.logger.info("[inclamo] TikTok Shop order not read for conversation #{@conversation.id}: #{e.class.name} #{e.code}")
         nil
       end
 
       # The carrier's events of an order, newest first. An order TikTok has
-      # no tracking for yet answers none.
+      # no tracking for yet answers none; TikTok names no code for that, so a
+      # refusal answers none as well, and the log says it was one.
       def tracking(order_id)
         data = client.order_tracking(order_id)
         Array(data['tracking']).filter_map { |event| self.class.event(event) }.sort_by { |event| event[:time].to_s }.reverse
-      rescue Error::NotFound, Error::Refused
+      rescue Error::NotFound, Error::Refused => e
+        Rails.logger.info("[inclamo] TikTok Shop tracking not read for conversation #{@conversation.id}: #{e.class.name} #{e.code}")
         []
       end
 

@@ -3,8 +3,8 @@
 # How the dashboard's TikTok Shop calls of a conversation answer what they
 # could not do (capability tiktok-shop-channel): a shop that is no longer
 # connected, or an installation without the TikTok Shop app, is a conflict;
-# TikTok that did not answer is a bad gateway with the reason. Each answer
-# names its error and the words for it.
+# TikTok that did not answer, or refused to, is a bad gateway with the reason.
+# Each answer names its error and the words for it.
 module Api::V1::Accounts::Inclamo::TiktokShopAnswers
   private
 

@@ -51,4 +51,18 @@ RSpec.describe 'Retry of a TikTok Shop reply' do
     expect(message.source_id).to eq('7300000000000000601')
     expect(a_request(:post, send_address)).to have_been_made.twice
   end
+
+  it 'sends the reply once when Retry is pressed again before the send is over' do
+    message = create(:message, account: account, inbox: connection.inbox, conversation: conversation, message_type: :outgoing,
+                               sender: agent, content: 'Your parcel left our warehouse today.', status: :failed)
+    headers = agent.create_new_auth_token
+    allow(SendReplyJob).to receive(:perform_later)
+
+    2.times do
+      post "/api/v1/accounts/#{account.id}/conversations/#{conversation.display_id}/messages/#{message.id}/retry",
+           headers: headers.dup, as: :json
+    end
+
+    expect(SendReplyJob).to have_received(:perform_later).with(message.id).once
+  end
 end

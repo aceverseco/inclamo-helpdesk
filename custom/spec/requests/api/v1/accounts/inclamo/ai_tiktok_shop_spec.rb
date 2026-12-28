@@ -78,6 +78,16 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       expect(other).to eq('error' => 'order_not_found', 'message' => I18n.t('inclamo.ai_agent.errors.order_not_found'))
     end
 
+    # An app without the Order Information permission, for one: the agent must
+    # not tell the buyer that there is no such order.
+    it 'says that TikTok refused to answer, never that there is no such order' do
+      stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+
+      expect(call(:get, 'tiktok/orders/576000000000000001'))
+        .to eq('error' => 'tiktok_unavailable', 'reason' => 'refused', 'message' => I18n.t('inclamo.ai_agent.errors.tiktok_unavailable'))
+      expect(response).to have_http_status(:bad_gateway)
+    end
+
     it 'says when TikTok did not answer, and when the shop is no longer connected' do
       stub_tiktok(:post, '/order/202309/orders/search', {}, status: 429, code: 36_009_002)
       expect(call(:get, 'tiktok/orders')).to include('error' => 'tiktok_unavailable', 'reason' => 'throttled')
@@ -94,6 +104,39 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       expect(call(:get, 'orders')).to eq('error' => 'tiktok_shop_conversation')
       expect(response).to have_http_status(:conflict)
       expect(a_request(:any, /myshopify/)).not_to have_been_made
+    end
+  end
+
+  describe 'who may call' do
+    # The answers to every call for the conversation. Each call gets headers of
+    # its own: a JSON GET of a spec leaves its method in them.
+    def answers_to(headers, target = conversation)
+      [[:get, 'orders'], [:get, 'orders/576000000000000001'], [:get, 'products'], [:post, 'cards']].map do |verb, path|
+        send(verb, "/api/v1/accounts/#{account.id}/inclamo/ai/conversations/#{target.display_id}/tiktok/#{path}",
+             params: { type: 'order', order_id: '576000000000000001' }, headers: headers.dup, as: :json)
+        response.status
+      end
+    end
+
+    it 'refuses the agent a TikTok Shop conversation of an inbox it was not given' do
+      others = create(:inclamo_tiktok_shop_connection, :with_inbox, account: account, shop_id: '7495000000000000202', shop_name: 'Another Shop')
+      elsewhere = Inclamo::TiktokShop::Mapping.find_or_create_conversation!(
+        others, tiktok_conversation_id: '7400000000000000009', buyer: { user_id: '7000000000000000009', nickname: 'Another Buyer' }
+      )
+
+      expect(answers_to(bot_headers, elsewhere)).to all(eq(403))
+      expect(a_request(:any, /tiktokglobalshop/)).not_to have_been_made
+      expect(elsewhere.messages.outgoing).to be_empty
+    end
+
+    it "refuses another account's agent" do
+      other = create(:account)
+      theirs = connect_ai_agent(other, [create(:channel_widget, account: other).inbox])
+
+      expect(answers_to('api_access_token' => AgentBot.find(theirs.agent_bot_id).access_token.token)).to all(eq(401))
+      expect(answers_to({})).to all(eq(401))
+      expect(a_request(:any, /tiktokglobalshop/)).not_to have_been_made
+      expect(conversation.messages.outgoing).to be_empty
     end
   end
 
@@ -130,6 +173,17 @@ RSpec.describe 'Inclamo AI agent TikTok Shop calls', type: :request do
       stub_tiktok(:get, '/order/202507/orders', { 'orders' => [tiktok_order(user_id: TiktokShopApiStubs::OTHER_BUYER_ID)] })
       expect(call(:post, 'tiktok/cards', { type: 'order', order_id: '576000000000000001' })).to include('error' => 'order_not_found')
       expect(response).to have_http_status(:not_found)
+    end
+
+    it 'sends no card when TikTok refuses to answer, and does not say that the order or the product is not there' do
+      stub_tiktok(:get, '/order/202507/orders', {}, code: 36_009_001)
+      stub_tiktok(:get, '/product/202309/products/1729000000000000001', {}, code: 36_009_001)
+
+      [{ type: 'order', order_id: '576000000000000001' }, { type: 'product', product_id: '1729000000000000001' }].each do |card|
+        expect(call(:post, 'tiktok/cards', card)).to include('error' => 'tiktok_unavailable', 'reason' => 'refused')
+        expect(response).to have_http_status(:bad_gateway)
+      end
+      expect(conversation.messages.outgoing).to be_empty
     end
 
     it 'sends no card for a product that is not live, or when no card is named' do

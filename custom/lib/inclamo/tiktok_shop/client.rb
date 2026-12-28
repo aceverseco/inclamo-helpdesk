@@ -23,8 +23,9 @@ module Inclamo
       INTERNAL_CODES = [36_009_003, 45_101_001, 45_101_008, 10_006_402].freeze
       THROTTLED_CODES = [36_009_002].freeze
       QUOTA_CODES = [45_101_004].freeze
-      # Record not found; product does not exist; order does not belong to the seller.
-      NOT_FOUND_CODES = [45_101_003, 12_019_150, 12_052_032, 12_052_260, 21_008_111].freeze
+      # Record not found; product does not exist, is not listed in the shop or
+      # is not available in its current status; order does not belong to the seller.
+      NOT_FOUND_CODES = [45_101_003, 12_019_150, 12_052_032, 12_052_048, 12_052_260, 12_052_901, 21_008_111].freeze
       SENSITIVE_CONTENT_CODE = 45_101_006
       CONVERSATION_CLOSED_CODE = 45_109_001
       UNAUTHORIZED_CODES = (105_000..105_999)

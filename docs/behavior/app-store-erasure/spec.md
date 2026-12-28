@@ -68,7 +68,7 @@ A request to erase a store whose account is active SHALL be refused and SHALL sc
 
 ### Requirement: A due erasure destroys the account and everything in it
 
-When the date has passed and the account is still suspended, the helpdesk SHALL destroy the account with its conversations, messages, attached files, contacts, inboxes, labels, settings, the store connection with its key, and the AI agent's connection. After completion no record of the installation SHALL refer to the account, and the stored files of its messages SHALL be gone. Erasure SHALL NOT be reversible by any call.
+When the date has passed and the account is still suspended, the helpdesk SHALL destroy the account with its conversations, messages, attached files, contacts, inboxes, labels, settings, the store connection with its key, the AI agent's connection, and its TikTok Shops with the ids of their messages, for which nothing SHALL be received while the account is being destroyed. After completion no record of the installation SHALL refer to the account, and the stored files of its messages SHALL be gone. Erasure SHALL NOT be reversible by any call.
 
 #### Scenario: The date passes
 
