@@ -11,6 +11,7 @@ import {
   conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
 } from '../lib/website.mjs';
 import { standIn, againstAiService } from '../lib/agent.mjs';
+import { SESSIONS, UNAVAILABLE, press, voiceVisitor } from '../lib/voice.mjs';
 
 test.use(storeBrowser);
 
@@ -486,8 +487,6 @@ test('Visitor returns to the site', async ({ browser }) => {
 // media, so a test sees the widget ask for the session and try to join it, and
 // then tell the visitor voice is not available.
 
-const SESSIONS = '/api/v1/widget/inclamo/voice_sessions';
-const UNAVAILABLE = 'Voice is not available now. You can still write to us in the chat.';
 const NOT_ANSWERED = 'The AI agent does not answer in this website, so visitors do not see the button. Choose this website on the AI agent page.';
 const voice = {};
 
@@ -523,44 +522,12 @@ const voiceSetting = (target, on = true) => published(admin, target.id, value =>
   value.settings.voice = on;
 });
 
-// A visitor on the store page, with what the page fetched for voice (the
-// voice part and the session) and the addresses of the websockets it opened.
-async function voiceVisitor(browser, target, options = {}) {
-  const fetched = [];
-  const sockets = [];
-  const shopper = await visitor(browser, target, {
-    ...options,
-    beforeLoad: page => {
-      page.on('request', request => {
-        const url = request.url();
-        if (/VoicePanel|livekit/i.test(url) || new URL(url).pathname === SESSIONS) fetched.push(url);
-      });
-      page.on('websocket', socket => sockets.push(socket.url()));
-    },
-  });
-  await shopper.launcher.click();
-  await toHome(shopper);
-  return {
-    ...shopper,
-    fetched,
-    sockets,
-    talk: shopper.widget.getByRole('button', { name: 'Talk to us', exact: true }),
-    said: shopper.widget.locator('.inclamo-voice-panel').getByRole('alert'),
-  };
-}
-
-// Presses "Talk to us"; answers the helpdesk's answer to the widget.
-async function press(shopper) {
-  const answered = shopper.page.waitForResponse(response => new URL(response.url()).pathname === SESSIONS && response.request().method() === 'POST');
-  await shopper.talk.click();
-  return answered;
-}
-
 test('Visitor talks to the agent by voice', async ({ browser }) => {
   await voiceReady();
   await voiceSetting(voice.inbox);
   const before = (await standIn.voiceSessions(voice.inbox.id)).length;
-  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'Europe/Kyiv' });
+  // A zone with one name: Chromium reports Europe/Kyiv by its older name, Europe/Kiev.
+  const shopper = await voiceVisitor(browser, voice.inbox, { timezoneId: 'America/New_York' });
   await expect(shopper.talk).toBeVisible();
   // Nothing of voice before the press, the voice part included.
   expect(shopper.fetched).toEqual([]);
@@ -572,7 +539,7 @@ test('Visitor talks to the agent by voice', async ({ browser }) => {
   expect(shopper.fetched.some(url => /VoicePanel|livekit/i.test(url))).toBe(true);
   const asked = await standIn.voiceSessions(voice.inbox.id);
   expect(asked).toHaveLength(before + 1);
-  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'Europe/Kyiv', ip_given: true });
+  expect(asked.at(-1)).toMatchObject({ outcome: 'session', room: session.room, time_zone: 'America/New_York', ip_given: true });
   // The widget joins the session's media server, which serves no media here.
   await expect.poll(() => shopper.sockets.some(url => url.startsWith(session.server_url))).toBe(true);
   await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
@@ -643,6 +610,36 @@ test('The AI service has no voice', async ({ browser }) => {
   } finally {
     await standIn.voiceSwitch(null);
   }
+});
+
+test('Visitor ends a call being set up and calls again', async ({ browser }) => {
+  await voiceReady();
+  await voiceSetting(voice.inbox);
+  const shopper = await voiceVisitor(browser, voice.inbox);
+  // The first call's session is held back until the second call is under way.
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const answers = [];
+  await shopper.page.route(url => url.pathname === SESSIONS, async route => {
+    const first = answers.push(null) === 1;
+    const response = await route.fetch();
+    answers[first ? 0 : 1] = await response.json();
+    if (first) await held;
+    await route.fulfill({ response });
+  });
+  const joining = answer => shopper.sockets.filter(url => url.includes(answer.participant_token));
+
+  await shopper.talk.click();
+  await expect.poll(() => answers[0]).toBeTruthy();
+  await shopper.widget.getByRole('button', { name: 'End call' }).click();
+  await expect(shopper.said).toHaveText('The call has ended.');
+  await shopper.widget.getByRole('button', { name: 'Call again' }).click();
+  await expect.poll(() => answers[1] && joining(answers[1]).length > 0).toBe(true);
+  release();
+  // The stand-in's media address serves no media, so the second call is refused in words.
+  await expect(shopper.said).toHaveText(UNAVAILABLE, { timeout: 30_000 });
+  expect(joining(answers[0])).toEqual([]);
+  await shopper.close();
 });
 
 test('Administrator turns voice on', async ({ page, browser }) => {

@@ -1,9 +1,10 @@
 <script setup>
-import { t } from '../i18n';
+import { has, t } from '../i18n';
 const props = defineProps({ saved: { type: Object, required: true } });
 const draft = defineModel('draft', { type: Object, required: true });
 import { computed, ref, watch } from 'vue';
 import InclamoAPI from '../api';
+import { date } from '../format';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 const articles = computed(() =>
@@ -61,6 +62,19 @@ function choosePersona(entry, value) {
   if (value) entry.persona = value;
   else delete entry.persona;
 }
+// Why visitors see no voice button while the AI service can take no calls
+// (docs/ai-connector.md §5.8). When the month's minutes are used up, with the
+// day the button is back: the month of the minutes begins at midnight UTC. A
+// line the language files hold no words for is not shown.
+const voiceOff = computed(() => {
+  const off = props.saved.voice?.off;
+  if (!off) return '';
+  const key =
+    off.reason === 'allowance_used' && off.until
+      ? 'WEBSITE_WIDGET.VOICE_MINUTES_USED'
+      : 'WEBSITE_WIDGET.VOICE_NOT_AVAILABLE';
+  return has(key) ? t(key, { date: date(off.until, { timeZone: 'UTC' }) }) : '';
+});
 function add(kind) {
   draft.value.settings[kind].push({
     id: crypto.randomUUID(),
@@ -123,6 +137,7 @@ function move(list, i, direction) {
       <p v-if="!saved.voice.connected" class="widget-empty">
         {{ t('WEBSITE_WIDGET.VOICE_NOT_CONNECTED') }}
       </p>
+      <p v-else-if="voiceOff" class="widget-empty">{{ voiceOff }}</p>
     </template>
     <div class="widget-section-heading">
       <div>

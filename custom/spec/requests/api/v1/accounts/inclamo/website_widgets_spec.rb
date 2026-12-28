@@ -312,6 +312,37 @@ RSpec.describe 'Website widget configuration', type: :request do
     with_modified_env(INCLAMO_WIDGET_VOICE_ACCOUNTS: '*') { expect(Inclamo::WebsiteWidget.for_public(inbox)['voice']).to be(true) }
   end
 
+  # Capability widget-voice-availability.
+  it 'says in the editor until when and why the AI service takes no calls, and offers no button on the page meanwhile' do
+    connection = connect_ai_agent(account, [inbox])
+    config = read_config
+    config['settings']['voice'] = true
+    publish(config)
+    moment = 1.day.from_now.change(usec: 0)
+    # What the page the widget is loaded from says of the button.
+    on_page = lambda do
+      get '/widget', params: { website_token: inbox.channel.website_token }
+      response.body[/"voice":(true|false)/, 1]
+    end
+
+    with_modified_env(INCLAMO_WIDGET_VOICE_ACCOUNTS: account.id.to_s) do
+      expect(on_page.call).to eq('true')
+      { ['allowance_used', moment] => moment.utc.iso8601, ['paused', nil] => nil }.each do |(reason, until_moment), shown|
+        connection.update!(voice_off: true, voice_off_until: until_moment, voice_off_reason: reason)
+        answer = read_config
+        expect(answer['voice']).to eq('rollout' => true, 'connected' => true, 'off' => { 'until' => shown, 'reason' => reason })
+        expect(answer.dig('settings', 'voice')).to be(true)
+        expect(on_page.call).to eq('false')
+      end
+
+      connection.update!(voice_off_until: moment)
+      travel_to(moment) do
+        expect(read_config['voice']).to eq('rollout' => true, 'connected' => true)
+        expect(on_page.call).to eq('true')
+      end
+    end
+  end
+
   it 'preserves native fallback and prevents non-website or foreign-account records' do
     expect(Inclamo::WebsiteWidget.for_public(inbox)).to eq({})
     native = create(:inbox, account: account, channel: create(:channel_api, account: account))

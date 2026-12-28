@@ -49,7 +49,7 @@ A new inbox SHALL start with the operator's approved greeting and at most three 
 
 ### Requirement: The merchant can change or switch off everything
 
-Every value a new inbox starts with SHALL be the team's to change in the widget editor and the inbox's settings, voice, greeting and starters included. The helpdesk SHALL NOT set any of them again.
+Every value a new inbox starts with SHALL be the team's to change in the widget editor and the inbox's settings, greeting and starters included, and voice once the operator's list names the account: until then the editor has no switch for it and no visitor sees the button. The helpdesk SHALL NOT set any of them again.
 
 #### Scenario: The merchant turns voice off
 

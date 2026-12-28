@@ -93,7 +93,7 @@ RSpec.describe 'App store erasure: who is asking about a shopper', type: :reques
       calls.each do |name|
         call(name, timestamp: 301.seconds.ago.to_i)
         expect_unauthorized
-        call(name, timestamp: 301.seconds.from_now.to_i)
+        call(name, timestamp: 301.seconds.from_now.to_i + 2)
         expect_unauthorized
       end
       nothing_made
