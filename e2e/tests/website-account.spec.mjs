@@ -1,0 +1,223 @@
+// Scenarios of behavior contract `website-account`, grouped by requirement.
+// Each test is named after its scenario; scripts/check-e2e-coverage.mjs relies
+// on that.
+//
+// The accounts are made by the operator's command, run in the helpdesk's own
+// image (e2e/operator/server.mjs); no page makes one yet. The websites and the
+// people are invented and of this run. The email of the person a stranger
+// invited is one that e2e/setup.rb registered and nobody confirmed, so the
+// password, the session and the API key from before can be tried afterwards.
+// The words of a new inbox are the tests' own, in Ukrainian alone
+// (e2e/fixtures/website_inbox_texts.json).
+//
+// Two scenarios are not here, each named with its reason in the checker: a
+// failure half-way and two attempts at the same moment. That no letter is sent
+// and what the record holds is shown by the backend specs: no address of the
+// helpdesk shows either.
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test, expect } from '@playwright/test';
+import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
+import { eventually } from '../lib/helpdesk.mjs';
+import { makeWebsiteAccount, deleteInConsole } from '../lib/operator.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const WORDS = JSON.parse(readFileSync(join(here, '..', 'fixtures', 'website_inbox_texts.json'), 'utf8')).uk;
+const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
+const person = name => ({ email: `e2e-${run}-site-${name}@example.test`, name: `E2E Site ${name}` });
+const website = name => `e2e-${run}-${name}.example`;
+const password = name => `Own-${name}-Passw0rd!`;
+const helpdesk = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/$/, '');
+
+// What the tests learn on the way and later ones use.
+const made = {};
+
+// Each run of the command starts the helpdesk's code anew.
+test.describe.configure({ mode: 'serial', timeout: 240_000 });
+
+// --- helpers of this file ---------------------------------------------------
+
+// Makes a website account for a person nobody knows, who then sets a password
+// with the link and signs in.
+async function newWebsiteAccount(name) {
+  const { email } = person(name);
+  const answer = await makeWebsiteAccount({ email, website: website(name) });
+  expect(answer.status, answer.stderr).toBe(0);
+  expect(answer.stdout).toContain(`Account ${answer.accountId} is made for https://${website(name)}.`);
+  expect(await setPassword(answer.link, password(name))).toBe(200);
+  const api = await personApi(email, password(name));
+  return { email, accountId: answer.accountId, link: answer.link, api, account: api.within(answer.accountId) };
+}
+
+const invite = (site, email, role = 'agent') => site.account.post('/agents', { email, name: 'E2E Invited', role });
+const roles = async api => Object.fromEntries((await api.accounts()).map(account => [account.id, account.role]));
+const profileStatus = async headers => (await fetch(`${helpdesk}/api/v1/profile`, { headers })).status;
+
+// Whoever is refused is told what to do in the helpdesk, and nothing of Shopify.
+function expectRefusedWithoutShopify(answer) {
+  expect(answer.status).toBe(402);
+  expect(answer.body.error).toMatch(/спершу видаліть/);
+  expect(answer.body.error).not.toMatch(/shopify/i);
+}
+
+test.describe('A website account is made whole', () => {
+  test('A new person', async () => {
+    const site = await newWebsiteAccount('oak');
+
+    const profile = await site.api.profile();
+    expect(profile).toMatchObject({ email: site.email, name: site.email, confirmed: true });
+    expect(profile.accounts).toEqual([
+      expect.objectContaining({ id: site.accountId, name: website('oak'), role: 'administrator', status: 'active', onboarding_step: null }),
+    ]);
+    expect((await site.api.get(`/api/v1/accounts/${site.accountId}`)).body).toMatchObject({ name: website('oak'), locale: 'uk' });
+    expect(await site.api.members(site.accountId)).toEqual([{ email: site.email, role: 'administrator' }]);
+
+    const inboxes = (await site.account.get('/inboxes')).body.payload;
+    expect(inboxes).toEqual([
+      expect.objectContaining({
+        name: website('oak'),
+        channel_type: 'Channel::WebWidget',
+        website_url: `https://${website('oak')}`,
+        widget_color: '#1F2937',
+        welcome_title: WORDS.title,
+      }),
+    ]);
+    // The starter buttons are those of an account without a store.
+    const { settings } = (await site.account.get(`/inclamo/website_widgets/${inboxes[0].id}`)).body;
+    expect(settings.starters.map(starter => starter.label)).toEqual(WORDS.no_store.map(starter => starter.label));
+    made.oak = site;
+  });
+});
+
+test.describe('A person has one account of their own', () => {
+  test("A store's administrator", async () => {
+    const admin = person('merchant');
+    const store = await storeApp.provision(`e2e-${run}-site-merchant.myshopify.com`, { shop: { name: `Merchant ${run}` }, admin });
+    expect(store.status).toBe(201);
+    expect(await setPassword(store.body.password_setup_url, password('merchant'))).toBe(200);
+    const api = await personApi(admin.email, password('merchant'));
+    const before = await api.accounts();
+
+    const answer = await makeWebsiteAccount({ email: admin.email, website: website('merchant') });
+
+    expect([answer.status, answer.accountId, answer.link]).toEqual([0, store.body.account_id, null]);
+    expect(answer.stdout).toContain('Nothing was made');
+    expect((await api.accounts()).map(({ id, name, role }) => ({ id, name, role }))).toEqual(before.map(({ id, name, role }) => ({ id, name, role })));
+    expect((await signInWith(admin.email, password('merchant'))).status).toBe(200);
+  });
+
+  test('A stranger invited the address', async () => {
+    const invited = registered('website');
+    const other = await newWebsiteAccount('stranger');
+    const invitation = await invite(other, invited.email);
+    expect([invitation.status, invitation.body.confirmed]).toEqual([200, false]);
+    for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(200);
+
+    const answer = await makeWebsiteAccount({ email: invited.email, website: website('invited') });
+
+    expect(answer.status, answer.stderr).toBe(0);
+    expect(answer.accountId).not.toBe(other.accountId);
+    for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(401);
+    expect((await signInWith(invited.email, invited.password)).status).toBe(401);
+    expect(await setPassword(answer.link, password('invited'))).toBe(200);
+    const api = await personApi(invited.email, password('invited'));
+    expect(await roles(api)).toEqual({ [other.accountId]: 'agent', [answer.accountId]: 'administrator' });
+  });
+});
+
+test.describe('A website account has at most 5 users', () => {
+  test('The sixth user', async () => {
+    const site = await newWebsiteAccount('team');
+    for (const name of ['one', 'two', 'three', 'four']) expect((await invite(site, person(`team-${name}`).email)).status).toBe(200);
+
+    expectRefusedWithoutShopify(await invite(site, person('team-five').email));
+
+    const members = (await site.api.members(site.accountId)).map(member => member.email);
+    expect(members).toHaveLength(5);
+    expect(members).not.toContain(person('team-five').email);
+  });
+});
+
+test.describe('The record goes with the account', () => {
+  test('The account is deleted', async ({ browser }) => {
+    const first = made.oak;
+    await first.api.fill(first.accountId, 1, `site-${run}`);
+    expect(await first.api.conversationCount(first.accountId)).toBe(1);
+
+    await deleteInConsole(browser, 'accounts', first.accountId, website('oak'));
+    await eventually(() => first.api.opens(first.accountId), status => status !== 200, { timeout: 90_000 });
+    const answer = await makeWebsiteAccount({ email: first.email, website: website('oak') });
+
+    // They have a password already, so there is no link; the account is new and empty.
+    expect([answer.status, answer.link], answer.stderr).toEqual([0, null]);
+    expect(answer.stdout).toContain('is made for');
+    expect(answer.accountId).not.toBe(first.accountId);
+    const session = first.api;
+    await eventually(() => session.accounts(), accounts => accounts.length === 1 && accounts[0].id === answer.accountId, { timeout: 60_000 });
+    expect(await session.conversationCount(answer.accountId)).toBe(0);
+    expect((await session.within(answer.accountId).get('/inboxes')).body.payload).toHaveLength(1);
+  });
+
+  test('The person is deleted', async ({ browser }) => {
+    const site = await newWebsiteAccount('founder');
+    const { id } = await site.api.profile();
+    // A partner who has a password of their own goes on without the founder.
+    const partner = await newWebsiteAccount('partner');
+    expect((await invite(site, partner.email, 'administrator')).status).toBe(200);
+    const partnersView = { account: partner.api.within(site.accountId) };
+    for (const name of ['one', 'two', 'three']) expect((await invite(partnersView, person(`founder-${name}`).email)).status).toBe(200);
+
+    await deleteInConsole(browser, 'users', id, site.email);
+
+    expect((await signInWith(site.email, password('founder'))).status).toBe(401);
+    expect(await partner.api.opens(site.accountId)).toBe(200);
+    // The place of the founder is free once the job that removes them has run;
+    // the next one is refused as in a website account.
+    await eventually(async () => (await invite(partnersView, person('founder-four').email)).status, status => status === 200, { timeout: 90_000 });
+    expectRefusedWithoutShopify(await invite(partnersView, person('founder-five').email));
+  });
+});
+
+test.describe('The operator can make a website account', () => {
+  test('Our own account before the opening', async ({ page }) => {
+    const { email } = person('ours');
+    const signUp = await fetch(`${helpdesk}/api/v1/accounts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account_name: 'Ours', user_full_name: 'E2E Site ours', email, password: password('ours') }),
+    });
+    expect(signUp.status).toBe(404);
+
+    const answer = await makeWebsiteAccount({ email, website: `https://${website('ours')}/shop` });
+    expect(answer.status, answer.stderr).toBe(0);
+    expect(answer.link.startsWith(`${helpdesk}/app/auth/password/edit?reset_password_token=`)).toBe(true);
+
+    await page.goto(answer.link);
+    await page.locator('input[name="password"]').fill(password('ours'));
+    await page.locator('input[name="confirm_password"]').fill(password('ours'));
+    await page.locator('button[type="submit"]').click();
+    await page.waitForURL(url => !url.pathname.includes('/auth/password'), { timeout: 45_000 });
+    expect(await setPassword(answer.link, password('second'))).toBe(422);
+
+    // The login page leads to the dashboard, not to Chatwoot's first-run questions.
+    await page.context().clearCookies();
+    await page.goto('/app/login');
+    await page.locator('input[name="email_address"], input[type="email"]').fill(email);
+    await page.locator('input[type="password"]').fill(password('ours'));
+    await page.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(new RegExp(`/app/accounts/${answer.accountId}/dashboard`), { timeout: 45_000 });
+  });
+
+  test('A self-hosted installation', async () => {
+    const { email } = person('elsewhere');
+    const refused = await makeWebsiteAccount({ email, website: website('elsewhere'), hosted: false });
+
+    expect([refused.status, refused.accountId, refused.link]).toEqual([1, null, null]);
+    expect(refused.stderr).toContain('Not made: website accounts are for a hosted installation');
+
+    // Nothing was made: where it is allowed, the same person has no account yet.
+    const answer = await makeWebsiteAccount({ email, website: website('elsewhere') });
+    expect(answer.stdout).toContain('is made for');
+  });
+});

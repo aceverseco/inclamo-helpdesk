@@ -23,6 +23,8 @@
 # The gallery of published posts, the comments page and the WhatsApp numbers ask a
 # stand-in for Meta's Graph API, with a Facebook app whose secret is made for this
 # stack.
+# The operator's command that makes a website account is run for the tests by a
+# small server in the helpdesk's image (e2e/operator/server.mjs).
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 
@@ -91,7 +93,7 @@ account=$(value_of E2E_ACCOUNT_ID)
 INCLAMO_META_COMMENT_AI_ACCOUNTS=$(value_of E2E_COMMENTS_ACCOUNT_ID)
 [ -n "$account" ] && [ -n "$INCLAMO_META_COMMENT_AI_ACCOUNTS" ] || { echo "e2e: the helpdesk could not be prepared" >&2; exit 1; }
 export INCLAMO_META_COMMENT_AI_ACCOUNTS
-compose up -d rails sidekiq rails-unprovisioned >/dev/null
+compose up -d rails sidekiq rails-unprovisioned operator >/dev/null
 
 echo "e2e: waiting for the helpdesk"
 ready=0
@@ -115,7 +117,7 @@ docker run --rm --ipc=host --network "${project}_default" \
   -e SHOPIFY_BENCH_DOMAIN -e SHOPIFY_BENCH_CLIENT_ID -e SHOPIFY_BENCH_CLIENT_SECRET \
   -e SHOPIFY_SEEDER_DOMAIN -e SHOPIFY_SEEDER_CLIENT_ID -e SHOPIFY_SEEDER_CLIENT_SECRET \
   -e SHOPIFY_LIMITED_DOMAIN -e SHOPIFY_LIMITED_CLIENT_ID -e SHOPIFY_LIMITED_CLIENT_SECRET \
-  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_ACCOUNT_ID="$account" \
+  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_ACCOUNT_ID="$account" \
   -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE \
   -e E2E_OUTPUT=/out -e E2E_RUN="${E2E_RUN:-r$(date +%m%d%H%M%S)}" -e E2E_OTHER_SHOP_DOMAIN -e CI="${CI:-}" \
   -v "$root":/repo:ro -v "$output":/out -w /work \

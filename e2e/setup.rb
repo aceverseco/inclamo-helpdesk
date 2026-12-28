@@ -44,7 +44,7 @@ registered = lambda do |name, **attributes|
   user.save!
   user
 end
-%w[home link keys factor moved outsider twins account entry enforced].each do |name|
+%w[home link keys factor moved outsider twins account entry enforced website].each do |name|
   session = { 'token' => DeviseTokenAuth::TokenFactory.token_hash(registered_password), 'expiry' => 1.day.from_now.to_i }
   user = registered.call(name, tokens: { 'e2e-registered' => session })
   AccessToken.find_by!(owner: user).update!(token: "#{name}-#{registered_password}")
