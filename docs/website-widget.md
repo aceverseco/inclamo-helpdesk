@@ -32,7 +32,7 @@ In an inbox the account's AI agent answers in, the widget says "We are online" w
 - Side/bottom offsets: integer 0–160 px, clamped to the available viewport/safe area. Long expanded labels truncate visually while retaining the full accessible name. A failed custom image restores the default icon.
 - Visibility: all pages, include or exclude; up to 20 exact/prefix pathname rules. Query strings/fragments do not participate. Uses the native SDK location-change integration, including SPA DOM updates. Excluded pages close automatic display and retain session/history; an explicit custom-launcher open is allowed.
 - Fixed locale or browser locale with account-language fallback; native translations/RTL are reused. Merchant-written labels/messages are not translated. Light/dark/auto uses native widget theme behavior.
-- Voice: `voice`, true or false, off by default. See Voice.
+- Voice: `voice`, true or false, off by default, on in the inbox a new hosted account starts with. See Voice.
 
 The staff sidebar logo is independent: the original full `inclamo_logo_text_500.jpg` is copied unchanged to `/brand-assets/inclamo-logo-combined.jpg`, SHA-256 `6ee5a4ea5d51dd0a417475c56b99968d6eeba52d502b8eb6fddc2c33deb3f541`. Since the 2026-11-11 refinement it is displayed at 64 × 64 px in the expanded sidebar and 96 × 96 px above the native login form. The compact symbol and favicon are unchanged. The login-only template seam is the overlay's stand-in for the sign-in page (`v3/views/login/Index.vue`, carried whole).
 
@@ -47,6 +47,45 @@ A visitor may talk to the account's AI agent by voice in the browser, from a "Ta
 - A store's storefront inbox (`docs/behavior/app-storefront-chat/spec.md`) follows the store's own domain. While it carries that domain, a page on the store's permanent `myshopify.com` address is served too; once the team sets an address of its own, only that address and the allowed domains are.
 - The widget joins the session and only then turns the microphone on, so the browser asks for it after the press. A blocked microphone, a cap and any other refusal are said in words; the chat keeps working.
 - The helpdesk's own lines about a session name the inbox, the account and the outcome, never the visitor's address, time zone or a token.
+
+## What a new hosted account starts with
+
+The website inbox the helpdesk makes for a new account (the storefront chat of a store the operator's app provisioned, `docs/app-provisioning-setup.md`) starts ready to use. The contract is `docs/behavior/default-website-widget/spec.md`. One class makes it, `Inclamo::Provisioning::WebsiteInbox`; any other way of making hosted accounts is to call the same one.
+
+| Value | Start |
+| --- | --- |
+| Header colour | `#1F2937`. The voice button and its orb are blue beside it, as beside any grey or dark colour |
+| Launcher | Right, round, the chat icon, no label, 20 px from the side and the bottom |
+| Theme, language, pages, help links | Light, the account's language, all pages, none |
+| Header logo, Help Center, pre-chat form, satisfaction survey | None, off |
+| Greeting and starters | The approved words in the account's language, or none |
+| Voice | On |
+| Reply time, business hours, the button that ends a conversation | As every storefront inbox (`docs/app-provisioning-setup.md`) |
+
+These are first values. The account's administrators change or switch off each of them in the editor and in the inbox's settings, and nothing sets them again: not a request of the app, not an upgrade, not the operator's command for older chats. Inboxes that exist, inboxes added in the dashboard and self-hosted installations are not touched: they have Chatwoot's colour, no starters and voice off until somebody changes that.
+
+**The words.** They are in `custom/config/website_inbox_texts.yml`, by language: a heading, the line under it, up to three buttons for an account with a store and up to three for one without. **No words are in it yet**: until the operator approves some, every new inbox starts without a greeting and without buttons, and the log names the inbox and the language. A language that is missing later starts the same way, never with another language's words. They are written into the inbox when it is made; an administrator who later changes the account's language edits them. `custom/spec/lib/inclamo/provisioning/website_inbox_texts_spec.rb` fails on words the editor would not save and on words that name a company, a time of reply, voice or AI.
+
+**Voice on is a wish, not a button.** Visitors see "Talk to us" only when `INCLAMO_WIDGET_VOICE_ACCOUNTS` names the account and its AI agent answers in the inbox:
+
+| State | Visitor | Editor |
+| --- | --- | --- |
+| The account is not on the list | No button | No switch |
+| On the list, no connected agent in the inbox | No button | The switch, and the note that the agent does not answer in this website |
+| On the list, the agent answers in the inbox | The button | The switch |
+
+New accounts are saved with voice on whatever the list says. Naming one later shows the button on the next page load without a step by the merchant, also when its administrators never saw the switch. The list is read when the helpdesk starts: change it in the environment and restart the web process.
+
+### Before voice opens
+
+The list opens voice, not an upgrade. What the operator makes sure of before each step:
+
+1. **Any account beyond your own, by its id.** The version you run limits calls by itself, for one visitor, for one account and to one call at a time, and tells the visitor that an AI answers (the section Voice says what it does; a version that does not do all of it is not ready). The storefront inboxes carry their stores' own domains (`docs/app-provisioning-setup.md`), or visitors there are refused. Your privacy policy and the store app's listing speak of voice and of the AI. Somebody made a real call in your own account's widget.
+2. **One test store on its own domain, by its id.** A real call from a computer and one from a phone, each filed in the account's Phone inbox.
+3. **Accounts with a limited allowance of minutes, by their ids.** Voice stops at the allowance, the merchant is told, and the button goes away. This version does not hide it for that reason: a visitor who presses it after the last minute is refused in words.
+4. **`*`, every account.** All of the above, and what the AI service allows for all accounts together is enough for them.
+
+To close voice for everyone at once, empty the list and restart. The inboxes keep their setting.
 
 ## Preview and installation
 

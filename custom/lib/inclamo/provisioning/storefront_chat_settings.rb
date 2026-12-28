@@ -2,13 +2,14 @@
 
 module Inclamo
   module Provisioning
-    # What a storefront chat starts with where Chatwoot's defaults do not suit
-    # a store that has just been given its helpdesk: the widget says "Typically
-    # replies in a day" instead of "in a few minutes", business hours are on
-    # (Chatwoot's own week, Monday to Friday from 9 to 17, in the store's time
-    # zone), and the shopper has no button that ends the conversation. Every
-    # other setting is Chatwoot's default, and all of them are the team's to
-    # change.
+    # The reply time, the hours and the conversation settings a storefront chat
+    # starts with where Chatwoot's defaults do not suit a store that has just
+    # been given its helpdesk: the widget says "Typically replies in a day"
+    # instead of "in a few minutes", business hours are on (Chatwoot's own week,
+    # Monday to Friday from 9 to 17, in the store's time zone), and the shopper
+    # has no button that ends the conversation. The look, the greeting and voice
+    # are WebsiteInbox's, and a chat made before is never given them. All of
+    # them are the team's to change.
     module StorefrontChatSettings
       module_function
 

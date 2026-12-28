@@ -1,0 +1,20 @@
+# The greeting and the starter buttons of a new hosted account's website inbox
+# (Inclamo::Provisioning::WebsiteInboxTexts), by the account's language. Only
+# words the operator has approved are written here. A language that is not
+# here starts without a greeting and without starters.
+#
+# They name no company, promise no time of reply and mention neither voice nor
+# AI; custom/spec/lib/inclamo/provisioning/website_inbox_texts_spec.rb checks
+# that, and the lengths the widget editor allows. A language is one of
+# Chatwoot's codes in quotes, with all four of:
+#
+#   'xx':
+#     title: the heading, up to 120 characters
+#     tagline: the line under it, up to 255
+#     store: # at most three buttons of an account with a store
+#       - label: the button, up to 60
+#         message: what the shopper sends with it, up to 500
+#     no_store: # the same for an account without one
+#       - label: the button
+#         message: what the visitor sends with it
+{}

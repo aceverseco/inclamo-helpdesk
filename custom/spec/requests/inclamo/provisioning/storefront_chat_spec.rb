@@ -59,7 +59,9 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
       expect(storefront_inbox.name).to eq('Renamed By The Team')
     end
 
-    it 'makes the inbox Chatwoot\'s own inbox form makes, but for the reply time and the button that ends a conversation' do
+    it 'makes the inbox Chatwoot\'s own inbox form makes, but for the colour, the reply time and the button that ends a conversation' do
+      # The greeting has specs of its own (default_website_widget_spec.rb).
+      stub_const('Inclamo::Provisioning::WebsiteInboxTexts::TEXTS', {})
       post "/api/v1/accounts/#{account.id}/inboxes", headers: administrators.first.create_new_auth_token, as: :json,
                                                      params: { name: 'Made in the dashboard',
                                                                channel: { type: 'web_widget', website_url: 'https://by-hand.example' } }
@@ -71,10 +73,10 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
       own = %w[id name channel_id created_at updated_at]
       expect(made.attributes.except(*own)).to eq(by_hand.attributes.except(*own))
-      own_of_channel = %w[id website_url website_token hmac_token created_at updated_at reply_time feature_flags]
+      own_of_channel = %w[id website_url website_token hmac_token created_at updated_at widget_color reply_time feature_flags]
       expect(made.channel.attributes.except(*own_of_channel)).to eq(by_hand.channel.attributes.except(*own_of_channel))
       expect(made.channel).to have_attributes(reply_time: 'in_a_day', selected_feature_flags: %i[attachments emoji_picker])
-      expect(made.channel).to have_attributes(widget_color: '#1f93ff', welcome_title: nil, welcome_tagline: nil,
+      expect(made.channel).to have_attributes(widget_color: '#1F2937', welcome_title: nil, welcome_tagline: nil,
                                               pre_chat_form_enabled: false, hmac_mandatory: false, allowed_domains: '')
       expect(made).to have_attributes(greeting_enabled: false, greeting_message: nil, working_hours_enabled: false)
       expect(made.channel.website_token).to be_present
@@ -207,7 +209,7 @@ RSpec.describe 'App storefront chat: the store has its storefront inbox', type: 
 
       expect(response).to have_http_status(:created)
       expect(storefront_inbox).to have_attributes(name: account.name)
-      expect(storefront_inbox.channel.widget_color).to eq('#1f93ff')
+      expect(storefront_inbox.channel.widget_color).to eq('#1F2937')
     end
   end
 

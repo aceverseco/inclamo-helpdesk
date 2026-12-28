@@ -40,7 +40,8 @@ module Inclamo
       # `website_url` is the storefront's address, kept as the one last named
       # for the store; the store's own Shopify address when none is given.
       def self.create!(row, account, website_url = nil)
-        inbox = WebsiteInbox.create!(account, website_url: website_url.presence || StorefrontAddress.shopify(row.shop_domain))
+        address = website_url.presence || StorefrontAddress.shopify(row.shop_domain)
+        inbox = WebsiteInbox.create!(account, website_url: address, store: true)
         row.storefront_url = website_url if website_url.present?
         row.update!(storefront_inbox: inbox)
         inbox

@@ -100,6 +100,44 @@ RSpec.describe 'App storefront chat: the inbox made with the account', type: :re
       expect(Account.where(name: 'Example Store').count).to eq(1)
     end
 
+    it 'leaves nothing behind when the widget\'s settings cannot be saved, and the app\'s retry makes all of it' do
+      request_id = SecureRandom.uuid
+      attempts = 0
+      # The last thing saved: the user, the account, the channel and the inbox are there by then.
+      allow(Inclamo::WebsiteWidget).to receive(:create!).and_wrap_original do |original, attributes|
+        attempts += 1
+        raise ActiveRecord::StatementInvalid, 'the settings were not saved' if attempts == 1
+
+        original.call(attributes)
+      end
+
+      expect { provision(request_id: request_id) }
+        .to not_change(Account, :count).and not_change(Inclamo::ProvisionedAccount, :count).and not_change(User, :count)
+        .and not_change(AccountUser, :count).and not_change(Inclamo::WebsiteWidget, :count).and nothing_created
+      expect(response).to have_http_status(:internal_server_error)
+      expect(attempts).to eq(1)
+
+      provision(request_id: request_id)
+
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body).to include('outcome' => 'created')
+      expect(provisioned.account.inboxes).to contain_exactly(storefront_inbox)
+      expect(Inclamo::WebsiteWidget.find_by!(inbox_id: storefront_inbox.id).settings).to include('voice' => true)
+      expect(Account.where(name: 'Example Store').count).to eq(1)
+    end
+
+    it 'leaves an account that was there without a half-made inbox when the widget\'s settings cannot be saved' do
+      account = linked_account
+      allow(Inclamo::WebsiteWidget).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, 'the settings were not saved')
+
+      expect { ask_for_chat }.to nothing_created
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(Inclamo::WebsiteWidget).to have_received(:create!).once
+      expect(storefront_inbox).to be_nil
+      expect(account.inboxes).to be_empty
+    end
+
     it 'leaves nothing behind when the channel cannot be made' do
       allow(Channel::WebWidget).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, 'the channel was not made')
 

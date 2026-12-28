@@ -6333,10 +6333,11 @@ components:
           type: boolean
           description: |
             The "Talk to us" button on the widget's home screen. Off by
-            default. The widget shows it only while the installation names
-            the account in `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected
-            AI agent answers in the inbox; the website's public configuration
-            carries `voice: true` only then.
+            default, on in the inbox a new hosted account starts with. The
+            widget shows it only while the installation names the account in
+            `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers
+            in the inbox; the website's public configuration carries
+            `voice: true` only then.
     WidgetNative:
       type: object
       description: Chatwoot's own inbox and channel fields the editor also changes.
