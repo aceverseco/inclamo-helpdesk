@@ -169,6 +169,20 @@ end
 earlier.messages.update_all(created_at: 2.days.ago)
 earlier.update_columns(created_at: 2.days.ago, last_activity_at: 2.days.ago)
 
+# A store whose account and storefront chat were there before a new chat got a
+# start of its own, as an upgrade finds them: a chat with Chatwoot's defaults.
+# Then the operator's one run for older chats (docs/app-provisioning-setup.md),
+# which the tests cannot start (e2e/tests/default-website-widget.spec.mjs).
+older_domain = 'e2e-older-store.myshopify.com'
+older_account = Account.find_or_create_by!(name: 'E2E Older Store')
+AccountUser.find_or_create_by!(account: older_account, user: admin) { |member| member.role = :administrator }
+older_store = Inclamo::ProvisionedAccount.for_store(older_domain) || Inclamo::Provisioning.link!(older_domain, older_account.id)
+unless older_store.storefront_inbox
+  channel = Channel::WebWidget.create!(account: older_account, website_url: "https://#{older_domain}")
+  older_store.update!(storefront_inbox: older_account.inboxes.create!(name: older_account.name, channel: channel, created_at: 2.days.ago))
+end
+Inclamo::Provisioning::StorefrontSettingsReport.new(1.day.ago.utc.iso8601).each_line { |line| warn "e2e: #{line}" }
+
 # The installation's own Meta app for connecting a number in Meta's window: set
 # up, and offered to nobody in this helpdesk (docs/whatsapp.md).
 { 'WHATSAPP_APP_ID' => '118000000000991', 'WHATSAPP_CONFIGURATION_ID' => '118000000000992' }.each do |name, value|

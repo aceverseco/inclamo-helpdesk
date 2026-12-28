@@ -55,6 +55,7 @@ const FILES = {
   'app-provisioned-account': ['app-provisioned-account.spec.mjs'],
   'app-admin-entry': ['app-admin-entry.spec.mjs'],
   'app-storefront-chat': ['app-storefront-chat.spec.mjs'],
+  'default-website-widget': ['default-website-widget.spec.mjs'],
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
@@ -119,6 +120,8 @@ const ELSEWHERE = {
     'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb (each way a store is not read, with its reason) and custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb (the other stores are read)',
   "app-storefront-chat › The helpdesk finds the store's address by itself › The answer is about another store":
     'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("when the answer is about another store")',
+  "default-website-widget › A new hosted account's website inbox starts ready › The settings cannot be saved":
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/storefront_chat_account_spec.rb ("leaves nothing behind when the widget\'s settings cannot be saved, and the app\'s retry makes all of it")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':

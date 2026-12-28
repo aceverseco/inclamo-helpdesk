@@ -86,6 +86,11 @@ x-e2e: &e2e
     # People of every account may answer Messenger and Instagram late
     # (docs/install.md); the helpdesk without provisioning lets nobody.
     - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*
+  # The words a new account's website inbox starts with are the tests' own, in
+  # Ukrainian alone (JSON is YAML too): what the operator has approved is not
+  # under test, and an account in any other language starts without words.
+  volumes:
+    - ../e2e/fixtures/website_inbox_texts.json:/app/custom/config/website_inbox_texts.yml:ro
 
 services:
   rails:
