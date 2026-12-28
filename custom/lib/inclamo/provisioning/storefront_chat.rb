@@ -74,6 +74,8 @@ module Inclamo
 
         result = row.with_lock do
           account = row.account
+          # The store's erasure began while this request waited for the row.
+          raise Refused, 'no_account' unless account
           raise Refused, 'account_suspended' if row.suspended? || account.suspended?
 
           inbox = row.storefront_inbox

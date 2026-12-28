@@ -236,8 +236,10 @@ A store that is not read keeps its address and does not stop the others:
 | `account_not_active` | The account is suspended |
 | `no_storefront_chat` | The account has no storefront inbox |
 | `not_connected` | The account has no store connection |
-| `connection_broken`, `unauthorized` | The store connection needs an administrator's "Check again" |
-| `store_data_unavailable` | The app gave no key ([Store keys from the app](#store-keys-from-the-app)) |
+| `connection_broken` | The store connection was marked broken earlier and needs an administrator's "Check again" |
+| `app_key_refused` | The app refused the key (the store removed the app, or the app does not know the account for the store), or the key cannot read the store. The connection is now marked broken; see "When the app refuses" in [Store keys from the app](#store-keys-from-the-app) |
+| `unauthorized`, `credentials_refused`, `app_not_installed` | The store refused the connection's key or the credentials of the merchant's own app, or that app is no longer installed. The connection is now marked broken |
+| `store_data_unavailable`, `other_store_key` | The app gave no key, or a key to another store ([Store keys from the app](#store-keys-from-the-app)); the next daily reading tries again |
 | `other_store` | The account is connected to another store than the one it was made for |
 | `no_domain` | Shopify named no domain that reads as an address |
 | `timeout`, `unreachable`, `unavailable`, `throttled`, `shop_unavailable`, `query_error` | Shopify did not answer, or answered with an error; the next daily reading tries again |

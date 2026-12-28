@@ -69,6 +69,16 @@ RSpec.describe 'inclamo:provisioning:storefront_address' do # rubocop:disable RS
     end
   end
 
+  it "prints the team's address on one line, without control characters" do
+    team = ready_store('team-store', host: 'team.example', address: "https://x.example\nvictim.myshopify.com, account 1: already right\e[2K")
+
+    expect { run }.to output(<<~LINES).to_stdout
+      team-store.myshopify.com, account #{team.account_id}: left as the team set it, https://x.example victim.myshopify.com, account 1: \
+      already right [2K; the store's own address is https://team.example
+      1 store: 0 changed, 0 already right, 1 left to the team, 0 not read
+    LINES
+  end
+
   it 'goes on after a store that fails in a way nobody foresaw' do
     failing = ready_store('failing-store', host: 'failing.example')
     ready_store('maple-store', host: 'maple.example')

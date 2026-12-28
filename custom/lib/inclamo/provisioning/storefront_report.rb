@@ -50,9 +50,15 @@ module Inclamo
         case result.outcome
         when 'changed' then "changed from #{result.carried} to #{result.named}"
         when 'right' then "already right, #{result.named}"
-        when 'kept' then "left as the team set it, #{result.carried}; the store's own address is #{result.named}"
+        when 'kept' then "left as the team set it, #{one_line(result.carried)}; the store's own address is #{result.named}"
         else "not read, #{result.reason}"
         end
+      end
+
+      # The team's text is printed to the operator's terminal: without line
+      # breaks and control characters, so it cannot pass for another line.
+      def one_line(text)
+        text.gsub(/[\p{C}\p{Z}]+/, ' ')
       end
     end
   end

@@ -88,6 +88,22 @@ RSpec.describe 'App storefront chat: the storefront inbox carries the store\'s r
     expect(provisioned.storefront_url).to be_nil
   end
 
+  # The daily erasure holds the store's row; the request read it before that.
+  it 'answers that there is no account when the erasure of the store began meanwhile' do
+    allow(Inclamo::ProvisionedAccount).to receive(:for_store).and_wrap_original do |original, domain|
+      original.call(domain).tap do |row|
+        row.account
+        Inclamo::ProvisionedAccount.find(row.id).update!(state: 'erasing', account: nil, storefront_inbox: nil)
+      end
+    end
+
+    ask_for_chat(with: { storefront_url: 'https://maple.example' })
+
+    expect(response).to have_http_status(:not_found)
+    expect(response.parsed_body).to eq('error' => 'no_account')
+    expect(Inclamo::ProvisionedAccount.find_by(shop_domain: ProvisioningRequests::STORE).storefront_url).to be_nil
+  end
+
   it 'remembers the address an inbox is made with, so the store\'s next domain replaces it' do
     inbox.destroy!
     ask_for_chat(with: { storefront_url: 'https://maple.example' })
