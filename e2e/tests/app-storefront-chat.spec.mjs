@@ -226,6 +226,8 @@ test.describe('A storefront inbox starts with settings a new store can keep', ()
     expect(inbox).toMatchObject({ reply_time: 'in_a_day', working_hours_enabled: true, timezone: 'America/New_York' });
     expect(inbox.selected_feature_flags).not.toContain('end_conversation');
 
+    // The storefront page shows the chat once the app has asked for its values.
+    expect((await storeApp.storefrontChat(shop.domain)).body.outcome).toBe('existed');
     const shopper = await shopperOn(browser, shop.domain);
     await writeFirstMessage(shopper, `Do you open on Saturday? ${run}`);
     await eventually(() => conversationsOf(shop.account, inbox.id), list => list.length === 1);
