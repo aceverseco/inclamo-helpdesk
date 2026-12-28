@@ -34,6 +34,41 @@ using the returned GraphQL cost and throttle information. Measure lock waits,
 DB pool occupancy, oldest queue age, request errors and reply latency alongside
 CPU and memory. Adding replicas alone does not remove these bottlenecks.
 
+## Reading shops on marketplaces
+
+Marketplaces do not call the helpdesk, so it asks them
+([marketplaces.md](marketplaces.md)). A job of Sidekiq's schedule runs every 30
+seconds, takes the shops that are due and queues one reading for each in
+`scheduled_jobs`, the queue Chatwoot's mail polling uses, behind replies and
+everything interactive. A reading that is lost is made up for by the next one, and
+two workers never read one shop at the same time.
+
+| Platform | A shop is read | Calls for that | At most, from one address | Shops that fit |
+| --- | --- | --- | --- | --- |
+| Prom.ua (`prom`) | every 30 seconds | 2 a minute | 600 calls a minute, 480 of them for reading | 240 |
+
+- **The limit is ours.** Prom publishes none. Four fifths of it are for reading;
+  the rest is kept for replies and for connecting shops. One more call each cost
+  the first message of a dialog the helpdesk has not read yet, a message tried
+  again, a page after a full one of 100 messages, and a file. So plan for fewer
+  shops than fit where buyers write a lot.
+- **Over the limit nothing is lost.** What does not fit is put off to the next
+  minute, so with too many shops messages come later. Neither the page nor the log
+  says so: count the connected shops against the table.
+- **Worker threads.** One reading takes as long as the platform's answer, ten
+  seconds at most for a call and about thirty for a reading. With answers of 0.8
+  seconds, which is an estimate and not a measurement, 100 shops keep between two
+  and three threads busy. Measure the latency of `scheduled_jobs`, and add workers
+  when it grows past the interval.
+- **Another address.** The calls are counted in Redis by the platform and the name
+  of the address, `INCLAMO_MARKETPLACE_EGRESS`, for the whole installation. Workers
+  behind an outgoing address of their own get a name of their own there and with it
+  a count of their own; without a name all share `default`. Two names behind one
+  address would ask twice as much of the platform as the limit allows.
+- **After failures** a shop is asked less and less often, every 15 minutes at the
+  longest. A time the platform names is kept to; where it shuts the address out
+  without naming one, nothing is asked of it from there for 30 minutes.
+
 ## Deployment validation
 
 Measure sustained and burst load with representative synthetic data. Include

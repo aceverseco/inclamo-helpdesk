@@ -17,6 +17,9 @@
 //     attribute inclamo_persona a delivery carries; a switch under
 //     /__e2e/personas makes those calls refuse with a message or answer 404
 //     as an AI service without them, and puts every persona back on;
+//   - logs every turn it takes; a switch under /__e2e/turns makes the agent of
+//     an account quiet: it takes its turns and does nothing in them, so a
+//     conversation stays the agent's for as long as a test needs;
 //   - takes the helpdesk's questions about comments under posts (§1.7), keeps
 //     each until a test decides it with the bot's token (§5.6), or decides it
 //     at once by the test's rules; a switch under /__e2e/comment-turns makes
@@ -105,6 +108,8 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // How a request for a voice session is answered: null (a session), or
     // { mode: 'capped' | 'unknown' | 'no_agent', retry_after }.
     voiceSwitch: null,
+    // The accounts whose agent takes its turns and does nothing in them.
+    quietAccounts: new Set(),
     // The personas switched off, by connection and agent: "<connection>:<agent>"
     // -> Set of slugs.
     personasOff: new Map(),
@@ -278,6 +283,9 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
   // Turns of one conversation run one after another.
   function enqueue(connection, event) {
     const key = `${connection.id}:${event.conversation.id}`;
+    const quietly = state.quietAccounts.has(connection.account_id);
+    record({ kind: 'turn', connection_id: connection.id, account_id: connection.account_id, conversation_id: event.conversation.id, message_id: event.id, content: event.content, quiet: quietly });
+    if (quietly) return undefined;
     const previous = state.queues.get(key) || Promise.resolve();
     const next = previous.then(() => turn(connection, event)).catch(error => {
       if (error instanceof TurnEnded) return;
@@ -599,6 +607,12 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       const held = state.held.splice(0);
       held.forEach(release => release());
       return send(response, 200, { released: held.length });
+    }
+    // Whether the agent of an account is quiet from now on.
+    if (request.method === 'POST' && path === '/__e2e/turns') {
+      if (!Number.isInteger(data.account_id)) return send(response, 400, { error: 'account_id' });
+      state.quietAccounts[data.quiet ? 'add' : 'delete'](data.account_id);
+      return send(response, 200, { account_id: data.account_id, quiet: !!data.quiet });
     }
     // How the change of a connection's inboxes is answered from now on; an
     // empty body accepts again.

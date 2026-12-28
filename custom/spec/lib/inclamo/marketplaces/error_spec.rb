@@ -8,8 +8,8 @@ RSpec.describe Inclamo::Marketplaces::Error do
 
     expect(unknown).to contain_exactly(described_class::Timeout, described_class::Unavailable, described_class::InvalidResponse)
     expect(known).to contain_exactly(described_class::Unauthorized, described_class::Forbidden, described_class::Throttled,
-                                     described_class::EgressBlocked, described_class::Unreachable, described_class::NotFound,
-                                     described_class::ThreadClosed, described_class::Refused)
+                                     described_class::EgressBlocked, described_class::OverBudget, described_class::Unreachable,
+                                     described_class::NotFound, described_class::ThreadClosed, described_class::Refused)
     expect(unknown + known).to all(be < described_class)
   end
 end

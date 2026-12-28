@@ -22,6 +22,18 @@ RSpec.describe Inclamo::Marketplaces::ExternalChannel do
     expect(Inclamo::ExternalChannels.for(connection.inbox)&.platform).to eq('prom')
   end
 
+  it 'tells the channel and the name by the site of the dialog, where a platform has several' do
+    conversation = create(:conversation, account: account, inbox: connection.inbox)
+    allow(Inclamo::Marketplaces::Adapters::Prom).to receive(:channel) { |site| ['prom', site].compact.join('-') }
+    allow(Inclamo::Marketplaces::Adapters::Prom).to receive(:title) { |site = nil| ['Prom', site].compact.join(' ') }
+    expect(entry.channel(conversation)).to eq('prom')
+
+    create(:inclamo_marketplace_thread, connection: connection, site: 'other', conversation: conversation)
+
+    expect(entry.channel(conversation)).to eq('prom-other')
+    expect(entry.panel(conversation).dig(:marketplace, :title)).to eq('Prom other')
+  end
+
   it 'is not for a plain API inbox' do
     expect(Inclamo::ExternalChannels.for(create(:channel_api, account: account).inbox)).to be_nil
   end
@@ -82,7 +94,7 @@ RSpec.describe Inclamo::Marketplaces::ExternalChannel do
       expect(Inclamo::MarketplaceConnection.all).to contain_exactly(other)
     end
 
-    it "locks the shop's row before its feeds, as the replacing of a key does, so that neither waits for the other" do
+    it "locks the shop's row before its feeds and dialogs, as the replacing of a key does, so that neither waits for the other" do
       inbox = connection.inbox
       asked = []
       record = ->(*, payload) { asked << payload[:sql] if payload[:sql].match?(/\ADELETE|FOR UPDATE/) }
@@ -91,7 +103,7 @@ RSpec.describe Inclamo::Marketplaces::ExternalChannel do
 
       ours = asked.grep(/inclamo_marketplace/)
       expect(ours).to match([/FROM "inclamo_marketplace_connections" .* FOR UPDATE/, /\ADELETE FROM "inclamo_marketplace_feeds"/,
-                             /\ADELETE FROM "inclamo_marketplace_connections"/])
+                             /\ADELETE FROM "inclamo_marketplace_threads"/, /\ADELETE FROM "inclamo_marketplace_connections"/])
     end
 
     it 'goes on when the connection went meanwhile' do

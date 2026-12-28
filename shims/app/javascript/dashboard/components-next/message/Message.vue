@@ -30,6 +30,7 @@ import {
 } from './constants';
 
 import MessageHeading from 'dashboard/inclamo/components/MessageHeading.vue';
+import { writtenOn } from 'dashboard/inclamo/marketplaces';
 import Avatar from 'next/avatar/Avatar.vue';
 
 import TextBubble from './bubbles/Text/Index.vue';
@@ -565,7 +566,11 @@ const avatarInfo = computed(() => {
   };
 });
 
+// A shop's reply written in the marketplace's own cabinet says so.
+const writtenElsewhere = computed(() => writtenOn(props.contentAttributes));
+
 const avatarTooltip = computed(() => {
+  if (writtenElsewhere.value) return writtenElsewhere.value;
   if (props.contentAttributes?.externalEcho) {
     return replaceInstallationName(t('CONVERSATION.NATIVE_APP_ADVISORY'));
   }
@@ -657,7 +662,7 @@ provideMessageContext({
         />
         <ForwardedEmailBanner v-if="isForwardedEmail" />
         <div class="inclamo-message-content">
-          <MessageHeading v-if="avatarInfo.name && !props.private" :name="avatarInfo.name" :created-at="createdAt" />
+          <MessageHeading v-if="(writtenElsewhere || avatarInfo.name) && !props.private" :name="writtenElsewhere || avatarInfo.name" :created-at="createdAt" />
           <Component :is="componentToRender" />
         </div>
       </div>

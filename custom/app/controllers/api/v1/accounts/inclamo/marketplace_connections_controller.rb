@@ -85,7 +85,8 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
     adapter = ::Inclamo::Marketplaces.adapter_class(record.platform)
     {
       id: record.id, platform: record.platform, title: adapter&.title || record.platform, name: record.name,
-      country: record.country, status: record.status, problem: record.problem, problem_at: record.problem_at, counterpart: adapter&.counterpart,
+      country: record.country, status: record.status, problem: record.problem, problem_at: record.problem_at,
+      problem_right: missing_right(record), problem_dialog: record.problem_conversation&.display_id, counterpart: adapter&.counterpart,
       inbox_id: record.inbox_id, inbox_name: record.inbox&.name, credential_expires_on: entered_day(record, adapter),
       connected_at: record.connected_at, disconnected_at: record.disconnected_at, last_success_at: record.last_success_at
     }
@@ -95,5 +96,10 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
   # administrator's: only a day he can enter is shown.
   def entered_day(record, adapter)
     record.credential_expires_on if adapter&.credential_fields&.any? { |field| field.kind == :date }
+  end
+
+  def missing_right(record)
+    right = record.missing_right
+    right_name(record.platform, right) if right
   end
 end

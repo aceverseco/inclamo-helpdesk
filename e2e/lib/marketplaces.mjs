@@ -2,12 +2,17 @@
 // e2e/stand-in-marketplaces/server.mjs, which answers the helpdesk's calls with
 // the shops and dialogs a test gives it, meets them otherwise when it is told
 // to, and tells what the helpdesk asked and sent; and OLX's sign-in page, which
-// the browser is sent to and which is answered here, never opened. And the
-// parts of the stack of e2e/marketplaces that only its tests know: its second
-// account and the helpdesk process that offers no platform.
+// the browser is sent to and which is answered here, never opened. The parts of
+// the stack of e2e/marketplaces that only its tests know: its second account and
+// the helpdesk process that offers no platform. And what those tests do in the
+// helpdesk: connecting a shop, its row and form on the settings page, its
+// conversations, and the stand-in AI agent of e2e/stand-in-agent.
 import { randomBytes } from 'node:crypto';
-import { signIn } from './helpdesk.mjs';
+import { expect } from '@playwright/test';
+import { photoBytes, standIn } from './agent.mjs';
+import { eventually, signIn } from './helpdesk.mjs';
 
+const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://helpdesk:3000';
 const standInUrl = () => process.env.E2E_MARKETPLACES_URL || 'http://stand-in-marketplaces:8094';
 
 async function control(method, path, body) {
@@ -20,11 +25,29 @@ async function control(method, path, body) {
   return response.status === 204 ? null : response.json();
 }
 
+// Times of messages, as the stand-in takes them, in whole seconds as Prom has
+// them. `ago(3 * DAY)` was before any connection; a shop's messages count as new
+// from two minutes before it was connected.
+export const DAY = 86_400;
+export const later = (time, seconds) => new Date(Math.floor(Date.parse(time) / 1000 + seconds) * 1000).toISOString();
+export const ago = seconds => later(new Date().toISOString(), -seconds);
+
+// How often this stack reads a shop, and the longest it waits by itself before
+// it tries something again, in seconds (e2e/marketplaces/compose.yaml).
+export const pace = {
+  poll: Number(process.env.INCLAMO_MARKETPLACE_POLL_SECONDS || 30),
+  wait: Number(process.env.INCLAMO_MARKETPLACE_WAIT_SECONDS || 900),
+};
+
+// A real photo for the `files` of a message.
+export const photo = (name = 'box-front.png') => ({ name, content_type: 'image/png', base64: photoBytes('front').toString('base64') });
+
 const queryOf = wanted => new URLSearchParams(Object.entries(wanted).filter(([, value]) => value !== undefined)).toString();
 
 // One platform of the stand-in. The fields each call takes are described in
 // e2e/stand-in-marketplaces/platforms/<key>.mjs, the rules of `next` in server.mjs.
-export const marketplace = key => {
+// `listing` tells a call that asks what is new in the whole shop.
+export const marketplace = (key, { listing } = {}) => {
   const platform = {
     // A key nobody has yet, invented.
     newKey: () => `e2e-${key}-${randomBytes(16).toString('hex')}`,
@@ -41,6 +64,9 @@ export const marketplace = key => {
     thread: (shopId, options = {}) => control('POST', `${key}/threads`, { shop: shopId, ...options }),
     // A message in a dialog: { ids }.
     message: (thread, fields) => control('POST', `${key}/messages`, { thread, ...fields }),
+    // Several, in any dialogs, at once: no reading comes between them. Each names
+    // its `thread`; answers [{ ids }].
+    messages: async list => (await control('POST', `${key}/messages`, { messages: list })).messages,
     buyerWrites: (thread, text, fields = {}) => platform.message(thread, { text, ...fields }),
     // The shop answers in the platform's own cabinet.
     shopWrites: (thread, text, fields = {}) => platform.message(thread, { author: 'shop', text, ...fields }),
@@ -51,15 +77,28 @@ export const marketplace = key => {
     // held is let go.
     next: (...rules) => control('POST', `${key}/behaviour`, { next: rules }),
     settings: values => control('POST', `${key}/settings`, values),
+    // As usual again: no rules, nothing held, the settings of a start.
+    reset: () => control('DELETE', `${key}/behaviour`),
     // What the helpdesk sent and asked for, the oldest first, of { shop, thread,
     // call }. Neither names a key; `shop` is null for a key no shop has.
     sent: async (wanted = {}) => (await control('GET', `${key}/sent?${queryOf(wanted)}`)).sent,
     requests: async (wanted = {}) => (await control('GET', `${key}/requests?${queryOf(wanted)}`)).requests,
+    // The readings of a shop, each by its first call: { at, status, behaviour,
+    // outcome }. The further pages of a long answer are of the same reading.
+    readings: async shopId => (await platform.requests({ shop: shopId })).filter(listing).filter((call, index, calls) => !calls[index - 1]?.more),
+    // Returns when the helpdesk has read the shop `times` times from now on, and
+    // answers those readings. One is over when the next begins: what it brought
+    // is filed then, and what it did not bring will not come.
+    read: async (shopId, { times = 1, timeout = 45_000 } = {}) => {
+      const { length } = await platform.readings(shopId);
+      return (await eventually(() => platform.readings(shopId), list => list.length > length + times, { timeout, every: 250 })).slice(length);
+    },
   };
   return platform;
 };
 
-export const prom = marketplace('prom');
+// A reading of Prom asks for the history of all dialogs since a time, page by page.
+export const prom = marketplace('prom', { listing: ({ call, thread }) => call === 'messages_history' && !thread });
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
@@ -118,11 +157,12 @@ export async function sellerSignsIn(page, shopId, options = {}) {
 export const sellerDeclines = page => sellerSignsIn(page, undefined, { decline: true });
 
 // A shop with dialogs of `buyers` different buyers, which is what tells whose
-// key it is on Prom: { id, name, key, threads }.
+// key it is on Prom: { id, name, key, threads }. They are of earlier days, so
+// they open no conversation.
 export async function shopWithBuyers(options = {}, buyers = 2, platform = prom) {
   const shop = await platform.shop(options);
   const threads = [];
-  for (let index = 0; index < buyers; index += 1) threads.push(await platform.thread(shop.id, { messages: ['Is it in stock?'] }));
+  for (let index = 0; index < buyers; index += 1) threads.push(await platform.thread(shop.id, { messages: [{ text: 'Is it in stock?', written_at: ago(3 * DAY) }] }));
   return { ...shop, threads };
 }
 
@@ -146,4 +186,147 @@ export async function signInToBoth(page, user) {
   await signIn(page, user);
   const { name, value } = (await page.context().cookies()).find(cookie => cookie.name === 'cw_d_session_info');
   await page.context().addCookies([{ name, value, url: unlistedUrl() }]);
+}
+
+// --- The connections of an account, through its API ------------------------------
+
+export const CONNECTIONS = '/inclamo/marketplaces/connections';
+export const inboxName = (shopName, title = 'Prom.ua') => `${title} · ${shopName}`;
+export const listOf = async api => (await api.get(CONNECTIONS)).body;
+export const connectionOf = async (api, id) => (await listOf(api)).connections.find(connection => connection.id === id);
+// A connection without what each reading changes by itself.
+export const apartFromReading = ({ last_success_at: _, ...connection }) => connection;
+
+// Asks the API to connect a shop of the stand-in: { status, body }.
+export const ask = (api, { name, key }, path = CONNECTIONS, platform = 'prom') => api.post(path, { platform, name, credentials: { token: key } });
+
+// A shop connected before the test's own steps begin.
+export async function connected(api, shop) {
+  const answer = await ask(api, shop);
+  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
+  expect(answer.body.status).toBe('connected');
+  return answer.body;
+}
+
+// The shops of earlier tests: disconnected at once, and gone with their inboxes
+// a moment later, which no test waits for.
+export async function disconnectAll(api) {
+  for (const { id, inbox_id: inboxId } of (await listOf(api)).connections) {
+    // 404: its inbox was being deleted already.
+    expect([204, 404]).toContain((await api.delete(`${CONNECTIONS}/${id}`)).status);
+    if (inboxId) await api.delete(`/inboxes/${inboxId}`);
+  }
+}
+
+// --- The settings page -------------------------------------------------------------
+
+export const WAIT = { timeout: 45_000 };
+
+export async function openMarketplaces(page, { account = accounts.first, origin = '' } = {}) {
+  await page.goto(`${origin}/app/accounts/${account}/settings/marketplaces`);
+  const view = page.getByTestId('inclamo-marketplaces-page');
+  await expect(view).toBeVisible(WAIT);
+  return view;
+}
+
+// The row of a shop and what is in it: name, status, problem, key, inbox...
+export const rowOf = (page, id) => page.locator(`[data-testid="inclamo-marketplaces-connection"][data-connection-id="${id}"]`);
+export const inRow = (row, part) => row.getByTestId(`inclamo-marketplaces-${part}`);
+
+// The form for a key, and one field of it.
+export const form = page => page.getByTestId('inclamo-marketplaces-dialog');
+export const field = (page, name) => form(page).getByTestId(`inclamo-marketplaces-field-${name}`);
+
+export async function openKeyOf(page, row) {
+  await inRow(row, 'key').click();
+  await expect(form(page)).toBeVisible();
+}
+
+// Fills the open form and sends it; what the helpdesk answered: { status, body }.
+export async function send(page, { name, key, until } = {}, timeout = 20_000) {
+  if (name !== undefined) await field(page, 'name').fill(name);
+  if (key !== undefined) await field(page, 'token').fill(key);
+  if (until !== undefined) await field(page, 'credential_expires_on').fill(until);
+  const answered = page.waitForResponse(
+    response => new URL(response.url()).pathname.includes(CONNECTIONS) && ['POST', 'PUT'].includes(response.request().method()),
+    { timeout }
+  );
+  await form(page).getByTestId('inclamo-marketplaces-submit').click();
+  const response = await answered;
+  return { status: response.status(), body: await response.json() };
+}
+
+// The interface in another language for what `use` does, by the choice of the
+// person `api` is signed in as.
+export async function inLanguage(api, locale, use) {
+  const profile = `${helpdeskUrl()}/api/v1/profile`;
+  const settings = (await api.get(profile)).body.ui_settings || {};
+  const choose = async chosen => expect((await api.put(profile, { profile: { ui_settings: chosen } })).status).toBe(200);
+  await choose({ ...settings, locale });
+  try {
+    await use();
+  } finally {
+    await choose(settings);
+  }
+}
+
+// The page as a person sees it, kept with the run's results: wide, and in a
+// window of 1024 pixels, where nothing in `within` may stick out.
+export async function pictures(page, info, name, within = '.inclamo-settings-page') {
+  const size = page.viewportSize();
+  for (const [width, height] of [[size.width, size.height], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => document.fonts.ready.then(() => null));
+    const part = page.locator(within);
+    await expect.poll(() => part.evaluate(element => element.scrollWidth - element.clientWidth), { message: `the page fits in ${width} pixels` }).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), animations: 'disabled' });
+  }
+  await page.setViewportSize(size);
+}
+
+// --- Conversations and the AI agent ---------------------------------------------------
+
+// The conversations of an inbox as the team's list has them, of every status.
+export const conversationsIn = async (api, inboxId) => (await api.get(`/conversations?inbox_id=${inboxId}&status=all&assignee_type=all`)).body.data.payload;
+
+// The conversation with the buyer of this name, once it is there and `accept`
+// likes it, and there is one of them.
+export async function conversationWithBuyer(api, inboxId, name, accept = () => true, timing = WAIT) {
+  const found = await eventually(async () => (await conversationsIn(api, inboxId)).filter(one => one.meta.sender.name === name), list => list.length > 0 && list.every(accept), timing);
+  expect(found, `one conversation with ${name}`).toHaveLength(1);
+  return found[0];
+}
+
+// The figures of an inbox in Chatwoot's reports, two days around now: times
+// such as avg_first_response_time are in seconds.
+export async function reportOf(api, inboxId) {
+  const now = Math.floor(Date.now() / 1000);
+  const path = `/api/v2/accounts/${api.accountId}/reports/summary?type=inbox&id=${inboxId}&since=${now - DAY}&until=${now + DAY}`;
+  const { status, body } = await api.get(`${helpdeskUrl()}${path}`);
+  expect(status, JSON.stringify(body)).toBe(200);
+  return body;
+}
+
+// The stand-in AI agent answers in these inboxes from now on, and new
+// conversations there begin as Pending. A quiet one takes its turns and does
+// nothing in them. `standIn` of e2e/lib/agent.mjs tells what it was sent and
+// the turns it took; what it reads is agentReads.
+export async function connectAgent(api, inboxIds, { quiet = true } = {}) {
+  await disconnectAgent(api);
+  await standIn.quiet(api.accountId, quiet);
+  const paired = await api.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: inboxIds });
+  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+  return standIn.connection(api.accountId);
+}
+
+export async function disconnectAgent(api) {
+  if ((await api.get('/inclamo/ai/connection')).body.connected) await api.delete('/inclamo/ai/connection');
+  await standIn.quiet(api.accountId, false);
+}
+
+// What the agent reads of a conversation: the answer of GET .../messages.
+export async function agentReads(api, conversationId) {
+  const { status, body } = await standIn.read(conversationId, undefined, api.accountId);
+  expect(status, JSON.stringify(body)).toBe(200);
+  return body;
 }

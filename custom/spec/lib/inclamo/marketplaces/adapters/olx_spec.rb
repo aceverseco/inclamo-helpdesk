@@ -284,14 +284,23 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Olx do
   # Only what is said against the seller's own access may end in asking the
   # seller to sign in again: Unauthorized.
   describe 'whose fault a refusal is' do
+    include_context 'with no marketplace calls counted'
+
+    # An address OLX has shut out is not asked again for a while: each answer
+    # here is one to the first question.
+    def refusal(&)
+      forget_marketplace_calls
+      failure(&)
+    end
+
     def from_token(given)
       stub_tokens(given)
-      %i[renew exchange].map { |call| failure { call == :renew ? adapter.renew : adapter.exchange('olx-code') } }
+      %i[renew exchange].map { |call| refusal { call == :renew ? adapter.renew : adapter.exchange('olx-code') } }
     end
 
     def from_api(given)
       stub_account(user: given)
-      failure { adapter.check }
+      refusal { adapter.check }
     end
 
     it "is the seller's: a dead refresh token or code, whatever its status, and a token OLX does not take" do

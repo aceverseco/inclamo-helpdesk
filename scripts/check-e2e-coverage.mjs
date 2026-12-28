@@ -62,6 +62,7 @@ const FILES = {
   'external-channels': ['external-channels.spec.mjs'],
   'marketplace-connection': ['marketplace-connection.spec.mjs'],
   'olx-connection': ['olx-connection.spec.mjs'],
+  'marketplace-inbound': ['marketplace-inbound.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],

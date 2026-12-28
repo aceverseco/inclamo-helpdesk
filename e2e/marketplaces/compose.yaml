@@ -24,8 +24,17 @@ x-olx: &olx
   OLX_UA_CLIENT_ID: '200001'
   OLX_UA_CLIENT_SECRET: marketplaces-only-olx-secret-000
 
+# How soon things happen here (honoured only with INCLAMO_E2E=1): a shop is due
+# to be read every second, not every 30 or more, and in fact read every two or
+# three; what the helpdesk itself would try again minutes later it tries after 2
+# seconds at most. A time a platform names is kept as it is. The tests are told,
+# to know how long to wait.
+x-pace: &pace
+  INCLAMO_MARKETPLACE_POLL_SECONDS: 1
+  INCLAMO_MARKETPLACE_WAIT_SECONDS: 2
+
 x-environment: &environment
-  <<: *olx
+  <<: [*olx, *pace]
   RAILS_ENV: production
   NODE_ENV: production
   INSTALLATION_ENV: docker
@@ -45,8 +54,9 @@ x-environment: &environment
   ENABLE_RACK_ATTACK: 'false'
   RAILS_MAX_THREADS: 3
   SIDEKIQ_CONCURRENCY: 5
-  # The stand-ins are addresses of this stack's own network; Chatwoot's SSRF
-  # filter refuses such addresses everywhere else.
+  # The stand-ins are addresses of this stack's own network, the files of
+  # buyers' messages among them; Chatwoot's SSRF filter refuses such addresses
+  # everywhere else.
   SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true'
   INCLAMO_E2E: '1'
   # The platforms offered, and where each of them is (honoured only with
@@ -93,6 +103,8 @@ services:
       INCLAMO_MARKETPLACES: ''
   postgres:
     image: pgvector/pgvector:pg16
+    # Nothing here need outlive a power cut, and a slow disk must not hold a test up.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: marketplaces-fixture-only
@@ -134,7 +146,7 @@ services:
     init: true
     ipc: host
     environment:
-      <<: *people
+      <<: [*people, *pace]
       HELPDESK_URL: http://helpdesk:3000
       E2E_UNLISTED_URL: http://helpdesk-unlisted:3000
       E2E_MARKETPLACES_URL: http://stand-in-marketplaces:8094

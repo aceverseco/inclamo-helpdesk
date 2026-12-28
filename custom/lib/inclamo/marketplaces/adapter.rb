@@ -133,16 +133,22 @@ module Inclamo
       end
 
       # Page: the feed's dialogs since the cursor; without one, as they are now.
+      # `feed` is one of `feeds`. The cursor is the adapter's own text, given
+      # back as it was. It goes on from there also after a crash, so it says
+      # where the next page begins while the listing is not `complete`.
       def list(_feed, cursor:)
         raise NotImplementedError
       end
 
-      # Reading: everything written in the dialog at or after `since`.
+      # Reading: everything written in the dialog at or after `since`. `thread`
+      # is the engine's row of the dialog, of which only `site`, `kind` and
+      # `external_id` are the adapter's concern.
       def read(_thread, since:)
         raise NotImplementedError
       end
 
-      # Yields the file as an IO.
+      # Yields the file as an IO that ends with the block, and answers what the
+      # block does. NotFound, Refused: it will not come. Others may pass.
       def open_file(_remote_file)
         raise NotImplementedError
       end
@@ -200,16 +206,52 @@ module Inclamo
         self.class.base_url
       end
 
+      def budget
+        Budget.new(self.class, connection, purpose)
+      end
+
       # Http::Answer of one call, or the error its status stands for. Every call
-      # of an adapter goes through here. `right` names what the key must be
-      # allowed for it.
+      # of an adapter goes through here, or for a file through #download, and is
+      # counted in the Budget. `right` names what the key must be allowed for it.
       def request(method, path, query: {}, headers: {}, body: nil, right: nil)
         uri = URI.parse("#{base_url}#{path}")
         uri.query = URI.encode_www_form(query) if query.present?
+        budget.spend!
         answer = Http.request(method, uri, headers: headers, body: body)
-        raise error_for(answer, right) unless answer.success?
+        raise budget.heed(error_for(answer, right)) unless answer.success?
 
         answer
+      end
+
+      # Yields a file from the address the platform gave for it, through
+      # Chatwoot's guarded fetch: no address inside our network, and no more
+      # than the installation takes. The key goes along only where the adapter
+      # puts it into `headers`.
+      def download(file, headers: {})
+        raise Error::NotFound, "#{self.class.key} gave no address of the file" if file.ref.blank?
+
+        budget.spend!
+        SafeFetch.fetch(file.ref, headers: headers, validate_content_type: false) do |fetched|
+          # The page of an error, or of a sign-in, in place of the file.
+          raise Error::InvalidResponse, "#{self.class.key} gave a page, not the file" if fetched.content_type == 'text/html'
+
+          yield fetched.tempfile
+        end
+      rescue SafeFetch::Error, *Http::UNREADABLE => e
+        raise file_error(e), cause: nil
+      end
+
+      # The words of these errors name the address: they are left out.
+      def file_error(error)
+        words = "a file of #{self.class.key} was not fetched"
+        case error
+        when SafeFetch::FileTooLargeError then Error::Refused.new("#{words}: it is too large", reason: :file_too_large)
+        when SafeFetch::HttpError
+          status = error.message.to_i
+          status >= 500 || status == 429 ? Error::Unavailable.new(words, http_status: status) : Error::NotFound.new(words, http_status: status)
+        when SafeFetch::FetchError, *Http::UNREADABLE then Error::Unavailable.new(words)
+        else Error::Refused.new("#{words}: its address is not one we follow", reason: :file_address)
+        end
       end
 
       def error_for(answer, right)

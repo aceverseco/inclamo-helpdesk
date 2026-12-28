@@ -100,6 +100,43 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
     expect(connection.feeds.pluck(:key, :cursor, :baseline_at)).to contain_exactly(['orders', nil, nil], ['reviews', nil, nil])
   end
 
+  describe 'the dialogs that were waiting to be read' do
+    let!(:waiting) { create(:inclamo_marketplace_thread, connection: connection, seen_marker: '7', read_marker: '5', failures: 2) }
+
+    it 'still wait with another key for a shop that was read all the time or whose key was refused' do
+      replace('key-a2')
+      expect(waiting.reload).to be_waiting
+      connection.refuse!
+      replace('key-a')
+      expect(waiting.reload).to be_waiting
+    end
+
+    it 'are part of the past of a shop that comes back after a disconnection' do
+      waiting.update!(last_message_at: 3.minutes.ago)
+      never_dated = create(:inclamo_marketplace_thread, connection: connection, last_message_at: nil)
+      other = create(:inclamo_marketplace_thread)
+      connection.disconnect!
+
+      replace('key-a')
+
+      expect(never_dated.reload).not_to be_waiting
+
+      expect(waiting.reload).to have_attributes(read_marker: '7', failures: 0, read_after: nil)
+      expect(waiting).not_to be_waiting
+      expect(other.reload).to be_waiting
+    end
+
+    it 'still wait where somebody wrote after the moment from which messages are new, and are read at once' do
+      waiting.update!(last_message_at: 1.minute.ago, read_after: 10.minutes.from_now)
+      connection.disconnect!
+
+      replace('key-a')
+
+      expect(connection.reload.started_at).to be < waiting.last_message_at
+      expect(waiting.reload).to be_waiting.and(have_attributes(failures: 0, read_after: nil))
+    end
+  end
+
   describe 'a key that is not taken leaves the shop as it was' do
     let!(:before) { row }
 

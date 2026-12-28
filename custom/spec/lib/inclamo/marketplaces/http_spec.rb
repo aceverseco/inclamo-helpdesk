@@ -81,6 +81,17 @@ RSpec.describe Inclamo::Marketplaces::Http do
       end
     end
 
+    it 'may hold half an emoji, which costs nothing but itself' do
+      said = ->(text) { answer(body: %({"text":"#{text}"})).json['text'] }
+
+      expect(said.call('a \ud83d')).to eq("a \uFFFD")
+      expect(said.call('\uDE00 b')).to eq("\uFFFD b")
+      expect(said.call('\ud83d\ud83d\ude00')).to eq("\uFFFD\u{1F600}")
+      expect(said.call('\ud83d\ude00 \u0456')).to eq("\u{1F600} \u0456")
+      # A backslash somebody wrote, and the letters after it.
+      expect(said.call('\\\\ud83d')).to eq('\ud83d')
+    end
+
     it 'names the seconds to wait, given as a number or a time' do
       freeze_time do
         expect(answer(headers: { 'retry-after' => '40' }).retry_after).to eq(40)

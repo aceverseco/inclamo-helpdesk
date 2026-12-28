@@ -16,6 +16,8 @@ vi.mock('dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue',
 
 const TODAY = new Date(2026, 11, 28, 12);
 const REFUSED = { status: 'refused', problem: 'key_refused', problem_at: '2026-12-27T10:00:00Z' };
+// Five past nine in the morning by the administrator's clock.
+const TROUBLE_AT = new Date(2026, 11, 28, 9, 5).toISOString();
 const DISCONNECTED = { status: 'disconnected', disconnected_at: '2026-12-27T10:00:00Z' };
 
 let helpdesk;
@@ -71,11 +73,20 @@ const WORDS = {
       platform_support: "The marketplace's support writes here, not the buyer.",
     },
     problems: {
-      key_refused: 'Prom.ua no longer accepts the key, so messages do not come in. Enter a new key.',
+      key_refused: 'Prom.ua no longer accepts the key. New messages do not come in. Enter a new key.',
       right_missing: "The key may no longer read chats, so messages do not come in. Open that right for it in the marketplace's cabinet and enter the key again.",
       connected_elsewhere: 'This shop is already connected on this installation, so messages do not come in here.',
       something_new: 'Messages do not come in. Enter a new key.',
     },
+    trouble: {
+      no_answer: 'Prom.ua has not answered since Dec 28, 2026, 09:05 AM. We keep trying.',
+      right_missing: "The key lacks a right on Prom.ua, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      dialog_unreadable: 'Since Dec 28, 2026, 09:05 AM one conversation on Prom.ua cannot be read. We keep trying. The other conversations are not affected.',
+      message_passed_over: 'One message could not be read, so it was left out (Dec 28, 2026, 09:05 AM). See it on Prom.ua.',
+      something_new: 'Some messages may not have come in. Look for them on Prom.ua.',
+    },
+    right: ['Chat: read and write', 'The key lacks the right "Chat: read and write" on Prom.ua, so the messages that need it do not come in. Open that right in the marketplace\'s cabinet. You do not need a new key.'],
+    conversation: 'Open conversation #42',
     stopped: 'Messages do not come in. Connect the shop again, and they come to the same inbox.',
     left: 'Messages do not come in. The conversations stay in the inbox.',
     until: 'The key is valid until Jan 11, 2027',
@@ -105,11 +116,20 @@ const WORDS = {
       platform_support: 'Тут пише підтримка маркетплейсу, а не покупець.',
     },
     problems: {
-      key_refused: 'Prom.ua більше не приймає ключ, тому повідомлення не надходять. Введіть новий ключ.',
+      key_refused: 'Prom.ua більше не приймає ключ. Нові повідомлення не надходять. Введіть новий ключ.',
       right_missing: 'Ключ більше не має доступу до чатів, тому повідомлення не надходять. Відкрийте йому цей доступ у кабінеті маркетплейсу й введіть ключ ще раз.',
       connected_elsewhere: 'Цей магазин уже підключено в цій системі, тому повідомлення сюди не надходять.',
       something_new: 'Повідомлення не надходять. Введіть новий ключ.',
     },
+    trouble: {
+      no_answer: 'Prom.ua не відповідає з 28 груд. 2026 р., 09:05. Пробуємо далі.',
+      right_missing: 'Ключу бракує одного з доступів на Prom.ua, тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.',
+      dialog_unreadable: 'З 28 груд. 2026 р., 09:05 не вдається прочитати одну розмову на Prom.ua. Пробуємо далі. Інших розмов це не стосується.',
+      message_passed_over: 'Одне повідомлення не вдалося прочитати, тому його пропущено (28 груд. 2026 р., 09:05). Його видно на Prom.ua.',
+      something_new: 'Деякі повідомлення могли не надійти. Перевірте їх на Prom.ua.',
+    },
+    right: ['Чат: читання та запис', 'Ключу на Prom.ua бракує доступу «Чат: читання та запис», тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.'],
+    conversation: 'Відкрити розмову #42',
     stopped: 'Повідомлення не надходять. Підключіть магазин знову, і вони приходитимуть у ту саму вхідну скриньку.',
     left: 'Повідомлення не надходять. Розмови залишаються у вхідних.',
     until: 'Ключ діє до 11 січ. 2027 р.',
@@ -149,6 +169,28 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
 
     expect([text('status'), text('problem'), text('key'), text('disconnect')]).toEqual([words.status.refused, words.problems[problem], words.key.refused, words.disconnect]);
     expect(seen('ends')).toBe(false);
+  });
+
+  it.each(Object.keys(WORDS.en.trouble))('says what is wrong with a shop that goes on, and asks for no key: %s', async problem => {
+    await open([shop({ problem, problem_at: TROUBLE_AT })]);
+
+    expect([text('status'), text('problem').replace(/\s/g, ' '), text('key'), text('disconnect')]).toEqual([words.status.connected, words.trouble[problem], words.key.connected, words.disconnect]);
+    expect(seen('problem-conversation')).toBe(false);
+  });
+
+  it('names the right a key lacks where the helpdesk knows it', async () => {
+    const [right, explanation] = words.right;
+    await open([shop({ problem: 'right_missing', problem_at: TROUBLE_AT, problem_right: right })]);
+
+    expect([text('problem'), text('key')]).toEqual([explanation, words.key.connected]);
+  });
+
+  it('leads to the conversation a trouble is about', async () => {
+    await open([shop({ problem: 'message_passed_over', problem_at: TROUBLE_AT, problem_dialog: 42 })]);
+
+    expect(text('problem-conversation')).toBe(words.conversation);
+    const [conversation] = page.wrapper.findAllComponents(RouterLinkStub).filter(link => link.attributes('data-testid') === 'inclamo-marketplaces-problem-conversation');
+    expect(conversation.props('to')).toEqual({ name: 'inbox_conversation', params: { conversation_id: 42 } });
   });
 
   it('offers to connect a disconnected shop again, and keeps the way to its conversations', async () => {
@@ -238,6 +280,16 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
 
     expect(page.wrapper.text()).not.toMatch(/\bAI\b|ШІ/);
   });
+});
+
+it('names a trouble beside the end of the key, and stops when the shop is read again', async () => {
+  await open([shop({ problem: 'no_answer', problem_at: TROUBLE_AT, credential_expires_on: '2026-12-29' })]);
+  expect([seen('problem'), seen('ends')]).toEqual([true, true]);
+
+  helpdesk.get.mockResolvedValue(answer([shop({ credential_expires_on: '2026-12-29' })]));
+  await page.show(false);
+  await page.show(true);
+  expect([seen('problem'), seen('ends')]).toEqual([false, true]);
 });
 
 describe('the list', () => {

@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+# One dialog of a connected shop on its marketplace (capability
+# marketplace-inbound), with the conversation that holds it here. It waits to
+# be read while what the platform last showed of it (`seen_marker`) is not what
+# was filed (`read_marker`), so nothing is lost with whoever saw it first.
+#
+# The row outlives its conversation: with the keys of its messages it keeps a
+# deleted dialog from being filed again.
+class Inclamo::MarketplaceThread < ApplicationRecord
+  # The key that marks where the erased part of a dialog ends (.forget!).
+  ERASED = 'erased'
+  SUBJECT = %w[subject_type subject_id subject_title subject_url].freeze
+
+  belongs_to :connection, class_name: 'Inclamo::MarketplaceConnection', inverse_of: :threads
+  belongs_to :conversation, optional: true
+  has_many :message_keys, class_name: 'Inclamo::MarketplaceMessageKey', foreign_key: :thread_id, inverse_of: :thread, dependent: :delete_all
+
+  # Saved after its conversation, so this comes after Chatwoot has told of that
+  # one (Inclamo::Marketplaces::Filing::Untold).
+  after_commit :told!, on: [:create, :update], if: -> { untold? && saved_change_to_untold? }
+
+  validates :external_id, presence: true, uniqueness: { scope: [:connection_id, :site, :kind] }
+  validates :kind, inclusion: { in: Inclamo::Marketplaces::Values::THREAD_KINDS }
+  validates :subject_type, inclusion: { in: Inclamo::Marketplaces::Values::SUBJECT_TYPES }, allow_nil: true
+
+  scope :waiting, -> { where("#{table_name}.seen_marker IS DISTINCT FROM #{table_name}.read_marker") }
+  # Those that failed wait for their time.
+  scope :due, -> { where(read_after: nil).or(where(read_after: ..Time.current)) }
+  # Those the platform does not give, or whose messages cannot be filed.
+  scope :failing, -> { waiting.where(failures: 1..) }
+
+  # The buyer of these dialogs is erased: nothing here names him any more, and
+  # what was written until now never comes back from the platform, filed or not.
+  # A later message begins a new conversation. The conversations themselves may
+  # be deleted some time later, so the dialogs leave them at once.
+  def self.forget!(threads)
+    transaction do
+      threads.order(:id).lock.each do |thread|
+        thread.update!(conversation_id: nil, buyer_id: nil, **SUBJECT.index_with(nil), read_marker: thread.seen_marker, failures: 0,
+                       read_after: nil)
+        thread.message_keys.create!(kind: 'skipped', reason: ERASED)
+      end
+    end
+  end
+
+  def waiting?
+    seen_marker != read_marker
+  end
+
+  # What the dialog is about, as the adapters name it. A title may be longer
+  # than what is kept of it; half an address is none, and half a number names
+  # something else.
+  def subject=(subject)
+    fits = ->(text) { text.to_s.size <= MAX_STRING_COLUMN_LENGTH }
+    kept = SUBJECT.index_with(nil)
+    if fits.call(subject.id)
+      kept = { subject_type: subject.type, subject_id: subject.id, subject_title: subject.title&.first(MAX_STRING_COLUMN_LENGTH),
+               subject_url: (subject.url if fits.call(subject.url)) }
+    end
+    assign_attributes(kept)
+  end
+
+  def subject
+    Inclamo::Marketplaces::Values::Subject.new(type: subject_type, id: subject_id, title: subject_title, url: subject_url) if subject_type
+  end
+
+  # Everything the platform had shown up to `marker` is filed. What it has
+  # shown since stays to be read.
+  def read!(marker, closed: self.closed)
+    update!(read_marker: marker, closed: closed, failures: 0, read_after: nil)
+  end
+
+  # Not read, or not all of it filed: another try later, while the other
+  # dialogs go on.
+  def put_off!
+    update!(failures: failures + 1, read_after: Inclamo::Marketplaces::Pace.read_again_at(failures + 1))
+  end
+
+  def told!
+    update_columns(untold: false) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  # Whether something of it was filed here, or erased: then it has no past to
+  # show that is not known. One of which nothing could be filed yet has.
+  def begun?
+    message_keys.where.not(chatwoot_message_id: nil).or(message_keys.where(reason: ERASED)).exists?
+  end
+
+  # The time of the last message that was filed, or nil.
+  def filed_until
+    Message.where(id: message_keys.received.select(:chatwoot_message_id)).maximum(:created_at)
+  end
+
+  # When the buyer was erased; nothing written before that is read again.
+  def erased_at
+    message_keys.skipped.where(reason: ERASED).maximum(:created_at)
+  end
+end

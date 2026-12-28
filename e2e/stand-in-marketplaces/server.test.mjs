@@ -32,8 +32,7 @@ after(() => {
 });
 
 beforeEach(async () => {
-  await control('POST', 'prom/behaviour', { next: [] });
-  await control('POST', 'prom/settings', { message_id: 'data', date_from: 'after' });
+  await control('DELETE', 'prom/behaviour');
   await control('DELETE', 'log');
 });
 
@@ -235,6 +234,66 @@ test('a context, a text and files are messages of their own, and a file opens wi
   assert.equal((await fetch(gone.attachment_url)).status, 404);
 });
 
+test('the card of a question can also be in the fields of its text', async () => {
+  const shop = await newShop();
+  await control('POST', 'prom/settings', { context: 'text' });
+  const { thread } = await made('threads', { shop: shop.id });
+  const context = { type: 'product', id: 4002, image_url: 'https://images.example.test/lamp.png' };
+  await made('messages', { thread, context, text: 'Is it in stock?' });
+  await made('messages', { thread, context, text: undefined });
+  const [question, card] = await historyOf(shop.key);
+  assert.deepEqual([question.type, question.body, question.context_item_type, question.context_item_id, question.context_item_image_url], ['message', 'Is it in stock?', 'product', 4002, context.image_url]);
+  assert.deepEqual([card.type, card.body, card.context_item_id], ['context', null, 4002]);
+});
+
+test('a file can be larger than it says, have no address, or come slowly', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id });
+  const files = [
+    { name: 'large.png', size: 3_000_000 },
+    { name: 'sly.png', size: 3_000_000, said_size: 70 },
+    { name: 'unnamed.png', address: false },
+    { name: 'slow.txt', content_type: 'text/plain', text: 'one two three four', takes_ms: 1_200 },
+  ];
+  await made('messages', { thread, files });
+  const [{ attachments }] = await historyOf(shop.key);
+  const [large, sly, unnamed, slow] = attachments;
+  assert.deepEqual(attachments.map(file => file.attachment_size), [3_000_000, 70, unnamed.attachment_size, 18]);
+  for (const file of [large, sly]) assert.equal((await (await fetch(file.attachment_url)).arrayBuffer()).byteLength, 3_000_000);
+  assert.equal(unnamed.attachment_url, null);
+
+  // Its headers come first, then a part of it, and all of it in the time given.
+  const began = Date.now();
+  const coming = await fetch(slow.attachment_url);
+  assert.equal(coming.headers.get('content-length'), '18');
+  const reader = coming.body.getReader();
+  const first = await reader.read();
+  assert.ok(first.value.length < 18);
+  assert.deepEqual((await requests('?call=file')).map(({ outcome }) => outcome), ['answered', 'answered', 'sending']);
+  let text = Buffer.from(first.value).toString();
+  for (let part = await reader.read(); !part.done; part = await reader.read()) text += Buffer.from(part.value).toString();
+  assert.equal(text, 'one two three four');
+  assert.ok(Date.now() - began >= 1_150);
+  assert.equal((await requests('?call=file')).at(-1).outcome, 'answered');
+});
+
+test('a call the helpdesk gives up is told from one that was answered', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id });
+  await made('messages', { thread, files: [{ name: 'slow.png', takes_ms: 60_000 }] });
+  const [{ attachments: [slow] }] = await historyOf(shop.key);
+  await control('DELETE', 'log');
+  await assert.rejects(fetch(slow.attachment_url, { signal: AbortSignal.timeout(100) }).then(response => response.arrayBuffer()));
+  await until(requests, ([file]) => file.outcome === 'given_up');
+
+  await next({ call: 'messages_history', answer: 'hold' });
+  await assert.rejects(fetch(`${url}/prom/chat/messages_history`, { headers: { Authorization: `Bearer ${shop.key}` }, signal: AbortSignal.timeout(100) }));
+  await until(requests, list => list[1]?.outcome === 'given_up');
+  await next();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual((await requests()).map(({ call, outcome, status }) => [call, outcome, status]), [['file', 'given_up', 200], ['messages_history', 'given_up', null]]);
+});
+
 test('an unknown type and a message that makes no sense can be given', async () => {
   const shop = await newShop();
   const { thread } = await made('threads', { shop: shop.id });
@@ -258,6 +317,8 @@ test('the history is paged by 100, oldest first, and keeps the order inside one 
   assert.deepEqual(await bodies({ sort: 'desc', limit: 2 }), ['Line 102', 'Line 101']);
   assert.deepEqual(await bodies({ room_ident: thread, limit: 1 }), ['Line 0']);
   assert.deepEqual(await bodies({ room_ident: 'another' }), []);
+  // The log tells a page that may have another behind it.
+  assert.deepEqual((await requests()).map(({ query, more }) => [query.limit ?? null, more]), [[null, true], ['100', true], ['100', false], ['2', true], ['1', true], [null, false]]);
 });
 
 test('the history is filtered by the time sent, its edge as set, and by the buyer', async () => {
@@ -270,6 +331,45 @@ test('the history is filtered by the time sent, its edge as set, and by the buye
   assert.deepEqual(await bodies({ date_from: '2026-12-20T10:30:00' }), ['First', 'Second']);
   assert.deepEqual(await bodies({ user_id: 902 }), ['Another buyer']);
   assert.deepEqual(await bodies({ date_to: '2026-12-20T10:30:01', room_ident: thread }), ['First']);
+});
+
+test('several messages in several dialogs come at once', async () => {
+  const shop = await newShop();
+  const first = await made('threads', { shop: shop.id });
+  const second = await made('threads', { shop: shop.id });
+  const { messages } = await made('messages', {
+    messages: [{ thread: first.thread, text: 'One' }, { thread: second.thread, text: 'From another' }, { thread: first.thread, text: 'Two', files: [{ name: 'a.png' }] }],
+  });
+  assert.deepEqual(messages.map(({ ids }) => ids.length), [1, 1, 2]);
+  const history = await historyOf(shop.key);
+  assert.deepEqual(history.map(message => [message.room_ident, message.body]), [[first.thread, 'One'], [second.thread, 'From another'], [first.thread, 'Two'], [first.thread, null]]);
+  assert.deepEqual(history.map(message => message.id), messages.flatMap(({ ids }) => ids));
+  assert.equal((await control('POST', 'prom/messages', { messages: [{ text: 'Where?' }] })).status, 400);
+  assert.equal((await control('POST', 'prom/messages', { thread: first.thread, messages: [] })).status, 400);
+});
+
+test('a dialog of earlier days is left out until its buyer writes again, and is given whole when asked for', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', {
+    shop: shop.id,
+    messages: [{ text: 'Do you have it in blue?', written_at: '2026-11-02T09:00:00Z' }, { author: 'shop', text: 'Yes, two are left', written_at: '2026-11-02T09:05:00Z' }],
+  });
+  const since = { date_from: '2026-12-20T10:00:00', limit: 100 };
+  assert.deepEqual(await historyOf(shop.key, since), []);
+  await made('messages', { thread, text: 'I take both', written_at: '2026-12-20T10:30:00Z' });
+  assert.deepEqual((await historyOf(shop.key, since)).map(message => message.body), ['I take both']);
+  assert.deepEqual((await historyOf(shop.key, { room_ident: thread, limit: 100 })).map(message => [message.body, message.is_sender, message.date_sent]), [
+    ['Do you have it in blue?', false, '2026-11-02T09:00:00'], ['Yes, two are left', true, '2026-11-02T09:05:00'], ['I take both', false, '2026-12-20T10:30:00'],
+  ]);
+});
+
+test('an answer in the cabinet stands at the time it was given, also when it is told of later', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: [{ text: 'Is it in stock?', written_at: '2026-12-20T10:30:00Z' }, { text: 'Hello?', written_at: '2026-12-20T10:31:00Z' }] });
+  await made('messages', { thread, author: 'shop', text: 'It is', written_at: '2026-12-20T10:30:20Z' });
+  assert.deepEqual((await historyOf(shop.key)).map(message => [message.body, message.is_sender, message.date_sent]), [
+    ['Is it in stock?', false, '2026-12-20T10:30:00'], ['It is', true, '2026-12-20T10:30:20'], ['Hello?', false, '2026-12-20T10:31:00'],
+  ]);
 });
 
 test('a corrected message has the new text and the time it was corrected', async () => {
@@ -386,6 +486,48 @@ test('a rule can be for one shop, one dialog or one site, and last until it is t
   assert.equal(await status(shop.key, '/chat/messages_history', { room_ident: thread }), 200);
 });
 
+test('one dialog can stay unread while its shop and the other dialogs are given', async () => {
+  const shop = await newShop();
+  const old = await made('threads', { shop: shop.id, messages: [{ text: 'Long ago', written_at: '2026-11-02T09:00:00Z' }, 'I am back'] });
+  const other = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'messages_history', answer: 'refuse', status: 500, times: 'always', thread: old.thread });
+  const read = thread => get(shop.key, '/chat/messages_history', { ...(thread ? { room_ident: thread } : {}), date_from: '2026-12-01T00:00:00' });
+  for (let attempt = 0; attempt < 3; attempt += 1) assert.equal((await read(old.thread)).status, 500);
+  assert.deepEqual((await read(other.thread)).body.data.messages.map(message => message.body), ['Hello']);
+  assert.deepEqual((await read()).body.data.messages.map(message => message.body), ['I am back', 'Hello']);
+  assert.deepEqual((await requests(`?thread=${old.thread}`)).map(({ status, behaviour }) => [status, behaviour]), Array(3).fill([500, 'refuse']));
+  await next();
+  assert.deepEqual((await historyOf(shop.key, { room_ident: old.thread })).map(message => message.body), ['Long ago', 'I am back']);
+});
+
+test('a shop can be out altogether, its files too, and what was written meanwhile is there afterwards', async () => {
+  const shop = await newShop();
+  const other = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: [{ files: [{ name: 'a.png' }] }] });
+  const [{ attachments: [file] }] = await historyOf(shop.key);
+  await next({ call: '*', shop: shop.id, answer: 'refuse', status: 503, times: 'always' });
+  await made('messages', { thread, text: 'Is anybody there?' });
+  assert.deepEqual([(await get(shop.key, '/chat/rooms')).status, (await get(shop.key, '/chat/messages_history')).status, (await fetch(file.attachment_url)).status], [503, 503, 503]);
+  assert.equal((await post(shop.key, '/chat/send_message', { room_ident: thread, body: 'Yes', project: 'promua' })).status, 503);
+  assert.equal((await get(other.key, '/chat/messages_history')).status, 200);
+  await next();
+  assert.deepEqual((await historyOf(shop.key)).map(message => message.body), [null, 'Is anybody there?']);
+});
+
+test('a key that ends between two readings leaves the dialogs to the next one', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 200);
+  await made('shops', { id: shop.id, rights: 'revoked' });
+  await made('messages', { thread, text: 'Still there?' });
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 401);
+  const key = newKey();
+  await made('shops', { id: shop.id, key });
+  assert.deepEqual((await historyOf(key)).map(message => message.body), ['Hello', 'Still there?']);
+  // The one that ended stays so.
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 401);
+});
+
 test('throttle: too many requests, with the time to wait or without', async () => {
   const shop = await newShop();
   await next({ call: 'rooms', answer: 'throttle', retry_after: 7 }, { call: 'rooms', answer: 'throttle', retry_after: null });
@@ -424,6 +566,23 @@ test('hold: the message is taken at once and answered later, or when the test le
   await assert.rejects(get(shop.key, '/chat/rooms'));
 });
 
+test('everything a test changed about the platform is taken back at once', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: [{ text: 'First', written_at: '2026-12-20T10:30:00Z' }] });
+  await control('POST', 'prom/settings', { message_id: 'top', date_from: 'from', context: 'text' });
+  await next({ call: 'rooms', answer: 'hold' }, { call: '*', answer: 'refuse', status: 503, times: 'always' });
+  const held = get(shop.key, '/chat/rooms');
+  await until(requests, list => list.some(entry => entry.outcome === 'held'));
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 503);
+
+  assert.equal((await control('DELETE', 'prom/behaviour')).status, 204);
+  assert.equal((await held).status, 200);
+  assert.deepEqual(await historyOf(shop.key, { date_from: '2026-12-20T10:30:00' }), []);
+  assert.deepEqual(Object.keys((await post(shop.key, '/chat/send_message', { room_ident: thread, body: 'Hi', project: 'promua' })).body), ['status', 'data']);
+  await made('messages', { thread, context: { type: 'order', id: 4003 }, text: 'About this one' });
+  assert.deepEqual((await historyOf(shop.key)).slice(-2).map(message => message.type), ['context', 'message']);
+});
+
 // --- the control API ------------------------------------------------------------------
 
 test('a control call that asks for something that cannot be says so', async () => {
@@ -435,7 +594,8 @@ test('a control call that asks for something that cannot be says so', async () =
     ['messages', { thread: 'nobody', text: 'Hi' }], ['messages', { thread, txt: 'Hi' }], ['messages', { thread }], ['messages', { thread, text: 'Hi', written_at: 'yesterday' }],
     ['behaviour', {}], ['behaviour', { next: [{ call: 'orders', answer: 'refuse' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'explode' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', time: 2 }] }],
     ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', error: 'invalid_token' }] }],
-    ['settings', { message_id: 'nowhere' }],
+    ['settings', { message_id: 'nowhere' }], ['settings', { context: 'nowhere' }],
+    ['messages', { thread, files: [{ name: 'a.png', size: -1 }] }], ['messages', { thread, files: [{ name: 'a.png', size: 5, text: 'both' }] }],
   ]) {
     const { status, body } = await control('POST', `prom/${path}`, data);
     assert.equal(status, 400, `${path} ${JSON.stringify(data)}`);

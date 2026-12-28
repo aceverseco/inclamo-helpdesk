@@ -71,6 +71,15 @@ RSpec.describe Inclamo::Marketplaces do
     expect { described_class.adapter(connection, purpose: :other) }.to raise_error(ArgumentError)
   end
 
+  it 'asks the platform of a saved shop through one door, which answers what the block does' do
+    connection = create(:inclamo_marketplace_connection)
+
+    answer = described_class.with_fresh_token(connection, purpose: :poll) { |adapter| [adapter.class, :answered] }
+
+    expect(answer).to eq([described_class::Adapters::Prom, :answered])
+    expect { described_class.with_fresh_token(connection, purpose: :other) { nil } }.to raise_error(ArgumentError)
+  end
+
   describe '.credential_digest' do
     include_context 'with the test marketplace'
 

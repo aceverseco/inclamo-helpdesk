@@ -25,7 +25,7 @@ module Inclamo
         # (Inclamo::ExternalChannels): nothing of the store is read or settled
         # for it.
         external = Inclamo::ExternalChannels.of_conversation(@conversation)
-        return base.merge(state: external.panel_state) if external
+        return base.merge(state: external.panel_state, **Inclamo::ExternalChannels.add(external, :panel, @conversation)) if external
         return base.merge(state: 'not_connected') unless @record
         return base.merge(state: 'broken') if @record.broken?
         return base.merge(body(after)) if after

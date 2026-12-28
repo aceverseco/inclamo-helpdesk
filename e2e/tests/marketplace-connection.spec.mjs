@@ -14,13 +14,13 @@
 import { test, expect } from '@playwright/test';
 import { apiAs, eventually, signIn, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { messagesOf, standIn } from '../lib/agent.mjs';
-import { accounts, forgetCalls, prom, shopWithBuyers, signInToBoth, unlisted, unlistedUrl } from '../lib/marketplaces.mjs';
+import {
+  CONNECTIONS, WAIT, accounts, apartFromReading, ask, connectAgent, connected, connectionOf, disconnectAgent, disconnectAll, field, forgetCalls, form, inLanguage, inRow,
+  inboxName, listOf, openKeyOf, openMarketplaces, pictures, prom, rowOf, send, shopWithBuyers, signInToBoth, unlisted, unlistedUrl,
+} from '../lib/marketplaces.mjs';
 
 const helpdeskUrl = process.env.HELPDESK_URL || 'http://helpdesk:3000';
-const profileUrl = `${helpdeskUrl}/api/v1/profile`;
-const CONNECTIONS = '/inclamo/marketplaces/connections';
 const MENU_ENTRY = 'a[href$="/settings/marketplaces"]';
-const WAIT = { timeout: 45_000 };
 // Longer than the helpdesk waits for a platform (10 seconds).
 const NO_ANSWER = 30_000;
 
@@ -54,87 +54,33 @@ test.beforeAll(async ({ playwright }) => {
 });
 
 test.beforeEach(async () => {
-  await prom.next();
+  await prom.reset();
   // Whether the menu has the page depends on the shops of every account.
   for (const api of [first, second]) await disconnectAll(api);
   await forgetCalls();
 });
 
 test.afterAll(async () => {
-  await prom.next();
+  await prom.reset();
   await context?.dispose();
 });
 
 // --- helpers of this file ---------------------------------------------------
 
-const inboxName = shopName => `Prom.ua · ${shopName}`;
-const listOf = async api => (await api.get(CONNECTIONS)).body;
-const connectionOf = async (api, id) => (await listOf(api)).connections.find(connection => connection.id === id);
 const connectionsNamed = async (api, name) => (await listOf(api)).connections.filter(connection => connection.name === name);
 const inboxesNamed = async (api, shopName) => ((await api.get('/inboxes')).body.payload || []).filter(inbox => inbox.name === inboxName(shopName));
-
-// The shops of earlier tests: disconnected at once, and gone with their inboxes
-// a moment later, which no test waits for.
-async function disconnectAll(api) {
-  for (const { id, inbox_id: inboxId } of (await listOf(api)).connections) {
-    // 404: its inbox was being deleted already.
-    expect([204, 404]).toContain((await api.delete(`${CONNECTIONS}/${id}`)).status);
-    if (inboxId) await api.delete(`/inboxes/${inboxId}`);
-  }
-}
-
-// Asks the API to connect a shop of the stand-in: { status, body }.
-const ask = (api, { name, key }, path = CONNECTIONS) => api.post(path, { platform: 'prom', name, credentials: { token: key } });
-
-// A shop connected before the test's own steps begin.
-async function connected(api, shop) {
-  const answer = await ask(api, shop);
-  expect(answer.status, JSON.stringify(answer.body)).toBe(201);
-  expect(answer.body.status).toBe('connected');
-  return answer.body;
-}
 
 async function nothingMade(api, shopName) {
   expect(await connectionsNamed(api, shopName)).toEqual([]);
   expect(await inboxesNamed(api, shopName)).toEqual([]);
 }
 
-async function openMarketplaces(page, { account = accounts.first, origin = '' } = {}) {
-  await page.goto(`${origin}/app/accounts/${account}/settings/marketplaces`);
-  const view = page.getByTestId('inclamo-marketplaces-page');
-  await expect(view).toBeVisible(WAIT);
-  return view;
-}
-
-const rowOf = (page, id) => page.locator(`[data-testid="inclamo-marketplaces-connection"][data-connection-id="${id}"]`);
-const inRow = (row, part) => row.getByTestId(`inclamo-marketplaces-${part}`);
-const form = page => page.getByTestId('inclamo-marketplaces-dialog');
-const field = (page, name) => form(page).getByTestId(`inclamo-marketplaces-field-${name}`);
 const formError = page => form(page).getByTestId('inclamo-marketplaces-error');
 const done = page => page.getByTestId('inclamo-marketplaces-done');
 
 async function openNewShop(page) {
   await page.getByTestId('inclamo-marketplaces-connect').click();
   await expect(form(page)).toBeVisible();
-}
-
-async function openKeyOf(page, row) {
-  await inRow(row, 'key').click();
-  await expect(form(page)).toBeVisible();
-}
-
-// Fills the open form and sends it; what the helpdesk answered: { status, body }.
-async function send(page, { name, key, until } = {}, timeout = 20_000) {
-  if (name !== undefined) await field(page, 'name').fill(name);
-  if (key !== undefined) await field(page, 'token').fill(key);
-  if (until !== undefined) await field(page, 'credential_expires_on').fill(until);
-  const answered = page.waitForResponse(
-    response => new URL(response.url()).pathname.includes(CONNECTIONS) && ['POST', 'PUT'].includes(response.request().method()),
-    { timeout }
-  );
-  await form(page).getByTestId('inclamo-marketplaces-submit').click();
-  const response = await answered;
-  return { status: response.status(), body: await response.json() };
 }
 
 // A new shop through the page, from the button to its row in the list.
@@ -171,33 +117,13 @@ function holdsNothingOf(key, text, where) {
   expect(pieces.filter(piece => text.includes(piece)), `${where} holds a part of the key`).toEqual([]);
 }
 
-// The interface in Ukrainian for what `use` does, by the administrator's own choice.
-async function inUkrainian(page, use) {
-  const settings = (await first.get(profileUrl)).body.ui_settings || {};
-  const choose = async chosen => expect((await first.put(profileUrl, { profile: { ui_settings: chosen } })).status).toBe(200);
-  await choose({ ...settings, locale: 'uk' });
-  try {
+// The page in Ukrainian for what `use` does, by the administrator's own choice.
+const inUkrainian = (page, use) =>
+  inLanguage(first, 'uk', async () => {
     await openMarketplaces(page);
     await expect(page.getByRole('heading', { level: 1, name: IN_UKRAINIAN.title, exact: true })).toBeVisible(WAIT);
     await use();
-  } finally {
-    await choose(settings);
-  }
-}
-
-// The page as a person sees it, kept with the run's results: wide, and in a
-// window of 1024 pixels, where nothing may stick out.
-async function pictures(page, info, name) {
-  const size = page.viewportSize();
-  for (const [width, height] of [[size.width, size.height], [1024, 768]]) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate(() => document.fonts.ready.then(() => null));
-    const settings = page.locator('.inclamo-settings-page');
-    await expect.poll(() => settings.evaluate(element => element.scrollWidth - element.clientWidth), { message: `the page fits in ${width} pixels` }).toBeLessThanOrEqual(1);
-    await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), animations: 'disabled' });
-  }
-  await page.setViewportSize(size);
-}
+  });
 
 // --- Only platforms the operator lists are offered ----------------------------
 
@@ -254,7 +180,7 @@ test.describe('Only administrators manage connections', () => {
   test('An agent looks for the page', async ({ page }) => {
     const shop = await shopWithBuyers();
     const { id } = await connected(first, shop);
-    const before = await connectionOf(first, id);
+    const before = apartFromReading(await connectionOf(first, id));
 
     await signIn(page, users.agent);
     await page.goto(`/app/accounts/${accounts.first}/dashboard`);
@@ -275,7 +201,7 @@ test.describe('Only administrators manage connections', () => {
       await agent.delete(`${CONNECTIONS}/${id}`),
     ];
     for (const answer of answers) expect(answer).toEqual({ status: 403, body: { error: 'forbidden', message: SAYS.administratorsOnly } });
-    expect(await connectionOf(first, id)).toEqual(before);
+    expect(apartFromReading(await connectionOf(first, id))).toEqual(before);
     expect(await prom.requests({ shop: other.id })).toEqual([]);
   });
 });
@@ -444,10 +370,7 @@ test.describe('The key is a secret', () => {
 test.describe("The new inbox is the team's", () => {
   test('A new inbox in an account with an AI agent', async ({ page }) => {
     const answering = await first.inbox([first.userId]);
-    // Left by a run that was broken off.
-    if ((await first.get('/inclamo/ai/connection')).body.connected) await first.delete('/inclamo/ai/connection');
-    const paired = await first.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: [answering.id] });
-    expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+    await connectAgent(first, [answering.id]);
     try {
       const shop = await shopWithBuyers();
       await signIn(page, users.admin);
@@ -479,7 +402,7 @@ test.describe("The new inbox is the team's", () => {
       expect((await first.get('/inclamo/ai/connection')).body.connection.inbox_ids).toEqual([answering.id]);
       expect((await standIn.connection(accounts.first)).inbox_ids).toEqual([answering.id]);
     } finally {
-      await first.delete('/inclamo/ai/connection');
+      await disconnectAgent(first);
     }
   });
 });
@@ -530,7 +453,7 @@ test.describe('The key can be replaced', () => {
     await expect(formError(page)).toHaveText(SAYS.keyRefused);
     await form(page).getByTestId('inclamo-marketplaces-cancel').click();
     await expect(row).toHaveAttribute('data-status', 'connected');
-    expect(await connectionOf(first, connection.id)).toEqual(connection);
+    expect(apartFromReading(await connectionOf(first, connection.id))).toEqual(apartFromReading(connection));
     // The old key is still the shop's: nobody can connect it anew.
     const again = await ask(second, { name: `Second account ${shop.id}`, key: shop.key });
     expect([again.status, again.body.error]).toEqual([422, 'connected_elsewhere']);
@@ -551,7 +474,7 @@ test.describe('The key can be replaced', () => {
     await expect(formError(page)).toHaveText(SAYS.anotherShop);
     await form(page).getByTestId('inclamo-marketplaces-cancel').click();
     await expect(row).toHaveAttribute('data-status', 'connected');
-    expect(await connectionOf(first, connection.id)).toEqual(connection);
+    expect(apartFromReading(await connectionOf(first, connection.id))).toEqual(apartFromReading(connection));
     // The old key is still in use, and the other shop's was not taken: that
     // shop can be connected as one of its own.
     const again = await ask(second, { name: `Second account ${shop.id}`, key: shop.key });
@@ -591,11 +514,16 @@ test.describe('The end of the key is announced', () => {
 test.describe('A shop can be disconnected and connected again', () => {
   test('An administrator disconnects a shop', async ({ page }) => {
     const shop = await shopWithBuyers();
+    // Another shop stays connected: its readings go on, and tell how long to wait.
+    const other = await shopWithBuyers();
+    await connected(first, other);
     await signIn(page, users.admin);
     await openMarketplaces(page);
     const { id, inbox_id: inboxId } = await connectOnPage(page, shop, daysAhead(60));
     const conversation = await conversationIn(first, inboxId, shop.name);
     const row = rowOf(page, id);
+    // The shop is being read.
+    await prom.read(shop.id, { times: 2 });
 
     await inRow(row, 'disconnect').click();
     const confirm = page.getByTestId('inclamo-marketplaces-confirm');
@@ -608,6 +536,8 @@ test.describe('A shop can be disconnected and connected again', () => {
     await expect(done(page)).toHaveText(`${shop.name} is disconnected.`);
     await expect(row).toHaveAttribute('data-status', 'disconnected');
     await expect(inRow(row, 'status')).toHaveText('Disconnected');
+    // A reading that had the key already may still end; none begins after it.
+    await prom.read(other.id);
     await forgetCalls();
     // The day the key ends went with the key.
     expect(await connectionOf(first, id)).toMatchObject({ status: 'disconnected', inbox_id: inboxId, credential_expires_on: null });
@@ -617,7 +547,9 @@ test.describe('A shop can be disconnected and connected again', () => {
     expect((await inboxesNamed(first, shop.name)).map(inbox => inbox.id)).toEqual([inboxId]);
     await page.goto(`/app/accounts/${accounts.first}/conversations/${conversation.id}`);
     await expect(page.locator(`#message${conversation.messageId}`)).toContainText(conversation.text, WAIT);
-    // Nobody came to Prom with that key meanwhile.
+    // Nobody came to Prom with that key, while the other shop was read again
+    // and again.
+    await prom.read(other.id, { times: 5 });
     expect(await prom.requests({ shop: shop.id })).toEqual([]);
     // The shop is free for the rest of the installation.
     await connected(second, shop);

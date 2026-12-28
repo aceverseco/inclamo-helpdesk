@@ -14,7 +14,9 @@
 //   GET    /__e2e/status            { platforms }: the platforms it plays
 //   POST   /__e2e/<key>/shops       a shop, and a key that opens it with the rights given
 //   POST   /__e2e/<key>/threads     a dialog of a shop, with its messages so far
-//   POST   /__e2e/<key>/messages    { thread, author, text, files, written_at }: a message in it
+//   POST   /__e2e/<key>/messages    { thread, author, text, files, written_at }: a message in it;
+//                                   { messages: [...] }: several, in any dialogs, all at
+//                                   once, so that no reading comes between them
 //   PATCH  /__e2e/<key>/messages    { id, text }: its author corrected it
 //   GET    /__e2e/<key>/messages?thread=   the dialog as it stands on the platform
 //   POST   /__e2e/<key>/settings    how the platform behaves where its documents
@@ -22,17 +24,23 @@
 //   POST   /__e2e/<key>/behaviour   { next: [{ call, answer, times }] }: how the next
 //                                   calls are met, see RULE below. A new list takes the
 //                                   place of the earlier one and lets go of what is held
+//   DELETE /__e2e/<key>/behaviour   as usual again: no rules, and the settings of a start
 //   GET    /__e2e/<key>/sent        what the helpdesk sent, the oldest first
 //   GET    /__e2e/<key>/requests    the calls received, the oldest first
 //   DELETE /__e2e/log               forgets both lists of every platform
 //   POST   /__e2e/<key>/<other>     what only this platform has, such as signing in
 //
+// The outcome of a request: asked, held, sending (a file that comes slowly),
+// answered, dropped (we broke the connection) or given_up (the helpdesk did,
+// before it had the whole answer). `more` marks a full page, after which the
+// next one is asked for.
 // `sent` and `requests` take ?shop=, ?thread= and ?call=. A key or a token is
 // named there only by the shop it belongs to (`shop` is null for one no shop
 // has), and none is ever logged. No dependencies: node >= 20.
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { ControlError, parse } from './common.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { ControlError, allow, parse } from './common.mjs';
 import { olx } from './platforms/olx.mjs';
 import { prom } from './platforms/prom.mjs';
 
@@ -44,12 +52,15 @@ import { prom } from './platforms/prom.mjs';
 //     identify(asked)   what a request is: { call, shop, thread, site, query, sending },
 //                       `call` null for a path the platform does not have and
 //                       `sending` { text, files } for a call that sends a message;
-//     perform(asked, named)      carries it out: { status, body, headers, message_id, reason },
-//                       `reason` when a message was not taken;
+//     perform(asked, named)      carries it out: { status, body, headers, takes_ms, more,
+//                       message_id, reason }, `reason` when a message was not taken,
+//                       `takes_ms` when the bytes of `body` come slowly and `more` for a
+//                       page as long as was asked for, which may have another behind it;
 //     refusal(rule, named), throttled(rule)   the platform's own way to say either;
 //     control           { shops, threads, messages, settings }, each a function of
-//                       the test's body, edit(body) and dialog(query), and `own`,
-//                       the functions only this platform has, where there are any.
+//                       the test's body, edit(body), dialog(query), usual(), which gives
+//                       the settings of a start back, and `own`, the functions only
+//                       this platform has, where there are any.
 export const PLATFORMS = [olx, prom];
 
 // One rule of `behaviour.next`. The first rule that fits a call and has times
@@ -64,9 +75,13 @@ export const PLATFORMS = [olx, prom];
 //                (60000), or as soon as a new list is given.
 // With `perform: false` the last two do not carry the call out: it was lost on
 // its way, and the connection breaks.
+// One dialog the platform does not give is a rule for the call that reads it
+// with its `thread`; a shop that is out altogether is one for '*' with its `shop`.
 const RULE = ['call', 'answer', 'times', 'shop', 'thread', 'site', 'status', 'error', 'message', 'retry_after', 'ms', 'perform'];
 const ANSWERS = ['refuse', 'throttle', 'drop_answer', 'hold'];
 const LIST_LIMIT = 5_000;
+// The pieces a slow file comes in are so far apart, or closer.
+const PIECE_MS = 500;
 
 export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false, now = () => Date.now(), env = process.env } = {}) {
   const say = (...args) => quiet || console.log('stand-in marketplaces:', ...args);
@@ -108,18 +123,24 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     const rule = call && ruleFor(place, named);
     const at = new Date(now()).toISOString();
     // Written down as it comes in: a test waits for a call that is still held.
-    const entry = keep(place.requests, { at, call, method: asked.method, path: asked.path, query, shop, thread, site, behaviour: rule?.answer ?? null, status: null, outcome: 'asked' });
+    const entry = keep(place.requests, { at, call, method: asked.method, path: asked.path, query, shop, thread, site, behaviour: rule?.answer ?? null, status: null, more: false, outcome: 'asked' });
     const message = sending && keep(place.sent, { at, call, shop, thread, site, ...sending, outcome: 'asked', message_id: null, reason: null, answered: false });
     const settle = answer => {
       if (!message) return;
       if (!answer) message.outcome = 'lost';
       else Object.assign(message, answer.message_id ? { outcome: 'accepted', message_id: answer.message_id } : { outcome: 'refused', reason: answer.reason ?? null });
     };
-    const finish = answer => {
-      Object.assign(entry, { status: answer.status, outcome: 'answered' });
+    response.on('close', () => {
+      if (!response.writableFinished && entry.outcome !== 'dropped') entry.outcome = 'given_up';
+    });
+    const finish = async answer => {
+      Object.assign(entry, { status: answer.status, more: !!answer.more, outcome: answer.takes_ms ? 'sending' : 'answered' });
       if (message) message.answered = true;
       say(`${place.platform.key} ${call ?? `${asked.method} an unknown path`}: ${answer.status}, shop ${shop ?? 'none'}`);
-      send(response, answer.status, answer.body, answer.headers);
+      if (!answer.takes_ms) return send(response, answer.status, answer.body, answer.headers);
+      await sendSlowly(response, answer);
+      if (!response.destroyed) entry.outcome = 'answered';
+      return undefined;
     };
 
     if (rule?.answer === 'throttle' || rule?.answer === 'refuse') {
@@ -132,6 +153,7 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     if (rule?.answer === 'hold') {
       entry.outcome = 'held';
       await heldBack(place, rule.ms);
+      if (response.destroyed) return undefined;
     }
     if (rule?.answer === 'drop_answer' || !answer) {
       entry.outcome = 'dropped';
@@ -179,6 +201,15 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     if (method === 'GET' && action === 'messages') return [200, { messages: plays.control.dialog(Object.fromEntries(query)) }];
     if (method === 'PATCH' && action === 'messages') return [200, plays.control.edit(data)];
     if (method === 'POST' && action === 'behaviour') return [200, behaviour(place, data)];
+    if (method === 'DELETE' && action === 'behaviour') {
+      behaviour(place, { next: [] });
+      plays.control.usual();
+      return [204];
+    }
+    if (method === 'POST' && action === 'messages' && Array.isArray(data.messages)) {
+      allow(data, ['messages']);
+      return [201, { messages: data.messages.map(one => plays.control.messages(one)) }];
+    }
     if (method === 'POST' && ['shops', 'threads', 'messages'].includes(action)) return [201, plays.control[action](data)];
     if (method === 'POST' && action === 'settings') return [200, plays.control.settings(data)];
     if (method === 'POST' && Object.hasOwn(plays.control.own ?? {}, action ?? '')) return [200, plays.control.own[action](data)];
@@ -222,6 +253,20 @@ function send(response, status, body, headers = {}) {
   const isFile = Buffer.isBuffer(body);
   response.writeHead(status, { 'Content-Type': 'application/json', ...headers });
   return response.end(isFile ? body : JSON.stringify(body));
+}
+
+// The bytes a few at a time, evenly over `takes_ms`, until the other side has
+// them or has had enough.
+async function sendSlowly(response, { status, body, headers = {}, takes_ms: takesMs }) {
+  response.writeHead(status, { ...headers, 'Content-Length': body.length });
+  response.flushHeaders();
+  const pieces = Math.max(1, Math.min(body.length, Math.ceil(takesMs / PIECE_MS)));
+  for (let piece = 0; piece < pieces; piece += 1) {
+    await wait(takesMs / pieces);
+    if (response.destroyed) return;
+    response.write(body.subarray(Math.floor((piece * body.length) / pieces), Math.floor(((piece + 1) * body.length) / pieces)));
+  }
+  response.end();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

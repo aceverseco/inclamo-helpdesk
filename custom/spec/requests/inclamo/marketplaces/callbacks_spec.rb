@@ -99,6 +99,8 @@ RSpec.describe 'Return from a sign-in at a marketplace', type: :request do
       expect(result).to eq(code)
     end
 
+    # An address OLX has shut out is not asked again for a while.
+    forget_marketplace_calls
     olx_gives_tokens(olx_answer({ error: 'invalid_scope' }, status: 400))
     come_back(state_of(press_button))
     expect(result).to eq('application_refused')

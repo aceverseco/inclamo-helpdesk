@@ -232,6 +232,17 @@ onDeactivated(() => {
                 <p v-if="connection.status === 'refused'" class="mb-0 max-w-2xl break-words leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection, platformOf(connection)) }}</p>
                 <p v-else-if="connection.status === 'disconnected'" class="mb-0 max-w-2xl leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-stopped">{{ stopped(connection) }}</p>
                 <template v-else>
+                  <div v-if="connection.problem" class="max-w-2xl break-words rounded-lg bg-n-amber-3 px-3 py-2 leading-5">
+                    <p class="mb-0" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection) }}</p>
+                    <RouterLink
+                      v-if="connection.problem_dialog"
+                      :to="{ name: 'inbox_conversation', params: { conversation_id: connection.problem_dialog } }"
+                      class="text-n-blue-11 underline"
+                      data-testid="inclamo-marketplaces-problem-conversation"
+                    >
+                      {{ t('MARKETPLACES.TROUBLE_CONVERSATION', { id: connection.problem_dialog }) }}
+                    </RouterLink>
+                  </div>
                   <p v-if="endNotice(connection.credential_expires_on)" class="mb-0 max-w-2xl rounded-lg bg-n-amber-3 px-3 py-2 leading-5" data-testid="inclamo-marketplaces-ends">{{ endNotice(connection.credential_expires_on) }}</p>
                   <p v-if="connection.credential_expires_on" class="mb-0 leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-valid-until">
                     {{ t('MARKETPLACES.VALID_UNTIL', { date: dayText(connection.credential_expires_on) }) }}

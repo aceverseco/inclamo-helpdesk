@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe Inclamo::MarketplaceMessageKey do
+  let(:thread) { create(:inclamo_marketplace_thread) }
+
+  it 'holds a message of a dialog once, whatever became of it' do
+    create(:inclamo_marketplace_message_key, thread: thread, external_id: '71')
+
+    %w[received skipped sent].each do |kind|
+      expect { create(:inclamo_marketplace_message_key, thread: thread, external_id: '71', kind: kind) }
+        .to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
+  it 'tells a message that is being tried from one that is here and one that was passed over' do
+    tried = create(:inclamo_marketplace_message_key, attempts: 1)
+    filed = create(:inclamo_marketplace_message_key, chatwoot_message_id: 5)
+    passed_over = create(:inclamo_marketplace_message_key, kind: 'skipped', reason: 'passed_over')
+    past = create(:inclamo_marketplace_message_key, kind: 'skipped', reason: 'past')
+    all = [tried, filed, passed_over, past]
+
+    expect([described_class.tried, all.select(&:tried?)]).to all(eq([tried]))
+    expect([described_class.passed_over, all.select(&:passed_over?)]).to all(eq([passed_over]))
+  end
+
+  # Asked for every shop after each reading, among all the keys there are.
+  it 'finds those that were passed over by an index of their own' do
+    plan = described_class.transaction do
+      described_class.connection.execute('SET LOCAL enable_seqscan = off')
+      described_class.passed_over.where(thread_id: thread.id).explain.inspect
+    end
+
+    expect(plan).to include('index_inclamo_marketplace_message_keys_passed_over')
+  end
+
+  it 'loses the mark of one nobody was told of only after it is saved with it' do
+    key = create(:inclamo_marketplace_message_key, thread: thread, untold: true)
+    expect(key.reload).not_to be_untold
+
+    key.update_columns(untold: true)
+    key.reload.update!(checks: 1)
+    expect(key.reload).to be_untold
+  end
+
+  it 'lets two dialogs have a message of one number' do
+    create(:inclamo_marketplace_message_key, thread: thread, external_id: '71')
+
+    expect(create(:inclamo_marketplace_message_key, external_id: '71')).to be_persisted
+  end
+
+  it 'holds each part of a reply once, also while the platform has not named it' do
+    part = ->(number, **more) { create(:inclamo_marketplace_message_key, thread: thread, chatwoot_message_id: 5, part: number, **more) }
+    part.call(0, kind: 'pending', external_id: nil)
+
+    expect(part.call(1, kind: 'pending', external_id: nil)).to be_persisted
+    expect { part.call(0, kind: 'sent', external_id: '72') }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+
+  it 'lets several messages of the platform be shown as one, which has no parts' do
+    keys = create_list(:inclamo_marketplace_message_key, 2, thread: thread, chatwoot_message_id: 5)
+
+    expect(keys).to all(be_persisted)
+  end
+
+  it 'asks for the number of a message that came from the platform, and for a known kind' do
+    expect(build(:inclamo_marketplace_message_key, external_id: nil)).not_to be_valid
+    expect(build(:inclamo_marketplace_message_key, kind: 'skipped', external_id: nil)).to be_valid
+    expect(build(:inclamo_marketplace_message_key, delivery: 'lost')).not_to be_valid
+    expect { build(:inclamo_marketplace_message_key, kind: 'lost') }.to raise_error(ArgumentError)
+    expect { build(:inclamo_marketplace_message_key, thread: thread, external_id: '1', kind: nil).save!(validate: false) }
+      .to raise_error(ActiveRecord::NotNullViolation)
+  end
+end

@@ -120,7 +120,7 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
     it 'names every table of the overlay that names a contact, a conversation or an order, as the erasure\'s list does' do
       about_shoppers = Inclamo::Erasure::References::LIST.select { |_table, columns| columns.keys.any? { |column| column != 'account_id' } }.keys
       expect(described_class::REACH.keys).to match_array(about_shoppers)
-      expect(described_class::REACH.values.uniq - %i[deleted with_conversation not_a_shopper kept]).to eq([])
+      expect(described_class::REACH.values.uniq - %i[deleted emptied with_conversation not_a_shopper kept]).to eq([])
       described_class::REACH.select { |_table, reach| reach == :with_conversation }.each_key do |table|
         expect(Inclamo::Erasure::References::LIST.fetch(table)['conversation_id']).to eq(:cascade)
       end
@@ -183,6 +183,27 @@ RSpec.describe Inclamo::Erasure::ShopperDeletion, type: :request do
       delete!(erasure)
 
       expect(Inclamo::SlaTimer.where(conversation_id: conversation.id)).to be_empty
+    end
+
+    it 'inclamo_marketplace_threads: the shopper\'s dialogs on marketplaces stay without anything that names the shopper' do
+      shop = create(:inclamo_marketplace_connection, account: account, inbox: inbox)
+      names = { buyer_id: contact_inbox.source_id, subject_type: 'order', subject_id: '900', subject_title: 'Lamp for Pat' }
+      filed = create(:inclamo_marketplace_thread, connection: shop, conversation: conversation, **names)
+      without = create(:inclamo_marketplace_thread, connection: shop, **names)
+      key = create(:inclamo_marketplace_message_key, thread: filed)
+      of_another = create(:inclamo_marketplace_thread, connection: shop, buyer_id: 'another-buyer')
+      same_number = create(:inclamo_marketplace_thread, connection: create(:inclamo_marketplace_connection, :with_inbox, account: account), **names)
+
+      delete!(erasure)
+
+      [filed, without].each do |thread|
+        expect(thread.reload).to have_attributes(conversation_id: nil, buyer_id: nil, subject_type: nil, subject_id: nil, subject_title: nil,
+                                                 erased_at: Time.current)
+        expect(thread).not_to be_waiting
+      end
+      expect(key.reload).to be_received
+      expect(of_another.reload).to be_waiting.and(have_attributes(buyer_id: 'another-buyer', erased_at: nil))
+      expect(same_number.reload.buyer_id).to eq(contact_inbox.source_id)
     end
 
     it 'forgets the account\'s cached store answers' do

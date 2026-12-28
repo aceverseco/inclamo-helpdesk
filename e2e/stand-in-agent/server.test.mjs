@@ -252,6 +252,36 @@ test('takes no turn for its own replies, private notes, other inboxes or a conve
   assert.equal(calls.length, 0);
 });
 
+test('a quiet agent takes its turns, does nothing in them, and answers again when it is no longer quiet', async () => {
+  const { connection_id: id } = await connect();
+  const turns = async () => (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.kind === 'turn' && entry.connection_id === id);
+  const deliver = async body => {
+    const raw = JSON.stringify(body);
+    assert.equal((await post(`/webhooks/${id}`, raw, signed(raw))).status, 200);
+    await agent.idle();
+  };
+  assert.equal((await post('/__e2e/turns', { quiet: true })).status, 400);
+  // Of another account: this one goes on.
+  await post('/__e2e/turns', { account_id: 77, quiet: true });
+  calls.length = 0;
+  await deliver(event({ content: 'First' }));
+  assert.equal(calls.length, 1);
+
+  assert.deepEqual((await post('/__e2e/turns', { account_id: 1, quiet: true })).body, { account_id: 1, quiet: true });
+  calls.length = 0;
+  await deliver(event({ id: 902, content: 'I want a person' }));
+  // Not a message it would answer.
+  await deliver(event({ id: 903, message_type: 'outgoing', sender: { type: 'user' } }));
+  assert.equal(calls.length, 0);
+
+  await post('/__e2e/turns', { account_id: 1, quiet: false });
+  await deliver(event({ id: 904, content: 'Third' }));
+  assert.equal(calls.length, 1);
+  assert.deepEqual((await turns()).map(({ conversation_id: conversation, message_id: message, content, quiet }) => [conversation, message, content, quiet]), [
+    [41, 901, 'First', false], [41, 902, 'I want a person', true], [41, 904, 'Third', false],
+  ]);
+});
+
 test('answers 503 when told to, and takes deliveries again after', async () => {
   const { connection_id: id } = await connect();
   await post('/__e2e/fail', { status: 503 });

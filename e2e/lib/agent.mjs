@@ -55,6 +55,12 @@ export const standIn = {
   // What the agent reads of a conversation, through the helpdesk's endpoint;
   // with `accountId`, as that account's latest connection.
   read: (conversationId, limit, accountId) => control('POST', 'read', { conversation_id: conversationId, limit, account_id: accountId }),
+  // Whether the agent of an account is quiet from now on: it takes its turns
+  // and does nothing in them, so its conversations stay Pending.
+  quiet: (accountId, quiet = true) => control('POST', 'turns', { account_id: Number(accountId), quiet }),
+  // The turns it took in a conversation, the oldest first, one for each message
+  // it answers (or, being quiet, would answer): [{ message_id, content, quiet }].
+  turns: async conversationId => (await standIn.log()).filter(entry => entry.kind === 'turn' && entry.conversation_id === conversationId),
   // How the change of a connection's inboxes is answered from now on
   // (docs/ai-connector.md §1.4): { mode: 'refuse' | 'silent' | 'unknown' |
   // 'accept', status, error, message, delay_ms, account_id }; null accepts again.

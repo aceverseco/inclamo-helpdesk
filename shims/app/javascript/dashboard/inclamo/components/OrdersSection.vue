@@ -11,7 +11,7 @@ import ConnectDialog from './ConnectDialog.vue';
 import MarksBlock from './MarksBlock.vue';
 import NewOrderDialog from './NewOrderDialog.vue';
 import ReplyInserts from './ReplyInserts.vue';
-import { externalSection, channelOf } from '../externalChannels';
+import { earlySection, externalSection } from '../externalChannels';
 import { canPerform } from '../permissions';
 import { insertIntoReply } from '../reply';
 import { ORDER_ROLES_ROUTE } from '../routes';
@@ -47,10 +47,11 @@ const appError = ref('');
 const state = computed(() => panel.value?.state);
 // The section of an external channel's conversation: named by the panel's
 // answer, which reads nothing of the store for it, and until that is there by
-// the conversation the dashboard holds.
+// the conversation the dashboard holds. The template keys it by conversation,
+// so nothing of the one the agent has left stays in it.
 const dashboardStore = useStore();
 const platformSection = computed(() =>
-  externalSection(state.value || channelOf(dashboardStore?.getters?.getConversationById?.(props.conversationId)))
+  state.value ? externalSection(state.value) : earlySection(dashboardStore?.getters?.getConversationById?.(props.conversationId))
 );
 const viewer = computed(() => panel.value?.viewer || { administrator: false, can_act_on_orders: false });
 const connection = computed(() => panel.value?.connection || { connected: false });
@@ -198,7 +199,7 @@ watch(entry, () => {
 </script>
 
 <template>
-  <component :is="platformSection" v-if="platformSection" :conversation-id="conversationId" />
+  <component :is="platformSection" v-if="platformSection" :key="conversationId" :conversation-id="conversationId" :marketplace="panel?.marketplace" />
   <div
     v-else
     class="inclamo-ref reference-orders text-n-slate-12"

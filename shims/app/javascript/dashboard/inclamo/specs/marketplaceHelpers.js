@@ -48,6 +48,8 @@ export const shop = (overrides = {}) => ({
   status: 'connected',
   problem: null,
   problem_at: null,
+  problem_right: null,
+  problem_dialog: null,
   counterpart: 'buyer',
   inbox_id: 9,
   inbox_name: 'Prom.ua · Example Lamps',

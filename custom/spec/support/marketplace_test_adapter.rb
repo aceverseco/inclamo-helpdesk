@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require Rails.root.join('custom/spec/support/marketplace_calls')
+require Rails.root.join('custom/spec/support/marketplace_test_dialogs')
+
 # A marketplace of the specs' own, for what no platform in use can show. It
 # asks no network: `shops` says which key belongs to which shop number (nil
 # where the platform does not tell it), `failure` is raised in place of an
@@ -10,11 +13,14 @@
 # next renewals do, in turn, each Tokens (test_tokens below) or an Error to
 # raise; `shops` then goes by the access token.
 class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
+  # `dialogs` are what its shops have to read.
+  include Inclamo::Marketplaces::TestDialogs::Reading
+
   KEY = 'test'
 
   class << self
     attr_accessor :shops, :failure, :other_side, :signs_in, :sites, :grants, :renewals
-    attr_reader :calls
+    attr_reader :calls, :dialogs
 
     def reset!
       @shops = {}
@@ -25,6 +31,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
       @grants = {}
       @renewals = []
       @calls = []
+      @dialogs = Inclamo::Marketplaces::TestDialogs.new
     end
 
     def key
@@ -111,6 +118,8 @@ end
 
 # The test marketplace on the list of platforms, offered beside Prom.
 RSpec.shared_context 'with the test marketplace' do
+  include_context 'with no marketplace calls counted'
+
   let(:test_market) { Inclamo::Marketplaces::TestAdapter }
 
   around { |example| with_modified_env(INCLAMO_MARKETPLACES: 'prom, test') { example.run } }

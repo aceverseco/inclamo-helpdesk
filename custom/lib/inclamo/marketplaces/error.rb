@@ -49,6 +49,10 @@ module Inclamo
       # The platform shut our address out, whatever the key.
       class EgressBlocked < Throttled; end
 
+      # We held the call back ourselves (Budget): the platform was not asked and
+      # has nothing against it. `retry_after` is the rest of the minute.
+      class OverBudget < Throttled; end
+
       # The platform did not answer within the time limit.
       class Timeout < Error
         def outcome_unknown?
