@@ -14,6 +14,10 @@ en:
         one: Your plan includes %{count} user, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
         other: Your plan includes up to %{count} users, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
       reached: The helpdesk already has as many users as it allows. To add someone, remove a user first.
+      # `reached_website`, for an account that belongs to a website
+      # (Inclamo::WebsiteAccount), goes here once its words are approved, with
+      # the plural forms and %{count} as `reached_plan` has them, in each
+      # language that has them. Until then such an account shows `reached`.
     shopify_connection:
       errors:
         forbidden: Only an administrator can manage the store connection.
