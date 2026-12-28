@@ -10,12 +10,14 @@ module Inclamo
     # erased, gets a new and empty one (docs/app-store-erasure.md §3.4), and
     # restoring an account withdraws its scheduled erasure. The account's user
     # limit (Inclamo::UserLimit) is the one the request states, when it states
-    # one, in each case.
+    # one, in each case. A named person whose user never confirmed the email is
+    # made safe first (Claim), in the transaction that gives them the account.
     class Provision
       # `admin_is_member`: whether the named person is a user of the account
       # once the request is done. `erasure_cancelled`: a scheduled erasure of
-      # the restored account was withdrawn.
-      Result = Struct.new(:row, :account, :outcome, :admin_is_member, :password_setup_url, :erasure_cancelled, keyword_init: true)
+      # the restored account was withdrawn. `claimed`: what Claim did, nil when
+      # the named person's user was new or confirmed.
+      Result = Struct.new(:row, :account, :outcome, :admin_is_member, :password_setup_url, :erasure_cancelled, :claimed, keyword_init: true)
 
       ATTEMPTS = 3
 
@@ -58,13 +60,13 @@ module Inclamo
       def create
         ActiveRecord::Base.transaction(requires_new: true) do
           row = ProvisionedAccount.create!(shop_domain: @payload.shop_domain, state: 'active', store_access_url: @payload.store_access_url)
-          user, created = administrator
+          user, no_password, claimed = administrator
           account = build_account(user)
           keep_user_limit(account)
           row.update!(account: account)
           StorefrontChat.create!(row, account)
-          Result.new(row: row, account: account, outcome: 'created', admin_is_member: true,
-                     password_setup_url: (password_link(user) if created))
+          Result.new(row: row, account: account, outcome: 'created', admin_is_member: true, claimed: claimed,
+                     password_setup_url: (password_link(user) if no_password))
         end
       end
 
@@ -78,13 +80,15 @@ module Inclamo
 
       # Nothing is created and nobody is added. A user of the account who has
       # never signed in gets a new link, since the answer that carried the
-      # first one may have been lost; the new one replaces it.
+      # first one may have been lost; the new one replaces it. So does one who
+      # is made safe now; a user who is not of the account is not touched.
       def existed(row, account)
         keep_user_limit(account)
         user = User.from_email(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
-        Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member,
-                   password_setup_url: (password_link(user) if member && never_signed_in?(user)))
+        claimed = claim(user) if member
+        Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
+                   password_setup_url: (password_link(user) if member && (claimed || never_signed_in?(user))))
       end
 
       # The people of the earlier install may be gone, so the person named now
@@ -103,24 +107,24 @@ module Inclamo
         account.update!(status: :active)
         cancelled = Erasure.cancel!(row)
         row.update!(state: 'active')
-        user, created = administrator
+        user, no_password, claimed = administrator
         membership = AccountUser.find_or_initialize_by(account_id: account.id, user_id: user.id)
         membership.update!(role: :administrator)
-        Result.new(row: row, account: account, outcome: 'restored', admin_is_member: true,
-                   password_setup_url: (password_link(user) if created || never_signed_in?(user)), erasure_cancelled: cancelled)
+        Result.new(row: row, account: account, outcome: 'restored', admin_is_member: true, claimed: claimed, erasure_cancelled: cancelled,
+                   password_setup_url: (password_link(user) if no_password || never_signed_in?(user)))
       end
 
       # The store's account was erased (or is being erased): a new one is made
       # into the store's row, as for a store that never had one. Nothing of the
       # erased account comes back.
       def recreate(row)
-        user, created = administrator
+        user, no_password, claimed = administrator
         account = build_account(user)
         keep_user_limit(account)
         row.update!(account: account, state: 'active', erase_after: nil, erased_at: nil)
         StorefrontChat.create!(row, account)
-        Result.new(row: row, account: account, outcome: 'created', admin_is_member: true,
-                   password_setup_url: (password_link(user) if created))
+        Result.new(row: row, account: account, outcome: 'created', admin_is_member: true, claimed: claimed,
+                   password_setup_url: (password_link(user) if no_password))
       end
 
       # The limit the request states, when it states one; null removes it.
@@ -143,18 +147,26 @@ module Inclamo
         user.sign_in_count.to_i.zero? && user.tokens.blank?
       end
 
-      # The user with that email, or a new confirmed one. A new user gets a
-      # random password that is kept nowhere, so no password signs them in
-      # until they set one; no confirmation or invitation letter is sent.
-      # Nothing of a known user is touched.
+      # The user with that email, or a new confirmed one; whether no password
+      # signs them in yet, so they get a link to set one; and what Claim did.
+      # A new user gets a password nobody knows, as one made safe does; no
+      # confirmation or invitation letter is sent. Nothing of a known and
+      # confirmed user is touched.
       def administrator
         user = User.from_email(@payload.admin_email)
-        return [user, false] if user
+        if user
+          claimed = claim(user)
+          return [user, claimed.present?, claimed]
+        end
 
-        user = User.new(name: @payload.admin_name, email: @payload.admin_email, password: unusable_password)
+        user = User.new(name: @payload.admin_name, email: @payload.admin_email, password: Claim.unusable_password)
         user.skip_confirmation!
         user.save!
-        [user, true]
+        [user, true, nil]
+      end
+
+      def claim(user)
+        Claim.new(user, name: @payload.admin_name).call
       end
 
       # Chatwoot's own account building, so a new account gets everything
@@ -180,10 +192,6 @@ module Inclamo
       def password_link(user)
         token = user.send(:set_reset_password_token)
         "#{Provisioning.helpdesk_url}/app/auth/password/edit?#{{ reset_password_token: token }.to_query}"
-      end
-
-      def unusable_password
-        "#{SecureRandom.alphanumeric(48)}aA1!"
       end
     end
   end

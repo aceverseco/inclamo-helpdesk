@@ -75,6 +75,14 @@ Rails.application.config.to_prepare do
   # A new user over the account's limit is refused with the plan's text in
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
+  # Chatwoot's job that takes a person who left an account out of its inboxes,
+  # teams and conversations is queued once the leaving is committed. Queued
+  # inside a transaction that is then undone (Inclamo::Provisioning::Claim), it
+  # would do so to somebody who never left.
+  Agents::DestroyJob.enqueue_after_transaction_commit = :always
+  # A request that began with a sign-in Claim replaced writes nothing after it
+  # (Inclamo::Provisioning::Claim::Guard).
+  [User, AccessToken, NotificationSubscription].each { |model| model.include(Inclamo::Provisioning::Claim::Guard) }
 end
 
 # Order steps in macros (see Inclamo::Shopify::MacroSteps). Chatwoot's hook

@@ -87,6 +87,12 @@ const ELSEWHERE = {
     'the limits are Rack::Attack rules and the test installation runs with ENABLE_RACK_ATTACK=false, as every other file needs; covered by custom/spec/requests/inclamo/provisioning/limits_spec.rb',
   'app-provisioned-account › Every provisioning attempt is recorded without personal data › A refused request is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/events_spec.rb',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › A request of the stranger is under way':
+    'needs a request between its sign-in check and its write at the instant of another; covered by custom/spec/lib/inclamo/provisioning/claim_spec.rb ("writes no password, email, session or confirmation over it", "draws no new API key and registers no phone") and custom/spec/lib/inclamo/provisioning/concurrency_spec.rb ("gives the holder of the earlier session no API key when they ask for one meanwhile")',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › Half-way failure':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/unconfirmed_user_spec.rb ("keeps nothing when the account cannot be made, and does the whole when sent again")',
+  'app-provisioned-account › Making a user safe is recorded without personal data › The operator looks for it':
+    'the record is a table and the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/provisioning/unconfirmed_user_spec.rb ("tell of the claim beside the request, once, with the accounts left by number and nothing personal")',
   'app-admin-entry › Attempts are limited › One person asks too often':
     'the limits are Rack::Attack rules and the test installation runs with ENABLE_RACK_ATTACK=false, as every other file needs; covered by custom/spec/requests/inclamo/provisioning/entry_limits_spec.rb',
   'app-admin-entry › Attempts are recorded without the email, and the address is recorded nowhere › A refusal is recorded':

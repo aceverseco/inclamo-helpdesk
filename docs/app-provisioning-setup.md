@@ -495,14 +495,17 @@ accounts or send invitations on this request. It refuses:
   or the person signs in with their password;
 - a user with two-factor authentication on, or one who must turn it on because
   an account of theirs requires it (`two_factor`): this way in does not ask
-  for the code, so they sign in on the login page;
+  for the code, so they sign in on the login page. A second factor on a user
+  who never confirmed the email does not count (see below);
 - every user of a suspended account (`account_suspended`), and a store
   without an account, or whose account is being erased or was erased
   (`no_account`).
 
-A user whose invitation is still pending is confirmed by the request, as
-Chatwoot confirms one who signs in with Google; no password is set and no
-letter is sent.
+A user who never confirmed the email, such as one whose invitation is still
+pending, is made safe and confirmed by the request
+([An email registered and never confirmed](#an-email-registered-and-never-confirmed));
+they get no password and no letter. When the request is refused, the user is
+left as they were and their invitation still works.
 
 **The session.** It is the session Chatwoot's sign-in makes: it lasts as long
 as any session (devise-token-auth's lifespan, two months in Chatwoot v4.19.1),
@@ -569,6 +572,65 @@ account who has no two-factor authentication. A user who wants a wall against
 that turns two-factor authentication on. Every address given is in the record
 with its user.
 
+## An email registered and never confirmed
+
+Where Chatwoot's own sign-up is open, anybody can register an email that is
+not theirs. The user it makes waits, unconfirmed, with a password its maker
+knows, and on an installation without pages (`CW_API_ONLY_SERVER`) also with a
+session and an API key. When the store app then names that email, which Shopify
+verified, for a store's account or for an entry, the helpdesk first makes the
+user safe, in the same transaction:
+
+- the password becomes a random one nobody knows, every session ends, and the
+  API key and the key of live updates are replaced;
+- push subscriptions, the second factor and a pending change of email are
+  removed, and every confirmation or password letter sent before stops working;
+- the user is confirmed, without a letter, and gets the name the app gives (an
+  entry gives none);
+- the user leaves every account that is no store's and to which nobody invited
+  them, such as the one the registration made. The account stays, with whoever
+  else is in it. Accounts they were invited to keep them.
+
+The answer to the store's `PUT` then carries a password link, as for a person
+the helpdesk has just created. An invited agent who never opened the
+invitation is such a user too: the invitation letter stops working once they
+came in from the app or were named by it. A confirmed user is never touched.
+
+Each time is a row `user_claimed` of `inclamo_provisioning_events`, with the
+user, the store's account and the request id, next to the row of the request
+itself. The accounts the user left are in the web process's log, by number:
+
+```
+[inclamo provisioning] unconfirmed user 42 made safe for account 17, accounts left: 12
+```
+
+Next to `created` there is nothing more to do: the user had no place in the
+store's account before. Next to `existed`, `restored` or `entry_given` they may
+have had one, with whatever sign-in they held then. If they were its
+administrator, look through what was made there: the account's webhooks, agent
+bots and integrations, API inboxes with a webhook address, and the people that
+user invited:
+
+```sql
+SELECT user_id, role, created_at FROM account_users WHERE account_id = 17 AND inviter_id = 42;
+```
+
+A dashboard open at that moment with an earlier session is refused its next
+request. A live connection it already had to an account of the user is not cut:
+it can go on showing that account's changes to contacts until it drops or the
+web process restarts.
+
+A person you added by hand to an account that is no store's, before they
+confirmed their email, leaves it as well: add them again.
+
+```sql
+SELECT created_at, shop_domain, account_id, user_id, request_id
+FROM inclamo_provisioning_events
+WHERE outcome = 'user_claimed'
+ORDER BY created_at DESC
+LIMIT 50;
+```
+
 ## What is kept
 
 - `inclamo_provisioned_accounts`: one row per store, with its account, which
@@ -581,8 +643,10 @@ with its user.
   shows it; nothing of a suspended account is deleted.
 - `inclamo_provisioning_events`: one row per request and removal notice, with
   the time, the store's domain, the request id and the outcome (`created`,
-  `existed`, `restored`, `suspended`, `none`, `refused`, `limited`, and for
-  the storefront chat's request `chat_created`, `chat_existed`,
+  `existed`, `restored`, `suspended`, `none`, `refused`, `limited`;
+  `user_claimed`, one row more, with the user and the account, when the
+  request met [a user who never confirmed the email](#an-email-registered-and-never-confirmed);
+  for the storefront chat's request `chat_created`, `chat_existed`,
   `chat_refused`; for the erasure request `erasure_scheduled`, `erasing`,
   `erased`, `none` or `refused`; `erasure_cancelled` when a scheduled erasure
   is withdrawn, with the request id of the `PUT` that restored the account, or

@@ -12,8 +12,8 @@ RSpec.describe Inclamo::Provisioning::Provision do
   let(:domain) { "concurrent-#{SecureRandom.hex(4)}.myshopify.com" }
   let(:emails) { ["first-#{SecureRandom.hex(4)}@example.test", "second-#{SecureRandom.hex(4)}@example.test"] }
 
-  def payload(email)
-    instance_double(Inclamo::Provisioning::Payload, shop_domain: domain, shop_name: 'Concurrent Store', locale: 'en', timezone: nil,
+  def payload(email, shop_domain = domain)
+    instance_double(Inclamo::Provisioning::Payload, shop_domain: shop_domain, shop_name: 'Concurrent Store', locale: 'en', timezone: nil,
                                                     admin_email: email, admin_name: 'Concurrent Person', store_access_url: nil,
                                                     user_limit_given?: false, user_limit: nil)
   end
@@ -22,7 +22,7 @@ RSpec.describe Inclamo::Provisioning::Provision do
     account_ids = Inclamo::ProvisionedAccount.where(shop_domain: domain).pluck(:account_id).compact
     account_ids |= Account.where(name: 'Concurrent Store').pluck(:id)
     user_ids = User.where(email: emails).pluck(:id)
-    Inclamo::ProvisionedAccount.where(shop_domain: domain).delete_all
+    Inclamo::ProvisionedAccount.where(shop_domain: domain).or(Inclamo::ProvisionedAccount.where(account_id: account_ids)).delete_all
     NotificationSetting.where(account_id: account_ids).or(NotificationSetting.where(user_id: user_ids)).delete_all
     AccountUser.where(account_id: account_ids).delete_all
     CannedResponse.where(account_id: account_ids).delete_all
@@ -32,16 +32,20 @@ RSpec.describe Inclamo::Provisioning::Provision do
   end
 
   def run_together(payloads)
+    call_together(payloads.map { |one| described_class.new(one) })
+  end
+
+  def call_together(requests)
     start = Queue.new
-    threads = payloads.map do |one|
+    threads = requests.map do |request|
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           start.pop
-          described_class.new(one).call
+          request.call
         end
       end
     end
-    payloads.size.times { start << :go }
+    requests.size.times { start << :go }
     threads.map(&:value)
   end
 
@@ -89,5 +93,82 @@ RSpec.describe Inclamo::Provisioning::Provision do
     token = ->(result) { Rack::Utils.parse_query(URI(result.password_setup_url).query).fetch('reset_password_token') }
     expect(User.with_reset_password_token(token.call(existed))).to eq(User.find_by(email: emails.first))
     expect(User.with_reset_password_token(token.call(created))).to be_nil
+  end
+
+  # A user who never confirmed the email is made safe under the lock of their
+  # row (Inclamo::Provisioning::Claim).
+  describe 'with a person whose user never confirmed the email' do
+    let!(:user) { create(:user, email: emails.first, skip_confirmation: false) }
+
+    # The first to have the row is held there, so the other certainly comes
+    # while it has not finished.
+    def hold_the_first
+      allow(Inclamo::Provisioning::Claim).to receive(:unusable_password).and_wrap_original do |original|
+        sleep 0.5
+        original.call
+      end
+    end
+
+    def user_of_link(result)
+      User.with_reset_password_token(Rack::Utils.parse_query(URI(result.password_setup_url).query).fetch('reset_password_token'))
+    end
+
+    it 'makes them safe once for two stores, and the link the first answer carries works' do
+      hold_the_first
+      results = run_together([payload(emails.first), payload(emails.first, "second-#{domain}")])
+
+      expect(results.map(&:outcome)).to eq(%w[created created])
+      expect(Inclamo::Provisioning::Claim).to have_received(:unusable_password).once
+      first, second = results.partition(&:claimed).map(&:sole)
+      expect(first.claimed.user_id).to eq(user.id)
+      expect(user_of_link(first)).to eq(user)
+      expect(second.password_setup_url).to be_nil
+      expect(user.reload).to be_confirmed
+      expect(user.accounts).to match_array(results.map(&:account))
+    end
+
+    it 'makes them safe once for a repeated request and an entry, and both answers work' do
+      account = described_class.new(payload(emails.second)).call.account
+      create(:account_user, account: account, user: user, role: :agent, inviter: account.administrators.sole)
+      allow(Inclamo::Provisioning::EntryPass).to receive(:issue).and_return('an address')
+      body = { contract: 1, staff: { email: emails.first, email_verified: true } }.to_json
+      hold_the_first
+      existed, entered = call_together([described_class.new(payload(emails.first)), Inclamo::Provisioning::Entry.new(domain, body)])
+
+      expect([existed.outcome, entered.outcome]).to eq(%w[existed entry_given])
+      expect(Inclamo::Provisioning::Claim).to have_received(:unusable_password).once
+      expect([existed.claimed, entered.claimed].compact.sole.user_id).to eq(user.id)
+      expect(user_of_link(existed)).to eq(user)
+      expect(user.reload).to be_confirmed
+    end
+
+    # The stranger's request is let in with the session that still works while
+    # the claim is not committed, and waits for it to write.
+    it 'gives the holder of the earlier session no API key when they ask for one meanwhile' do
+      headers = user.create_new_auth_token.slice('access-token', 'token-type', 'client', 'expiry', 'uid')
+      claimed = Queue.new
+      allow(AccountBuilder).to receive(:new).and_wrap_original do |original, **arguments|
+        claimed << :go
+        sleep 2
+        original.call(**arguments)
+      end
+      stranger = Thread.new do
+        ActiveRecord::Base.connection_pool.with_connection do
+          claimed.pop
+          session = ActionDispatch::Integration::Session.new(Rails.application)
+          session.post('/api/v1/profile/reset_access_token', headers: headers)
+          session.response
+        rescue ActiveRecord::StaleObjectError
+          nil
+        end
+      end
+
+      call_together([described_class.new(payload(emails.first))])
+      answer = stranger.value
+
+      expect(answer&.status).to be_in([nil, 401, 409])
+      expect(answer&.body.to_s).not_to include(user.reload.access_token.token)
+      expect(user).to be_confirmed
+    end
   end
 end

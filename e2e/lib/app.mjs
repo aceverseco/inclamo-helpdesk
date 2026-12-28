@@ -100,6 +100,32 @@ export async function setPassword(link, password) {
   return response.status;
 }
 
+// An email a stranger registered and never confirmed, and what the stranger
+// has of it (e2e/setup.rb makes these users under the same names): the
+// password, the headers of a session and of the API key, and the token of the
+// confirmation letter.
+export const registered = name => {
+  const password = process.env.STAND_REGISTERED_PASSWORD;
+  const email = `e2e-registered-${name}@example.test`;
+  return {
+    email,
+    password,
+    session: { 'access-token': password, 'token-type': 'Bearer', client: 'e2e-registered', uid: email },
+    key: { api_access_token: `${name}-${password}` },
+    letter: `letter-${name}`,
+  };
+};
+
+// Opening the link of a confirmation letter, as its page does.
+export async function openLetter(token) {
+  const response = await fetch(`${helpdeskUrl()}/auth/confirmation`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmation_token: token }),
+  });
+  return response.status;
+}
+
 // The helpdesk's API as a signed-in person: paths are whole ("/api/v1/...").
 export async function personApi(email, password) {
   const session = await signInWith(email, password);

@@ -48,7 +48,7 @@ The helpdesk SHALL keep at most one account per Shopify store, recognised by the
 
 ### Requirement: The first administrator is the person the app names
 
-The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, the email SHALL serve as the name. When the installation already has a user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their other accounts and their roles in them. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
+The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, the email SHALL serve as the name. When the installation already has a confirmed user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their sessions, their other accounts and their roles in them. When the installation has a user with that email who never confirmed it, the helpdesk SHALL first make that user safe as "An unconfirmed user is made safe before it is given anything" says, and then make them administrator. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
 
 #### Scenario: A person new to the installation
 
@@ -57,17 +57,22 @@ The administrator SHALL be created with the name and the email the app gives, as
 
 #### Scenario: A person the installation already knows
 
-- **WHEN** an account is created for a staff member whose email belongs to a user of another account
-- **THEN** that user is administrator of the new account, is still a member of the other account with the same role, and signs in with the same password as before
+- **WHEN** an account is created for a staff member whose email belongs to a confirmed user of another account
+- **THEN** that user is administrator of the new account, is still a member of the other account with the same role, is still signed in where they were, and signs in with the same password as before
 
 #### Scenario: The app gives no name
 
 - **WHEN** an account is created for a staff member new to the installation and the app gives no name, or an empty one
 - **THEN** that person is created with their email as their name and is administrator of the new account
 
+#### Scenario: The email was registered by somebody else
+
+- **WHEN** a stranger registered the merchant's email with a password of their own and never confirmed it, and the app then sends a valid request naming that email
+- **THEN** the merchant is administrator of the store's account, and the stranger's password signs nobody in, before and after the merchant comes in from Shopify
+
 ### Requirement: A new administrator can set a password of their own
 
-When a request creates a user, the answer SHALL carry a one-time link on which that person sets a password for the helpdesk, so they can sign in on the login page as well as from the Shopify admin. The link SHALL work once and only for a limited time, and SHALL set a password for that user only. Because the answer that carried a link may be lost, a request that finds or restores the account SHALL carry a new link when the person it names is a user of the account who has never signed in, and the earlier link SHALL then stop working. No link SHALL be given for a person who has signed in, for a person who is not a user of the account, for a user the installation already had when the account is created, or in a repeated answer after the link's time has passed. A link SHALL NOT be written to any record or log, the stored answers included.
+When a request creates a user, or makes an unconfirmed one safe, the answer SHALL carry a one-time link on which that person sets a password for the helpdesk, so they can sign in on the login page as well as from the Shopify admin. The link SHALL work once and only for a limited time, and SHALL set a password for that user only. Because the answer that carried a link may be lost, a request that finds or restores the account SHALL carry a new link when the person it names is a user of the account who has never signed in, and the earlier link SHALL then stop working. No link SHALL be given for a person who has signed in, for a person who is not a user of the account, for a confirmed user the installation already had when the account is created, or in a repeated answer after the link's time has passed. A link SHALL NOT be written to any record or log, the stored answers included.
 
 #### Scenario: The new administrator sets a password
 
@@ -81,8 +86,13 @@ When a request creates a user, the answer SHALL carry a one-time link on which t
 
 #### Scenario: A person the installation already knew gets no link
 
-- **WHEN** an account is created for a staff member whose email belongs to an existing user
+- **WHEN** an account is created for a staff member whose email belongs to an existing confirmed user
 - **THEN** the answer carries no password link and that user's password is unchanged
+
+#### Scenario: A person whose email was registered but never confirmed gets a link
+
+- **WHEN** an account is created for a staff member whose email belongs to a user who never confirmed it, and they open the link from the answer and enter a password
+- **THEN** they sign in on the login page with that password, and the password set at the registration is refused
 
 #### Scenario: The first answer was lost
 
@@ -93,6 +103,68 @@ When a request creates a user, the answer SHALL carry a one-time link on which t
 
 - **WHEN** the link from the answer is opened after its time has passed
 - **THEN** it is refused, no password is set, and the person can still get in from the Shopify admin
+
+### Requirement: An unconfirmed user is made safe before it is given anything
+
+When a valid request of the store app gives something to a user who never confirmed the email, the helpdesk SHALL first confirm that user without a letter and make useless all that anybody held for them: the password, the sessions, the API key, the key of live updates, push subscriptions, the second factor, a pending change of email, and every confirmation or password link sent before. It SHALL do all of it or nothing. A user the request gives nothing SHALL NOT be touched.
+
+#### Scenario: The stranger holds a session and an API key
+
+- **WHEN** a stranger's registration of the merchant's email left them a session and an API key, and the app then sends a valid request naming that email
+- **THEN** the next call with that session and the next call with that API key are refused, and neither reads anything of the store's account
+
+#### Scenario: The stranger turned on a second factor
+
+- **WHEN** the unconfirmed user has a second factor, and the merchant comes in from Shopify
+- **THEN** the merchant is signed in without a code
+
+#### Scenario: The stranger asked to move the user to their own email
+
+- **WHEN** a change of email to the stranger's address is pending on the unconfirmed user, the app sends its request, and the stranger then opens the letter
+- **THEN** the letter's link is refused and the user keeps the merchant's email
+
+#### Scenario: A request of the stranger is under way
+
+- **WHEN** the stranger's request to change the password, the email or the API key was let in before the user was made safe and is still running
+- **THEN** it is refused, changes nothing and shows no key
+
+#### Scenario: The person is no user of the account there is
+
+- **WHEN** the store has an account, and the app's repeated request names an unconfirmed user who is not a user of it
+- **THEN** the answer says so and carries no link, and that user is as they were
+
+#### Scenario: Half-way failure
+
+- **WHEN** a request fails after the user was made safe and before the account exists
+- **THEN** nothing of it is kept, and the same request sent again does the whole
+
+#### Scenario: Two requests at the same moment
+
+- **WHEN** two valid requests naming the same unconfirmed user arrive together
+- **THEN** the user is made safe once, and a password link given by the first is not broken by the second unless the second carries a newer link
+
+### Requirement: Accounts of an unconfirmed user that nobody gave them are left
+
+When an unconfirmed user is made safe, the helpdesk SHALL end their membership of every account that is not a store's account and to which nobody invited them, and SHALL keep every other membership with its role. It SHALL NOT delete an account or its content.
+
+#### Scenario: The account made at the registration
+
+- **WHEN** the stranger's registration made an account of its own, and the app then sends a valid request naming that email
+- **THEN** the merchant sees the store's account and not the stranger's one, and the stranger's account still exists
+
+#### Scenario: An invitation the person had
+
+- **WHEN** the unconfirmed user was invited as an agent to another account, and the app sends a valid request naming their email
+- **THEN** they are still an agent of that account and administrator of the store's
+
+### Requirement: Making a user safe is recorded without personal data
+
+The helpdesk SHALL record each time it made a user safe, with the time, the store's domain, the request and the identifiers of the user and the account, and SHALL write to its log the identifiers of the accounts the user left. Neither SHALL hold an email, a name, a password, a key or a link.
+
+#### Scenario: The operator looks for it
+
+- **WHEN** the app's request met an unconfirmed user
+- **THEN** the provisioning record has one entry that says so beside the entry of the request itself, and no email or name is in it
 
 ### Requirement: Only the app can ask
 
