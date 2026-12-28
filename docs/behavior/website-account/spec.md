@@ -4,8 +4,9 @@ Behavior contract for this source revision.
 
 An account of a hosted helpdesk that belongs to a website and not to a Shopify
 store: what it starts with, what is kept about how it was made, and who counts
-as having one already. In this version the operator makes it, by a command
-(`docs/app-provisioning-setup.md`); no page offers one.
+as having one already. The operator makes it by a command
+(`docs/app-provisioning-setup.md`), and a person makes their own on the sign-up
+page where the operator opened it ([website-sign-up](../website-sign-up/spec.md)).
 
 ### Requirement: A website account is made whole
 

@@ -9,7 +9,8 @@ app returns. What the app sends and what it is answered is the contract in
 [app-provisioned-account](behavior/app-provisioned-account/spec.md). This page
 is the installation's side: the secret, its rotation, the limits, the record,
 the task for accounts made by hand and the one for
-[an account of a website](#an-account-for-a-website) without a store.
+[an account of a website](#an-account-for-a-website) without a store, and the
+[sign-up page](#sign-up-on-the-website), which is closed until you open it.
 
 An installation that does not set the secret has none of this. Its
 addresses under `/inclamo/provisioning/` answer `404` like any unknown address,
@@ -53,7 +54,9 @@ store's administrators: see
 On such an installation a user may also sign in with Google on the login page,
 once you give it a Google client of your own (behavior contract
 [google-sign-in](behavior/google-sign-in/spec.md)). See
-[Signing in with Google](#signing-in-with-google).
+[Signing in with Google](#signing-in-with-google). A page where people make an
+account without a store can be opened on top of it: see
+[Sign-up on the website](#sign-up-on-the-website).
 
 ## Settings
 
@@ -79,6 +82,7 @@ restart it after changing one.
 | `INCLAMO_SHOPPER_ERASURE_WAIT_DAYS` | `14` | Days between a ticket to erase one shopper and the automatic deletion of the shopper's data when no administrator deleted or held it, a whole number from 1 to 25; any other value falls back to 14. Read by the web process (the date the ticket and the app are given). See [Requests about one shopper](#requests-about-one-shopper) |
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
 | `INCLAMO_GOOGLE_CLIENT_ID`, `INCLAMO_GOOGLE_CLIENT_SECRET` | unset | The Google client of the login page's "Sign in with Google", for the web process. Without both there is no such button. See [Signing in with Google](#signing-in-with-google) |
+| `INCLAMO_SIGNUP_GOOGLE` and the others that begin with `INCLAMO_SIGNUP_` | unset | The page where people make an account without a store, for the web process. Closed unless `INCLAMO_SIGNUP_GOOGLE` is `true` and all it needs is set. See [Sign-up on the website](#sign-up-on-the-website) |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address for store keys, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Used for a store whose provisioning request named no address of its own. Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
@@ -500,9 +504,10 @@ before provisioning is turned on.
 
 An account of a hosted helpdesk can belong to a website and not to a Shopify
 store (behavior contract [website-account](behavior/website-account/spec.md)).
-In this version one task makes it, for accounts of the operator's own, such as
-the team's: do not make one for a client this way, since nobody accepts your
-terms on it.
+People make their own on [the sign-up page](#sign-up-on-the-website), where you
+opened it. One task makes it for accounts of the operator's own, such as the
+team's: do not make one for a client this way, since nobody accepts your terms on
+it.
 
 ```sh
 bundle exec rails 'inclamo:website_accounts:make[person@example.com,example.com,en]'
@@ -533,9 +538,9 @@ https://helpdesk.example.com/app/auth/password/edit?reset_password_token=...
   command (`docker compose run`) prints is kept in Docker's own log until that
   container is removed.
 - **One person, one account of their own.** A person who has one, made by the
-  store app, by a registration, in the super admin console or by this task, gets
-  no other: the task says `Nothing was made` and that account's number. An
-  account somebody only invited them to does not count.
+  store app, by a registration, on the sign-up page, in the super admin console or
+  by this task, gets no other: the task says `Nothing was made` and that
+  account's number. An account somebody only invited them to does not count.
 - Run it again for a person who never signed in, and it prints a new link; the
   earlier one stops working. A person who has signed in gets none.
 - A user who never confirmed the email is made safe first, as
@@ -772,6 +777,8 @@ ENABLE_RACK_ATTACK: set
 Sign-in with Google is closed.
 ```
 
+The lines after these are of [sign-up on the website](#sign-up-on-the-website).
+
 A client with one of its two values is also named in the log when a process
 starts: `[inclamo google sign-in] closed: INCLAMO_GOOGLE_CLIENT_SECRET is missing`.
 
@@ -781,7 +788,8 @@ once, perhaps years ago; such a person signs in with their password, and the
 page says so in the same words whether or not a user has the address. Then:
 
 - an email no user has, or whose user belongs to no account, is told there is no
-  account;
+  account, and is sent to [the sign-up page](#sign-up-on-the-website) while that is
+  open;
 - a user who never confirmed the email, such as an invited colleague without the
   letter, is made safe and confirmed first
   ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
@@ -836,12 +844,130 @@ confirmed the email, and which accounts they left; the record has a row
 `user_claimed` for it, without a store or a request id.
 
 **Turning it off.** Take the two values away and create the containers anew. People
-keep their passwords and the entry from the store app.
+keep their passwords and the entry from the store app. It closes
+[sign-up on the website](#sign-up-on-the-website) as well.
+
+## Sign-up on the website
+
+A person without a Shopify store can make an account of their own on the page
+`{FRONTEND_URL}/inclamo/sign-up` (behavior contract
+[website-sign-up](behavior/website-sign-up/spec.md)). They name their website,
+accept your terms, pass a captcha and go on to Google, which says who they are;
+then they are in [an account for that website](#an-account-for-a-website). No
+letter is sent and no password is asked for. The page is in English and
+Ukrainian, by the visitor's browser and by their choice, and that is the
+account's language too.
+
+**It is closed until you open it**, and one missing setting keeps it closed.
+Both addresses, `/inclamo/sign-up` and `/inclamo/sign-up/google`, then answer
+`404` like any unknown address, and no page links to them. Set for the web
+process, next to what [signing in with Google](#signing-in-with-google) needs,
+and create the containers anew:
+
+| Setting | What it is |
+| --- | --- |
+| `INCLAMO_SIGNUP_GOOGLE` | The switch: `true` and nothing else opens it |
+| `INCLAMO_SIGNUP_CAPTCHA_SITE_KEY`, `INCLAMO_SIGNUP_CAPTCHA_SECRET` | The two keys of an [hCaptcha](https://www.hcaptcha.com/) site made for this helpdesk's domain. Chatwoot's `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SERVER_KEY` are other settings |
+| `INCLAMO_SIGNUP_TERMS_URL`, `INCLAMO_SIGNUP_PRIVACY_URL` | The addresses of your terms and your privacy policy, `https://...`. One that is not a web address counts as missing |
+| `INCLAMO_SIGNUP_TERMS_VERSION` | The version of those terms, such as `2026-01`. It is kept with each account. Change it together with the terms: a page opened before shows itself again and asks for the tick anew |
+| `INCLAMO_SIGNUP_DAILY_LIMIT` | Accounts people may make in a day (UTC), 50 when unset |
+| `INCLAMO_SIGNUP_ADDRESS_LIMIT` | Attempts from one network address in half an hour, 5 when unset |
+
+`bundle exec rake inclamo:sign_in:status` answers, after the lines of signing in
+with Google, which of them is missing and never a value, and whether the backup
+and the restore test of [the health page](install.md#health-and-alarm) are good.
+Those two close nothing; have both good before you open:
+
+```
+INCLAMO_SIGNUP_GOOGLE: set
+INCLAMO_SIGNUP_CAPTCHA_SITE_KEY: set
+INCLAMO_SIGNUP_CAPTCHA_SECRET: missing
+INCLAMO_SIGNUP_TERMS_URL: set
+INCLAMO_SIGNUP_TERMS_VERSION: set
+INCLAMO_SIGNUP_PRIVACY_URL: set
+Website sign-up with Google is closed.
+Health check backup: good
+Health check restore_test: failing
+```
+
+A sign-up that is switched on and stays closed is also named in the log when a
+process starts: `[inclamo sign-up] closed, missing: INCLAMO_SIGNUP_CAPTCHA_SECRET`.
+
+**Chatwoot's own sign-up is another one** and stays closed on a hosted
+installation: with `INCLAMO_APP_PROVISIONING_SECRET` set, `/api/v1/accounts` and
+Chatwoot's way through Google make nobody, whatever `ENABLE_ACCOUNT_SIGNUP` says
+in the environment or in the super admin console.
+
+**Who gets an account.** Google has to name a verified address at gmail.com or
+one of a Google Workspace. For any other address nothing is made, and the page
+says which ones it takes. Then:
+
+- a person with an account of their own, made by the store app, here or by the
+  operator, is signed in to it, and nothing is made or changed;
+- a person who was only invited somewhere, or is in no account, gets one of their
+  own and keeps their places elsewhere. One who never confirmed the email is made
+  safe first ([below](#an-email-registered-and-never-confirmed));
+- a throw-away address, and one of a domain in `BLOCKED_EMAIL_DOMAINS`, gets none;
+- a user with a second factor, or who has to set one, is led there as from the
+  login page, and is in their own account after it.
+
+While it is open, the login page has a link to it, and "Sign in with Google" sends
+a person without an account there.
+
+**Limits.** An attempt over the address's limit is answered with the page, the
+minutes to wait and `429`; an attempt the page turned back counts as well. The
+address is read as for [signing in with Google](#signing-in-with-google). When the
+day's number is reached, the page tells the next person to come back tomorrow, and
+one line goes to the operator's chat at `ALERT_WEBHOOK_URL`, once that day. Accounts
+the operator makes do not count, and nobody who has an account is kept from signing
+in. Every such line is in the web process's log too, also without a webhook:
+
+```
+[inclamo alarm] website_sign_up_day: Website sign-up on helpdesk.example.com: 50 accounts were made today (UTC), and nobody else can sign up until tomorrow. INCLAMO_SIGNUP_DAILY_LIMIT is the number. (posted)
+```
+
+The end of the line says what became of the post: `posted`, `posted_before`,
+`not_posted` (the next person over the number has it tried again) or `no_webhook`.
+
+**The log.** One line for each attempt the page turned back and each one that came
+back from Google, with the numbers of the user and the account when there are any,
+and nothing that says who it was:
+
+```
+[inclamo sign-up] outcome: signed_in, user: 42, account: 17, account made
+```
+
+| Outcome | Meaning |
+| --- | --- |
+| `signed_in` | The person has a session. With `account made`, the account is new |
+| `code_asked`, `password_page` | As in the table above; `account made` says whether the account is new |
+| `website_unreadable`, `terms_missing`, `terms_changed` | What the person entered: not a website, no tick, or a page with another version of the terms |
+| `captcha_missing`, `captcha_refused` | There was no answer to the captcha, or hCaptcha did not confirm it |
+| `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: compare both with hCaptcha |
+| `captcha_unreachable`, `captcha_unreadable` | hCaptcha did not answer within 5 seconds, or not in a way that reads |
+| `too_many_attempts` | Over the limit of one network address |
+| `form_unknown` | The form was not of a page this browser had opened, or was left open too long |
+| `other_mailbox` | Google does not run the mailbox |
+| `throw_away` | A throw-away address or a blocked domain |
+| `too_many_today` | The day's number is reached |
+| `refused` | Chatwoot would not let this user sign in |
+| `closed` | Sign-up was closed while the person was at Google |
+| `not_made` | Making the account failed and nothing of it is left. The line before it names the error's class |
+
+The other outcomes are those of the table above, such as `declined`. An attempt that
+is older than 15 minutes, or was used already, is no longer known as one of this
+page: its line is the login's, `attempt_unknown`.
+
+**Turning it off.** Take `INCLAMO_SIGNUP_GOOGLE` away and create the containers anew.
+The accounts stay, and their people sign in with Google as before. Take the Google
+client away as well only when they have passwords: most of them never set one, and
+"Forgot your password?" sends them a letter.
 
 ## An email registered and never confirmed
 
 Where Chatwoot's own sign-up is open, anybody can register an email that is
-not theirs. The user it makes waits, unconfirmed, with a password its maker
+not theirs. On a hosted installation it is closed, but may have been open before
+it became one. The user it makes waits, unconfirmed, with a password its maker
 knows, and on an installation without pages (`CW_API_ONLY_SERVER`) also with a
 session and an API key. When the store app then names that email, which Shopify
 verified, for a store's account or for an entry, the helpdesk first makes the
@@ -871,7 +997,8 @@ itself. The accounts the user left are in the web process's log, by number:
 ```
 
 A row without a store and a request id is of
-[an account for a website](#an-account-for-a-website), made for such a user.
+[an account for a website](#an-account-for-a-website), made for such a user by the
+task or on the sign-up page.
 
 Next to `created` there is nothing more to do: the user had no place in the
 store's account before. Next to `existed`, `restored` or `entry_given` they may
@@ -947,7 +1074,8 @@ LIMIT 50;
   days are removed once a day by `Inclamo::ProvisioningEventsCleanupJob`, on
   the `scheduled_jobs` queue of the normal Sidekiq schedule.
 - `inclamo_website_accounts`: one row per account that belongs to a website,
-  with the user it was made for, the way (`operator` for the task above), the
+  with the user it was made for, the way (`operator` for the task above, `google`
+  for the sign-up page), the
   account's language at that moment, the version and the time of the terms the
   person accepted (empty for `operator`) and the time it was made. It holds no
   email, no name and no network address. It is deleted with its account,
@@ -963,7 +1091,12 @@ LIMIT 50;
   digest of its token (`INCLAMO_ENTRY::<digest>`), with the user, the account
   and the store it was made for; using it deletes it.
 - For [signing in with Google](#signing-in-with-google), each attempt for its 15
-  minutes in Redis, with nothing about the person.
+  minutes in Redis, with nothing about the person. An attempt of the
+  [sign-up page](#sign-up-on-the-website) also holds the website, the language and
+  the version and time of the terms the person gave there, until it comes back or
+  its 15 minutes end.
+- For the operator's chat, that a line was posted, by the name of its reason
+  (`INCLAMO_OPERATOR_ALARM::<reason>`), in Redis until it may be posted again.
 
 The request log shows the addresses with the store's domain in the path.
 The person's email and name and the password link are filtered out of it.

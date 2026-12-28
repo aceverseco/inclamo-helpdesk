@@ -10,17 +10,27 @@ settings are in
 
 ### Requirement: The login page offers Google and creates nothing
 
-On a hosted installation (one with the store app's shared secret) where our Google client is set and request limits work, the login page SHALL offer to sign in with Google. A user of an account who comes back from Google SHALL be signed in, with their password, accounts and roles as they were. An e-mail no user has, or whose user belongs to no account, SHALL create nothing and SHALL lead back to the login page with a line that says there is no account. A user the login page would refuse SHALL be refused here too.
+On a hosted installation (one with the store app's shared secret) where our Google client is set and request limits work, the login page SHALL offer to sign in with Google. A user of an account who comes back from Google SHALL be signed in, with their password, accounts and roles as they were. An e-mail no user has, or whose user belongs to no account, SHALL create nothing here. While sign-up on the website with Google is open ([website-sign-up](../website-sign-up/spec.md)) it SHALL lead to the sign-up page with a line that says there is no account yet; otherwise it SHALL lead back to the login page with a line that says there is no account. A user the login page would refuse SHALL be refused here too.
 
 #### Scenario: A merchant from Shopify comes back
 
 - **WHEN** a merchant with a gmail address, whose store's account was made by the Shopify app, presses "Sign in with Google" and chooses that address
 - **THEN** they are signed in to the store's account, and their password still works
 
+#### Scenario: A person who signed up on the website comes back
+
+- **WHEN** a person who signed up with Google presses "Sign in with Google" a month later
+- **THEN** they are signed in to their account without a password
+
 #### Scenario: An unknown e-mail on the login page
 
-- **WHEN** a person whose e-mail no user has presses "Sign in with Google"
+- **WHEN** sign-up is closed and a person whose e-mail no user has presses "Sign in with Google"
 - **THEN** no user and no account are created, and the login page says there is no account with this e-mail
+
+#### Scenario: An unknown e-mail while sign-up is open
+
+- **WHEN** sign-up is open and a person whose e-mail no user has presses "Sign in with Google"
+- **THEN** no user and no account are created, and they see the sign-up page with a line that says there is no account yet
 
 ### Requirement: Sign-in with Google is closed unless the operator sets it up
 

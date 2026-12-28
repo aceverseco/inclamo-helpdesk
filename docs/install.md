@@ -233,6 +233,12 @@ nothing else about it. An instance installed by this page alone has no such
 button. A public Help Center loads what its administrator added to it, such as
 Google's analytics or a YouTube video.
 
+The page where people make an account without a store is closed too, unless you
+open it for a hosted helpdesk
+([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)). Then
+hCaptcha learns the instance's address from the person who opens that page, and
+nothing else about it.
+
 ## Backups
 
 `inclamo-helpdesk-backup.timer` runs `deploy/backup.sh` every night (02:30
@@ -359,7 +365,9 @@ Two things raise the alarm, and both are needed:
   the failing checks. Any uptime monitor that can do this will do; it is not
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
-  test or an upgrade fails.
+  test or an upgrade fails. The helpdesk posts there too, when people made as many
+  accounts in a day as you let them
+  ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)).
 
 ## Checklist for each new machine
 

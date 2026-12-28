@@ -56,7 +56,7 @@ The install SHALL NOT finish when the outgoing mail settings are missing, when t
 
 ### Requirement: The first visit creates the administrator and the account
 
-After installation, the first visit SHALL open the onboarding page, which creates the first administrator, with access to the installation's super-admin console, and the first account. After onboarding the page SHALL NOT be reachable again, and nobody SHALL be able to create an account by signing up.
+After installation, the first visit SHALL open the onboarding page, which creates the first administrator, with access to the installation's super-admin console, and the first account. After onboarding the page SHALL NOT be reachable again, and nobody SHALL be able to create an account by signing up, except on a hosted installation whose operator opened sign-up on the website ([website-sign-up](../website-sign-up/spec.md)), and there only on that page. The install SHALL NOT open it.
 
 #### Scenario: First visit opens onboarding
 
@@ -93,7 +93,7 @@ Files attached to conversations SHALL be kept outside the containers, in the con
 
 ### Requirement: The instance reports nothing about itself to third parties
 
-The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub. Where the operator set up sign-in with Google, Google SHALL learn the instance's address from the person who uses it, and nothing else about the instance; where the operator did not, the login page SHALL load nothing from Google.
+The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub. Where the operator set up sign-in with Google or opened sign-up on the website, Google and the captcha service SHALL learn the instance's address from the person who uses those pages, and nothing else about the instance; where the operator did not, the login page SHALL load nothing from them.
 
 #### Scenario: Daily jobs and onboarding send nothing to the hub
 
@@ -104,6 +104,11 @@ The instance SHALL NOT send its host name, version, identifier, counts or owner 
 
 - **WHEN** somebody opens the login page of an instance whose operator did not set up sign-in with Google
 - **THEN** the page loads nothing from Google
+
+#### Scenario: Sign-up was not opened
+
+- **WHEN** somebody opens the login page of an instance whose operator did not open sign-up on the website
+- **THEN** the page loads nothing from a captcha service
 
 ### Requirement: Nightly backups leave the machine encrypted
 
