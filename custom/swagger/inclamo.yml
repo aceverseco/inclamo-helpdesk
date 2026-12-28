@@ -573,8 +573,8 @@ paths:
         Called when the visitor presses "Talk to us" on the widget's home
         screen. Before the AI service is asked, in this order: the inbox's
         `voice` setting is on, the installation names the account in
-        `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers in
-        the inbox (else `voice_off`); the page the widget is framed in has the
+        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, the connected AI agent answers in
+        the inbox and has not said that voice is off (else `voice_off`); the page the widget is framed in has the
         host of the inbox's website address (with or without `www.`) or of
         one of its allowed domains, or, for a storefront inbox that carries
         the address last named for its store, of the store's Shopify address
@@ -3486,6 +3486,80 @@ paths:
           $ref: '#/components/responses/InvalidRequest'
         '502':
           $ref: '#/components/responses/StoreUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/ai/voice:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    put:
+      tags: [AI agent connector]
+      operationId: inclamoAiVoiceUpdate
+      summary: Say whether voice calls can be taken now
+      description: |
+        The AI service can take no voice calls from the account's websites, until
+        a moment or until it says otherwise, or it can again
+        (docs/ai-connector.md §5.8). While voice is off no website widget of the
+        account shows its voice button. The state belongs to the connection. The
+        same message again changes nothing.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contract, available]
+              properties:
+                contract:
+                  type: integer
+                  const: 1
+                available:
+                  type: boolean
+                until:
+                  type: [string, 'null']
+                  format: date-time
+                  description: The moment voice is back, with its zone. Absent or null, until the AI service says otherwise; one that has passed means available.
+                reason:
+                  type: string
+                  description: A short code of lower case letters, digits and `_`, at most 50 characters. Any other text, or none, is kept as `other`.
+            examples:
+              off:
+                value: { contract: 1, available: false, until: '2027-02-01T00:00:00Z', reason: allowance_used }
+              on:
+                value: { contract: 1, available: true }
+      responses:
+        '200':
+          description: The state as the helpdesk keeps it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+                  until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Only while voice is off.
+                  reason:
+                    type: string
+                    description: Only while voice is off.
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '409':
+          description: '`not_connected`: the AI agent is not connected in this account.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`invalid_voice_state`: the message does not read. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/calls:
     parameters:
@@ -6450,6 +6524,18 @@ components:
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
+            off:
+              type: object
+              description: Only while the AI service can take no calls; the widget shows no voice button until then.
+              required: [until, reason]
+              properties:
+                until:
+                  type: [string, 'null']
+                  format: date-time
+                  description: The moment the button is back, or null when none was named.
+                reason:
+                  type: string
+                  description: The AI service's code (docs/ai-connector.md §5.8), or `refused` after it refused a visitor's press.
         agent:
           type: object
           description: For the starters' persona choice.

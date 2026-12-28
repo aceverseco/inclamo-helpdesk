@@ -4,12 +4,15 @@
 # website-widget-experience; docs/ai-connector.md §1.5). The widget asks with
 # its website token and its visitor's token, as each of its calls does. In
 # this order, each refusal before the AI service is asked:
-#   1. the inbox's voice setting, the account in the rollout and the AI agent
-#      answering in the inbox (Inclamo::WebsiteWidget::Voice), else voice_off;
+#   1. the inbox's voice setting, the account in the rollout, the AI agent
+#      answering in the inbox and voice not off by the AI service's own word
+#      (Inclamo::WebsiteWidget::Voice), else voice_off;
 #   2. the page the widget is framed in is the inbox's site, else foreign_site;
 #   3. the AI service is asked with the connection's bot token, at most
 #      TIME_LIMIT seconds, and its answer is passed on as the session, as a
-#      cap with the seconds to wait, or as voice_unavailable.
+#      cap with the seconds to wait, or as voice_unavailable. When it says that
+#      no call can be taken now, the button is hidden for the next visitors
+#      too, for an hour at most (Inclamo::Ai::VoiceState).
 # Before all of them, Inclamo::WebsiteWidget::VoiceLimit counts the requests
 # per address and website. The page is what the widget reports, so check 2
 # keeps the widget off other sites' pages and does not stop a direct request.
@@ -38,6 +41,9 @@ class Api::V1::Widget::Inclamo::VoiceSessionsController < Api::V1::Widget::BaseC
     render json: session.to_h, status: :created
   rescue ::Inclamo::Ai::Error::VoiceCapped => e
     refuse(:too_many_requests, 'rate_limited', 'capped', retry_after: e.retry_after)
+  rescue ::Inclamo::Ai::Error::VoiceNotNow => e
+    ::Inclamo::Ai::VoiceState.refused_press(connection, e)
+    refuse(:service_unavailable, 'voice_unavailable', e.reason)
   rescue ::Inclamo::Ai::Error::VoiceUnavailable => e
     refuse(:service_unavailable, 'voice_unavailable', e.reason)
   rescue ::Inclamo::Ai::Error::NotAnswered

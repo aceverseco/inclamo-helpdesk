@@ -217,6 +217,21 @@ RSpec.describe Inclamo::Ai::ServiceClient do
       end
     end
 
+    it 'takes a 409, and no other refusal, as "not now", with the moment it names when that reads' do
+      { { available_at: '2027-02-01T00:00:00Z' } => Time.utc(2027, 2, 1), { available_at: '2027-02-01T02:00:00.000+02:00' } => Time.utc(2027, 2, 1),
+        { available_at: '2027-02-01T00:00:00' } => nil, { available_at: 1_801_440_000 } => nil, {} => nil }.each do |body, moment|
+        answer(409, { error: 'allowance_used' }.merge(body))
+
+        expect { ask }.to raise_error(Inclamo::Ai::Error::VoiceNotNow) { |error|
+          expect(error).to have_attributes(reason: 'allowance_used', available_at: moment)
+        }
+      end
+      [400, 401, 403, 404, 501].each do |status|
+        answer(status, available_at: '2027-02-01T00:00:00Z')
+        expect { ask }.to raise_error(an_instance_of(Inclamo::Ai::Error::VoiceUnavailable))
+      end
+    end
+
     it 'takes a 5xx, another 2xx, a timeout and a redirect as no answer' do
       [500, 503, 200].each do |status|
         answer(status, session)
