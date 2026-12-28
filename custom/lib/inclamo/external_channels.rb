@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+module Inclamo
+  # Inboxes whose conversations live on another platform (capability
+  # external-channels): TikTok Shop, the marketplaces. Chatwoot sees each as an
+  # ordinary API inbox, so every place where such an inbox behaves otherwise
+  # asks here and names no platform: where a reply leaves, the public inbox
+  # API, the Orders section, matching with the store's customers, the AI
+  # agent's rights over orders, the channel the AI agent is told, a reply of
+  # the AI agent that did not leave, deleting the inbox.
+  #
+  # An inbox belongs to an external channel by the connection stored for it,
+  # never by an attribute: those of a conversation, a contact and an inbox can
+  # be edited by an agent and through the API.
+  #
+  # A provider answers for one platform or a family of them:
+  #   for_inbox(inbox)  the inbox's entry, or nil when it is not the provider's;
+  #   buyer?(contact)   whether the contact writes in one of its inboxes.
+  # An entry answers for one inbox:
+  #   platform               the platform's name;
+  #   channel(conversation)  the channel the AI agent is told;
+  #   send_service           the class that sends a reply (`new(message:).perform`);
+  #   store_refusal          the error that refuses the connected store's orders;
+  #   panel_state            the state of the Orders section instead of the store's;
+  #   inbox_deleted!         what is due before the inbox is deleted.
+  module ExternalChannels
+    # By name, so that a code reload leaves no stale class here.
+    PROVIDERS = %w[Inclamo::TiktokShop::ExternalChannel].freeze
+
+    module_function
+
+    # The entry of an external channel's inbox, connected now or before, or
+    # nil. An inbox of another type than Chatwoot's API one costs no query.
+    def for(inbox)
+      return unless inbox && inbox.channel_type == 'Channel::Api'
+
+      providers.each do |provider|
+        entry = provider.for_inbox(inbox)
+        return entry if entry
+      end
+      nil
+    end
+
+    def of_conversation(conversation)
+      self.for(conversation&.inbox)
+    end
+
+    # Whether the contact is a buyer of an external channel, in any inbox.
+    def buyer?(contact)
+      return false unless contact&.id
+
+      providers.any? { |provider| provider.buyer?(contact) }
+    end
+
+    def providers
+      PROVIDERS.map(&:constantize)
+    end
+  end
+end

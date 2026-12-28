@@ -176,6 +176,92 @@ RSpec.describe Inclamo::AiAgentListener do
     end
   end
 
+  # external-channels, shown on TikTok Shop's inbox.
+  describe 'a message an external channel did not deliver' do
+    let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
+    let(:shop_inbox) { connection.inbox }
+    let(:buyers) { create(:conversation, account: account, inbox: shop_inbox) }
+
+    before do
+      create(:agent_bot_inbox, inbox: shop_inbox, agent_bot: bot)
+      record.update!(inbox_ids: [website.id, shop_inbox.id])
+      allow(Rails.configuration.dispatcher).to receive(:dispatch).and_call_original
+    end
+
+    def refuse(message)
+      message.update!(status: :failed, external_error: 'TikTok Shop refused the reply')
+      changed(message)
+    end
+
+    def changed(message)
+      listener.message_updated(Events::Base.new('message.updated', Time.zone.now, message: message, previous_changes: message.previous_changes))
+    end
+
+    def by(sender, conv: buyers, **attributes)
+      create(:message, conversation: conv, account: account, inbox: conv.inbox, message_type: :outgoing, sender: sender, **attributes)
+    end
+
+    def hand_overs
+      have_received(:dispatch).with(Events::Types::CONVERSATION_BOT_HANDOFF, anything, hash_including(conversation: buyers))
+    end
+
+    it "opens the agent's conversation for the team, and the message keeps its reason" do
+      message = by(bot)
+      refuse(message)
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil)
+      expect(message.reload).to have_attributes(status: 'failed', external_error: 'TikTok Shop refused the reply')
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it 'hands over once for two messages of one answer' do
+      first = by(bot)
+      second = by(bot)
+      [first, second].each { |message| refuse(message) }
+
+      expect(buyers.reload.status).to eq('open')
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it "changes nothing for a private note, a person's message and a message of another bot" do
+      [by(bot, private: true), by(agent), by(create(:agent_bot, account: account)), by(nil)].each { |message| refuse(message) }
+
+      expect(buyers.reload.status).to eq('pending')
+      expect(Rails.configuration.dispatcher).not_to hand_overs
+    end
+
+    it 'leaves a conversation the team already has as it is' do
+      buyers.update!(status: :open, assignee: agent)
+      refuse(by(bot))
+      refuse(by(agent))
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_id: agent.id)
+      expect(Rails.configuration.dispatcher).not_to hand_overs
+    end
+
+    it 'does not open a conversation the agent has got again when the old message changes' do
+      old = by(bot).tap { |message| refuse(message) }
+      buyers.reload.update!(status: :pending)
+      old.update!(content_attributes: old.content_attributes.merge(translated: true))
+      changed(old)
+
+      expect(buyers.reload.status).to eq('pending')
+    end
+
+    it "changes nothing in an inbox that is not the agent's, and in a plain API inbox of the agent" do
+      plain = create(:channel_api, account: account).inbox
+      create(:agent_bot_inbox, inbox: plain, agent_bot: bot)
+      record.update!(inbox_ids: [website.id, plain.id])
+      message = by(bot)
+      AgentBotInbox.where(inbox: shop_inbox).delete_all
+      refuse(message)
+      ordinary = create(:conversation, account: account, inbox: plain, status: :pending)
+      refuse(by(bot, conv: ordinary))
+
+      expect([buyers, ordinary].map { |one| one.reload.status }).to eq(%w[pending pending])
+    end
+  end
+
   # agent-inbox-selection, design D7: whether the inbox is the agent's is
   # read from its bot link, once for the event.
   it 'asks for the bot links of the inboxes once on the path of an event' do

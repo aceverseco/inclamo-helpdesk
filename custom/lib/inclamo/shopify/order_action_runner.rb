@@ -8,7 +8,9 @@ module Inclamo
     #   1. a record with this action id exists      -> its outcome, continued if it was open
     #      and no other request is working on it; refused when it belongs to
     #      another conversation, order or action
-    #   2. the agent may not act, or the app lacks a scope -> refused, the store is not called
+    #   2. the agent may not act, the conversation is an external channel's
+    #      (Inclamo::ExternalChannels), or the app lacks a scope -> refused, the
+    #      store is not called
     #   3. the order (or, for a customer's tags and note, the customer) is read;
     #      it does not allow the action                    -> refused
     #   4. the record is written, then the store is asked
@@ -250,6 +252,10 @@ module Inclamo
         # Giving discounts is its own right, apart from the order-actions role.
         allowed = @authorizer ? @authorizer.call(action, params) : ActionPermissions.allows?(@account_user, action, params)
         return 'not_allowed' unless allowed
+
+        # The orders of an external channel's buyer are the platform's.
+        external = Inclamo::ExternalChannels.of_conversation(@conversation)
+        return external.store_refusal if external
         return 'not_connected' unless @connection
         return 'connection_broken' if @connection.broken?
 

@@ -5,9 +5,10 @@ module Inclamo
     # What the agent reads of a conversation (design D6): its state and its
     # last public messages, oldest first, with their files, and the number of
     # files the shopper sent in all of it. Private notes, activity messages and
-    # Chatwoot's own template messages are left out. `channel` is
-    # "tiktok_shop" for a TikTok Shop conversation (docs/ai-connector.md
-    # §5.5), "whatsapp" for one of a WhatsApp number (§5.7), else nil.
+    # Chatwoot's own template messages are left out. `channel` is the external
+    # channel's own (Inclamo::ExternalChannels), "tiktok_shop" for a TikTok
+    # Shop conversation (docs/ai-connector.md §5.5), "whatsapp" for one of a
+    # WhatsApp number (§5.7), else nil.
     class History
       WHATSAPP = 'whatsapp'
       DEFAULT_LIMIT = 30
@@ -39,7 +40,8 @@ module Inclamo
       # undelivered message (Inclamo::AiAgentListener) go by the same type.
       # WhatsApp through Twilio is an inbox of another type and has no hand-over.
       def channel
-        return Inclamo::TiktokShop::CHANNEL if Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+        external = Inclamo::ExternalChannels.of_conversation(@conversation)
+        return external.channel(@conversation) if external
 
         WHATSAPP if @conversation.inbox.channel_type == 'Channel::Whatsapp'
       end

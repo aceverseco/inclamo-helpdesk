@@ -626,13 +626,15 @@ team assignment and resolving are not covered by this call.
 
 `201` means posted in the helpdesk, not delivered to the shopper. In a WhatsApp
 conversation the channel can still refuse the message later (more than 24 hours
-since the shopper last wrote, Meta's refusal, no answer from WhatsApp). The
+since the shopper last wrote, Meta's refusal, no answer from WhatsApp), and so
+can the platform of an external channel, such as TikTok Shop (§5.5). The
 helpdesk then marks the message as failed and gives the conversation to the
 team, once, with the same hand-over as `toggle_status open`. You get
 `message_updated` for the message, with the reason in
 `content_attributes.external_error`, and `conversation_status_changed`: stop,
-and do not send the message again. Other channels show the failed message to
-the team and leave the conversation as it is.
+and do not send the message again. In the inboxes of Chatwoot's other channels
+(the website, email, Messenger and the like) the team sees the failed message
+and the conversation stays as it is.
 
 ### 5.5 TikTok Shop conversations
 
@@ -702,8 +704,9 @@ A reply posted through §5.4 in a TikTok Shop conversation leaves to the buyer
 with TikTok's `ROBOT` sender role, as plain text: markdown, links, bare
 domains and email addresses are removed, and a text longer than 2,000
 characters is sent as several messages split at sentence boundaries. A
-person's reply leaves with the `CUSTOMER_SERVICE` role. A message a person
-writes in TikTok's Seller Center arrives as the team's and hands the
+person's reply leaves with the `CUSTOMER_SERVICE` role. A reply of yours that
+TikTok refuses, or that cannot leave, gives the conversation to the team
+(§5.4). A message a person writes in TikTok's Seller Center arrives as the team's and hands the
 conversation over.
 
 ### 5.6 A decision about comments
@@ -1032,7 +1035,7 @@ Created at connection; an existing label of the same title is left alone.
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
-| WhatsApp does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
+| WhatsApp or an external channel (TikTok Shop) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -1157,8 +1160,8 @@ agent does not support personas, and the conversation attribute
 `inclamo_channel` as fields it ignores, and answers them as any other
 conversation. Comments under posts (§1.7, §5.6) are a sixth: an AI service
 without the call answers `404`, and the comments are the team's. The hand-over of
-a WhatsApp conversation in which a message of the agent was not delivered (§5.4,
-§7) is a seventh: an AI service sees it as any other take-over by the team. The
+a WhatsApp or TikTok Shop conversation in which a message of the agent was not
+delivered (§5.4, §7) is a seventh: an AI service sees it as any other take-over by the team. The
 `channel` `"whatsapp"` (§5.1, §5.7) is an eighth: an AI service that does not know
 the value ignores it, and answers as in any other conversation.
 

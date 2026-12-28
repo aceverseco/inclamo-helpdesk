@@ -21,9 +21,11 @@ module Inclamo
       def as_json(after: nil)
         base = { viewer: viewer, connection: connection, can: can,
                  ai_proposals_enabled: AiConnection.active.exists?(account_id: @account.id) || AiProposal.exists?(account_id: @account.id, conversation_id: @conversation.id) }
-        # A TikTok Shop conversation's orders are TikTok's (Inclamo::TiktokShop::Panel):
-        # nothing of the store is read or settled for it.
-        return base.merge(state: 'tiktok_shop') if Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+        # The orders of an external channel's conversation are the platform's
+        # (Inclamo::ExternalChannels): nothing of the store is read or settled
+        # for it.
+        external = Inclamo::ExternalChannels.of_conversation(@conversation)
+        return base.merge(state: external.panel_state) if external
         return base.merge(state: 'not_connected') unless @record
         return base.merge(state: 'broken') if @record.broken?
         return base.merge(body(after)) if after
