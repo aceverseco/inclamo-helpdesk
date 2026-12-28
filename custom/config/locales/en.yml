@@ -243,6 +243,11 @@ en:
         invalid_call: A field of the call breaks its rule. Do not send the same body again.
         invalid_label: Labels of a call start with inclamo_ and hold only lower case letters, digits and _.
         too_large: The call is too large. File it again in the short form.
+    ai_voice:
+      errors:
+        unauthorized: Only the connected AI agent can say whether voice is available.
+        not_connected: The AI agent is not connected in this account.
+        invalid_voice_state: A message needs contract 1, available as true or false and, when it names one, until as a time with its zone.
     ai_agent:
       errors:
         unauthorized: Only the connected AI agent can make this call.

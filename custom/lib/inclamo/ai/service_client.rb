@@ -78,8 +78,9 @@ module Inclamo
       # POST {service_url}/connections/{id}/voice-sessions with the bot's token,
       # the inbox and the visitor (`ip`, and `time_zone` when known). A 201
       # with the session is the session; 429 is a cap with the seconds to
-      # wait; another 4xx says why there is none; anything else, or nothing
-      # within `time_limit` seconds, is no answer.
+      # wait; 409 says that no call can be taken now, with the moment one can
+      # when the AI service knows it; another 4xx says why there is none;
+      # anything else, or nothing within `time_limit` seconds, is no answer.
       def voice_session(service_url:, connection_id:, token:, inbox_id:, visitor:, time_limit: TIME_LIMIT)
         body = { contract: CONTRACT, inbox_id: inbox_id, visitor: visitor }.to_json
         response = request(:post, "#{connection_url(service_url, connection_id)}/voice-sessions", token: token, body: body, time_limit: time_limit)
@@ -89,7 +90,7 @@ module Inclamo
         # 501 is a refusal too: the AI service has no voice (UNKNOWN_CALL).
         raise Error::NotAnswered, "the AI service answered #{status}" unless (400..499).cover?(status) || UNKNOWN_CALL.include?(status)
 
-        raise Error::VoiceUnavailable.new("the AI service answered #{status}", reason: voice_refusal(status, response))
+        raise voice_failure(status, response)
       end
 
       # GET {service_url}/connections/{id}/personas with the bot's token: the
@@ -199,6 +200,15 @@ module Inclamo
 
       def text?(value, limit)
         value.is_a?(String) && value.present? && value.length <= limit
+      end
+
+      # A 409 is about every press for now, any other refusal about this one.
+      def voice_failure(status, response)
+        message = "the AI service answered #{status}"
+        reason = voice_refusal(status, response)
+        return Error::VoiceUnavailable.new(message, reason: reason) unless status == 409
+
+        Error::VoiceNotNow.new(message, reason: reason, available_at: VoiceState.time(parse(response)['available_at']))
       end
 
       def voice_refusal(status, response)

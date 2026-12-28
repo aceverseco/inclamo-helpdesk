@@ -135,6 +135,20 @@ RSpec.describe Inclamo::AiConnection do
     end
   end
 
+  # Capability widget-voice-availability.
+  it 'has voice available unless it is off, and again from the moment kept with it' do
+    record = create(:inclamo_ai_connection)
+    moment = Time.utc(2027, 2, 1)
+    expect(record).to be_voice_available
+
+    record.update!(voice_off: true)
+    expect(record).not_to be_voice_available
+
+    record.update!(voice_off_until: moment)
+    expect(record.voice_available?(at: moment - 1.second)).to be(false)
+    expect(record.voice_available?(at: moment)).to be(true)
+  end
+
   describe 'delivery health' do
     let(:record) { create(:inclamo_ai_connection) }
 

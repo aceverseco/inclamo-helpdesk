@@ -102,7 +102,9 @@ module Inclamo
             service_url: code.service_url, connection_id: registration.connection_id, agent_bot_id: bot.id,
             phone_inbox_id: phone.id, inbox_ids: inboxes.map(&:id), state: 'connected', connected_by: @user,
             connected_via: @via, connected_at: Time.current, disconnected_at: nil, removal_error: nil, inbox_change_error: nil,
-            last_delivered_at: nil, last_failed_at: nil, last_error: nil, last_reply_at: nil
+            last_delivered_at: nil, last_failed_at: nil, last_error: nil, last_reply_at: nil,
+            # What an earlier connection's AI service said of voice is over.
+            **VoiceState.new(off: false).columns
           )
         end
         record

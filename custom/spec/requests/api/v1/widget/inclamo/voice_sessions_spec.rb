@@ -41,6 +41,19 @@ RSpec.describe 'Website widget voice sessions', type: :request do
                                                headers: AiServiceStubs::AI_JSON_HEADERS.merge(headers))
   end
 
+  # Whether a page loaded now offers the button.
+  def offered
+    Inclamo::WebsiteWidget.for_public(inbox)['voice']
+  end
+
+  def voice_state
+    Inclamo::AiConnection.find(connection.id).voice_columns.values
+  end
+
+  def voice_available_again
+    Inclamo::AiConnection.find(connection.id).update!(voice_off: false, voice_off_until: nil, voice_off_reason: nil)
+  end
+
   # The lines the overlay writes to the log for the request (Rails' own
   # request lines aside), to show what they do not hold.
   def logged_lines
@@ -203,6 +216,18 @@ RSpec.describe 'Website widget voice sessions', type: :request do
       expect(stub).not_to have_been_requested
     end
 
+    it 'refuses with voice_off while the AI service has said that voice is off, without asking it' do
+      stub = stub_service
+      connection.update!(voice_off: true, voice_off_reason: 'paused')
+      expect(offered).to be(false)
+
+      ask
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to include('error' => 'voice_off')
+      expect(stub).not_to have_been_requested
+    end
+
     it 'refuses with voice_off when the account is disconnected' do
       stub = stub_service
       connection.update!(state: 'disconnected')
@@ -281,6 +306,8 @@ RSpec.describe 'Website widget voice sessions', type: :request do
       }
       answers.each do |(status, body), reason|
         stub_service(status: status, body: body)
+        # A 409 hides the button and refuses the next press before the AI service is asked.
+        voice_available_again
 
         ask
 
@@ -310,6 +337,126 @@ RSpec.describe 'Website widget voice sessions', type: :request do
 
       expect(response).to have_http_status(:created)
       expect(client).to have_received(:voice_session).with(hash_including(time_limit: 13))
+    end
+  end
+
+  # Capability widget-voice-availability: a 409 is about every press for now.
+  describe 'a refusal for now' do
+    let(:now) { Time.utc(2027, 1, 20, 12) }
+    let(:next_month) { '2027-02-01T00:00:00Z' }
+
+    before { travel_to(now) }
+    after { travel_back }
+
+    def refuse(body = {})
+      stub_service(status: 409, body: { error: 'allowance_used', message: 'Not now.' }.merge(body))
+    end
+
+    # The AI service's message that lands while it is still asked for the
+    # session, and only then its 409.
+    def refuse_after(message)
+      bot = AgentBot.find(connection.agent_bot_id)
+      stub_request(:post, service_url).to_return do
+        Inclamo::Ai::VoiceState.tell(account, bot, Inclamo::Ai::VoiceState.read(message.merge('contract' => 1)))
+        { status: 409, body: { error: 'allowance_used', available_at: next_month }.to_json, headers: AiServiceStubs::AI_JSON_HEADERS }
+      end
+    end
+
+    it 'hides the button until the moment it names, and for an hour at most' do
+      { { available_at: '2027-01-20T12:10:00Z' } => 10.minutes, { available_at: '2027-01-20T14:10:00+02:00' } => 10.minutes,
+        { available_at: next_month } => 1.hour, { available_at: 'tomorrow' } => 1.hour, { available_at: '2027-02-01T00:00:00' } => 1.hour,
+        { available_at: nil } => 1.hour, {} => 1.hour }.each do |body, hidden_for|
+        travel_to(now)
+        voice_available_again
+        refuse(body)
+
+        ask
+
+        expect(response).to have_http_status(:service_unavailable), body.inspect
+        expect(response.parsed_body).to include('error' => 'voice_unavailable')
+        expect(voice_state).to eq([true, now + hidden_for, 'refused']), body.inspect
+        travel_to(now + hidden_for - 1.second)
+        expect(offered).to be(false), body.inspect
+        travel_to(now + hidden_for)
+        expect(offered).to be(true), body.inspect
+      end
+    end
+
+    it 'hides nothing when the moment it names has passed' do
+      ['2027-01-20T12:00:00Z', '2027-01-20T11:59:59Z'].each do |moment|
+        refuse(available_at: moment)
+
+        ask
+
+        expect(response).to have_http_status(:service_unavailable)
+        expect(voice_state).to eq([false, nil, nil]), moment
+      end
+    end
+
+    it 'is not a cap, an error, another refusal or no answer: those hide nothing' do
+      lines = logged_lines
+      answers = [[429, { error: 'capped', available_at: next_month }], [503, { error: 'voice_unavailable', available_at: next_month }], [500, {}],
+                 [404, {}], [403, { error: 'inbox_not_connected' }], [401, {}], [201, {}]]
+      answers.each do |status, body|
+        stub_service(status: status, body: body)
+        ask
+        expect(response).not_to have_http_status(:created), status.to_s
+        expect(voice_state).to eq([false, nil, nil]), status.to_s
+      end
+      stub_request(:post, service_url).to_timeout
+      ask
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(voice_state).to eq([false, nil, nil])
+      expect(offered).to be(true)
+      expect(lines.grep(/voice of account/)).to eq([])
+    end
+
+    it 'refuses the next press, of a page opened before, with voice_off and without the AI service' do
+      stub = refuse
+      ask
+
+      ask
+
+      expect(response).to have_http_status(:forbidden)
+      expect(response.parsed_body).to include('error' => 'voice_off')
+      expect(stub).to have_been_requested.once
+    end
+
+    it 'leaves the long state the AI service gave while the press was under way' do
+      refuse_after('available' => false, 'until' => next_month, 'reason' => 'allowance_used')
+
+      ask
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(voice_state).to eq([true, Time.utc(2027, 2, 1), 'allowance_used'])
+      travel_to(now + 2.hours)
+      expect(offered).to be(false)
+      travel_to(Time.utc(2027, 2, 1))
+      expect(offered).to be(true)
+    end
+
+    it 'leaves voice available when the AI service said so while the press was under way' do
+      # The moment has just passed, so the press is let through.
+      connection.update!(voice_off: true, voice_off_until: now - 1.second, voice_off_reason: 'allowance_used')
+      refuse_after('available' => true)
+
+      ask
+
+      expect(response).to have_http_status(:service_unavailable)
+      expect(voice_state).to eq([false, nil, nil])
+      expect(offered).to be(true)
+    end
+
+    it "leaves a line with the AI service's code and the moment voice is back, and nothing about the visitor" do
+      refuse(available_at: next_month)
+      lines = logged_lines
+
+      ask
+
+      expect(lines).to eq(["[inclamo] voice of account #{account.id} is off until 2027-01-20T13:00:00Z: refused (allowance_used)",
+                           "[inclamo] voice session refused for inbox #{inbox.id} of account #{account.id}: allowance_used"])
+      expect(lines.join("\n")).not_to include('203.0.113.7', 'Europe/Kyiv', bot_token)
     end
   end
 
@@ -359,6 +506,8 @@ RSpec.describe 'Website widget voice sessions', type: :request do
           expect(response.headers['Retry-After']).to eq(response.parsed_body['retry_after'].to_s)
         end
         expect(stub).to have_been_requested.twice
+        # It is about this address: the button stays for everybody.
+        expect(offered).to be(true)
 
         ask(address: '203.0.113.8')
         expect(response).to have_http_status(:created)
