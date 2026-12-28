@@ -10,10 +10,16 @@
 #   3. the AI service is asked with the connection's bot token, at most
 #      TIME_LIMIT seconds, and its answer is passed on as the session, as a
 #      cap with the seconds to wait, or as voice_unavailable.
+# Before all of them, Inclamo::WebsiteWidget::VoiceLimit counts the requests
+# per address and website. The page is what the widget reports, so check 2
+# keeps the widget off other sites' pages and does not stop a direct request.
 # The visitor's address and time zone go to the AI service and to no line
-# this controller logs.
+# this controller logs: the page and the time zone are filtered out of the
+# request's parameters (custom/config/overlay.rb).
 class Api::V1::Widget::Inclamo::VoiceSessionsController < Api::V1::Widget::BaseController
-  TIME_LIMIT = 15
+  # The AI service waits 12 s for its voice gateway. A second more lets
+  # its own answer about a slow gateway arrive, and holds a Puma thread no longer.
+  TIME_LIMIT = 13
   MESSAGES = {
     'voice_off' => 'Voice is not offered in this chat.',
     'foreign_site' => 'Voice is offered only on the website of this chat.',
