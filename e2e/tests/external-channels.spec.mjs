@@ -122,8 +122,15 @@ async function answeredBuyer(shop, text) {
   return started;
 }
 
-// The AI agent was told that the conversation is the team's.
-const handOvers = id => standIn.deliveries(id, entry => entry.event === 'conversation_status_changed' && entry.conversation_status === 'open');
+// The AI agent was told that the conversation is the team's. Conversations are
+// numbered from 1 in every account and the agent's log is one for all, so only
+// what came through this account's connection counts.
+async function handOvers(shop, id) {
+  const { id: connection } = await standIn.connection(shop.accountId);
+  expect(connection).toBeTruthy();
+  const told = entry => entry.connection_id === connection && entry.event === 'conversation_status_changed' && entry.conversation_status === 'open';
+  return standIn.deliveries(id, told);
+}
 
 // --- An external channel is recognised by its connection ---------------------
 
@@ -185,7 +192,7 @@ test.describe("The AI agent's reply that did not leave gives the conversation to
     const failed = await messageOf(shop, id, message => message.message_type === OUTGOING && fromAgent(message));
     expect(failed.status).toBe('failed');
     expect(failed.content_attributes.external_error).toMatch(REASON);
-    await eventually(() => handOvers(id), list => list.length === 1);
+    await eventually(() => handOvers(shop, id), list => list.length === 1);
   });
 
   test('Two messages of one answer are refused', async () => {
@@ -207,7 +214,7 @@ test.describe("The AI agent's reply that did not leave gives the conversation to
     await eventually(() => statusOf(shop, id), status => status === 'open');
     // Time for a second hand-over, if there were one.
     await sleep(5_000);
-    expect(await handOvers(id)).toHaveLength(1);
+    expect(await handOvers(shop, id)).toHaveLength(1);
   });
 
   test("A teammate's reply is refused", async () => {
@@ -281,6 +288,7 @@ test.describe('The public inbox API stays shut', () => {
 
     expect(real.status).toBe(404);
     expect(real.body).not.toContain(tag('stranger'));
-    expect((await ask('an-inbox-that-does-not-exist')).status).toBe(404);
+    // Nothing tells the stranger that this inbox exists.
+    expect(real).toEqual(await ask('an-inbox-that-does-not-exist'));
   });
 });

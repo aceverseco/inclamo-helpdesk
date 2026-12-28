@@ -10,10 +10,10 @@ RSpec.describe Inclamo::ExternalChannels do
   let(:api_inbox) { create(:channel_api, account: account).inbox }
   let(:website) { create(:inbox, account: account) }
 
-  def queries(&block)
+  def queries(&)
     seen = []
     counter = ->(*, payload) { seen << payload[:sql] unless payload[:name] == 'SCHEMA' || payload[:cached] }
-    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &block)
+    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record', &)
     seen
   end
 

@@ -21,6 +21,10 @@ RSpec.describe 'Public inbox API of an external channel', type: :request do
   let(:base) { "/public/api/v1/inboxes/#{identifier}" }
 
   before do
+    # Error pages as in production: a test's own page quotes the source.
+    allow(Rails.application).to receive(:env_config).and_wrap_original do |config|
+      config.call.merge('action_dispatch.show_detailed_exceptions' => false)
+    end
     create(:message, conversation: conversation, account: account, inbox: connection.inbox, message_type: :outgoing,
                      content: 'Your order 576000000000000001 is on its way, tracking TT000000001GB.')
   end
@@ -51,7 +55,7 @@ RSpec.describe 'Public inbox API of an external channel', type: :request do
     expect(conversation.reload.status).not_to eq('resolved')
   end
 
-  it "makes no contact, changes none and marks nothing as read or typed" do
+  it 'makes no contact, changes none and marks nothing as read or typed' do
     contact = "#{base}/contacts/#{buyer_id}"
     expect { post "#{base}/contacts", params: { name: 'A stranger' } }.not_to change(Contact, :count)
     expect(response).to have_http_status(:not_found)
@@ -66,6 +70,17 @@ RSpec.describe 'Public inbox API of an external channel', type: :request do
     requests.each do |verb, path, params|
       public_send(verb, "#{contact}/conversations/#{conversation.display_id}/#{path}", params: params)
       expect(response).to have_http_status(:not_found), path
+    end
+  end
+
+  it 'answers in the same words as for an inbox that does not exist' do
+    ['', "/contacts/#{buyer_id}", "/contacts/#{buyer_id}/conversations"].each do |path|
+      answers = [identifier, 'no-such-inbox'].map do |name|
+        get "/public/api/v1/inboxes/#{name}#{path}"
+        [response.status, response.media_type, response.body]
+      end
+      expect(answers.first).to eq(answers.last), path
+      expect(answers.first.first).to eq(404), path
     end
   end
 

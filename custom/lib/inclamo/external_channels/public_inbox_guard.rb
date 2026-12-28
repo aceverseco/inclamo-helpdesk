@@ -17,8 +17,7 @@ module Inclamo
     # messages controllers inherit.
     module PublicInboxGuard
       def show
-        return head(:not_found) if external_channel?(::Channel::Api.find_by(identifier: params[:id]))
-
+        hide_external_channel!(::Channel::Api.find_by(identifier: params[:id]))
         super
       end
 
@@ -26,11 +25,12 @@ module Inclamo
 
       def set_inbox_channel
         super
-        head(:not_found) if external_channel?(@inbox_channel)
+        hide_external_channel!(@inbox_channel)
       end
 
-      def external_channel?(channel)
-        ExternalChannels.for(channel&.inbox).present?
+      # The error an unknown identifier ends in, so that the two answers are the same.
+      def hide_external_channel!(channel)
+        raise ActiveRecord::RecordNotFound if ExternalChannels.for(channel&.inbox)
       end
     end
   end

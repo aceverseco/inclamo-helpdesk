@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/shopify_stubs')
 
 # The connected store's orders do not apply in a conversation of an external
 # channel (docs/behavior/external-channels), shown on TikTok Shop: the
@@ -20,8 +21,6 @@ RSpec.describe "The store's orders in an external channel's conversation", type:
 
   before { create(:inclamo_shopify_connection, account: account) }
 
-  after { expect(a_request(:any, /myshopify/)).not_to have_been_made }
-
   def call(verb, path, params = {})
     public_send(verb, "#{base}/#{path}", params: params, headers: admin.create_new_auth_token, as: (:json unless verb == :get))
     response.parsed_body
@@ -37,6 +36,7 @@ RSpec.describe "The store's orders in an external channel's conversation", type:
     end
     expect(conversation.contact.reload.custom_attributes).not_to have_key(Inclamo::Shopify::CustomerMatcher::REMEMBERED)
     expect(conversation.reload.custom_attributes).not_to have_key('shopify_order_id')
+    expect(a_request(:any, /myshopify/)).not_to have_been_made
   end
 
   it "refuses a person's action on an order, and records that it was refused" do
@@ -45,6 +45,7 @@ RSpec.describe "The store's orders in an external channel's conversation", type:
     expect(response).to have_http_status(:unprocessable_entity)
     expect(body).to include('outcome' => 'refused', 'refusal' => 'tiktok_shop_conversation')
     expect(Inclamo::OrderAction.find_by(action_id: 'external-cancel-0001')).to have_attributes(outcome: 'refused')
+    expect(a_request(:any, /myshopify/)).not_to have_been_made
   end
 
   it 'refuses the previews of an action and a new order' do
@@ -53,13 +54,38 @@ RSpec.describe "The store's orders in an external channel's conversation", type:
 
     call(:post, 'actions/new_order_preview', { params: { lines: [] } })
     expect(response.body).to include('tiktok_shop_conversation')
+    expect(a_request(:any, /myshopify/)).not_to have_been_made
   end
 
-  it 'keeps them in an ordinary conversation of the same account, whatever its attribute says' do
-    ordinary = create(:conversation, account: account, custom_attributes: { 'inclamo_channel' => 'tiktok_shop' })
-    runner = Inclamo::Shopify::OrderActionRunner.new(account: account, account_user: account.account_users.find_by(user: admin), conversation: ordinary)
+  it "puts nothing of the store's order into a reply, also when an attribute names one" do
+    tie = { 'shopify_order_id' => order_id, 'shopify_order_number' => '#1001', 'shopify_order_tracking_number' => 'TT1' }
+    conversation.update!(custom_attributes: conversation.custom_attributes.merge(tie))
+    content = Inclamo::Shopify::OrderVariables::NAMES.map { |name| "{{order.#{name}}}" }.join('|')
 
-    expect(runner.send(:gate, 'cancel')).not_to eq('tiktok_shop_conversation')
-    expect(Inclamo::ExternalChannels.of_conversation(ordinary)).to be_nil
+    message = create(:message, account: account, inbox: conversation.inbox, conversation: conversation.reload, message_type: :outgoing, content: content)
+
+    expect(message.content.delete('|').strip).to eq('')
+    expect(a_request(:any, /myshopify/)).not_to have_been_made
+  end
+
+  describe 'an ordinary conversation of the same account, whatever its attribute says' do
+    let(:conversation) { create(:conversation, account: account, custom_attributes: { 'inclamo_channel' => 'tiktok_shop' }) }
+
+    it 'finds an order by its number' do
+      stub_shopify_fixture(:orders_by_number, 'orders_by_number_others')
+      stub_shopify(:customer_orders, data: { customer: nil })
+
+      found = call(:get, 'lookup', { number: '#1004' })
+
+      expect(response).to have_http_status(:ok)
+      expect(found['order']).to include('number' => '#1004')
+    end
+
+    it 'lets a person act on an order' do
+      member = account.account_users.find_by(user: admin)
+      runner = Inclamo::Shopify::OrderActionRunner.new(account: account, account_user: member, conversation: conversation)
+
+      expect(runner.send(:gate, 'cancel')).not_to eq('tiktok_shop_conversation')
+    end
   end
 end

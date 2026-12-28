@@ -1445,6 +1445,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`customer_data_hidden` (the store limits customer data) or `unknown`.'
           content:

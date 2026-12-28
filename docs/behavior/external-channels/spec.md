@@ -41,7 +41,7 @@ When a public reply of the AI agent fails in an inbox of an external channel, th
 
 ### Requirement: The store's customers and orders do not apply
 
-In a conversation of an external channel the helpdesk SHALL NOT match the contact with a customer of the connected store, SHALL NOT let anybody choose one, and SHALL NOT let a store order be looked up, marked or acted on, by a person or by the AI agent.
+In a conversation of an external channel the helpdesk SHALL NOT match the contact with a customer of the connected store, SHALL NOT let anybody choose one, and SHALL NOT let a store order be looked up, marked, acted on or put into a reply, by a person or by the AI agent.
 
 #### Scenario: Choosing a store customer is refused
 
