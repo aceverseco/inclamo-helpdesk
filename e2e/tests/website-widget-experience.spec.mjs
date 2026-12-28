@@ -11,6 +11,7 @@ import {
   conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
 } from '../lib/website.mjs';
 import { standIn, againstAiService } from '../lib/agent.mjs';
+import { SESSIONS, UNAVAILABLE, press, voiceVisitor } from '../lib/voice.mjs';
 
 test.use(storeBrowser);
 
@@ -486,8 +487,6 @@ test('Visitor returns to the site', async ({ browser }) => {
 // media, so a test sees the widget ask for the session and try to join it, and
 // then tell the visitor voice is not available.
 
-const SESSIONS = '/api/v1/widget/inclamo/voice_sessions';
-const UNAVAILABLE = 'Voice is not available now. You can still write to us in the chat.';
 const NOT_ANSWERED = 'The AI agent does not answer in this website, so visitors do not see the button. Choose this website on the AI agent page.';
 const voice = {};
 
@@ -522,39 +521,6 @@ const voiceSetting = (target, on = true) => published(admin, target.id, value =>
   baseline()(value);
   value.settings.voice = on;
 });
-
-// A visitor on the store page, with what the page fetched for voice (the
-// voice part and the session) and the addresses of the websockets it opened.
-async function voiceVisitor(browser, target, options = {}) {
-  const fetched = [];
-  const sockets = [];
-  const shopper = await visitor(browser, target, {
-    ...options,
-    beforeLoad: page => {
-      page.on('request', request => {
-        const url = request.url();
-        if (/VoicePanel|livekit/i.test(url) || new URL(url).pathname === SESSIONS) fetched.push(url);
-      });
-      page.on('websocket', socket => sockets.push(socket.url()));
-    },
-  });
-  await shopper.launcher.click();
-  await toHome(shopper);
-  return {
-    ...shopper,
-    fetched,
-    sockets,
-    talk: shopper.widget.getByRole('button', { name: 'Talk to us', exact: true }),
-    said: shopper.widget.locator('.inclamo-voice-panel').getByRole('alert'),
-  };
-}
-
-// Presses "Talk to us"; answers the helpdesk's answer to the widget.
-async function press(shopper) {
-  const answered = shopper.page.waitForResponse(response => new URL(response.url()).pathname === SESSIONS && response.request().method() === 'POST');
-  await shopper.talk.click();
-  return answered;
-}
 
 test('Visitor talks to the agent by voice', async ({ browser }) => {
   await voiceReady();

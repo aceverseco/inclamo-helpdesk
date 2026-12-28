@@ -57,5 +57,6 @@ the alternative coverage in the checker. No private workspace is required.
 - [website-widget-experience](website-widget-experience/spec.md)
 - [website-widget-settings](website-widget-settings/spec.md)
 - [whatsapp-cloud-support](whatsapp-cloud-support/spec.md)
+- [widget-voice-availability](widget-voice-availability/spec.md)
 - [workspace-brand-logo](workspace-brand-logo/spec.md)
 - [workspace-widgets](workspace-widgets/spec.md)

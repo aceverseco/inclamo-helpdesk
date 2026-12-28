@@ -175,6 +175,13 @@ earlier.update_columns(created_at: 2.days.ago, last_activity_at: 2.days.ago)
   InstallationConfig.find_or_initialize_by(name: name).update!(value: value)
 end
 
+# An account whose AI agent takes no voice calls for a time, and one with a
+# connection of its own beside it. Their websites and connections are made by the
+# tests (e2e/tests/widget-voice-availability.spec.mjs).
+['E2E Voice', 'E2E Voice Neighbour'].each do |name|
+  AccountUser.find_or_create_by!(account: Account.find_or_create_by!(name: name), user: admin) { |member| member.role = :administrator }
+end
+
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches
 # the instance can create its super administrator.
 Redis::Alfred.delete(Redis::Alfred::CHATWOOT_INSTALLATION_ONBOARDING)
