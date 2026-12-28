@@ -103,10 +103,10 @@ export async function setPassword(link, password) {
 // An email a stranger registered and never confirmed, and what the stranger
 // has of it (e2e/setup.rb makes these users under the same names): the
 // password, the headers of a session and of the API key, and the token of the
-// confirmation letter.
+// confirmation letter. `google` is the one at gmail.com.
 export const registered = name => {
   const password = process.env.STAND_REGISTERED_PASSWORD;
-  const email = `e2e-registered-${name}@example.test`;
+  const email = `e2e-registered-${name}@${name === 'google' ? 'gmail.com' : 'example.test'}`;
   return {
     email,
     password,

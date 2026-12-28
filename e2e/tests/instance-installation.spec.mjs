@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isGoogles } from '../lib/google.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -197,6 +198,22 @@ async function admin() {
     post: (path, data) => send('post', path, { data }),
     upload: (path, multipart) => send('post', path, { multipart }),
   };
+}
+
+// Where the login page's button leads, and where `count` presses of it from the
+// machine of `service` are sent on to: that machine visits the web server over
+// the stack's network, with an address of its own.
+const googleStart = '/inclamo/sign-in/google';
+function startsFrom(service, count, headers = {}) {
+  const visit = `
+    require 'net/http'
+    web = Net::HTTP.new('${domain}', 443)
+    web.ipaddr = IPSocket.getaddress('caddy')
+    web.use_ssl = true
+    web.verify_mode = OpenSSL::SSL::VERIFY_NONE
+    web.start { ${count}.times { puts web.get('${googleStart}', ${JSON.stringify(headers).replace(/":/g, '" => ')})['location'] } }
+  `;
+  return run(`${call} compose exec -T ${service} ruby -`, { input: visit, record: false }).split('\n');
 }
 
 // Follows a link of the helpdesk to its bytes, the way a browser on this
@@ -535,6 +552,60 @@ test('Daily jobs and onboarding send nothing to the hub', async () => {
   run(`${call} compose exec -T rails ruby -rsocket -e 'TCPSocket.new("hub.2.chatwoot.com", 443).close'`);
   await expect.poll(hubConnections).toBe(1);
   await http.delete(`${receiver}/hub`);
+});
+
+test('Google was not set up', async ({ page }) => {
+  test.setTimeout(minutes(15));
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.goto(`${origin}/app/login`);
+  await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter(isGoogles)).toEqual([]);
+  await expect(page.getByTestId('inclamo-google-sign-in')).toHaveCount(0);
+  expect((await http.get(`${origin}${googleStart}`, { failOnStatusCode: false })).status()).toBe(404);
+  const settings = () => run(`${call} compose exec -T rails bundle exec rake inclamo:sign_in:status`);
+  expect(settings()).toContain('Sign-in with Google is closed.');
+
+  // Where it is set up, attempts are limited by the visitor's address, and
+  // every visitor reaches the helpdesk through the web server (google-sign-in,
+  // "Too many attempts"). So the operator sets it up for a moment, and two
+  // machines of the stack's network visit the web server as visitors do.
+  // Nothing reaches Google: where a visitor would be sent is only read.
+  const { envFile } = places();
+  const kept = `${envFile}.before-google`;
+  run(`cp --preserve ${quote(envFile)} ${quote(kept)}`);
+  try {
+    // A shared secret under 32 bytes counts as none.
+    for (const name of ['INCLAMO_APP_PROVISIONING_SECRET', 'INCLAMO_GOOGLE_CLIENT_ID', 'INCLAMO_GOOGLE_CLIENT_SECRET']) {
+      run(`${call} set_env_value ${name} of-the-install-test-0123456789abcdef`);
+    }
+    run(`${call} compose up --detach --no-deps rails`);
+    await expectHealthy();
+    expect(settings()).toContain('Sign-in with Google is open.');
+
+    // The attempts are counted by the clock's five minutes: all in the same ones.
+    const left = 300 - (Math.floor(Date.now() / 1000) % 300);
+    if (left < 90) await sleep((left + 1) * 1000);
+    const first = startsFrom('rails', 31);
+    expect(first).toHaveLength(31);
+    for (const address of first.slice(0, 30)) {
+      const google = new URL(address);
+      expect(`${google.origin}${google.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+      expect(google.searchParams.get('redirect_uri')).toBe(`https://${domain}/inclamo/google/callback`);
+    }
+    expect(first[30]).toBe('/app/login?error=google-failed');
+    // Another visitor is not held to account for the first, who gains nothing
+    // by naming another address.
+    expect(startsFrom('sidekiq', 1)[0]).toContain('https://accounts.google.com/');
+    const named = { 'X-Forwarded-For': '203.0.113.9', Forwarded: 'for=203.0.113.9' };
+    expect(startsFrom('rails', 1, named)).toEqual(['/app/login?error=google-failed']);
+  } finally {
+    run(`mv --force ${quote(kept)} ${quote(envFile)}`);
+    run(`${call} compose up --detach --no-deps rails`);
+  }
+  await expectHealthy();
+  expect((await http.get(`${origin}${googleStart}`, { failOnStatusCode: false })).status()).toBe(404);
 });
 
 test('An invitation reaches the agent', async ({ page }) => {

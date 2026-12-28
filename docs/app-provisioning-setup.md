@@ -50,6 +50,11 @@ and `.../shoppers/requests` for how many wait), which become tickets for the
 store's administrators: see
 [Requests about one shopper](#requests-about-one-shopper).
 
+On such an installation a user may also sign in with Google on the login page,
+once you give it a Google client of your own (behavior contract
+[google-sign-in](behavior/google-sign-in/spec.md)). See
+[Signing in with Google](#signing-in-with-google).
+
 ## Settings
 
 All are environment variables of the helpdesk's web process, and the secret,
@@ -73,6 +78,7 @@ restart it after changing one.
 | `INCLAMO_ERASURE_WAIT_DAYS` | `7` | Days between the app's first request to erase a store and the destruction of its account, a whole number from 0 to 21; any other value falls back to 7. Read by the web process (the date the app is answered) |
 | `INCLAMO_SHOPPER_ERASURE_WAIT_DAYS` | `14` | Days between a ticket to erase one shopper and the automatic deletion of the shopper's data when no administrator deleted or held it, a whole number from 1 to 25; any other value falls back to 14. Read by the web process (the date the ticket and the app are given). See [Requests about one shopper](#requests-about-one-shopper) |
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
+| `INCLAMO_GOOGLE_CLIENT_ID`, `INCLAMO_GOOGLE_CLIENT_SECRET` | unset | The Google client of the login page's "Sign in with Google", for the web process. Without both there is no such button. See [Signing in with Google](#signing-in-with-google) |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address for store keys, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Used for a store whose provisioning request named no address of its own. Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
@@ -735,6 +741,103 @@ account who has no two-factor authentication. A user who wants a wall against
 that turns two-factor authentication on. Every address given is in the record
 with its user.
 
+## Signing in with Google
+
+A user of a hosted helpdesk can sign in with Google in place of their password:
+the login page then has a button "Sign in with Google". It is for people who are
+users of an account already, whoever made them one, and never creates a user or
+an account. The password login stays as it is.
+
+**Setting it up.** In Google Cloud, make an OAuth client of the type "Web
+application" for this helpdesk alone, with one redirect address:
+`{FRONTEND_URL}/inclamo/google/callback`. Give the web process its two values,
+`INCLAMO_GOOGLE_CLIENT_ID` and `INCLAMO_GOOGLE_CLIENT_SECRET`, and create the
+containers anew. The helpdesk asks Google for a person's identity, email and name
+(`openid email profile`) and for nothing else. Leave Chatwoot's
+`GOOGLE_OAUTH_CLIENT_ID` unset: it is another setting, puts Chatwoot's own button
+on the login page and offers administrators to connect a whole Google mailbox.
+
+It is open while four things are there, asked at each request: the shared secret
+(`INCLAMO_APP_PROVISIONING_SECRET`), both values of the client, and request limits
+(`ENABLE_RACK_ATTACK`, on by default). While one is missing the login page is
+as it was, and both addresses answer `404` like any unknown address. The command
+says which one, and never a value:
+
+```
+$ bundle exec rake inclamo:sign_in:status
+INCLAMO_APP_PROVISIONING_SECRET: set
+INCLAMO_GOOGLE_CLIENT_ID: set
+INCLAMO_GOOGLE_CLIENT_SECRET: missing
+ENABLE_RACK_ATTACK: set
+Sign-in with Google is closed.
+```
+
+A client with one of its two values is also named in the log when a process
+starts: `[inclamo google sign-in] closed: INCLAMO_GOOGLE_CLIENT_SECRET is missing`.
+
+**Who gets in.** The email Google names must be verified and at gmail.com, or
+belong to a Google Workspace Google names. Any other address Google checked
+once, perhaps years ago; such a person signs in with their password, and the
+page says so in the same words whether or not a user has the address. Then:
+
+- an email no user has, or whose user belongs to no account, is told there is no
+  account;
+- a user who never confirmed the email, such as an invited colleague without the
+  letter, is made safe and confirmed first
+  ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
+  If they are not let in after all, they are left as they were;
+- a user with two-factor authentication is asked for the code on the login page,
+  and has no session before;
+- a user who must turn it on because an account of theirs requires it gets the
+  helpdesk's page to set a password, by a link that works once, and sets the
+  second factor up from there. Their old password works until they set another;
+- any other user gets an ordinary session, as a staff member's entry gives one, in
+  the account they last worked in. Their password, accounts and roles stay.
+
+**One attempt** works for 15 minutes, once, and in the browser that started it. It
+is kept in Redis under a digest (`INCLAMO_GOOGLE_ATTEMPT::<digest>`) and is gone
+once it was used. Nothing of Google's answer is kept, not even Google's own number
+of the person.
+
+**Limit.** One network address may start 30 attempts in five minutes; one more goes
+back to the login page. The address is the visitor's as Rails reads it behind your
+web server: the last address of `X-Forwarded-For` that is not a private one. With
+another proxy in front of the web server, such as a CDN or a load balancer,
+everybody who comes through one address of that proxy shares one count; the
+installation of [install.md](install.md) has no setting that tells them apart.
+Like the other limits this one does not count `RACK_ATTACK_ALLOWED_IPS`.
+
+**The log.** Each attempt that came back from Google leaves one line in the web
+process's log, with the outcome and, when there is a user, the numbers of the user
+and the account. No line holds an email, a name, a code, a token or a link:
+
+```
+[inclamo google sign-in] outcome: signed_in, user: 42, account: 17
+```
+
+| Outcome | Meaning |
+| --- | --- |
+| `signed_in` | The user has a session |
+| `code_asked` | The login page asks the user for the code of their second factor |
+| `password_page` | An account requires a second factor of the user, who has none: they were given the page to set a password |
+| `no_account` | No user has the email, or the user belongs to no account |
+| `other_mailbox` | Google does not run the mailbox: the person was told to use their password |
+| `refused` | Chatwoot would not let this user sign in |
+| `declined` | The person gave up on Google's page |
+| `attempt_unknown` | An attempt older than 15 minutes, used already, or never started here |
+| `other_browser` | The answer was opened in another browser than the one that pressed the button. A person who pressed it twice, in two tabs, can finish only the later attempt |
+| `google_refused` | Google did not take the code or the client: compare the client's id, secret and redirect address with Google Cloud |
+| `google_unreachable` | Google did not answer within 10 seconds |
+| `answer_unreadable`, `email_unreadable` | Google's answer, or the email in it, did not read |
+| `wrong_issuer`, `wrong_audience`, `wrong_nonce`, `token_expired`, `email_unverified` | The answer was not made by Google, for this client, for this attempt or in time, or the email is not verified |
+
+`made safe, accounts left: 12` at the end of a line says that the user had never
+confirmed the email, and which accounts they left; the record has a row
+`user_claimed` for it, without a store or a request id.
+
+**Turning it off.** Take the two values away and create the containers anew. People
+keep their passwords and the entry from the store app.
+
 ## An email registered and never confirmed
 
 Where Chatwoot's own sign-up is open, anybody can register an email that is
@@ -791,6 +894,10 @@ the web process restarts.
 
 A person you added by hand to an account that is no store's, before they
 confirmed their email, leaves it as well: add them again.
+
+[Signing in with Google](#signing-in-with-google) makes such a user safe in the
+same way, on Google's word for the mailbox. Its row has no store and no request
+id.
 
 ```sql
 SELECT created_at, shop_domain, account_id, user_id, request_id
@@ -855,6 +962,8 @@ LIMIT 50;
   answer, and each one-time address for its 60 seconds in Redis, under a
   digest of its token (`INCLAMO_ENTRY::<digest>`), with the user, the account
   and the store it was made for; using it deletes it.
+- For [signing in with Google](#signing-in-with-google), each attempt for its 15
+  minutes in Redis, with nothing about the person.
 
 The request log shows the addresses with the store's domain in the path.
 The person's email and name and the password link are filtered out of it.

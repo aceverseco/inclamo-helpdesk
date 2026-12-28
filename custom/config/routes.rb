@@ -5,7 +5,8 @@
 # /api/v1/accounts/:account_id/inclamo/ and asks for a member of that account.
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
-# TikTok Shop's signed webhook and authorization callback.
+# TikTok Shop's signed webhook and authorization callback, the two addresses
+# of signing in with Google.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -41,6 +42,14 @@ if Inclamo::Provisioning.enabled?
       get 'requests', action: :counts
     end
   end
+end
+
+# Signing in with Google (Inclamo::GoogleSignIn): where the login page's button
+# leads, and where Google sends the person's browser back to. Whether they are
+# open is asked at each request; closed, they are unknown addresses.
+constraints(->(_request) { Inclamo::GoogleSignIn.open? }) do
+  get '/inclamo/sign-in/google', to: 'inclamo/google_sign_in#start', format: false
+  get '/inclamo/google/callback', to: 'inclamo/google_sign_in#callback', format: false
 end
 
 # Signed delivery of validated website-widget images.

@@ -55,6 +55,7 @@ const FILES = {
   'interface-language': ['interface-language.spec.mjs'],
   'app-provisioned-account': ['app-provisioned-account.spec.mjs'],
   'app-admin-entry': ['app-admin-entry.spec.mjs'],
+  'google-sign-in': ['google-sign-in.spec.mjs'],
   'app-storefront-chat': ['app-storefront-chat.spec.mjs'],
   'default-website-widget': ['default-website-widget.spec.mjs'],
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
@@ -114,6 +115,10 @@ const ELSEWHERE = {
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb',
   'app-admin-entry › Attempts are recorded without the email, and the address is recorded nowhere › A given address is not kept':
     'the record and the request log are seen by no address or page; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb ("holds no email, name, address or token in any record, and neither does the request log") and custom/spec/requests/inclamo/entry_opening_spec.rb ("never hold the token, the address or the email")',
+  "google-sign-in › Sign-in with Google is closed unless the operator sets it up › The client's secret is missing":
+    'needs an installation with half a client and the operator\'s command, which the tests cannot start; covered by custom/spec/lib/inclamo/google_sign_in_spec.rb (each missing setting closes it and is named by the command, without a value) and shims/app/javascript/dashboard/inclamo/specs/GoogleSignIn.spec.js (a closed page has no button)',
+  'google-sign-in › Attempts are limited and recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/google_sign_in/log_spec.rb',
   "app-store-access › The key is a secret › An installation without the app's address":
     "needs an installation with the shared secret and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/requests/inclamo/provisioning/store_access_spec.rb (no request for a key without the app's address, or without an HTTPS one)",
   'app-store-access › Requests for a key are recorded without the key › A refusal is recorded':

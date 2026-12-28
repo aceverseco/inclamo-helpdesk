@@ -23,6 +23,9 @@
 # The gallery of published posts, the comments page and the WhatsApp numbers ask a
 # stand-in for Meta's Graph API, with a Facebook app whose secret is made for this
 # stack.
+# Signing in with Google talks to a stand-in for Google, on a third helpdesk
+# process: the only one with a Google client, made for this stack, and with
+# request limits on.
 # The operator's command that makes a website account is run for the tests by a
 # small server in the helpdesk's image (e2e/operator/server.mjs).
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
@@ -67,12 +70,13 @@ STAND_REGISTERED_PASSWORD=A$(random 14)!z
 INCLAMO_APP_PROVISIONING_SECRET=$(random 32)
 TIKTOK_SHOP_APP_SECRET=$(random 32)
 FB_APP_SECRET=$(random 16)
+E2E_GOOGLE_CLIENT_SECRET=$(random 16)
 ENV
 fi
 
 export HELPDESK_IMAGE HELPDESK_ENV_FILE="$stack_env"
 compose() {
-  docker compose -p "$project" --profile unprovisioned --env-file "$stack_env" -f "$root/dev/docker-compose.yaml" -f "$root/dev/docker-compose.e2e.yaml" "$@"
+  docker compose -p "$project" --profile unprovisioned --profile google --env-file "$stack_env" -f "$root/dev/docker-compose.yaml" -f "$root/dev/docker-compose.e2e.yaml" "$@"
 }
 finish() {
   status=$?
@@ -83,7 +87,7 @@ finish() {
 trap finish EXIT INT TERM
 
 echo "e2e: starting $HELPDESK_IMAGE as project $project"
-compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta >/dev/null
+compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta stand-in-google >/dev/null
 compose run --rm -T rails bundle exec rails db:chatwoot_prepare >/dev/null
 # The users' passwords reach the container from the stack's env file.
 printed=$(compose run --rm -T rails bundle exec rails runner - < "$root/e2e/setup.rb") || true
@@ -93,21 +97,22 @@ account=$(value_of E2E_ACCOUNT_ID)
 INCLAMO_META_COMMENT_AI_ACCOUNTS=$(value_of E2E_COMMENTS_ACCOUNT_ID)
 [ -n "$account" ] && [ -n "$INCLAMO_META_COMMENT_AI_ACCOUNTS" ] || { echo "e2e: the helpdesk could not be prepared" >&2; exit 1; }
 export INCLAMO_META_COMMENT_AI_ACCOUNTS
-compose up -d rails sidekiq rails-unprovisioned operator >/dev/null
+compose up -d rails sidekiq rails-unprovisioned rails-google operator >/dev/null
 
+# Until the service answers, three minutes long.
+wait_for() {
+  for attempt in $(seq 1 60); do
+    if compose exec -T "$1" ruby -rnet/http -e 'exit(Net::HTTP.get_response(URI("http://127.0.0.1:3000/api")).code == "200" ? 0 : 1)' >/dev/null 2>&1; then return 0; fi
+    sleep 3
+  done
+  echo "e2e: $2 did not come up" >&2
+  compose logs --tail 40 "$1" >&2
+  exit 1
+}
 echo "e2e: waiting for the helpdesk"
-ready=0
-for attempt in $(seq 1 60); do
-  if compose exec -T rails ruby -rnet/http -e 'exit(Net::HTTP.get_response(URI("http://127.0.0.1:3000/api")).code == "200" ? 0 : 1)' >/dev/null 2>&1; then ready=1; break; fi
-  sleep 3
-done
-[ "$ready" = 1 ] || { echo "e2e: the helpdesk did not come up" >&2; compose logs --tail 40 rails >&2; exit 1; }
-ready=0
-for attempt in $(seq 1 60); do
-  if compose exec -T rails-unprovisioned ruby -rnet/http -e 'exit(Net::HTTP.get_response(URI("http://127.0.0.1:3000/api")).code == "200" ? 0 : 1)' >/dev/null 2>&1; then ready=1; break; fi
-  sleep 3
-done
-[ "$ready" = 1 ] || { echo "e2e: the helpdesk without provisioning did not come up" >&2; compose logs --tail 40 rails-unprovisioned >&2; exit 1; }
+wait_for rails 'the helpdesk'
+wait_for rails-unprovisioned 'the helpdesk without provisioning'
+wait_for rails-google 'the helpdesk with a Google client'
 
 mkdir -p "$output"
 playwright=$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' "$root/e2e/package.json")
@@ -117,7 +122,7 @@ docker run --rm --ipc=host --network "${project}_default" \
   -e SHOPIFY_BENCH_DOMAIN -e SHOPIFY_BENCH_CLIENT_ID -e SHOPIFY_BENCH_CLIENT_SECRET \
   -e SHOPIFY_SEEDER_DOMAIN -e SHOPIFY_SEEDER_CLIENT_ID -e SHOPIFY_SEEDER_CLIENT_SECRET \
   -e SHOPIFY_LIMITED_DOMAIN -e SHOPIFY_LIMITED_CLIENT_ID -e SHOPIFY_LIMITED_CLIENT_SECRET \
-  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_ACCOUNT_ID="$account" \
+  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_GOOGLE_URL=http://stand-in-google:8094 -e E2E_GOOGLE_HELPDESK_URL=http://rails-google:3000 -e E2E_ACCOUNT_ID="$account" \
   -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE \
   -e E2E_OUTPUT=/out -e E2E_RUN="${E2E_RUN:-r$(date +%m%d%H%M%S)}" -e E2E_OTHER_SHOP_DOMAIN -e CI="${CI:-}" \
   -v "$root":/repo:ro -v "$output":/out -w /work \
