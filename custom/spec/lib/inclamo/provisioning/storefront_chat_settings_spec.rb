@@ -98,6 +98,29 @@ RSpec.describe 'inclamo:provisioning:storefront_chat_settings' do # rubocop:disa
     expect(inbox).to have_attributes(working_hours_enabled: false, timezone: 'UTC')
   end
 
+  it 'gives an older chat no colour, greeting, starters or voice of a new one' do
+    connect_ai_agent(account, [inbox])
+    look = inbox.channel.attributes.slice('widget_color', 'welcome_title', 'welcome_tagline')
+    expect(look).to eq('widget_color' => '#1f93ff', 'welcome_title' => nil, 'welcome_tagline' => nil)
+
+    expect { run }.to output(/^1 store: 1 changed/).to_stdout
+
+    expect(inbox.channel.attributes).to include(look)
+    expect(Inclamo::WebsiteWidget.find_by(inbox_id: inbox.id)).to be_nil
+    expect(Inclamo::WebsiteWidget.for_public(inbox)).to eq({})
+  end
+
+  it 'leaves the widget a team published in an older chat as it is' do
+    inbox.channel.update!(widget_color: '#0f766e', welcome_title: 'The workshop')
+    published = { 'voice' => false, 'starters' => [{ 'id' => 'own', 'label' => 'Ask us', 'message' => 'I have a question.', 'enabled' => true }] }
+    widget = Inclamo::WebsiteWidget.create!(account: account, inbox: inbox, settings: published)
+
+    expect { run }.to output(/^1 store: 1 changed/).to_stdout
+
+    expect(inbox.channel).to have_attributes(widget_color: '#0f766e', welcome_title: 'The workshop')
+    expect(widget.reload.settings).to eq(published)
+  end
+
   it 'does not touch the other website inboxes of the account' do
     own = create(:channel_widget, account: account).inbox
     own.update!(created_at: 2.days.ago)

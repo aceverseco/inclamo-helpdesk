@@ -494,15 +494,19 @@ before provisioning is turned on.
 A storefront chat is a website inbox with Chatwoot's defaults, except that it
 says "Typically replies in a day", has business hours on (Monday to Friday, 9
 to 17, in the time zone the app gave for the store) and shows the shopper no
-button that ends the conversation. The team changes any of this in the inbox's
-settings. An account whose time zone nobody gave keeps business hours off.
+button that ends the conversation. An account whose time zone nobody gave keeps
+business hours off. Its look, its greeting and starter buttons, and voice are in
+[What a new hosted account starts with](website-widget.md#what-a-new-hosted-account-starts-with).
+The team changes any of this in the inbox's settings and the widget editor.
 
 The page **Business hours** offers the inbox's own time zone also when Chatwoot's
 list lacks it, as it does America/Toronto or Europe/Kyiv, so a change of
 anything else on the page keeps the zone.
 
-Chats made before this are not changed by an upgrade. Give them the same
-settings with one run after it, naming the time of the upgrade with its zone:
+Chats made before this are not changed by an upgrade. Give them the reply time,
+the hours and the conversation settings with one run after it, naming the time of
+the upgrade with its zone. The run changes nothing of their look, greeting,
+starter buttons or voice:
 
 ```sh
 bundle exec rails 'inclamo:provisioning:storefront_chat_settings[2026-01-31T09:30:00Z]'
