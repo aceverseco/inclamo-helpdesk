@@ -1,7 +1,7 @@
 uk:
   inclamo:
     # A new user over the account's limit, as custom/config/locales/en.yml
-    # has it.
+    # has it, `reached_website` included.
     user_limit:
       reached_plan:
         one: Ваш тариф включає до %{count} користувача, і стільки в хелпдеску вже є. Щоб додати когось, спершу видаліть одного з користувачів або виберіть платний тариф у застосунку Inclamo в адмінці Shopify.

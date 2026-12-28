@@ -7,8 +7,9 @@ module Inclamo
   # helpdesk keeps it in the account's `limits` under `agents`, which
   # Chatwoot's own check of a new user reads through Account#usage_limits
   # (Custom::Account; AgentBuilder#can_add_agent? and the bulk invitation of
-  # Api::V1::Accounts::AgentsController). An account without it has no limit
-  # of its own.
+  # Api::V1::Accounts::AgentsController). An account that belongs to a website
+  # starts with one of its own (Provisioning::WebsiteAccountForProvedEmail). An
+  # account without it has no limit of its own.
   #
   # Every user of the account counts, administrators and agents alike; agent
   # bots are not users and do not count. An account that already has more
@@ -47,12 +48,15 @@ module Inclamo
     end
 
     # What a person who tried to add a user is told, in the account's
-    # language: the plan's limit and the way to more users.
+    # language: the plan's limit and the way to more users. An account that
+    # belongs to a website has no Shopify admin to choose a plan in, so it is
+    # told in words of its own, and without them in those that name no plan.
     def refusal_text(account)
       limit = of(account) if account
-      return I18n.t('inclamo.user_limit.reached_plan', count: limit) if limit
+      return I18n.t('inclamo.user_limit.reached') unless limit
+      return I18n.t('inclamo.user_limit.reached_plan', count: limit) unless WebsiteAccount.account?(account)
 
-      I18n.t('inclamo.user_limit.reached')
+      I18n.t('inclamo.user_limit.reached_website', count: limit, default: :'inclamo.user_limit.reached')
     end
 
     # Chatwoot refuses a new user over the limit with its own text, "Account
