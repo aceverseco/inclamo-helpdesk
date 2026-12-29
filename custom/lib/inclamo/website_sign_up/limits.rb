@@ -2,9 +2,9 @@
 
 module Inclamo
   module WebsiteSignUp
-    # What one visitor may send to the sign-up pages, as Rack::Attack rules next
-    # to that of signing in with Google (GoogleSignIn::Limits), which stays as it
-    # is:
+    # What one visitor (VisitorNetwork) may send to the sign-up pages, as
+    # Rack::Attack rules next to that of signing in with Google
+    # (GoogleSignIn::Limits), which stays as it is:
     #   ATTEMPT  attempts to sign up, with Google and by e-mail together. One
     #            over the limit reaches neither the captcha nor Google, and no
     #            letter is sent;
@@ -27,8 +27,6 @@ module Inclamo
       # Where the page finds how many seconds are left (WebsiteSignUpController,
       # WebsiteSignUpConfirmationController).
       WAIT = 'inclamo.sign_up.wait'
-      # The bits of an IPv6 address that name the network of one visitor.
-      NETWORK = 64
 
       module_function
 
@@ -37,10 +35,10 @@ module Inclamo
         return if Rack::Attack.throttles.key?(ATTEMPT)
 
         Rack::Attack.throttle(ATTEMPT, limit: ->(_) { WebsiteSignUp.limit(VARIABLE, DEFAULT) }, period: PERIOD) do |request|
-          visitor(request) if request.post? && attempt?(request.path)
+          VisitorNetwork.of(request) if request.post? && attempt?(request.path)
         end
         Rack::Attack.throttle(CONFIRM, limit: CONFIRM_LIMIT, period: CONFIRM_PERIOD) do |request|
-          visitor(request) if request.post? && password?(request.path)
+          VisitorNetwork.of(request) if request.post? && password?(request.path)
         end
 
         others = Rack::Attack.throttled_responder
@@ -60,16 +58,6 @@ module Inclamo
 
       def password?(path)
         path == CONFIRM_PATH && WebsiteSignUp.email_open?
-      end
-
-      # Whom a request counts for: the address Rails reads behind the
-      # installation's web server, and of an IPv6 one its network, since a
-      # visitor has all the addresses of that and may use another each time.
-      def visitor(request)
-        address = IPAddr.new(request.remote_ip).native
-        (address.ipv6? ? address.mask(NETWORK) : address).to_s
-      rescue IPAddr::Error
-        request.remote_ip
       end
 
       def page_of(rule)

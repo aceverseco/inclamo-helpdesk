@@ -885,10 +885,11 @@ with `Retry-After`, gives no address and is recorded as `entry_limited`. The
 person's count is kept under a keyed digest of the email (the key is derived
 from `SECRET_KEY_BASE`), never the email. Opening the addresses has a limit
 per network address, in periods of five minutes: an opening over it signs
-nobody in and shows the login page, and the address stays usable for the rest
-of its minute. Chatwoot's own limits on its login form (five sign-ins in five
-minutes from one address) do not apply to this way in, which does not use the
-form, and are unchanged for it. All of these are Rack::Attack rules, so
+nobody in and shows the login page, and the one-time address stays usable for
+the rest of its minute. An IPv6 network address counts by its network (/64),
+which one visitor has to themselves. Chatwoot's own limits on its login form
+(five sign-ins in five minutes from one address) do not apply to this way in,
+which does not use the form, and are unchanged for it. All of these are Rack::Attack rules, so
 `ENABLE_RACK_ATTACK` and the allow-list apply to them as to the others.
 
 **Logs.** The token never reaches the request log: it is taken out of the path
@@ -997,7 +998,8 @@ of the person.
 
 **Limit.** One network address may start 30 attempts in five minutes; one more goes
 back to the login page. The address is the visitor's as Rails reads it behind your
-web server: the last address of `X-Forwarded-For` that is not a private one. With
+web server: the last address of `X-Forwarded-For` that is not a private one. An
+IPv6 one counts by its network (/64), which one visitor has to themselves. With
 another proxy in front of the web server, such as a CDN or a load balancer,
 everybody who comes through one address of that proxy shares one count; the
 installation of [install.md](install.md) has no setting that tells them apart.
@@ -1166,9 +1168,8 @@ sends a person without an account there.
 **Limits.** An attempt over the address's limit is answered with the page, the
 minutes to wait and `429`; an attempt the page turned back counts as well. The page of
 a letter has a limit of its own, answered the same way: 20 passwords from one address
-in 5 minutes. The address is read as for
-[signing in with Google](#signing-in-with-google), and here an IPv6 one counts by its
-network (/64), which one visitor has to themselves.
+in 5 minutes. The address is read, and an IPv6 one counted by its network, as for
+[signing in with Google](#signing-in-with-google).
 
 One mailbox gets at most 3 letters in an hour, whoever asks for them and however it is
 spelled; the page says the same when none goes for that reason. All mailboxes together

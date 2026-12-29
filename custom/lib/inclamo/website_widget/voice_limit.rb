@@ -5,7 +5,8 @@
 # Chatwoot's widget throttles and keyed as they key theirs: one count per
 # network address and website token. The address is the one the controller
 # passes on to the AI service (request.remote_ip, as Chatwoot's initializer
-# defines it for its own rules). Every request counts, whatever its answer,
+# defines it for its own rules), and an IPv6 one counts by its network
+# (Inclamo::VisitorNetwork). Every request counts, whatever its answer,
 # and a request over the limit is answered 429 `rate_limited` with
 # `retry_after`, the answer the widget reads for a cap, before the controller
 # holds a thread for it or the AI service spends a session on it. The limit
@@ -33,7 +34,7 @@ module Inclamo::WebsiteWidget::VoiceLimit
 
       # As Chatwoot reads it for its widget throttles: the query wins, as in the controller.
       token = ActionDispatch::Request.new(request.env).params['website_token'].presence
-      "#{request.remote_ip}:#{token}" if token.is_a?(String)
+      "#{Inclamo::VisitorNetwork.of(request)}:#{token}" if token.is_a?(String)
     end
 
     others = Rack::Attack.throttled_responder

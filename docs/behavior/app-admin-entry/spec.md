@@ -114,7 +114,7 @@ An entry request SHALL be signed as every provisioning request is, and SHALL car
 - **THEN** it is refused as not authorised and no address is given
 
 ### Requirement: Attempts are limited
-The helpdesk SHALL limit how many entry requests it accepts in a period for one store and for one person, and SHALL answer a request over the limit by saying when to try again, without giving an address. It SHALL also limit how many addresses are opened from one network address in a period; an opening over that limit signs nobody in and leads to the login page.
+The helpdesk SHALL limit how many entry requests it accepts in a period for one store and for one person, and SHALL answer a request over the limit by saying when to try again, without giving an address. It SHALL also limit how many addresses are opened from one network address in a period; an opening over that limit signs nobody in and leads to the login page. An IPv6 address SHALL count by its network (/64), which one visitor has to themselves.
 
 #### Scenario: One person asks too often
 - **WHEN** valid requests naming the same person arrive faster than the limit for one person

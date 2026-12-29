@@ -9,8 +9,8 @@ module Inclamo
     #       counted under a keyed digest of the email, so no counter's key
     #       holds an email;
     #   inclamo/entry/ip   the openings of one-time addresses from one network
-    #       address, the sign-in limit of this way in. Chatwoot's limits on its
-    #       sign-in form stay as they are.
+    #       address (VisitorNetwork), the sign-in limit of this way in.
+    #       Chatwoot's limits on its sign-in form stay as they are.
     # The app's requests are counted as Limits counts: only signed requests
     # with a new request id, and a request refused for its body too. A request
     # over its limit is answered by Limits (429 with Retry-After); an opening
@@ -46,7 +46,7 @@ module Inclamo
           "#{verdict.shop_domain}:#{person}" if person
         end
         Rack::Attack.throttle(OPENING, limit: ->(_) { limit(:opening) }, period: OPENING_PERIOD) do |request|
-          request.remote_ip if request.get? && request.path == InclamoSecretPath::ENTRY && Provisioning.enabled?
+          VisitorNetwork.of(request) if request.get? && request.path == InclamoSecretPath::ENTRY && Provisioning.enabled?
         end
 
         others = Rack::Attack.throttled_responder
