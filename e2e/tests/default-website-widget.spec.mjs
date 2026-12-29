@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi } from '../lib/app.mjs';
 import { apiAs, signIn, eventually, users } from '../lib/helpdesk.mjs';
-import { storeBrowser, waitForWidget, widgetConfig, toHome, openEditor, saveEditor, conversationCreated, messagesOf, accountNamed, within } from '../lib/website.mjs';
+import { helpdeskUrl, storeBrowser, waitForWidget, widgetConfig, toHome, openEditor, saveEditor, conversationCreated, messagesOf, accountNamed, within } from '../lib/website.mjs';
 
 test.use(storeBrowser);
 
@@ -247,8 +247,14 @@ test.describe('The merchant can change or switch off everything', () => {
 });
 
 test.describe('What exists stays as it is', () => {
-  test('An account from before', async ({ request, browser }) => {
-    const everywhere = await apiAs(request, users.admin);
+  let everywhere;
+
+  // apiAs keeps what it makes for the test files after this one, so its request must not end with a test.
+  test.beforeAll(async ({ playwright }) => {
+    everywhere = await apiAs(await playwright.request.newContext({ baseURL: helpdeskUrl() }), users.admin);
+  });
+
+  test('An account from before', async ({ browser }) => {
     const older = within(everywhere, await accountNamed(everywhere, 'E2E Older Store'));
     const chat = await storeApp.storefrontChat(OLDER_STORE);
     expect([chat.status, chat.body.outcome]).toEqual([200, 'existed']);
