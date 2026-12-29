@@ -28,6 +28,8 @@ export const google = {
   // unless said), hd (the Workspace it belongs to), name, claims (laid over
   // the token's).
   account: (email, options = {}) => control('POST', 'accounts', { email, ...options }),
+  // The next code alone is refused with this error, such as 'invalid_client'.
+  refuseNext: error => control('POST', 'next', { error }),
   // What the page was asked for, oldest first: [{ client_id, redirect_uri,
   // response_type, scope, prompt, refused }].
   attempts: async () => (await control('GET', 'attempts')).attempts,

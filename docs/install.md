@@ -379,15 +379,15 @@ Two things raise the alarm, and both are needed:
   the failing checks. Any uptime monitor that can do this will do; it is not
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
-  test or an upgrade fails. The helpdesk posts there too, at most one line a day
-  for one reason: when a store app is
-  [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts),
-  and when people made as many accounts in a day as you let them, asked for as many
-  letters, or a letter to one of them could not be sent
-  ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)), or
-  one that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already),
-  and when one account used its letters of the day up
-  ([Letters per account](app-provisioning-setup.md#letters-per-account)).
+  test or an upgrade fails. The helpdesk posts there too, once a day for one
+  reason, or once an hour for letters that do not go:
+  - a store app is [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts);
+  - people made as many accounts in a day as you let them, asked for as many letters,
+    or a letter to one of them could not be sent; or hCaptcha, or Google, does not take
+    what you set for it ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website));
+  - a letter that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already)
+    could not be sent;
+  - an account used its [letters of the day](app-provisioning-setup.md#letters-per-account) up.
 
 ## Checklist for each new machine
 

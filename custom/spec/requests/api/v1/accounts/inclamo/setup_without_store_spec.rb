@@ -54,6 +54,11 @@ RSpec.describe 'Helpdesk setup without a store', type: :request do
       .to eq('inbox_id' => second.id, 'address' => 'https://shop.example.com', 'website_token' => second.channel.website_token)
   end
 
+  it 'gives the address in the letters people write it with' do
+    inbox.channel.update!(website_url: 'https://xn--80aairftm.xn--j1amh')
+    expect(overview['website']).to include('address' => 'https://магазин.укр')
+  end
+
   it 'gives no website inbox when the only one is deleted, and another channel is enough' do
     inbox.destroy!
     expect(overview).to include('website' => nil, 'checks' => { 'channels' => false }, 'ready' => false)

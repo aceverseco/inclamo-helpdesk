@@ -39,6 +39,6 @@ class Inclamo::SetupState < ApplicationRecord
   # made with, unless the team deleted that.
   def website_chat
     inbox = account.inboxes.where(channel_type: 'Channel::WebWidget').order(:id).first
-    inbox && { inbox_id: inbox.id, address: inbox.channel.website_url, website_token: inbox.channel.website_token }
+    inbox && { inbox_id: inbox.id, address: Inclamo::SiteHost.shown(inbox.channel.website_url), website_token: inbox.channel.website_token }
   end
 end

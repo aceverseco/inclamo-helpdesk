@@ -19,12 +19,12 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
   let(:person) { User.from_email('team@example.test') }
 
   # What the command prints on the operator's screen.
-  def printed(email = 'team@example.test', website = 'example.com', language = 'uk')
+  def printed(email = 'team@example.test', website = 'example.com', language = 'uk', name: 'Olena Kovalenko')
     screen = StringIO.new
     before = $stdout
     $stdout = screen
     task.reenable
-    task.invoke(email, website, language)
+    task.invoke(email, website, language, name)
     screen.string
   ensure
     $stdout = before
@@ -73,6 +73,7 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     expect(account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
     expect(account.inboxes.sole.channel.website_url).to eq('https://example.com')
     expect(account.administrators).to contain_exactly(person)
+    expect(person.name).to eq('Olena Kovalenko')
     expect(Inclamo::WebsiteAccount.sole).to have_attributes(made_via: 'operator', user_id: person.id, terms_version: nil, terms_accepted_at: nil)
     expect(link_in(text)).to start_with("#{ProvisioningRequests::HELPDESK_URL}/app/auth/password/edit?reset_password_token=")
   end
@@ -137,10 +138,21 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     expect_refused(/Not made: "" is not a language/, 'team@example.test', 'example.com')
   end
 
+  it 'refuses without the name visitors of the website will see' do
+    ['', ' '].each { |name| expect_refused(/Not made: the name of the person is missing/, 'team@example.test', 'example.com', 'uk', name) }
+    expect_refused(/visitors of the website see it in the chat\. Give it last, as "en,Olena Kovalenko"/, 'team@example.test', 'example.com', 'uk')
+  end
+
+  it 'takes a website in any alphabet and says it back as it was written' do
+    expect(printed('team@example.test', 'Магазин.укр/каталог')).to include('is made for https://магазин.укр.')
+
+    expect(Inclamo::WebsiteAccount.sole.account.inboxes.sole.channel.website_url).to eq('https://xn--80aairftm.xn--j1amh')
+  end
+
   it 'is refused on an installation without the store app\'s secret, or with one too short to be it' do
     [nil, '', 'short'].each do |secret|
       with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: secret) do
-        expect_refused(/Not made: website accounts are for a hosted installation/, 'team@example.test', 'example.com', 'uk')
+        expect_refused(/Not made: website accounts are for a hosted installation/, 'team@example.test', 'example.com', 'uk', 'Olena')
       end
     end
   end
@@ -149,7 +161,7 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, 'gone')
 
     log = logged do
-      expect_refused(/The command failed: ActiveRecord::StatementInvalid: gone\. Run it again/, 'team@example.test', 'example.com', 'uk')
+      expect_refused(/The command failed: ActiveRecord::StatementInvalid: gone\. Run it again/, 'team@example.test', 'example.com', 'uk', 'Olena')
     end
     expect(log).to include('[inclamo] website account command failed: ActiveRecord::StatementInvalid')
     # Chatwoot itself names the address of each new user, as it enqueues the search for their picture.

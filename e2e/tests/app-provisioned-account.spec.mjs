@@ -238,7 +238,7 @@ test.describe('The first administrator is the person the app names', () => {
 
       expect(await setPassword(answer.body.password_setup_url, password(`nameless-${index}`))).toBe(200);
       const nameless = await personApi(admin.email, password(`nameless-${index}`));
-      expect(await nameless.profile()).toMatchObject({ email: admin.email, name: admin.email });
+      expect(await nameless.profile()).toMatchObject({ email: admin.email, name: admin.email.split('@')[0] });
       expect(await nameless.accounts()).toEqual([expect.objectContaining({ id: answer.body.account_id, role: 'administrator' })]);
     }
   });

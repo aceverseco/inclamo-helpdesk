@@ -15,7 +15,8 @@
 //
 //   GET  /__e2e/status   { configured }: whether it holds the site key and the secret
 //   POST /__e2e/next     { answer }: how the next check alone goes: `silence` gives no
-//                        answer at all, `refuse` does not confirm a good one
+//                        answer at all, `refuse` does not confirm a good one,
+//                        `wrong-secret` says that the site's secret is not one
 //   GET  /__e2e/checks   the checks, oldest first: { outcome, visitor }, where `visitor`
 //                        says whether the site named the visitor's network address;
 //                        never a secret or an answer
@@ -31,6 +32,8 @@ export const VERIFY_PATH = '/siteverify';
 
 const ANSWER_LIFETIME_MS = 2 * 60_000;
 const BODY_LIMIT = 64 * 1024;
+// What a check that a test planned to be refused says, in hCaptcha's words.
+const PLANNED_ERRORS = { refuse: 'invalid-input-response', 'wrong-secret': 'invalid-input-secret' };
 
 // Runs in the page. hCaptcha draws a frame of its own; a box in the page is
 // enough for a test to tick.
@@ -85,10 +88,9 @@ export function createStandIn({ siteKey, secret, quiet = false }) {
   function verify(form, response) {
     const planned = next;
     next = null;
-    let error = wrongWith(form);
     const given = answers.get(form.get('response'));
+    const error = wrongWith(form) || PLANNED_ERRORS[planned];
     if (given) given.seen = true;
-    if (!error && planned === 'refuse') error = 'invalid-input-response';
     const outcome = planned === 'silence' ? 'silence' : error || 'success';
     checks.push({ outcome, visitor: form.has('remoteip') });
     log(`a check: ${outcome}`);
@@ -99,7 +101,9 @@ export function createStandIn({ siteKey, secret, quiet = false }) {
   }
 
   function plan(body, response) {
-    if (!['silence', 'refuse'].includes(body?.answer)) return send(response, 400, { error: 'answer is silence or refuse' });
+    if (body?.answer !== 'silence' && !Object.hasOwn(PLANNED_ERRORS, body?.answer)) {
+      return send(response, 400, { error: 'answer is silence, refuse or wrong-secret' });
+    }
 
     next = body.answer;
     return send(response, 204);

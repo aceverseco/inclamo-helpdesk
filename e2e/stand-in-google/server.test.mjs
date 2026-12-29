@@ -137,6 +137,16 @@ test('it signs the answers the check refuses, each for its own reason', async ()
   assert.equal(refusedFor((await exchange(await codeFor(PERSON, { nonce: 'another' }))).body.id_token), 'wrong_nonce');
 });
 
+test('the next code alone is refused as a test plans it', async () => {
+  const plan = error => fetch(`${googleUrl}/__e2e/next`, { method: 'POST', body: JSON.stringify({ error }) });
+  assert.equal((await plan('invalid_client')).status, 204);
+
+  const refused = await exchange(await codeFor(PERSON));
+  assert.deepEqual([refused.status, refused.body.error], [401, 'invalid_client']);
+  assert.equal((await exchange(await codeFor(PERSON))).status, 200);
+  assert.equal((await plan('')).status, 400);
+});
+
 test('a code is taken once', async () => {
   const code = await codeFor(PERSON);
   assert.equal((await exchange(code)).status, 200);

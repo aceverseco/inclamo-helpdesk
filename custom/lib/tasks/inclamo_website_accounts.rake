@@ -3,9 +3,10 @@
 namespace :inclamo do
   namespace :website_accounts do
     desc "Make an account of the operator's own for a website, and print its number and the link to set a password: " \
-         'inclamo:website_accounts:make[email,website,language], as make[person@example.com,example.com,en]'
-    task :make, [:email, :website, :language] => :environment do |_task, args|
-      command = Inclamo::Provisioning::OperatorWebsiteAccount.new(email: args[:email], website: args[:website], language: args[:language])
+         'inclamo:website_accounts:make[email,website,language,name], as make[person@example.com,example.com,en,Olena Kovalenko]'
+    task :make, [:email, :website, :language, :name] => :environment do |_task, args|
+      command = Inclamo::Provisioning::OperatorWebsiteAccount.new(email: args[:email], website: args[:website], language: args[:language],
+                                                                  name: args[:name])
       command.call.each { |line| puts line }
     rescue Inclamo::Provisioning::OperatorWebsiteAccount::Refused => e
       abort "Not made: #{e.message}"

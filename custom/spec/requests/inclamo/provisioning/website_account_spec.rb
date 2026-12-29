@@ -88,18 +88,39 @@ RSpec.describe 'An account that belongs to a website', type: :request do
       expect(Inclamo::TeamQueue.where(account_id: result.account.id)).to exist
     end
 
+    it 'has the account called as people write the website, and the address of its inbox in the form the network knows' do
+      account = ask(website_url: 'https://xn--80aairftm.xn--j1amh').account
+
+      expect(account.name).to eq('магазин.укр')
+      expect(account.inboxes.sole).to have_attributes(name: 'магазин.укр',
+                                                      channel: have_attributes(website_url: 'https://xn--80aairftm.xn--j1amh'))
+    end
+
+    # The page of the website reads the names of its team before anybody wrote.
+    it 'has no email that visitors of the website see, and a name that is plain text' do
+      names = [nil, 'kim@example.test', '<b>Olena</b>'].map.with_index do |name, index|
+        result = ask("person-#{index}@example.test", name: name)
+        get '/api/v1/widget/inbox_members', params: { website_token: result.account.inboxes.sole.channel.website_token }
+        expect(response.media_type).to eq('application/json')
+        expect(response.body).not_to include('@')
+        response.parsed_body.fetch('payload').sole.fetch('name')
+      end
+
+      expect(names).to eq(['person-0', 'kim', '<b>Olena</b>'])
+    end
+
     it 'gets no letter' do
       expect { ask }.to not_have_enqueued_job(ActionMailer::MailDeliveryJob).and not_change { ActionMailer::Base.deliveries.size }
       expect(person.confirmation_sent_at).to be_nil
     end
 
-    it 'has no password anybody knows, and goes by their email when they gave no name' do
+    it 'has no password anybody knows, and goes by the part of their email before the @ when they gave no name' do
       ask(name: nil)
-      expect(person.name).to eq(email)
+      expect(person.name).to eq('alex')
       ['', email, 'example.com', 'Password1!'].each { |guess| expect(sign_in_with(guess)).to have_http_status(:unauthorized) }
 
       ask('sam@example.test', name: '  ', website_url: 'https://sam.example')
-      expect(User.from_email('sam@example.test').name).to eq('sam@example.test')
+      expect(User.from_email('sam@example.test').name).to eq('sam')
       expect(User.from_email('sam@example.test').encrypted_password).not_to eq(person.encrypted_password)
     end
 

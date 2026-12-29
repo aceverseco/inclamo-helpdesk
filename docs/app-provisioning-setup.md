@@ -100,7 +100,7 @@ changing one.
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-who-is-a-user-already), and when an account used its [letters of the day](#letters-per-account) up: both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-who-is-a-user-already), when an account used its [letters of the day](#letters-per-account) up, and when [Google](#signing-in-with-google) or hCaptcha does not take what you set for it: both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -571,14 +571,15 @@ team's: do not make one for a client this way, since nobody accepts your terms o
 it.
 
 ```sh
-bundle exec rails 'inclamo:website_accounts:make[person@example.com,example.com,en]'
+bundle exec rails 'inclamo:website_accounts:make[person@example.com,example.com,en,Olena Kovalenko]'
 ```
 
-The arguments are the person's email, the website and the language, one of
-Chatwoot's codes (`en`, `uk`, `pt_BR`). Nobody proves the email here: be sure
+The arguments are the person's email, the website, the language, one of
+Chatwoot's codes (`en`, `uk`, `pt_BR`), and the person's name, without a comma:
+visitors of the website see it in the chat. Nobody proves the email here: be sure
 that it is the person's. The website is read as `https://` and its host, so
-`example.com` and `https://example.com/shop` are the same; a name in other
-letters is given in its `xn--` form.
+`example.com` and `https://example.com/shop` are the same; it is written in the
+letters of any alphabet, or in its `xn--` form.
 
 All of this is made together or not at all: the person's user, confirmed and
 without a letter; the account, named after the host, with 5 users at most and
@@ -606,8 +607,9 @@ https://helpdesk.example.com/app/auth/password/edit?reset_password_token=...
   earlier one stops working. A person who has signed in gets none.
 - A user who never confirmed the email is made safe first, as
   [below](#an-email-registered-and-never-confirmed).
-- It is refused without `INCLAMO_APP_PROVISIONING_SECRET`, and for an email, a
-  website or a language it cannot read, and then changes nothing.
+- It is refused without `INCLAMO_APP_PROVISIONING_SECRET`, without a name, and for
+  an email, a website or a language it cannot read, and then changes nothing.
+- A user who was there before keeps the name they have.
 
 The log has one line for each run, by numbers:
 
@@ -627,6 +629,26 @@ rights are not shown. A post of its Facebook Page takes a link and no product
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a
 conversation.
+
+### Deleting an account on request
+
+The dashboard has no button for it: a person who wants their account deleted asks
+you. Be sure that it is an administrator of that account who asks, by an answer to
+a letter you send to the e-mail they sign in with. Then, in the super admin console:
+
+1. Delete the account under **Accounts**. It goes with everything in it, its
+   conversations, contacts, files, inboxes and settings, a little while later, when
+   the background workers get to it. The store app
+   [is told](#what-the-store-app-is-told-of-website-accounts) without you, first that
+   the account is suspended, then that it was erased.
+2. Its people stay as users without an account. Delete the person under **Users** as
+   well when nothing of theirs is to be left, and look there first that they are in no
+   other account. One whose user stays can make another account
+   [on the sign-up page](#sign-up-on-the-website), with the password they have.
+
+Nothing undoes either. Backups are not rewritten: what was deleted stays in those
+taken before until they expire, and a
+[restore](#after-a-restore) brings it back, so delete it again after one.
 
 ### What the store app is told of website accounts
 
@@ -1100,6 +1122,21 @@ Sign-in with Google is closed.
 
 The lines after these are of [sign-up on the website](#sign-up-on-the-website).
 
+**When Google does not take the client.** The id or the secret is wrong, the client was
+deleted, or it does not name the redirect address. Everybody who comes back from Google
+is then told to try again, so one line a day goes to the operator's chat at
+`ALERT_WEBHOOK_URL`, with Google's own word for the reason, and the command above ends
+with the last such refusal and its time:
+
+```
+Refused at 2027-01-15T10:00:00Z, and not accepted since: Google does not take the client (invalid_client), so nobody comes in with Google. Compare INCLAMO_GOOGLE_CLIENT_ID and INCLAMO_GOOGLE_CLIENT_SECRET with the client in Google, which has to name https://helpdesk.example.com/inclamo/google/callback among its redirect addresses.
+```
+
+That line goes with the next person Google confirms. A wrong id, a deleted client and a
+redirect address it does not name are most often shown by Google itself on its own page,
+and the person never comes back: the helpdesk hears nothing of it, so press the button
+yourself after every change.
+
 A client with one of its two values is also named in the log when a process
 starts: `[inclamo google sign-in] closed: INCLAMO_GOOGLE_CLIENT_SECRET is missing`.
 
@@ -1156,7 +1193,7 @@ and the account. No line holds an email, a name, a code, a token or a link:
 | `declined` | The person gave up on Google's page |
 | `attempt_unknown` | An attempt older than 15 minutes, used already, or never started here |
 | `other_browser` | The answer was opened in another browser than the one that pressed the button. A person who pressed it twice, in two tabs, can finish only the later attempt |
-| `google_refused` | Google did not take the code or the client: compare the client's id, secret and redirect address with Google Cloud |
+| `google_refused` | Google did not take the code, or the client: then the command above says so, and what to compare |
 | `google_unreachable` | Google did not answer within 10 seconds |
 | `answer_unreadable`, `email_unreadable` | Google's answer, or the email in it, did not read |
 | `wrong_issuer`, `wrong_audience`, `wrong_nonce`, `token_expired`, `email_unverified` | The answer was not made by Google, for this client, for this attempt or in time, or the email is not verified |
@@ -1173,13 +1210,14 @@ keep their passwords and the entry from the store app. It closes
 
 A person without a Shopify store can make an account of their own on the page
 `{FRONTEND_URL}/inclamo/sign-up` (behavior contract
-[website-sign-up](behavior/website-sign-up/spec.md)). They name their website,
-accept your terms, pass a captcha and prove who they are in one of two ways:
+[website-sign-up](behavior/website-sign-up/spec.md)). They name their website, in the
+letters of any alphabet, accept your terms, pass a captcha and prove who they are in one
+of two ways:
 
 - **with Google**, which says who they are. No letter is sent and no password is
   asked for;
-- **by e-mail**: they name their address, open the link in a letter sent there and
-  choose a password.
+- **by e-mail**: they name their address, open the link in a letter sent there, and
+  give their name, which visitors of their website see in the chat, and a password.
 
 Then they are in [an account for that website](#an-account-for-a-website), on its
 setup, which gives them the code that puts its chat on their site. Whoever comes in
@@ -1219,7 +1257,8 @@ for it as well: give both processes the same values, as the installation of
 `bundle exec rake inclamo:sign_in:status` answers, after the lines of signing in
 with Google, which of them is missing and never a value, and whether the backup
 and the restore test of [the health page](install.md#health-and-alarm) are good.
-Those two close nothing; have both good before you open:
+Those two close nothing; have both good before you open. When Google or hCaptcha did
+not take what is set, the last lines say when, and what to compare:
 
 ```
 INCLAMO_SIGNUP_GOOGLE: set
@@ -1235,7 +1274,11 @@ MAILER_SENDER_EMAIL: set
 Website sign-up by e-mail is closed.
 Health check backup: good
 Health check restore_test: failing
+Refused at 2027-01-15T10:00:00Z, and not accepted since: hCaptcha does not take the captcha's keys (invalid-input-secret), so nobody can sign up. Compare INCLAMO_SIGNUP_CAPTCHA_SITE_KEY and INCLAMO_SIGNUP_CAPTCHA_SECRET with the site key and the secret in hCaptcha.
 ```
+
+The last line is there from such a refusal to the next captcha hCaptcha confirms. It is
+posted to the operator's chat too, once a day: the page only tells people to try again.
 
 A way that is switched on and stays closed is also named in the log when a
 process starts: `[inclamo sign-up] closed, missing: INCLAMO_SIGNUP_CAPTCHA_SECRET`
@@ -1265,27 +1308,39 @@ of a blocked domain, and the page refuses those at once. To everybody else it sa
 the same, that a letter was sent, whether or not anybody here has the address; what
 the letter says is for the owner of the mailbox alone:
 
-- a user who has confirmed the address, whatever accounts they are in, gets the
-  address of the login page, and nothing that makes or changes anything. So does one
-  whose account you deleted in the super admin console, where the user stays: they get
-  another with Google, by [your command](#an-account-for-a-website), or by e-mail once
-  you delete the user as well;
-- anybody else gets a link that works for 24 hours, and once. So does a person who
-  was invited here and never opened the invitation: whoever invited them does not
-  keep them from an account of their own.
+- a person with an account of their own gets the address of the login page, and nothing
+  that makes or changes anything;
+- a user who has confirmed the address and has none, such as an invited colleague or one
+  whose account you deleted, gets a link that makes one, and the word that they sign in
+  with the password they have;
+- anybody else gets such a link too. So does a person who was invited here and never
+  opened the invitation: whoever invited them does not keep them from an account of
+  their own.
+
+A link works for 24 hours, and once.
 
 Until the link is used there is no user, no account and nothing in the database,
 only what the person gave, in Redis. Opening it makes nothing, so a mail service
 that opens links by itself does no harm. The page it opens names the website and the
-e-mail, asks for a password, and says with links to both that its button accepts the
-terms and the privacy policy. Whoever asked for the letter may have been somebody else,
-so it is this press that counts: the record has its moment and the version that page
-showed. With a password the helpdesk takes the account is made, and the person is in
-it; a user nobody had confirmed is made safe first
-([below](#an-email-registered-and-never-confirmed)) and then gets that password. When
-somebody confirmed the address in the meantime, such as by the store app, nothing is
-made, that user's password stays as it is, and the person is sent to the login page.
-So is one whom an account they were invited to asks for a second factor.
+e-mail, asks for a name and a password, and says with links to both that its button
+accepts the terms and the privacy policy. Whoever asked for the letter may have been
+somebody else, so it is this press that counts: the record has its moment and the
+version that page showed. With a name and a password the helpdesk takes, the account is
+made and the person is in it; a user nobody had confirmed is made safe first
+([below](#an-email-registered-and-never-confirmed)) and then gets that name and that
+password.
+
+A user who has confirmed the address is asked for neither: the page has the website, the
+e-mail, the terms and the button. The button makes the account and gives no session, and
+their name, password and second factor stay as they are. They are sent to the login page,
+which says that the account is ready and that they sign in with the password they have;
+"Forgot your password?" stands there. So is a person who got an account of their own in
+the meantime, such as by the store app, for whom nothing is made, and one whom an account
+they were invited to asks for a second factor.
+
+**What visitors see.** The name a person gives, or Google names, stands under their
+answers in the chat. It is never their e-mail: where there is no name, or the e-mail
+stands for it, it is the part before the @. They change it in their profile.
 
 **One mailbox has one website account.** `name+shop@example.com` is taken for
 `name@example.com`, at any mail service, dots in a name at gmail.com count for nothing,
@@ -1345,13 +1400,13 @@ letter yourself, to a mailbox at Gmail and to one at another service, and see th
 does not land in spam.
 
 **The log.** One line for each attempt the page turned back, each one that came back
-from Google, each letter asked for, what became of it, and each password sent, with
-the numbers of the user and the account when there are any, and nothing that says who
-it was. The lines of the letters are the worker's, the others the web process's. A
-link's secret is taken out of the path before anything logs it: the log shows
-`GET /inclamo/sign-up/confirm`. Nor does a line hold a digest of the e-mail, by which
-Gravatar names people's pictures: the helpdesk asks it nothing about people who signed
-up here, and keeps the address it asks about others out of the log.
+from Google, each letter asked for, what became of it, and each press on a letter's
+page, with the numbers of the user and the account when there are any, and nothing
+that says who it was. The lines of the letters are the worker's, the others the web
+process's. A link's secret is taken out of the path before anything logs it: the log
+shows `GET /inclamo/sign-up/confirm`. Nor does a line hold a digest of the e-mail, by
+which Gravatar names people's pictures: the helpdesk asks it nothing about people who
+signed up here, and keeps the address it asks about others out of the log.
 
 ```
 [inclamo sign-up] outcome: signed_in, user: 42, account: 17, account made
@@ -1363,20 +1418,23 @@ up here, and keeps the address it asks about others out of the log.
 | `code_asked`, `password_page` | As in the table above; `account made` says whether the account is new |
 | `website_unreadable`, `terms_missing`, `terms_changed` | What the person entered: not a website, no tick, or a page, also that of a letter, with another version of the terms |
 | `captcha_missing`, `captcha_refused` | There was no answer to the captcha, or hCaptcha did not confirm it |
-| `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: compare both with hCaptcha |
+| `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: the status command above says what to compare |
 | `captcha_unreachable`, `captcha_unreadable` | hCaptcha did not answer within 5 seconds, or not in a way that reads |
 | `too_many_attempts` | Over the limit of one network address, for attempts or for the passwords sent from a letter's page |
 | `form_unknown` | The form was not of a page this browser had opened, or was left open too long |
 | `email_unreadable` | What the person entered is not an e-mail address, or, of one who came back from Google, as in the table above |
-| `letter_asked` | The page said that a letter was sent. One of the next six follows in the worker's log, or `closed`, or `too_many_today` when the last of the day's accounts was made in between |
+| `letter_asked` | The page said that a letter was sent. One of the next seven follows in the worker's log, or `closed`, or `too_many_today` when the last of the day's accounts was made in between |
 | `letter_to_new` | The mail server took the letter with the link |
-| `letter_to_known` | The mail server took the letter for a person who has an account |
+| `letter_to_user` | The mail server took the letter with the link for a user who has no account of their own |
+| `letter_to_known` | The mail server took the letter for a person who has an account of their own |
 | `letters_limited` | That mailbox had its 3 letters in this hour, and none was sent |
 | `letter_refused` | The mail server refused the letter for good |
 | `letter_not_sent` | The mail server did not take it for an hour |
 | `letter_too_late` | The request was more than 24 hours old when its turn came |
+| `name_missing` | No name was given; the link still works |
 | `password_refused` | The helpdesk does not take the password; the page said what it lacks, and the link still works |
-| `known` | A user confirmed the address, or its mailbox got a website account, after the letter: the person was sent to the login page |
+| `asked_to_sign_in` | The account is made for a user who had none: they were sent to the login page to sign in with the password they have |
+| `known` | The person got an account of their own, or their mailbox a website account, after the letter: they were sent to the login page |
 | `second_factor` | The account is made, and an account the person was invited to requires a second factor: they were sent to the login page to set it up |
 | `link_used` | A link that was used, such as by a second press of the button: the person was sent to the login page |
 | `link_too_old` | A link older than 24 hours, or none of ours |
@@ -1415,8 +1473,8 @@ exception and leaves the user as they are. Making the user safe means that:
   API key and the key of live updates are replaced;
 - push subscriptions, the second factor and a pending change of email are
   removed, and every confirmation or password letter sent before stops working;
-- the user is confirmed, without a letter, and gets the name the app gives (an
-  entry gives none);
+- the user is confirmed, without a letter, and gets the name the app gives, or the
+  part of the email before the @ when it gives none (an entry changes no name);
 - the user leaves every account that is no store's and to which nobody invited
   them, such as the one the registration made. The account stays, with whoever
   else is in it. Accounts they were invited to keep them.
@@ -1560,6 +1618,8 @@ LIMIT 50;
   [sign-up page](#sign-up-on-the-website) also holds the website, the language and
   the version and time of the terms the person gave there, until it comes back or
   its 15 minutes end.
+- When hCaptcha or Google did not take what is set for it, the service's word for the
+  reason and the time (`INCLAMO_REFUSED_SETTINGS::<service>`), in Redis until it takes it.
 - For the operator's chat, that a line was posted, by the name of its reason
   (`INCLAMO_OPERATOR_ALARM::<reason>`), in Redis until it may be posted again.
 

@@ -46,13 +46,13 @@ test.describe.configure({ mode: 'serial', timeout: 240_000 });
 // Makes a website account for a person nobody knows, who then sets a password
 // with the link and signs in.
 async function newWebsiteAccount(name) {
-  const { email } = person(name);
-  const answer = await makeWebsiteAccount({ email, website: website(name) });
+  const { email, name: called } = person(name);
+  const answer = await makeWebsiteAccount({ email, website: website(name), name: called });
   expect(answer.status, answer.stderr).toBe(0);
   expect(answer.stdout).toContain(`Account ${answer.accountId} is made for https://${website(name)}.`);
   expect(await setPassword(answer.link, password(name))).toBe(200);
   const api = await personApi(email, password(name));
-  return { email, accountId: answer.accountId, link: answer.link, api, account: api.within(answer.accountId) };
+  return { email, name: called, accountId: answer.accountId, link: answer.link, api, account: api.within(answer.accountId) };
 }
 
 const invite = (site, email) => site.account.post('/agents', { email, name: 'E2E Invited', role: 'agent' });
@@ -71,7 +71,7 @@ test.describe('A website account is made whole', () => {
     const site = await newWebsiteAccount('oak');
 
     const profile = await site.api.profile();
-    expect(profile).toMatchObject({ email: site.email, name: site.email, confirmed: true });
+    expect(profile).toMatchObject({ email: site.email, name: site.name, confirmed: true });
     expect(profile.accounts).toEqual([
       expect.objectContaining({ id: site.accountId, name: website('oak'), role: 'administrator', status: 'active', onboarding_step: null }),
     ]);
@@ -258,6 +258,18 @@ test.describe('The operator can make a website account', () => {
     await page.locator('input[type="password"]').fill(password('ours'));
     await page.locator('button[type="submit"]').click();
     await expect(page).toHaveURL(new RegExp(`/app/accounts/${answer.accountId}/dashboard`), { timeout: 45_000 });
+  });
+
+  test('The name is missing', async () => {
+    const { email } = person('unnamed');
+    const refused = await makeWebsiteAccount({ email, website: website('unnamed'), name: '' });
+
+    expect([refused.status, refused.accountId, refused.link]).toEqual([1, null, null]);
+    expect(refused.stderr).toContain('Not made: the name of the person is missing: visitors of the website see it in the chat.');
+
+    // Nothing was made: with a name, the same person has no account yet.
+    const answer = await makeWebsiteAccount({ email, website: website('unnamed') });
+    expect(answer.stdout).toContain('is made for');
   });
 
   test('A self-hosted installation', async () => {

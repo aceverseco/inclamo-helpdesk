@@ -144,11 +144,11 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
 # are hidden above, the person's Workspace here, as a whole name.
 Rails.application.config.filter_parameters |= [/\Ahd\z/]
-# The sign-up page (Inclamo::WebsiteSignUp): the website and the e-mail a person
-# names, and the captcha's answer, which its script sends under two names. The
-# secret of a letter's link and the password sent with it are hidden by
-# Chatwoot's own names (`secret`, `password`).
-Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', /\A(?:h-captcha|g-recaptcha)-response\z/]
+# The sign-up page (Inclamo::WebsiteSignUp): the website, the e-mail and the name
+# a person gives, and the captcha's answer, which its script sends under two
+# names. The secret of a letter's link and the password sent with it are hidden
+# by Chatwoot's own names (`secret`, `password`).
+Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', 'sign_up.name', /\A(?:h-captcha|g-recaptcha)-response\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 

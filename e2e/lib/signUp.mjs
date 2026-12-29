@@ -35,10 +35,14 @@ export const PAGE_SAYS = {
   website: 'This does not look like the address of a website. Enter it like example.com.',
   terms: 'To continue, please accept the terms and the privacy policy.',
   newTerms: 'The terms have changed. Please read them and accept them again.',
+  name: 'Please enter your name.',
   checkMail: 'Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again.',
 };
 
-// The subjects of the two letters.
+// What the login page says to a person whose account is ready.
+export const ACCOUNT_READY = 'Your account is ready. Sign in with the password you have.';
+
+// The subjects of the letters: the two with a link have the same.
 export const LETTER = {
   withLink: 'Finish creating your Inclamo Helpdesk account',
   known: 'You already have an Inclamo Helpdesk account',
@@ -57,7 +61,7 @@ async function control(method, path, body) {
 export const captcha = {
   // { configured }: whether the stand-in holds the stack's two keys.
   status: () => control('GET', 'status'),
-  // How the next check alone goes: 'silence' or 'refuse'.
+  // How the next check alone goes: 'silence', 'refuse' or 'wrong-secret'.
   next: answer => control('POST', 'next', { answer }),
   // The checks so far, oldest first: [{ outcome, visitor }].
   checks: async () => (await control('GET', 'checks')).checks,
@@ -153,25 +157,29 @@ export const linkIn = letter => {
   return `${signUpHelpdeskUrl()}${path}`;
 };
 
-// The page a letter's link opens, with nobody signed in.
-export async function openLink(page, link, email) {
+// The page a letter's link opens, with nobody signed in. It asks a new person
+// for a name and a password, and a user who confirmed the e-mail for neither.
+export async function openLink(page, link, email, { user = false } = {}) {
   await page.goto(link);
   await expect(page.locator('input[name="sign_up[email]"]')).toHaveValue(email);
-  await expect(page.locator('input[name="sign_up[password]"]')).toBeVisible();
+  for (const asked of ['name', 'password']) await expect(page.locator(`input[name="sign_up[${asked}]"]`)).toHaveCount(user ? 0 : 1);
   expect(await sessionOf(page, signUpHelpdeskUrl())).toBeNull();
 }
 
-export async function sendPassword(page, password) {
-  await page.locator('input[name="sign_up[password]"]').fill(password);
-  await page.getByRole('button', { name: 'Create account' }).click();
+export const createAccount = page => page.getByRole('button', { name: 'Create account' }).click();
+
+export async function sendNameAndPassword(page, password, name = 'E2E By Mail') {
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Password').fill(password);
+  await createAccount(page);
 }
 
 // The whole way by e-mail, on a page nobody is signed in on: the account they
 // came in to, as arrivedAt gives it.
-export async function signUpByEmail(page, email, { website, password }) {
+export async function signUpByEmail(page, email, { website, password, name }) {
   await askForLetter(page, email, website);
   await openLink(page, linkIn(await signUpLetter(email)), email);
-  await sendPassword(page, password);
+  await sendNameAndPassword(page, password, name);
   return arrivedAt(page);
 }
 

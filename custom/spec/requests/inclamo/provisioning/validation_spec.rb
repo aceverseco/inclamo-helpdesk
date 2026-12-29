@@ -53,11 +53,11 @@ RSpec.describe 'App provisioning: the request body', type: :request do
     end
   end
 
-  it 'accepts a missing name: the email stands in for it' do
-    [{ name: nil }, { name: ' ' }, { name: 7 }].each_with_index do |admin, index|
+  it 'accepts a missing name: the part of the email before the @ stands in for it, and so it does for the email itself' do
+    [{ name: nil }, { name: ' ' }, { name: 7 }, { name: 'Person-3@example.test' }].each_with_index do |admin, index|
       provision("store-#{index}.myshopify.com", admin: admin.merge(email: "person-#{index}@example.test"))
       expect(response).to have_http_status(:created)
-      expect(User.from_email("person-#{index}@example.test").name).to eq("person-#{index}@example.test")
+      expect(User.from_email("person-#{index}@example.test").name.downcase).to eq("person-#{index}")
     end
   end
 

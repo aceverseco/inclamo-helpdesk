@@ -66,19 +66,19 @@ RSpec.describe 'App provisioning: the store has an account', type: :request do
       end
     end
 
-    it 'names a person the app gives no name after their email' do
+    it 'names a person the app gives no name after the part of their email before the @' do
       provision(admin: { name: nil })
-      expect(User.from_email('alex@example.test').name).to eq('alex@example.test')
+      expect(User.from_email('alex@example.test').name).to eq('alex')
 
       provision('second-store.myshopify.com', admin: { email: 'Sam@Example.Test', name: '  ' })
       expect(response).to have_http_status(:created)
-      expect(User.from_email('sam@example.test').name).to eq('sam@example.test')
+      expect(User.from_email('sam@example.test').name).to eq('sam')
 
       body = provisioning_body('third-store.myshopify.com', admin: { email: 'kim@example.test' })
       body[:admin].delete(:name)
       provision('third-store.myshopify.com', body: body)
       expect(response).to have_http_status(:created)
-      expect(User.from_email('kim@example.test').name).to eq('kim@example.test')
+      expect(User.from_email('kim@example.test').name).to eq('kim')
     end
 
     it 'makes the named person a confirmed administrator whom no password signs in, and sends no letter' do

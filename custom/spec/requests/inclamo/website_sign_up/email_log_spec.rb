@@ -16,7 +16,7 @@ RSpec.describe 'Website sign-up: the log of the way by e-mail', type: :request d
   # What must be in no line, as it is, in capitals or in an address: the digest
   # of an e-mail is turned back by whoever tries the addresses they know.
   let(:secrets) do
-    ['alex.example', 'the-shop-of-alex.example', SignUpByEmailRequests::PASSWORD, WebsiteSignUpRequests::CAPTCHA_ANSWER,
+    ['alex.example', 'the-shop-of-alex.example', SignUpByEmailRequests::NAME, SignUpByEmailRequests::PASSWORD, WebsiteSignUpRequests::CAPTCHA_ANSWER,
      Digest::MD5.hexdigest(email), Digest::SHA256.hexdigest(email)]
   end
 
@@ -56,13 +56,23 @@ RSpec.describe 'Website sign-up: the log of the way by e-mail', type: :request d
     expect(outcomes_of { choose_password(link) }).to eq(['link_used'])
   end
 
+  it 'follows a user without an account of their own from the request to theirs' do
+    user = create(:user, email: email, account: create(:account), inviter: create(:user))
+    ask
+    expect(outcomes_of { send_letters }).to eq(['letter_to_user'])
+
+    expect(outcomes_of { press_the_button(link_in(letters.last)) })
+      .to eq(["asked_to_sign_in, user: #{user.id}, account: #{Inclamo::WebsiteAccount.sole.account_id}, account made"])
+  end
+
   it 'has one line for each other end of a link' do
     known = link
-    create(:user, email: email)
+    member(create(:account), email)
     expect(outcomes_of { choose_password(known) }).to eq(['known'])
     person.destroy!
 
     waiting = link
+    expect(outcomes_of { choose_password(waiting, name: ' ') }).to eq(['name_missing'])
     allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_raise(ActiveRecord::RecordNotFound, email)
     log = nil
     expect(outcomes_of { log = logged { choose_password(waiting) } }).to eq(['not_made'])

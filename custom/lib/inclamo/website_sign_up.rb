@@ -20,8 +20,8 @@ module Inclamo
   #   LetterJob     which letter they get, and what happens when it does not go;
   #   LetterLimit   how many letters one mailbox gets;
   #   DailyLetters  how many letters are asked for in a day;
-  #   Mailer        the two letters;
-  #   Confirmation  the account made once the link was opened and a password set.
+  #   Mailer        the three letters;
+  #   Confirmation  the account made once the link was opened and its page sent.
   #
   # The way through Google is that of GoogleSignIn, and the account is made by
   # Provisioning::WebsiteAccountForProvedEmail and by nothing else.
@@ -31,6 +31,9 @@ module Inclamo
     EMAIL_PATH = '/inclamo/sign-up/email'
     # A letter's link has its secret after it; InclamoSecretPath takes it out.
     CONFIRM_PATH = '/inclamo/sign-up/confirm'
+    # The login page with the word that the person's account is ready and that
+    # they sign in with the password they have (dashboard/inclamo/websiteSignUp.js).
+    LOGIN_PAGE = "#{GoogleSignIn::LOGIN_PAGE}?error=account-ready".freeze
 
     SWITCH = 'INCLAMO_SIGNUP_GOOGLE'
     EMAIL_SWITCH = 'INCLAMO_SIGNUP_EMAIL'

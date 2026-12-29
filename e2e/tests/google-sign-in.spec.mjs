@@ -16,6 +16,8 @@
 // minutes: a test starts one or two, and "Too many attempts" names addresses
 // of its own.
 //
+// The operator's command and chat are those of e2e/operator.
+//
 // Two scenarios are not here, each named with its reason in the checker: the
 // status command of a half-set client, and the operator's look in the log.
 import { test, expect } from '@playwright/test';
@@ -24,6 +26,7 @@ import { totp, nextStep } from '../lib/authenticator.mjs';
 import {
   google, googleHelpdeskUrl, isGoogles, pressTheButton, comeWithGoogle, sessionOf, profileOf, signedIn, turnedAway, roles, setPasswordAndFactor,
 } from '../lib/google.mjs';
+import { operatorsChat, signInStatus } from '../lib/operator.mjs';
 import { PAGE_SAYS, SIGN_UP_PAGE, onSignUpPage, signUpHelpdeskUrl, signUpQuickly } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -151,6 +154,27 @@ test.describe('Sign-in with Google is closed unless the operator sets it up', ()
         await context.close();
       }
     }
+  });
+
+  test('Google refuses the client', async ({ page }) => {
+    // Each run of the command starts the helpdesk's code anew.
+    test.setTimeout(300_000);
+    const { merchant, accountId } = await storeOf('refused');
+    for (const attempt of ['first', 'second']) {
+      await google.refuseNext('invalid_client');
+      await comeWithGoogle(page, merchant.email);
+      await test.step(attempt, () => turnedAway(page, SAYS.tryAgain));
+    }
+
+    const settings = /Google does not take the client \(invalid_client\).* INCLAMO_GOOGLE_CLIENT_ID and INCLAMO_GOOGLE_CLIENT_SECRET .*\/inclamo\/google\/callback /;
+    const refusals = async () => (await signInStatus()).stdout.split('\n').filter(line => line.startsWith('Refused at ') && line.includes('Google'));
+    expect((await operatorsChat()).filter(line => line.includes('Google does not take the client'))).toEqual([expect.stringMatching(settings)]);
+    expect(await refusals()).toEqual([expect.stringMatching(settings)]);
+
+    // Google takes the client again, and the refusal is over.
+    await comeWithGoogle(page, merchant.email);
+    await signedIn(page, accountId);
+    expect(await refusals()).toEqual([]);
   });
 });
 

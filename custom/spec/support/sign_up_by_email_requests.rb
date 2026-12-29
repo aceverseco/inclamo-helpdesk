@@ -3,14 +3,15 @@
 require Rails.root.join('custom/spec/support/website_sign_up_requests')
 
 # Plays a person who signs up by e-mail in request specs: asks for the letter on
-# the sign-up page, reads it, opens its link and chooses a password. No letter
-# leaves the process.
+# the sign-up page, reads it, opens its link and gives a name and a password. No
+# letter leaves the process.
 module SignUpByEmailRequests
   include WebsiteSignUpRequests
 
   ASK = '/inclamo/sign-up/email'
   CONFIRM = '/inclamo/sign-up/confirm'
   SENDER = 'hello@example.test'
+  NAME = 'Alex Example'
   PASSWORD = 'OwnPassword1!'
   SETTINGS = { INCLAMO_SIGNUP_EMAIL: 'true', SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: "Example Helpdesk <#{SENDER}>" }.freeze
   CHECK_MAIL = 'Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again.'
@@ -54,22 +55,28 @@ module SignUpByEmailRequests
     response
   end
 
-  # The password page's form as the browser sends it; a version given as nil is
-  # left out.
-  def choose_password(link, password = PASSWORD, version: '2026-12', headers: {})
-    fields = { secret: secret_of(link), terms_version: version, website: 'of-the-page', email: 'of-the-page', password: password }.compact
+  # The letter's page as the browser of a new person sends it; a field given as
+  # nil is left out.
+  def choose_password(link, password = PASSWORD, name: NAME, version: '2026-12', headers: {})
+    fields = { secret: secret_of(link), terms_version: version, website: 'of-the-page', email: 'of-the-page', name: name, password: password }.compact
     post CONFIRM, params: { sign_up: fields }, headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
     response
+  end
+
+  # The page of a user who confirmed the e-mail, which has the button alone.
+  def press_the_button(link)
+    choose_password(link, nil, name: nil)
   end
 
   def sign_up_by_email(address = email, password: PASSWORD, **)
     choose_password(link_for(address, **), password)
   end
 
-  # On the login page, with nothing said and without a session.
+  # On the login page, which says that their account is ready, and without a
+  # session.
   def expect_sent_to_sign_in
     expect(response).to have_http_status(:found)
-    expect(response.location).to eq('/app/login')
+    expect(response.location).to eq('/app/login?error=account-ready')
     expect(dashboard_session).to be_nil
   end
 

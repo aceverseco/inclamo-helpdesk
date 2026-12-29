@@ -21,6 +21,8 @@
 //                          verified; `hd` is the Workspace the account belongs to; `claims`
 //                          is laid over the token's claims, for an answer nobody should
 //                          take. The same email again replaces the account
+//   POST /__e2e/next       { error }: the next code alone is refused with this error, such
+//                          as `invalid_client`, whoever asks
 //   GET  /__e2e/attempts   the visits to the page, oldest first: { client_id, redirect_uri,
 //                          response_type, scope, prompt, refused }, never a state or a nonce
 //
@@ -46,6 +48,7 @@ export function createStandIn({ clientId, clientSecret, redirectUris = [], quiet
   const visits = new Map(); // id => the request the page was opened with
   const codes = new Map(); // code => { account, redirectUri, nonce, expiresAt }
   const attempts = [];
+  let next = null;
   const log = line => { if (!quiet) console.log(`stand-in google: ${line}`); };
 
   // Google's page. What it refuses it says on the page itself: the browser is
@@ -89,6 +92,9 @@ export function createStandIn({ clientId, clientSecret, redirectUris = [], quiet
   }
 
   function token(form, response) {
+    const planned = next;
+    next = null;
+    if (planned) return refuse(response, planned === 'invalid_client' ? 401 : 400, planned);
     if (!configured || form.get('client_id') !== clientId || !same(form.get('client_secret'), clientSecret)) return refuse(response, 401, 'invalid_client');
     if (form.get('grant_type') !== 'authorization_code') return refuse(response, 400, 'unsupported_grant_type');
 
@@ -132,6 +138,13 @@ export function createStandIn({ clientId, clientSecret, redirectUris = [], quiet
     return `${signed}.${createSign('RSA-SHA256').update(signed).sign(privateKey).toString('base64url')}`;
   }
 
+  function plan(body, response) {
+    if (typeof body?.error !== 'string' || !body.error) return send(response, 400, { error: 'error is missing' });
+
+    next = body.error;
+    return send(response, 204);
+  }
+
   function addAccount(body, response) {
     if (typeof body?.email !== 'string' || !body.email.includes('@')) return send(response, 400, { error: 'email is missing' });
 
@@ -156,6 +169,7 @@ export function createStandIn({ clientId, clientSecret, redirectUris = [], quiet
       if (route === `POST ${TOKEN_PATH}`) return token(new URLSearchParams(await read(request)), response);
       if (route === 'GET /__e2e/status') return send(response, 200, { configured });
       if (route === 'GET /__e2e/attempts') return send(response, 200, { attempts });
+      if (route === 'POST /__e2e/next') return plan(JSON.parse(await read(request)), response);
       if (route === 'POST /__e2e/accounts') return addAccount(JSON.parse(await read(request)), response);
       return send(response, 404, { error: 'not found' });
     } catch (error) {

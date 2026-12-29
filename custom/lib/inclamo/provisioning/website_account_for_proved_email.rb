@@ -39,17 +39,24 @@ module Inclamo
         end
       end
 
+      # The person's own account, nil for none: the oldest, when there are
+      # several. Joined, since a membership outlives an account deleted in the
+      # operator's console for as long as the job that removes it waits.
+      def self.own_account_of(user)
+        AccountUser.joins(:account).where(user_id: user.id, inviter_id: nil).order(:account_id).first&.account
+      end
+
       # `website_url` is the site's origin (WebsiteAddress), `language` a code
-      # Chatwoot has. `terms` is the version and the time of the terms the
-      # person accepted, `{ version:, accepted_at: }`; nil only for the
-      # operator's command (WebsiteAccount). `password` is the one the person
-      # chose along with proving the email, checked by the caller against the
-      # helpdesk's rules. It is given to a user made or made safe here, and to
-      # nobody else (ConfirmedBefore).
+      # Chatwoot has. `name` is what a user made or made safe here is called
+      # (PersonName), nil when nobody gave one. `terms` is the version and the
+      # time of the terms the person accepted, `{ version:, accepted_at: }`; nil
+      # only for the operator's command (WebsiteAccount). `password` is the one
+      # the person chose along with proving the email, checked by the caller
+      # against the helpdesk's rules. It is given to a user made or made safe
+      # here, and to nobody else (ConfirmedBefore).
       def initialize(email:, website_url:, language:, made_via:, name: nil, terms: nil, password: nil) # rubocop:disable Metrics/ParameterLists
         @email = email.strip.downcase
-        # The email stands in for a name nobody gave.
-        @name = name.presence || @email
+        @name = PersonName.of(name, @email)
         @website_url = website_url
         @language = language
         @made_via = made_via
@@ -87,7 +94,7 @@ module Inclamo
 
           no_password = !give_password(user)
         end
-        own = account_of_their_own(user)
+        own = self.class.own_account_of(user)
         unless own
           yield if block_given?
           made = make(user)
@@ -101,15 +108,9 @@ module Inclamo
         user.save!(validate: false)
       end
 
-      # The oldest, when there are several. Joined, since a membership outlives
-      # an account deleted in the operator's console for as long as the job that
-      # removes it waits.
-      def account_of_their_own(user)
-        AccountUser.joins(:account).where(user_id: user.id, inviter_id: nil).order(:account_id).first&.account
-      end
-
+      # Named after the host in the letters people write it with.
       def make(user)
-        account = NewAccount.build(user, name: URI.parse(@website_url).host, locale: @language)
+        account = NewAccount.build(user, name: SiteHost.shown(URI.parse(@website_url).host), locale: @language)
         # Without Chatwoot's first-run questions: the account has its name, its
         # language and its inbox, and the dashboard opens on it.
         account.update!(custom_attributes: account.custom_attributes.except('onboarding_step'))

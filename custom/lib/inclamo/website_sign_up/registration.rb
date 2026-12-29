@@ -75,6 +75,12 @@ module Inclamo
         FIELDS.each { |name| instance_variable_set(:"@#{name}", fields.fetch(name)) }
       end
 
+      # Whether a user has confirmed the e-mail by now. Such a person has a name
+      # and a password, or another way in, and is asked for neither.
+      def user?
+        User.from_email(email)&.confirmed? || false
+      end
+
       # A link to it, by its secret, for as long as the registration still has.
       def link
         SecureRandom.urlsafe_base64(32).tap { |secret| keep(self.class.linked(secret)) }

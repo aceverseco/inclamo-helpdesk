@@ -21,11 +21,12 @@ import { test, expect } from '@playwright/test';
 import { conversationWith } from '../lib/agent.mjs';
 import { storeApp, websiteAccounts, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { signedIn, turnedAway, roles } from '../lib/google.mjs';
+import { lettersTo } from '../lib/mail.mjs';
 import { operatorsChat } from '../lib/operator.mjs';
 import {
-  LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, fillIn, forgetSession, goOnByEmail,
-  linkIn, newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendPassword, signUpByEmail, signUpHelpdeskUrl, signUpLetter, signUpLetters,
-  signUpQuickly, signUpWithGoogle, visitFrom,
+  ACCOUNT_READY, LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, createAccount, fillIn,
+  forgetSession, goOnByEmail, linkIn, newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendNameAndPassword, signUpByEmail,
+  signUpHelpdeskUrl, signUpLetter, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 import { storeBrowser, waitForWidget } from '../lib/website.mjs';
 
@@ -74,10 +75,37 @@ async function inviteAsStranger({ email, name }) {
   return invited.body;
 }
 
+// On the login page of the helpdesk that has sign-up open.
+async function signInOnThePage(page, email, secret) {
+  await page.locator('input[name="email_address"]').fill(email);
+  await page.locator('input[name="password"]').fill(secret);
+  await page.getByTestId('submit_button').click();
+}
+
 const nameOf = async (api, accountId) => (await api.get(`/api/v1/accounts/${accountId}`)).body.name;
 
 // The accounts of whoever signs in with this e-mail and password.
 const accountsOf = async (email, secret) => roles(await (await personApi(email, secret)).profile());
+
+// --- The sign-up page is ours -----------------------------------------------
+
+test.describe('The sign-up page is ours', () => {
+  test('A website in another alphabet', async ({ page }) => {
+    const { email } = person('alphabet');
+    const host = `магазин-${run}.example`;
+    await askForLetter(page, email, `${host}/каталог`);
+    await openLink(page, linkIn(await signUpLetter(email)), email);
+    await expect(page.locator('input[name="sign_up[website]"]')).toHaveValue(`https://${host}`);
+    await sendNameAndPassword(page, password('alphabet'));
+
+    const { accountId, profile, api } = await arrivedAt(page);
+    expect(profile.accounts).toEqual([expect.objectContaining({ id: accountId, name: host, role: 'administrator' })]);
+    const inboxes = (await api.get(`/api/v1/accounts/${accountId}/inboxes`)).body.payload;
+    // The address the network knows, as a browser makes it.
+    expect(inboxes.map(inbox => inbox.website_url)).toEqual([new URL(`https://${host}`).origin]);
+    await expect(page.getByTestId('setup-website-code')).toContainText(`https://${host}`, { timeout: 45_000 });
+  });
+});
 
 // --- Nothing exists before the e-mail is proved -----------------------------
 
@@ -96,11 +124,11 @@ test.describe('Nothing exists before the e-mail is proved', () => {
   });
 });
 
-// --- The link makes the account once a password is set ----------------------
+// --- The link makes the account once a name and a password are set -----------
 
-test.describe('The link makes the account once a password is set', () => {
+test.describe('The link makes the account once a name and a password are set', () => {
   test('A new person', async ({ page, browser }) => {
-    const { email } = person('new');
+    const { email, name } = person('new');
     await askForLetter(page, email, `https://${website('new')}/catalogue?page=2`);
     const letter = await signUpLetter(email);
     expect(letter.from).toEqual({ Name: 'E2E Helpdesk', Address: 'helpdesk@example.test' });
@@ -111,10 +139,11 @@ test.describe('The link makes the account once a password is set', () => {
       const reader = await own.newPage();
       await visitFrom(reader);
       await openLink(reader, linkIn(letter), email);
-      await sendPassword(reader, password('new'));
+      await expect(reader.getByText('Visitors see it in the chat on your website.')).toBeVisible();
+      await sendNameAndPassword(reader, password('new'), name);
 
       const { accountId, profile, api } = await arrivedAt(reader);
-      expect(profile).toMatchObject({ email, name: email, confirmed: true });
+      expect(profile).toMatchObject({ email, name, confirmed: true });
       expect(profile.accounts).toEqual([
         expect.objectContaining({ id: accountId, name: website('new'), role: 'administrator', status: 'active', onboarding_step: null }),
       ]);
@@ -124,9 +153,7 @@ test.describe('The link makes the account once a password is set', () => {
       // Later they come back over the login page.
       await forgetSession(reader);
       await reader.goto(`${helpdesk}/app/login`);
-      await reader.locator('input[name="email_address"]').fill(email);
-      await reader.locator('input[name="password"]').fill(password('new'));
-      await reader.getByTestId('submit_button').click();
+      await signInOnThePage(reader, email, password('new'));
       expect(roles(await signedIn(reader, accountId, helpdesk))).toEqual([[accountId, 'administrator']]);
     } finally {
       await own.close();
@@ -154,13 +181,13 @@ test.describe('The link makes the account once a password is set', () => {
     const version = page.locator('input[name="sign_up[terms_version]"]');
     const current = await version.inputValue();
     await version.evaluate(field => { field.value = 'an-earlier-one'; });
-    await sendPassword(page, password('late-reader'));
+    await sendNameAndPassword(page, password('late-reader'));
 
     await expect(notice(page)).toHaveText(PAGE_SAYS.newTerms);
     await expect(version).toHaveValue(current);
     expect((await signInWith(email, password('late-reader'))).status).toBe(401);
 
-    await sendPassword(page, password('late-reader'));
+    await sendNameAndPassword(page, password('late-reader'));
     const { accountId, profile } = await arrivedAt(page);
     expect(roles(profile)).toEqual([[accountId, 'administrator']]);
   });
@@ -183,7 +210,7 @@ test.describe('The link makes the account once a password is set', () => {
     expect((await signInWith(email, password('scanned'))).status).toBe(401);
 
     await openLink(page, link, email);
-    await sendPassword(page, password('scanned'));
+    await sendNameAndPassword(page, password('scanned'));
     const { accountId, profile, api } = await arrivedAt(page);
     expect(await nameOf(api, accountId)).toBe(website('scanned'));
     expect(roles(profile)).toEqual([[accountId, 'administrator']]);
@@ -194,15 +221,30 @@ test.describe('The link makes the account once a password is set', () => {
     await askForLetter(page, email, website('simple'));
     await openLink(page, linkIn(await signUpLetter(email)), email);
 
-    await sendPassword(page, 'simple');
+    await sendNameAndPassword(page, 'simple');
     await expect(notice(page)).toHaveText(
       'This password cannot be used. It has to have: a capital letter (A-Z), a digit, a sign such as ! or -.'
     );
     expect((await signInWith(email, 'simple')).status).toBe(401);
 
-    await sendPassword(page, password('simple'));
+    await sendNameAndPassword(page, password('simple'));
     const { accountId, profile } = await arrivedAt(page);
     expect(roles(profile)).toEqual([[accountId, 'administrator']]);
+  });
+
+  test('The name is missing', async ({ page }) => {
+    const { email } = person('nameless');
+    await askForLetterQuickly(email, website('nameless'));
+    await openLink(page, linkIn(await signUpLetter(email)), email);
+
+    await sendNameAndPassword(page, password('nameless'), ' ');
+    await expect(notice(page)).toHaveText(PAGE_SAYS.name);
+    expect((await signInWith(email, password('nameless'))).status).toBe(401);
+
+    // An e-mail given for a name is not shown to visitors either.
+    await sendNameAndPassword(page, password('nameless'), email);
+    const { profile } = await arrivedAt(page);
+    expect(profile).toMatchObject({ email, name: email.split('@')[0] });
   });
 
   test('Sent twice', async ({ page }) => {
@@ -212,7 +254,7 @@ test.describe('The link makes the account once a password is set', () => {
     const tabs = [page, await page.context().newPage()];
     for (const tab of tabs) await openLink(tab, link, email);
 
-    await Promise.all(tabs.map(tab => sendPassword(tab, password('twice'))));
+    await Promise.all(tabs.map(tab => sendNameAndPassword(tab, password('twice'))));
 
     // Each is in the account or on the login page.
     for (const tab of tabs) await expect(tab).toHaveURL(/\/app\/(accounts\/\d+|login)(\/|$)/, { timeout: 45_000 });
@@ -222,21 +264,21 @@ test.describe('The link makes the account once a password is set', () => {
     // The link is used up: once more it leads to sign in.
     await forgetSession(page);
     await page.goto(link);
-    await turnedAway(page, null, helpdesk);
+    await turnedAway(page, ACCOUNT_READY, helpdesk);
     expect(await accountsOf(email, password('twice'))).toEqual(accounts);
   });
 
   test('The store app was quicker', async ({ page }) => {
     const { email } = person('quick');
     await askForLetter(page, email, website('quick'));
-    const link = linkIn(await signUpLetter(email));
+    // The page is open when the store app names the same person.
+    await openLink(page, linkIn(await signUpLetter(email)), email);
     const store = await storeOf('quick');
+    await sendNameAndPassword(page, password('quick-website'));
 
-    await openLink(page, link, email);
-    await sendPassword(page, password('quick-website'));
-
-    await turnedAway(page, null, helpdesk);
+    await turnedAway(page, ACCOUNT_READY, helpdesk);
     expect((await signInWith(email, password('quick-website'))).status).toBe(401);
+    expect((await store.api.profile()).name).toBe(store.merchant.name);
     expect(await accountsOf(email, password('quick-store'))).toEqual([[store.accountId, 'administrator']]);
   });
 });
@@ -259,12 +301,12 @@ test.describe('Robots and floods are stopped', () => {
 
     await visitFrom(page, address);
     await openLink(page, link, email);
-    await sendPassword(page, password('guesser'));
+    await sendNameAndPassword(page, password('guesser'));
     await expect(notice(page)).toHaveText(/^\s*Too many attempts from your network\. Please try again in \d minutes?\.\s*$/);
     expect((await signInWith(email, password('guesser'))).status).toBe(401);
 
     await visitFrom(page);
-    await sendPassword(page, password('guesser'));
+    await sendNameAndPassword(page, password('guesser'));
     const { accountId, profile } = await arrivedAt(page);
     expect(roles(profile)).toEqual([[accountId, 'administrator']]);
   });
@@ -288,6 +330,39 @@ test.describe('An invitation that was never opened does not stand in the way', (
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(401);
     expect((await signInWith(invited.email, invited.password)).status).toBe(401);
     expect((await signInWith(invited.email, password('invited'))).status).toBe(200);
+  });
+});
+
+// --- A user without an account of their own needs the button only ------------
+
+test.describe('A user without an account of their own needs the button only', () => {
+  test('An invited colleague asks for an account of their own', async ({ page }) => {
+    // They came in over the letter of the invitation, with a password of their own.
+    const colleague = person('colleague');
+    await inviteAsStranger(colleague);
+    let invitation;
+    await expect.poll(async () => {
+      invitation = (await lettersTo(colleague.email)).map(({ text }) => text.match(/https?:\/\/[^\s)\]>"]*reset_password_token=[\w-]+/)?.[0]).find(Boolean);
+      return Boolean(invitation);
+    }, { timeout: 60_000 }).toBe(true);
+    expect(await setPassword(invitation, password('colleague'))).toBe(200);
+    expect(await accountsOf(colleague.email, password('colleague'))).toEqual([[made.stranger.accountId, 'agent']]);
+
+    await askForLetter(page, colleague.email, website('colleague'));
+    const letter = await signUpLetter(colleague.email);
+    expect(letter.text).toContain('You will sign in with the password you have.');
+    await openLink(page, linkIn(letter), colleague.email, { user: true });
+    await expect(page.locator('input[name="sign_up[website]"]')).toHaveValue(`https://${website('colleague')}`);
+    await expect(page.locator('#sign-up-terms')).toHaveText('By pressing “Create account” you accept the terms and the privacy policy.');
+    await createAccount(page);
+
+    await turnedAway(page, ACCOUNT_READY, helpdesk);
+    await signInOnThePage(page, colleague.email, password('colleague'));
+    const { accountId, profile, api } = await arrivedAt(page);
+    expect(accountId).not.toBe(made.stranger.accountId);
+    expect(profile).toMatchObject({ email: colleague.email, name: colleague.name });
+    expect(await nameOf(api, accountId)).toBe(website('colleague'));
+    expect(Object.fromEntries(roles(profile))).toEqual({ [made.stranger.accountId]: 'agent', [accountId]: 'administrator' });
   });
 });
 
@@ -352,9 +427,9 @@ test.describe('One mailbox has one website account', () => {
 
 test.describe('A new account is ready for its first conversation', () => {
   test('From the sign-up to the first answer', async ({ page, playwright }) => {
-    const { email } = person('first-chat');
+    const { email, name } = person('first-chat');
     const site = website('first-chat');
-    const { accountId, api } = await signUpByEmail(page, email, { website: site, password: password('first-chat') });
+    const { accountId, api } = await signUpByEmail(page, email, { website: site, password: password('first-chat'), name });
 
     // Their first page is the setup, with the code of the chat for their website.
     await expect(page).toHaveURL(new RegExp(`/app/accounts/${accountId}/settings/setup$`));
@@ -398,6 +473,12 @@ test.describe('A new account is ready for its first conversation', () => {
       await reply.getByRole('button', { name: /^Send/ }).click();
 
       await expect(chat.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: answer })).toBeVisible({ timeout: 45_000 });
+      // The visitor reads who answered by the name they gave, and their e-mail nowhere.
+      await expect(chat.locator('.agent-name').filter({ hasText: name })).toBeVisible();
+      expect(await chat.locator('body').innerText()).not.toContain(email);
+      const token = code.match(/websiteToken:"([^"]+)"/)[1];
+      const team = await fetch(`${helpdesk}/api/v1/widget/inbox_members?website_token=${token}`);
+      expect((await team.json()).payload.map(member => member.name)).toEqual([name]);
     } finally {
       await visitors.close();
     }

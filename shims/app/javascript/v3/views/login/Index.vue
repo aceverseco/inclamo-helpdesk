@@ -24,6 +24,7 @@ import {
 } from 'dashboard/inclamo/googleSignIn';
 import {
   offersWebsiteSignUp,
+  websiteSignUpMessage,
   WEBSITE_SIGN_UP_PATH,
 } from 'dashboard/inclamo/websiteSignUp';
 
@@ -194,6 +195,7 @@ export default {
         // Use a method to get the translated text to avoid dynamic key warning
         const translatedMessage =
           googleSignInMessage(this.authError) ??
+          websiteSignUpMessage(this.authError) ??
           this.getTranslatedMessage(messageKey);
         useAlert(translatedMessage, { duration: AUTH_ERROR_TOAST_DURATION });
         // wait for idle state
