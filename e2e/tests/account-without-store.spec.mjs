@@ -235,10 +235,11 @@ test.describe('Setup is finished without a store', () => {
 test.describe("Setup gives the chat's code for the person's own site", () => {
   test('The code is copied', async ({ playwright }) => {
     // A browser gives a page its clipboard over https and on localhost, and the
-    // helpdesk under test is on neither: this browser is told to trust it. The
-    // rest is what every page that carries the chat needs here (storeBrowser).
+    // helpdesk under test is on neither: this browser is told to trust it. Only
+    // the whole Chromium obeys that, not the headless shell of the other tests.
+    // The rest is what every page that carries the chat needs here (storeBrowser).
     const { origin } = new URL(helpdeskUrl());
-    const browser = await playwright.chromium.launch({ args: [`--unsafely-treat-insecure-origin-as-secure=${origin}`, ...storeBrowser.launchOptions.args] });
+    const browser = await playwright.chromium.launch({ channel: 'chromium', args: [`--unsafely-treat-insecure-origin-as-secure=${origin}`, ...storeBrowser.launchOptions.args] });
     try {
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 900 } });
       await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
