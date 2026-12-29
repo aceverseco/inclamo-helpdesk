@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/website_accounts_not_migrated')
 
 RSpec.describe 'Helpdesk setup', type: :request do
   let(:account) { create(:account) }
@@ -25,6 +26,18 @@ RSpec.describe 'Helpdesk setup', type: :request do
     expect(data['checks'].values).to all(eq(false))
     expect(Inclamo::SetupState.count).to eq(0)
     expect(Conversation.count).to eq(0)
+  end
+
+  context 'when the new image runs before its migrations' do
+    include_context 'without the table of website accounts'
+
+    it 'asks for what it always did' do
+      data = overview
+
+      expect(response).to have_http_status(:ok)
+      expect(data).to include('without_store' => false, 'website' => nil)
+      expect(data['checks'].keys).to eq(%w[store channels staff ai])
+    end
   end
 
   it 'requires real store and channel prerequisites, ignoring browser booleans' do

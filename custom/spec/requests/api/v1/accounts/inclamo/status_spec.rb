@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/website_accounts_not_migrated')
 
 RSpec.describe 'Inclamo overlay status', type: :request do
   let(:account) { create(:account) }
@@ -44,6 +45,17 @@ RSpec.describe 'Inclamo overlay status', type: :request do
     create(:inclamo_shopify_connection, account: account)
     get path, headers: agent.create_new_auth_token, as: :json
     expect(response.parsed_body['without_store']).to be(false)
+  end
+
+  context 'when the new image runs before its migrations' do
+    include_context 'without the table of website accounts'
+
+    it 'answers, says that they are pending, and says of no account that it has no store' do
+      get path, headers: agent.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(response.parsed_body).to include('migrations_pending' => true, 'without_store' => false)
+    end
   end
 
   it 'does not answer a user of another account' do
