@@ -51,7 +51,7 @@ jobs:
         with:
           name: marketplaces-evidence
           path: |
-            build/marketplaces/results.json
+            build/marketplaces/**/results.json
             build/marketplaces/**/*.png
             build/marketplaces/*.log
             build/marketplaces/**/trace.zip

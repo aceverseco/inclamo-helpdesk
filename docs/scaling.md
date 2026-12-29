@@ -49,6 +49,7 @@ two workers never read one shop at the same time.
 | OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
 | OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
 | Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
+| Rozetka with public questions and reviews | the same, and those every 15 minutes | 2.13 to 2.67 a minute | the same calls, 120 of them at most for these | 105 to 80 |
 | Epicentr (`epicentr`) | every 5 minutes | 0.4 a minute | 60 calls a minute, 48 of them for reading | 120 |
 | monomarket (`monomarket`), up to 100 open requests | every 2 minutes | 0.6 a minute | no limit for an address | as the workers allow |
 
@@ -69,6 +70,20 @@ two workers never read one shop at the same time.
   each, and leaves a part of them to replies, so one busy shop does not hold up another.
   A new or changed request costs two calls, each further 100 open requests one more a
   reading, and so do 100 messages.
+- **Public questions and reviews** of Rozetka (`INCLAMO_MARKETPLACE_PUBLIC`) are two
+  lists more. Of each the first page of 20 is read every 15 minutes, with up to four of
+  the further ones in turn: a shop with few of them costs the first number of the table,
+  one with more than a hundred of a kind the second. Of one shop they are read after the
+  chats, in the time that is left. Of all shops together their pages stop as soon as 120
+  calls were made in the minute, whatever for, so the other 120 for reading stay with the
+  chats. A list that is stopped goes on in the next minute, and the chats keep their
+  turns. After the setting is switched on the shops begin at different times within 15
+  minutes. The numbers of shops are those at which each list of chats was still read
+  within two minutes in a simulation; the calls alone would allow 112 and 90. With 90
+  shops of more than a hundred of a kind every third one waited longer now and then, up
+  to four minutes, and public lists were read up to half an hour apart. An answer costs
+  two or three calls, and up to eight within three days while Rozetka's check has not
+  decided.
 - **Of OLX the server's address is shared** by all its accounts, and with every other
   program behind it. The helpdesk counts only its own calls, so give such a program
   another address ([marketplaces.md](marketplaces.md), section 11).

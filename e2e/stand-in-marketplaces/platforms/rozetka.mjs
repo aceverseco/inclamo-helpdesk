@@ -2,6 +2,9 @@
 // of a shop with its buyers, as the pages of the seller API describe them
 // (https://api-seller.rozetka.com.ua/apidoc, the section Messages).
 //
+// What everybody reads of a shop, its questions and reviews, is in
+// rozetka-public.mjs, with the control calls of its own.
+//
 // /rozetka stands for the whole of https://api-seller.rozetka.com.ua:
 // https://api-seller.rozetka.com.ua/messages/search is /rozetka/messages/search.
 //
@@ -47,9 +50,11 @@
 // The control API's own fields for Rozetka (../server.mjs has the rest). `site`
 // of a rule and of the lists is the message type a search asked for.
 //
-//   shops     { id, key, name, rights, used_at }. `rights` of the key: write (both
+//   shops     { id, key, name, rights, public_rights, used_at }. `rights` of the key: write (both
 //             message types, and answering), read (both, no answering), orders or
 //             items (that type alone), none, or revoked, as a key that was deleted.
+//             `public_rights`, of questions and reviews: write, read (no answering)
+//             or none.
 //             `used_at` is when the key was last used. The same id with another key
 //             gives the shop a second one; without a key the rights are those of all
 //             its keys. Answers { id, name }
@@ -69,6 +74,7 @@
 //             { message, status }
 //   reset     the settings as they were at the start
 import { ControlError, allow, fileOf, oneOf, parse, seconds } from '../common.mjs';
+import { PUBLIC_CALLS, PUBLIC_PARAMETERS, PUBLIC_RIGHTS, createPublic, isPublic } from './rozetka-public.mjs';
 
 const HOUR = 60 * 60;
 const KEY_LIFE = 24 * HOUR;
@@ -119,9 +125,10 @@ const CALLS = {
   create: ['POST', /^\/messages\/create$/],
   chat: ['GET', /^\/messages\/(\d+)$/],
   update_chat: ['PUT', /^\/messages\/(\d+)$/],
+  ...PUBLIC_CALLS,
 };
 // The parameters the log shows. The words of a search are not repeated.
-const PARAMETERS = ['msgType', 'id', 'read', 'star_market', 'has_response_to_user', 'searchType', 'created_from', 'created_to', 'updated_from', 'updated_to', 'page', 'sort', 'expand'];
+const PARAMETERS = ['msgType', 'id', 'read', 'star_market', 'has_response_to_user', 'searchType', 'created_from', 'created_to', 'updated_from', 'updated_to', 'page', 'sort', 'expand', ...PUBLIC_PARAMETERS];
 
 // Rozetka's refusals, by their `message`: what a rule of `next` may name as its `error`.
 const REFUSALS = {
@@ -183,7 +190,7 @@ function create({ publicUrl, now }) {
   let sequence = Math.floor(now() / 1000);
   const nextNumber = () => (sequence += 1);
   const shops = new Map(); // id -> { id, name, manager }
-  const keys = new Map(); // key -> { shop, rights, used }
+  const keys = new Map(); // key -> { shop, rights, public_rights, used }
   const chats = []; // { id, shop, type, buyer, order, item, created, read, star, deleted, messages }
   const files = new Map(); // id -> what fileOf makes, and its chat
   const settings = usual();
@@ -191,6 +198,7 @@ function create({ publicUrl, now }) {
   const at = () => Math.floor(now() / 1000);
   // sv-SE writes a time as Rozetka does: 2026-12-28 10:00:00.
   const written = time => new Date(time * 1000).toLocaleString('sv-SE', { timeZone: settings.zone });
+  const publicTexts = createPublic({ shops, nextNumber, at, written, refused, taken });
   const fraction = number => `.${String(number % 1_000_000).padStart(6, '0')}`;
   const inOrder = messages => [...messages].sort((a, b) => a.at - b.at || a.id - b.id);
   const isLine = message => LINES.includes(message.author);
@@ -433,9 +441,10 @@ function create({ publicUrl, now }) {
     const file = call === 'file' ? files.get(name) : null;
     if (file && file.chat.shop === access?.shop) return { ...named, thread: String(file.chat.id) };
     if (['chat', 'update_chat'].includes(call)) Object.assign(named, { thread: name });
-    if (!['create', 'update_chat'].includes(call)) return named;
+    if (!['create', 'update_chat', 'create_comment', 'reply_review'].includes(call)) return isPublic(call) ? { ...named, ...publicTexts.named(call, query) } : named;
     const data = /^application\/json\b/i.test(asked.headers['content-type'] ?? '') ? parse(asked.raw.toString('utf8')) : null;
     named.body = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+    if (isPublic(call)) return { ...named, ...publicTexts.named(call, query, named.body) };
     if (call !== 'create') return named;
     return {
       ...named,
@@ -444,8 +453,10 @@ function create({ publicUrl, now }) {
     };
   }
 
-  function carryOut(asked, { call, access, name, thread, body }) {
+  function carryOut(asked, named) {
+    const { call, access, name, thread, body } = named;
     if (call === 'search') return search(access, asked);
+    if (isPublic(call)) return publicTexts.perform(asked, named);
     if (!RIGHTS[access.rights].length) return refused('access_denied');
     if (call === 'counts') return counts(access);
     const file = call === 'file' ? files.get(name) : null;
@@ -466,7 +477,7 @@ function create({ publicUrl, now }) {
     if (!call) return refused('not_found');
     if (access && at() - access.used > KEY_LIFE) access.rights = 'revoked';
     if (!access || access.rights === 'revoked') {
-      return { ...refused(call === 'search' ? 'invalid_credentials' : 'incorrect_access_token'), ...(settings.dead_key === 'status_401' && { status: 401 }) };
+      return { ...refused(call === 'search' || isPublic(call) ? 'invalid_credentials' : 'incorrect_access_token'), ...(settings.dead_key === 'status_401' && { status: 401 }) };
     }
     const answer = carryOut(asked, named);
     if (answer.body.success !== false) access.used = at();
@@ -518,12 +529,15 @@ function create({ publicUrl, now }) {
         message.status = status;
         return { message: message.id, status };
       },
+
+      ...publicTexts.own,
     },
 
     shops(data) {
-      allow(data, ['id', 'key', 'name', 'rights', 'used_at']);
-      const { key, rights } = data;
+      allow(data, ['id', 'key', 'name', 'rights', 'public_rights', 'used_at']);
+      const { key, rights, public_rights: publicRights } = data;
       if (rights !== undefined) oneOf(rights, Object.keys(RIGHTS), 'rights');
+      if (publicRights !== undefined) oneOf(publicRights, Object.keys(PUBLIC_RIGHTS), 'public_rights');
       const used = data.used_at === undefined ? undefined : seconds(data.used_at, 'used_at');
       const known = keys.get(key);
       if (known && data.id !== undefined && String(data.id) !== known.shop) throw new ControlError('this key is of another shop');
@@ -536,8 +550,8 @@ function create({ publicUrl, now }) {
         manager: { id: managerId, login: `manager-${managerId}`, name: 'Manager Example', email: `manager-${managerId}@example.test`, phone: '+15005550199' },
       };
       shops.set(id, Object.assign(shop, { name: data.name ?? shop.name }));
-      if (key) keys.set(key, { shop: id, rights: rights ?? known?.rights ?? 'write', used: used ?? (rights ? undefined : known?.used) ?? at() });
-      else keys.forEach(access => access.shop === id && Object.assign(access, { rights: rights ?? access.rights, used: used ?? access.used }));
+      if (key) keys.set(key, { shop: id, rights: rights ?? known?.rights ?? 'write', public_rights: publicRights ?? known?.public_rights ?? 'write', used: used ?? (rights ? undefined : known?.used) ?? at() });
+      else keys.forEach(access => access.shop === id && Object.assign(access, { rights: rights ?? access.rights, public_rights: publicRights ?? access.public_rights, used: used ?? access.used }));
       return { id, name: shop.name };
     },
 

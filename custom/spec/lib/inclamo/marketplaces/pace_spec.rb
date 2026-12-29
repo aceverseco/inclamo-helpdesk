@@ -21,6 +21,13 @@ RSpec.describe Inclamo::Marketplaces::Pace do
     expect(most).to be_between(62, 66)
   end
 
+  it 'begins a list of many shops at any time of its first interval' do
+    least, most = between { described_class.first_turn(feed) }
+
+    expect(least).to be_between(0, 5)
+    expect(most).to be_between(55, 60)
+  end
+
   it 'doubles the wait with each failure up to fifteen minutes, and spreads it only downwards' do
     longest = [120, 240, 480, 900, 900, 900]
 

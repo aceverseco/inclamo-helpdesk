@@ -34,7 +34,7 @@ RSpec.describe Inclamo::Marketplaces do
     end
 
     it 'leaves out a platform whose application is not set, or only half of it, and logs it once' do
-      described_class.instance_variable_get(:@reported).delete('olx')
+      described_class.instance_variable_get(:@reported).delete(%w[INCLAMO_MARKETPLACES olx])
       allow(Rails.logger).to receive(:warn)
 
       [{}, { OLX_UA_CLIENT_ID: '200001' }, { OLX_UA_CLIENT_SECRET: 'olx-secret-for-specs' }].each do |half|
@@ -49,12 +49,36 @@ RSpec.describe Inclamo::Marketplaces do
     # In a process of its own, because this one has started already.
     it 'is gone through once at the start, so that the log names what is left out before anybody opens a page' do
       start = 'require "./config/application"; Rails.application.config.logger = Logger.new($stdout); Rails.application.initialize!'
-      half = { 'RAILS_ENV' => 'test', 'INCLAMO_MARKETPLACES' => 'olx,prom', 'OLX_UA_CLIENT_ID' => '200001', 'OLX_UA_CLIENT_SECRET' => nil }
+      half = { 'RAILS_ENV' => 'test', 'INCLAMO_MARKETPLACES' => 'olx,prom', 'OLX_UA_CLIENT_ID' => '200001', 'OLX_UA_CLIENT_SECRET' => nil,
+               'INCLAMO_MARKETPLACE_PUBLIC' => 'prom,rozetka' }
 
       written, status = Open3.capture2e(half, RbConfig.ruby, '-e', start, chdir: Rails.root.to_s)
 
       expect(status).to be_success, written
       expect(written.scan(/INCLAMO_MARKETPLACES names .*/)).to match([/\AINCLAMO_MARKETPLACES names "olx", whose application is not set/])
+      expect(written.scan(/INCLAMO_MARKETPLACE_PUBLIC names .*/)).to match([/\AINCLAMO_MARKETPLACE_PUBLIC names "prom", whose public texts/])
+    end
+  end
+
+  describe '.public_platforms' do
+    def public_texts(value)
+      with_modified_env(INCLAMO_MARKETPLACE_PUBLIC: value) { described_class.public_platforms }
+    end
+
+    it 'is empty without the setting, and has a platform only where its public texts can be read' do
+      expect([public_texts(nil), public_texts(''), public_texts('*'), public_texts('prom')]).to all(eq([]))
+      expect(public_texts(' Rozetka, prom')).to eq(['rozetka'])
+    end
+
+    it 'decides which lists of a shop are read, whatever is offered for connection' do
+      shop = build(:inclamo_marketplace_connection, platform: 'rozetka')
+      read = lambda do |value|
+        with_modified_env(INCLAMO_MARKETPLACES: '', INCLAMO_MARKETPLACE_PUBLIC: value) { described_class.feeds(shop).map(&:key) }
+      end
+
+      expect([read.call(''), read.call('rozetka')]).to eq([%w[orders items], %w[orders items questions reviews]])
+      expect(with_modified_env(INCLAMO_MARKETPLACE_PUBLIC: 'rozetka') { described_class.feeds(build(:inclamo_marketplace_connection)).map(&:key) })
+        .to eq(described_class.adapter_class('prom').feeds(nil).map(&:key))
     end
   end
 

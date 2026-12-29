@@ -13,7 +13,7 @@ module Inclamo
     class Adapter
       include Values
 
-      PURPOSES = %i[check poll reply].freeze
+      PURPOSES = %i[check poll public reply].freeze
       COUNTERPARTS = %i[buyer platform_operator platform_support].freeze
 
       # --- The platform ---------------------------------------------------
@@ -52,7 +52,8 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # What is read of a shop: [Feed].
+      # What is read of a shop: [Feed]. The engine asks Marketplaces.feeds, which
+      # leaves out the public ones where the operator has not switched them on.
       def self.feeds(_connection)
         raise NotImplementedError
       end
@@ -63,11 +64,22 @@ module Inclamo
         []
       end
 
+      # Whether the shop may answer this question or review (Inclamo::MarketplaceThread)
+      # once and no more.
+      def self.answered_once?(_entry)
+        false
+      end
+
       # Whether the platform's dialogs are not read from here yet: so it is
       # while the adapter has no `list`. Its lists then wait for a version that
       # reads them.
       def self.reading_not_built?
         instance_method(:list).owner == Adapter
+      end
+
+      # Whether questions and reviews everybody reads can be read from here.
+      def self.public_texts?
+        instance_method(:public_page).owner != Adapter
       end
 
       # Whether a right comes with the role a key is made for: a key that lacks one
@@ -256,6 +268,25 @@ module Inclamo
       # that nothing left. ThreadClosed, NotFound: the dialog takes no message, or
       # there is none.
       def deliver(_thread, _unit)
+        raise NotImplementedError
+      end
+
+      # PublicPage `number`, from 1, of a public feed: the entries written at or
+      # after `since`, each with what stands under it.
+      def public_page(_feed, number:, since:)
+        raise NotImplementedError
+      end
+
+      # The PublicEntry of that name as the platform shows it now, or nil when it
+      # does not show it any more.
+      def public_entry(_external_id)
+        raise NotImplementedError
+      end
+
+      # Delivery of an answer under an entry, for which the engine gives its row: of
+      # it `external_id` and `subject_id` are the adapter's concern. The errors are
+      # those of `deliver`.
+      def answer(_entry, _text)
         raise NotImplementedError
       end
 

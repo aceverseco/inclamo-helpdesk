@@ -64,7 +64,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
 
     def feeds(_connection)
       [Inclamo::Marketplaces::Values::Feed.new(key: 'orders', seconds: 60),
-       Inclamo::Marketplaces::Values::Feed.new(key: 'reviews', seconds: 900, optional: true, public: true)]
+       Inclamo::Marketplaces::Values::Feed.new(key: 'reviews', seconds: 900, optional: true)]
     end
 
     # The first dialog that names a shop decides: '101:7' is dialog 7 of shop 101.

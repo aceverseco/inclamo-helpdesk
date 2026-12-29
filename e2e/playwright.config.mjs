@@ -27,6 +27,7 @@ export default defineConfig({
     'prom-bigl-chat.spec.mjs',
     'olx-connection.spec.mjs',
     'rozetka-chat.spec.mjs',
+    'rozetka-questions-and-reviews.spec.mjs',
   ],
   fullyParallel: false,
   workers: 1,

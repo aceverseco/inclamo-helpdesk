@@ -17,6 +17,7 @@ import {
   BookOpen,
   LayoutGrid,
   MessageSquareText,
+  MessageCircleQuestion,
   CircleHelp,
   Settings2,
   MoreHorizontal,
@@ -55,6 +56,7 @@ import {
   COMMENT_THREADS_ROUTE,
   FOLDER_ROUTE,
   FOLDER_CONVERSATION_ROUTE,
+  PUBLIC_TEXTS_ROUTE,
   PUBLICATIONS_ROUTE,
 } from '../routes';
 const props = defineProps({
@@ -92,6 +94,7 @@ const customers = computed(() => first('Contacts'));
 const knowledge = computed(() => first('Portals'));
 const publications = computed(() => first(PUBLICATIONS_ROUTE));
 const comments = computed(() => first(COMMENT_THREADS_ROUTE));
+const publicTexts = computed(() => first(PUBLIC_TEXTS_ROUTE));
 const inbox = computed(() => first('Inbox'));
 const queues = computed(() =>
   filterItemsByPermission(
@@ -122,6 +125,7 @@ const extraGroups = computed(() =>
           'Portals',
           PUBLICATIONS_ROUTE,
           COMMENT_THREADS_ROUTE,
+          PUBLIC_TEXTS_ROUTE,
         ].includes(item.name)
     )
     .map(item => ({ ...item, links: leaves([item]) }))
@@ -284,6 +288,18 @@ function selectQueue(key) {
     >
       <MessageSquareText />
       <span>{{ comments.label }}</span>
+    </RouterLink>
+    <RouterLink
+      v-if="publicTexts"
+      :to="publicTexts.to"
+      class="nav-row standalone"
+      :class="{ selected: route.name === PUBLIC_TEXTS_ROUTE }"
+      :aria-current="route.name === PUBLIC_TEXTS_ROUTE ? 'page' : undefined"
+      :title="publicTexts.label"
+      data-testid="inclamo-nav-public-texts"
+    >
+      <MessageCircleQuestion />
+      <span>{{ publicTexts.label }}</span>
     </RouterLink>
     <div class="nav-heading channel-heading">
       {{ t('WORKSPACE.CHANNELS') }}

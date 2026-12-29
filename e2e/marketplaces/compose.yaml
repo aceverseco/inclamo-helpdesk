@@ -74,6 +74,9 @@ x-environment: &environment
   INCLAMO_MARKETPLACE_OLX_URL: http://stand-in-marketplaces:8094/olx
   INCLAMO_MARKETPLACE_PROM_URL: http://stand-in-marketplaces:8094/prom
   INCLAMO_MARKETPLACE_ROZETKA_URL: http://stand-in-marketplaces:8094/rozetka
+  # The platforms whose public questions and reviews are read. One scenario is
+  # about an installation without it: run.sh starts the helpdesk again so.
+  INCLAMO_MARKETPLACE_PUBLIC: ${MARKETPLACES_PUBLIC-rozetka}
 
 x-app: &app
   image: ${HELPDESK_IMAGE:?Set the image to test}
@@ -108,6 +111,17 @@ services:
       <<: *environment
       FRONTEND_URL: http://helpdesk-unlisted:3000
       INCLAMO_MARKETPLACES: ''
+      INCLAMO_MARKETPLACE_PUBLIC: ''
+  # The operator of the installation, who runs commands in it (operator.rb).
+  operator:
+    <<: *app
+    command: ['ruby', '/operator/operator.rb']
+    environment:
+      <<: *environment
+      PORT: 8095
+    volumes:
+      - storage:/app/storage
+      - ./operator.rb:/operator/operator.rb:ro
   postgres:
     image: pgvector/pgvector:pg16
     # Nothing here need outlive a power cut, and a slow disk must not hold a test up.
@@ -158,6 +172,7 @@ services:
       E2E_UNLISTED_URL: http://helpdesk-unlisted:3000
       E2E_MARKETPLACES_URL: http://stand-in-marketplaces:8094
       E2E_AGENT_URL: http://stand-in-agent:8090
+      E2E_OPERATOR_URL: http://operator:8095
       E2E_OUTPUT: /out
     volumes:
       - ${MARKETPLACES_OUTPUT:-../../build/marketplaces}:/out

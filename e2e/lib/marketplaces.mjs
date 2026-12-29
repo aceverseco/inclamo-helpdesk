@@ -149,6 +149,27 @@ export const rozetka = {
   // What its check says of a reply that waits for it, under the setting
   // `moderation: 'waits'`: passes, blocks or moderator_blocks.
   decide: (message, verdict) => control('POST', 'rozetka/decide', { message, verdict }),
+
+  // What everybody reads there. A buyer's question (the usual `kind`), a review of
+  // a product (`review`) or of the shop (`shop_review`), with the fields of
+  // platforms/rozetka-public.mjs: { id, order, email, phone }. `public_rights` of
+  // `shop` say what its key may do with them.
+  entry: (shopId, fields = {}) => control('POST', 'rozetka/entries', { shop: shopId, ...fields }),
+  // Somebody writes under it: a buyer, or the shop in its cabinet.
+  comment: (entry, text, fields = {}) => control('POST', 'rozetka/comments', { entry, text, ...fields }),
+  // What Rozetka decides of a text: publishes, blocks or vanishes.
+  verdict: (id, verdict, reason) => control('POST', 'rozetka/verdict', { id, verdict, reason }),
+  // The entry as it stands there, the oldest text first: [{ id, author, text, status }].
+  texts: async entry => (await control('POST', 'rozetka/entry', { id: entry })).texts,
+  // The searches of the public lists: the calls of one entry name it as `thread`.
+  publicSearches: async shopId => (await rozetka.requests({ shop: shopId })).filter(({ call }) => ['item_comments', 'market_reviews'].includes(call)),
+  // Returns when both lists were read `times` times from now on. The reviews come
+  // second, and what a reading brought is filed when the next begins.
+  readPublic: async (shopId, times = 1) => {
+    const begun = async () => (await rozetka.publicSearches(shopId)).filter(({ call, thread, query }) => call === 'item_comments' && !thread && query.page === '1').length;
+    const before = await begun();
+    await eventually(begun, count => count > before + times, { ...WAIT, every: 250 });
+  },
 };
 
 // Epicentr, where a dialog is an order with the comments on it, and nobody but the
@@ -289,6 +310,15 @@ export async function signInToBoth(page, user) {
   await signIn(page, user);
   const { name, value } = (await page.context().cookies()).find(cookie => cookie.name === 'cw_d_session_info');
   await page.context().addCookies([{ name, value, url: unlistedUrl() }]);
+}
+
+// The operator of the installation runs a command of the guides in it
+// (e2e/marketplaces/operator.rb): { status, said }.
+export async function operatorRuns(command, values) {
+  const response = await fetch(process.env.E2E_OPERATOR_URL || 'http://operator:8095', { method: 'POST', body: JSON.stringify({ command, values }) });
+  const answer = await response.json();
+  expect(response.status, JSON.stringify(answer)).toBe(200);
+  return answer;
 }
 
 // --- The connections of an account, through its API ------------------------------

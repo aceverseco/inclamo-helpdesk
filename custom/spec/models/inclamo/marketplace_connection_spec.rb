@@ -218,6 +218,32 @@ RSpec.describe Inclamo::MarketplaceConnection do
       expect(kept.map(&:reload)).to all(have_attributes(seen_marker: 'old', read_marker: 'old', failures: 0, read_after: nil))
     end
 
+    # Or an erased text would come in again with the next key, and nobody would
+    # know of the answer.
+    it 'keeps a question that was here before the key, or that has an erased text or an answer of ours' do
+      question = ->(**fields) { create(:inclamo_marketplace_thread, :question, connection: record, shown_at: 1.minute.ago, **fields) }
+      earlier = question.call(created_at: 1.day.ago)
+      erased, answered, brought = Array.new(3) { question.call }
+      [earlier, brought].each { |entry| create(:inclamo_marketplace_public_text, thread: entry) }
+      create(:inclamo_marketplace_public_text, :of_shop, thread: brought)
+      create(:inclamo_marketplace_public_text, thread: erased, author_name: nil, text: nil, erased_at: 1.minute.ago)
+      create(:inclamo_marketplace_public_text, :unnamed, thread: answered)
+
+      record.undo_key!
+
+      expect(record.threads.reload).to contain_exactly(earlier, erased, answered)
+      expect([earlier, erased, answered].map { |entry| entry.public_texts.count }).to eq([1, 1, 1])
+    end
+
+    # Its messages are still to be filed: nothing of it is here.
+    it 'sees a dialog anew that was here before the key and of which nothing was filed' do
+      dialog(shown_at: 1.minute.ago, created_at: 1.day.ago)
+
+      record.undo_key!
+
+      expect(record.threads.reload).to be_empty
+    end
+
     it 'takes each list back to where it stood when the key was entered' do
       feed = record.feeds.first
       feed.update!(cursor: '900', cursor_at_key: '500', baseline_at: 1.day.ago)
