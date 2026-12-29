@@ -41,7 +41,8 @@ module Inclamo
 
         # A conversation that begins with the first of `fresh`, and shows `past`
         # above it as seen. `answered`: the shop has answered on the platform.
-        def open(contact_inbox, past, fresh, answered:)
+        # `line`: what the helpdesk says above all of it, or nil.
+        def open(contact_inbox, past, fresh, answered:, line: nil)
           channel = Marketplaces.adapter_class(@thread.connection.platform).channel(@thread.site)
           @conversation = Conversation.new(
             account: contact_inbox.inbox.account, inbox: contact_inbox.inbox, contact: contact_inbox.contact, contact_inbox: contact_inbox,
@@ -50,6 +51,7 @@ module Inclamo
           begin_with_the_team if answered
           @conversation.save!
           @thread.update!(conversation_id: @conversation.id, buyer_id: contact_inbox.source_id, untold: true)
+          Past.new(@conversation, @form, @keys).begin_with(line, before: (past.first || fresh.first).at) if line
           write_past(past)
         end
 

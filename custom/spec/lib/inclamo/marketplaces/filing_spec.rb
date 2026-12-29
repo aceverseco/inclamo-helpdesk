@@ -246,18 +246,81 @@ RSpec.describe Inclamo::Marketplaces::Filing do
     end
   end
 
-  it "has the platform's operator on the other side where the dialogs are with him" do
-    test_market.other_side = :platform_operator
-    connect_ai_agent(account, [inbox])
-    market.write('101:7', 'A buyer asks when it leaves.', author: :platform, at: 30.seconds.ago)
-    market.set_buyer('101:7', nil)
+  describe "with the platform's own people on the other side" do
+    before { test_market.other_side = :platform_operator }
 
-    poll
+    let(:line) { ['activity', 'An operator of Test Market writes here. The buyer does not see this conversation.'] }
 
-    expect(shown).to eq([['incoming', 'A buyer asks when it leaves.']])
-    expect(conversation.contact.name).to eq('Operator of Test Market')
-    expect(lines.sole.sender).to eq(conversation.contact)
-    expect(turns.call.size).to eq(1)
+    def operator_writes(id, text, **)
+      market.write(id, text, author: :platform, **)
+    end
+
+    it 'says so above the first message, and has them as one contact whom the AI agent answers' do
+      connect_ai_agent(account, [inbox])
+      operator_writes('101:7', 'A buyer asks when it leaves.', at: 30.seconds.ago)
+
+      poll
+
+      expect(shown).to eq([line, ['incoming', 'A buyer asks when it leaves.']])
+      expect(conversation.contact).to have_attributes(name: 'Operator of Test Market', phone_number: nil, custom_attributes: {})
+      expect(lines.last.sender).to eq(conversation.contact)
+      expect(lines.first).to have_attributes(sender: nil, source_id: nil, created_at: be < lines.last.created_at)
+      expect(dialog('101:7').message_keys.count).to eq(1)
+      expect(turns.call.size).to eq(1)
+    end
+
+    it 'has one contact for every dialog of the shop, whatever buyer the platform names, and leaves it the name a person gave' do
+      operator_writes('101:7', 'About one order.')
+      poll
+      conversation.contact.update!(name: 'The call centre')
+      operator_writes('101:8', 'About another.', at: 30.seconds.from_now)
+      market.write('101:7', 'And again.', author: :platform, at: 40.seconds.from_now)
+
+      poll_again
+
+      expect(conversation('101:8').contact).to eq(conversation.contact)
+      expect(conversation.contact.reload.name).to eq('The call centre')
+      expect(account.contacts.count).to eq(1)
+      expect(shown.count(line)).to eq(1)
+      expect(shown('101:8').first).to eq(line)
+    end
+
+    it 'names whoever wrote each message, of the past too, and says it in the language of the account' do
+      account.update!(locale: 'uk')
+      operator_writes('101:7', 'Long ago', author_id: 71, author_name: 'Alex Example', at: 3.days.ago)
+      operator_writes('101:7', 'Is it in stock?', author_id: 72, author_name: " Kim\u0000 Example ")
+      market.write('101:7', 'It is.', author: :shop, author_id: 73, author_name: 'Sam Example', at: 1.second.from_now)
+      operator_writes('101:7', 'Good', at: 2.seconds.from_now)
+
+      poll_again
+
+      expect(shown.first).to eq(['activity', 'Тут пише оператор Test Market. Покупець не бачить цієї розмови.'])
+      expect(conversation.contact.name).to eq('Оператор Test Market')
+      expect(lines.drop(1).map { |one| one.content_attributes['inclamo_author'] })
+        .to eq([{ 'id' => '71', 'name' => 'Alex Example' }, { 'id' => '72', 'name' => 'Kim Example' }, { 'id' => '73', 'name' => 'Sam Example' }, nil])
+    end
+
+    it 'has none of it with a buyer on the other side' do
+      test_market.other_side = :buyer
+      market.write('101:7', 'Is it in stock?', author_id: 5, author_name: 'Pat Example')
+
+      poll
+
+      expect(shown).to eq([['incoming', 'Is it in stock?']])
+      expect(lines.sole.content_attributes).to eq({})
+      expect(conversation.contact.name).to eq('Pat Example')
+    end
+
+    it "takes a platform's own words where it has them" do
+      I18n.backend.store_translations(:en, inclamo: { marketplaces: { platforms: { test: { contact: 'Test operator', opening: 'About order %{subject}.' } } } })
+      market.write('101:7', 'Is it in stock?', author: :platform, subject: Inclamo::Marketplaces::Values::Subject.new(type: 'order', id: '900', title: nil, url: nil))
+
+      poll
+
+      expect([shown.first.last, conversation.contact.name]).to eq(['About order 900.', 'Test operator'])
+    ensure
+      I18n.backend.reload!
+    end
   end
 
   it 'opens no conversation by the lines of a machine alone, and shows them above the first message of somebody' do

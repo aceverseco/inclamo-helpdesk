@@ -68,7 +68,19 @@ module Inclamo
         # The shop's own words, written outside the helpdesk, count as a
         # person's answer; the page shows where they were written.
         def marks(entry)
-          entry.from_shop? ? { 'external_echo' => true, 'inclamo_written_on' => @words.platform } : {}
+          marks = entry.from_shop? ? { 'external_echo' => true, 'inclamo_written_on' => @words.platform } : {}
+          author = author(entry.message)
+          author ? marks.merge('inclamo_author' => author) : marks
+        end
+
+        # Many people of the platform's write to a shop, and all of them are one
+        # contact: the page names each over his message. With a buyer on the other
+        # side the contact has the name.
+        def author(message)
+          return if @counterpart == :buyer || message.unreadable
+
+          name = message.author_name.to_s.scrub.delete("\u0000").squish.first(MAX_NAME).presence
+          { 'id' => message.author_id&.to_s, 'name' => name }.compact.presence
         end
       end
     end

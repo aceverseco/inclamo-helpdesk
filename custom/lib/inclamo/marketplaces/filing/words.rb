@@ -50,6 +50,13 @@ module Inclamo
           I18n.available_locales.any? { |locale| I18n.exists?(name_key, locale) && I18n.t(name_key, locale: locale, platform: platform) == name }
         end
 
+        # The first line of a conversation with the platform's own people: who is on
+        # the other side, and that the buyer is not. `subject` is the number of what
+        # the dialog is about.
+        def opening(subject)
+          say(own_key('opening') || "#{SCOPE}.messages.opening.#{@adapter.counterpart}", subject: subject)
+        end
+
         def phone_attribute
           say("#{SCOPE}.contact.phone")
         end
@@ -61,7 +68,13 @@ module Inclamo
         end
 
         def name_key
-          "#{SCOPE}.contact.#{@adapter.counterpart}"
+          own_key('contact') || "#{SCOPE}.contact.#{@adapter.counterpart}"
+        end
+
+        # A platform whose name does not fit the common sentence has its own.
+        def own_key(name)
+          key = "#{SCOPE}.platforms.#{@adapter.key}.#{name}"
+          key if I18n.exists?(key, :en)
         end
 
         # The account's language where these words are in it, else English.

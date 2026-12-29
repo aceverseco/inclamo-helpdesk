@@ -169,3 +169,8 @@ export const subjectLink = subject => {
 // message's content attributes as Chatwoot's bubble has them.
 export const writtenOn = attributes =>
   attributes?.externalEcho && attributes.inclamoWrittenOn ? t('MARKETPLACES.WRITTEN_ON', { platform: attributes.inclamoWrittenOn }) : '';
+
+// Many people of a marketplace's staff write to a shop as one contact, and a
+// colleague answers there under a name of his own: each message has the name the
+// marketplace gave it.
+export const authorOf = attributes => attributes?.inclamoAuthor?.name || '';

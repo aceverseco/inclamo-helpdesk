@@ -9,6 +9,9 @@ module Inclamo
       class OtherSide
         PHONE = 'marketplace_phone'
         MAX_NAME = 255
+        # The one contact of a shop for all the people of the platform's who write
+        # to it: their number of a buyer.
+        SERVICE = 'counterpart'
 
         # `source_id` is the platform's number; `buyer` a Values::Buyer or nil.
         def initialize(inbox, words, source_id, buyer)
