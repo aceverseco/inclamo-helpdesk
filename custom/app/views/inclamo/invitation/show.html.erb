@@ -35,6 +35,6 @@
     <% end %>
     <p class="mt-4 text-sm text-n-slate-11"><%= t("#{texts}.decline") %></p>
   <% else %>
-    <%= link_to t("#{texts}.to_login"), Inclamo::GoogleSignIn.login_page, class: "text-sm text-n-blue-11 underline" %>
+    <%= link_to t("#{texts}.to_login"), Inclamo::GoogleSignIn.login_page(language: language), class: "text-sm text-n-blue-11 underline" %>
   <% end %>
 <% end %>

@@ -39,7 +39,7 @@ class Inclamo::InvitationController < ActionController::Base
     note outcome
     case outcome
     when :accepted, :member then go_to_account
-    when :welcome then go_to_login_page
+    when :welcome then go_to_login_page(:account_ready)
     else draw_for outcome, lacking: result&.lacking
     end
   end
@@ -86,22 +86,25 @@ class Inclamo::InvitationController < ActionController::Base
   def draw(notice, status, lacking: nil, minutes: nil)
     language = Inclamo::WebsiteSignUp::Language.of(invitation&.language, request.headers['Accept-Language'])
     page = { invitation: (invitation unless notice == :gone), secret: secret, notice: notice, name: field(:name) || invitation&.name,
-             lacking: lacking, minutes: minutes }
+             lacking: lacking, minutes: minutes, language: language }
     I18n.with_locale(language) { render 'inclamo/invitation/show', formats: [:html], status: status, locals: page }
   end
 
-  # The dashboard opens the account for a person who is signed in in this
-  # browser, and its login page for anybody else.
+  # The account, where somebody is signed in; in any other browser the login
+  # page, which opens the account after the sign-in.
   def go_to_account
+    return go_to_login_page unless Inclamo::Provisioning::EntrySession.user_of(request)
+
     head :found, location: Inclamo::WebsiteSignUp.first_page(invitation.account_id, made: false)
   end
 
-  # With the word that the account is ready, for a person who has a password
-  # from this moment on. A session this browser still has is another user's, and
-  # the login page would not be shown to it.
-  def go_to_login_page
+  # In the language of the letter, and with the word that the account is ready
+  # for a person who has a password from this moment on. The login page is not
+  # shown to a browser that keeps a session; one that it still has here is over,
+  # or another user's.
+  def go_to_login_page(word = nil)
     cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
-    head :found, location: Inclamo::GoogleSignIn.login_page(:account_ready, language: invitation.language, account_id: invitation.account_id)
+    head :found, location: Inclamo::GoogleSignIn.login_page(word, language: invitation.language, account_id: invitation.account_id)
   end
 
   def note(outcome)

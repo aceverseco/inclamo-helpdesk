@@ -27,9 +27,10 @@ RSpec.describe 'The page of an invitation', type: :request do
     Inclamo::Invitation.order(:id).map(&:attributes)
   end
 
-  def expect_in_the_account
+  # On the way there: over the login page, unless this browser has a session.
+  def expect_in_the_account(over: "/app/login?locale=en&sso_account_id=#{account.id}")
     expect(response).to have_http_status(:found)
-    expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
+    expect(response.location).to eq(over)
     expect(member?(account, sam)).to be(true)
   end
 
@@ -37,7 +38,7 @@ RSpec.describe 'The page of an invitation', type: :request do
     expect(response).to have_http_status(:gone)
     expect(said).to start_with('This invitation no longer works.')
     expect(page.at_css('form')).to be_nil
-    expect(page.at_css('main a')['href']).to eq('/app/login')
+    expect(page.at_css('main a')['href']).to eq('/app/login?locale=en')
     expect(member?(account, sam)).to be(false)
   end
 
@@ -116,6 +117,27 @@ RSpec.describe 'The page of an invitation', type: :request do
       expect_in_the_account
       open_invitation(link)
       expect_in_the_account
+    end
+
+    it 'opens the account where the person is signed in, and leaves the session as it is' do
+      cookies['cw_d_session_info'] = sam.create_new_auth_token.to_json
+
+      say_yes(link)
+      expect_in_the_account over: "/app/accounts/#{account.id}/dashboard"
+      expect(response.headers['set-cookie'].to_s).not_to include('cw_d_session_info')
+
+      open_invitation(link)
+      expect_in_the_account over: "/app/accounts/#{account.id}/dashboard"
+    end
+
+    it 'leads to the login page in the letter\'s language, also where a session is over' do
+      sam.update!(ui_settings: { 'locale' => 'uk' })
+      cookies['cw_d_session_info'] = sam.create_new_auth_token.merge('access-token' => 'over').to_json
+
+      say_yes(link)
+
+      expect_in_the_account over: "/app/login?locale=uk&sso_account_id=#{account.id}"
+      expect(cookies['cw_d_session_info']).to be_blank
     end
 
     it 'lets the account ask of the person what it asks of its members' do
@@ -236,6 +258,7 @@ RSpec.describe 'The page of an invitation', type: :request do
       open_invitation("https://helpdesk.example.test#{InvitationRequests::PAGE}/x", headers: { 'Accept-Language' => 'uk-UA,uk;q=0.9' })
 
       expect(said).to start_with('Це запрошення вже не діє.')
+      expect(page.at_css('main a')['href']).to eq('/app/login?locale=uk')
     end
   end
 

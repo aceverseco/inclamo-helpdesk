@@ -86,7 +86,7 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
 
       expect { join(name: 'Another Name', password: 'Another1!') }.to not_change(User, :count).and not_change(AccountUser, :count)
 
-      expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
+      expect(response.location).to eq("/app/login?locale=en&sso_account_id=#{account.id}")
       expect(stored(kate)).to eq(before)
     end
 
@@ -184,7 +184,7 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
       expect(page.at_css("[name='invitation[password]']")).to be_nil
       join(password: 'Another1!')
 
-      expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
+      expect(response.location).to eq("/app/login?locale=en&sso_account_id=#{account.id}")
       expect(stored(kate)).to eq(before)
       expect(kate.accounts).to contain_exactly(own, account)
     end

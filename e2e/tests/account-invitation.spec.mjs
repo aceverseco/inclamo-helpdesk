@@ -66,6 +66,9 @@ const people = async account => (await account.get('/agents')).body.map(member =
 const accountsOf = async api => Object.fromEntries((await api.accounts()).map(account => [account.id, account.role]));
 const notice = page => page.locator('#invitation-notice');
 const accept = page => page.getByRole('button', { name: 'Accept the invitation' });
+// Where a yes leads in a browser without a session: over the login page to the
+// account. `word` is what the page is told besides.
+const loginPageOf = ({ accountId }, word = '') => `${helpdesk}/app/login?${word}locale=en&sso_account_id=${accountId}`;
 const toast = (page, words) => expect(page.getByText(words, { exact: true })).toBeVisible();
 
 // The page of the agents, with the administrator signed in.
@@ -301,8 +304,12 @@ test.describe('The page asks, and the press of its button is the yes', () => {
     await expect(page.locator('main')).toContainText('The account may require you to sign in with a second factor');
     await accept(page).click();
 
-    await expect(page).toHaveURL(/\/app\/login(\?|$)/, { timeout: 45_000 });
+    await expect(page).toHaveURL(loginPageOf(anna), { timeout: 45_000 });
     expect((await page.context().cookies()).filter(({ name }) => name === 'cw_d_session_info')).toEqual([]);
+    await page.locator('input[name="email_address"]').fill(boris.email);
+    await page.locator('input[name="password"]').fill(boris.password);
+    await page.getByTestId('submit_button').click();
+    await expect(page).toHaveURL(new RegExp(`/app/accounts/${anna.accountId}(/|$)`), { timeout: 45_000 });
     expect(await accountsOf(await personApi(boris.email, boris.password))).toEqual({ [boris.accountId]: 'administrator', [anna.accountId]: 'administrator' });
     expect(await people(anna.account)).toEqual([anna.email, boris.email].sort());
     made.answered = link;
@@ -320,7 +327,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
     await page.getByLabel('Password').fill(PASSWORD);
     await accept(page).click();
 
-    await expect(page).toHaveURL(/\/app\/login(\?|$)/, { timeout: 45_000 });
+    await expect(page).toHaveURL(loginPageOf(olga, 'error=account-ready&'), { timeout: 45_000 });
     await toast(page, ACCOUNT_READY);
     expect((await page.context().cookies()).filter(({ name }) => name === 'cw_d_session_info')).toEqual([]);
     const api = await personApi(email, PASSWORD);
@@ -368,7 +375,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
     for (const method of ['HEAD', 'GET', 'GET', 'GET']) expect((await fetch(link, { method })).ok).toBe(true);
 
     expect(await people(mallory.account)).toEqual([mallory.email]);
-    expect(await sayYes(link)).toEqual({ status: 302, location: expect.stringContaining(`/app/accounts/${mallory.accountId}/`) });
+    expect(await sayYes(link)).toEqual({ status: 302, location: `/app/login?locale=en&sso_account_id=${mallory.accountId}` });
     expect(await people(mallory.account)).toEqual([petro.email, mallory.email].sort());
     const { id } = await petro.api.profile();
     expect((await mallory.account.delete(`/agents/${id}`)).status).toBe(200);
