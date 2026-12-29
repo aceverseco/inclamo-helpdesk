@@ -64,7 +64,9 @@ RSpec.describe 'Website sign-up: the log of the way by e-mail', type: :request d
 
     waiting = link
     allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_raise(ActiveRecord::RecordNotFound, email)
-    expect(outcomes_of { choose_password(waiting) }).to eq(['no account was made: ActiveRecord::RecordNotFound', 'not_made'])
+    log = nil
+    expect(outcomes_of { log = logged { choose_password(waiting) } }).to eq(['not_made'])
+    expect(log).to include("[inclamo] website account not made: ActiveRecord::RecordNotFound\n")
     expect(outcomes_of { travel_to(25.hours.from_now) { open_link(waiting) } }).to eq(['link_too_old'])
   end
 

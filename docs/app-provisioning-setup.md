@@ -1035,7 +1035,7 @@ up here, and keeps the address it asks about others out of the log.
 | `too_many_today` | The day's number is reached |
 | `refused` | Chatwoot would not let this user sign in |
 | `closed` | Sign-up was closed while the person was at Google, or while their letter waited |
-| `not_made` | Making the account failed and nothing of it is left. The line before it names the error's class |
+| `not_made` | Making the account failed and nothing of it is left. The line `[inclamo] website account not made: ...` before it names the error's class |
 
 The other outcomes are those of the table above, such as `declined`. An attempt with
 Google that is older than 15 minutes, or was used already, is no longer known as one

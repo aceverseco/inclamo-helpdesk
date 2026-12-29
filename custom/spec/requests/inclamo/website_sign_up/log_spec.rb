@@ -113,7 +113,8 @@ RSpec.describe 'Website sign-up: the log', type: :request do
     end
 
     allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_raise(ActiveRecord::RecordNotFound, email)
-    expect(line_with).to eq('outcome: not_made')
+    log = logged { expect(line_with).to eq('outcome: not_made') }
+    expect(log).to include("[inclamo] website account not made: ActiveRecord::RecordNotFound\n")
 
     create(:user, email: email)
     allow_any_instance_of(User).to receive(:active_for_authentication?).and_return(false) # rubocop:disable RSpec/AnyInstance

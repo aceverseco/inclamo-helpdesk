@@ -164,6 +164,12 @@ module Inclamo
         Rails.logger.info("[inclamo sign-up] #{line.compact.join(', ')}")
       end
 
+      # What kept an account from being made, beside the attempt's one line: the
+      # class only, since the database's message may hold the email.
+      def note_failure(error)
+        Rails.logger.error("[inclamo] website account not made: #{error.class}")
+      end
+
       private
 
       def shared_settings

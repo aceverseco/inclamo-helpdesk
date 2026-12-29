@@ -48,8 +48,7 @@ module Inclamo
       rescue Admission::NotMade => e
         not_made(e.outcome)
       rescue StandardError => e
-        # The class only: the database's message may hold the email.
-        Rails.logger.error("[inclamo sign-up] no account was made: #{e.class}")
+        WebsiteSignUp.note_failure(e)
         Result.new(outcome: :not_made)
       end
 

@@ -156,7 +156,7 @@ Every attempt to sign up SHALL pass the captcha before the person is sent to Goo
 
 ### Requirement: Attempts are recorded without personal data
 
-The helpdesk SHALL write one log line for each attempt to sign up that came back from Google and each one it refused before, and by e-mail one for each request for a letter, for what became of the letter and for each password sent, with the outcome and, when there are any, the numbers of the user and the account. The line SHALL NOT hold an email, a name, a website's address, Google's answer or a secret, and neither SHALL the request log.
+The helpdesk SHALL write one log line for each attempt to sign up that came back from Google and each one it refused before, and by e-mail one for each request for a letter, for what became of the letter and for each password sent, with the outcome and, when there are any, the numbers of the user and the account. When an account could not be made, a line of its own SHALL name the kind of the error besides. No line SHALL hold an email, also not as a digest anybody can make, a name, a website's address, Google's answer or a secret, and neither SHALL the request log. No picture SHALL be looked up by the email of a person who signed up on the page.
 
 #### Scenario: An outcome is looked up
 
