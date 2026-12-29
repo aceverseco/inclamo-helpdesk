@@ -25,6 +25,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [app-store-erasure](app-store-erasure/spec.md)
 - [app-storefront-chat](app-storefront-chat/spec.md)
 - [call-conversations](call-conversations/spec.md)
+- [changed-address](changed-address/spec.md)
 - [conversation-order-panel](conversation-order-panel/spec.md)
 - [default-website-widget](default-website-widget/spec.md)
 - [google-sign-in](google-sign-in/spec.md)

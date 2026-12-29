@@ -8,6 +8,6 @@ export const WEBSITE_SIGN_UP_PATH = '/inclamo/sign-up';
 export const offersWebsiteSignUp = () => window.globalConfig?.INCLAMO_WEBSITE_SIGN_UP === true;
 
 // What the login page says to a person whom the link of a letter sent there, by
-// the `error` in the page's address (Inclamo::WebsiteSignUp::LOGIN_PAGE), which
+// the `error` in the page's address (Inclamo::WebsiteSignUp.login_page), which
 // is the one word Chatwoot's page takes. Undefined for any other code.
 export const websiteSignUpMessage = code => (code === 'account-ready' ? t('WEBSITE_SIGN_UP.ACCOUNT_READY') : undefined);

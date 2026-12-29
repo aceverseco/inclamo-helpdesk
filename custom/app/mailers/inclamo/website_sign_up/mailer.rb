@@ -23,7 +23,7 @@ class Inclamo::WebsiteSignUp::Mailer < ActionMailer::Base
   end
 
   def known_person(email, language)
-    letter(:known_person, email, language, Inclamo::GoogleSignIn::LOGIN_PAGE)
+    letter(:known_person, email, language, Inclamo::WebsiteSignUp.login_page(language: language))
   end
 
   private

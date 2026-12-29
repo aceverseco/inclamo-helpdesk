@@ -366,7 +366,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       expect { sign_up_by_email }.not_to change(Account, :count)
 
-      expect_sent_to_sign_in
+      expect_sent_to_sign_in made: own_account
       expect(person.tokens).to be_blank
       post '/auth/sign_in', params: { email: email, password: password }, as: :json
       expect(response).to have_http_status(:partial_content)
@@ -407,7 +407,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect { press_the_button(link_for(website: 'Example.com/shop', lang: 'uk')) }
         .to change(Account, :count).by(1).and not_change(User, :count)
 
-      expect_sent_to_sign_in
+      expect_sent_to_sign_in made: own_account, locale: 'uk'
       expect_not_kept_by_the_browser
       expect(stored(colleague)).to eq(before)
       expect(places).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
@@ -431,16 +431,20 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       choose_password(link_for, 'AnotherPassword1!', name: 'Somebody Else')
 
-      expect_sent_to_sign_in
+      expect_sent_to_sign_in made: own_account
       expect(stored(colleague)).to eq(before)
       expect(Inclamo::WebsiteAccount.count).to eq(1)
     end
 
     it 'gets one account by two presses and two letters, and the same page after each' do
-      links = [link_for, link_for]
+      links = [link_for, link_for(lang: 'uk')]
 
-      expect { links.push(links.first).each { |link| press_the_button(link) && expect_sent_to_sign_in } }
-        .to change(Inclamo::WebsiteAccount, :count).by(1)
+      expect { press_the_button(links.first) }.to change(Inclamo::WebsiteAccount, :count).by(1)
+      expect_sent_to_sign_in made: own_account
+      expect { press_the_button(links.last) }.not_to change(Inclamo::WebsiteAccount, :count)
+      expect_sent_to_sign_in locale: 'uk'
+      expect { press_the_button(links.first) }.not_to change(Inclamo::WebsiteAccount, :count)
+      expect_sent_to_sign_in
 
       ask_for_letter
       send_letters
@@ -471,7 +475,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       press_the_button(link_for)
 
-      expect(response.location).to eq('/app/login?error=account-ready')
+      expect(response.location).to start_with('/app/login?error=account-ready&')
       expect(cookies['cw_d_session_info']).to be_blank
     end
   end
@@ -538,6 +542,16 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(cookies['cw_d_session_info']).to eq(session)
     end
 
+    it 'reads the login page in the language they signed up in, also by a used link and in a browser of another' do
+      link = link_for(lang: 'uk')
+      choose_password(link)
+      reset!
+
+      open_link(link)
+
+      expect_sent_to_sign_in locale: 'uk'
+    end
+
     it 'does not get another password by the link of another letter' do
       first = link_for
       second = link_for
@@ -559,7 +573,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       choose_password(link)
 
-      expect(response.location).to eq('/app/login?error=account-ready')
+      expect(response.location).to eq('/app/login?error=account-ready&locale=en')
       expect(cookies['cw_d_session_info']).to be_blank
     end
   end

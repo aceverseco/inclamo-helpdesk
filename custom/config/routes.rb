@@ -52,6 +52,13 @@ constraints(->(_request) { Inclamo::Provisioning.enabled? }) do
   post '/inclamo/invitation', to: 'inclamo/invitation#create', format: false
 end
 
+# The letter to a person's new e-mail address links to a page of the dashboard,
+# which finishes the change as it opens. Where that person is not signed in it
+# would finish nothing, and this page says what to do (Inclamo::ChangedAddress).
+constraints(->(request) { Inclamo::ChangedAddress.elsewhere?(request) }) do
+  get '/app/auth/confirmation', to: 'inclamo/changed_address#show', format: false
+end
+
 # Signing in with Google (Inclamo::GoogleSignIn): where the login page's button
 # leads, and where Google sends the person's browser back to. Whether they are
 # open is asked at each request; closed, they are unknown addresses.

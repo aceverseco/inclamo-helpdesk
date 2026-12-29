@@ -13,8 +13,8 @@ module Inclamo
     # job is given (LetterJob). The job then makes the link: 256 random bits
     # that say nothing about the person. The registration is kept under a digest
     # of them, so whoever reads Redis has no link. A letter sent again has a new
-    # link, and both work. Of a used link only that is kept, for as long: its
-    # owner has an account and is led to sign in.
+    # link, and both work. Of a used link only that and the language are kept, for
+    # as long: its owner has an account and is led to sign in.
     class Registration
       LIFETIME = 24.hours
       WAITING = 'INCLAMO_SIGN_UP_LETTER::%<name>s'
@@ -50,12 +50,16 @@ module Inclamo
 
         def use_up(secret)
           registration = of_link(secret)
-          ::Redis::Alfred.set(linked(secret), USED, ex: registration.seconds_left) if registration
+          ::Redis::Alfred.set(linked(secret), "#{USED} #{registration.language}", ex: registration.seconds_left) if registration
+        end
+
+        def language_of_used(secret)
+          ::Redis::Alfred.get(linked(secret)).to_s.split.second
         end
 
         # Why there is none for a link.
         def missing(secret)
-          SECRET.match?(secret.to_s) && ::Redis::Alfred.get(linked(secret)) == USED ? :link_used : :link_too_old
+          SECRET.match?(secret.to_s) && ::Redis::Alfred.get(linked(secret)).to_s.start_with?(USED) ? :link_used : :link_too_old
         end
 
         def linked(secret)
@@ -66,7 +70,7 @@ module Inclamo
 
         def read(key)
           raw = ::Redis::Alfred.get(key)
-          registration = new(JSON.parse(raw)) if raw && raw != USED
+          registration = new(JSON.parse(raw)) if raw && !raw.start_with?(USED)
           registration if registration&.seconds_left&.positive?
         end
       end

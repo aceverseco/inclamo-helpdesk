@@ -59,9 +59,11 @@ module GoogleSignInRequests
     come_back
   end
 
-  def expect_login_page(error)
+  # `locale` is the language of the sign-up page an attempt came from.
+  def expect_login_page(error, locale: nil)
     expect(response).to have_http_status(:found)
-    expect(response.location).to eq(error ? "/app/login?error=#{error}" : '/app/login')
+    query = { error: error, locale: locale }.compact
+    expect(response.location).to eq(query.empty? ? '/app/login' : "/app/login?#{query.to_query}")
     expect(dashboard_session).to be_nil
   end
 

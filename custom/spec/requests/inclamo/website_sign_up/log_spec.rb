@@ -20,6 +20,10 @@ RSpec.describe 'Website sign-up: the log', type: :request do
      GoogleSignInRequests::CLIENT_SECRET, WebsiteSignUpRequests::CAPTCHA_ANSWER, WebsiteSignUpRequests::SETTINGS[:INCLAMO_SIGNUP_CAPTCHA_SECRET]]
   end
 
+  # What an address may say openly: why, in which language, and which page of
+  # which account opens after the sign-in.
+  let(:open_words) { %w[error notice lang locale redirect_url sso_account_id] }
+
   # One attempt in a new browser; the one line it left.
   def line_of
     reset!
@@ -27,7 +31,7 @@ RSpec.describe 'Website sign-up: the log', type: :request do
     log = logged { yield }
     secrets.push(*asked.values_at('state', 'nonce')) if asked
     page, fragment = response.location.to_s.split('#')
-    secrets.push(fragment, *Rack::Utils.parse_query(page.to_s.split('?')[1]).except('error', 'notice', 'lang').values)
+    secrets.push(fragment, *Rack::Utils.parse_query(page.to_s.split('?')[1]).except(*open_words).values)
     secrets.concat(dashboard_session.values_at('access-token', 'client')) if dashboard_session
     secrets.compact.each { |secret| expect(log.downcase).not_to include(secret.downcase, CGI.escape(secret).downcase) }
     lines = log.lines.select { |line| line.include?(prefix) }

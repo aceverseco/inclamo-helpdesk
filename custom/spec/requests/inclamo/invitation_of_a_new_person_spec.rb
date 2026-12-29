@@ -71,7 +71,7 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
       perform_enqueued_jobs
 
       expect(response).to have_http_status(:found)
-      expect(response.location).to eq('/app/login?error=account-ready')
+      expect(response.location).to eq("/app/login?error=account-ready&locale=en&sso_account_id=#{account.id}")
       expect(dashboard_session).to be_nil
       expect(kate).to have_attributes(name: 'Kate Colleague', confirmed?: true)
       expect(kate.account_users.sole).to have_attributes(account_id: account.id, role: 'administrator', availability: 'busy', auto_offline: false,
@@ -152,7 +152,7 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
 
       join
 
-      expect(response.location).to eq('/app/login?error=account-ready')
+      expect(response.location).to eq("/app/login?error=account-ready&locale=en&sso_account_id=#{account.id}")
       expect(user.reload).to have_attributes(name: 'Kate Colleague', confirmed?: true, mfa_enabled?: false)
       expect(user.accounts).to contain_exactly(account)
       expect(AccessToken.find_by(token: key)).to be_nil

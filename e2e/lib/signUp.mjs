@@ -42,9 +42,16 @@ export const PAGE_SAYS = {
 // What the login page says to a person whose account is ready.
 export const ACCOUNT_READY = 'Your account is ready. Sign in with the password you have.';
 
+// The same to a person whose browser is in Ukrainian.
+export const IN_UKRAINIAN = {
+  checkMail: 'Перевірте пошту: ми надіслали листа з посиланням. Воно діє 24 години. Листа немає? Подивіться у спамі або надішліть запит ще раз.',
+  accountReady: 'Ваш акаунт готовий. Увійдіть із паролем, який у вас уже є.',
+};
+
 // The subjects of the letters: the two with a link have the same.
 export const LETTER = {
   withLink: 'Finish creating your Inclamo Helpdesk account',
+  withLinkInUkrainian: 'Завершіть створення акаунта Inclamo Helpdesk',
   known: 'You already have an Inclamo Helpdesk account',
 };
 
@@ -122,12 +129,13 @@ export async function onSignUpPage(page, message) {
   expect(await sessionOf(page, signUpHelpdeskUrl())).toBeNull();
 }
 
-// Asks for a letter on the page, which says the same to everybody.
-export async function askForLetter(page, email, website) {
+// Asks for a letter on the page, which says the same to everybody: `says`, in
+// the language of the visitor's browser.
+export async function askForLetter(page, email, website, says = PAGE_SAYS.checkMail) {
   await openSignUp(page);
   await fillIn(page, { website, email });
   await goOnByEmail(page);
-  await onSignUpPage(page, PAGE_SAYS.checkMail);
+  await onSignUpPage(page, says);
 }
 
 // The letters of the sign-up page that reached the address, oldest first;
@@ -141,18 +149,19 @@ export async function signUpLetter(email, count = 1) {
   return letters.at(-1);
 }
 
-// Where a letter leads: the path of the one address in it.
+// Where a letter leads: the path of the one address in it, with what follows.
 export const pathIn = letter => {
   const addresses = letter.text.match(/https?:\/\/\S+/g);
   expect(addresses).toHaveLength(1);
-  return new URL(addresses[0]).pathname;
+  const { pathname, search } = new URL(addresses[0]);
+  return pathname + search;
 };
 
 // The link that makes an account, at the helpdesk that has sign-up open: the
 // letters name the first helpdesk of the stack (dev/docker-compose.e2e.yaml).
 export const linkIn = letter => {
   const path = pathIn(letter);
-  expect(letter.subject).toBe(LETTER.withLink);
+  expect([LETTER.withLink, LETTER.withLinkInUkrainian]).toContain(letter.subject);
   expect(path).toMatch(new RegExp(`^${SIGN_UP_LINK}/[A-Za-z0-9_-]{43}$`));
   return `${signUpHelpdeskUrl()}${path}`;
 };
@@ -166,7 +175,7 @@ export async function openLink(page, link, email, { user = false } = {}) {
   expect(await sessionOf(page, signUpHelpdeskUrl())).toBeNull();
 }
 
-export const createAccount = page => page.getByRole('button', { name: 'Create account' }).click();
+export const createAccount = page => page.getByRole('button', { name: /^(Create account|Створити акаунт)$/ }).click();
 
 export async function sendNameAndPassword(page, password, name = 'E2E By Mail') {
   await page.getByLabel('Your name').fill(name);

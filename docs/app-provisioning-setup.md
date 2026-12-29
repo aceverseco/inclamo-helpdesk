@@ -67,6 +67,8 @@ account without a store can be opened on top of it: see
 On such an installation an administrator who adds a person does not make them a
 member: the person is asked by a letter first. See
 [Adding a person to an account](#adding-a-person-to-an-account).
+And whoever changes their own e-mail address opens the letter to the new one where
+they are signed in. See [A person's e-mail address](#a-persons-e-mail-address).
 
 ## Settings
 
@@ -384,7 +386,8 @@ newest copy of the journal, which no backup holds. Where
 `INCLAMO_ERASURE_JOURNAL_PATH` is set, or when the first command failed, the restore
 closes the [sign-up page](#sign-up-on-the-website): it sets those of
 `INCLAMO_SIGNUP_GOOGLE` and `INCLAMO_SIGNUP_EMAIL` that were `true` to `false` in the
-environment file, and names them and the command that is left at its end. Run the
+environment file, and names them and the command that is left at its end, also when
+its last step (the first backup, the restore test or the health) failed. Run the
 command, set them to `true` again and create the containers anew. A database you
 restored in another way needs both commands from you, with sign-up closed until they
 are done.
@@ -643,8 +646,14 @@ a letter you send to the e-mail they sign in with. Then, in the super admin cons
    the account is suspended, then that it was erased.
 2. Its people stay as users without an account. Delete the person under **Users** as
    well when nothing of theirs is to be left, and look there first that they are in no
-   other account. One whose user stays can make another account
-   [on the sign-up page](#sign-up-on-the-website), with the password they have.
+   other account.
+
+A person whose user stays can still sign in, and then sees that they have no account.
+They can set a new password over the login page, make another account
+[on the sign-up page](#sign-up-on-the-website) while it is open, and say yes to an
+[invitation](#adding-a-person-to-an-account). They cannot
+[change their e-mail address](#a-persons-e-mail-address) before they are in an account
+again, so the helpdesk writes to nobody else on their word.
 
 Nothing undoes either. Backups are not rewritten: what was deleted stays in those
 taken before until they expire, and a
@@ -916,6 +925,38 @@ it: the log shows `GET /inclamo/invitation`.
 | `no_room` | The account has as many users as its limit; the link still works |
 | `gone` | The invitation is over: the account is not active, or whoever invited is not its administrator any more. Without numbers, it is not kept any more, since it is older than 7 days, was withdrawn, sent again, or used by a person who left the account since; or the link is not one of this installation |
 | `try_again` | The page's form was another visit's, so the page was shown again |
+
+## A person's e-mail address
+
+A person changes the address they sign in with in their profile, and the helpdesk
+sends a letter to the new one (behavior contract
+[changed-address](behavior/changed-address/spec.md)). The user has the new address
+once the letter's link is opened **in a browser where that person is signed in**.
+Until then the old one stays. Opened anywhere else, the link changes nothing and
+shows a page: sign in with the address used until now and open the link again, or
+close the page if you asked for nothing. Chatwoot's profile page signs a person out
+once they asked, so they sign in with the old address first. The letter greets its
+reader by their address and does not say who asked, because the reader may never have
+heard of them.
+
+So a user of a hosted helpdesk has an address only when its owner used the helpdesk
+with it, or when you or the store app said that it is theirs. That is what the store
+app's requests, [Google](#signing-in-with-google) and the
+[sign-up page](#sign-up-on-the-website) rely on when they let the user with an
+address in.
+
+- **A person who no longer gets to the browser they work in**, or whose link does
+  not work, changes the address in the profile once more and opens the new letter
+  where they do it.
+- **You** change a person's address in the super admin console under **Users**. For
+  one who confirmed the address before it holds at once, without a letter. One who
+  never confirmed any gets a letter, whose link then works in any browser, as that of
+  a first confirmation does. The platform API is as Chatwoot has it.
+- **A person in no account**, such as after you deleted theirs, is refused with the
+  reason, and no letter goes. So is one who has not confirmed the address they have.
+- The letters count among [those the account may send in a day](#letters-per-account).
+
+It needs no setting beyond the secret.
 
 ## Letters per account
 
@@ -1382,8 +1423,9 @@ password.
 A user who has confirmed the address is asked for neither: the page has the website, the
 e-mail, the terms and the button. The button makes the account and gives no session, and
 their name, password and second factor stay as they are. They are sent to the login page,
-which says that the account is ready and that they sign in with the password they have;
-"Forgot your password?" stands there. So is a person who got an account of their own in
+which says in the language they signed up in that the account is ready and that they sign
+in with the password they have; "Forgot your password?" stands there. Once they are signed
+in, the new account opens on its setup. So is a person who got an account of their own in
 the meantime, such as by the store app, for whom nothing is made, and one whom an account
 they are in asks for a second factor.
 
@@ -1646,9 +1688,9 @@ LIMIT 50;
   e-mail, the website, the language and the time of the request, first
   under a random name (`INCLAMO_SIGN_UP_LETTER::<name>`) until the letter is sent,
   then under a digest of the link's secret (`INCLAMO_SIGN_UP_LINK::<digest>`). Of a
-  link that was used only that is left. The letters a mailbox got are counted for an
-  hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`), and those of
-  a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
+  link that was used only that and the language are left. The letters a mailbox got are
+  counted for an hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`),
+  and those of a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
 - `inclamo_invitations`: one row per account and person who was
   [invited](#adding-a-person-to-an-account): the email, the name the administrator
   typed, the role and the availability the person would have, the inviter, the time,
@@ -1695,8 +1737,9 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
 settings say. So are the links of
 [invitations that wait](#adding-a-person-to-an-account): from then on an
-administrator who adds a user makes them a member at once. And no account has a limit
-of [letters](#letters-per-account) any more.
+administrator who adds a user makes them a member at once. The letter to
+[a person's new address](#a-persons-e-mail-address) is Chatwoot's own again. And no
+account has a limit of [letters](#letters-per-account) any more.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

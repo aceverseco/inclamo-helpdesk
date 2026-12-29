@@ -295,7 +295,8 @@ does so before the web server starts, so nobody signs up before it. One thing is
 to you when you keep a journal of erasures: put its newest copy in its place and run
 the command that erases again what the backup brought back. Until then the page where
 people sign up stays closed; the restore says at its end what to run and which
-settings open the page again:
+settings open the page again, also when its last step (the first backup, the restore
+test or the health) failed and the helpdesk stays as it is:
 [After a restore](app-provisioning-setup.md#after-a-restore).
 
 Without the restore key it stops before touching anything, and it never

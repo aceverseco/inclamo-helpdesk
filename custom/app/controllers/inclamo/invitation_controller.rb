@@ -101,7 +101,7 @@ class Inclamo::InvitationController < ActionController::Base
   # the login page would not be shown to it.
   def go_to_login_page
     cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
-    head :found, location: Inclamo::WebsiteSignUp::LOGIN_PAGE
+    head :found, location: Inclamo::GoogleSignIn.login_page(:account_ready, language: invitation.language, account_id: invitation.account_id)
   end
 
   def note(outcome)

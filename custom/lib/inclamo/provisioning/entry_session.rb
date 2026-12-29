@@ -38,6 +38,20 @@ module Inclamo
           secure: request.ssl?, httponly: false }
       end
 
+      # Whose session the browser of this request has: the dashboard keeps it in
+      # that cookie, and an address that is opened, not called, gets no headers.
+      # Nil for a session that is over and for a cookie that holds none.
+      def user_of(request)
+        held = JSON.parse(request.cookies[SESSION_COOKIE].to_s)
+        uid, client, token = keys = held.is_a?(Hash) ? held.values_at('uid', 'client', 'access-token') : []
+        return unless keys.present? && keys.all?(String)
+
+        user = User.find_by(uid: uid)
+        user if user&.valid_token?(token, client)
+      rescue JSON::ParserError
+        nil
+      end
+
       def make_room(user)
         limiter = DeviseOverrides::SessionsController.new
         limiter.send(:evict_oldest_session, user) if limiter.send(:sessions_limit_reached?, user)

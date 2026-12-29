@@ -38,7 +38,7 @@ On a hosted installation Chatwoot's own registration SHALL create no user and no
 
 ### Requirement: The sign-up page is ours
 
-The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open.
+The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in.
 
 #### Scenario: A visitor with a Ukrainian browser
 
@@ -266,7 +266,12 @@ A user who confirmed the e-mail and has no account of their own, as [website-acc
 #### Scenario: An invited colleague asks for an account of their own
 
 - **WHEN** a person who works as an agent of another account by an invitation asks by e-mail for an account for `example.com`, opens the link and presses the button
-- **THEN** the login page says that the account is ready, nobody is signed in before they enter the password they have, and then they are administrator of the account "example.com" and still an agent of the other account
+- **THEN** the login page says that the account is ready, nobody is signed in before they enter the password they have, and then the setup of the account "example.com" opens, whose administrator they are, and they are still an agent of the other account
+
+#### Scenario: In Ukrainian, with a second factor
+
+- **WHEN** a user with a second factor asks in Ukrainian for an account of their own, opens the link and presses the button
+- **THEN** the login page and its words are in Ukrainian, also when the used link is opened once more, and after the password and the code the setup of the new account opens
 
 ### Requirement: The answer does not tell who is known
 
@@ -293,7 +298,7 @@ Two spellings of one mailbox SHALL count as one in website sign-up: a "+" tag at
 
 ### Requirement: A new account is ready for its first conversation
 
-An account made on the page, with Google or by e-mail, SHALL open on its setup, which gives the code of the chat for the person's website as [account-without-store](../account-without-store/spec.md) says. A person who comes in to an account they already had SHALL see its dashboard, and one who is asked for a second factor first SHALL see what the login page shows after it. The store app SHALL be told of the account as [website-account-notice](../website-account-notice/spec.md) says, and neither the person nor their visitors SHALL wait for that. With the code on a page of the website, a visitor's message SHALL reach the person and the person's answer the visitor, with nothing else set up: no store, no AI and no colleague.
+An account made on the page, with Google or by e-mail, SHALL open on its setup, which gives the code of the chat for the person's website as [account-without-store](../account-without-store/spec.md) says, also for a person who is led to the login page first and signs in there, with a second factor or without. A person who comes in to an account they already had SHALL see its dashboard, and one who has to set a password first SHALL see what the login page shows after it. The store app SHALL be told of the account as [website-account-notice](../website-account-notice/spec.md) says, and neither the person nor their visitors SHALL wait for that. With the code on a page of the website, a visitor's message SHALL reach the person and the person's answer the visitor, with nothing else set up: no store, no AI and no colleague.
 
 #### Scenario: From the sign-up to the first answer
 

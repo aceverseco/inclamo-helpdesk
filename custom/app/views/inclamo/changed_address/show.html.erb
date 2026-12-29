@@ -1,0 +1,7 @@
+<%# The page of a letter to a new e-mail address, where the person who asked for it is not signed in (docs/behavior/changed-address): what to do if it was them, and if it was not. It names nobody and loads nothing from outside. %>
+<% texts = "inclamo.changed_address" %>
+<%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
+  <p class="text-sm"><%= t("#{texts}.sign_in_first") %></p>
+  <p class="mt-4 text-sm"><%= t("#{texts}.not_you") %></p>
+  <div class="mt-6"><%= link_to t("#{texts}.to_login"), Inclamo::GoogleSignIn.login_page(language: language), class: "text-sm text-n-blue-11 underline" %></div>
+<% end %>

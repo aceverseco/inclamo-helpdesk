@@ -20,11 +20,12 @@
 import { test, expect } from '@playwright/test';
 import { conversationWith } from '../lib/agent.mjs';
 import { storeApp, websiteAccounts, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
+import { nextStep, totp } from '../lib/authenticator.mjs';
 import { signedIn, turnedAway, roles } from '../lib/google.mjs';
 import { invite, joinAccount, linkIn as invitationIn, nameProposed, waiting } from '../lib/invitation.mjs';
 import { operatorsChat } from '../lib/operator.mjs';
 import {
-  ACCOUNT_READY, LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, createAccount, fillIn,
+  ACCOUNT_READY, IN_UKRAINIAN, LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, createAccount, fillIn,
   forgetSession, goOnByEmail, linkIn, newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendNameAndPassword, signUpByEmail,
   signUpHelpdeskUrl, signUpLetter, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
@@ -70,6 +71,22 @@ async function storeOf(name) {
 }
 
 const strangers = () => made.stranger.api.within(made.stranger.accountId);
+
+// A person who came in over the letter of the stranger's invitation, with a
+// password of their own.
+async function colleagueOfStranger(name) {
+  const colleague = { ...person(name), password: password(name) };
+  await joinAccount(strangers(), colleague);
+  expect(await accountsOf(colleague.email, colleague.password)).toEqual([[made.stranger.accountId, 'agent']]);
+  return colleague;
+}
+
+// The login page as it opens the account made just now once the person is
+// signed in: the number of that account.
+async function ledToTheirSetup(page, language, words) {
+  await turnedAway(page, words, helpdesk, { locale: language, redirect_url: 'settings/setup', sso_account_id: expect.stringMatching(/^\d+$/) });
+  return Number(new URL(page.url()).searchParams.get('sso_account_id'));
+}
 
 // On the login page of the helpdesk that has sign-up open.
 async function signInOnThePage(page, email, secret) {
@@ -253,14 +270,14 @@ test.describe('The link makes the account once a name and a password are set', (
     await Promise.all(tabs.map(tab => sendNameAndPassword(tab, password('twice'))));
 
     // Each is in the account or on the login page.
-    for (const tab of tabs) await expect(tab).toHaveURL(/\/app\/(accounts\/\d+|login)(\/|$)/, { timeout: 45_000 });
+    for (const tab of tabs) await expect(tab).toHaveURL(/\/app\/(accounts\/\d+|login)(\/|\?|$)/, { timeout: 45_000 });
     const accounts = await accountsOf(email, password('twice'));
     expect(accounts).toEqual([[expect.any(Number), 'administrator']]);
 
     // The link is used up: once more it leads to sign in.
     await forgetSession(page);
     await page.goto(link);
-    await turnedAway(page, ACCOUNT_READY, helpdesk);
+    await turnedAway(page, ACCOUNT_READY, helpdesk, { locale: 'en' });
     expect(await accountsOf(email, password('twice'))).toEqual(accounts);
   });
 
@@ -272,7 +289,7 @@ test.describe('The link makes the account once a name and a password are set', (
     const store = await storeOf('quick');
     await sendNameAndPassword(page, password('quick-website'));
 
-    await turnedAway(page, ACCOUNT_READY, helpdesk);
+    await turnedAway(page, ACCOUNT_READY, helpdesk, { locale: 'en' });
     expect((await signInWith(email, password('quick-website'))).status).toBe(401);
     expect((await store.api.profile()).name).toBe(store.merchant.name);
     expect(await accountsOf(email, password('quick-store'))).toEqual([[store.accountId, 'administrator']]);
@@ -333,10 +350,7 @@ test.describe('An invitation that was never opened does not stand in the way', (
 
 test.describe('A user without an account of their own needs the button only', () => {
   test('An invited colleague asks for an account of their own', async ({ page }) => {
-    // They came in over the letter of the invitation, with a password of their own.
-    const colleague = person('colleague');
-    await joinAccount(strangers(), { ...colleague, password: password('colleague') });
-    expect(await accountsOf(colleague.email, password('colleague'))).toEqual([[made.stranger.accountId, 'agent']]);
+    const colleague = await colleagueOfStranger('colleague');
 
     await askForLetter(page, colleague.email, website('colleague'));
     const letter = await signUpLetter(colleague.email);
@@ -346,13 +360,50 @@ test.describe('A user without an account of their own needs the button only', ()
     await expect(page.locator('#sign-up-terms')).toHaveText('By pressing “Create account” you accept the terms and the privacy policy.');
     await createAccount(page);
 
-    await turnedAway(page, ACCOUNT_READY, helpdesk);
-    await signInOnThePage(page, colleague.email, password('colleague'));
+    const own = await ledToTheirSetup(page, 'en', ACCOUNT_READY);
+    await signInOnThePage(page, colleague.email, colleague.password);
+    await expect(page).toHaveURL(new RegExp(`/app/accounts/${own}/settings/setup$`), { timeout: 45_000 });
     const { accountId, profile, api } = await arrivedAt(page);
     expect(accountId).not.toBe(made.stranger.accountId);
     expect(profile).toMatchObject({ email: colleague.email, name: colleague.name });
     expect(await nameOf(api, accountId)).toBe(website('colleague'));
     expect(Object.fromEntries(roles(profile))).toEqual({ [made.stranger.accountId]: 'agent', [accountId]: 'administrator' });
+  });
+
+  test('In Ukrainian, with a second factor', async ({ browser }) => {
+    const careful = await colleagueOfStranger('careful');
+    const api = await personApi(careful.email, careful.password);
+    const { secret } = (await api.post('/api/v1/profile/mfa')).body;
+    expect((await api.post('/api/v1/profile/mfa/verify', { otp_code: totp(secret) })).status).toBe(200);
+
+    const context = await browser.newContext({ locale: 'uk-UA' });
+    try {
+      const page = await context.newPage();
+      await visitFrom(page);
+      await askForLetter(page, careful.email, website('careful'), IN_UKRAINIAN.checkMail);
+      const link = linkIn(await signUpLetter(careful.email));
+      await openLink(page, link, careful.email, { user: true });
+      await createAccount(page);
+      const own = await ledToTheirSetup(page, 'uk', IN_UKRAINIAN.accountReady);
+
+      // The link once more, in another tab.
+      const again = await context.newPage();
+      await again.goto(link);
+      await turnedAway(again, IN_UKRAINIAN.accountReady, helpdesk, { locale: 'uk' });
+      await again.close();
+
+      await signInOnThePage(page, careful.email, careful.password);
+      const digits = page.locator('input[inputmode="numeric"]');
+      await expect(digits).toHaveCount(6, { timeout: 45_000 });
+      // A code is used once, so the next one is waited for.
+      await nextStep();
+      for (const [place, digit] of [...totp(secret)].entries()) await digits.nth(place).fill(digit);
+
+      await expect(page).toHaveURL(new RegExp(`/app/accounts/${own}/settings/setup$`), { timeout: 45_000 });
+      expect(Object.fromEntries(roles(await signedIn(page, own, helpdesk)))).toEqual({ [made.stranger.accountId]: 'agent', [own]: 'administrator' });
+    } finally {
+      await context.close();
+    }
   });
 });
 
@@ -373,7 +424,7 @@ test.describe('The answer does not tell who is known', () => {
     const letter = await signUpLetter(email);
     expect(letter.subject).toBe(LETTER.known);
     expect(letter.text).toContain('You already have one: sign in here.');
-    expect(pathIn(letter)).toBe('/app/login');
+    expect(pathIn(letter)).toBe('/app/login?locale=en');
     expect(await accountsOf(email, password('known-store'))).toEqual([[store.accountId, 'administrator']]);
   });
 });
@@ -391,7 +442,7 @@ test.describe('One mailbox has one website account', () => {
 
     const letter = await signUpLetter(other);
     expect(letter.subject).toBe(LETTER.known);
-    expect(pathIn(letter)).toBe('/app/login');
+    expect(pathIn(letter)).toBe('/app/login?locale=en');
     expect(await accountsOf(email, password('box'))).toEqual([[accountId, 'administrator']]);
   });
 

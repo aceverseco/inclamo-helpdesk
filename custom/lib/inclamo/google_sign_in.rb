@@ -26,7 +26,10 @@ module Inclamo
     LOGIN_PAGE = '/app/login'
     # What the login page says to a person who comes back to it, by the name
     # its address carries (dashboard/inclamo/googleSignIn.js has the texts).
-    LOGIN_ERRORS = { no_account: 'google-no-account', other_mailbox: 'google-other-mailbox', failed: 'google-failed' }.freeze
+    # `account_ready` is the sign-up's (websiteSignUp.js beside it): the account is
+    # made, and the person signs in with the password they have.
+    LOGIN_ERRORS = { no_account: 'google-no-account', other_mailbox: 'google-other-mailbox', failed: 'google-failed',
+                     account_ready: 'account-ready' }.freeze
 
     # Google's answer signs nobody in. `outcome` is why, in the words of the
     # log line: never anything the answer held.
@@ -76,8 +79,12 @@ module Inclamo
         env('INCLAMO_GOOGLE_CLIENT_SECRET')
       end
 
-      def login_page(error = nil)
-        error ? "#{LOGIN_PAGE}?error=#{LOGIN_ERRORS.fetch(error)}" : LOGIN_PAGE
+      # The login page, in `language` for a person who came from a page in one.
+      # Once they are signed in, a second factor included, it opens the account
+      # `account_id` on `page`, such as WebsiteSignUp::SETUP.
+      def login_page(error = nil, language: nil, account_id: nil, page: nil)
+        query = { error: error && LOGIN_ERRORS.fetch(error), locale: language, sso_account_id: account_id, redirect_url: page }.compact
+        query.empty? ? LOGIN_PAGE : "#{LOGIN_PAGE}?#{query.to_query}"
       end
 
       # Where Google sends the person back to. The client has to name it among

@@ -78,6 +78,7 @@ const FILES = {
   'website-account-notice': ['website-account-notice.spec.mjs'],
   'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
   'account-invitation': ['account-invitation.spec.mjs'],
+  'changed-address': ['changed-address.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each

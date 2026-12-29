@@ -906,6 +906,8 @@ test('Restore into an empty installation', async ({ page }) => {
   test.setTimeout(minutes(40));
   // What the restore does with these is looked at by the next test.
   setEnv(withStoreApp);
+  // The switch as an operator may write it by hand: the stack reads it as true.
+  run(`sed -i 's/^INCLAMO_SIGNUP_EMAIL=.*/INCLAMO_SIGNUP_EMAIL="true"/' ${quote(places().envFile)}`);
   const backup = script(deploy('backup.sh'));
   expect(backup.status).toBe(0);
   const pinned = envValue('HELPDESK_IMAGE');

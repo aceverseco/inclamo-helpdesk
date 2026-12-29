@@ -66,13 +66,17 @@ need_env_file() {
 
 # The value of NAME in the environment file, or nothing. The file holds
 # NAME=value lines; a value with characters a shell or Compose would read
-# specially is kept between single quotes.
+# specially is kept between single quotes. Double quotes and a comment after the
+# value are never written here, but whoever edits the file may use both: Compose
+# takes them off, and so does this.
 env_value() {
   local line=''
   line=$(grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n 1) || true
   line=${line#*=}
   case $line in
-    \'*\') line=${line#\'}; line=${line%\'} ;;
+    \'*) line=${line#\'}; line=${line%%\'*} ;;
+    \"*) line=${line#\"}; line=${line%%\"*} ;;
+    *) line=${line%%[[:space:]]#*}; line=${line%"${line##*[![:space:]]}"} ;;
   esac
   printf '%s' "$line"
 }
