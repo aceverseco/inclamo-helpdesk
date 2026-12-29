@@ -51,12 +51,42 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Status do
       ['Confirmed by the store app as active: 3',
        'Confirmed by the store app as suspended: 1',
        'Waiting: 2, the longest since 2026-12-29T11:00:00Z',
-       "  account #{active.last.id}: 1 attempt, unavailable, the next not before 2026-12-29T11:10:00Z",
+       # A suspension waits five minutes, though the app named ten.
+       "  account #{active.last.id}: 1 attempt, unavailable, the next not before 2026-12-29T11:05:00Z",
        "  account #{waiting.id}: 1 attempt, unavailable, the next not before 2026-12-29T11:10:00Z",
        'Stopped: 1',
        "  account #{stopped.id}: account_has_merchant, since 2026-12-29T11:00:00Z"]
     )
     expect(notice_of(suspended).confirmed_state).to eq('suspended')
+  end
+
+  it 'names the accounts whose site\'s address the app does not have, and why' do
+    refused, = Array.new(2) { website_account }
+    unreadable = website_account(website_url: 'our new shop')
+    stub_app { |id, body| confirmation(id, body['state'], site_url: id == refused.id ? 'refused' : 'taken') }
+    run
+
+    expect(printed('status')).to eq(<<~TEXT)
+      Confirmed by the store app as active: 3
+      Confirmed by the store app as suspended: 0
+      Waiting: 0
+      Stopped: 0
+      Without the address of the site: 2
+        account #{refused.id}: address_refused, since 2026-12-29T10:00:00Z
+        account #{unreadable.id}: address_unreadable, since 2026-12-29T10:00:00Z
+    TEXT
+  end
+
+  it 'says when an account is told next as it will be: a new state does not wait out the pause of another one' do
+    stub_app { refusal(503, 'unavailable', retry_after: '86400') }
+    named, unnamed = Array.new(2) { website_account }
+    run
+    notice_of(unnamed).update!(asked_to_wait_at: nil)
+    [named, unnamed].each { |account| account.update!(status: :suspended) }
+    travel(2.minutes)
+
+    expect(printed('status')).to include("account #{named.id}: 1 attempt, unavailable, the next not before 2026-12-29T10:05:00Z",
+                                         "account #{unnamed.id}: 1 attempt, unavailable, the next not before 2026-12-29T10:00:00Z")
   end
 
   it 'counts an erased account no more, and one the job has not seen yet as waiting' do

@@ -54,4 +54,31 @@ RSpec.describe 'Two runs that tell the store app at once' do # rubocop:disable R
 
     expect(held.compact.size).to eq(1)
   end
+
+  # The second reaches for it while the first has not committed yet, and sees it
+  # free until then.
+  it 'give a notice to nobody else who waited for the row of it' do
+    Inclamo::WebsiteAccountNotice.make_missing
+    id = Inclamo::WebsiteAccountNotice.minimum(:id)
+    second = nil
+
+    first = Inclamo::WebsiteAccountNotice.transaction do
+      Inclamo::WebsiteAccountNotice.hold(id).tap do
+        second = apart { Inclamo::WebsiteAccountNotice.hold(id) }
+        Timeout.timeout(10) { sleep 0.02 until waiting_for_a_row? }
+      end
+    end
+
+    expect(first.id).to eq(id)
+    expect(second.value).to be_nil
+  end
+
+  def waiting_for_a_row?
+    ActiveRecord::Base.uncached do
+      ActiveRecord::Base.connection.select_value(<<~SQL.squish)
+        SELECT count(*) > 0 FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'UPDATE%inclamo_website_account_notices%'
+      SQL
+    end
+  end
 end

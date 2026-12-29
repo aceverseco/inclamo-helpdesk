@@ -242,6 +242,106 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
     end
   end
 
+  describe 'a state another than the one that was refused' do
+    let!(:account) { website_account }
+
+    before do
+      stub_app
+      run
+    end
+
+    # The app refuses what it is told next, once, and answers again afterwards.
+    def refused_once(answer)
+      answers = [answer]
+      stub_app { |id, body| answers.shift || confirmation(id, body['state']) }
+      yield
+      run_later
+      said.clear
+    end
+
+    def move(address = 'https://new.example')
+      account.inboxes.sole.channel.update!(website_url: address)
+    end
+
+    it 'is told with the next run and not an hour later, while the one that was refused waits out the hour' do
+      refused_once(refusal(401, 'unauthorized')) { move }
+
+      5.times { run_later }
+      expect(said).to be_empty
+
+      account.update!(status: :suspended)
+      run_later
+      expect(states_said).to eq(%w[suspended])
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'suspended', sending_state: nil)
+    end
+
+    it 'has a pause of its own when it is refused too' do
+      refused_once(refusal(401, 'unauthorized')) { account.update!(status: :suspended) }
+
+      account.update!(status: :active)
+      stub_app { refusal(401, 'unauthorized') }
+      59.times { run_later }
+
+      expect(states_said).to eq(%w[active])
+    end
+
+    it 'waits five minutes when the app named a longer time, for a suspension and for an erasure' do
+      refused_once(refusal(503, 'unavailable', retry_after: '86400')) { move }
+
+      account.update!(status: :suspended)
+      4.times { run_later }
+      expect(said).to be_empty
+      run_later
+      expect(states_said).to eq(%w[suspended])
+
+      refused_once(refusal(503, 'unavailable', retry_after: '86400')) { move('https://third.example') }
+      account.destroy!
+      4.times { run_later }
+      expect(said).to be_empty
+      run_later
+      # The app has not confirmed what it was told last, so the suspension is said again.
+      expect(states_said).to eq(%w[suspended])
+      run_later
+      expect(states_said).to eq(%w[suspended erased])
+    end
+
+    it 'waits no longer than the app named, when that is less than five minutes' do
+      refused_once(refusal(503, 'unavailable', retry_after: '60')) { move }
+
+      account.update!(status: :suspended)
+      run_later
+      expect(states_said).to eq(%w[suspended])
+    end
+
+    it 'keeps the time the app named when it is "active", also after a suspension' do
+      refused_once(refusal(503, 'unavailable', retry_after: '7200')) { account.update!(status: :suspended) }
+
+      account.update!(status: :active)
+      run_later(2.hours - 1.minute)
+      expect(said).to be_empty
+      run_later
+      expect(states_said).to eq(%w[active])
+    end
+
+    it 'is not each look at an account that is gone: its suspension waits, and nothing is erased before it is confirmed' do
+      account.update!(status: :suspended)
+      run_later
+      refused_once(SocketError.new('gone')) { account.update!(status: :active) }
+      account.destroy!
+      said.clear
+      stub_app { refusal(401, 'unauthorized') }
+
+      61.times { run_later }
+      expect(states_said).to eq(%w[suspended suspended])
+
+      stub_app
+      run_later(1.hour)
+      run_later
+      expect(states_said).to eq(%w[suspended suspended suspended erased])
+      expect(Inclamo::WebsiteAccountNotice.count).to eq(0)
+    end
+  end
+
   describe 'the app\'s answers' do
     let!(:account) { website_account }
 
@@ -407,6 +507,44 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       end
     end
 
+    it 'account_erased for an account that is gone here too: nothing is left to tell, and nobody has to know' do
+      stub_app
+      run
+      account.destroy!
+      stub_app { refusal(409, 'account_erased') }
+
+      3.times { run_later }
+
+      expect(states_said).to eq(%w[active suspended])
+      expect(Inclamo::WebsiteAccountNotice.count).to eq(0)
+      expect(lines).to be_empty
+    end
+
+    it 'an account that stopped as erased is asked about once more when it is gone here, and forgotten' do
+      stub_app { refusal(409, 'account_erased') }
+      run
+      3.times { run_later }
+      expect(said.size).to eq(1)
+
+      account.destroy!
+      3.times { run_later }
+
+      expect(states_said).to eq(%w[active suspended])
+      expect(Inclamo::WebsiteAccountNotice.count).to eq(0)
+      expect(lines.size).to eq(1)
+    end
+
+    it 'an account that stopped as erased and is gone here is told as any other, when the app holds it all the same' do
+      stub_app { refusal(409, 'account_erased') }
+      run
+      account.destroy!
+      stub_app { refusal(409, 'account_mismatch') }
+      3.times { run_later(1.day) }
+
+      expect(states_said).to eq(%w[active suspended])
+      expect(Inclamo::WebsiteAccountNotice.sole).to have_attributes(last_code: 'account_mismatch', stopped_at: start + 1.day)
+    end
+
     it 'any other refusal: one try, an hour later again, and the operator is alarmed' do
       [[401, 'unauthorized'], [403, 'installation_mismatch'], [403, 'website_accounts_off'], [404], [404, 'not_found'], [405, 'method_not_allowed'],
        [413, 'invalid_request'], [422, 'contract_unsupported'], [409, 'something_new']].each do |status, code|
@@ -462,7 +600,65 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said.last.second).to include('state' => 'suspended', 'site_url' => 'https://third.example')
     end
 
-    it 'is that of the oldest website inbox, and none when that is not HTTPS or there is no such inbox' do
+    it 'is read as people write it: without a scheme, with a path, in letters of another alphabet' do
+      stub_app
+      written = {
+        'acme.example' => 'https://acme.example',
+        ' Shop.Example/catalog?from=mail ' => 'https://shop.example',
+        'https://shop.example/кошик' => 'https://shop.example',
+        'https://магазин.укр' => 'https://xn--80aairftm.xn--j1amh',
+        'Магазин.укр:8443/кошик' => 'https://xn--80aairftm.xn--j1amh:8443'
+      }
+      accounts = written.keys.index_with { |address| website_account(website_url: address) }
+
+      run
+
+      expect(accounts.transform_values { |one| said.assoc(one.id).second['site_url'] }).to eq(written)
+      expect(lines).to be_empty
+    end
+
+    it 'that does not read is not named, so that the app keeps the one it has, and the operator gets one line without it' do
+      stub_app
+      account
+      run
+      channel.update!(website_url: 'our new shop')
+      3.times { run_later(1.day) }
+
+      expect(said.map { |_, body| body.values_at('state', 'site_url') + [body.key?('site_url')] })
+        .to eq([['active', 'https://old.example', true], ['active', nil, false]])
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'active', last_code: 'address_unreadable')
+      expect(lines.sole).to include("1 website account (#{account.id})", 'does not read')
+      expect(lines.sole).not_to include('our new shop')
+
+      channel.update!(website_url: 'our-new-shop.example')
+      run_later
+      expect(addresses_said.last).to eq('https://our-new-shop.example')
+      expect(notice_of(account).last_code).to be_nil
+    end
+
+    it 'that does not read is not told again every day to an app that reads no addresses' do
+      stub_app { |id, _| confirmation(id, 'active').except(:site_url) }
+      website_account(website_url: 'our new shop')
+
+      run
+      3.times { run_later(1.day) }
+
+      expect(said.size).to eq(1)
+    end
+
+    it 'is that of the oldest website inbox that has its settings, so that one without them is not told of for ever' do
+      stub_app
+      create(:channel_widget, account: account, website_url: 'https://second.example')
+      # Left behind by a repair of the database by hand.
+      Channel::WebWidget.where(id: account.inboxes.order(:id).first.channel_id).delete_all
+
+      5.times { run_later }
+
+      expect(addresses_said).to eq(%w[https://second.example])
+      expect(notice_of(account).confirmed_address).to eq(digest('https://second.example'))
+    end
+
+    it 'is that of the oldest website inbox, and none when that is http:// or there is no such inbox' do
       stub_app { |id, body| confirmation(id, 'active', site_url: body['site_url'] ? 'taken' : 'none') }
       create(:channel_widget, account: account, website_url: 'https://second.example')
       without = website_account(website_url: nil)
@@ -473,7 +669,9 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       2.times { run_later }
 
       expect(said.map { |id, body| [id, body['site_url']] })
-        .to contain_exactly([account.id, 'https://old.example'], [without.id, nil], [not_https.id, nil], [no_scheme.id, nil])
+        .to contain_exactly([account.id, 'https://old.example'], [without.id, nil], [not_https.id, nil], [no_scheme.id, 'https://plain.example'])
+      expect(said.map(&:second)).to all(have_key('site_url'))
+      expect(lines).to be_empty
 
       account.inboxes.order(:id).first.destroy!
       run_later
@@ -558,22 +756,40 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said).to be_empty
     end
 
-    it 'goes on after an account it fails for, which is free again in two minutes' do
+    it 'goes on after an account it fails for, which is tried again in an hour' do
       stub_app
       broken, other = Array.new(2) { website_account }
-      allow(Inclamo::WebsiteAccountNotices).to receive(:site_of).and_call_original
-      allow(Inclamo::WebsiteAccountNotices).to receive(:site_of).with(broken).and_raise(ArgumentError, 'team@example.test')
+      allow(Inclamo::Provisioning::AppRequest).to receive(:new).and_call_original
+      allow(Inclamo::Provisioning::AppRequest).to receive(:new).with(hash_including(url: account_url(broken.id)))
+                                                               .and_raise(ArgumentError, 'team@example.test')
 
       log = logged { run }
       expect(said.map(&:first)).to eq([other.id])
       expect(log).to include('failed: ArgumentError')
       expect(log).not_to include('team@example.test')
+      expect(notice_of(broken)).to have_attributes(last_code: 'failed', attempts: 1, next_attempt_at: 1.hour.from_now, held_until: nil,
+                                                   sending_state: 'active')
 
-      allow(Inclamo::WebsiteAccountNotices).to receive(:site_of).with(broken).and_call_original
-      run_later
+      allow(Inclamo::Provisioning::AppRequest).to receive(:new).and_call_original
+      59.times { run_later }
       expect(said.size).to eq(1)
       run_later
       expect(said.last.first).to eq(broken.id)
+      expect(notice_of(broken)).to have_attributes(confirmed_state: 'active', last_code: nil)
+    end
+
+    it 'tries again when its hold has run out, when not even the failure could be written down' do
+      stub_app
+      account = website_account
+      Inclamo::WebsiteAccountNotice.make_missing
+      allow(Inclamo::WebsiteAccountNotice).to receive(:find).and_raise(ActiveRecord::ConnectionNotEstablished)
+
+      expect(logged { run }).to include('failed: ActiveRecord::ConnectionNotEstablished')
+      allow(Inclamo::WebsiteAccountNotice).to receive(:find).and_call_original
+      run_later
+      expect(said).to be_empty
+      run_later
+      expect(said.map(&:first)).to eq([account.id])
     end
 
     it 'takes over after a worker that died while it held a notice, with what was being said' do

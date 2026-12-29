@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/db/migrate/20261229110000_create_inclamo_website_account_notices')
+require Rails.root.join('custom/db/migrate/20261229120000_add_asked_to_wait_at_to_inclamo_website_account_notices')
 
 # The table of what the store app was told: gone and back again with its rules,
 # and without a foreign key, since its rows outlive their accounts.
@@ -27,6 +28,14 @@ RSpec.describe 'The website account notices migration' do # rubocop:disable RSpe
     expect(connection.columns(table).map(&:name))
       .to contain_exactly('id', 'account_id', 'account_created_at', 'confirmed_state', 'confirmed_address', 'sending_state', 'request_id',
                           'unread_address', 'address_again_at', 'attempts', 'last_code', 'next_attempt_at', 'held_until', 'stopped_at',
-                          'waiting_since', 'created_at', 'updated_at')
+                          'waiting_since', 'created_at', 'updated_at', 'asked_to_wait_at')
+  end
+
+  it 'gains and loses the time the app was asked to wait at' do
+    ActiveRecord::Migration.suppress_messages { AddAskedToWaitAtToInclamoWebsiteAccountNotices.new.migrate(:down) }
+    expect(connection.column_exists?(table, :asked_to_wait_at)).to be(false)
+
+    ActiveRecord::Migration.suppress_messages { AddAskedToWaitAtToInclamoWebsiteAccountNotices.new.migrate(:up) }
+    expect(connection.column_exists?(table, :asked_to_wait_at, :datetime)).to be(true)
   end
 end

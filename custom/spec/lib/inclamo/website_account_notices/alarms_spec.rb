@@ -101,6 +101,40 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Alarms do
     expect(lines).to be_empty
   end
 
+  it 'counts no day from a change that was undone before the app could be told of it' do
+    stub_app
+    account = website_account
+    run
+    with_modified_env(INCLAMO_APP_URL: nil) do
+      account.update!(status: :suspended)
+      run_later
+      expect(notice_of(account).waiting_since).to eq(Time.current)
+      account.update!(status: :active)
+      run_later
+    end
+    expect(notice_of(account).waiting_since).to be_nil
+    lines.clear
+
+    travel(30.days)
+    account.update!(status: :suspended)
+    stub_app { Errno::ECONNREFUSED.new }
+    run
+
+    expect(notice_of(account).waiting_since).to eq(Time.current)
+    expect(lines).to be_empty
+  end
+
+  it 'does not say that the app was not told of accounts it has confirmed, when the address is lost afterwards' do
+    stub_app
+    accounts = Array.new(2) { website_account }
+    run
+
+    with_modified_env(INCLAMO_APP_URL: nil) { run_later(1.hour) }
+
+    expect(lines).to eq(["The store app is told nothing of 2 website accounts (#{accounts.map(&:id).join(', ')}): " \
+                         'INCLAMO_APP_URL is not set, or is not an HTTPS address. Installation: https://helpdesk.example.test.'])
+  end
+
   it 'says once a day that the address or the secret is missing, by the name of the setting, while there are website accounts' do
     2.times { website_account }
 
@@ -143,6 +177,70 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Alarms do
     # The operator knows: it is not repeated every day.
     3.times { run_later(1.day) }
     expect(lines.size).to eq(1)
+  end
+
+  describe 'a site\'s address the app refused' do
+    before { stub_app { |id, body| confirmation(id, body['state'], site_url: 'refused') } }
+
+    # A line that names these accounts and no other.
+    def names(*accounts)
+      number = "#{accounts.size} website #{'account'.pluralize(accounts.size)}"
+      a_string_including("told of #{number} (#{accounts.map(&:id).join(', ')}), and refused the address")
+    end
+
+    it 'is told of with the next line when the day had one already, and in no line after that' do
+      first = website_account
+      run
+      # Minutes after the first and hours after it: both are too late for its line.
+      soon = travel_to(start + 5.minutes) { website_account.tap { run } }
+      later = travel_to(start + 2.hours) { website_account.tap { run } }
+      expect(lines).to match([names(first)])
+
+      travel_to(start + 2.hours)
+      100.times { run_later(1.hour) }
+
+      expect(said.size).to eq(3)
+      expect(lines).to match([names(first), names(first, soon, later)])
+    end
+
+    it 'is told of within the hour when the chat did not take the line' do
+      chat_is_up = false
+      stub_request(:post, WebsiteAccountNoticeStubs::CHAT).to_return do |request|
+        lines << JSON.parse(request.body).fetch('text') if chat_is_up
+        { status: chat_is_up ? 200 : 503 }
+      end
+      account = website_account
+      run
+      chat_is_up = true
+      100.times { run_later(1.hour) }
+
+      expect(lines).to match([names(account)])
+    end
+
+    it 'is told of no more once it was corrected' do
+      stub_request(:post, WebsiteAccountNoticeStubs::CHAT).to_return(status: 503)
+      account = website_account
+      run
+      stub_app
+      account.inboxes.sole.channel.update!(website_url: 'https://new.example')
+      stub_request(:post, WebsiteAccountNoticeStubs::CHAT).to_return { |request| lines << request.body }
+      3.times { run_later(1.hour) }
+
+      expect(lines).to be_empty
+    end
+  end
+
+  it 'names an account that stopped soon after the day\'s line in the next one' do
+    stub_app { refusal(409, 'account_mismatch') }
+    accounts = [website_account]
+    run
+    travel(5.minutes)
+    accounts << website_account
+    run
+    100.times { run_later(1.hour) }
+
+    expect(lines.size).to eq(2)
+    expect(lines.last).to include("2 website accounts (#{accounts.map(&:id).join(', ')})")
   end
 
   it 'holds no secret, signature, email, name or website, in the chat and in the log' do

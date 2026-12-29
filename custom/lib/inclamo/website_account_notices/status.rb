@@ -14,7 +14,7 @@ module Inclamo
         [
           "Confirmed by the store app as active: #{confirmed('active')}",
           "Confirmed by the store app as suspended: #{confirmed('suspended')}",
-          *waiting, *stopped, *missing
+          *waiting, *stopped, *without_address, *missing
         ]
       end
 
@@ -25,7 +25,7 @@ module Inclamo
         raise Refused, "the store app is told nothing of an account #{account_id.to_s.inspect}" unless notice
         raise Refused, "account #{id} is not stopped: #{progress(notice)}" unless notice.stopped_at
 
-        notice.update!(stopped_at: nil, attempts: 0, next_attempt_at: Time.current, waiting_since: Time.current)
+        notice.update!(stopped_at: nil, attempts: 0, next_attempt_at: Time.current, asked_to_wait_at: nil, waiting_since: Time.current)
         "Account #{id} is told to the store app again, within a minute or two."
       end
 
@@ -49,6 +49,14 @@ module Inclamo
         ["Stopped: #{notices.size}", *each_of(notices) { |notice| "#{notice.last_code}, since #{time(notice.stopped_at)}" }]
       end
 
+      # The app knows these accounts, and not where their sites are.
+      def without_address
+        notices = WebsiteAccountNotice.without_address.order(:account_id).to_a
+        return [] if notices.empty?
+
+        ["Without the address of the site: #{notices.size}", *each_of(notices) { |notice| "#{notice.last_code}, since #{time(notice.updated_at)}" }]
+      end
+
       def each_of(notices)
         notices.map { |notice| "  account #{notice.account_id}: #{yield(notice)}" }
       end
@@ -61,7 +69,7 @@ module Inclamo
 
       def progress(notice)
         attempts = "#{notice.attempts} #{'attempt'.pluralize(notice.attempts)}"
-        "#{attempts}, #{notice.last_code || 'no answer yet'}, the next not before #{time(notice.next_attempt_at)}"
+        "#{attempts}, #{notice.last_code || 'no answer yet'}, the next not before #{time(notice.next_at)}"
       end
 
       def time(value)

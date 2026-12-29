@@ -28,5 +28,11 @@ namespace :inclamo do
     rescue Inclamo::WebsiteAccountNotices::Status::Refused => e
       abort "Not started again: #{e.message}"
     end
+
+    desc 'After a restore from backup, tell the store app of every website account again, ' \
+         'and give new accounts numbers above those the app may hold'
+    task after_restore: :environment do
+      Inclamo::WebsiteAccountNotices::AfterRestore.new.call.each { |line| puts line }
+    end
   end
 end

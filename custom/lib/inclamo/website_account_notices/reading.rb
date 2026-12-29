@@ -11,10 +11,9 @@ module Inclamo
       LATER = 1.hour
       LONGEST_WAIT = 1.day
       # The refusals a repeat does not cure, whatever happens to the account.
-      STOPS = %w[account_has_merchant account_mismatch account_erased].freeze
+      STOPS = ['account_has_merchant', 'account_mismatch', WebsiteAccountNotice::ERASED_THERE].freeze
       # What the app may say of a site's address it read.
       SITE_ANSWERS = %w[taken none refused].freeze
-      ADDRESS_REFUSED = 'address_refused'
 
       # Why it does not count as told; nil when it does. The app's own code, or
       # one of ours: no_answer, http_404 and the like for an answer without a
@@ -38,6 +37,12 @@ module Inclamo
         status == 409 && STOPS.include?(code)
       end
 
+      # The app has erased the account, which is all there is to confirm of one
+      # that is gone here.
+      def erased_there?
+        stopped? && code == WebsiteAccountNotice::ERASED_THERE
+      end
+
       # The app holds an account as active that is gone here: it is to hear of
       # the suspension first.
       def suspend_first?
@@ -47,7 +52,7 @@ module Inclamo
       # Whether to ask again at once: nothing was answered, or nothing that
       # names a reason or a time.
       def try_again?
-        !told? && (@answer.nil? || status.between?(200, 399) || (server_error? && !named_time?))
+        !told? && (@answer.nil? || status.between?(200, 399) || (server_error? && !asks_to_wait?))
       end
 
       # How long the next attempt waits: never less than the app named, and a
@@ -56,13 +61,18 @@ module Inclamo
         return 0.seconds if told? || suspend_first? || taken_already?
 
         named = @answer ? @answer.retry_after.to_i : 0
-        [named_time? ? named : [named, LATER.to_i].max, LONGEST_WAIT.to_i].min.seconds
+        [asks_to_wait? ? named : [named, LATER.to_i].max, LONGEST_WAIT.to_i].min.seconds
+      end
+
+      # Whether the wait is one the app named, whatever it refused with.
+      def named_time?
+        @answer&.retry_after.present?
       end
 
       # Whether a person has to know. Not for an app that is away for a while:
       # that is seen when an account has waited for a day.
       def alarm?
-        !(told? || @answer.nil? || server_error? || named_time? || taken_already?)
+        !(told? || @answer.nil? || server_error? || asks_to_wait? || taken_already?)
       end
 
       # The outcome that is recorded (ProvisioningEvent).
@@ -132,8 +142,9 @@ module Inclamo
         status.to_i >= 500
       end
 
-      def named_time?
-        @answer&.retry_after.present? && (status == 429 || server_error?)
+      # Busy for a time it names, which is no refusal of what it was told.
+      def asks_to_wait?
+        named_time? && (status == 429 || server_error?)
       end
 
       # The very copy of a request, which only a new time makes another one.

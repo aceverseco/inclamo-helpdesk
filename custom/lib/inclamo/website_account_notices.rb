@@ -9,9 +9,11 @@ module Inclamo
   #
   # Nothing in the helpdesk waits for it, and nothing calls it: once a minute a
   # job looks which accounts the app does not know as they are (Run) and tells
-  # it of each (Telling). What it was told is in WebsiteAccountNotice, what an
-  # answer means in Reading, and what a person has to look at goes to the
-  # operator's chat (Alarms) and to a command (Status).
+  # it of each (Telling). What it was told is in WebsiteAccountNotice, how a
+  # site's address is read in SiteAddress, what an answer means in Reading, and
+  # what a person has to look at goes to the operator's chat (Alarms) and to a
+  # command (Status). After a restore from a backup another command has the app
+  # told of all of them again (AfterRestore).
   module WebsiteAccountNotices
     # Every minute.
     CHECK_CRON = '* * * * *'
@@ -36,15 +38,6 @@ module Inclamo
       def check_cron
         seconds = Integer(ENV.fetch('INCLAMO_WEBSITE_ACCOUNT_NOTICE_SECONDS', ''), 10, exception: false) if ENV['INCLAMO_E2E'] == '1'
         seconds&.positive? ? Inclamo::Sla.check_cron(seconds) : CHECK_CRON
-      end
-
-      # The site's origin and the digest it is compared by, of the account's
-      # oldest website inbox. The origin is nil for an address that is not
-      # HTTPS, and for an account that has no such inbox or is gone.
-      def site_of(account)
-        inbox = account&.inboxes&.where(channel_type: 'Channel::WebWidget')&.order(:id)&.first
-        address = inbox&.channel&.website_url
-        [Provisioning::StorefrontAddress.origin(address), WebsiteAccountNotice.digest_of(address)]
       end
     end
   end

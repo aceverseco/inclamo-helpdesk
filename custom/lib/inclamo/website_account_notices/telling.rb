@@ -11,7 +11,8 @@ module Inclamo
     # what the account is at that moment. While the same state is said, the
     # request keeps its id, with a new time and signature; another state gets
     # another id. An account that is gone is said to be suspended first, and
-    # erased once the app confirmed that.
+    # erased once the app confirmed that, unless the app answers that it has
+    # erased it already.
     #
     # Every request is recorded (ProvisioningEvent) and logged with the
     # account's id, the state, the outcome, the status and the duration; never
@@ -23,19 +24,23 @@ module Inclamo
       TIME_LIMIT = 10
       # Between two tellings of an address to an app that does not read it.
       ADDRESS_AGAIN = 1.day
+      # Neither told nor refused: something went wrong on this side.
+      FAILED = 'failed'
 
       def initialize(notice_id, app_address:)
         @notice_id = notice_id
         @app_address = app_address
       end
 
-      # The code of what a person has to look at, or nil.
+      # The code of what a person has to look at, or nil. Raises what went wrong
+      # on this side, for the caller to log.
       def call
         @notice = WebsiteAccountNotice.hold(@notice_id)
         return unless @notice
 
         unless WebsiteAccountNotice.to_tell.exists?(id: @notice.id)
-          # Another worker told the app between the look and the hold.
+          # Another worker told the app between the look and the hold, or the
+          # change was undone.
           @notice.let_go
           return
         end
@@ -43,6 +48,10 @@ module Inclamo
         return unless reading
 
         reading.told? ? told(reading) : not_told(reading)
+      rescue StandardError
+        # Not again with the next run: what failed would fail then too.
+        @notice&.write(last_code: FAILED, next_attempt_at: Reading::LATER.from_now, asked_to_wait_at: nil, held_until: nil)
+        raise
       end
 
       private
@@ -61,22 +70,12 @@ module Inclamo
       # Reads what is to be said now, and writes it down before it is said:
       # from then on the app may have done it, whatever is answered.
       def prepare
-        Account.uncached do
-          @account = Account.find_by(id: @notice.account_id)
-          @site_url, @address = WebsiteAccountNotices.site_of(@account)
-        end
-        @state = state_to_say
+        @state, website_url, @address = @notice.to_say
+        @site = SiteAddress.new(website_url)
+        @account = Account.uncached { Account.find_by(id: @notice.account_id) }
         changes = { attempts: @notice.attempts + 1 }
         changes.update(sending_state: @state, request_id: SecureRandom.uuid) unless @notice.sending_state == @state
         @notice.write(**changes)
-      end
-
-      # "Erased" only while the app is sure to hold the account as suspended:
-      # it confirmed that, and was not told since that the account is active.
-      def state_to_say
-        return @account.active? ? 'active' : 'suspended' if @account
-
-        @notice.confirmed_state == 'suspended' && @notice.sending_state != 'active' ? 'erased' : 'suspended'
       end
 
       def ask
@@ -92,7 +91,7 @@ module Inclamo
 
       def body
         { contract: Provisioning::CONTRACT, helpdesk_url: Provisioning.helpdesk_url, state: @state,
-          created_at: @notice.account_created_at.utc.iso8601, site_url: @site_url }.to_json
+          created_at: @notice.account_created_at.utc.iso8601, **@site.field }.to_json
       end
 
       # The record names an account that is there: the database keeps no other.
@@ -109,23 +108,37 @@ module Inclamo
           return
         end
         apply_limit(reading)
-        refused = Reading::ADDRESS_REFUSED if reading.address_refused?
-        @notice.write(confirmed_state: @state, sending_state: nil, request_id: nil, attempts: 0, last_code: refused, waiting_since: nil,
-                      next_attempt_at: Time.current, held_until: nil, **told_of_address(reading))
-        refused
+        problem = problem_of_address(reading)
+        @notice.write(confirmed_state: @state, sending_state: nil, request_id: nil, attempts: 0, last_code: problem, waiting_since: nil,
+                      next_attempt_at: Time.current, asked_to_wait_at: nil, held_until: nil, **told_of_address(reading))
+        problem
       end
 
-      # The app is done with the address, also when it refused it: it is not
-      # said again before it changes. An app that says nothing of it does not
-      # read addresses yet, so this one is said again tomorrow.
+      # Why the app does not have the site's address, though it was told of the
+      # account; nil when it has it, or there is none.
+      def problem_of_address(reading)
+        return WebsiteAccountNotice::ADDRESS_UNREADABLE if @site.unreadable?
+
+        WebsiteAccountNotice::ADDRESS_REFUSED if reading.address_refused?
+      end
+
+      # The app is done with the address, also when it refused it or there was
+      # none to name: it is not said again before it changes. An app that says
+      # nothing of it does not read addresses yet, so this one is said again
+      # tomorrow.
       def told_of_address(reading)
-        return { confirmed_address: @address, unread_address: nil, address_again_at: nil } if reading.address_read?
+        return { confirmed_address: @address, unread_address: nil, address_again_at: nil } if reading.address_read? || @site.unreadable?
 
         { unread_address: @address, address_again_at: ADDRESS_AGAIN.from_now }
       end
 
       def not_told(reading)
-        changes = { last_code: reading.code, next_attempt_at: reading.wait.from_now, held_until: nil }
+        if @account.nil? && reading.erased_there?
+          @notice.forget
+          return
+        end
+        changes = { last_code: reading.code, next_attempt_at: reading.wait.from_now, asked_to_wait_at: nil, held_until: nil }
+        changes[:asked_to_wait_at] = Time.current if reading.named_time?
         changes[:stopped_at] = Time.current if reading.stopped?
         # What the app says it holds.
         changes[:confirmed_state] = 'active' if reading.suspend_first?

@@ -98,6 +98,7 @@ module WebsiteAccountNoticeStubs
   def forget_alarms
     Redis::Alfred.with do |redis|
       redis.scan_each(match: "#{format(Inclamo::OperatorAlarm::KEY, reason: 'website_account_notice')}:*") { |key| redis.del(key) }
+      redis.scan_each(match: format(Inclamo::WebsiteAccountNotices::Alarms::POSTED, code: '*')) { |key| redis.del(key) }
       redis.del(Inclamo::WebsiteAccountNotices::Alarms::LOOKED)
     end
   end

@@ -22,7 +22,7 @@ module Inclamo
 
       # The codes of what a person has to look at.
       def tell_of_due
-        ids = WebsiteAccountNotice.due.to_tell.order(:next_attempt_at, :id).limit(NOTICES).pluck(:id)
+        ids = WebsiteAccountNotice.free.due.to_tell.order(Arel.sql(WebsiteAccountNotice::NEXT_AT), :id).limit(NOTICES).pluck(:id)
         app_address = WebsiteAccountNotices.app_address
         ends = clock + SECONDS
         codes = []
@@ -31,8 +31,8 @@ module Inclamo
         codes.compact.uniq
       end
 
-      # One that fails is tried again when its hold has run out. The others are
-      # told all the same.
+      # One that fails is tried again an hour later, or, when that could not be
+      # written down, once its hold has run out. The others are told all the same.
       def tell(notice_id, app_address)
         Telling.new(notice_id, app_address: app_address).call
       rescue StandardError => e
