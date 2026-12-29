@@ -71,6 +71,7 @@ d58617f302eb29986da809d8fdb8ca257964dba9 app/javascript/dashboard/routes/dashboa
 84624fcd33970e0d6ca890bb9a69fe59c354bfb8 app/javascript/dashboard/routes/dashboard/campaigns/campaigns.routes.js
 dc844201c7c178779497c2f4ff50351f3e4e1819 app/javascript/dashboard/components-next/sidebar/provider.js
 cbe02a98adef4df5ed4ebcd0c2eb51e0e9ea90be app/javascript/widget/composables/useAvailability.js
+26ad05e65f8d961acb147e1fe5cbc501d4bca263 app/javascript/dashboard/store/modules/agents.js
 
 # Entry points of the workspace theme: ours renders or imports Chatwoot's and
 # adds the theme around it.
@@ -102,6 +103,10 @@ f5fd2b7fbe564949dd114d67c949251a097a5dfd app/javascript/dashboard/routes/dashboa
 6474ab27615350bbe7961a3992f3cc2694c615ca app/javascript/dashboard/routes/dashboard/settings/SettingsWrapper.vue
 89b01cb8d85c1866e08eaefd3359dd63171c2a6d app/javascript/dashboard/components/widgets/conversation/ConversationSidebar.vue
 c2bb7dc9de5aec85c7d0a93ac610a2a1ed368b57 app/javascript/dashboard/components/widgets/conversation/contextMenu/menuItem.vue
+
+# The dialog that adds a person to the account: ours renders Chatwoot's and
+# closes it when the person was sent an invitation (store/modules/agents.js).
+45cac1849ddf3bf52094b1a4221ee1888ebdb7a4 app/javascript/dashboard/routes/dashboard/settings/agents/AddAgent.vue
 
 # Setup and settings of a WhatsApp number (dashboard/inclamo/whatsapp): ours
 # mounts its own screen or notice and renders Chatwoot's component for the rest.

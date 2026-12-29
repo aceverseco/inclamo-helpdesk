@@ -547,3 +547,27 @@ en:
         known_person:
           subject: You already have an Inclamo Helpdesk account
           text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."
+    # A person who is a user already is asked before they join an account
+    # (Inclamo::Invitation, capability account-invitation).
+    invitation:
+      sent: An invitation was sent to this e-mail address. The person appears in the list after they accept it.
+      name_is_theirs: This person is also a user of another account, so only they can change their name. You can change their role and status.
+      title: Invitation to an account
+      account: Account
+      invited_by: Invited by
+      role: Your role
+      roles:
+        agent: Agent
+        administrator: Administrator
+      what_follows: "If you accept, the people of this account see your name and e-mail address. The account may require you to sign in with a second factor, and then you need it for your other accounts too."
+      accept: Accept the invitation
+      decline: Do not want to join? Close this page. Nothing changes.
+      to_login: Go to the sign-in page
+      notices:
+        gone: This invitation no longer works. It may be too old or already used, or the account withdrew it. If you still want to join, ask for a new one.
+        no_room: This account has no room for one more person right now. Ask the person who invited you to make room, and then press the button again.
+        try_again: That did not work. Please try again.
+      letters:
+        invitation:
+          subject: You are invited to an account in Inclamo Helpdesk
+          text: "The person with the e-mail address %{inviter} invites you to their account in Inclamo Helpdesk. Open this link to see which account it is and to accept. Nothing changes until you do. The link works for 7 days. If you do not know this address, ignore this letter."

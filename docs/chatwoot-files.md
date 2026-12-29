@@ -34,7 +34,7 @@ On the server the same is done with Ruby's own means in `custom/config/overlay.r
 
 ## What is still changed inside Chatwoot's files: `patches/`
 
-A few short insertions remain where a screen is Chatwoot's and the overlay adds a line or two inside its template: six patches, 175 changed lines in 23 files.
+A few short insertions remain where a screen is Chatwoot's and the overlay adds or changes a line or two in it: seven patches, 175 changed lines in 24 files.
 
 | Patch | What it inserts |
 | --- | --- |
@@ -44,6 +44,7 @@ A few short insertions remain where a screen is Chatwoot's and the overlay adds 
 | `0004-theme-radius-tokens.patch` | corner radius tokens in tabs, dialogs and dropdowns |
 | `0005-workspace-conversation.patch` | the thread title, conversation context and composer height |
 | `0006-website-widget.patch` | page rules, starters and delivery state in the website widget |
+| `0007-agent-name-refusal.patch` | why an agent's name was not changed, in the dialog that edits an agent |
 
 `patches/LIMIT` holds the number of changed lines. `assemble.sh` stops when the patches change more: a change that needs more room belongs in a file of the overlay. Lower the number whenever a patch shrinks.
 

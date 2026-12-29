@@ -20,6 +20,7 @@ import { test, expect } from '@playwright/test';
 import { signIn, openOrders, orderCard, apiAs, proxy, bench, users, eventually, runTag } from '../lib/helpdesk.mjs';
 import { storeApp, storeKeys, setPassword, personApi } from '../lib/app.mjs';
 import { openStore } from '../lib/store.mjs';
+import { joinAccount } from '../lib/invitation.mjs';
 import { accessToken, credentials, API_VERSION } from '../lib/shopify.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -456,13 +457,12 @@ test.describe('The connection through the app belongs to the app', () => {
 
   test('An agent presses nothing', async ({ page }) => {
     // A person with a password of their own (their own store's account gave
-    // them one), whom the administrator adds to the account as an agent.
+    // them one), who joins the account as an agent.
     const agent = person('agent');
     const own = await storeApp.provision(`e2e-${run}-agentstore.myshopify.com`, { admin: agent });
     expect(await setPassword(own.body.password_setup_url, password('agent'))).toBe(200);
-    const added = await shop.api.post('/agents', { name: agent.name, email: agent.email, role: 'agent' });
-    expect(added.status).toBe(200);
-    expect((await shop.api.post('/inbox_members', { inbox_id: shop.conversation.inbox.id, user_ids: [added.body.id] })).status).toBe(200);
+    const { id } = await joinAccount(shop.api, agent);
+    expect((await shop.api.post('/inbox_members', { inbox_id: shop.conversation.inbox.id, user_ids: [id] })).status).toBe(200);
     const asAgent = { ...shop, user: { email: agent.email, password: password('agent') }, api: (await personApi(agent.email, password('agent'))).within(shop.accountId) };
 
     const seen = await connectionOf(asAgent);

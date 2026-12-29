@@ -1,20 +1,22 @@
 # frozen_string_literal: true
 
 # Keeps what stands at the end of a one-time address out of every log: the token
-# of a staff member's entry (docs/app-admin-entry.md §2) and the secret of a
-# sign-up letter's link (Inclamo::WebsiteSignUp). A request for
-# /inclamo/entry/<token> continues as a request for /inclamo/entry, with the
-# token in the Rack environment, before the request log, the router,
-# Rack::Attack or an error report see its path. Every answer of such an address
-# is marked not to be cached and to send no referrer. It sits outside every
-# other middleware.
+# of a staff member's entry (docs/app-admin-entry.md §2) and the secret of the
+# link in a sign-up letter (Inclamo::WebsiteSignUp) or in an invitation
+# (Inclamo::Invitation). A request for /inclamo/entry/<token> continues as a
+# request for /inclamo/entry, with the token in the Rack environment, before the
+# request log, the router, Rack::Attack or an error report see its path. Every
+# answer of such an address is marked not to be cached and to send no referrer.
+# It sits outside every other middleware.
 class InclamoSecretPath
   ENTRY = '/inclamo/entry'
   ENTRY_TOKEN = 'inclamo.entry.token'
   SIGN_UP = '/inclamo/sign-up/confirm'
   SIGN_UP_SECRET = 'inclamo.sign_up.secret'
+  INVITATION = '/inclamo/invitation'
+  INVITATION_SECRET = 'inclamo.invitation.secret'
 
-  KEPT_UNDER = { ENTRY => ENTRY_TOKEN, SIGN_UP => SIGN_UP_SECRET }.freeze
+  KEPT_UNDER = { ENTRY => ENTRY_TOKEN, SIGN_UP => SIGN_UP_SECRET, INVITATION => INVITATION_SECRET }.freeze
   WITH_SECRET = %r{\A(#{Regexp.union(KEPT_UNDER.keys)})/([^/]*)/?\z}
   ANSWER_HEADERS = { 'referrer-policy' => 'no-referrer', 'cache-control' => 'no-store' }.freeze
 

@@ -1,0 +1,13 @@
+diff --git a/app/javascript/dashboard/routes/dashboard/settings/agents/EditAgent.vue b/app/javascript/dashboard/routes/dashboard/settings/agents/EditAgent.vue
+index 40b510c..7ad53c7 100644
+--- a/app/javascript/dashboard/routes/dashboard/settings/agents/EditAgent.vue
++++ b/app/javascript/dashboard/routes/dashboard/settings/agents/EditAgent.vue
+@@ -139,7 +139,7 @@ const editAgent = async () => {
+     useAlert(t('AGENT_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+     emit('close');
+   } catch (error) {
+-    useAlert(t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE'));
++    useAlert(error.refusal || t('AGENT_MGMT.EDIT.API.ERROR_MESSAGE'));
+   }
+ };
+ 

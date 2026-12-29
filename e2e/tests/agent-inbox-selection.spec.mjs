@@ -15,6 +15,7 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, setPassword, personApi } from '../lib/app.mjs';
 import { signIn, eventually, users } from '../lib/helpdesk.mjs';
+import { joinAccount } from '../lib/invitation.mjs';
 import { standIn, shopperOn, conversationWith, messagesOf, fromAgent, callFixture } from '../lib/agent.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -147,13 +148,12 @@ async function deleteInbox(shop, inboxId) {
   await eventually(() => inboxesOf(shop), inboxes => !inboxes.some(inbox => inbox.id === inboxId), { timeout: 60_000 });
 }
 
-// One of the users e2e/setup.rb prepares, made a member of the store's account
-// with `role`; `leave()` takes them out of it again.
+// One of the users e2e/setup.rb prepares, who joins the store's account with
+// `role`; `leave()` takes them out of it again.
 async function member(shop, user, role) {
-  const added = await shop.account.post('/agents', { name: `E2E ${role}`, email: user.email, role });
-  expect(added.status, JSON.stringify(added.body)).toBe(200);
+  const { id } = await joinAccount(shop.account, { name: `E2E ${role}`, email: user.email, role });
   const api = (await personApi(user.email, user.password)).within(shop.accountId);
-  return { api, leave: () => shop.account.delete(`/agents/${added.body.id}`) };
+  return { api, leave: () => shop.account.delete(`/agents/${id}`) };
 }
 
 // The administrator's "AI agent" page in the browser.
