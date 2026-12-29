@@ -288,14 +288,21 @@ RSpec.describe Inclamo::Marketplaces::Filing do
       end
     end
 
+    # It reads what this one reads.
+    def poll_the_other
+      Inclamo::Marketplaces::Poll.call(other.id, other.feeds.ids, Time.current)
+    end
+
     it 'is stopped once the names of three dialogs tell it, and nothing more is filed' do
-      other
       connect_ai_agent(account, [inbox])
       market.write('101:1')
       market.write('101:2')
+      poll_the_other
       poll
       expect(shop.reload).to have_attributes(status: 'connected', external_account_id: nil)
       market.write('101:3', at: 30.seconds.from_now)
+      travel(20.seconds)
+      poll_the_other
 
       poll_again
 
@@ -307,6 +314,7 @@ RSpec.describe Inclamo::Marketplaces::Filing do
     it 'is the one that got its key later, also when that one knew its number first' do
       other.update!(key_entered_at: 1.hour.ago)
       3.times { |n| market.write("101:#{n}") }
+      poll_the_other
 
       poll
 

@@ -3,15 +3,18 @@
 module Inclamo
   module Marketplaces
     module Adapters
-      # Prom.ua (https://public-api.docs.prom.ua). The seller makes the key in
-      # the cabinet and sets its rights and its end there; no call names the
+      # Prom.ua (https://public-api.docs.prom.ua), and Bigl, a site of the same
+      # owner that one key opens with it. The seller makes the key in the
+      # cabinet of Prom and sets its rights and its end there; no call names the
       # shop, the rights or the end. The shop's number is only inside the names
       # of its dialogs.
       class Prom < Adapter
         BASE_URL = 'https://my.prom.ua/api/v1'
         # The sites one key opens, by the site of a dialog here, and what the
-        # API calls them (`project`). A site is read as a list of its own.
-        SITES = { 'prom' => 'promua' }.freeze
+        # API calls them (`project`). No answer names the site it is of, so each
+        # is read as a list of its own, and every request says which it means.
+        SITES = { 'prom' => 'promua', 'bigl' => 'biglua' }.freeze
+        TITLES = { 'prom' => 'Prom.ua', 'bigl' => 'Bigl' }.freeze
         # The most dialogs, and the most messages, one answer holds.
         ROOMS = 20
         MESSAGES = 100
@@ -21,10 +24,17 @@ module Inclamo
         # How far back a list reaches over what it has read: a message may be
         # shown a little later than one that was written after it.
         OVERLAP = 5.minutes
+        # A message that is corrected keeps the time it was sent at, which is
+        # what the lists go by. So with one list in TURNS begins a look a day
+        # back, and an hour more for the time until the next one.
+        TURNS = 10
+        FAR_BACK = 25.hours
         TIME = '%Y-%m-%dT%H:%M:%S'
-        # A list's cursor: the time read up to, and after a page with more
-        # behind it the offset to go on with, right from that time.
-        CURSOR = /\A(\S+)(?: (\d+))?\z/
+        # A list's cursor: the time read up to; after a page with more behind it
+        # the offset to go on with, right from that time; how many lists have
+        # begun since the last look back did; and while one goes on, the time and
+        # the offset of its next page. An earlier version wrote only the first two.
+        CURSOR = /\A(\S+)(?: (\d+))?(?: #(\d+))?(?: <(\S+) (\d+))?\z/
         # {user}_{company}_buyer: who writes, and to which shop.
         ROOM = /\A(\d+)_(\d+)_buyer\z/
         # The group of rights the chat calls need.
@@ -34,15 +44,26 @@ module Inclamo
         # A file of the largest size takes longer to leave than a text.
         FILE_TIME_LIMIT = 60 # seconds
         # Two users: one dialog may be a chat with another seller, and its
-        # name holds that seller's number.
+        # name holds that seller's number. Another number has to be ahead by as
+        # many before it takes the place of the one that was certain.
         CERTAIN_FROM = 2
+        # What Prom answers to a reply when the shop has no chat.
+        CHAT_OFF = /\Achat is disabled\b/i
 
         def self.key
           'prom'
         end
 
-        def self.title(_site = nil)
-          'Prom.ua'
+        def self.title(site = nil)
+          TITLES.fetch(site, TITLES[key])
+        end
+
+        def self.channel(site)
+          SITES.key?(site) ? site : key
+        end
+
+        def self.several_sites
+          SITES.keys
         end
 
         def self.counterpart
@@ -54,17 +75,30 @@ module Inclamo
            Field.new(name: 'credential_expires_on', secret: false, required: false, kind: :date)]
         end
 
+        # Not every shop sells on Bigl.
         def self.feeds(_connection)
-          SITES.keys.map { |site| Feed.new(key: site, seconds: 30, right: CHAT) }
+          [Feed.new(key: 'prom', seconds: 30, right: CHAT), Feed.new(key: 'bigl', seconds: 60, optional: true, right: CHAT)]
         end
 
         # The number under which at least two users have dialogs, and more of
-        # them than under any other.
-        def self.own_account(thread_ids)
-          names = thread_ids.filter_map { |id| ROOM.match(id.to_s)&.captures }.uniq
-          users = names.map(&:last).tally
+        # them than under any other. One that is ahead of the known number by less
+        # than CERTAIN_FROM makes neither certain: a few of our people who write to
+        # one supplier are soon more than the buyers of a small shop, and whoever
+        # has another number than the one that is taken is left out. The known one
+        # had two users when it was taken, also where these do not show them.
+        def self.own_account(thread_ids, known = nil)
+          users = thread_ids.filter_map { |id| ROOM.match(id.to_s)&.captures }.uniq.map(&:last).tally
+          users[known] = [users[known].to_i, CERTAIN_FROM].max if known
           number, most = users.max_by(&:last)
-          number if most.to_i >= CERTAIN_FROM && users.values.count(most) == 1
+          return if most.to_i < CERTAIN_FROM || users.values.count(most) > 1
+
+          number if known.nil? || number == known || most >= users[known] + CERTAIN_FROM
+        end
+
+        # A dialog our people began in another shop has that shop's number.
+        def self.foreign?(thread_id, own_account)
+          number = ROOM.match(thread_id.to_s)&.[](2)
+          number && own_account.present? ? number != own_account : nil
         end
 
         # The API's documents forbid neither links nor contacts.
@@ -85,27 +119,28 @@ module Inclamo
           rooms = data(:get, '/chat/rooms', query: { project: SITES['prom'], sort: 'desc', limit: ROOMS }, right: CHAT)['rooms']
           raise Error::InvalidResponse, 'prom answered without dialogs' unless rooms.is_a?(Array)
 
-          names = rooms.filter_map { |room| room['ident'] if room.is_a?(Hash) }
-          Identity.new(external_account_id: self.class.own_account(names), name: nil, expires_at: nil)
+          dialogs = rooms.grep(Hash).filter_map { |room| dialog(room) }
+          Identity.new(external_account_id: self.class.own_account(dialogs.map(&:external_id)), name: nil, expires_at: nil, dialogs: dialogs)
         end
 
-        # One request brings the new messages of all dialogs, so an ordinary
-        # reading of a shop needs no other. The first reading begins where the
-        # shop was connected: an older dialog is not known here until somebody
-        # writes in it.
+        # One request brings the new messages of all dialogs of a site, so an
+        # ordinary reading needs no other. The first one begins where the shop was
+        # connected. While a look back goes on, each page brings one of it too.
         def list(feed, cursor:)
-          from, offset = place(cursor)
+          from, offset, turn, back = place(cursor)
           entries, more = history(feed.key, from: from, offset: offset)
           goes_on = further(entries, from, offset) if more
-          Page.new(threads: entries.select(&:room).group_by(&:room).map { |room, told| summary(feed.key, room, told) },
-                   cursor: goes_on ? "#{goes_on.first.strftime(TIME)} #{goes_on.last}" : reached(entries, cursor), complete: !more)
+          up_to = goes_on ? at(*goes_on) : reached(entries, cursor)
+          earlier, back = look_back(feed.key, back, from) if back
+          Page.new(threads: summaries(feed.key, entries, earlier.to_a), complete: !more,
+                   cursor: "#{up_to} ##{turn}#{" <#{at(*back)}" if back}")
         end
 
         def read(thread, since:)
           told = whole(thread, since.utc.floor - SECOND)
           # Another dialog's message must not get in, whatever Prom answers.
           own = told.select { |entry| entry.room == thread.external_id && (entry.sent_at.nil? || entry.sent_at >= since.floor) }
-          Reading.new(messages: messages(own), closed: false, buyer: buyer(thread.external_id, own))
+          Reading.new(messages: messages(own), closed: false, buyer: buyer(thread.site, thread.external_id, own))
         end
 
         # The address of a file opens without the key, so the key stays here.
@@ -137,14 +172,24 @@ module Inclamo
         private
 
         def send_text(room, text)
-          answered(:post, '/chat/send_message', headers: headers.merge('content-type' => 'application/json; charset=utf-8'),
-                                                body: room.merge(body: text).to_json, right: CHAT)
+          taken('/chat/send_message', headers: headers.merge('content-type' => 'application/json; charset=utf-8'),
+                                      body: room.merge(body: text).to_json, right: CHAT)
         end
 
         def send_file(room, file)
           form = form_with(room, file)
-          answered(:post, '/chat/send_attachments', headers: headers.merge('content-type' => form.content_type), body: form.to_s, right: CHAT,
-                                                    time_limit: FILE_TIME_LIMIT)
+          taken('/chat/send_attachments', headers: headers.merge('content-type' => form.content_type), body: form.to_s, right: CHAT,
+                                          time_limit: FILE_TIME_LIMIT)
+        end
+
+        # Of all that Prom may refuse a reply for, one thing the seller can put
+        # right himself, and Prom does not say where.
+        def taken(path, **)
+          answered(:post, path, **)
+        rescue Error::Refused => e
+          raise unless e.reason.to_s.match?(CHAT_OFF)
+
+          raise Error::Refused.new(e.message, reason: :chat_off, http_status: e.http_status), cause: nil
         end
 
         # Prom checks the type that is named with the file. It is read before the
@@ -206,14 +251,44 @@ module Inclamo
           SITES.fetch(site) { raise Error::NotFound, 'prom has no such site' }
         end
 
-        # Where a list goes on: [date_from, offset].
+        # Where a list goes on: [date_from, offset, turn, look back]. The look
+        # back is [date_from, offset] of its next page, or nil where none is due.
+        # It reaches also over the time the shop was connected at: a message of
+        # before may stand in a conversation as its past.
         def place(cursor)
           started_at = connection.started_at.utc.floor - SECOND
-          time, offset = CURSOR.match(cursor.to_s)&.captures
-          return [started_at, 0] unless time
+          time, offset, turn, back = kept(cursor)
+          return [started_at, 0, 1, nil] unless time
+          return [time, offset, turn, back] if offset
 
-          time = ActiveSupport::TimeZone['UTC'].iso8601(time)
-          offset ? [time, offset.to_i] : [[time - OVERLAP, started_at].max, 0]
+          due = back.nil? && turn >= TURNS - 1
+          [[time - OVERLAP, started_at].max, 0, due ? 0 : turn + 1, due ? [time - FAR_BACK, 0] : back]
+        end
+
+        # What a cursor holds, or nil where there is none.
+        def kept(cursor)
+          time, offset, turn, back, back_offset = CURSOR.match(cursor.to_s)&.captures
+          utc = ActiveSupport::TimeZone['UTC']
+          [utc.iso8601(time), offset&.to_i, turn.to_i, ([utc.iso8601(back), back_offset.to_i] if back)] if time
+        end
+
+        # One page of the look back: [entries, where it goes on]. It ends where
+        # the new messages begin. New messages do not wait for old ones: whatever
+        # Prom has against this page, theirs is here already, and the look back is
+        # begun anew at its next turn.
+        def look_back(site, back, until_then)
+          from, offset = back
+          entries, more = history(site, from: from, offset: offset)
+          goes_on = further(entries, from, offset) if more
+          [entries, (goes_on if goes_on && goes_on.first < until_then)]
+        rescue Error => e
+          Rails.logger.warn("[inclamo] #{self.class.key} did not give the messages of the day before of connection #{connection.id}, site #{site}: " \
+                            "#{e.class.name}: #{e.message}")
+          [[], nil]
+        end
+
+        def at(time, offset)
+          "#{time.strftime(TIME)} #{offset}"
         end
 
         # The page after a full one. It begins at the last second of that page,
@@ -228,19 +303,40 @@ module Inclamo
         # The cursor after the last page: the latest time in it, but never one
         # that is still to come, or everything until then would be passed over.
         def reached(entries, cursor)
-          before = CURSOR.match(cursor.to_s)&.captures&.first
-          before = before ? ActiveSupport::TimeZone['UTC'].iso8601(before) : connection.started_at.utc
+          before = kept(cursor)&.first || connection.started_at.utc
           [before, *entries.filter_map(&:sent_at)].max.clamp(..Time.current.utc).strftime(TIME)
         end
 
-        # The marker is the last message's number. A message may turn up later
-        # than one written after it: then the highest number changes, and the
-        # last does not.
-        def summary(site, room, told)
-          told = told.sort_by(&:order)
+        # A dialog of the key check. No list of messages names it: it is known by
+        # its name alone.
+        def dialog(room)
+          name = room['ident']
+          return unless name.is_a?(String) && name.present? && name.size <= Entry::MAX_NAME
+
+          ThreadSummary.new(site: self.class.key, kind: 'chat', external_id: name, marker: nil, last_message_at: Entry.time(room['date_sent']),
+                            buyer: nil, subject: nil, account_id: nil, messages: nil)
+        end
+
+        # The dialogs of the new messages and of those of the look back. Between
+        # the two may be messages that neither of them shows.
+        def summaries(site, entries, earlier)
+          here = entries.to_set(&:id)
+          new, old = [entries, earlier.reject { |entry| here.include?(entry.id) }].map { |told| told.select(&:room).group_by(&:room) }
+          (new.keys | old.keys).map { |room| summary(site, room, new.fetch(room, []), old.fetch(room, [])) }
+        end
+
+        # The marker is the last message's number, and the time of the latest
+        # correction. A message may turn up later than one written after it: then
+        # the highest number changes, and the last does not. What the dialog is
+        # about is told by the new messages alone.
+        def summary(site, room, new, old)
+          told = (old + new).sort_by(&:order)
           marker = [told.last, told.max_by { |entry| entry.order.last }].map(&:id).uniq.join(':')
+          edited_at = told.filter_map(&:edited_at).max
+          marker += "@#{edited_at.strftime(TIME)}" if edited_at
           ThreadSummary.new(site: site, kind: 'chat', external_id: room, marker: marker, last_message_at: told.last.written_at,
-                            buyer: buyer(room, told), subject: told.filter_map(&:subject).last, account_id: nil, messages: messages(told))
+                            buyer: buyer(site, room, told), subject: new.sort_by(&:order).filter_map(&:subject).last,
+                            account_id: nil, messages: messages(old) + messages(new))
         end
 
         # The card of an order or a product goes with the message after it.
@@ -254,10 +350,13 @@ module Inclamo
         end
 
         # Prom's own example shows a buyer's name and phone on a message of the
-        # shop, so only the buyer's own messages are asked for them.
-        def buyer(room, told)
+        # shop, so only the buyer's own messages are asked for them. Nothing says
+        # that a user has one number on both sites: taken for one person, two
+        # would see each other's name and phone.
+        def buyer(site, room, told)
           own = told.select(&:buyers?).sort_by(&:order)
-          Buyer.new(key: room[ROOM, 1] || room, name: own.filter_map(&:buyer_name).last,
+          number = room[ROOM, 1] || room
+          Buyer.new(key: site == self.class.key ? number : "#{site}:#{number}", name: own.filter_map(&:buyer_name).last,
                     phone: own.filter_map(&:buyer_phone).last, attributes: {})
         end
 

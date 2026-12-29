@@ -7150,8 +7150,8 @@ components:
             platform: {type: string, examples: [prom]}
             title:
               type: string
-              description: The platform's name for people.
-              examples: [Prom.ua]
+              description: The name for people of the platform, or of the site the dialog is on where one key opens several.
+              examples: [Prom.ua, Bigl]
             counterpart:
               $ref: '#/components/schemas/MarketplaceCounterpart'
             subject:
@@ -7846,7 +7846,7 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          examples: [tiktok_shop, whatsapp, prom, rozetka, null]
+          examples: [tiktok_shop, whatsapp, prom, bigl, rozetka, null]
           description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
         counterpart:
           description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
@@ -8171,7 +8171,7 @@ components:
       description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8211,7 +8211,7 @@ components:
         problem_at:
           type: ['string', 'null']
           format: date-time
-          description: Since when; null with `address_blocked`.
+          description: Since when the shop has it, on whichever of `sites`; each of them has its own time. Null with `address_blocked`.
         problem_until:
           type: ['string', 'null']
           format: date-time
@@ -8223,6 +8223,35 @@ components:
         problem_dialog:
           type: ['integer', 'null']
           description: The display id of the conversation concerned, with `dialog_unreadable` and `message_passed_over`; null where the dialog has none yet, and with every other problem.
+        problem_site:
+          type: ['string', 'null']
+          description: The one of `sites` the problem is on; null where it is on several, and with a problem of the whole shop.
+          examples: [bigl]
+        sites:
+          type: array
+          description: How each site is read, for a connected shop whose key opens several; empty for every other one.
+          items:
+            type: object
+            required: [key, title, state, since]
+            properties:
+              key:
+                type: string
+                description: The `channel` of its conversations.
+                examples: [prom, bigl]
+              title: {type: string, examples: [Prom.ua, Bigl]}
+              state:
+                type: string
+                description: |
+                  `working`; `not_read` until the first reading; `not_given`
+                  while the platform has never given the dialogs of a site not
+                  every shop sells on, which is nobody's trouble; else the
+                  trouble: `no_answer`, `right_missing` or `other`. More values
+                  may come; one that is not known is a trouble.
+                examples: [working, not_read, not_given, no_answer, right_missing, other]
+              since:
+                type: ['string', 'null']
+                format: date-time
+                description: Since when it is `not_given` or in trouble.
         counterpart:
           $ref: '#/components/schemas/MarketplaceCounterpart'
         inbox_id: {type: ['integer', 'null']}

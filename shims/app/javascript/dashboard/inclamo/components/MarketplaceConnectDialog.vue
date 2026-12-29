@@ -21,6 +21,7 @@ const emit = defineEmits(['done', 'unsure']);
 const TITLE_ID = 'inclamo-marketplaces-dialog-title';
 const ERROR_ID = 'inclamo-marketplaces-error';
 const HINT_ID = 'inclamo-marketplaces-hint';
+const ALSO_ID = 'inclamo-marketplaces-also';
 const KEEP_ID = 'inclamo-marketplaces-keep-key';
 const DAY_HINT_ID = 'inclamo-marketplaces-day-hint';
 const idOf = name => `inclamo-marketplaces-field-${name}`;
@@ -60,10 +61,13 @@ const day = computed({
     form.day = value;
   },
 });
-const place = computed(() => {
-  const key = `MARKETPLACES.PLATFORMS.${form.platform}.KEY_PLACE`;
+// Where the key is made there, and what else it brings.
+const hintOf = part => {
+  const key = `MARKETPLACES.PLATFORMS.${form.platform}.${part}`;
   return has(key) ? t(key) : '';
-});
+};
+const place = computed(() => hintOf('KEY_PLACE'));
+const also = computed(() => hintOf('KEY_ALSO'));
 const title = computed(() =>
   shop.value ? t('MARKETPLACES.FORM.KEY_OF', { action: keyAction(shop.value, platform.value), shop: shop.value.name }) : t('MARKETPLACES.CONNECT')
 );
@@ -214,12 +218,13 @@ defineExpose({ open });
             spellcheck="false"
             :aria-required="field.required && !keyMayStay"
             :aria-invalid="problem.field === field.name"
-            :aria-describedby="describedBy(field.name, index === 0 && keyMayStay && KEEP_ID, index === 0 && place && HINT_ID)"
+            :aria-describedby="describedBy(field.name, index === 0 && keyMayStay && KEEP_ID, index === 0 && place && HINT_ID, index === 0 && also && ALSO_ID)"
             :data-testid="`inclamo-marketplaces-field-${field.name}`"
           />
           <template v-if="index === 0">
             <p v-if="keyMayStay" :id="KEEP_ID" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-keep-key">{{ t('MARKETPLACES.FORM.KEEP_KEY') }}</p>
             <p v-if="place" :id="HINT_ID" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-key-place">{{ place }}</p>
+            <p v-if="also" :id="ALSO_ID" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-key-also">{{ also }}</p>
           </template>
         </div>
 

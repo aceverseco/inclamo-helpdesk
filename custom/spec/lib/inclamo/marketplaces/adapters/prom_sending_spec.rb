@@ -103,6 +103,18 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     expect([document['attachments'][:type], document['attachments'][:tempfile].read.b]).to eq(['application/pdf', "%PDF\r\n\x00".b])
   end
 
+  it 'names the site of the dialog with a text and with a file: the same name may stand on both' do
+    prom_answers
+    dialog.site = 'bigl'
+
+    sender.deliver(dialog, text_unit)
+    sender.deliver(dialog, file_unit)
+
+    text, file = got
+    expect(JSON.parse(text.body)).to include('room_ident' => '11_500_buyer', 'project' => 'biglua')
+    expect(form(file)).to include('room_ident' => '11_500_buyer', 'project' => 'biglua')
+  end
+
   it 'takes the number of the message from either place, and lives without one' do
     answers = { { status: 'ok', data: { message_id: 4001 } } => '4001', { status: 'ok', message_id: 4002 } => '4002',
                 { status: 'ok', data: { message_id: '4003' } } => '4003', { status: 'ok' } => nil, { status: 'ok', data: nil } => nil }
@@ -126,6 +138,25 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
       expect(raised).to have_attributes(reason: 'Room is closed', outcome_unknown?: false)
       expect(raised.message).not_to include('closed')
     }
+  end
+
+  it 'has a word of ours for a shop whose chat is switched off, for a text and for a file' do
+    ['Chat is disabled', ' chat is  disabled. '].each do |message|
+      prom_answers(body: { status: 'error', message: message })
+
+      [text_unit, file_unit].each do |unit|
+        expect { sender.deliver(dialog, unit) }.to raise_error(errors::Refused) { |raised|
+          expect(raised).to have_attributes(reason: :chat_off, outcome_unknown?: false, cause: nil)
+        }
+      end
+    end
+  end
+
+  it 'leaves any other refusal as Prom wrote it, also one that speaks of the chat' do
+    ['The chat is disabled for this buyer', 'Chat is disabledish', 'No such room'].each do |message|
+      prom_answers(body: { status: 'error', message: message })
+      expect { sender.deliver(dialog, text_unit) }.to raise_error(errors::Refused) { |raised| expect(raised.reason).to eq(message) }
+    end
   end
 
   it 'names the right that is missing' do
@@ -160,9 +191,14 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     expect(limits).to eq([10, 60])
   end
 
-  it 'refuses a site it does not know before it asks' do
-    dialog.site = 'another'
+  it 'refuses a dialog of no site, or of one it does not know, before it asks' do
+    ['', nil, 'another'].each do |site|
+      dialog.site = site
 
-    expect { sender.deliver(dialog, text_unit) }.to raise_error(errors::NotFound)
+      [text_unit, file_unit].each { |unit| expect { sender.deliver(dialog, unit) }.to raise_error(errors::NotFound) }
+      expect { sender.read(dialog, since: 1.hour.ago) }.to raise_error(errors::NotFound)
+    end
+    expect(got).to be_empty
+    expect(a_request(:any, /my\.prom\.ua/)).not_to have_been_made
   end
 end

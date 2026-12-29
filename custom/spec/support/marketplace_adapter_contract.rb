@@ -56,6 +56,15 @@ RSpec.shared_examples 'a marketplace adapter' do
       expect(described_class.requests_per_minute).to be_positive
     end
 
+    it 'has a list, a name and a channel for each site one key opens' do
+      sites = described_class.several_sites
+
+      expect(sites - described_class.feeds(connection).map(&:key)).to be_empty
+      expect(sites.map { |site| described_class.title(site) }).to all(be_present).and(eq(sites.map { |site| described_class.title(site) }.uniq))
+      channels = sites.map { |site| described_class.channel(site) }
+      expect(channels).to all(match(/\A[a-z_]+\z/)).and(eq(channels.uniq))
+    end
+
     it 'says what a reply may hold' do
       rules = described_class.rules
 
@@ -77,7 +86,7 @@ RSpec.shared_examples 'a marketplace adapter' do
     it 'does not guess whose dialogs it sees' do
       expect(described_class.own_account([])).to be_nil
       expect(described_class.own_account(['', nil, 'a dialog of another form'])).to be_nil
-      expect(described_class.foreign?('a dialog of another form', '101')).to be(false)
+      expect(described_class.foreign?('a dialog of another form', '101')).to be_falsey
     end
 
     it 'answers the rest with a yes, a no or a number' do
@@ -125,6 +134,7 @@ end
 #                            the order it came; `dialog` is any word, and each
 #                            is another buyer's dialog. All of it, each time;
 #   dialog_id(word)          the dialog's name on the platform;
+#   feed                     the list that is read, where it is not the first;
 #   page_size                how many messages make sure to fill several pages.
 RSpec.shared_examples 'a marketplace adapter that reads' do
   include_context 'with no marketplace calls counted'

@@ -82,6 +82,24 @@ RSpec.describe Inclamo::Marketplaces::Connect do
       expect(inbox.agent_bot_inbox).to be_nil
     end
 
+    it 'keeps the dialogs that told whose shop it is, and none of them waits to be read' do
+      dialogs = %w[101:7 101:8].map { |id| build_dialog(id) }
+      told = Inclamo::Marketplaces::Values::Identity.new(external_account_id: '101', name: nil, expires_at: nil, dialogs: dialogs)
+      allow_any_instance_of(test_market).to receive(:check).and_return(told) # rubocop:disable RSpec/AnyInstance
+
+      threads = connect.threads
+
+      expect(threads.pluck(:site, :kind, :external_id, :last_message_at))
+        .to contain_exactly(['', 'chat', '101:7', dialogs.first.last_message_at], ['', 'chat', '101:8', dialogs.first.last_message_at])
+      expect(threads.shown_to_key.count).to eq(2)
+      expect(threads.waiting).to be_empty
+    end
+
+    def build_dialog(id)
+      Inclamo::Marketplaces::Values::ThreadSummary.new(site: nil, kind: 'chat', external_id: id, marker: nil, last_message_at: Time.utc(2026, 12, 1),
+                                                       buyer: nil, subject: nil, account_id: nil, messages: nil)
+    end
+
     it 'keeps an end the platform itself tells over the day that was typed' do
       ends = Time.utc(2027, 1, 15, 12)
       told = Inclamo::Marketplaces::Values::Identity.new(external_account_id: '101', name: nil, expires_at: ends)

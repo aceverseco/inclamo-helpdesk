@@ -22,6 +22,7 @@ export default defineConfig({
     'marketplace-inbound.spec.mjs',
     'marketplace-replies.spec.mjs',
     'olx-chat.spec.mjs',
+    'prom-bigl-chat.spec.mjs',
     'olx-connection.spec.mjs',
     'rozetka-chat.spec.mjs',
   ],

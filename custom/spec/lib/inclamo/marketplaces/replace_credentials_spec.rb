@@ -73,6 +73,22 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
       expect(connection.reload.external_account_id).to eq('101')
     end
 
+    it 'leaves the dialogs that are here as they are, but for the key they were shown to, and keeps the others it names' do
+      waiting = create(:inclamo_marketplace_thread, connection: connection, site: '', external_id: '101:7', seen_marker: 'm2', read_marker: 'm1')
+      dialogs = %w[101:7 101:8].map do |id|
+        Inclamo::Marketplaces::Values::ThreadSummary.new(site: nil, kind: 'chat', external_id: id, marker: nil, last_message_at: 1.year.ago,
+                                                         buyer: nil, subject: nil, account_id: nil, messages: nil)
+      end
+      told = Inclamo::Marketplaces::Values::Identity.new(external_account_id: '101', name: nil, expires_at: nil, dialogs: dialogs)
+      allow_any_instance_of(test_market).to receive(:check).and_return(told) # rubocop:disable RSpec/AnyInstance
+
+      expect { replace('key-a2') }.not_to(change { waiting.reload.attributes.except('shown_at', 'updated_at') })
+
+      expect(connection.threads.pluck(:external_id)).to contain_exactly('101:7', '101:8')
+      expect(connection.threads.waiting).to contain_exactly(waiting)
+      expect(connection.threads.shown_to_key.count).to eq(2)
+    end
+
     it 'takes a platform that is no longer offered' do
       with_modified_env(INCLAMO_MARKETPLACES: '') { expect(replace('key-a2')).to be_connected }
     end

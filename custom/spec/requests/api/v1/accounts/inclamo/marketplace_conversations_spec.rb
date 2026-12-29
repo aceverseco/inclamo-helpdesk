@@ -42,6 +42,12 @@ RSpec.describe 'Marketplace conversations', type: :request do
       expect(body).not_to include('orders', 'customer')
     end
 
+    it 'names the site the dialog is on, where one key opens two' do
+      dialog(site: 'bigl')
+
+      expect(panel['marketplace']).to eq('platform' => 'prom', 'title' => 'Bigl', 'counterpart' => 'buyer', 'subject' => nil)
+    end
+
     it 'has no subject where the dialog is about nothing, or is not there' do
       expect(panel['marketplace']).to include('title' => 'Prom.ua', 'subject' => nil)
       dialog
@@ -76,6 +82,13 @@ RSpec.describe 'Marketplace conversations', type: :request do
       dialog(**about)
 
       expect(read).to include('channel' => 'prom', 'counterpart' => 'buyer', 'subject' => order)
+    end
+
+    it 'names the channel of a dialog on Bigl by that site, with the buyer as the other side' do
+      dialog(site: 'bigl', **about)
+
+      expect(read).to include('channel' => 'bigl', 'counterpart' => 'buyer', 'subject' => order,
+                              'channel_rules' => { 'text_limit' => 2000, 'links' => true, 'contacts' => true, 'forbidden' => [] })
     end
 
     it 'says what the platform takes in a reply, and nothing where the platform is not known any more' do

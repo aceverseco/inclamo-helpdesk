@@ -14,23 +14,43 @@ module Inclamo
     # Only the dialogs the platform has shown to the present key of a connection
     # count for it, and what the key of a stopped one has brought is undone
     # (MarketplaceConnection#undo_key!). So with its own key it goes on.
+    #
+    # The number also tells which dialogs our people began in another shop
+    # (Adapter.foreign?): nobody there is a customer, and they are not read. They
+    # go on waiting in our table and count with the others. So where they came
+    # first, and their number was taken for the shop's own, its buyers outnumber
+    # them in time; the number changes, and what the buyers wrote since the
+    # connection comes in.
+    #
+    # Then that number may be of a shop connected here, by anybody: the one our
+    # people write to. So a number alone stops nobody. Two keys are of one shop
+    # when they open the same dialogs (.one_shop?), and a shop that had a number
+    # goes on as it is.
     module ShopNumber
       PROBLEM = 'connected_elsewhere'
+      # The latest dialogs of a shop that are looked for in the other one, and
+      # how many of them it takes: a few might all be with our people.
+      LATEST = 10
+      ENOUGH = 3
 
       module_function
 
       # Answers whether the shop goes on being read. `shown` are the ids of the
-      # dialogs that have just been seen.
+      # dialogs that have just been seen. A number that is known is counted anew
+      # only while there is another one it could give way to.
       def settle!(connection, shown = [])
-        return true if connection.external_account_id.present?
+        known = connection.external_account_id.presence
+        return true if known && others(connection, known).empty?
+        return settle_with_holders(connection, shown) if platform(connection).thread_ids_unique?
 
-        platform = Marketplaces.adapter_class(connection.platform)
-        return settle_with_holders(connection, shown) if platform.thread_ids_unique?
+        number = certain(connection, known)
+        return true if number.nil? || number == known
 
-        number = platform.own_account(connection.threads.shown_to_key.pluck(:external_id))
-        return true if number.nil?
+        rival = rival_of(connection, number)
+        return keep(connection, number) unless rival
+        return true if known || !one_shop?(connection, rival)
 
-        settle_with(rival_of(connection, number), connection, number)
+        settle_with(rival, connection, number)
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
         # The other one was given its number at the same moment: the next
         # reading finds it there.
@@ -38,14 +58,54 @@ module Inclamo
         true
       end
 
+      # The ids of the dialogs that wait and are not to be read. While another
+      # number has as many users as ours, or more, nobody can tell which is ours,
+      # and nothing is left out. `seen` are the ids of those this reading brought:
+      # the log says how many of them there were, once each.
+      def strangers(connection, seen)
+        known = connection.external_account_id.presence
+        return [] unless known
+
+        names = connection.threads.where(id: seen).pluck(:external_id)
+        report(connection, 'have names that do not say whose they are', names.count { |name| platform(connection).foreign?(name, known).nil? })
+        ids = others(connection, known)
+        return [] unless ids.any? && certain(connection, known) == known
+
+        report(connection, 'are of other shops and were passed by', (ids & seen).size)
+        ids
+      end
+
+      def certain(connection, known)
+        platform(connection).own_account(connection.threads.shown_to_key.pluck(:external_id), known)
+      end
+
+      def others(connection, known)
+        connection.threads.waiting.pluck(:id, :external_id).filter_map { |id, name| id if platform(connection).foreign?(name, known) }
+      end
+
+      def platform(connection)
+        Marketplaces.adapter_class(connection.platform)
+      end
+
+      def report(connection, what, count)
+        Rails.logger.info("[inclamo] #{count} dialogs of #{connection.platform}, connection #{connection.id}, #{what}") if count.positive?
+      end
+
       def rival_of(connection, number)
         Inclamo::MarketplaceConnection.live.where(platform: connection.platform, external_account_id: number)
                                       .where.not(id: connection.id).first
       end
 
-      def settle_with(rival, connection, number)
-        return keep(connection, number) unless rival
+      # Whether all the other shop talked about lately is here too: the dialogs of
+      # the site by which a key is checked, so both have them from the first day.
+      def one_shop?(connection, rival)
+        lately = rival.threads.shown_to_key.where(site: platform(connection).several_sites.first.to_s).where.not(last_message_at: nil)
+        names = lately.order(last_message_at: :desc, id: :desc).limit(LATEST).pluck(:site, :kind, :external_id)
+        here = connection.threads.shown_to_key.where(external_id: names.map(&:last)).pluck(:site, :kind, :external_id)
+        names.size >= ENOUGH && (names - here).empty?
+      end
 
+      def settle_with(rival, connection, number)
         if later?(rival, connection)
           leave(rival)
           return keep(connection, number)

@@ -1620,6 +1620,14 @@
       "message_passed_over": "One message could not be read, so it was left out ({time}). See it on {platform}.",
       "other": "Some messages may not have come in. Look for them on {platform}."
     },
+    "SITE_STATES": {
+      "working": "Messages come in",
+      "not_read": "Not read yet",
+      "not_given": "No dialogs",
+      "no_answer": "Does not answer",
+      "right_missing": "The key may not read chats",
+      "other": "Messages may be missing"
+    },
     "TROUBLE_CONVERSATION": "Open conversation #{id}",
     "SUBJECT": {
       "advert": {
@@ -1636,6 +1644,7 @@
       "other": "{platform}: {name}"
     },
     "WRITTEN_ON": "Written on {platform}",
+    "EDITED_ON": "Edited on {platform}, {time}",
     "STOPPED": {
       "PLAIN": "Messages do not come in. The conversations stay in the inbox.",
       "RETURN": "Messages do not come in. Connect the shop again, and they come to the same inbox."
@@ -1696,7 +1705,12 @@
         "DISCONNECTING": "To end the access on the OLX side too, remove this application in the settings of your OLX account."
       },
       "prom": {
-        "KEY_PLACE": "In the Prom cabinet: Settings, API tokens. Open \"Chat: read and write\"."
+        "KEY_PLACE": "In the Prom cabinet: Settings, API tokens. Open \"Chat: read and write\".",
+        "KEY_ALSO": "The same key brings dialogs from Bigl, if the shop sells there.",
+        "NOT_GIVEN": "Prom gives no Bigl dialogs for this shop. If it does not sell on Bigl, nothing needs to be done.",
+        "TROUBLE": {
+          "right_missing": "The key may no longer read chats. Open \"Чат: читання та запис\" for it in the Prom cabinet. A new key is not needed."
+        }
       },
       "rozetka": {
         "KEY_PLACE": "In the Rozetka seller cabinet: Settings, API security, Generate API token. Choose a role that answers buyers, for example the one for processing orders. Paste the key the same day: Rozetka switches off a key nobody has used for 24 hours.",

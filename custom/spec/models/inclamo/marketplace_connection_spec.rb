@@ -134,7 +134,7 @@ RSpec.describe Inclamo::MarketplaceConnection do
                                          'renewal_expires_at' => nil)
       expect(connection.reload).to be_disconnected
       expect(connection).to have_attributes(inbox: inbox, external_account_id: '500', problem: nil, disconnected_at: be_present)
-      expect(connection.feeds.count).to eq(1)
+      expect(connection.feeds.count).to eq(2)
     end
 
     it 'keeps the first time when it is asked twice' do
@@ -219,7 +219,7 @@ RSpec.describe Inclamo::MarketplaceConnection do
     end
 
     it 'takes each list back to where it stood when the key was entered' do
-      feed = record.feeds.sole
+      feed = record.feeds.first
       feed.update!(cursor: '900', cursor_at_key: '500', baseline_at: 1.day.ago)
       record.undo_key!
       expect(feed.reload).to have_attributes(cursor: '500', baseline_at: be_present)
@@ -404,6 +404,51 @@ RSpec.describe Inclamo::MarketplaceConnection do
       connection.refuse!
 
       expect(problem).to eq('key_refused')
+    end
+
+    it 'has no word for a list this shop does not have' do
+      reviews.update!(problem: 'not_given')
+
+      expect(problem).to be_nil
+      expect(connection.problem_site).to be_nil
+    end
+  end
+
+  describe 'a shop with one key for two sites' do
+    let(:connection) { create(:inclamo_marketplace_connection, :with_inbox, :with_feeds) }
+
+    def site_of(problem)
+      connection.update!(problem: problem)
+      connection.problem_site
+    end
+
+    it 'names the one its trouble is on, and none where it is on both or the whole shop' do
+      expect(connection.problem_site).to be_nil
+      connection.feeds.where(key: 'bigl').update_all(problem: 'no_answer')
+      expect(site_of('no_answer')).to eq('bigl')
+      connection.feeds.update_all(problem: 'no_answer')
+      expect(site_of('no_answer')).to be_nil
+      expect(site_of('key_refused')).to be_nil
+    end
+
+    it 'names the site of the dialogs that cannot be read, or hold a message that was passed over' do
+      create(:inclamo_marketplace_thread, connection: connection, site: 'bigl', failures: 1)
+      expect(site_of('dialog_unreadable')).to eq('bigl')
+      thread = create(:inclamo_marketplace_thread, :read, connection: connection, site: 'prom')
+      create(:inclamo_marketplace_message_key, thread: thread, kind: 'skipped', reason: 'passed_over')
+      expect(site_of('message_passed_over')).to eq('prom')
+      create(:inclamo_marketplace_thread, connection: connection, site: 'prom', failures: 1)
+      expect(site_of('dialog_unreadable')).to be_nil
+    end
+
+    it 'names none for a platform with one site, or one this version does not know' do
+      one_site = create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, platform: 'test')
+      one_site.feeds.first.update!(problem: 'no_answer')
+      one_site.update!(problem: 'no_answer')
+      expect(one_site.problem_site).to be_nil
+
+      one_site.update_columns(platform: 'no-such-market')
+      expect(described_class.find(one_site.id).problem_site).to be_nil
     end
   end
 

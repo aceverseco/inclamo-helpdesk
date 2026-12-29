@@ -30,7 +30,7 @@ import {
 } from './constants';
 
 import MessageHeading from 'dashboard/inclamo/components/MessageHeading.vue';
-import { authorOf, writtenOn } from 'dashboard/inclamo/marketplaces';
+import { authorOf, editedOn, writtenOn } from 'dashboard/inclamo/marketplaces';
 import Avatar from 'next/avatar/Avatar.vue';
 
 import TextBubble from './bubbles/Text/Index.vue';
@@ -569,6 +569,8 @@ const avatarInfo = computed(() => {
 // A shop's reply written in the marketplace's own cabinet says so.
 const writtenElsewhere = computed(() => writtenOn(props.contentAttributes));
 const writtenBy = computed(() => [authorOf(props.contentAttributes), writtenElsewhere.value].filter(Boolean).join(' · '));
+// And so does a message that was corrected there after it came in.
+const edited = computed(() => editedOn(props.contentAttributes));
 
 const avatarTooltip = computed(() => {
   if (writtenElsewhere.value) return writtenElsewhere.value;
@@ -663,7 +665,7 @@ provideMessageContext({
         />
         <ForwardedEmailBanner v-if="isForwardedEmail" />
         <div class="inclamo-message-content">
-          <MessageHeading v-if="(writtenBy || avatarInfo.name) && !props.private" :name="writtenBy || avatarInfo.name" :created-at="createdAt" />
+          <MessageHeading v-if="(writtenBy || avatarInfo.name || edited) && !props.private" :name="writtenBy || avatarInfo.name" :created-at="createdAt" :edited="edited" />
           <Component :is="componentToRender" />
         </div>
       </div>

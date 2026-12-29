@@ -45,7 +45,7 @@ two workers never read one shop at the same time.
 
 | Platform | A shop is read | Calls for that | At most, from one address | Shops that fit |
 | --- | --- | --- | --- | --- |
-| Prom.ua (`prom`) | every 30 seconds | 2 a minute | 600 calls a minute, 480 of them for reading | 240 |
+| Prom.ua with Bigl (`prom`) | Prom.ua every 30 seconds, Bigl every minute | 3.3 a minute | 600 calls a minute, 480 of them for reading | 145 |
 | OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
 | OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
 | Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
@@ -62,6 +62,11 @@ two workers never read one shop at the same time.
 - **Of OLX the server's address is shared** by all its accounts, and with every other
   program behind it. The helpdesk counts only its own calls, so give such a program
   another address ([marketplaces.md](marketplaces.md), section 11).
+- **Bigl costs the third call.** A shop Prom gives no dialogs of Bigl for is asked for
+  them every 15 minutes only, so of such shops 200 fit.
+- **Corrected messages cost the rest.** With every tenth list of a site begins a look a
+  day back: one call more, and with each of the next lists another one where the shop
+  has more than 100 messages in a day. New messages do not wait for it.
 - **Over the limit nothing is lost.** What does not fit is put off to the next
   minute, so with too many shops messages come later. Neither the page nor the log
   says so: count the connected shops against the table.

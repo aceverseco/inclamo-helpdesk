@@ -15,6 +15,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     build(:inclamo_marketplace_connection, platform: 'prom', credentials: { 'token' => 'prom-key-for-specs' }, started_at: started_at)
   end
   let(:feed) { described_class.feeds(connection).first }
+  let(:bigl) { described_class.feeds(connection).second }
   let(:errors) { Inclamo::Marketplaces::Error }
   let(:thread) { build(:inclamo_marketplace_thread, connection: connection, site: 'prom', external_id: '11_500_buyer') }
 
@@ -22,8 +23,8 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     Inclamo::Marketplaces.adapter(connection, purpose: :poll)
   end
 
-  def list(cursor = nil)
-    adapter.list(feed, cursor: cursor)
+  def list(cursor = nil, of: feed)
+    adapter.list(of, cursor: cursor)
   end
 
   # All pages from a cursor on.
@@ -41,24 +42,31 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     started_at + seconds
   end
 
-  it_behaves_like 'a marketplace adapter that reads' do
-    let(:page_size) { 230 }
+  described_class::SITES.each do |site, project|
+    context "with the dialogs of the site #{site}" do
+      it_behaves_like 'a marketplace adapter that reads' do
+        let(:page_size) { 230 }
+        let(:feed) { described_class.feeds(connection).find { |one| one.key == site } }
 
-    before { stub_prom_history }
+        before { stub_prom_history }
 
-    def platform_holds(messages)
-      prom_messages.replace(messages.map.with_index(1) { |one, n| prom_message(n, one[:at], room_ident: dialog_id(one[:dialog]), body: one[:text]) })
-    end
+        define_method(:platform_holds) do |messages|
+          prom_messages.replace(messages.map.with_index(1) do |one, n|
+            prom_message(n, one[:at], project: project, room_ident: dialog_id(one[:dialog]), body: one[:text])
+          end)
+        end
 
-    def dialog_id(word)
-      "#{word.sum}#{word[/\d+\z/]}_500_buyer"
-    end
+        def dialog_id(word)
+          "#{word.sum}#{word[/\d+\z/]}_500_buyer"
+        end
 
-    def platform_answers(how)
-      answer = { wrong_key: { status: 401 }, no_right: { status: 403 }, throttled: { status: 429 }, broken: { status: 500 },
-                 nonsense: { status: 200, body: '<html>Sign in</html>' } }[how]
-      stub = stub_request(:get, PromHistory::HISTORY_URL).with(query: hash_including({}))
-      answer ? stub.to_return(answer) : stub.to_timeout
+        def platform_answers(how)
+          answer = { wrong_key: { status: 401 }, no_right: { status: 403 }, throttled: { status: 429 }, broken: { status: 500 },
+                     nonsense: { status: 200, body: '<html>Sign in</html>' } }[how]
+          stub = stub_request(:get, PromHistory::HISTORY_URL).with(query: hash_including({}))
+          answer ? stub.to_return(answer) : stub.to_timeout
+        end
+      end
     end
   end
 
@@ -95,18 +103,37 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     it 'keeps the place it has read up to: the last message, and without one where it was' do
       travel_to(at(1.hour))
       prom_messages << prom_message(1, at(300))
-      expect(list.cursor).to eq('2026-12-28T10:05:00')
+      expect(list.cursor).to eq('2026-12-28T10:05:00 #1')
 
       prom_messages.clear
-      expect(list('2026-12-28T10:05:00').cursor).to eq('2026-12-28T10:05:00')
-      expect(list.cursor).to eq('2026-12-28T10:00:00')
+      expect(list('2026-12-28T10:05:00 #1').cursor).to eq('2026-12-28T10:05:00 #2')
+      expect(list.cursor).to eq('2026-12-28T10:00:00 #1')
+    end
+
+    it 'goes on from the place an earlier version kept' do
+      travel_to(at(3.hours))
+      prom_messages << prom_message(1, at(300))
+
+      expect(list('2026-12-28T12:00:00').cursor).to eq('2026-12-28T12:00:00 #1')
+      expect(list('2026-12-28T10:05:00 100').cursor).to eq('2026-12-28T10:05:00 #0')
+      expect(prom_asked.map { |query| query.values_at('date_from', 'offset') }).to eq([%w[2026-12-28T11:55:00 0], %w[2026-12-28T10:05:00 100]])
+    end
+
+    it 'keeps the dialogs of the two sites apart, though they have one name' do
+      prom_messages.push(prom_message(1, at(5)), prom_message(2, at(9), project: 'biglua', body: 'Hello from Bigl'))
+
+      found = [list, list(of: bigl)].map { |page| page.threads.sole }
+
+      expect(found.map { |one| [one.site, one.external_id, one.buyer.key, one.messages.map(&:text)] })
+        .to eq([['prom', '11_500_buyer', '11', ['Text 1']], ['bigl', '11_500_buyer', 'bigl:11', ['Hello from Bigl']]])
+      expect(prom_asked.pluck('project')).to eq(%w[promua biglua])
     end
 
     it 'is not led into the future by a message from there' do
       travel_to(at(60))
       prom_messages << prom_message(1, at(1.year))
 
-      expect(list.cursor).to eq('2026-12-28T10:01:00')
+      expect(list.cursor).to eq('2026-12-28T10:01:00 #1')
     end
 
     it 'has more behind a page of a hundred, and loses nothing where a second is cut in the middle' do
@@ -131,7 +158,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
       found = pages
 
       expect(found.flat_map { |page| page.threads.flat_map(&:messages) }.map(&:external_id).uniq.size).to eq(251)
-      expect(found.last.cursor).to eq('2026-12-28T10:00:06')
+      expect(found.last.cursor).to eq('2026-12-28T10:00:06 #1')
     end
 
     it 'changes the marker also when an earlier message turns up later, and not when nothing did' do
@@ -141,6 +168,106 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
 
       prom_messages << prom_message(6, at(40))
       expect(list.threads.first.marker).not_to eq(first)
+    end
+
+    describe 'a message that was corrected' do
+      let(:now) { at(30.hours) }
+
+      before { travel_to(now) }
+
+      # The next `count` lists from a cursor on: where their pages began and the messages they brought.
+      def lists(cursor, count)
+        Array.new(count) do
+          prom_asked.clear
+          page = list(cursor)
+          cursor = page.cursor
+          [prom_asked.pluck('date_from'), page.threads.flat_map(&:messages).map(&:text).sort]
+        end
+      end
+
+      it 'is found with every tenth list, beside which goes a page from a day back, and an hour more' do
+        prom_messages.push(prom_message(1, now - 3.hours), prom_message(2, now - 1.minute, room_ident: '12_500_buyer'))
+        near = [[(now - 6.minutes).strftime('%FT%T')], ['Text 2']]
+        far = [[(now - 6.minutes).strftime('%FT%T'), (now - 60 - 25.hours).strftime('%FT%T')], ['Text 1', 'Text 2']]
+
+        expect(lists("#{(now - 60).strftime('%FT%T')} #8", 13)).to eq([near, far, *([near] * 9), far, near])
+      end
+
+      it 'is found too where it was written before the shop was connected: a conversation shows it as past' do
+        prom_messages << prom_message(1, started_at - 2.hours)
+
+        expect(list("#{at(60).strftime('%FT%T')} #9").threads.sole.messages.map(&:text)).to eq(['Text 1'])
+      end
+
+      it 'is looked for a page with each list, up to the new messages, and those are there each time' do
+        (1..250).each { |id| prom_messages << prom_message(id, now - 20.hours + (id * 60)) }
+        prom_messages << prom_message(251, now - 30, room_ident: '12_500_buyer')
+        cursor = "#{(now - 60).strftime('%FT%T')} #9"
+
+        found = Array.new(3) { list(cursor).tap { |page| cursor = page.cursor } }
+
+        expect(found).to all(have_attributes(complete: true))
+        expect(found.map { |page| page.threads.flat_map(&:messages).map(&:external_id) }).to all(include('251'))
+        expect(found.flat_map { |page| page.threads.flat_map(&:messages) }.map(&:external_id).uniq.size).to eq(251)
+        expect(found.map(&:cursor)).to match([/ #0 <\S+ 0\z/, / #1 <\S+ 0\z/, / #2\z/])
+        expect(prom_asked.size).to eq(6)
+      end
+
+      it 'keeps nothing new waiting where Prom does not give the day before: that is looked for at the next turn' do
+        prom_messages.push(prom_message(1, now - 3.hours), prom_message(2, now - 30))
+        [{ status: 500 }, { status: 429, headers: { 'Retry-After' => '60' } }, { status: 401 }, { status: 200, body: '<html>' }].each do |answer|
+          prom_refuses { |query| answer if query['date_from'] < (now - 1.hour).strftime('%FT%T') }
+
+          [' #9', " #3 <#{(now - 20.hours).strftime('%FT%T')} 100"].each do |place|
+            page = list("#{(now - 60).strftime('%FT%T')}#{place}")
+
+            expect(page.threads.sole.messages.map(&:text)).to eq(['Text 2']), answer.inspect
+            expect(page).to have_attributes(complete: true, cursor: match(/\A#{(now - 30).strftime('%FT%T')} #[04]\z/))
+          end
+        end
+      end
+
+      it 'does not change what its dialog is about, nor what a new message goes with' do
+        prom_messages.push(prom_message(1, now - 3.hours, context_item_type: 'product', context_item_id: '55'),
+                           prom_message(2, now - 2.hours, type: 'context', body: nil, context_item_type: 'order', context_item_id: 900),
+                           prom_message(3, now - 30))
+
+        dialog = list("#{(now - 60).strftime('%FT%T')} #9").threads.sole
+
+        expect(dialog.subject).to be_nil
+        expect(dialog.messages.map { |one| [one.external_id, one.subject&.id] }).to eq([%w[1 55], ['3', nil]])
+      end
+
+      it 'changes the marker of its dialog, and a reading of the same again does not' do
+        prom_messages.push(prom_message(1, now - 3.hours), prom_message(2, now - 2.hours))
+        before = list("#{(now - 60).strftime('%FT%T')} #9").threads.sole.marker
+        expect(before).to eq('2')
+
+        prom_correct(1, 'Size 43')
+        after = Array.new(2) { list("#{(now - 60).strftime('%FT%T')} #9").threads.sole }
+
+        expect(after.map(&:marker)).to eq(["2@#{now.strftime('%FT%T')}"] * 2)
+        expect(after.first.messages.map { |one| [one.text, one.edited_at] }).to eq([['Size 43', now], ['Text 2', nil]])
+        prom_correct(2, 'And a belt', at: now + 60)
+        expect(list("#{(now - 60).strftime('%FT%T')} #9").threads.sole.marker).to eq("2@#{(now + 60).strftime('%FT%T')}")
+      end
+
+      it 'is none where the time says nothing, or is not later than that of the message' do
+        [nil, '', 'yesterday', 5, now - 3.hours, now - 4.hours].each do |edited|
+          prom_messages.replace([prom_message(1, now - 3.hours, date_edited: edited.is_a?(Time) ? edited.strftime('%FT%T') : edited)])
+
+          dialog = list("#{(now - 60).strftime('%FT%T')} #9").threads.sole
+
+          expect(dialog).to have_attributes(marker: '1', messages: [have_attributes(edited_at: nil)]), edited.inspect
+        end
+      end
+
+      it 'fits into a marker with the longest names' do
+        prom_messages.push(prom_message(1, now - 60, id: 'x' * 100), prom_message(9 * (10**99), now - 90))
+        prom_correct('x' * 100, 'Size 43')
+
+        expect(list.threads.sole.marker.size).to be <= 255
+      end
     end
 
     it 'does not know another project than its own' do
@@ -166,6 +293,14 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
 
       expect(prom_asked).to eq([{ 'project' => 'promua', 'date_from' => '2026-12-28T10:00:59', 'sort' => 'asc', 'limit' => '100', 'offset' => '0',
                                   'room_ident' => '11_500_buyer' }])
+    end
+
+    it 'asks the site of the dialog, and gives the buyer the name he has there' do
+      thread.site = 'bigl'
+      prom_messages.push(prom_message(1, at(5)), prom_message(2, at(6), project: 'biglua', body: 'Hello from Bigl'))
+
+      expect(read).to have_attributes(messages: [have_attributes(text: 'Hello from Bigl')], buyer: have_attributes(key: 'bigl:11'))
+      expect(prom_asked.pluck('project')).to eq(['biglua'])
     end
 
     it 'reads all pages, each message once' do
@@ -221,10 +356,21 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     end
 
     it 'gets a line of ours for a type nobody knows and for nothing at all, and is not the buyer\'s then' do
-      [{ type: 'notification' }, { type: 'system', body: 'Order paid' }, { type: 'sticker' }, { body: nil }, { body: ' ' }].each do |fields|
+      [{ type: 'sticker' }, { type: 'sticker', body: 'Hello' }, { body: nil }, { body: ' ' }].each do |fields|
         expect(entry(**fields)).to have_attributes(author: :system, label: 'inclamo.marketplaces.messages.unknown', unreadable: false), fields.inspect
       end
       %w[en uk].each { |locale| expect(I18n.t(entry(type: 'sticker').label, platform: 'Prom.ua', locale: locale)).to include('Prom.ua') }
+    end
+
+    it 'is a notice of the platform\'s own by its type, whoever it says has sent it' do
+      %w[notification system].product([true, false, nil]).each do |type, sender|
+        expect(entry(type: type, body: 'Order 77 is paid', is_sender: sender))
+          .to have_attributes(author: :platform, text: 'Order 77 is paid', label: nil, unreadable: false)
+        expect(entry(type: type, body: ' ', is_sender: sender))
+          .to have_attributes(author: :platform, text: nil, label: 'inclamo.marketplaces.messages.service', unreadable: false)
+      end
+      expect(read.buyer).to have_attributes(name: nil, phone: nil)
+      expect(described_class.opens_conversation?(read.messages.first)).to be(false)
     end
 
     it 'is unreadable where a field is missing that it cannot do without, and keeps its place and its name' do

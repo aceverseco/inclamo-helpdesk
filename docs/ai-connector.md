@@ -565,8 +565,8 @@ the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the 
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
 `"whatsapp"` for a conversation of a WhatsApp number (§5.7), the marketplace's
-name, such as `"prom"` or `"rozetka"`, for a conversation of a shop on a marketplace (§5.8),
-and `null` for every other conversation. More values will come: treat a
+name, such as `"prom"`, `"bigl"` or `"rozetka"`, for a conversation of a shop on a
+marketplace (§5.8), and `null` for every other conversation. More values will come: treat a
 `channel` you do not know as an ordinary chat. A marketplace's conversation has
 three more fields, `counterpart`, `subject` and `channel_rules` (§5.8).
 
@@ -1042,7 +1042,7 @@ conversation:
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | the marketplace: `prom` (Prom.ua) or `olx` (OLX). The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
+| `channel` | the marketplace: `prom` (Prom.ua), `bigl` (Bigl), `olx` (OLX) or `rozetka` (Rozetka); a shop on Prom has dialogs of two sites in one inbox, `prom` and `bigl`. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
 | `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one |
 | `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. On Prom the address is the shop's own page of it: it is not for the buyer. On OLX it is the advert the buyer wrote about. `null` when the platform names nothing |
 | `channel_rules` | what the platform takes in a reply: `text_limit` characters in one message; whether `links` (web addresses, domains) and `contacts` (phone numbers, email addresses) are allowed; `forbidden`, the signs it refuses, each of one character or more. `null` for a marketplace this version of the helpdesk no longer knows |
@@ -1057,6 +1057,12 @@ conversation:
   is the team's too, and takes nothing. On Rozetka a chat the shop began has no
   conversation until the buyer writes; it then begins with the shop's message, and
   is the team's.
+- **Corrections.** A message that was corrected on the marketplace after it came in
+  gets its new text here, and its `content_attributes` get `inclamo_edited_on`, the
+  site's name, and `inclamo_edited_at`, the time. You get `message_updated`, which is no
+  turn; §5.1 has the new text. An answer you gave to the first one may not fit it.
+- **Notices of the marketplace itself** are activity messages, which begin with the
+  site's name in a buyer's dialog. They are no turn, and §5.1 leaves them out.
 - **Lines in square brackets** in place of a file that could not be copied, or of
   a message that has no text to show, are the helpdesk's, in the account's
   language or in English. The buyer did not write them.

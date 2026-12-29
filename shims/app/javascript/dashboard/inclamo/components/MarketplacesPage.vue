@@ -16,11 +16,13 @@ import { useStore } from 'dashboard/composables/store';
 import MarketplaceConnectDialog from './MarketplaceConnectDialog.vue';
 import MarketplaceSignInDialog from './MarketplaceSignInDialog.vue';
 import { Button } from '../ui/button';
-import { dayText, endNotice, explain, explainProblem, keyAction, marketplacesApi, signInResult, takeSignIn } from '../marketplaces';
+import { dayText, endNotice, explain, explainProblem, keyAction, marketplacesApi, notGiven, signInResult, siteState, takeSignIn } from '../marketplaces';
 import { has, t } from '../i18n';
 
 const CONFIRM_TITLE_ID = 'inclamo-marketplaces-confirm-title';
 const DOTS = { connected: 'bg-n-teal-9', refused: 'bg-n-ruby-9', disconnected: 'bg-n-slate-8' };
+// Of a site whose dialogs come with the same key; any other state is a trouble.
+const SITE_DOTS = { working: 'bg-n-teal-9', not_read: 'bg-n-slate-8', not_given: 'bg-n-slate-8' };
 
 const store = useStore();
 const route = useRoute();
@@ -232,6 +234,12 @@ onDeactivated(() => {
                 <p v-if="connection.status === 'refused'" class="mb-0 max-w-2xl break-words leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection, platformOf(connection)) }}</p>
                 <p v-else-if="connection.status === 'disconnected'" class="mb-0 max-w-2xl leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-stopped">{{ stopped(connection) }}</p>
                 <template v-else>
+                  <ul v-if="connection.sites?.length" class="reset-base m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-n-slate-11" data-testid="inclamo-marketplaces-sites">
+                    <li v-for="site in connection.sites" :key="site.key" class="inline-flex items-center gap-1.5" data-testid="inclamo-marketplaces-site" :data-site="site.key" :data-state="site.state">
+                      <span class="size-2 shrink-0 rounded-full" :class="SITE_DOTS[site.state] || 'bg-n-amber-9'" aria-hidden="true" />
+                      {{ site.title }}: {{ siteState(site) }}
+                    </li>
+                  </ul>
                   <div v-if="connection.problem" class="max-w-2xl break-words rounded-lg bg-n-amber-3 px-3 py-2 leading-5">
                     <p class="mb-0" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection, platformOf(connection)) }}</p>
                     <RouterLink
@@ -243,6 +251,7 @@ onDeactivated(() => {
                       {{ t('MARKETPLACES.TROUBLE_CONVERSATION', { id: connection.problem_dialog }) }}
                     </RouterLink>
                   </div>
+                  <p v-if="notGiven(connection)" class="mb-0 max-w-2xl break-words leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-not-given">{{ notGiven(connection) }}</p>
                   <p v-if="endNotice(connection.credential_expires_on)" class="mb-0 max-w-2xl rounded-lg bg-n-amber-3 px-3 py-2 leading-5" data-testid="inclamo-marketplaces-ends">{{ endNotice(connection.credential_expires_on) }}</p>
                   <p v-if="connection.credential_expires_on" class="mb-0 leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-valid-until">
                     {{ t('MARKETPLACES.VALID_UNTIL', { date: dayText(connection.credential_expires_on) }) }}

@@ -78,6 +78,15 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
       expect(check.external_account_id).to eq('500')
     end
 
+    it 'tells those dialogs with their time, which is in UTC, and nothing of who wrote' do
+      nameless = room(nil, 3)
+      timeless = room('13_500_buyer', 4).merge(date_sent: 'yesterday')
+      stub_rooms({ status: 'ok', data: { rooms: [room('11_500_buyer', 1), nameless, room('x' * 256, 2), timeless] } })
+
+      expect(check.dialogs.map { |one| [one.site, one.kind, one.external_id, one.marker, one.last_message_at, one.buyer] })
+        .to eq([['prom', 'chat', '11_500_buyer', nil, Time.utc(2026, 12, 28, 10), nil], ['prom', 'chat', '13_500_buyer', nil, nil, nil]])
+    end
+
     it 'names the right that is missing' do
       platform_answers(:no_right)
 
@@ -120,6 +129,33 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     end
   end
 
+  describe 'its sites' do
+    it 'are Prom and Bigl, each a list of its own, and not every shop has the second' do
+      expect(described_class.feeds(connection).map { |feed| [feed.key, feed.seconds, feed.optional, feed.right] })
+        .to eq([['prom', 30, false, :chat], ['bigl', 60, true, :chat]])
+      expect(described_class.several_sites).to eq(%w[prom bigl])
+    end
+
+    it 'have names and channels of their own, and what names no site is Prom' do
+      expect(['prom', 'bigl', nil, '', 'another'].map { |site| [described_class.title(site), described_class.channel(site)] })
+        .to eq([['Prom.ua', 'prom'], %w[Bigl bigl], ['Prom.ua', 'prom'], ['Prom.ua', 'prom'], ['Prom.ua', 'prom']])
+      expect(described_class.title).to eq('Prom.ua')
+    end
+  end
+
+  describe '.foreign?' do
+    it "is a dialog whose name holds another shop's number" do
+      expect(described_class.foreign?('7_900_buyer', '500')).to be(true)
+      expect(described_class.foreign?('7_500_buyer', '500')).to be(false)
+    end
+
+    it 'cannot be told while our number is not known, nor of a name of another form' do
+      expect([described_class.foreign?('7_900_buyer', nil), described_class.foreign?('7_900_buyer', ''),
+              described_class.foreign?('7_900_seller', '500'), described_class.foreign?("7_900_buyer\n", '500'),
+              described_class.foreign?(nil, '500')]).to all(be_nil)
+    end
+  end
+
   describe '.own_account' do
     def number(*names)
       described_class.own_account(names)
@@ -143,6 +179,19 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Prom do
     it 'is not certain while two numbers have as many users' do
       expect(number('7_900_buyer', '8_900_buyer', '11_500_buyer', '12_500_buyer')).to be_nil
       expect(number('7_900_buyer', '8_900_buyer', '11_500_buyer', '12_500_buyer', '13_500_buyer')).to eq('500')
+    end
+
+    it 'keeps the one that was certain until another has two users more, and is certain of neither meanwhile' do
+      ours = %w[11_500_buyer 12_500_buyer]
+      theirs = %w[6_900_buyer 7_900_buyer 8_900_buyer 9_900_buyer]
+
+      expect((1..4).map { |n| described_class.own_account(ours + theirs.first(n), '500') }).to eq(['500', nil, nil, '900'])
+    end
+
+    it 'takes the one that was certain for one with two users, also where not all of its dialogs are there' do
+      theirs = %w[6_900_buyer 7_900_buyer 8_900_buyer 9_900_buyer]
+
+      expect((0..4).map { |n| described_class.own_account(theirs.first(n), '500') }).to eq(['500', '500', nil, nil, '900'])
     end
 
     it 'does not count names of another form' do

@@ -531,17 +531,17 @@ test.describe('The AI agent answers first and stops in time', () => {
     const place = await newShop();
     const thread = await dialogOf(place.shop, 'Marta Example');
     await connectAgent(first, [place.inboxId], { answers: [{ text: 'Yes, two are left.' }] });
-    await prom.next({ call: 'send_message', thread, answer: 'refuse', message: 'Chat is disabled' });
+    await prom.next({ call: 'send_message', thread, answer: 'refuse', message: 'The room is banned' });
 
     await prom.buyerWrites(thread, QUESTION);
 
     const { id } = await conversationWithBuyer(first, place.inboxId, 'Marta Example');
     const [message] = await agentMessages(first, id);
-    await failed(message, SAYS.refused('Chat is disabled'));
+    await failed(message, SAYS.refused('The room is banned'));
     await eventually(() => statusOf(id), status => status === 'open', WAIT);
     await signIn(page, users.admin);
     await openConversation(page, id);
-    await failureOn(page, message, SAYS.refused('Chat is disabled'));
+    await failureOn(page, message, SAYS.refused('The room is banned'));
     await expect(takeOver(page)).toHaveCount(0);
     await prom.read(place.shop.id, { times: 2 });
     expect(await outcomes(thread)).toEqual(['refused']);

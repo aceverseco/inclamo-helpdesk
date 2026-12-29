@@ -285,6 +285,8 @@ en:
       # account's language.
       messages:
         unknown: "[A message the helpdesk cannot show. See it on %{platform}.]"
+        notice: "%{platform}: %{text}"
+        service: "[Service message. See it on %{platform}.]"
         passed_over: "[One message could not be read. See it on %{platform}.]"
         file_missing: "[File \"%{name}\" could not be copied. See it on %{platform}.]"
         past_file: "[File \"%{name}\". See it on %{platform}.]"
@@ -358,6 +360,7 @@ en:
         blocked_silently: "%{platform} blocked this reply. Write a new text."
         blocked_automatically: "%{platform} blocked this reply: the automatic check did not let it through. Write a new text."
         blocked_by_moderator: "%{platform} blocked this reply: a moderator did not let it through. Write a new text."
+        chat_off: Chat is switched off in this shop's settings on Prom, so the reply was not sent. Switch it on there and send again.
         closed: "The dialog is closed on %{platform}."
         no_dialog: "This dialog is not found on %{platform}, so the reply was not sent."
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
@@ -389,6 +392,7 @@ en:
           not_arrived: "The rest of the reply is not in the dialog on %{platform}."
           answered_already: "The shop has already answered on %{platform}, so the rest of the AI agent's reply was not sent."
           not_read: "We could not read the dialog on %{platform}, so the rest of the AI agent's reply was not sent."
+          chat_off: Chat is switched off in this shop's settings on Prom. Switch it on there.
           no_dialog: "This dialog is not found on %{platform} any more."
           not_built: "Replies do not leave for %{platform} from here yet. Answer in the marketplace's own cabinet."
           unexpected: "The rest of the reply could not be sent to %{platform}."

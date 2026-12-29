@@ -61,6 +61,7 @@ module Inclamo
             @connection.update!(status: 'connected', problem: nil, problem_at: nil, disconnected_at: nil, last_success_at: now, key_entered_at: now,
                                 external_account_id: identity.external_account_id || @connection.external_account_id,
                                 **key.attributes(identity))
+            @connection.remember_dialogs!(identity.dialogs)
             @connection.make_feeds_due!
           end
         end

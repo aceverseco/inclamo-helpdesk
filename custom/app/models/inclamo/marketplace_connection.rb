@@ -67,8 +67,34 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # A list that was read before goes on from its place.
   def make_feeds_due!
     Inclamo::Marketplaces.adapter_class(platform).feeds(self).each do |feed|
-      feeds.find_or_initialize_by(key: feed.key).update!(next_poll_at: Time.current, failures: 0, problem: nil)
+      feeds.find_or_initialize_by(key: feed.key).update!(next_poll_at: Time.current, failures: 0, problem: nil, problem_at: nil)
     end
+  end
+
+  # A list the adapter did not read yet when the shop was connected. It begins,
+  # as every list does, where the shop was connected.
+  def add_new_feeds!
+    keys = Inclamo::Marketplaces.adapter_class(platform).feeds(self).map(&:key)
+    return if (keys - feeds.pluck(:key)).empty?
+
+    while_connected { (keys - feeds.pluck(:key)).each { |key| feeds.create!(key: key, next_poll_at: Time.current) } }
+  end
+
+  # The dialogs the platform named when the key was checked. Nothing in them
+  # waits to be read: they are kept because they tell whose shop it is
+  # (Inclamo::Marketplaces::ShopNumber). One that is here already only gets the
+  # time it was shown to this key.
+  def remember_dialogs!(dialogs)
+    names = %i[site kind external_id]
+    rows = dialogs.uniq { |dialog| names.map { |name| dialog.public_send(name).to_s } }.map do |dialog|
+      { connection_id: id, site: dialog.site.to_s, kind: dialog.kind, external_id: dialog.external_id, last_message_at: dialog.last_message_at,
+        shown_at: Time.current }
+    end
+    return if rows.empty?
+
+    # rubocop:disable Rails/SkipsModelValidations
+    Inclamo::MarketplaceThread.upsert_all(rows, unique_by: [:connection_id, *names], update_only: :shown_at)
+    # rubocop:enable Rails/SkipsModelValidations
   end
 
   # Nothing of the key stays on the row once it is saved.
@@ -140,7 +166,7 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # Keeps what is wrong now, for the settings page, and since when.
   def note_troubles!
     while_connected do
-      found = feeds.where.not(problem: nil).order(:id).pluck(:problem)
+      found = feeds.in_trouble.order(:id).pluck(:problem)
       found << 'dialog_unreadable' if threads.failing.exists?
       found << 'message_passed_over' if passed_over.exists?
       worst = (TROUBLES & found).first || found.first
@@ -151,11 +177,17 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # The conversation to look into for a trouble that is one dialog's, or nil:
   # a dialog that could never be read has none.
   def problem_conversation
-    dialogs = case problem
-              when 'dialog_unreadable' then threads.failing
-              when 'message_passed_over' then threads.where(id: passed_over.select(:thread_id))
-              end
-    dialogs.where.not(conversation_id: nil).order(:id).first&.conversation if dialogs
+    dialogs_in_trouble.where.not(conversation_id: nil).order(:id).first&.conversation
+  end
+
+  # The key of the one site the trouble is on, and nil where it is on several or
+  # on none in particular.
+  def problem_site
+    sites = Inclamo::Marketplaces.adapter_class(platform)&.several_sites
+    return if problem.nil? || sites.blank?
+
+    found = feeds.where(problem: problem).pluck(:key) + dialogs_in_trouble.distinct.pluck(:site)
+    found.uniq.one? ? (sites & found).first : nil
   end
 
   # Until when the platform takes no request of ours, whatever the shop
@@ -186,6 +218,15 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   end
 
   private
+
+  # The dialogs a trouble is about that is not the whole shop's.
+  def dialogs_in_trouble
+    case problem
+    when 'dialog_unreadable' then threads.failing
+    when 'message_passed_over' then threads.where(id: passed_over.select(:thread_id))
+    else threads.none
+    end
+  end
 
   # The keys of messages that were passed over and are still worth a word. One
   # whose line stands in no conversation any more was deleted with it.

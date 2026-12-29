@@ -40,16 +40,27 @@ module Inclamo
 
           @row.lock!
           @page.threads.each { |summary| write(summary) }
-          @row.update!(cursor: @page.cursor, problem: @page.problem, baseline_at: @row.baseline_at || (Time.current if @page.complete))
+          @row.update!(cursor: @page.cursor, problem: @page.problem, problem_at: @row.since(@page.problem),
+                       baseline_at: @row.baseline_at || (Time.current if @page.complete))
           @connection.update!(last_success_at: Time.current)
         end
         written.present?
       rescue ActiveRecord::RecordNotFound
         # The list went with a disconnection, and the shop was connected anew.
         false
+      rescue StandardError
+        as_it_was!
+        raise
       end
 
       private
+
+      # A page that was not written is asked for again. So the records forget it
+      # too: whatever is saved of them next would take the list past it.
+      def as_it_was!
+        [@connection, @row].each(&:restore_attributes)
+        @connection.threads.reset
+      end
 
       # In a savepoint: a dialog whose row the table does not take costs itself,
       # not the page with everybody else's messages.
@@ -91,9 +102,10 @@ module Inclamo
 
       # A message may be shown later than one that was written after it, and then
       # the last one, and with it the marker, is what it was. So where the page
-      # brings the messages, one that has no key here is new all the same.
+      # brings the messages, one that has no key here is new all the same. So is
+      # one that was corrected after its text was taken here.
       def late?(thread, summary)
-        missing = summary.messages.to_a.select { |one| one.written_at >= @connection.started_at && to_be_filed?(thread, one) }
+        missing = summary.messages.to_a.select { |one| to_be_filed?(thread, one) }
         return false if missing.empty?
 
         erased_at = thread.erased_at
@@ -102,16 +114,19 @@ module Inclamo
 
       # The lines of a machine get no key until somebody writes.
       def to_be_filed?(thread, message)
-        return false if keys.include?([thread.id, message.external_id])
+        key = keys[[thread.id, message.external_id]]
+        return key.behind?(message) if key
+        return false if message.written_at < @connection.started_at
 
         thread.conversation_id.present? || message.unreadable || adapter.opens_conversation?(message)
       end
 
-      # The messages of this page that are here already, as [row of the dialog, id].
+      # The messages of this page that are here already, by [row of the dialog, id].
       def keys
         @keys ||= begin
           ids = @page.threads.flat_map { |summary| summary.messages.to_a.map(&:external_id) }
-          Inclamo::MarketplaceMessageKey.where(thread_id: known.values.filter_map(&:id), external_id: ids).pluck(:thread_id, :external_id).to_set
+          Inclamo::MarketplaceMessageKey.where(thread_id: known.values.filter_map(&:id), external_id: ids)
+                                        .index_by { |key| [key.thread_id, key.external_id] }
         end
       end
 
