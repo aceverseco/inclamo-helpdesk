@@ -22,6 +22,13 @@ RSpec.describe Inclamo::Marketplaces::Adapter do
     expect(adapter.keep_alive).to be_nil
   end
 
+  it 'knows by its `list` whether the dialogs of a platform are read' do
+    reads = Class.new(described_class) { def list(_feed, cursor:) = cursor }
+
+    expect(described_class).to have_attributes(reading_not_built?: true)
+    expect([reads, Class.new(reads)]).to all(have_attributes(reading_not_built?: false))
+  end
+
   it 'answers for no platform' do
     %i[key title counterpart credential_fields rules requests_per_minute].each do |fact|
       expect { described_class.public_send(fact) }.to raise_error(NotImplementedError)

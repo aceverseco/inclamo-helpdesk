@@ -43,6 +43,13 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # Whether the platform's dialogs are not read from here yet: so it is
+      # while the adapter has no `list`. Its lists then wait for a version that
+      # reads them.
+      def self.reading_not_built?
+        instance_method(:list).owner == Adapter
+      end
+
       # Whether a message may open a conversation: one of the shop's, or of the
       # side that writes to it. A notice opens none.
       def self.opens_conversation?(message)

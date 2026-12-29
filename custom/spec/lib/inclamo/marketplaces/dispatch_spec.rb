@@ -83,6 +83,18 @@ RSpec.describe Inclamo::Marketplaces::Dispatch do
     expect(dispatched).to eq([[shop.id, %w[orders reviews], nil]])
   end
 
+  it 'leaves the lists of a platform whose dialogs are not read yet, and takes them once they are' do
+    olx = create(:inclamo_marketplace_connection, :with_inbox, platform: 'olx')
+    olx.feeds.create!(key: 'threads', next_poll_at: 1.minute.ago)
+    allow(Inclamo::Marketplaces::Adapters::Olx).to receive(:reading_not_built?).and_return(true)
+
+    expect(dispatched.map(&:first)).to eq([shop.id])
+    expect(olx.feeds.sole.next_poll_at).to eq(1.minute.ago)
+
+    allow(Inclamo::Marketplaces::Adapters::Olx).to receive(:reading_not_built?).and_return(false)
+    expect(dispatched).to eq([[olx.id, ['threads'], nil]])
+  end
+
   it 'keeps the longer wait of a list that fails' do
     orders.update!(failures: 3)
 

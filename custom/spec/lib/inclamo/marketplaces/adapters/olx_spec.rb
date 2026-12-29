@@ -68,7 +68,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Olx do
 
   it 'renews nothing ahead of time and reads the chats once a minute' do
     expect(described_class).to have_attributes(renew_ahead: 0, oauth?: true, credential_fields: [], requests_per_minute: 540)
-    expect(described_class.feeds(connection).map(&:to_h)).to eq([{ key: 'threads', seconds: 60, optional: false, public: false }])
+    expect(described_class.feeds(connection).map(&:to_h)).to eq([{ key: 'threads', seconds: 60, optional: false, public: false, right: nil }])
   end
 
   describe 'the application of a country' do
