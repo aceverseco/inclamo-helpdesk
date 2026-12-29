@@ -18,8 +18,7 @@ module Inclamo
   # By a letter:
   #   Registration  what the person gave, kept until the link is used;
   #   LetterJob     which letter they get, and what happens when it does not go;
-  #   LetterLimit   how many letters one mailbox gets, also of those that invite
-  #                 somebody to an account (Invitation);
+  #   LetterLimit   how many letters one mailbox gets;
   #   DailyLetters  how many letters are asked for in a day;
   #   Mailer        the three letters;
   #   Confirmation  the account made once the link was opened and its page sent.

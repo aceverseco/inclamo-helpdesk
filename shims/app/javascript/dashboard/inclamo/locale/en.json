@@ -2289,6 +2289,7 @@
     "TITLE": "Invited, no answer yet",
     "INTRO": "These people were sent an invitation. They appear in the list above after they accept it.",
     "UNTIL": "The link works until {date}",
+    "LETTER_WAITS": "The letter is still to be sent",
     "SEND_AGAIN": "Send again",
     "WITHDRAW": "Withdraw",
     "WITHDRAWN": "The invitation was withdrawn. Its link no longer works.",

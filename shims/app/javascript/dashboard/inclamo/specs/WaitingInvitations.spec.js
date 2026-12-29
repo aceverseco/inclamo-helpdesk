@@ -59,6 +59,13 @@ it('shows whom the account waits for, as what and until when', async () => {
   expect(rows()[0].text()).toContain('The link works until Jan 5, 2027');
 });
 
+it('says of whom the letter has not gone to yet', async () => {
+  await open([{ ...olga, letter_waits: true }, { ...boris, letter_waits: false }]);
+
+  expect(rows()[0].text()).toContain('The link works until Jan 5, 2027 · The letter is still to be sent');
+  expect(rows()[1].text()).not.toContain('letter');
+});
+
 it('sends one again, says what the helpdesk says and shows the new day', async () => {
   await open([olga, boris], [boris, { ...olga, id: 5, expires_at: '2027-01-09T10:00:00.000Z' }]);
   InclamoAPI.sendInvitationAgain.mockResolvedValue({ data: { message: SENT } });

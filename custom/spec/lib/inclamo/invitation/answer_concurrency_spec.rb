@@ -3,9 +3,10 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/at_once')
 
-# Two presses for one new person at the same moment. Each has a database
-# connection of its own and has to see the other's commit, so these examples
-# run outside a transaction and remove what they made.
+# Two presses for one new person at the same moment, and two accounts that write
+# to one mailbox. Each has a database connection of its own and has to see the
+# other's commit, so these examples run outside a transaction and remove what
+# they made.
 RSpec.describe Inclamo::Invitation::Answer do
   self.use_transactional_tests = false
 
@@ -24,6 +25,7 @@ RSpec.describe Inclamo::Invitation::Answer do
     NotificationSetting.where(user_id: users.map(&:id)).delete_all
     AccessToken.where(owner: users).delete_all
     User.where(id: users.map(&:id)).delete_all
+    Redis::Alfred.scan_each(match: 'INCLAMO_INVITATION_LETTERS::*') { |key| Redis::Alfred.delete(key) }
   end
 
   def invitation(number)
@@ -54,5 +56,14 @@ RSpec.describe Inclamo::Invitation::Answer do
     expect([waited, outcomes]).to eq([true, %i[welcome accepted]])
     expect(person.valid_password?('FirstPassw0rd!')).to be(true)
     expect(person.account_users.pluck(:account_id)).to match_array(accounts.map(&:id))
+  end
+
+  it 'lets one of two accounts have the last place in the hour of a mailbox' do
+    [-1, -2].each { |other| Inclamo::Invitation::LetterTurn.new(email, other).take }
+
+    waited, *letters_wait = one_held(Inclamo::Provisioning::PersonName, :read,
+                                     -> { invitation(0).letter_waits? }, -> { invitation(1).letter_waits? })
+
+    expect([waited, letters_wait]).to eq([true, [false, true]])
   end
 end

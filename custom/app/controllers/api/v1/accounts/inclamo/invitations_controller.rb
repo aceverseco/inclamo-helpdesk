@@ -36,6 +36,7 @@ class Api::V1::Accounts::Inclamo::InvitationsController < Api::V1::Accounts::Bas
   end
 
   def shown(invitation)
-    { id: invitation.id, email: invitation.email, role: invitation.role, expires_at: invitation.created_at + ::Inclamo::Invitation::LIFETIME }
+    { id: invitation.id, email: invitation.email, role: invitation.role, letter_waits: invitation.letter_waits?,
+      expires_at: invitation.created_at + ::Inclamo::Invitation::LIFETIME }
   end
 end

@@ -38,8 +38,9 @@ module InvitationRequests
   end
 
   # The jobs that wait at this moment; one that is to be tried again waits on.
-  def send_invitations
-    perform_enqueued_jobs(only: Inclamo::Invitation::LetterJob)
+  # With a time, those that are due by then.
+  def send_invitations(due: nil)
+    perform_enqueued_jobs(only: Inclamo::Invitation::LetterJob, at: due)
   end
 
   def letters(address)

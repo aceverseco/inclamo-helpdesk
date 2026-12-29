@@ -47,6 +47,7 @@ RSpec.describe Inclamo::Invitation, type: :request do
   end
 
   it 'takes an address as people write it, and has one row for an account and an address' do
+    travel 1.hour + 1.second
     described_class.ask(account: account, inviter: admin, email: ' Sam@Example.Test ', role: :administrator)
 
     expect(described_class.sole).to have_attributes(email: 'sam@example.test', role: 'administrator', name: nil)

@@ -861,13 +861,15 @@ The link works for one yes and for 7 days. Below the agents, the page of the age
 lists the people who have not answered: the address, the role and the last day of the
 link, with a button that sends the letter again and one that withdraws the invitation.
 A letter that is sent again has a new link, and the earlier one stops working, as it
-does when the person is added again.
+does when the person is added again. Of a letter that has not gone yet the list says so.
 
 People who have not answered count together with the members when somebody else is
 invited to an account with a [limit of users](#users-per-account). At the yes the members
-alone count. One mailbox gets at most 3 of these letters in an hour, from all accounts
-together. Over that number the administrator is told the same as ever: an invitation the
-account sent before stays as it is, and a first letter goes an hour later.
+alone count. One mailbox gets at most 3 of these letters in an hour from all accounts
+together, and one from the same account. Over that number the administrator is told the
+same as ever: an invitation of the account's that still waits stays as it is, and
+otherwise the letter goes at the mailbox's next free time, whatever other accounts ask
+meanwhile.
 
 The person the store app names in its request, whose email Shopify verified, is added at
 once, and so are those you add in the super admin console or with the platform API.
@@ -911,7 +913,7 @@ it: the log shows `GET /inclamo/invitation`.
 | `letter_sent` | The mail server took the letter |
 | `letter_refused` | The mail server refused it for good |
 | `letter_not_sent` | The mail server did not take it for an hour |
-| `letter_waits` | The mailbox had its 3 letters in this hour: this one goes an hour later |
+| `letter_waits` | The mailbox had its letters of the hour: this one goes at its next free time. In the web process's log |
 | `accepted` | The person is a member |
 | `welcome` | A new person is a user with the name and the password they gave, and a member: they were sent to the login page |
 | `name_missing` | A new person gave no name; the link still works |
@@ -1689,11 +1691,11 @@ LIMIT 50;
 - `inclamo_invitations`: one row per account and person who was
   [invited](#adding-a-person-to-an-account): the email, the name the administrator
   typed, the role and the availability the person would have, the inviter, the time,
-  who said yes, and a random number that does not open the link by itself. It is
-  deleted within a day after its 7 days, when it is withdrawn, when the person leaves
-  the account, and with the account, the inviter or the user of the email. The letters
-  a mailbox got are counted for an hour under its digest, in Redis
-  (`INCLAMO_INVITATION_LETTERS::<digest>::<number>`).
+  that of the letter, who said yes, and a random number that does not open the link by
+  itself. It is deleted within a day after its 7 days, when it is withdrawn, when the
+  person leaves the account, and with the account, the inviter or the user of the email.
+  When each account's last letter to a mailbox goes or went is in Redis for 7 days, under
+  the mailbox's digest (`INCLAMO_INVITATION_LETTERS::<digest>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.

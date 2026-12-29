@@ -232,6 +232,12 @@ const ELSEWHERE = {
     'a property of the dictionary, not of a screen; covered by scripts/check-ui-strings.mjs, which refuses the words locale/uk.rules.json rules out',
   'account-invitation › An invitation works once, for a while, and only while it stands › Seven days have passed':
     'needs seven days of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/inclamo/invitation_spec.rb ("is one of seven days ago")',
+  'account-invitation › An invitation works once, for a while, and only while it stands › The same person is invited again':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/inclamo/invitation_spec.rb ("is one that a newer took the place of, which works")',
+  'account-invitation › One mailbox gets few invitations › The turn comes':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/jobs/inclamo/invitation/letter_job_spec.rb ("keep their turn, whatever other accounts ask meanwhile")',
+  'account-invitation › The administrator sees who has not answered › An administrator sends an invitation again':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/api/v1/accounts/inclamo/invitations_spec.rb ("sends one again, with a new link, for another week and by whoever sent it") and shims/app/javascript/dashboard/inclamo/specs/WaitingInvitations.spec.js',
   'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The mail server takes no letters':
     'needs an hour without the mail server the other tests read their letters from; covered by custom/spec/jobs/inclamo/invitation/letter_job_spec.rb ("goes again with the same link, and tells the operator after an hour")',
   'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The link is opened and accepted':

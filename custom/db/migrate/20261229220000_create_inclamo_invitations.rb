@@ -22,6 +22,8 @@ class CreateInclamoInvitations < ActiveRecord::Migration[7.1]
       t.integer :availability, null: false, default: 0
       t.boolean :auto_offline, null: false, default: true
       t.string :nonce, null: false, index: { unique: true }
+      # When its letter goes to the mailbox: at once, or in its turn.
+      t.datetime :letter_at, null: false
       t.datetime :created_at, null: false, index: true
     end
     add_index :inclamo_invitations, [:account_id, :email], unique: true

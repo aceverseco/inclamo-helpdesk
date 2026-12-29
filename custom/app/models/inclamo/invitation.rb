@@ -22,10 +22,6 @@
 class Inclamo::Invitation < ApplicationRecord
   PATH = '/inclamo/invitation'
   LIFETIME = 7.days
-  # The mailbox's places among the hour's letters (WebsiteSignUp::LetterLimit),
-  # apart from those of the sign-up page: inviting somebody does not keep them
-  # from an account of their own.
-  LETTERS = 'INCLAMO_INVITATION_LETTERS::%<mailbox>s::%<number>s'
   # What the inviter chose, as the membership will have it.
   PLACE = %w[role availability auto_offline].freeze
 
@@ -112,18 +108,18 @@ class Inclamo::Invitation < ApplicationRecord
       account.usage_limits[:agents] > account.account_users.count + others.count
     end
 
-    # In place of an earlier one, whose link is over then. A mailbox that had its
-    # letters of the hour keeps the earlier one; without one the letter waits for
-    # its turn (LetterJob).
+    # In place of an earlier one, whose link is over then. While the mailbox
+    # takes no letter of this account's (LetterTurn) the earlier one stands;
+    # without one the letter waits for its turn.
     def put(account, address, inviter:, **place)
-      nonce = SecureRandom.hex(16)
-      earlier = where(account_id: account.id, email: address)
-      asked = earlier.merge(waiting).first
-      return asked if asked && !Inclamo::WebsiteSignUp::LetterLimit.room?(address, nonce, place: LETTERS)
+      turn = Inclamo::Invitation::LetterTurn.new(address, account.id)
+      asked = waiting.where(account_id: account.id).find { |one| Inclamo::Provisioning::Mailbox.same?(one.email, address) }
+      return asked if asked && turn.time.future?
 
-      earlier.delete_all
-      create!(account: account, email: address, inviter: inviter, nonce: nonce, **place.compact,
-              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap { LetterJob.perform_later(nonce) }
+      where(account_id: account.id, email: address).delete_all
+      turn.take
+      create!(account: account, email: address, inviter: inviter, nonce: SecureRandom.hex(16), letter_at: turn.time, **place.compact,
+              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap(&:send_letter)
     end
 
     def refuse(email, reason)
@@ -136,6 +132,16 @@ class Inclamo::Invitation < ApplicationRecord
   # The same once more, by an administrator who may be another than the first.
   def ask_again(inviter)
     self.class.ask(account: account, inviter: inviter, email: email, name: name, **slice(*PLACE).symbolize_keys)
+  end
+
+  def letter_waits?
+    letter_at.future?
+  end
+
+  # At its time (LetterTurn).
+  def send_letter
+    LetterJob.set(wait_until: (letter_at if letter_waits?)).perform_later(nonce)
+    self.class.note(:letter_waits, self) if letter_waits?
   end
 
   def link

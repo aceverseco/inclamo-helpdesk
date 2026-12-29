@@ -196,6 +196,7 @@ RSpec.describe 'The page of an invitation', type: :request do
 
     it 'is one that a newer took the place of, which works' do
       old = link
+      travel 1.hour + 1.second
       newer = invited(account, sam.email, by: admin, role: 'administrator')
 
       say_yes(old)

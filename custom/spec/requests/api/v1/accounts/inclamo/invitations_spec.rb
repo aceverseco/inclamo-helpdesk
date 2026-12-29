@@ -33,8 +33,8 @@ RSpec.describe 'The invitations of an account', type: :request do
 
     shown = waiting(account, by: admin)
 
-    expect(shown).to match([{ 'id' => Integer, 'email' => sam.email, 'role' => 'administrator', 'expires_at' => 7.days.from_now.as_json },
-                            { 'id' => Integer, 'email' => kate, 'role' => 'agent', 'expires_at' => 7.days.from_now.as_json }])
+    each = { 'id' => Integer, 'letter_waits' => false, 'expires_at' => 7.days.from_now.as_json }
+    expect(shown).to match([each.merge('email' => sam.email, 'role' => 'administrator'), each.merge('email' => kate, 'role' => 'agent')])
     expect(response.body).not_to include(sam.name, 'Given Name', Inclamo::Invitation.first.nonce)
   end
 

@@ -9,12 +9,13 @@
 // she adds people of the stack. Those who are new to the helpdesk join Olga's
 // store. The people and stores are of this run.
 //
-// A mailbox gets three invitations in an hour, so whoever a test needs once more
-// is somebody else, and a website account has room for five people, whoever has
-// not answered included.
+// A mailbox gets three invitations in an hour and one of an account, so whoever a
+// test needs once more is somebody else, or has a letter of an earlier test. A
+// website account has room for five people, whoever has not answered included.
 //
-// Three scenarios are not here, each named with its reason in the checker: the
-// one of seven days, and the two about a mail server that is down and the log.
+// Six scenarios are not here, each named with its reason in the checker: those
+// that need an hour or seven days, and the two about a mail server that is down
+// and the log.
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith } from '../lib/app.mjs';
 import { eventually, signIn } from '../lib/helpdesk.mjs';
@@ -233,9 +234,10 @@ test.describe('Nobody joins an account without their own yes', () => {
 
     expect([refused.status, refused.body]).toEqual([429, { error: 'The daily email limit for this account has been reached' }]);
     expect((await waiting(site.account)).map(({ email }) => email)).toEqual([vera.email]);
-    // The last letter asks Vera still.
-    const letters = await eventually(() => invitationsTo(vera.email), found => found.length === 3, { timeout: 60_000 });
-    expect(await (await fetch(linkIn(letters.at(-1)))).text()).toContain(new URL(site.website).host);
+    // Her one letter asks Vera still.
+    const letters = await eventually(() => invitationsTo(vera.email), found => found.length > 0, { timeout: 60_000 });
+    expect(letters).toHaveLength(1);
+    expect(await (await fetch(linkIn(letters[0]))).text()).toContain(new URL(site.website).host);
     expect(await invitationsTo(boris.email)).toEqual([]);
     expect(await people(site.account)).toEqual([site.email]);
   });
@@ -267,6 +269,7 @@ test.describe('The letter holds no words of whoever invites', () => {
 
     expect(letter.text).toContain('The person with the e-mail address …@example.test invites you');
     expect(letter.text).not.toContain('blocked');
+    made.petros = linkIn(letter);
   });
 });
 
@@ -274,19 +277,50 @@ test.describe('The letter holds no words of whoever invites', () => {
 
 test.describe('One mailbox gets few invitations', () => {
   test('Several accounts write to one mailbox', async () => {
-    const { olga, boris, anna } = made;
+    const { olga, boris, anna, vera } = made;
     const email = `crowded.${run}@example.test`;
-    for (const { account } of [olga, boris, olga]) await invite(account, { email });
+    const first = linkIn(await invite(olga.account, { email }));
+    for (const { account } of [boris, anna]) await invite(account, { email });
 
-    expectAsked(await boris.account.post('/agents', { email, role: 'agent' }));
+    expectAsked(await vera.account.post('/agents', { email, role: 'agent' }));
     expectAsked(await olga.account.post('/agents', { email, role: 'administrator' }));
 
     // Whatever was to go went before the letter of somebody asked after them.
     await invite(anna.account, { email: `after.${run}@example.test` });
-    const letters = await invitationsTo(email);
-    expect(letters).toHaveLength(3);
-    expect((await sayYes(linkIn(letters.at(-1)))).status).toBe(302);
+    expect(await invitationsTo(email)).toHaveLength(3);
+    expect((await waiting(vera.account)).map(one => [one.email, one.letter_waits])).toEqual([[email, true]]);
+    expect((await sayYes(first)).status).toBe(302);
     expect(await accountsOf(await personApi(email, JOINED_PASSWORD))).toEqual({ [olga.accountId]: 'agent' });
+  });
+
+  test('A stranger asks a mailbox over and over', async () => {
+    const { boris, vera } = made;
+    const email = `wanted.${run}@example.test`;
+    await invite(boris.account, { email });
+    for (let time = 2; time <= 3; time += 1) {
+      const [{ id }] = (await waiting(boris.account)).filter(one => one.email === email);
+      expect((await boris.account.delete(`/inclamo/invitations/${id}`)).status).toBe(204);
+      expectAsked(await boris.account.post('/agents', { email, role: 'agent' }));
+    }
+
+    const letter = await invite(vera.account, { email });
+
+    expect(letter.text).toContain(vera.email);
+    expect(await invitationsTo(email)).toHaveLength(2);
+  });
+
+  test('A letter waits for its turn', async ({ page }) => {
+    const site = await newWebsiteAccount('invitation-turn');
+    const email = `turn.${run}@example.test`;
+    await invite(site.account, { email });
+    await openAgents(page, site);
+    await expect(waits(page, email)).not.toContainText('The letter is still to be sent');
+
+    await waits(page, email).getByRole('button', { name: 'Withdraw' }).click();
+    await expect(unanswered(page)).toHaveCount(0);
+    await addAgent(page, email);
+
+    await expect(waits(page, email)).toContainText('The letter is still to be sent');
   });
 });
 
@@ -369,8 +403,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
   });
 
   test('A mail service opens the link', async () => {
-    const { mallory, petro } = made;
-    const link = linkIn(await invite(mallory.account, petro));
+    const { mallory, petro, petros: link } = made;
 
     for (const method of ['HEAD', 'GET', 'GET', 'GET']) expect((await fetch(link, { method })).ok).toBe(true);
 
@@ -385,9 +418,10 @@ test.describe('The page asks, and the press of its button is the yes', () => {
     const { mallory, olga } = made;
     const name = `<h1>${BAIT}</h1><a href="https://evil.example">Accept here</a> ${'and more '.repeat(10)}`;
     expect((await mallory.api.patch(`/api/v1/accounts/${mallory.accountId}`, { name })).status).toBe(200);
-    const link = linkIn(await invite(mallory.account, olga));
+    // Mallory was the first who asked her.
+    const [letter] = await invitationsTo(olga.email);
 
-    await page.goto(link);
+    await page.goto(linkIn(letter));
 
     await expect(page.locator('dd').first()).toHaveText(`${name.slice(0, 57)}...`);
     await expect(page.locator('dd').nth(1)).toHaveText(mallory.email);
@@ -412,11 +446,11 @@ test.describe('An invitation works once, for a while, and only while it stands',
   });
 
   test('Whoever invited is no administrator any more', async ({ page }) => {
-    const { anna, olga, boris } = made;
+    const { anna, olga, vera } = made;
     const { id } = await olga.api.profile();
     const role = async value => expect((await anna.account.patch(`/agents/${id}`, { agent: { role: value } })).status).toBe(200);
     await role('administrator');
-    await page.goto(linkIn(await invite(olga.api.within(anna.accountId), boris)));
+    await page.goto(linkIn(await invite(olga.api.within(anna.accountId), vera)));
     await role('agent');
 
     await accept(page).click();
@@ -426,8 +460,8 @@ test.describe('An invitation works once, for a while, and only while it stands',
   });
 
   test('The account filled up', async ({ page }) => {
-    const { anna, olga, boris } = made;
-    await page.goto(linkIn(await invite(anna.account, boris)));
+    const { anna, olga, gleb } = made;
+    await page.goto(linkIn(await invite(anna.account, gleb)));
     expect((await statedLimit(2)).status).toBe(200);
 
     await accept(page).click();
@@ -437,18 +471,8 @@ test.describe('An invitation works once, for a while, and only while it stands',
     expect((await anna.account.delete(`/agents/${(await olga.api.profile()).id}`)).status).toBe(200);
     await accept(page).click();
     await expect(page).toHaveURL(/\/app\/login(\?|$)/, { timeout: 45_000 });
-    expect(await people(anna.account)).toEqual([anna.email, boris.email].sort());
+    expect(await people(anna.account)).toEqual([anna.email, gleb.email].sort());
     expect((await statedLimit(null)).status).toBe(200);
-  });
-
-  test('The same person is invited again', async () => {
-    const { anna, gleb } = made;
-    const first = linkIn(await invite(anna.account, gleb));
-    const second = linkIn(await invite(anna.account, { ...gleb, role: 'administrator' }));
-
-    expect((await fetch(first)).status).toBe(410);
-    expect((await sayYes(second)).status).toBe(302);
-    expect((await accountsOf(gleb.api))[anna.accountId]).toBe('administrator');
   });
 });
 
@@ -500,21 +524,19 @@ test.describe('The administrator sees who has not answered', () => {
     await expect(unanswered(page).getByRole('listitem')).toHaveCount(1);
   });
 
-  test('An administrator sends an invitation again', async ({ page }) => {
-    const before = linkIn(await letterTo(second, 1));
+  test('An administrator sends an invitation again within the hour', async ({ page }) => {
+    const link = linkIn(await letterTo(second, 1));
     await openAgents(page, made.site);
 
     await waits(page, second).getByRole('button', { name: 'Send again' }).click();
 
     await toast(page, SENT);
-    const again = linkIn(await letterTo(second, 2));
-    expect((await fetch(before)).status).toBe(410);
-    expect((await fetch(again)).status).toBe(200);
+    expect((await fetch(link)).status).toBe(200);
     await expect(waits(page, second)).toBeVisible();
   });
 
   test('An administrator withdraws an invitation', async ({ page }) => {
-    const link = linkIn(await letterTo(second, 2));
+    const link = linkIn(await letterTo(second, 1));
     await openAgents(page, made.site);
 
     await waits(page, second).getByRole('button', { name: 'Withdraw' }).click();
