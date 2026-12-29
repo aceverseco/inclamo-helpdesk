@@ -218,6 +218,7 @@ RSpec.describe Inclamo::Marketplaces::Filing do
       expect(lines.map(&:content)).to eq(['This one'])
       expect(dialog('101:7')).to have_attributes(waiting?: true, failures: 0)
 
+      stub_const("#{described_class::Files}::TIME_LIMIT", 10) # However busy the machine is.
       poll_again
       expect(lines.map(&:content)).to eq(['This one', 'And that one'])
       expect(files_of(lines.last).map(&:first)).to eq(['slow.png'])

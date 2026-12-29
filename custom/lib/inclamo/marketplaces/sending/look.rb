@@ -95,7 +95,8 @@ module Inclamo
         # come in here before the reply did.
         def answered?(messages, reply)
           asked_at = asked_at(reply).to_i
-          answers = messages.select { |one| one.from_shop? && one.written_at && one.written_at.to_i >= asked_at }
+          told = Authors.new(@thread.connection).told(messages)
+          answers = told.select { |one| one.from_shop? && one.written_at && one.written_at.to_i >= asked_at }
           keys = @thread.message_keys.where(external_id: answers.map(&:external_id)).index_by(&:external_id)
           answers.any? { |one| news?(keys[one.external_id], reply) }
         end

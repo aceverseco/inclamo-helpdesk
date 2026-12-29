@@ -1645,6 +1645,13 @@
     },
     "WRITTEN_ON": "Written on {platform}",
     "EDITED_ON": "Edited on {platform}, {time}",
+    "AUTHORS": {
+      "TITLE": "Who writes here",
+      "SHOP": "{name} is from our shop",
+      "OPERATOR": "{name} is the operator",
+      "DONE": "From now on comments by {name} are shown as the shop's.",
+      "NOT_SAVED": "The change was not saved."
+    },
     "STOPPED": {
       "PLAIN": "Messages do not come in. The conversations stay in the inbox.",
       "RETURN": "Messages do not come in. Connect the shop again, and they come to the same inbox."
@@ -1699,6 +1706,14 @@
       "credential_expires_on": "Key is valid until"
     },
     "PLATFORMS": {
+      "epicentr": {
+        "NAME": "Epicentr",
+        "COUNTERPART": "An operator of Epicentr's call centre writes here, not the buyer. The buyer does not see your replies: the operator passes on what is needed.",
+        "KEY_PLACE": "In the Epicentr cabinet: Settings, Company settings, API. Switch tokens on in \"Additional settings\" first. Only the company's administrator can make one.",
+        "ERRORS": {
+          "right_missing": "The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do."
+        }
+      },
       "olx": {
         "CONNECT": "Connect an OLX account",
         "BEFORE_SIGN_IN": "You will sign in at OLX. Use the account that posts your adverts. OLX has no permission for chats alone and asks for access to the whole account. We use only the chats, the buyers' names and the titles of your adverts. We never see your password.",

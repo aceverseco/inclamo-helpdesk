@@ -194,6 +194,7 @@ namespace :api, defaults: { format: 'json' } do
             get 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#index'
             post 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#create'
             put 'connections/:id/credentials', to: '/api/v1/accounts/inclamo/marketplace_connections#replace_credentials'
+            put 'connections/:id/authors', to: '/api/v1/accounts/inclamo/marketplace_authors#update'
             delete 'connections/:id', to: '/api/v1/accounts/inclamo/marketplace_connections#destroy'
             post 'authorizations', to: '/api/v1/accounts/inclamo/marketplace_authorizations#create'
           end

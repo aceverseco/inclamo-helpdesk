@@ -4014,6 +4014,58 @@ paths:
         '502':
           $ref: '#/components/responses/MarketplaceNoAnswer'
 
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}/authors:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplaceConnectionId'
+    put:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceMarkAuthor
+      summary: Say whether an author is one of the shop's own people
+      description: |
+        For a platform that does not say on whose side an author is. The author
+        is that of a message the platform has shown in one of the shop's
+        dialogs. It holds for all of them and for what comes in from then on;
+        messages that are there already stay as they are.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, shop]
+              properties:
+                message_id: {type: integer}
+                shop:
+                  type: boolean
+                  description: False takes it back.
+      responses:
+        '200':
+          description: The author, and whose he is from now on.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, shop]
+                properties:
+                  name: {type: string}
+                  shop: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          description: |
+            The account has no such shop, or the message is not one the platform
+            has shown with an author in a dialog of this shop.
+        '422':
+          description: '`shop` is neither true nor false (`field_missing`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
+
   /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}:
     parameters:
       - $ref: '#/components/parameters/AccountId'
@@ -7158,6 +7210,23 @@ components:
               $ref: '#/components/schemas/MarketplaceCounterpart'
             subject:
               $ref: '#/components/schemas/MarketplaceSubject'
+            connection_id:
+              type: integer
+              description: The shop. Only where the platform does not say on whose side an author is, as `authors`.
+            authors:
+              type: array
+              description: Everybody who wrote in this dialog on the platform, the first one first. What an administrator may correct with `inclamoMarketplaceMarkAuthor`.
+              items:
+                type: object
+                required: [message_id, name, shop]
+                properties:
+                  message_id:
+                    type: integer
+                    description: The last message he wrote here.
+                  name: {type: string}
+                  shop:
+                    type: boolean
+                    description: Whether what he writes counts as the shop's.
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -7848,7 +7917,7 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          examples: [tiktok_shop, whatsapp, prom, bigl, rozetka, null]
+          examples: [tiktok_shop, whatsapp, epicentr, prom, bigl, rozetka, null]
           description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
         counterpart:
           description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
@@ -8104,7 +8173,7 @@ components:
       type: object
       required: [key, title, offered, counterpart, oauth, credential_fields]
       properties:
-        key: {type: string, examples: [prom, rozetka]}
+        key: {type: string, examples: [epicentr, prom, rozetka]}
         title: {type: string, examples: [Prom.ua]}
         offered:
           type: boolean

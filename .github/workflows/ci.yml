@@ -153,7 +153,7 @@ jobs:
       - name: The stand-in Meta pages and refuses as Meta's pages say
         run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/whatsapp.test.mjs
       - name: The stand-in marketplaces answer and refuse as the platforms' pages say
-        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
+        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/epicentr.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

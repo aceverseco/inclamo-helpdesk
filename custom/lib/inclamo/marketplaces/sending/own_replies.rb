@@ -20,12 +20,15 @@ module Inclamo
         # that answered has it already.
         LATE = 10.minutes
         ANSWERED = 2.minutes
-        # A request that began so lately may still get its answer.
+        # A request that began so lately may still get its answer. A platform that
+        # took it did so by then, but for one that is late.
         IN_FLIGHT = 30.seconds
 
         def initialize(thread, adapter_class)
           @thread = thread
           @adapter = adapter_class
+          @authors = Authors.new(thread.connection)
+          @under = []
         end
 
         # `messages` are all that were read, the oldest first: of a part whose
@@ -39,13 +42,15 @@ module Inclamo
             told += claim(unknown(messages), known.keys)
             told.uniq.each { |message_id| Outcome.new(@thread, message_id, @adapter).known! }
           end
+          # Only now: the shop's row is never locked behind the dialog's.
+          @authors.learn!(*@under.shift) while @under.any?
         end
 
         # Whether one of them may be a reply that is on its way at this moment, in
         # other words than it was sent: the answer will name it.
         def on_its_way?(messages)
           began = own.uncertain.where(created_at: IN_FLIGHT.ago..).minimum(:created_at)
-          began.present? && unknown(messages).any? { |one| one.written_at >= began - CLOCKS }
+          began.present? && unknown(messages).any? { |one| one.written_at >= began - CLOCKS && !@authors.anothers?(one, began) }
         end
 
         # Whether a part of `keys` may be among them though it was not known again:
@@ -67,9 +72,10 @@ module Inclamo
 
         # `key` is that of the message, where it has one.
         def may_be?(part, message, key)
-          return false if key&.sent? || message.written_at.nil? || !shops?(message)
+          return false if key && (key.sent? || key.created_at <= part.created_at)
+          return false if message.written_at.nil? || !shops?(message)
 
-          window(part).cover?(message.written_at) && (key.nil? || key.created_at > part.created_at)
+          window(part).cover?(message.written_at) && !@authors.anothers?(message, part.created_at)
         end
 
         def unknown(messages)
@@ -84,7 +90,10 @@ module Inclamo
 
         # Answers the reply it is a part of when something new is known of it.
         def learn(key, message)
-          key.update!(known_by: Inclamo::MarketplaceMessageKey::SHOWN) if key.known_by.nil?
+          if key.known_by.nil?
+            key.update!(known_by: Inclamo::MarketplaceMessageKey::SHOWN)
+            @under << [message, key.created_at]
+          end
           said = message.delivery&.to_s
           return if said.nil? || said == key.delivery || (said == 'waiting' && key.delivery)
 
@@ -93,19 +102,45 @@ module Inclamo
         end
 
         def claim(messages, shown)
-          return [] if messages.empty?
+          open = messages.any? ? candidates(messages, shown) : []
+          return [] if open.empty?
 
-          open = candidates(messages, shown)
           reader = Marketplaces.adapter(@thread.connection, purpose: :reply)
-          messages.filter_map do |one|
-            print = reader.fingerprint(one) || next
-            key = open.find { |candidate| candidate.fingerprint == print && window(candidate).cover?(one.written_at) } || next
-            open.delete(key)
-            said = key.waiting? && one.delivery.nil? ? {} : Parts.verdict(@adapter, one.delivery, one.reason)
-            known = key.pending? ? Inclamo::MarketplaceMessageKey::GUESSED : Inclamo::MarketplaceMessageKey::SHOWN
-            key.update!(kind: 'sent', external_id: one.external_id, known_by: known, **said)
-            key.chatwoot_message_id
+          prints = messages.index_with { |one| reader.fingerprint(one) }.compact
+          alike = messages.select { |one| open.any? { |part| part.fingerprint == prints[one] } if prints[one] }
+          @authors.own_first(alike).filter_map do |one|
+            key = open.find { |part| part.fingerprint == prints[one] && taken_for?(part, one) }
+            take!(open.delete(key), one) if key
           end
+        end
+
+        # Answers the reply it is a part of. By words alone nobody becomes the shop's
+        # who writes to it as the other side.
+        def take!(key, message)
+          said = key.waiting? && message.delivery.nil? ? {} : Parts.verdict(@adapter, message.delivery, message.reason)
+          known = key.pending? ? Inclamo::MarketplaceMessageKey::GUESSED : Inclamo::MarketplaceMessageKey::SHOWN
+          key.update!(kind: 'sent', external_id: message.external_id, known_by: known, **said)
+          @under << [message, key.created_at] unless @authors.other_side?(message)
+          key.chatwoot_message_id
+        end
+
+        # Whether a message with the words of a part is taken for it. Where the
+        # platform does not say who wrote, somebody on the other side may have
+        # written the same. What the platform said it took is there, so only one
+        # that is certainly another's is not. Where it did not answer, nothing says
+        # that it is: then the name our replies stand under decides. While that is
+        # not known, whoever writes to the shop as the other side may still be the
+        # owner of its key, who has written in the cabinet before: his words are
+        # ours where they came at the moment ours left, and in doubt after it.
+        def taken_for?(part, message)
+          return false unless window(part).cover?(message.written_at)
+          return true if @adapter.author_roles?
+          return !@authors.anothers?(message, part.created_at) if part.sent?
+
+          names = @authors.names_of_replies(part.created_at)
+          return names.include?(message.author_id) if names.any?
+
+          (message.written_at - part.created_at).abs <= IN_FLIGHT || !@authors.other_side?(message)
         end
 
         # What the platform said it took comes before what it may have taken. One

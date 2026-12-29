@@ -109,6 +109,7 @@ module Inclamo
         # The platform has the part. It may have been read back before the answer
         # came: what was read is the later word.
         def arrived!(key, delivery)
+          learn_author!(key, delivery)
           Outcome.locking(@thread) do
             key.reload
             name = delivery.external_id.to_s.presence
@@ -154,6 +155,12 @@ module Inclamo
 
         def same_cut?(known, prints)
           known.first.part == prints.size && known.all? { |key| key.fingerprint == prints[prints.size - key.part] }
+        end
+
+        # By the time the part left: another key of the shop may have been entered
+        # since. Not in the dialog's lock, as the shop's row is never locked behind it.
+        def learn_author!(key, delivery)
+          Authors.new(@thread.connection).learn!(delivery, key.reload.created_at)
         end
 
         # A reading during the request took this message for an earlier part of the

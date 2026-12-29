@@ -14,6 +14,7 @@ module Inclamo
     # The platforms this version knows, in alphabetical order. By name, so that
     # a code reload leaves no stale class here.
     ADAPTERS = {
+      'epicentr' => 'Inclamo::Marketplaces::Adapters::Epicentr',
       'olx' => 'Inclamo::Marketplaces::Adapters::Olx',
       'prom' => 'Inclamo::Marketplaces::Adapters::Prom',
       'rozetka' => 'Inclamo::Marketplaces::Adapters::Rozetka'
@@ -52,6 +53,19 @@ module Inclamo
       # does not know.
       def adapter_class(key)
         ADAPTERS[key.to_s]&.constantize
+      end
+
+      # A platform's title as a language writes it, where it has a writing of its
+      # own (inclamo.marketplaces.names): for where the name stands alone.
+      def name_in(locale, title)
+        I18n.t('inclamo.marketplaces.names', locale: locale, default: {})[title.to_s.to_sym] || title
+      end
+
+      # The same for a sentence of ours with %{platform} in it: that name where the
+      # sentence begins with it. Further on it would need an ending, so there it
+      # stays as the platform writes it.
+      def name_for(sentence, locale, title)
+        sentence.start_with?('%{platform}') ? name_in(locale, title) : title
       end
 
       # An adapter for one piece of work with a shop: `purpose` is :check,

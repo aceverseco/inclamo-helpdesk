@@ -307,6 +307,16 @@ RSpec.describe Inclamo::Marketplaces::ShopNumber do
       expect(other.reload).to have_attributes(status: 'connected', external_account_id: '500')
     end
 
+    it 'stops nobody where the shop had a number before, though it now opens the same dialogs' do
+      shop.update!(external_account_id: '800')
+      write(4, '14_500_buyer')
+
+      with_a_third_buyer
+
+      expect(shop.reload).to have_attributes(status: 'connected', external_account_id: '800')
+      expect(other.reload).to have_attributes(status: 'connected', external_account_id: '500')
+    end
+
     it 'is none any more once it is replaced with a key of another shop, whatever the first one opened' do
       write(3, '13_500_buyer')
       travel(30.seconds)

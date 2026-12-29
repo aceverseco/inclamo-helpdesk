@@ -18,6 +18,7 @@ export default defineConfig({
     'inclamo-onboarding.spec.mjs',
     'workspace-widgets.spec.mjs',
     'in-product-support.spec.mjs',
+    'epicentr-order-comments.spec.mjs',
     'marketplace-connection.spec.mjs',
     'marketplace-inbound.spec.mjs',
     'marketplace-replies.spec.mjs',

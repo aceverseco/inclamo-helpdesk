@@ -51,8 +51,10 @@ const queryOf = wanted => new URLSearchParams(Object.entries(wanted).filter(([, 
 // e2e/stand-in-marketplaces/platforms/<key>.mjs, the rules of `next` in server.mjs.
 // `listing` tells a call that asks what is new in the whole shop, on the `site`
 // a test means where a shop has several, and `lists` is the rule for those calls:
-// { call }, and what else narrows it to them.
-export const marketplace = (key, { listing, lists } = {}) => {
+// { call }, and what else narrows it to them. Where the further pages of an answer
+// are such calls too, they are told by the full page before them; `begins: true`
+// says that only a first page is one.
+export const marketplace = (key, { listing, lists, begins = false } = {}) => {
   const platform = {
     // A key nobody has yet, invented.
     newKey: () => `e2e-${key}-${randomBytes(16).toString('hex')}`,
@@ -81,7 +83,7 @@ export const marketplace = (key, { listing, lists } = {}) => {
     // What the buyer has before him there, in order, each message as its author,
     // its text and the names of its files, of the two what it has:
     // ['shop', 'Here it is.'], ['shop', ['box-front.png']].
-    lines: async (thread, wanted) => (await platform.dialog(thread, wanted)).map(({ author, text, files }) => [author, text, files.length ? files.map(file => file.name) : null].filter(part => part !== null)),
+    lines: async (thread, wanted) => (await platform.dialog(thread, wanted)).map(({ author, text, files = [] }) => [author, text, files.length ? files.map(file => file.name) : null].filter(part => part !== null)),
     // Returns when the dialog has exactly these lines.
     shows: (thread, expected, timing = WAIT) => eventually(() => platform.lines(thread), lines => JSON.stringify(lines) === JSON.stringify(expected), timing),
     // How the next calls are met; without a rule, as usual again, and what is
@@ -98,7 +100,7 @@ export const marketplace = (key, { listing, lists } = {}) => {
     // outcome }. The further pages of a long answer are of the same reading. On
     // Prom those of prom.ua, or of the `site` that is named.
     readings: async (shopId, site) =>
-      (await platform.requests({ shop: shopId })).filter(call => listing(call, site)).filter((call, index, calls) => !calls[index - 1]?.more),
+      (await platform.requests({ shop: shopId })).filter(call => listing(call, site)).filter((call, index, calls) => begins || !calls[index - 1]?.more),
     // Returns when the helpdesk has read the shop `times` times from now on, and
     // answers those readings. One is over when the next begins: what it brought
     // is filed then, and what it did not bring will not come.
@@ -148,6 +150,19 @@ export const rozetka = {
   // `moderation: 'waits'`: passes, blocks or moderator_blocks.
   decide: (message, verdict) => control('POST', 'rozetka/decide', { message, verdict }),
 };
+
+// Epicentr, where a dialog is an order with the comments on it, and nobody but the
+// operator of its call centre writes there: a thread takes { number, created_at,
+// note, buyer, messages }, and a message is a comment of `author` operator, shop
+// (the administrator's, under whose name what a token sends stands too) or
+// colleague, with `by` for another person of that side. A reading begins with the
+// newest orders and goes on with a page of the others; the check of a token asks
+// for one order.
+export const epicentr = marketplace('epicentr', {
+  listing: ({ call, query }) => call === 'orders' && !query.cursor && query.limit !== '1',
+  lists: { call: 'orders' },
+  begins: true,
+});
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and

@@ -276,6 +276,12 @@ en:
           chat: "Chat: read and write"
         rozetka:
           messages: Messages with buyers
+        epicentr:
+          other: Orders and their comments
+      # A platform whose name the language writes in its own way: for where the
+      # name stands alone or begins a sentence.
+      names:
+        Epicentr: Epicentr
       # The fields of the form, as a refusal names them.
       fields:
         name: Shop name
@@ -305,6 +311,13 @@ en:
         platform_operator: "Operator of %{platform}"
         platform_support: "Support of %{platform}"
         phone: Phone on the marketplace
+      platforms:
+        epicentr:
+          contact: Epicentr operator
+          opening: "Comments on order %{subject}. An operator of Epicentr's call centre is on the other side. The buyer does not see this conversation."
+          errors:
+            right_missing: The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do.
+      # A platform may have one of its own: platforms.<its key>.errors.
       errors:
         forbidden: Only an administrator can see and change the connected marketplace shops.
         platform_not_offered: This marketplace cannot be connected on this helpdesk.
@@ -363,6 +376,7 @@ en:
         chat_off: Chat is switched off in this shop's settings on Prom, so the reply was not sent. Switch it on there and send again.
         closed: "The dialog is closed on %{platform}."
         no_dialog: "This dialog is not found on %{platform}, so the reply was not sent."
+        order_not_found: "This order is not found on %{platform}, so the reply was not sent."
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
         unexpected: "The reply could not be sent to %{platform}. Send it again in a minute."
         other: "%{platform} does not take this reply as it is, so it was not sent. Change it and send it again."
@@ -394,6 +408,7 @@ en:
           not_read: "We could not read the dialog on %{platform}, so the rest of the AI agent's reply was not sent."
           chat_off: Chat is switched off in this shop's settings on Prom. Switch it on there.
           no_dialog: "This dialog is not found on %{platform} any more."
+          order_not_found: "This order is not found on %{platform} any more."
           not_built: "Replies do not leave for %{platform} from here yet. Answer in the marketplace's own cabinet."
           unexpected: "The rest of the reply could not be sent to %{platform}."
           other: "%{platform} does not take the rest of this reply as it is."

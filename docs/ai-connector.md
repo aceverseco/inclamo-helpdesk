@@ -1029,8 +1029,8 @@ An account may connect its shops on marketplaces
 ([marketplaces.md](marketplaces.md)). Each shop has an API inbox of its own, and
 each dialog of the shop there is one conversation of that inbox. The helpdesk
 reads the platform, so a message arrives some seconds after it was written, on OLX
-up to two minutes, with the platform's time in `created_at`. §5.1 answers for such a
-conversation:
+up to two minutes and on Epicentr some minutes, with the platform's time in
+`created_at`. §5.1 answers for such a conversation:
 
 ```json
 {
@@ -1043,9 +1043,9 @@ conversation:
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | the marketplace: `prom` (Prom.ua), `bigl` (Bigl), `olx` (OLX) or `rozetka` (Rozetka); a shop on Prom has dialogs of two sites in one inbox, `prom` and `bigl`. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
-| `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one |
-| `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. On Prom the address is the shop's own page of it: it is not for the buyer. On OLX it is the advert the buyer wrote about. `null` when the platform names nothing |
+| `channel` | the marketplace: `prom` (Prom.ua), `bigl` (Bigl), `olx` (OLX), `rozetka` (Rozetka) or `epicentr` (Epicentr); a shop on Prom has dialogs of two sites in one inbox, `prom` and `bigl`. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
+| `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one. On Epicentr it is always `platform_operator`: an operator of its call centre writes about an order, in the comments of that order, and passes on to the buyer what is needed of your answer. The buyer does not see it |
+| `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. On Prom the address is the shop's own page of it: it is not for the buyer. On OLX it is the advert the buyer wrote about. On Epicentr it is the order, without an address. `null` when the platform names nothing |
 | `channel_rules` | what the platform takes in a reply: `text_limit` characters in one message; whether `links` (web addresses, domains) and `contacts` (phone numbers, email addresses) are allowed; `forbidden`, the signs it refuses, each of one character or more. `null` for a marketplace this version of the helpdesk no longer knows |
 
 - **What the past is.** The conversation of a dialog that is older than the
@@ -1064,6 +1064,11 @@ conversation:
   turn; §5.1 has the new text. An answer you gave to the first one may not fit it.
 - **Notices of the marketplace itself** are activity messages, which begin with the
   site's name in a buyer's dialog. They are no turn, and §5.1 leaves them out.
+- **Who the shop is on Epicentr** the platform does not say. A comment comes in as the
+  team's when it stands under the name the helpdesk's own replies have there, or when an
+  administrator has marked its author as the shop's. Until then a colleague who writes in
+  Epicentr's cabinet is a `shopper` like the operator. Several operators may write in one
+  conversation, all of them as one contact.
 - **Lines in square brackets** in place of a file that could not be copied, or of
   a message that has no text to show, are the helpdesk's, in the account's
   language or in English. The buyer did not write them.

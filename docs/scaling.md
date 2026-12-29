@@ -49,13 +49,17 @@ two workers never read one shop at the same time.
 | OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
 | OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
 | Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
+| Epicentr (`epicentr`) | every 5 minutes | 0.4 a minute | 60 calls a minute, 48 of them for reading | 120 |
 
-- **The limits are ours.** Neither Prom nor Rozetka publishes one. OLX shuts an address
+- **The limits are ours.** Neither Prom nor Rozetka nor Epicentr publishes one. OLX shuts an address
   out after 4,500 requests in five minutes; ours is three fifths of that. Four fifths of
   ours are for reading; the rest is kept for replies and for connecting shops. On Prom
   and Rozetka one more call each cost the first message of a dialog the helpdesk has not
   read yet, a message tried again, a page after a full one of 100 messages (on Rozetka
-  of 20 chats), and a file. On OLX a changed chat costs one call, a new one four, and a
+  of 20 chats), and a file. On Epicentr an order whose number of comments changed costs one
+  call, and from 25 comments on two, and the first reading looks so into each order that has
+  any; a shop whose orders of 60 days fit in one page may cost
+  half of the table. On OLX a changed chat costs one call, a new one four, and a
   file one; when an account is connected, each unread chat costs one, as fast as OLX
   answers. The table counts the lists and, for OLX, the renewal of the access, every
   fifteen minutes. So plan for fewer shops than fit where buyers write a lot.

@@ -63,6 +63,8 @@ module Inclamo
         own.read_back!(@messages)
         return :more if own.on_its_way?(@messages)
 
+        # After them, as they tell who of the authors is the shop's own.
+        @messages = Authors.new(@connection).told(@messages)
         entries = self.entries
         entries.all? { |entry| entry.settled? && !entry.corrected? } ? nothing_new : copy_and_file(entries)
       end

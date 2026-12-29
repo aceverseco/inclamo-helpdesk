@@ -51,7 +51,7 @@ module Inclamo
       def panel(conversation)
         dialog = dialog(conversation)
         { marketplace: { platform: platform, title: adapter ? adapter.title(dialog&.site) : platform,
-                         counterpart: adapter&.counterpart, subject: dialog&.subject&.to_h } }
+                         counterpart: adapter&.counterpart, subject: dialog&.subject&.to_h, **writers(dialog) } }
       end
 
       # `counterpart` is who writes to the shop: the buyer, or the platform's
@@ -88,6 +88,13 @@ module Inclamo
       end
 
       private
+
+      # Who has written, where the platform does not say whose they are: an
+      # administrator may say it (MarketplaceAuthorsController).
+      def writers(dialog)
+        authors = Authors.new(@connection).in_dialog(dialog)
+        authors ? { connection_id: @connection.id, authors: authors.map(&:to_h) } : {}
+      end
 
       def dialog(conversation)
         @connection.threads.find_by(conversation_id: conversation.id) if conversation&.id
