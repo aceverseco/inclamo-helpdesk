@@ -7,8 +7,6 @@ module Inclamo
     # looked up or created. A body that does not read raises Payload::Invalid
     # with the contract's error code.
     class StorefrontChatPayload
-      MAX_URL = 2048
-
       # The origin of the storefront address the app named, or nil when it
       # named none.
       attr_reader :storefront_url
@@ -30,16 +28,9 @@ module Inclamo
         invalid!('contract_unsupported', 'the body is not a JSON object')
       end
 
-      # Only the origin is kept: the scheme, the host and a port that is not
-      # the usual one. A path, a query and a name with a password are dropped.
+      # Only the origin is kept (StorefrontAddress.origin).
       def origin(value)
-        uri = URI.parse(value.strip) if value.is_a?(String) && value.length <= MAX_URL
-        invalid!('storefront_url_invalid', 'storefront_url is not an absolute HTTPS address') unless uri.is_a?(URI::HTTPS) && uri.host.present?
-
-        port = ":#{uri.port}" unless uri.port == uri.default_port
-        "https://#{uri.host.downcase}#{port}"
-      rescue URI::InvalidURIError
-        invalid!('storefront_url_invalid', 'storefront_url is not an absolute HTTPS address')
+        StorefrontAddress.origin(value) || invalid!('storefront_url_invalid', 'storefront_url is not an absolute HTTPS address')
       end
 
       def invalid!(code, message)

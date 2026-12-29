@@ -10,6 +10,9 @@
 # it; empty when none did, and then the installation's configured address
 # applies.
 #
+# `storefront_url` is the website address last named for the store, by the app
+# or by Shopify (Inclamo::Provisioning::StorefrontAddress); empty until one is.
+#
 # A store whose account is erased on Shopify's request (Inclamo::Erasure) is
 # `erasing` and then `erased`: from then on the row names no account and keeps
 # only the domain, the state and the time (`erased_at`).
@@ -25,6 +28,13 @@ class Inclamo::ProvisionedAccount < ApplicationRecord
 
   validates :shop_domain, format: { with: Inclamo::Provisioning::SHOP_DOMAIN }
   validates :state, inclusion: { in: STATES }
+
+  # The stores with a storefront inbox in an account that is active.
+  scope :with_storefront_chat, lambda {
+    where(state: 'active').where.not(storefront_inbox_id: nil).where(account_id: Account.active.select(:id))
+  }
+  # Those whose account has a store connection that is not broken.
+  scope :store_connected, -> { where(account_id: Inclamo::ShopifyConnection.working.select(:account_id)) }
 
   def self.for_store(shop_domain)
     find_by(shop_domain: shop_domain.to_s.strip.downcase)

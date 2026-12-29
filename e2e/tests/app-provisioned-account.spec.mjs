@@ -7,15 +7,18 @@
 // invented `myshopify.com` domains of this run: nothing here asks Shopify
 // anything. The people are created by the calls themselves and get their
 // passwords through the links the answers carry, so no user of the other
-// files is touched.
+// files is touched. The emails a stranger registered and never confirmed are
+// made by e2e/setup.rb, since the sign-up page is closed here.
 //
-// Three scenarios are not here, each named with its reason in the checker:
-// the link's time passing, the request limits (the stack runs without
-// Rack::Attack) and the record of attempts (no address shows it). The stand-in
+// Six scenarios are not here, each named with its reason in the checker: the
+// link's time passing, the request limits (the stack runs without
+// Rack::Attack), a request failing half-way, a stranger's request at the same
+// instant, and the two about the record of attempts (no address shows it). The
+// stand-in
 // hands each answer's provisioning header to the test, so the mark that tells
 // this installation's answers from an unknown address is checked here too.
 import { test, expect } from '@playwright/test';
-import { storeApp, unprovisionedUrl, signInWith, setPassword, personApi } from '../lib/app.mjs';
+import { storeApp, unprovisionedUrl, signInWith, setPassword, personApi, registered, openLetter } from '../lib/app.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const store = name => `e2e-${run}-${name}.myshopify.com`;
@@ -59,6 +62,33 @@ async function limitedStore(storeName, personName, userLimit) {
 const invite = (shop, name) => shop.api.post(`/api/v1/accounts/${shop.accountId}/agents`, { ...person(name), role: 'agent' });
 const PLAN_TEXT = /up to 5 users.*paid plan/;
 
+// A new store whose merchant's email a stranger registered and never
+// confirmed: the store's account, and what the stranger has.
+async function storeOfRegistered(name) {
+  const stranger = registered(name);
+  const answer = await storeApp.provision(store(`registered-${name}`), {
+    shop: { name: `Registered ${name} ${run}` },
+    admin: { email: stranger.email, name: `Merchant ${name}` },
+  });
+  expect([answer.status, answer.body.outcome, answer.body.admin_is_member]).toEqual([201, 'created', true]);
+  return { stranger, domain: store(`registered-${name}`), accountId: answer.body.account_id, link: answer.body.password_setup_url };
+}
+
+// The merchant presses "Open" in Shopify and is in the store's account, with
+// no question on the way; the profile of the session the browser got.
+async function comesFromShopify(page, domain, email, accountId) {
+  const answer = await storeApp.entry(domain, { staff: { email } });
+  expect(answer.status).toBe(200);
+  await page.goto(answer.body.entry_url);
+  await expect(page).toHaveURL(new RegExp(`/app/accounts/${accountId}(/|$)`), { timeout: 45_000 });
+  const cookie = (await page.context().cookies(helpdesk)).find(entry => entry.name === 'cw_d_session_info');
+  const all = JSON.parse(decodeURIComponent(cookie.value));
+  const headers = Object.fromEntries(['access-token', 'token-type', 'client', 'expiry', 'uid'].map(header => [header, all[header]]));
+  const profile = await fetch(`${helpdesk}/api/v1/profile`, { headers });
+  expect(profile.status).toBe(200);
+  return profile.json();
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe("The app's request creates an account for a store", () => {
@@ -93,8 +123,8 @@ test.describe("The app's request creates an account for a store", () => {
     }
     const status = await storeApp.status(store('unverified'));
     expect([status.status, status.body]).toEqual([404, NO_ACCOUNT]);
-    // No user came of it: a later valid request for that person makes one,
-    // which it tells by the password link it gives only to a person it created.
+    // No confirmed user came of it: a later valid request for that person
+    // carries a password link, which one the installation knew would not get.
     const later = await storeApp.provision(store('verified-later'), { admin });
     expect(later.status).toBe(201);
     expect(later.body.password_setup_url).toBeTruthy();
@@ -192,6 +222,8 @@ test.describe('The first administrator is the person the app names', () => {
     );
     expect(await nina.opens(made.nina.accountId)).toBe(200);
     expect(await nina.opens(answer.body.account_id)).toBe(200);
+    // The session she had before is still hers, and opens the new account too.
+    expect(await made.nina.api.opens(answer.body.account_id)).toBe(200);
   });
 
   test('The app gives no name', async () => {
@@ -205,6 +237,17 @@ test.describe('The first administrator is the person the app names', () => {
       expect(await nameless.profile()).toMatchObject({ email: admin.email, name: admin.email });
       expect(await nameless.accounts()).toEqual([expect.objectContaining({ id: answer.body.account_id, role: 'administrator' })]);
     }
+  });
+
+  test('The email was registered by somebody else', async ({ page }) => {
+    const { stranger, domain, accountId } = await storeOfRegistered('home');
+    expect((await signInWith(stranger.email, stranger.password)).status).toBe(401);
+
+    const profile = await comesFromShopify(page, domain, stranger.email, accountId);
+
+    expect(profile).toMatchObject({ email: stranger.email, name: 'Merchant home', confirmed: true });
+    expect(profile.accounts).toEqual([expect.objectContaining({ id: accountId, role: 'administrator' })]);
+    expect((await signInWith(stranger.email, stranger.password)).status).toBe(401);
   });
 });
 
@@ -248,6 +291,16 @@ test.describe('A new administrator can set a password of their own', () => {
     expect((await signInWith(admin.email, password('paula'))).status).toBe(200);
   });
 
+  test('A person whose email was registered but never confirmed gets a link', async () => {
+    const { stranger, accountId, link } = await storeOfRegistered('link');
+
+    expect(await setPassword(link, password('merchant'))).toBe(200);
+
+    const merchant = await personApi(stranger.email, password('merchant'));
+    expect(await merchant.opens(accountId)).toBe(200);
+    expect((await signInWith(stranger.email, stranger.password)).status).toBe(401);
+  });
+
   test('The first answer was lost', async () => {
     const admin = person('lucas');
     const first = await storeApp.provision(store('lucas'), { shop: { name: `Lucas ${run}` }, admin });
@@ -269,6 +322,106 @@ test.describe('A new administrator can set a password of their own', () => {
     const later = await storeApp.provision(store('lucas'), { admin });
     expect([later.status, later.body.outcome, later.body.admin_is_member]).toEqual([200, 'existed', true]);
     expect(later.body.password_setup_url).toBeUndefined();
+  });
+});
+
+test.describe('An unconfirmed user is made safe before it is given anything', () => {
+  const reads = async (headers, path) => (await fetch(`${helpdesk}${path}`, { headers })).status;
+
+  test('The stranger holds a session and an API key', async () => {
+    const held = [registered('keys').session, registered('keys').key];
+    for (const headers of held) expect(await reads(headers, '/api/v1/profile')).toBe(200);
+
+    const { accountId } = await storeOfRegistered('keys');
+
+    for (const headers of held) {
+      expect(await reads(headers, `/api/v1/accounts/${accountId}/conversations`)).toBe(401);
+      expect(await reads(headers, '/api/v1/profile')).toBe(401);
+    }
+  });
+
+  test('The stranger turned on a second factor', async ({ page }) => {
+    const { stranger, domain, accountId } = await storeOfRegistered('factor');
+
+    const profile = await comesFromShopify(page, domain, stranger.email, accountId);
+
+    expect(profile.email).toBe(stranger.email);
+  });
+
+  test('The stranger asked to move the user to their own email', async () => {
+    const { stranger, accountId, link } = await storeOfRegistered('moved');
+
+    expect(await openLetter(stranger.letter)).toBe(422);
+
+    expect(await setPassword(link, password('merchant'))).toBe(200);
+    const merchant = await personApi(stranger.email, password('merchant'));
+    expect((await merchant.profile()).email).toBe(stranger.email);
+    expect(await merchant.opens(accountId)).toBe(200);
+  });
+
+  test('The person is no user of the account there is', async () => {
+    const outsider = registered('outsider');
+
+    const answer = await storeApp.provision(store('maple'), { admin: { email: outsider.email, name: 'Outsider' } });
+
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ account_id: made.maple.accountId, outcome: 'existed', admin_is_member: false });
+    expect(answer.body.password_setup_url).toBeUndefined();
+    // Whoever holds the user holds it as before, and it opens nothing of the store.
+    for (const headers of [outsider.session, outsider.key]) {
+      expect(await reads(headers, '/api/v1/profile')).toBe(200);
+      expect(await reads(headers, `/api/v1/accounts/${made.maple.accountId}/conversations`)).toBe(401);
+    }
+  });
+
+  test('Two requests at the same moment', async () => {
+    const admin = { email: registered('twins').email, name: 'Merchant twins' };
+    const answers = await Promise.all(['first', 'second'].map(name => storeApp.provision(store(`registered-twins-${name}`), { admin })));
+
+    expect(answers.map(answer => answer.status)).toEqual([201, 201]);
+    // Made safe by one of them, whose answer has the link; the other found a
+    // confirmed user and left the link as it was.
+    const links = answers.map(answer => answer.body.password_setup_url).filter(Boolean);
+    expect(links).toHaveLength(1);
+    expect(await setPassword(links[0], password('merchant'))).toBe(200);
+    const merchant = await personApi(admin.email, password('merchant'));
+    expect((await merchant.accounts()).map(account => account.id).sort()).toEqual(answers.map(answer => answer.body.account_id).sort());
+  });
+});
+
+test.describe('Accounts of an unconfirmed user that nobody gave them are left', () => {
+  // A colleague of the stranger, in the account the registration made.
+  const colleague = () => personApi(registered('colleague').email, registered('colleague').password);
+
+  test('The account made at the registration', async () => {
+    const other = await colleague();
+    const [own] = await other.accounts();
+    const { stranger, accountId, link } = await storeOfRegistered('account');
+
+    expect(await setPassword(link, password('merchant'))).toBe(200);
+    const merchant = await personApi(stranger.email, password('merchant'));
+    expect((await merchant.accounts()).map(account => account.id)).toEqual([accountId]);
+    expect(await merchant.opens(own.id)).toBe(401);
+    // The account is still there for whoever else is in it.
+    expect(await other.opens(own.id)).toBe(200);
+    const members = (await other.members(own.id)).map(member => member.email);
+    expect(members).toContain(registered('colleague').email);
+    expect(members).not.toContain(stranger.email);
+  });
+
+  test('An invitation the person had', async () => {
+    const other = await colleague();
+    const [own] = await other.accounts();
+    const admin = person('invited');
+    const invited = await other.post(`/api/v1/accounts/${own.id}/agents`, { ...admin, role: 'agent' });
+    expect([invited.status, invited.body.confirmed]).toEqual([200, false]);
+
+    const answer = await storeApp.provision(store('invited'), { admin });
+
+    expect(answer.status).toBe(201);
+    expect(await setPassword(answer.body.password_setup_url, password('invited'))).toBe(200);
+    const both = await (await personApi(admin.email, password('invited'))).accounts();
+    expect(Object.fromEntries(both.map(account => [account.id, account.role]))).toEqual({ [own.id]: 'agent', [answer.body.account_id]: 'administrator' });
   });
 });
 

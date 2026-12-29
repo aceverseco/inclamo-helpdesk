@@ -1,0 +1,10 @@
+# The address shoppers see the store at, for its storefront inbox, and the
+# store's permanent domain, which says whose answer this is.
+query shop_domain {
+  shop {
+    myshopifyDomain
+    primaryDomain {
+      host
+    }
+  }
+}

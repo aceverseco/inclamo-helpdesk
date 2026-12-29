@@ -167,16 +167,18 @@ RSpec.describe 'App admin entry: the request', type: :request do
   describe 'a user with a pending invitation' do
     let!(:invited) { create(:user, email: 'ivy@example.test', account: account, role: :agent, skip_confirmation: false) }
 
-    it 'is confirmed before the address is made, without a password and without a letter' do
+    # What else a user who never confirmed the email goes through is in
+    # unconfirmed_user_spec.rb.
+    it 'is confirmed before the address is made, without the password there was and without a letter' do
       expect(invited.reload.confirmed?).to be(false)
-      password = invited.encrypted_password
+      expect(invited.valid_password?('Password1!')).to be(true)
       ActionMailer::Base.deliveries.clear
 
       expect { ask_entry(staff: { email: 'ivy@example.test' }) }.not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
 
       expect(response).to have_http_status(:ok)
       expect(invited.reload.confirmed?).to be(true)
-      expect(invited.encrypted_password).to eq(password)
+      expect(invited.valid_password?('Password1!')).to be(false)
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end

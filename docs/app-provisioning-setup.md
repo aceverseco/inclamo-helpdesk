@@ -21,7 +21,8 @@ for the two public values its widget needs on two more addresses
 (`.../stores/{shop_domain}/storefront-chat`; contract in
 `docs/app-storefront-chat.md`, behavior contract
 [app-storefront-chat](behavior/app-storefront-chat/spec.md)). It has no
-setting of its own.
+setting of its own. The inbox's website address follows the store's own domain:
+see [The address of the storefront chat](#the-address-of-the-storefront-chat).
 
 The same secret also signs the helpdesk's own requests to the app for a key to
 a store, which connect such an account to its store without anyone entering
@@ -186,6 +187,62 @@ tracker, which writes it to the error log as
 `Inclamo::Shopify::AppKey::SecretRefused` and sends it to Sentry when
 `SENTRY_DSN` is set. Alert on that name. The connections keep working on their
 current keys meanwhile, then show the store's data as unavailable.
+
+## The address of the storefront chat
+
+The storefront inbox is created with the store's `myshopify.com` address, and
+its website address then follows the store's own domain. It matters for voice:
+the "Talk to us" button is answered only on the inbox's own website
+(`docs/website-widget.md`, Voice). The store's domain reaches the inbox in two
+ways:
+
+- the app names it in its request for the storefront chat;
+- once a day (05:20 in the workers' time zone, the stores spread over the hour
+  that follows) the helpdesk reads the primary domain of every store with an
+  active account, a storefront inbox and a working store connection, through
+  that connection. For a connection through the app this asks the app for a key
+  when the current one has ended. The workers log one line for each store,
+  `[inclamo storefront address] account 42: changed`, with `right`, `kept` or
+  `unread` and the reason otherwise.
+
+Only the store's address is replaced: its `myshopify.com` address, or the one
+last named for it. An address the team entered in the inbox settings, even the
+store's own domain with a path, is left as it is. For the inbox to follow the
+store again, enter the store's `https://` address without a path there. Nothing
+else of the inbox changes, its token included.
+
+To do the daily reading at once, for one store or, without an argument, for
+every active store with a storefront inbox:
+
+```sh
+bundle exec rails 'inclamo:provisioning:storefront_address[example-store.myshopify.com]'
+bundle exec rails inclamo:provisioning:storefront_address
+```
+
+It prints a line for each store and a total, and may be repeated:
+
+```
+example-store.myshopify.com, account 42: changed from https://example-store.myshopify.com to https://example.com
+second-store.myshopify.com, account 43: already right, https://second.example
+third-store.myshopify.com, account 44: left as the team set it, https://workshop.example; the store's own address is https://third.example
+fourth-store.myshopify.com, account 45: not read, connection_broken
+4 stores: 1 changed, 1 already right, 1 left to the team, 1 not read
+```
+
+A store that is not read keeps its address and does not stop the others:
+
+| Reason | What it means |
+| --- | --- |
+| `account_not_active` | The account is suspended |
+| `no_storefront_chat` | The account has no storefront inbox |
+| `not_connected` | The account has no store connection |
+| `connection_broken` | The store connection was marked broken earlier and needs an administrator's "Check again" |
+| `app_key_refused` | The app refused the key (the store removed the app, or the app does not know the account for the store), or the key cannot read the store. The connection is now marked broken; see "When the app refuses" in [Store keys from the app](#store-keys-from-the-app) |
+| `unauthorized`, `credentials_refused`, `app_not_installed` | The store refused the connection's key or the credentials of the merchant's own app, or that app is no longer installed. The connection is now marked broken |
+| `store_data_unavailable`, `other_store_key` | The app gave no key, or a key to another store ([Store keys from the app](#store-keys-from-the-app)); the next daily reading tries again |
+| `other_store` | The account is connected to another store than the one it was made for |
+| `no_domain` | Shopify named no domain that reads as an address |
+| `timeout`, `unreachable`, `unavailable`, `throttled`, `shop_unavailable`, `query_error` | Shopify did not answer, or answered with an error; the next daily reading tries again |
 
 ## Limits
 
@@ -495,14 +552,17 @@ accounts or send invitations on this request. It refuses:
   or the person signs in with their password;
 - a user with two-factor authentication on, or one who must turn it on because
   an account of theirs requires it (`two_factor`): this way in does not ask
-  for the code, so they sign in on the login page;
+  for the code, so they sign in on the login page. A second factor on a user
+  who never confirmed the email does not count (see below);
 - every user of a suspended account (`account_suspended`), and a store
   without an account, or whose account is being erased or was erased
   (`no_account`).
 
-A user whose invitation is still pending is confirmed by the request, as
-Chatwoot confirms one who signs in with Google; no password is set and no
-letter is sent.
+A user who never confirmed the email, such as one whose invitation is still
+pending, is made safe and confirmed by the request
+([An email registered and never confirmed](#an-email-registered-and-never-confirmed));
+they get no password and no letter. When the request is refused, the user is
+left as they were and their invitation still works.
 
 **The session.** It is the session Chatwoot's sign-in makes: it lasts as long
 as any session (devise-token-auth's lifespan, two months in Chatwoot v4.19.1),
@@ -569,6 +629,68 @@ account who has no two-factor authentication. A user who wants a wall against
 that turns two-factor authentication on. Every address given is in the record
 with its user.
 
+## An email registered and never confirmed
+
+Where Chatwoot's own sign-up is open, anybody can register an email that is
+not theirs. The user it makes waits, unconfirmed, with a password its maker
+knows, and on an installation without pages (`CW_API_ONLY_SERVER`) also with a
+session and an API key. When the store app then names that email, which Shopify
+verified, for a store's account or for an entry, the helpdesk first makes the
+user safe, in the same transaction:
+
+- the password becomes a random one nobody knows, every session ends, and the
+  API key and the key of live updates are replaced;
+- push subscriptions, the second factor and a pending change of email are
+  removed, and every confirmation or password letter sent before stops working;
+- the user is confirmed, without a letter, and gets the name the app gives (an
+  entry gives none);
+- the user leaves every account that is no store's and to which nobody invited
+  them, such as the one the registration made. The account stays, with whoever
+  else is in it. Accounts they were invited to keep them.
+
+The answer to the store's `PUT` then carries a password link, as for a person
+the helpdesk has just created. An invited agent who never opened the
+invitation is such a user too: the invitation letter stops working once they
+came in from the app or were named by it. A confirmed user is never touched.
+
+Each time is a row `user_claimed` of `inclamo_provisioning_events`, with the
+user, the store's account and the request id, next to the row of the request
+itself. The accounts the user left are in the web process's log, by number:
+
+```
+[inclamo provisioning] unconfirmed user 42 made safe for account 17, accounts left: 12
+```
+
+Next to `created` there is nothing more to do: the user had no place in the
+store's account before. Next to `existed`, `restored` or `entry_given` they may
+have had one, with whatever sign-in they held then. If they were its
+administrator, look through what was made there: the account's webhooks, agent
+bots and integrations, API inboxes with a webhook address, and the people that
+user invited:
+
+```sql
+SELECT user_id, role, created_at FROM account_users WHERE account_id = 17 AND inviter_id = 42;
+```
+
+A dashboard open at that moment with an earlier session is refused its next
+request. A request it has under way is answered `409`: it shows nothing, and
+changes nothing of the user's sign-in. What else it was making at that moment
+stays, so a webhook, say, can be a second younger than the `user_claimed` row.
+A live connection the dashboard already had to an account of the user is not
+cut: it can go on showing that account's changes to contacts until it drops or
+the web process restarts.
+
+A person you added by hand to an account that is no store's, before they
+confirmed their email, leaves it as well: add them again.
+
+```sql
+SELECT created_at, shop_domain, account_id, user_id, request_id
+FROM inclamo_provisioning_events
+WHERE outcome = 'user_claimed'
+ORDER BY created_at DESC
+LIMIT 50;
+```
+
 ## What is kept
 
 - `inclamo_provisioned_accounts`: one row per store, with its account, which
@@ -576,14 +698,19 @@ with its user.
   that inbox), whether the app is installed (`active`) or was removed
   (`suspended`), and the app's address for the store's key requests when the
   app's latest request that gave one named it (`store_access_url`; every later
-  request that gives one replaces it).
+  request that gives one replaces it), and the storefront's address last named
+  by the app or read from Shopify (`storefront_url`; see
+  [The address of the storefront chat](#the-address-of-the-storefront-chat)).
   Suspension itself is Chatwoot's account status, as the super admin console
   shows it; nothing of a suspended account is deleted.
 - `inclamo_provisioning_events`: one row per request and removal notice, with
   the time, the store's domain, the request id and the outcome (`created`,
-  `existed`, `restored`, `suspended`, `none`, `refused`, `limited`, and for
-  the storefront chat's request `chat_created`, `chat_existed`,
-  `chat_refused`; for the erasure request `erasure_scheduled`, `erasing`,
+  `existed`, `restored`, `suspended`, `none`, `refused`, `limited`;
+  `user_claimed`, one row more, with the user and the account, when the
+  request met [a user who never confirmed the email](#an-email-registered-and-never-confirmed);
+  for the storefront chat's request `chat_created`, `chat_existed`,
+  `chat_address_changed` (the inbox existed and took the address the request
+  named), `chat_refused`; for the erasure request `erasure_scheduled`, `erasing`,
   `erased`, `none` or `refused`; `erasure_cancelled` when a scheduled erasure
   is withdrawn, with the request id of the `PUT` that restored the account, or
   without one when the daily run finds the account made active by hand; and

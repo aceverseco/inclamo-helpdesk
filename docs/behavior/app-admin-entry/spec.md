@@ -81,18 +81,26 @@ A request for a store whose account is suspended SHALL be refused with the reaso
 - **THEN** the request is refused as "account suspended" and no address is given
 
 ### Requirement: Two-factor users use their password and code
-A request for a user who has two-factor authentication turned on in the helpdesk, or who must turn it on because an account they belong to requires it, SHALL be refused with a reason that says so, and SHALL give no address. That user's password sign-in with the code SHALL work as before.
+A request for a user who has two-factor authentication turned on in the helpdesk, or who must turn it on because an account they belong to requires it, SHALL be refused with a reason that says so, and SHALL give no address. That user's password sign-in with the code SHALL work as before. A second factor of a user who never confirmed their email SHALL NOT count as theirs: it is removed when the user is made safe ("A user with a pending invitation gets in").
 
 #### Scenario: A user with two-factor authentication
 - **WHEN** the app sends a valid request naming the email of a user who turned on two-factor authentication
 - **THEN** the request is refused as "sign in with your password and code", and the same user signs in on the login page with password and code
 
 ### Requirement: A user with a pending invitation gets in
-A request for a user of the store's account who has not yet confirmed their invitation SHALL be answered with an address, and opening it SHALL sign them in and leave them confirmed. No password SHALL be set for them by this.
+A request for a user of the store's account who has not yet confirmed their email SHALL be answered with an address, and opening it SHALL sign them in and leave them confirmed. Before the address is given the helpdesk SHALL make that user safe as `app-provisioned-account`, "An unconfirmed user is made safe before it is given anything", says, so that a password, a session or a key set before by anyone no longer works. No password the person could use SHALL be set for them by this. When the request is refused, for two-factor authentication an account of theirs requires or for any other reason, the user SHALL be left exactly as they were.
 
 #### Scenario: An invited agent who never opened the invitation
 - **WHEN** the app sends a valid request naming the verified email of a user invited to the store's account who has not confirmed, and the browser opens the address
 - **THEN** the browser is signed in as that user and the user is confirmed
+
+#### Scenario: A password set before the email was proved
+- **WHEN** a user of the store's account whose email was never confirmed has a password somebody set at registration, and comes in from Shopify
+- **THEN** they are signed in, and that password is refused on the login page
+
+#### Scenario: The account requires two-factor authentication
+- **WHEN** the store's account requires two-factor authentication and the app sends a valid request for a user of it who has not confirmed
+- **THEN** the request is refused as "sign in with your password and code", and the invitation the user has still works
 
 ### Requirement: A signed request is used once
 An entry request SHALL be signed as every provisioning request is, and SHALL carry a request key the helpdesk has not seen. The helpdesk SHALL refuse a request whose signature does not match or whose time is more than five minutes from its own, without saying which of them failed. It SHALL refuse a correctly signed request whose key it has seen in the last ten minutes, even with the same body, as a reused key. It SHALL give no address for a refused request.

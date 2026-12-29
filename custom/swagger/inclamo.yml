@@ -580,7 +580,9 @@ paths:
         `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers in
         the inbox (else `voice_off`); the page the widget is framed in has the
         host of the inbox's website address (with or without `www.`) or of
-        one of its allowed domains (else `foreign_site`). Then the helpdesk
+        one of its allowed domains, or, for a storefront inbox that carries
+        the address last named for its store, of the store's Shopify address
+        (else `foreign_site`). Then the helpdesk
         asks the AI service for the session with the agent bot's token, the
         inbox, the visitor's address and time zone, and waits at most 15
         seconds (docs/ai-connector.md §1.5).

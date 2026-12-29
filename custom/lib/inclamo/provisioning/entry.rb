@@ -17,13 +17,15 @@ module Inclamo
     #   4. the user has no second factor and none is required of them by an
     #      account they belong to, else two_factor: this way in does not ask
     #      for the code;
-    #   5. Chatwoot would let the user sign in, a pending invitation aside,
-    #      else not_a_user.
-    # A user whose invitation is still pending is confirmed before the address
-    # is made, as Chatwoot does after Google sign-in; no password is set.
+    #   5. Chatwoot would let the user sign in, else not_a_user.
+    # A user who never confirmed the email (their invitation is pending, or
+    # somebody registered it) is made safe and confirmed (Claim) before 4 and 5
+    # are asked: a second factor on such a user is not known to be theirs. A
+    # refusal undoes that, so their invitation still works.
     # Nothing is created: no user, no membership, no account.
     class Entry
-      Result = Struct.new(:outcome, :status, :body, :user_id, keyword_init: true)
+      # `claimed`: what Claim did, nil for a user who was confirmed.
+      Result = Struct.new(:outcome, :status, :body, :user_id, :account_id, :claimed, keyword_init: true)
 
       # The refusals the app may show as they are (contract §3).
       REFUSALS = {
@@ -48,34 +50,38 @@ module Inclamo
         return refusal(:no_account) unless account
         return refusal(:account_suspended) if !row.active? || account.suspended?
 
-        user = User.from_email(email)
-        return refusal(:not_a_user, user) unless user && AccountUser.exists?(account_id: account.id, user_id: user.id)
-        return refusal(:two_factor, user) if user.mfa_enabled? || user.mfa_enforcement_pending?
-        return refusal(:not_a_user, user) unless Entry.signs_in?(user)
-
-        confirm(user)
-        given(user, account)
-      end
-
-      # Whether Chatwoot lets the user sign in. A pending confirmation does
-      # not count: this way in confirms it.
-      def self.signs_in?(user)
-        user.active_for_authentication? || user.inactive_message == :unconfirmed
+        user, claimed, refused = admit(email, account)
+        refused ? refusal(refused, user) : given(user, account, claimed)
       end
 
       private
 
-      # As the Google callback does: the confirmation's time is set and saved,
-      # and nothing else (no password, no letter).
-      def confirm(user)
-        return if user.confirmed?
-
-        user.skip_confirmation!
-        user.save!(validate: false)
+      # The user with the email, what Claim did and why they are refused. It is
+      # one transaction, and a refusal leaves the user as they were.
+      def admit(email, account)
+        user = claimed = refused = nil
+        ActiveRecord::Base.transaction(requires_new: true) do
+          user = Claim.user_of(email)
+          refused = :not_a_user unless member?(user, account)
+          claimed = Claim.new(user).call unless refused
+          refused ||= refused_as(user)
+          raise ActiveRecord::Rollback if refused
+        end
+        [user, (claimed unless refused), refused]
       end
 
-      def given(user, account)
-        Result.new(outcome: 'entry_given', status: :ok, user_id: user.id,
+      def member?(user, account)
+        user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
+      end
+
+      def refused_as(user)
+        return :two_factor if user.mfa_enabled? || user.mfa_enforcement_pending?
+
+        :not_a_user unless user.active_for_authentication?
+      end
+
+      def given(user, account, claimed)
+        Result.new(outcome: 'entry_given', status: :ok, user_id: user.id, account_id: account.id, claimed: claimed,
                    body: { contract: CONTRACT, entry_url: EntryPass.issue(user, account), expires_in: EntryPass::LIFETIME })
       end
 

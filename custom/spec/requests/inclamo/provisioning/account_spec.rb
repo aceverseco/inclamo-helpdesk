@@ -130,6 +130,16 @@ RSpec.describe 'App provisioning: the store has an account', type: :request do
       expect(response.parsed_body.dig('data', 'accounts').pluck('id')).to contain_exactly(other_account.id, provisioned.account_id)
     end
 
+    it 'leaves them signed in where they were' do
+      sign_in('alex@example.test', 'KnownPassword1!')
+      session = %w[access-token token-type client expiry uid].index_with { |name| response.headers[name] }
+
+      provision
+
+      get "/api/v1/accounts/#{provisioned.account_id}/conversations", headers: session
+      expect(response).to have_http_status(:ok)
+    end
+
     it 'gives no password link and reveals nothing else about the email being known' do
       provision
 

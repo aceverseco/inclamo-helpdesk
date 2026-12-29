@@ -36,7 +36,9 @@ module Inclamo::WebsiteWidget::Voice
   # Whether the page the widget is framed in is the inbox's site: its host is
   # the host of the inbox's website address (with or without `www.`), or one
   # of the inbox's allowed domains (`*.` for any subdomain, as Chatwoot's
-  # frame-ancestors reads them).
+  # frame-ancestors reads them). A storefront inbox that carries the address
+  # last named for its store serves the store's permanent Shopify address as
+  # well, where the same pages are when the store does not redirect it.
   def site_page?(channel, page_origin)
     host = page_host(page_origin)
     return false unless host
@@ -44,7 +46,9 @@ module Inclamo::WebsiteWidget::Voice
     website = written_host(channel.website_url)
     return true if website && website.delete_prefix('www.') == host.delete_prefix('www.')
 
-    channel.allowed_domains.to_s.split(',').any? { |entry| allowed_domain?(entry, host) }
+    return true if channel.allowed_domains.to_s.split(',').any? { |entry| allowed_domain?(entry, host) }
+
+    host == Inclamo::Provisioning::StorefrontAddress.shopify_host(channel.inbox)
   end
 
   # The browser's IANA zone, when it is one; nothing else is passed on.

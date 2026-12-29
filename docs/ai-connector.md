@@ -195,8 +195,9 @@ Content-Type: application/json
 `time_zone` is the browser's IANA zone; it is left out when the browser gave
 none or one the helpdesk does not know. Nothing else of the visitor is sent.
 The helpdesk asks only for an inbox of the connection's list (§1.2, §1.4)
-whose widget offers voice, and only from a page of the inbox's own website;
-otherwise it refuses the visitor itself and does not call.
+whose widget offers voice, and only from a page that
+[website-widget.md](website-widget.md#voice) names; otherwise it refuses the
+visitor itself and does not call.
 
 Like the calls of §1.2 to §1.4, it goes through Chatwoot's SSRF filter and
 does not follow a redirect.

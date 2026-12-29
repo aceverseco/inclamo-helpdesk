@@ -95,6 +95,18 @@ const ELSEWHERE = {
     'the limits are Rack::Attack rules and the test installation runs with ENABLE_RACK_ATTACK=false, as every other file needs; covered by custom/spec/requests/inclamo/provisioning/limits_spec.rb',
   'app-provisioned-account › Every provisioning attempt is recorded without personal data › A refused request is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/events_spec.rb',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › A request of the stranger is under way':
+    'needs a request between its sign-in check and its write at the instant of another; covered by custom/spec/lib/inclamo/provisioning/claim_spec.rb ("writes no password, email, session or confirmation over it", "draws no new API key and registers no phone", "does not delete the user", "turns on no second factor and gets no backup codes", "is known by the user it read, also when it reads them anew") and custom/spec/lib/inclamo/provisioning/concurrency_spec.rb ("gives the holder of the earlier session no API key when they ask for one meanwhile", "does not let the holder of the earlier session delete the user meanwhile")',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › A page of the stranger is under way':
+    'needs a request between its sign-in check and its answer at the instant of another; covered by custom/spec/requests/inclamo/provisioning/unconfirmed_user_spec.rb ("is not answered with the profile", "is not answered with the profile read anew", "is not answered with the session", "is not answered to the API key either", "is not let in by a key that was good a moment before: /api/v1/profile") and custom/spec/channels/room_channel_spec.rb ("is refused, with no stream of the account the user has by then")',
+  "app-provisioned-account › An unconfirmed user is made safe before it is given anything › The stranger's letter is opened at the same moment":
+    'needs a letter opened between two steps of one request; covered by custom/spec/lib/inclamo/provisioning/concurrency_spec.rb ("gives the account to a new user when a letter moves the one there was to another email meanwhile", "lets nobody in when a letter moves the invited user to another email meanwhile")',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › The user was about to be deleted':
+    'the deletion waits in a queue the tests can neither hold nor see; covered by custom/spec/requests/api/v1/accounts/agent_removal_spec.rb ("keeps a confirmed user whom the store app made an administrator before the job ran", "keeps an unconfirmed user whom the store app made an administrator before the job ran") and custom/spec/lib/inclamo/provisioning/concurrency_spec.rb ("keeps a user whose deletion was queued before, when it runs meanwhile")',
+  'app-provisioned-account › An unconfirmed user is made safe before it is given anything › Half-way failure':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/unconfirmed_user_spec.rb ("keeps nothing when the account cannot be made, and does the whole when sent again")',
+  'app-provisioned-account › Making a user safe is recorded without personal data › The operator looks for it':
+    'the record is a table and the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/provisioning/unconfirmed_user_spec.rb ("tell of the claim beside the request, once, with the accounts left by number and nothing personal")',
   'app-admin-entry › Attempts are limited › One person asks too often':
     'the limits are Rack::Attack rules and the test installation runs with ENABLE_RACK_ATTACK=false, as every other file needs; covered by custom/spec/requests/inclamo/provisioning/entry_limits_spec.rb',
   'app-admin-entry › Attempts are recorded without the email, and the address is recorded nowhere › A refusal is recorded':
@@ -105,6 +117,16 @@ const ELSEWHERE = {
     "needs an installation with the shared secret and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/requests/inclamo/provisioning/store_access_spec.rb (no request for a key without the app's address, or without an HTTPS one)",
   'app-store-access › Requests for a key are recorded without the key › A refusal is recorded':
     'the record is a table no address or page shows; covered by custom/spec/lib/inclamo/shopify/app_key_spec.rb ("records each outcome with the time, the account and the store, without a key or a signature")',
+  "app-storefront-chat › The storefront inbox carries the store's real address › The team saves another address at the same moment":
+    'needs an administrator\'s save between two statements of one transaction; covered by custom/spec/lib/inclamo/provisioning/storefront_address_spec.rb ("leaves the address an administrator saves at the same moment")',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › An inbox made before this change":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("gives the inbox the store\'s own domain, without a request from the app") and custom/spec/jobs/inclamo/storefront_address_job_spec.rb',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › The team's address is met by the reading":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb, which runs the command and reads its lines',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › One store does not answer":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb (each way a store is not read, with its reason) and custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb (the other stores are read)',
+  "app-storefront-chat › The helpdesk finds the store's address by itself › The answer is about another store":
+    'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("when the answer is about another store")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':
