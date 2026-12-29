@@ -371,8 +371,19 @@ and the times.
 
 ### After a restore
 
-Run two commands right after the database is restored from a backup, before the
+Two commands belong right after the database is restored from a backup, before the
 store app reaches the helpdesk again and before anybody signs up.
+
+`deploy/restore.sh` runs the first one itself, before the web server starts, where
+`INCLAMO_APP_PROVISIONING_SECRET` is set. The second one is yours, since it takes the
+newest copy of the journal, which no backup holds. Where
+`INCLAMO_ERASURE_JOURNAL_PATH` is set, or when the first command failed, the restore
+closes the [sign-up page](#sign-up-on-the-website): it sets those of
+`INCLAMO_SIGNUP_GOOGLE` and `INCLAMO_SIGNUP_EMAIL` that were `true` to `false` in the
+environment file, and names them and the command that is left at its end. Run the
+command, set them to `true` again and create the containers anew. A database you
+restored in another way needs both commands from you, with sign-up closed until they
+are done.
 
 **1. The website accounts** (see
 [What the store app is told of website accounts](#what-the-store-app-is-told-of-website-accounts)):
@@ -404,7 +415,9 @@ New accounts have numbers above 1000057: the store app may hold accounts made si
 - Running it twice is harmless: the app is told once more, and the numbers move on
   by another million; there is room for two thousand of these.
 
-**2. The erasures:**
+**2. The erasures.** Put the newest copy of [the journal](#the-journal) at the place
+`INCLAMO_ERASURE_JOURNAL_PATH` names first, since the restore may have brought back one
+as old as the backup:
 
 ```sh
 bundle exec rails 'inclamo:erasure:reapply[/path/to/the/journal]'

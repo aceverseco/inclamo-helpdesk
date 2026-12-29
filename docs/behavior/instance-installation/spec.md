@@ -131,12 +131,17 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 ### Requirement: A backup restores to a working instance
 
-`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health.
+`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. Where the instance works with a store app, it SHALL number new accounts past those the app may hold and have the app told of every website account again before the web server starts; when that fails, or when the instance keeps a journal of erasures, which has to be applied again by hand, it SHALL start the stack with the sign-up page closed and say what is left to run and how the page is opened again. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health.
 
 #### Scenario: Restore into an empty installation
 
 - **WHEN** the operator restores the latest backup with the restore key into an empty installation
 - **THEN** users sign in with their passwords, conversations and their attachments are there, and the order panel reads the store
+
+#### Scenario: Restore of an instance that works with a store app
+
+- **WHEN** the restored instance has the secret of a store app, an open sign-up page and a journal of erasures
+- **THEN** the next account's number is past those the app may hold, the sign-up page is closed, and the restore names the command that is left and the setting that opens the page again
 
 #### Scenario: Restore without the key
 

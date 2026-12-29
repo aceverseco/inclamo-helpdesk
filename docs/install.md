@@ -289,9 +289,14 @@ restore test and waits for the health page. Users sign in with their
 passwords; conversations, attachments and the store connection are there; no
 onboarding is offered.
 
-An installation that works with a store app has two commands to run next, before
-anybody signs up or the app sends anything, and `deploy/restore.sh` says so at its
-end: [After a restore](app-provisioning-setup.md#after-a-restore).
+Where the installation works with a store app, the restore also numbers new accounts
+past those the app may hold and has the app told of the website accounts again. It
+does so before the web server starts, so nobody signs up before it. One thing is left
+to you when you keep a journal of erasures: put its newest copy in its place and run
+the command that erases again what the backup brought back. Until then the page where
+people sign up stays closed; the restore says at its end what to run and which
+settings open the page again:
+[After a restore](app-provisioning-setup.md#after-a-restore).
 
 Without the restore key it stops before touching anything, and it never
 restores over an existing installation. Take the key off the machine when it

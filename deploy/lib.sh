@@ -91,7 +91,8 @@ env_line() {
 }
 
 # Replaces the line of NAME in the environment file, keeping the file root
-# only. Used for HELPDESK_IMAGE alone, by the upgrade.
+# only. Used for HELPDESK_IMAGE, by the upgrade, and to close the sign-up page,
+# by the restore.
 set_env_value() {
   local name=$1 value=$2 next
   next=$(mktemp "$ENV_FILE.XXXXXX")
