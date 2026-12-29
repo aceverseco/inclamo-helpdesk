@@ -85,6 +85,14 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
       expect(said).to eq(google)
     end
 
+    it 'is where a person whom Google signs in and nobody knows here is led while the e-mail is the only way' do
+      with_modified_env(INCLAMO_SIGNUP_GOOGLE: nil) { expect { sign_in_with_google }.not_to(change { made }) }
+      expect_sign_up_page('no-account', lang: nil)
+
+      with_modified_env(INCLAMO_SIGNUP_GOOGLE: nil, INCLAMO_SIGNUP_EMAIL: nil) { sign_in_with_google }
+      expect_login_page('google-no-account')
+    end
+
     it 'takes the form for either button with the token of this visit' do
       previous = [ActionController::Base.allow_forgery_protection, ActionController::Base.per_form_csrf_tokens]
       ActionController::Base.allow_forgery_protection = ActionController::Base.per_form_csrf_tokens = true

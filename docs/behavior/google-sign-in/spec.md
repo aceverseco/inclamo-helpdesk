@@ -10,7 +10,7 @@ settings are in
 
 ### Requirement: The login page offers Google and creates nothing
 
-On a hosted installation (one with the store app's shared secret) where our Google client is set and request limits work, the login page SHALL offer to sign in with Google. A user of an account who comes back from Google SHALL be signed in, with their password, accounts and roles as they were. An e-mail no user has, or whose user belongs to no account, SHALL create nothing here. While sign-up on the website with Google is open ([website-sign-up](../website-sign-up/spec.md)) it SHALL lead to the sign-up page with a line that says there is no account yet; otherwise it SHALL lead back to the login page with a line that says there is no account. A user the login page would refuse SHALL be refused here too.
+On a hosted installation (one with the store app's shared secret) where our Google client is set and request limits work, the login page SHALL offer to sign in with Google. A user of an account who comes back from Google SHALL be signed in, with their password, accounts and roles as they were. An e-mail no user has, or whose user belongs to no account, SHALL create nothing here. While a way of signing up on the website is open, with Google or by e-mail ([website-sign-up](../website-sign-up/spec.md)), it SHALL lead to the sign-up page with a line that says there is no account yet; otherwise it SHALL lead back to the login page with a line that says there is no account. A user the login page would refuse SHALL be refused here too.
 
 #### Scenario: A merchant from Shopify comes back
 
