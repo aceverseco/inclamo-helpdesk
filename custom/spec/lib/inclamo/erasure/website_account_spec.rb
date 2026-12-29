@@ -46,6 +46,26 @@ RSpec.describe 'The deletion of a website account', type: :request do
     end
   end
 
+  # What the store app was told of the account is not the erasure's to remove:
+  # the app is still to hear that the account is gone.
+  it 'finishes while the notice for the store app stays, with the account\'s number and creation time and nothing else of it' do
+    travel_to(Time.utc(2026, 12, 29, 10)) do
+      account = make.account
+      Inclamo::WebsiteAccountNotice.make_missing
+      Inclamo::Provisioning.link!(ProvisioningRequests::STORE, account.id)
+      remove_app
+      ask_erasure
+
+      travel 7.days + 1.minute
+      run_erasures
+
+      expect(store_record.state).to eq('erased')
+      expect(Account.exists?(account.id)).to be(false)
+      expect(Inclamo::WebsiteAccountNotice.sole).to have_attributes(account_id: account.id, account_created_at: Time.utc(2026, 12, 29, 10))
+      expect(Inclamo::WebsiteAccountNotice.waiting.count).to eq(1)
+    end
+  end
+
   it 'in the operator\'s console leaves no record, and the person, who stays, can get another' do
     first = make
     create(:conversation, account: first.account, inbox: first.account.inboxes.sole)

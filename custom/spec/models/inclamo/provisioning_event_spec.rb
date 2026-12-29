@@ -23,6 +23,15 @@ RSpec.describe Inclamo::ProvisioningEvent do
     expect(described_class.record(outcome: 'unheard-of', shop_domain: 'a.myshopify.com', request_id: request_id)).to be_nil
   end
 
+  it 'takes the outcomes of the requests about a website account, and no others that begin so' do
+    %w[notice_active notice_suspended notice_erased notice_no_answer notice_refused:http_404 notice_refused:account_has_merchant
+       notice_invalid:unreadable].each { |outcome| expect(described_class.record(outcome: outcome, shop_domain: nil, request_id: request_id)).to be_persisted }
+
+    ['notice_', 'notice_created', 'notice_refused:', 'notice_refused:Alex Example', 'notice_invalid:http://a.test', "notice_active\n"].each do |outcome|
+      expect(described_class.record(outcome: outcome, shop_domain: nil, request_id: request_id)).to be_nil
+    end
+  end
+
   it 'has the daily job remove records older than 90 days and no others' do
     old = described_class.create!(outcome: 'created', shop_domain: 'old.myshopify.com', created_at: 91.days.ago)
     edge = described_class.create!(outcome: 'created', shop_domain: 'edge.myshopify.com', created_at: 89.days.ago)

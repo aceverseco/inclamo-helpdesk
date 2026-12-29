@@ -15,5 +15,18 @@ namespace :inclamo do
       Rails.logger.error("[inclamo] website account command failed: #{e.class} at #{e.backtrace&.first}")
       abort "The command failed: #{e.class}: #{e.message}. Run it again: it finds what was made, and makes what was not."
     end
+
+    desc 'What the store app confirmed of the website accounts, which of them wait or are stopped and why, and which settings are missing'
+    task status: :environment do
+      Inclamo::WebsiteAccountNotices::Status.new.lines.each { |line| puts line }
+    end
+
+    desc 'Tell the store app again of a website account that the command above lists as stopped: ' \
+         'inclamo:website_accounts:retry[account_id], as retry[42]'
+    task :retry, [:account_id] => :environment do |_task, args|
+      puts Inclamo::WebsiteAccountNotices::Status.new.retry!(args[:account_id])
+    rescue Inclamo::WebsiteAccountNotices::Status::Refused => e
+      abort "Not started again: #{e.message}"
+    end
   end
 end

@@ -299,6 +299,10 @@ if defined?(Sidekiq::Cron::Job)
     # Records of provisioning attempts older than 90 days are removed once a day.
     Sidekiq::Cron::Job.create(name: 'inclamo_provisioning_events_cleanup_job', cron: '40 3 * * *',
                               class: 'Inclamo::ProvisioningEventsCleanupJob', queue: 'scheduled_jobs')
+    # The store app is told of the website accounts it does not know as they
+    # are (docs/app-website-account.md), every minute.
+    Sidekiq::Cron::Job.create(name: 'inclamo_website_account_notices_job', cron: Inclamo::WebsiteAccountNotices.check_cron,
+                              class: 'Inclamo::WebsiteAccountNoticesJob', queue: 'scheduled_jobs')
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')

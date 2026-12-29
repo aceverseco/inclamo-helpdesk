@@ -67,6 +67,22 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     expect(reading[:class].constantize.new.queue_name).to eq(reading[:queue])
   end
 
+  it 'holds the notices about website accounts, every minute, and every few seconds only in the end-to-end stack' do
+    notices = entries.find { |entry| entry[:name] == 'inclamo_website_account_notices_job' }
+    hour = Time.utc(2026, 1, 1)...Time.utc(2026, 1, 1, 1)
+
+    expect(notices).to eq(name: 'inclamo_website_account_notices_job', cron: '* * * * *',
+                          class: 'Inclamo::WebsiteAccountNoticesJob', queue: 'scheduled_jobs')
+    expect(Sidekiq::Cron::Job.new(notices)).to be_valid
+    expect(Fugit.parse_cron(notices[:cron]).within(hour).count).to be_between(59, 60)
+    expect(notices[:class].constantize.new.queue_name).to eq(notices[:queue])
+    { ['5', nil] => '* * * * *', %w[5 1] => '*/5 * * * * *', %w[often 1] => '* * * * *', [nil, '1'] => '* * * * *' }.each do |(seconds, e2e), cron|
+      with_modified_env(INCLAMO_WEBSITE_ACCOUNT_NOTICE_SECONDS: seconds, INCLAMO_E2E: e2e) do
+        expect(Inclamo::WebsiteAccountNotices.check_cron).to eq(cron)
+      end
+    end
+  end
+
   it 'asks for nothing outside Sidekiq\'s own process' do
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(false)
