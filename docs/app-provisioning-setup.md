@@ -1694,6 +1694,7 @@ LIMIT 50;
   that of the letter, who said yes, and a random number that does not open the link by
   itself. It is deleted within a day after its 7 days, when it is withdrawn, when the
   person leaves the account, and with the account, the inviter or the user of the email.
+  It stays when that user is deleted because the last account they had removed them.
   When each account's last letter to a mailbox goes or went is in Redis for 7 days, under
   the mailbox's digest (`INCLAMO_INVITATION_LETTERS::<digest>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only

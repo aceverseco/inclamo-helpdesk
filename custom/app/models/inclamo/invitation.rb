@@ -18,7 +18,8 @@
 # (Custom::Concerns::AccountUser): their link leads on to the account until they
 # leave it, and then the row goes, so no letter brings back whom an administrator
 # removed. The row goes with the account and with the inviter too, and with the
-# user of its address (Addressee).
+# user of its address (Addressee), unless that one goes only because no account
+# has them any more.
 class Inclamo::Invitation < ApplicationRecord
   PATH = '/inclamo/invitation'
   LIFETIME = 7.days
@@ -42,11 +43,15 @@ class Inclamo::Invitation < ApplicationRecord
   }
 
   # Included in User (custom/config/overlay.rb): with a person their address goes.
+  # Not with one whom their last account removed (RemovedAgentJob): whoever else
+  # asks them waits for an answer still, and has it from a new person.
   module Addressee
     extend ActiveSupport::Concern
 
     included do
-      before_destroy(if: -> { Inclamo::Invitation.kept? }) { Inclamo::Invitation.where(email: email).delete_all }
+      attr_accessor :asked_still
+
+      before_destroy(if: -> { !asked_still && Inclamo::Invitation.kept? }) { Inclamo::Invitation.where(email: email).delete_all }
     end
   end
 

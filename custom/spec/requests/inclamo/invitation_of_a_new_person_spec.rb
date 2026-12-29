@@ -189,6 +189,36 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
     end
   end
 
+  describe 'a person whose user is deleted while the invitation waits' do
+    let(:agency) { create(:account) }
+    let!(:user) { member(agency, email, name: 'Kate of the agency') }
+
+    it 'is asked as a new person when the last account they had removed them' do
+      link
+      remove_agent(agency, user, by: member(agency, 'agency@example.test', role: :administrator))
+      perform_enqueued_jobs(only: Inclamo::RemovedAgentJob)
+      expect(kate).to be_nil
+
+      expect(waiting(account, by: admin).pluck('email')).to eq([email])
+      open_invitation(link)
+      expect(page.at_css("[name='invitation[name]']")['value']).to eq('Kate of the boss')
+      join
+
+      expect(kate).to have_attributes(name: 'Kate Colleague', confirmed?: true)
+      expect(kate.accounts).to contain_exactly(account)
+    end
+
+    it 'has no invitation any more when they deleted it themselves' do
+      link
+      delete '/auth', headers: user.create_new_auth_token, as: :json
+      expect([response.status, kate]).to eq([200, nil])
+
+      expect(waiting(account, by: admin)).to be_empty
+      expect(join).to have_http_status(:gone)
+      expect(kate).to be_nil
+    end
+  end
+
   it 'leaves lines with numbers and nothing personal or secret' do
     link
     log = logged do

@@ -445,6 +445,21 @@ test.describe('An invitation works once, for a while, and only while it stands',
     expect(await accountsOf(boris.api)).toEqual({ [boris.accountId]: 'administrator' });
   });
 
+  test('Another account removes a person who is invited', async () => {
+    const { olga, vera } = made;
+    const email = `freelancer.${run}@example.test`;
+    const { id } = await joinAccount(vera.account, { email, name: 'E2E Freelancer' });
+    const link = linkIn(await invite(olga.account, { email, name: 'Typed by Olga' }));
+    // Of a user the page asks for no name.
+    expect(await nameProposed(link)).toBeUndefined();
+
+    expect((await vera.account.delete(`/agents/${id}`)).status).toBe(200);
+
+    await eventually(() => nameProposed(link), name => name === 'Typed by Olga', { timeout: 60_000 });
+    expect((await sayYes(link, { name: 'E2E Freelancer', password: PASSWORD })).status).toBe(302);
+    expect(await accountsOf(await personApi(email, PASSWORD))).toEqual({ [olga.accountId]: 'agent' });
+  });
+
   test('Whoever invited is no administrator any more', async ({ page }) => {
     const { anna, olga, vera } = made;
     const { id } = await olga.api.profile();

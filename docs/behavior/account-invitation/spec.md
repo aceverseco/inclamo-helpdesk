@@ -130,12 +130,17 @@ A person who has no user, or whose user never confirmed the email, SHALL be aske
 
 ### Requirement: An invitation works once, for a while, and only while it stands
 
-An invitation SHALL work for one yes and for 7 days. At the press the helpdesk SHALL ask again whether the account is active, whether the person who invited is still its administrator, whether the reader's email is the one the letter went to, whether the reader is in the account already, and whether the account has room for one more user. While it is full the page SHALL say so and the link SHALL work on; a person who is a member already SHALL be led to the account; in any other case the page SHALL say that the invitation no longer works. A new invitation of the same person to the same account SHALL take the place of the earlier one. When a person leaves an account or is removed from it, no invitation from before SHALL bring them back. An invitation SHALL be removed after its 7 days, and with its account, its inviter or the user of its address.
+An invitation SHALL work for one yes and for 7 days. At the press the helpdesk SHALL ask again whether the account is active, whether the person who invited is still its administrator, whether the reader's email is the one the letter went to, whether the reader is in the account already, and whether the account has room for one more user. While it is full the page SHALL say so and the link SHALL work on; a person who is a member already SHALL be led to the account; in any other case the page SHALL say that the invitation no longer works. A new invitation of the same person to the same account SHALL take the place of the earlier one. When a person leaves an account or is removed from it, no invitation from before SHALL bring them back. An invitation SHALL be removed after its 7 days, and with its account, its inviter or the user of its address. When that user is deleted because the last account they had removed them, the invitations of other accounts SHALL stay and work as a new person's.
 
 #### Scenario: An administrator removes a person who said yes
 
 - **WHEN** an administrator removes a person who joined by an invitation, and the person opens the same letter and presses the button
 - **THEN** the page says that the invitation no longer works, and the person is not in the account
+
+#### Scenario: Another account removes a person who is invited
+
+- **WHEN** a person who has not answered an invitation is removed from the only account they had, and their user is deleted
+- **THEN** the link works, asks them for a name and a password as a new person, and makes them a member
 
 #### Scenario: Whoever invited is no administrator any more
 
