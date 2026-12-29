@@ -9,15 +9,12 @@ module Inclamo
     #   POST {app address}/stores/{shop_domain}/store-key
     #   { "contract": 1, "account_id": 42, "scopes": [...] }
     #
-    # signed as the app signs its provisioning calls, with the same secret
-    # (Provisioning::Signature over the path as sent, the app's prefix
-    # included). The app's address is the one it gave for the store when it
-    # provisioned it, else the one the operator configured (INCLAMO_APP_URL).
+    # signed and sent by Provisioning::AppRequest, waiting at most 10 seconds.
+    # The app's address is the one it gave for the store when it provisioned
+    # it, else the one the operator configured (INCLAMO_APP_URL).
     #
-    # Sent through Chatwoot's SSRF filter, waiting at most 10 seconds, without
-    # following a redirect. Returns a Grant that has passed the checks of a
-    # key (the account's store, at least two minutes of life, a scope list),
-    # or raises:
+    # Returns a Grant that has passed the checks of a key (the account's store,
+    # at least two minutes of life, a scope list), or raises:
     #   Error::AppKeyRefused         the app says the store does not have it
     #                                (reason app_removed) or that the account is
     #                                not the one it provisioned (account_mismatch)
@@ -42,8 +39,6 @@ module Inclamo
       PAUSE_VARIABLE = 'INCLAMO_APP_KEY_PAUSE'
       PAUSE = 30
       MAX_PAUSE = 600
-      MAX_ANSWER = 64 * 1024
-      CODE = /\A[a-z0-9_]{1,40}\z/
       # The app's refusals that break the connection, with the reason kept.
       BREAKING = { [404, 'store_not_installed'] => 'app_removed', [403, 'account_mismatch'] => 'account_mismatch' }.freeze
 
@@ -119,9 +114,9 @@ module Inclamo
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         status = nil
         begin
-          response = post(address)
-          status = response.code.to_i
-          grant = read(response, status)
+          answer = ask(address)
+          status = answer.status
+          grant = read(answer)
           finish('key_granted', status, started)
           grant
         rescue Error::AppKeyRefused => e
@@ -140,55 +135,21 @@ module Inclamo
         @body ||= { contract: Provisioning::STORE_KEY_CONTRACT, account_id: @account_id, scopes: @scopes }.to_json
       end
 
-      def post(address)
-        uri = URI.parse("#{address}/stores/#{@row.shop_domain}/store-key")
-        signature = Provisioning::Signature.sign(secret, timestamp: @timestamp, request_id: @request_id, method: 'POST', path: uri.path, body: body)
-        headers = {
-          'Content-Type' => 'application/json', 'Accept' => 'application/json',
-          'X-Inclamo-Timestamp' => @timestamp.to_s, 'X-Inclamo-Request-Id' => @request_id, 'X-Inclamo-Signature' => signature
-        }
-        Timeout.timeout(@time_limit) { transport(uri, headers) }
-      rescue Error
-        raise
-      rescue StandardError, Timeout::Error => e
-        # The class only: a message may name the address.
-        raise Error::StoreDataUnavailable.new("the store app did not answer: #{e.class}", code: 'no_answer')
+      def ask(address)
+        Provisioning::AppRequest.new(method: :post, url: "#{address}/stores/#{@row.shop_domain}/store-key", body: body, request_id: @request_id,
+                                     timestamp: @timestamp, time_limit: @time_limit, resolver: self.class.resolver).call
+      rescue Provisioning::AppRequest::NotAnswered => e
+        raise Error::StoreDataUnavailable.new("the store app did not answer: #{e.message}", code: 'no_answer')
       end
 
-      # Never follows a redirect. Where Chatwoot may reach private networks
-      # (a test stack), the address is called directly, as SafeFetch does there.
-      def transport(uri, headers)
-        return private_network(uri, headers) if SafeFetch.allow_private_network?
+      def read(answer)
+        return grant(answer.fields) if answer.status == 200
 
-        options = SafeFetch::RequestOptions.new(url: uri.to_s, method: :post, body: body, headers: headers, resolver: self.class.resolver,
-                                                open_timeout: @time_limit, read_timeout: @time_limit, validate_content_type: false)
-        SsrfFilter.post(options.url, **options.request_options, max_redirects: 0, allow_unfollowed_redirects: true)
-      end
-
-      def private_network(uri, headers)
-        request = Net::HTTP::Post.new(uri)
-        headers.each { |name, value| request[name] = value }
-        request.body = body
-        Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == 'https', open_timeout: @time_limit, read_timeout: @time_limit) do |http|
-          http.request(request)
-        end
-      end
-
-      # The current secret signs; the previous one, kept while the app is
-      # switched over, only checks the app's calls.
-      def secret
-        Provisioning.secrets.first
-      end
-
-      def read(response, status)
-        answer = parse(response)
-        return grant(answer) if status == 200
-
-        code = answer['error'].to_s if answer['error'].is_a?(String) && CODE.match?(answer['error'])
-        reason = BREAKING[[status, code]]
+        reason = BREAKING[[answer.status, answer.code]]
         raise Error::AppKeyRefused, reason if reason
 
-        raise Error::StoreDataUnavailable.new("the store app answered #{status}", code: refusal_code(status, code), retry_after: retry_after(response))
+        raise Error::StoreDataUnavailable.new("the store app answered #{answer.status}", code: refusal_code(answer.status, answer.code),
+                                                                                         retry_after: answer.retry_after)
       end
 
       # A refusal for now names the app's code; anything else is no answer.
@@ -222,19 +183,6 @@ module Inclamo
 
       def unreadable
         Error::StoreDataUnavailable.new('the store app sent a key that does not read', code: 'unreadable')
-      end
-
-      def parse(response)
-        text = response.body.to_s
-        data = text.bytesize <= MAX_ANSWER ? JSON.parse(text) : nil
-        data.is_a?(Hash) ? data : {}
-      rescue JSON::ParserError
-        {}
-      end
-
-      def retry_after(response)
-        value = Integer(response['Retry-After'].to_s.strip, 10, exception: false)
-        value if value&.positive?
       end
 
       def outcome_for(error)
