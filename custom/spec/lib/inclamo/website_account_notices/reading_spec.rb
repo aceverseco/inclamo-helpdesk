@@ -1,0 +1,149 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# What each answer of the store app means (docs/app-website-account.md): what
+# is told, how long to wait, when to stop, and what a person has to look at.
+RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
+  # `wait` is the answer's Retry-After.
+  def answer(status, wait: nil, **fields)
+    fields = fields.transform_keys(&:to_s)
+    Inclamo::Provisioning::AppRequest::Answer.new(status: status, fields: fields, code: fields['error'], retry_after: wait)
+  end
+
+  def success(status = 200, **fields)
+    answer(status, contract: 2, account_id: 42, **fields)
+  end
+
+  def reading(answer, state: 'active')
+    described_class.new(answer, account_id: 42, state: state)
+  end
+
+  # In one line: the code, whether to try at once, how long to wait, whether to
+  # stop, whether a person has to know, and what is recorded.
+  def summary(answer, state: 'active')
+    of = reading(answer, state: state)
+    [of.code, of.try_again?, of.wait, of.stopped?, of.alarm?, of.outcome]
+  end
+
+  describe 'a success' do
+    it 'tells what was sent, when it names this account and that state' do
+      { 'active' => %w[created existed restored], 'suspended' => %w[suspended] }.each do |state, outcomes|
+        outcomes.each do |outcome|
+          expect(summary(success(state: state, outcome: outcome), state: state)).to eq([nil, false, 0.seconds, false, false, "notice_#{state}"])
+        end
+      end
+      expect(reading(success(201, state: 'active', outcome: 'created'))).to be_told
+    end
+
+    it 'tells a suspension or an erasure to an app that holds nothing of the account' do
+      %w[suspended erased].product(%w[none erased]).each do |state, outcome|
+        expect(summary(success(outcome: outcome), state: state)).to eq([nil, false, 0.seconds, false, false, "notice_#{state}"])
+      end
+    end
+
+    it 'does not tell what it does not name' do
+      {
+        answer(200) => 'unreadable',
+        answer(200, account_id: 42, state: 'active') => 'unreadable',
+        answer(200, contract: 1, account_id: 42, state: 'active') => 'unreadable',
+        answer(200, contract: 2, account_id: '42', state: 'active') => 'unreadable',
+        answer(200, contract: 2, account_id: 42) => 'unreadable',
+        answer(200, contract: 2, account_id: 43, state: 'active') => 'other_account',
+        success(state: 'suspended') => 'other_state',
+        # Nothing held of an account that is active is no confirmation.
+        success(outcome: 'none') => 'other_state',
+        success(outcome: 'erased') => 'other_state'
+      }.each do |given, code|
+        expect(summary(given)).to eq([code, true, 1.hour, false, true, "notice_invalid:#{code}"])
+      end
+      expect(summary(success(state: 'active'), state: 'erased').first).to eq('other_state')
+      expect(summary(success(state: 'active', outcome: 'none'), state: 'suspended').first).to eq('other_state')
+    end
+  end
+
+  it 'takes a redirect for no answer, and a person has to know' do
+    expect(summary(answer(307))).to eq(['redirect', true, 1.hour, false, true, 'notice_invalid:redirect'])
+  end
+
+  it 'tries again at once and then in an hour after no answer, or a server error that names no time, and leaves the operator alone' do
+    expect(summary(nil)).to eq(['no_answer', true, 1.hour, false, false, 'notice_no_answer'])
+    expect(summary(answer(500))).to eq(['http_500', true, 1.hour, false, false, 'notice_refused:http_500'])
+    expect(summary(answer(503, error: 'unavailable'))).to eq(['unavailable', true, 1.hour, false, false, 'notice_refused:unavailable'])
+  end
+
+  it 'waits as long as the app names, a day at most' do
+    expect(summary(answer(503, error: 'unavailable', wait: 60))).to eq(['unavailable', false, 60.seconds, false, false, 'notice_refused:unavailable'])
+    expect(summary(answer(429, error: 'rate_limited', wait: 900))).to eq(['rate_limited', false, 15.minutes, false, false, 'notice_refused:rate_limited'])
+    expect(summary(answer(503, error: 'unavailable', wait: 7 * 86_400))[2]).to eq(1.day)
+    expect(summary(answer(403, error: 'website_accounts_off', wait: 7200))[2]).to eq(2.hours)
+  end
+
+  it 'waits an hour after a 429 that names no time, and a person has to know' do
+    expect(summary(answer(429, error: 'rate_limited'))).to eq(['rate_limited', false, 1.hour, false, true, 'notice_refused:rate_limited'])
+  end
+
+  it 'sends a copy the app took already again with the next run' do
+    expect(summary(answer(409, error: 'request_id_reused')))
+      .to eq(['request_id_reused', false, 0.seconds, false, false, 'notice_refused:request_id_reused'])
+  end
+
+  it 'has the suspension said first when the app holds an erased account as active' do
+    held = answer(409, error: 'account_active')
+
+    expect(summary(held, state: 'erased')).to eq(['account_active', false, 0.seconds, false, true, 'notice_refused:account_active'])
+    expect(reading(held, state: 'erased')).to be_suspend_first
+    # To anything else it is an answer nobody expects.
+    expect(summary(held)).to eq(['account_active', false, 1.hour, false, true, 'notice_refused:account_active'])
+    expect(reading(held)).not_to be_suspend_first
+  end
+
+  it 'stops at what a repeat does not cure' do
+    %w[account_has_merchant account_mismatch account_erased].each do |code|
+      expect(summary(answer(409, error: code))).to eq([code, false, 1.hour, true, true, "notice_refused:#{code}"])
+    end
+    expect(reading(answer(422, error: 'account_erased'))).not_to be_stopped
+  end
+
+  it 'waits an hour after any other refusal, and a person has to know' do
+    {
+      answer(401, error: 'unauthorized') => 'unauthorized',
+      answer(403, error: 'installation_mismatch') => 'installation_mismatch',
+      answer(403, error: 'website_accounts_off') => 'website_accounts_off',
+      answer(403) => 'http_403',
+      answer(404) => 'http_404',
+      answer(404, error: 'not_found') => 'not_found',
+      answer(405, error: 'method_not_allowed') => 'method_not_allowed',
+      answer(409, error: 'something_new') => 'something_new',
+      answer(413, error: 'invalid_request') => 'invalid_request',
+      answer(422, error: 'contract_unsupported') => 'contract_unsupported',
+      answer(418) => 'http_418'
+    }.each do |given, code|
+      expect(summary(given)).to eq([code, false, 1.hour, false, true, "notice_refused:#{code}"])
+    end
+  end
+
+  it 'reads the limit of users where there is one, and says when it does not read' do
+    limits = [5, 1, 1000, nil].map { |limit| reading(success(state: 'active', userLimit: limit)) }
+    expect(limits).to all(be_user_limit.and(be_user_limit_reads))
+    expect(limits.map(&:user_limit)).to eq([5, 1, 1000, nil])
+
+    [0, 1001, -1, '5', 5.5, [5]].each do |limit|
+      expect(reading(success(state: 'active', userLimit: limit))).to be_user_limit.and(have_attributes(user_limit_reads?: false))
+    end
+    expect(reading(success(state: 'active'))).not_to be_user_limit
+    # Not of an answer that tells nothing.
+    expect(reading(success(state: 'suspended', userLimit: 9))).not_to be_user_limit
+    expect(reading(nil)).not_to be_user_limit
+  end
+
+  it 'knows whether the app read the address' do
+    %w[taken none refused].each { |word| expect(reading(success(state: 'active', site_url: word))).to be_address_read }
+    [success(state: 'active'), success(state: 'active', site_url: 'something else'), success(state: 'active', site_url: nil)].each do |given|
+      expect(reading(given)).not_to be_address_read
+    end
+    expect(reading(success(outcome: 'none'), state: 'suspended')).to be_address_read
+    expect(reading(success(state: 'active', site_url: 'refused'))).to be_address_refused
+    expect(reading(success(state: 'active', site_url: 'taken'))).not_to be_address_refused
+  end
+end

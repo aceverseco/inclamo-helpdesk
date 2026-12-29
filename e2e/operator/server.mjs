@@ -1,14 +1,25 @@
 // The operator of the test stack at the server's command line: runs the
-// command that makes a website account (docs/app-provisioning-setup.md, "An
-// account for a website") as a process of its own in the helpdesk's image, with
-// the settings of that helpdesk, and hands a test what it printed. It runs
-// that one command and nothing else.
+// commands about website accounts (docs/app-provisioning-setup.md, "An account
+// for a website" and "What the store app is told of website accounts"), each as
+// a process of its own in the helpdesk's image, with the settings of that
+// helpdesk, and hands a test what it printed. It runs these three and nothing
+// else.
 //
-//   POST /website-account  { email, website, language, hosted }
+//   POST /website-account          { email, website, language, hosted }
+//   POST /website-accounts-status  {}
+//   POST /website-account-retry    { account_id }
 //     → { status, stdout, stderr }
 //
-// `hosted: false` runs it as on an installation whose operator set no secret of
-// a store app. For a test stack only: whoever reaches it can make accounts.
+// `hosted: false` runs the first as on an installation whose operator set no
+// secret of a store app.
+//
+// It is also the operator's chat: the helpdesk posts its alarms here
+// (ALERT_WEBHOOK_URL), and a test reads them.
+//
+//   POST /chat  { text }
+//   GET  /chat  → { lines }, oldest first
+//
+// For a test stack only: whoever reaches it can make accounts.
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 
@@ -18,20 +29,35 @@ const LONGEST = 150_000;
 const NO_SECRET = { INCLAMO_APP_PROVISIONING_SECRET: '', INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS: '' };
 
 // Without a shell, so nothing of an argument is read as a command.
-const make = ({ email, website, language, hosted = true }) =>
+const run = (task, env = process.env) =>
   new Promise(resolve => {
-    const task = `inclamo:website_accounts:make[${[email, website, language].join(',')}]`;
-    const env = hosted ? process.env : { ...process.env, ...NO_SECRET };
-    execFile('bundle', ['exec', 'rails', task], { cwd: HELPDESK, env, timeout: LONGEST }, (error, stdout, stderr) =>
+    execFile('bundle', ['exec', 'rails', `inclamo:website_accounts:${task}`], { cwd: HELPDESK, env, timeout: LONGEST }, (error, stdout, stderr) =>
       resolve({ status: error ? (Number.isInteger(error.code) ? error.code : null) : 0, stdout, stderr })
     );
   });
 
-async function answer(request) {
-  if (request.method !== 'POST' || request.url !== '/website-account') return [404, { error: 'not_found' }];
+const COMMANDS = {
+  'POST /website-account': ({ email, website, language, hosted = true }) =>
+    run(`make[${[email, website, language].join(',')}]`, hosted ? process.env : { ...process.env, ...NO_SECRET }),
+  'POST /website-accounts-status': () => run('status'),
+  'POST /website-account-retry': ({ account_id: accountId }) => run(`retry[${accountId}]`),
+};
+const chat = [];
+
+async function read(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
-  return [200, await make(JSON.parse(Buffer.concat(chunks).toString('utf8')))];
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function answer(request) {
+  const route = `${request.method} ${request.url}`;
+  if (COMMANDS[route]) return [200, await COMMANDS[route](await read(request))];
+  if (route === 'GET /chat') return [200, { lines: chat }];
+  if (route !== 'POST /chat') return [404, { error: 'not_found' }];
+
+  chat.push((await read(request)).text);
+  return [200, {}];
 }
 
 createServer(async (request, response) => {

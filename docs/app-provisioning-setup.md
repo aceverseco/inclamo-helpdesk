@@ -31,6 +31,12 @@ credentials (contract in `docs/app-store-access.md`, behavior contract
 [app-store-access](behavior/app-store-access/spec.md)). That needs the app's
 address; see [Store keys from the app](#store-keys-from-the-app).
 
+With the same secret and address the helpdesk tells the app of every account
+that belongs to a website and not to a store (contract in
+[app-website-account.md](app-website-account.md), behavior contract
+[website-account-notice](behavior/website-account-notice/spec.md)); see
+[What the store app is told of website accounts](#what-the-store-app-is-told-of-website-accounts).
+
 The same channel lets a Shopify staff member who is a user of the store's
 account open it from the store app without a helpdesk password
 (`.../stores/{shop_domain}/entry`; contract in `docs/app-admin-entry.md`,
@@ -74,8 +80,9 @@ restart it after changing one.
 | `INCLAMO_SHOPPER_ERASURE_WAIT_DAYS` | `14` | Days between a ticket to erase one shopper and the automatic deletion of the shopper's data when no administrator deleted or held it, a whole number from 1 to 25; any other value falls back to 14. Read by the web process (the date the ticket and the app are given). See [Requests about one shopper](#requests-about-one-shopper) |
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
-| `INCLAMO_APP_URL` | unset | The store app's address for store keys, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Used for a store whose provisioning request named no address of its own. Needed by the web and the worker processes |
+| `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The worker processes post `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts). Without it the same lines are in the log only |
 
 ## The secret
 
@@ -350,8 +357,40 @@ and the times.
 
 ### After a restore
 
-Right after the database is restored from a backup, before the store app
-reaches the helpdesk again, run:
+Run two commands right after the database is restored from a backup, before the
+store app reaches the helpdesk again and before anybody signs up.
+
+**1. The website accounts** (see
+[What the store app is told of website accounts](#what-the-store-app-is-told-of-website-accounts)):
+
+```sh
+bundle exec rails inclamo:website_accounts:after_restore
+```
+
+```
+New accounts have numbers above 1000057: the store app may hold accounts made since the backup under the ones before.
+43 website accounts are told to the store app again, from the next minute on.
+```
+
+- **It moves the numbers of new accounts on by a million.** The accounts made
+  since the backup are gone from the helpdesk, but the app holds them, and the
+  restored database would give their numbers to other people. The app refuses such
+  an account (`account_mismatch`). The helpdesk cannot see the last number the app
+  holds, and you need not look it up: the app takes 120 new accounts an hour, so
+  in the 8 weeks backups are kept there are 161,280 at the most. An account made
+  between the restore and the command may still have such a number; the status
+  command then lists it as stopped.
+- **It has the app told of every website account again**, with the state and the
+  address it has now. The restored database takes for confirmed what the app may
+  have been told otherwise since. What was stopped is tried again too.
+- What was done in the helpdesk since the backup is not in it: suspend, restore or
+  delete those accounts again. An account made since the backup stays active in
+  the app, and the helpdesk does not know of it: the app's daily count is higher
+  by these, and they are removed on the app's side.
+- Running it twice is harmless: the app is told once more, and the numbers move on
+  by another million; there is room for two thousand of these.
+
+**2. The erasures:**
 
 ```sh
 bundle exec rails 'inclamo:erasure:reapply[/path/to/the/journal]'
@@ -555,6 +594,97 @@ rights are not shown. A post of its Facebook Page takes a link and no product
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a
 conversation.
+
+### What the store app is told of website accounts
+
+Once a minute a background job tells the store app of each website account whose
+state or address the app has not confirmed: `PUT {INCLAMO_APP_URL}/accounts/{account id}`,
+signed with the secret, with the state (`active`, `suspended` or `erased`), the
+account's creation time and its site's address (contract in
+[app-website-account.md](app-website-account.md)). The address is that of the
+oldest website inbox, as `https://` and its host, however it was typed; a site at
+`http://` counts as none. The app's answer names the
+account's limit of users, which the helpdesk applies. Nobody waits for this: an
+account is made, suspended, restored or deleted the same way whether or not the
+app answers, and the job catches up. It also tells of accounts that were made
+before the app's address was set. It never tells of an account of a store, and
+sends nothing about a person.
+
+It needs `INCLAMO_APP_URL` and `INCLAMO_APP_PROVISIONING_SECRET` in the worker
+processes. To see what the app was told:
+
+```sh
+bundle exec rails inclamo:website_accounts:status
+```
+
+```
+Confirmed by the store app as active: 41
+Confirmed by the store app as suspended: 2
+Waiting: 1, the longest since 2027-01-15T10:00:00Z
+  account 57: 3 attempts, no_answer, the next not before 2027-01-15T11:02:09Z
+Stopped: 1
+  account 42: account_mismatch, since 2027-01-14T08:30:00Z
+Without the address of the site: 1
+  account 63: address_unreadable, since 2027-01-14T16:05:00Z
+```
+
+- The first two numbers are to be compared with the app's own daily count of
+  website accounts. They may differ by an account that was suspended before the
+  app had ever heard of it: the app confirms that it holds nothing, and does not
+  count it.
+- **Waiting**: something is not confirmed yet. After no answer, or a refusal, the
+  account is tried again an hour later; when the app names a time to wait, after
+  that time, a day at most. When the account is suspended, restored or deleted
+  meanwhile, the app is told that with the next run and not an hour later. Only a
+  time the app named is kept then, and by a suspension or a deletion for five
+  minutes at most. `failed` in the place of the app's code is a failure in the
+  helpdesk itself; the workers' log names it.
+- **Stopped**: the app said that the account belongs to another merchant, is known
+  with another creation time, or was erased (`account_has_merchant`,
+  `account_mismatch`, `account_erased`). No repeat cures that, so it is not tried
+  again. The account itself goes on working. One that the app has erased leaves the
+  list by itself once it is deleted here too. When the cause is settled on the
+  app's side, start it again:
+
+  ```sh
+  bundle exec rails 'inclamo:website_accounts:retry[42]'
+  ```
+
+- **Without the address of the site**: the app was told of these accounts and does
+  not have their site's address. It refused it (`address_refused`: it takes public
+  `https:` ones), or what the inbox has does not read as an address
+  (`address_unreadable`), and then the app keeps the one it had. Correct the
+  address of the account's website inbox. The lines are there only while there are
+  such accounts.
+- When a setting is missing, the last line names it, without what it holds.
+
+What needs a person is posted to the operator's chat (`ALERT_WEBHOOK_URL`), one
+line a day for one reason, with the number of accounts and the ids of the first
+ten:
+
+```
+The store app was not told of 3 website accounts (12, 14, 19): it refuses the signature. INCLAMO_APP_PROVISIONING_SECRET differs on the two sides, or a clock is wrong. Installation: https://helpdesk.example.com.
+```
+
+| A line comes when | What to do |
+| --- | --- |
+| the app refuses a request for a reason a repeat does not cure: the signature, the address, the version, the installation | Compare the settings of the two sides. The accounts are tried again every hour |
+| something that is not the app answers, or a redirect | Correct `INCLAMO_APP_URL` |
+| an account stopped | See above |
+| an account has waited for more than 24 hours | See whether the app is up; the command names the code of the last answer |
+| there are website accounts and the app's address or the secret is not set | Set it for the worker processes and restart them |
+| the app refused the address of a site (it takes public `https:` ones), or what the inbox has does not read as one | Nothing is held up. Correct the address of the account's website inbox |
+
+The line is also written to the log as an error, whether or not the chat took it;
+one the chat did not take is posted again when the reason is met again. An account
+that stopped, or whose site's address the app does not have, is met once only. It
+is looked for every hour, and named in the next line when the chat did not take
+its own, or the day had one already. Each request leaves a line in the log too, by
+the account's number:
+
+```
+[inclamo website accounts] account 42, active: notice_active (status 201, 212 ms)
+```
 
 ## The settings a storefront chat starts with
 
@@ -845,8 +975,14 @@ LIMIT 50;
   (`store_not_installed`, `account_mismatch`, `store_unavailable`,
   `unauthorized`, `rate_limited`, ...), `key_no_answer`, and
   `key_invalid:<why>` for a key that was not taken (`other_store`,
-  `short_life`, `unreadable`). It never holds an email, a name, a signature, a
-  password link, a website token or a key. Rows older than 90
+  `short_life`, `unreadable`). So is each request that
+  [tells the app of a website account](#what-the-store-app-is-told-of-website-accounts),
+  with the account while it exists: `notice_active`, `notice_suspended` or
+  `notice_erased` when the app confirmed it, `notice_refused:<the app's code>`,
+  `notice_no_answer`, and `notice_invalid:<why>` for a success that confirms
+  nothing (`unreadable`, `other_account`, `other_state`, `redirect`). It never
+  holds an email, a name, a signature, a password link, a website
+  token or a key. Rows older than 90
   days are removed once a day by `Inclamo::ProvisioningEventsCleanupJob`, on
   the `scheduled_jobs` queue of the normal Sidekiq schedule.
 - `inclamo_website_accounts`: one row per account that belongs to a website,
@@ -855,6 +991,12 @@ LIMIT 50;
   person accepted (empty for `operator`) and the time it was made. It holds no
   email, no name and no network address. It is deleted with its account,
   whichever way that goes; when the user is deleted it stays without them.
+- `inclamo_website_account_notices`: one row per website account, with what the
+  store app confirmed of it: the account's id and creation time, the state, a
+  digest of the site's address, the request under way, and when to try again. It
+  outlives its account, so that the app can be told of the erasure, and is
+  deleted once the app confirmed that, or answered that it has erased the account
+  already.
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.
@@ -881,7 +1023,9 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key
-ends, then shows the store's data as unavailable.
+ends, then shows the store's data as unavailable. The app is told nothing of
+website accounts either; while there are any, a line in the operator's chat says
+so once a day, and when both settings are back the job catches up.
 
 Erasures Shopify asked for and the helpdesk already scheduled are still
 carried out on their dates by the daily run.

@@ -56,14 +56,19 @@ module Inclamo
         # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
         # ids only.
         'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
+        # What the store app was told of a website's account: it outlives the
+        # account, to tell the app that it is gone (KEPT).
+        'inclamo_website_account_notices' => { 'account_id' => :none },
         # How a website's account was made: it goes with the account.
         'inclamo_website_accounts' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }
       }.freeze
 
-      # Tables that keep naming what was erased, by design.
-      KEPT = %w[inclamo_erasure_requests].freeze
+      # Tables that keep naming what was erased, by design: the erasures' own
+      # record, and what the store app is still to be told, which goes when the
+      # app confirmed the erasure (docs/app-website-account.md).
+      KEPT = %w[inclamo_erasure_requests inclamo_website_account_notices].freeze
 
       # Tables of Chatwoot with an account's rows that nothing of Chatwoot's
       # removes with the account: its reports' daily totals, written for an

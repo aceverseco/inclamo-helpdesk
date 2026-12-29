@@ -23,8 +23,9 @@
 # The gallery of published posts, the comments page and the WhatsApp numbers ask a
 # stand-in for Meta's Graph API, with a Facebook app whose secret is made for this
 # stack.
-# The operator's command that makes a website account is run for the tests by a
-# small server in the helpdesk's image (e2e/operator/server.mjs).
+# The operator's commands about website accounts are run for the tests by a small
+# server in the helpdesk's image, which also takes the lines for the operator's
+# chat (e2e/operator/server.mjs).
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 

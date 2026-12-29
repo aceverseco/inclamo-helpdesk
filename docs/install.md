@@ -50,7 +50,7 @@ backup (at most a day is lost) and the restore, not the machine.
 | A mailbox you can read | the install sends a test message there | `--mail-to` |
 | A bucket for backups on S3-compatible storage, in another region than the machine | nightly backups | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, optionally `BACKUP_S3_PREFIX` (default `helpdesk`) and `BACKUP_S3_FORCE_PATH_STYLE` |
 | A restore key | only its holder can read a backup | `BACKUP_AGE_RECIPIENT` (the public half) |
-| An incoming webhook of your chat | failed backups, restore tests and upgrades are posted there | `ALERT_WEBHOOK_URL` |
+| An incoming webhook of your chat | failed backups, restore tests and upgrades are posted there, and what the helpdesk itself needs you to look at | `ALERT_WEBHOOK_URL` |
 | Where attachments live | see [Attachments](#attachments) | `ACTIVE_STORAGE_SERVICE` and, for object storage, `STORAGE_BUCKET_NAME`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_REGION`, `STORAGE_ENDPOINT`, optionally `STORAGE_FORCE_PATH_STYLE` |
 
 `deploy/env.template` lists every variable with a comment.
@@ -275,6 +275,9 @@ restore test and waits for the health page. Users sign in with their
 passwords; conversations, attachments and the store connection are there; no
 onboarding is offered.
 
+An installation that works with a store app has two commands to run next:
+[After a restore](app-provisioning-setup.md#after-a-restore).
+
 Without the restore key it stops before touching anything, and it never
 restores over an existing installation. Take the key off the machine when it
 has finished.
@@ -351,7 +354,9 @@ Two things raise the alarm, and both are needed:
   the failing checks. Any uptime monitor that can do this will do; it is not
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
-  test or an upgrade fails.
+  test or an upgrade fails. The helpdesk posts there too, at most one line a day
+  for one reason, when a store app is
+  [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts).
 
 ## Checklist for each new machine
 
@@ -385,8 +390,8 @@ monitor cannot be shown by the install tests; do them from another computer.
    After three failed checks the chat gets an alarm naming the instance and
    `workers`. Start them again (`start sidekiq` in place of `stop sidekiq`)
    and see the health page return to 200.
-10. **The machine's own alarm reaches the chat.** The scripts post
-    `{"text": "..."}` to `ALERT_WEBHOOK_URL`. Post one yourself, with the
+10. **The machine's own alarm reaches the chat.** The scripts and the helpdesk
+    post `{"text": "..."}` to `ALERT_WEBHOOK_URL`. Post one yourself, with the
     address you gave the install:
     `curl -H 'Content-Type: application/json' -d '{"text":"alarm test of <domain>"}' '<webhook>'`,
     and see it arrive.
