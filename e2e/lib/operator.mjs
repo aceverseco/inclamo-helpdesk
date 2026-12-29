@@ -1,6 +1,7 @@
-// What the operator of the stack does by hand: the command that makes a
-// website account, run in the helpdesk's own image (e2e/operator/server.mjs),
-// and a deletion in Chatwoot's console.
+// What the operator of the stack does by hand: the commands about website
+// accounts, run in the helpdesk's own image (e2e/operator/server.mjs), and a
+// deletion or a suspension in Chatwoot's console. And what they read: the lines
+// the helpdesk posted to their chat.
 import { expect } from '@playwright/test';
 import { users } from './helpdesk.mjs';
 
@@ -28,9 +29,25 @@ export async function makeWebsiteAccount({ email, website, language = 'uk', host
   };
 }
 
-// Deletes an account or a user in the console's list, as the operator does:
-// `kind` is `accounts` or `users`, `search` finds the row in the list.
-export async function deleteInConsole(browser, kind, id, search) {
+// Runs `inclamo:website_accounts:status`, or `retry` for one account. Answers
+// the exit status and what was printed.
+async function runCommand(path, body) {
+  const response = await fetch(`${operatorUrl()}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!response.ok) throw new Error(`the operator's server answered ${response.status}`);
+  return response.json();
+}
+export const websiteAccountsStatus = () => runCommand('website-accounts-status', {});
+export const retryWebsiteAccount = accountId => runCommand('website-account-retry', { account_id: accountId });
+
+// The lines of the operator's chat, oldest first.
+export async function operatorsChat() {
+  const response = await fetch(`${operatorUrl()}/chat`);
+  if (!response.ok) throw new Error(`the operator's server answered ${response.status}`);
+  return (await response.json()).lines;
+}
+
+// The console with the super administrator signed in, for what `work` does there.
+async function inConsole(browser, work) {
   const context = await browser.newContext({ baseURL: helpdeskUrl(), viewport: { width: 1440, height: 900 } });
   try {
     const office = await context.newPage();
@@ -39,13 +56,41 @@ export async function deleteInConsole(browser, kind, id, search) {
     await office.locator('input[type="password"]').first().fill(users.superAdmin.password);
     await office.locator('button[type="submit"]').click();
     await expect(office).toHaveURL(/\/super_admin(?!\/sign_in)/);
-    await office.goto(`/super_admin/${kind}?search=${encodeURIComponent(search)}`);
-    const path = `/super_admin/${kind}/${id}`;
-    office.on('dialog', dialog => dialog.accept());
-    const deleted = office.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === path);
-    await office.locator(`a[data-method="delete"][href$="${path}"]`).click();
-    expect([302, 303]).toContain((await deleted).status());
+    await work(office);
   } finally {
     await context.close();
   }
 }
+
+// What the console answered to a form or a deletion that was sent to `path`.
+const answered = (office, path) =>
+  office.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === path);
+
+// Deletes an account or a user in the console's list, as the operator does:
+// `kind` is `accounts` or `users`, `search` finds the row in the list.
+export const deleteInConsole = (browser, kind, id, search) =>
+  inConsole(browser, async office => {
+    await office.goto(`/super_admin/${kind}?search=${encodeURIComponent(search)}`);
+    const path = `/super_admin/${kind}/${id}`;
+    office.on('dialog', dialog => dialog.accept());
+    const deleted = answered(office, path);
+    await office.locator(`a[data-method="delete"][href$="${path}"]`).click();
+    expect([302, 303]).toContain((await deleted).status());
+  });
+
+// Suspends an account, or restores it (`status` is `suspended` or `active`), on
+// its page of the console. A suspension there needs a category and a reason.
+export const setAccountStatusInConsole = (browser, accountId, status) =>
+  inConsole(browser, async office => {
+    const path = `/super_admin/accounts/${accountId}`;
+    await office.goto(`${path}/edit`);
+    const form = office.locator('form').filter({ has: office.locator('[data-account-suspension-form]') });
+    await form.locator('select[name="account[status]"]').selectOption(status);
+    if (status === 'suspended') {
+      await form.locator('select[name="account[suspension_category]"]').selectOption('other');
+      await form.locator('textarea[name="account[suspension_reason]"]').fill('An end-to-end test');
+    }
+    const saved = answered(office, path);
+    await form.locator('[data-form-actions] [type="submit"]').click();
+    expect([302, 303]).toContain((await saved).status());
+  });

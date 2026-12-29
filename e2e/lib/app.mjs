@@ -4,9 +4,9 @@
 // docs/app-storefront-chat.md, the agent's calls of
 // docs/app-agent-connection.md and the erasure calls of
 // docs/app-store-erasure.md and serves the storefront page with the chat,
-// and answers the helpdesk's key requests of docs/app-store-access.md; and a
-// person of a provisioned account, who has no place among the users
-// e2e/setup.rb prepares.
+// answers the helpdesk's key requests of docs/app-store-access.md and is told
+// of website accounts by docs/app-website-account.md; and a person of a
+// provisioned account, who has no place among the users e2e/setup.rb prepares.
 const appUrl = () => process.env.E2E_APP_URL || 'http://stand-in-app:8091';
 const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
 
@@ -64,6 +64,25 @@ export const storeKeys = {
     return domain ? requests.filter(entry => entry.domain === domain) : requests;
   },
   clear: () => fetch(`${appUrl()}/__e2e/store-keys`, { method: 'DELETE' }),
+};
+
+// How the stand-in app answers from now on when the helpdesk tells it of
+// website accounts (docs/app-website-account.md; the settings are those of
+// e2e/stand-in-app/server.mjs: answer, retry_after, user_limit, site_url),
+// what it was told, and the accounts it holds. `accounts` is a list of ids, or
+// '*' for every account without a setting of its own.
+export const websiteAccounts = {
+  set: async (accounts, setting = {}) => {
+    const response = await fetch(`${appUrl()}/__e2e/website-account`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accounts, ...setting }) });
+    if (response.status !== 204) throw new Error(`the stand-in app refused a setting of website accounts: HTTP ${response.status}`);
+  },
+  // [{ at, account_id, path, request_id, timestamp, fields, state, created_at, site_url, signed, status, outcome }]
+  told: async accountId => {
+    const { requests } = await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json();
+    return requests.filter(entry => entry.account_id === accountId);
+  },
+  // { [account id]: 'active' | 'suspended' | 'erased' }
+  held: async () => (await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json()).held,
 };
 
 // The store's storefront page of the stand-in app: it loads the widget with

@@ -8,8 +8,9 @@
 # (e2e/stand-in-tiktok/server.mjs), and a stand-in for Meta's Graph API lists
 # the published posts of the test Pages and answers for their access and
 # subscriptions, and knows WhatsApp numbers and takes their messages
-# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). The operator's own command is
-# run for the tests by a small server beside them (e2e/operator/server.mjs).
+# (e2e/stand-in-meta/server.mjs, whatsapp.mjs). The operator's own commands are
+# run for the tests by a small server beside them, which is also the operator's
+# chat (e2e/operator/server.mjs).
 # Never for an instance that serves real customers: the proxy sees the store's
 # access token, the stand-in app and the operator create accounts for whoever
 # reaches them, and Chatwoot is let reach private addresses so that it can call
@@ -38,9 +39,15 @@ x-e2e: &e2e
     # (docs/app-agent-connection.md §3.3): the stand-in agent, and the same
     # with another path, for a second address the operator allowed.
     - INCLAMO_APP_AGENT_SERVICE_URLS=http://stand-in-agent:8090,http://stand-in-agent:8090/second
-    # Where the helpdesk asks the store app for store keys (docs/app-store-access.md):
-    # the stand-in app, under a path prefix of its own.
+    # Where the helpdesk asks the store app for store keys (docs/app-store-access.md)
+    # and tells it of website accounts (docs/app-website-account.md): the
+    # stand-in app, under a path prefix of its own.
     - INCLAMO_APP_URL=http://stand-in-app:8091/helpdesk
+    # Accounts the store app is to be told of are looked for every few seconds,
+    # not every minute (honoured only with INCLAMO_E2E=1). What the operator
+    # has to know goes to the chat of e2e/operator/server.mjs.
+    - INCLAMO_WEBSITE_ACCOUNT_NOTICE_SECONDS=5
+    - ALERT_WEBHOOK_URL=http://operator:8094/chat
     # A store's erasure comes due half a minute after the app's request, not
     # a week, and due erasures are looked for every few seconds, not once a
     # day (honoured only with INCLAMO_E2E=1). The journal stays in the container.
@@ -115,8 +122,9 @@ services:
       - ../e2e/stand-in-agent:/agent:ro
     restart: unless-stopped
   # The operator at the server's command line: the helpdesk's own image and
-  # settings, and a small server that runs one command of the helpdesk's for a
-  # test and hands over what it printed (e2e/operator/server.mjs).
+  # settings, and a small server that runs three commands of the helpdesk's for
+  # a test and hands over what they printed. The helpdesk's alarms go to it too
+  # (e2e/operator/server.mjs).
   operator:
     <<: *e2e
     image: ${HELPDESK_IMAGE:-chatwoot/chatwoot:v4.19.1-ce}

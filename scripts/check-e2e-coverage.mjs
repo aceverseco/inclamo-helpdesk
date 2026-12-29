@@ -73,6 +73,7 @@ const FILES = {
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
   'website-account': ['website-account.spec.mjs'],
+  'website-account-notice': ['website-account-notice.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -134,6 +135,14 @@ const ELSEWHERE = {
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
   'website-account › A person has one account of their own › Two attempts at once':
     'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
+  'website-account-notice › Every website account is told to the store app › The app is down during sign-up':
+    'needs two hours of the installation\'s clock, which the tests cannot move; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is made while the app is down, works, and is told without anybody\'s help when the app answers again")',
+  'website-account-notice › Every website account is told to the store app › Accounts made before the app was told of any':
+    'every account of the test installation is made after this behaviour was installed; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is told of whenever it was made, also long before there were notices")',
+  "website-account-notice › The app is told the site's address, and when it changes › The app does not read the address yet":
+    'the address is sent again after a day, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is told once a day to an app that does not read it, until it does; the state counts as told")',
+  "website-account-notice › The operator sees what the app was not told › The app's address is not set":
+    "needs an installation with website accounts and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/lib/inclamo/website_account_notices/alarms_spec.rb (\"says once a day that the address or the secret is missing, by the name of the setting, while there are website accounts\") and custom/spec/lib/inclamo/website_account_notices/status_spec.rb (\"names the settings that are missing, and never what they hold\")",
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':
