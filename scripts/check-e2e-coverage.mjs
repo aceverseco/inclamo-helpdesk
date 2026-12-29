@@ -64,6 +64,7 @@ const FILES = {
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
   'external-channels': ['external-channels.spec.mjs'],
   'marketplace-connection': ['marketplace-connection.spec.mjs'],
+  'epicentr-order-comments': ['epicentr-order-comments.spec.mjs'],
   'olx-connection': ['olx-connection.spec.mjs'],
   'olx-chat': ['olx-chat.spec.mjs'],
   'marketplace-inbound': ['marketplace-inbound.spec.mjs'],

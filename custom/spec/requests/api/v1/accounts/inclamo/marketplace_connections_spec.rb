@@ -3,6 +3,7 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/marketplace_test_adapter')
 require Rails.root.join('custom/spec/support/sentry_reports')
+require Rails.root.join('custom/spec/support/epicentr_orders')
 
 # The account's shops on marketplaces (capability marketplace-connection), with
 # Prom as the platform. Every key, number and name is made up.
@@ -416,6 +417,26 @@ RSpec.describe 'Marketplace connections', type: :request do
       allow(Inclamo::Marketplaces::Connect).to receive(:call).and_raise(Inclamo::Marketplaces::Refusal, :right_missing)
 
       expect(ask(:post, **shop)).to include('error' => 'right_missing', 'right' => 'Read chats', 'message' => /Open "Read chats"/)
+    end
+
+    describe 'on Epicentr, which has no chats' do
+      include EpicentrOrders
+
+      around { |example| with_modified_env(INCLAMO_MARKETPLACES: 'epicentr') { example.run } }
+
+      it 'say what the key may not read, and are the common ones for the rest' do
+        said = lambda do |how|
+          epicentr_refuses(how)
+          ask(:post, platform: 'epicentr', name: 'Example Shop', credentials: { token: key })['message']
+        end
+
+        expect(said.call(:no_right)).to eq('The key works but may not read orders and their comments. ' \
+                                           'Check in the Epicentr cabinet what the company and the key may do.')
+        account.update!(locale: 'uk')
+        expect(said.call(:no_right)).to eq('Ключ працює, але не має доступу до замовлень і коментарів до них. ' \
+                                           'Перевірте в кабінеті Епіцентру, що дозволено компанії та ключу.')
+        expect(said.call(:wrong_key)).to eq('Епіцентр не приймає цей ключ. Він неправильний або застарів.')
+      end
     end
   end
 

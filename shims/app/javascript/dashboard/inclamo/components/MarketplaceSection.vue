@@ -5,14 +5,18 @@
 // itself, and offers no order of the store and no order action: the
 // marketplace's orders are handled in its own cabinet.
 import { computed } from 'vue';
-import { subjectLink, subjectText } from '../marketplaces';
-import { t } from '../i18n';
+import MarketplaceAuthors from './MarketplaceAuthors.vue';
+import { counterpartText, subjectLink, subjectText } from '../marketplaces';
 
 const props = defineProps({
   conversationId: { type: [Number, String], required: true },
-  // { platform, title, counterpart, subject: { type, id, title, url } | null }
+  // { platform, title, counterpart, subject: { type, id, title, url } | null }, and
+  // where the marketplace does not say on whose side an author is:
+  // { connection_id, authors: [{ message_id, name, shop }] }
   marketplace: { type: Object, required: true },
+  administrator: { type: Boolean, default: false },
 });
+defineEmits(['changed']);
 
 const link = computed(() => subjectLink(props.marketplace.subject));
 // Where the marketplace's own people write, the buyer sees nothing of the
@@ -32,6 +36,13 @@ const stranger = computed(() => ['platform_operator', 'platform_support'].find(s
       <span class="i-lucide-external-link inline-block size-3.5 align-text-bottom" aria-hidden="true" />
     </a>
     <p v-else class="mb-0 max-w-full break-words" data-testid="inclamo-marketplace-subject">{{ subjectText(marketplace) }}</p>
-    <p v-if="stranger" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-marketplace-counterpart">{{ t(`MARKETPLACES.COUNTERPART.${stranger}`) }}</p>
+    <p v-if="stranger" class="mb-0 text-xs text-n-slate-11" data-testid="inclamo-marketplace-counterpart">{{ counterpartText(marketplace.platform, stranger) }}</p>
+    <MarketplaceAuthors
+      v-if="marketplace.authors?.length"
+      :connection-id="marketplace.connection_id"
+      :authors="marketplace.authors"
+      :administrator="administrator"
+      @changed="$emit('changed')"
+    />
   </div>
 </template>

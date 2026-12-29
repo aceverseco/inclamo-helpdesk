@@ -51,6 +51,13 @@ RSpec.describe Inclamo::Marketplaces::Connect do
       expect(connection.inbox.members).to match_array(administrators)
     end
 
+    it "names the inbox after the platform as the account's language writes it" do
+      allow(test_market).to receive(:title).and_return('Epicentr')
+      account.update!(locale: 'uk')
+
+      expect(connect.inbox.name).to eq('Епіцентр · Example Shop')
+    end
+
     it 'takes a name the database cannot hold without the characters it does not take' do
       connection = connect(name: "\u0000 Example\u0000 Shop\u0000")
 

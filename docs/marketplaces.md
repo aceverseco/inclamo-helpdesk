@@ -2,7 +2,7 @@
 
 An administrator connects a shop on a marketplace to the helpdesk, and the shop's
 dialogs come to an inbox of their own beside the other channels. This version
-knows three platforms, and on all of them buyers write to the seller:
+knows four platforms. On three of them buyers write to the seller:
 
 - Prom.ua (`prom`), where a shop is connected with a key made in its cabinet. The
   same key brings the shop's dialogs on Bigl, a site of the same owner;
@@ -12,21 +12,26 @@ knows three platforms, and on all of them buyers write to the seller:
   and allows the access. It needs an application OLX approved for the operator of
   the installation (section 11).
 
+On the fourth, Epicentr (`epicentr`), the buyer writes to nobody: the operators of
+Epicentr's call centre do, in the comments of an order (section 15). A shop is
+connected there with a key too, which Epicentr calls a token.
+
 The behavior is described in
 [behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
 [behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md),
 [behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md),
 [behavior/prom-bigl-chat/spec.md](behavior/prom-bigl-chat/spec.md),
 [behavior/rozetka-chat/spec.md](behavior/rozetka-chat/spec.md),
-[behavior/olx-connection/spec.md](behavior/olx-connection/spec.md) and
-[behavior/olx-chat/spec.md](behavior/olx-chat/spec.md).
+[behavior/olx-connection/spec.md](behavior/olx-connection/spec.md),
+[behavior/olx-chat/spec.md](behavior/olx-chat/spec.md) and
+[behavior/epicentr-order-comments/spec.md](behavior/epicentr-order-comments/spec.md).
 
 On all of them messages come in and replies leave.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
 the operator, and in section 12, for the administrator. What is different on
-Rozetka is in section 14, for both.
+Rozetka is in section 14, and what is different on Epicentr in section 15, for both.
 
 ## 1. Offer a platform
 
@@ -58,8 +63,8 @@ of Bigl have to come in also after several buyers have written on Prom.ua: from 
 the helpdesk knows the shop's number, and leaves out dialogs with another one in their
 name. Have the buyer correct a message, and look at what the helpdesk shows of the
 messages Prom itself puts into a dialog. If something is not so, take `prom` off the
-setting again and disconnect the shop. For `rozetka` the same holds, with a trial of its
-own (section 14).
+setting again and disconnect the shop. For `rozetka` and `epicentr` the same holds, with
+a trial of their own (sections 14 and 15).
 
 **The same holds for `olx`**, and there the trial begins with a question OLX's
 documents leave open: whether they give the chats about adverts that were placed by
@@ -88,7 +93,8 @@ sign in again or disconnect them.
   says so and offers no button for it.
 - **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
   `/api/v1`, and the addresses Prom gives for the files of messages, which may be
-  on other hosts; for Rozetka `https://api-seller.rozetka.com.ua`; for OLX
+  on other hosts; for Rozetka `https://api-seller.rozetka.com.ua`; for
+  Epicentr `https://mp-api.epicentrm.com.ua` (section 15); for OLX
   `https://www.olx.ua`. The helpdesk waits ten seconds at
   most for an answer, sixty when it sends a file, and twelve for all it asks when a
   seller comes back from OLX.
@@ -126,6 +132,12 @@ reply a fingerprint of its parts, by which they are known again on the platform,
 the platform said of them. Texts, names and phones are only where the helpdesk has
 them for every channel: in the conversation and the contact. Files of messages are
 copied to the installation's attachment storage.
+
+For an Epicentr shop the names of those who write for the shop, and their numbers there,
+are kept with the connection as well: of the one your replies stand under, and of whoever an
+administrator marked (section 15). They stay when a conversation or the contact is deleted
+and when the shop is disconnected, and go with the inbox. Taking a mark back removes a
+colleague's name, unless your replies stand under it.
 
 Disconnecting a shop erases its key and the fingerprint. The rest stays with the
 inbox, so that the shop can come back to it. Deleting the inbox, or the account,
@@ -408,13 +420,15 @@ in place of "was not sent" or "Nothing was sent".
 | … does not take this reply as it is, so it was not sent. | A rule of the platform this version has no words for. Make the reply simpler: a short text without files. |
 
 Other marketplaces have rules Prom.ua and OLX do not have, and reasons for them. Those
-of Rozetka are in section 14, and the others are here for the platforms of later versions:
+of Rozetka are in section 14 and those of Epicentr in section 15, and the others are here
+for the platforms of later versions:
 
 | The reason | What to do |
 | --- | --- |
 | … does not allow "…". | The platform allows no links, no contacts, or not this sign. Rozetka allows none of them. Change the fragment that is named, in a new reply. |
 | … takes only one message of up to … characters. | Make the text shorter. |
-| … takes no files here, or: takes only text here. | Send the text alone. |
+| … takes no files here, or: takes only text here. | Send the text alone. Epicentr takes only text. |
+| This order is not found on … | On Epicentr: the order is no longer there. Look in the cabinet. |
 | Files cannot be sent to … from the helpdesk yet. | That is Rozetka in this version. Send the text without the file, or answer on the platform. |
 | The dialog is closed on … | Nobody can write in it any more. The buyer has to begin another. |
 | … takes no automatic texts. | Nothing, or write to the buyer yourself. |
@@ -598,7 +612,8 @@ Sections 6, 7 and 10 hold for OLX too, and this is special there:
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
 `e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
 `e2e/tests/prom-bigl-chat.spec.mjs`, `e2e/tests/olx-connection.spec.mjs`,
-`e2e/tests/olx-chat.spec.mjs` and `e2e/tests/rozetka-chat.spec.mjs`, one test per
+`e2e/tests/olx-chat.spec.mjs`, `e2e/tests/rozetka-chat.spec.mjs` and
+`e2e/tests/epicentr-order-comments.spec.mjs`, one test per
 scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
@@ -724,3 +739,128 @@ helpdesk looks for the verdict for a day, less and less often.
 
 When a reply fails with "The role of the key may not send messages", the role may read and not
 answer. Make a key with another role and enter it with **New key**.
+
+## 15. Epicentr
+
+Epicentr has no chat with the buyer. When a buyer needs something, an operator of
+Epicentr's call centre writes to the shop in the comments of the order, and passes on to the
+buyer what is needed of the answer. Those comments come into the helpdesk, and replies go
+back into them. **The buyer does not see the replies**, and the page, the form and each
+conversation say so. A shop is connected as on Prom.ua (section 5), and sections 6 to 10
+hold, but for what is said here. The inbox is called "Epicentr · *shop's name*", or
+"Епіцентр · *shop's name*" in an account whose language is Ukrainian.
+
+### Offer it
+
+Add `epicentr` to `INCLAMO_MARKETPLACES`. No application is needed.
+
+Epicentr's documents name two addresses of the same API. The helpdesk uses
+`https://mp-api.epicentrm.com.ua`. If that one does not take a good token, set the other in
+the environment file and create the containers anew:
+
+```
+INCLAMO_MARKETPLACE_EPICENTR_URL=https://merchant-api.epicentrm.com.ua
+```
+
+It has to be an `https` address: with anything else nothing is asked of Epicentr. The shops'
+tokens are sent there, so name only an address of Epicentr's.
+
+**Offer it only after you have tried it with a shop.** The channel is built after
+[Epicentr's documents](https://merchant-api.epicentrm.com.ua/swagger) and tested against a
+stand-in, not against a live shop, and they leave much open. Connect one shop with an order
+an operator will write about, and look at these:
+
+- the operator's comments are here once, under his name and at the time they were written, and
+  they are the same ones the cabinet shows;
+- a reply is among the order's comments once and in the helpdesk once, also some minutes later;
+- the name your reply stands under there, and the name of a comment a colleague writes in the
+  cabinet. If they are the same, all who write for the shop are known at once; if not, see "Who
+  writes here" below;
+- whether an order you have not confirmed yet takes a comment.
+
+### Make a token
+
+In the seller's cabinet: **Налаштування → Налаштування компанії → API** (Settings, Company
+settings, API). Switch tokens on in **Додаткові налаштування** (Additional settings) first.
+Only the company's administrator can make one. The cabinet may name things differently by the
+time you read this.
+
+A token does not end by itself, so the form asks for no last day. A new token leaves the
+earlier ones working: when you replace one, delete it in the cabinet. A second token of a
+company that is connected already is refused. Where the company had no order yet, nothing told
+whose token it was: then that connection stops when the first order gets a comment.
+
+When you replace a token, take the new one from the same company. The form refuses one of
+another company, but it cannot tell that of a company without a single order: comments on that
+company's later orders would come in here in place of yours.
+
+Epicentr says of no token what it may not do. When the form says that the token may not read,
+look in the cabinet at what the company and the token may do.
+
+### What comes in
+
+- **One order is one conversation**, with the order's number beside it and in its first line.
+  An order nobody has commented on makes none, also when the buyer left a note on it.
+- **All conversations are with one contact**, "Epicentr operator". Many operators write to a shop:
+  the name of each stands over his comment.
+- **Nothing of the buyer is kept.** Epicentr sends his name, phone, email and address along
+  with every order; the helpdesk leaves them out. What an operator writes in a comment comes in
+  as he wrote it, so a buyer's phone may be in it. The buyer is no contact here, so when he
+  asks for his data to be erased, a search for his name finds nothing: search for the number of
+  each of his orders, and delete those conversations. The search looks at the last 90 days; an
+  earlier conversation is in the list of the inbox, with the number in its first line.
+- **Only orders of the last 60 days** are looked at. A comment on an order made earlier does not
+  come in: look in the cabinet.
+- **How long it takes.** Epicentr tells nobody of a new comment, only how many an order has. So
+  every five minutes the helpdesk looks at the 100 newest orders and at one more hundred of the
+  others, in turn. A comment on one of the newest is here within some six minutes. On an older
+  order it takes up to five minutes for each hundred orders of the last 60 days beyond the first,
+  and some five more: with 500 orders, up to 25 minutes. Right after a shop is connected the
+  helpdesk goes through all these orders once and reads the comments of each that has any, up to
+  48 orders a minute for all shops of the installation. When Epicentr does not answer for a
+  hundred of them then, new comments wait too, up to an hour and a half for each such hundred, and
+  may be late once more while it goes through the orders it finds afterwards; those on the missing
+  orders come in once Epicentr answers for them.
+- **A comment that is counted and not shown yet.** Epicentr gives the number of an order's
+  comments and the comments themselves in two answers. When it counts more than it shows, the
+  helpdesk reads the order once more with the next look, some five minutes later, and until then
+  the shop's row may say that one conversation cannot be read (section 7). What is not shown then
+  either comes in with the next comment on the order.
+- **A comment that was deleted** at Epicentr stays here. Where one was deleted and another
+  written within the same five minutes, the new one comes in with the next comment on the order.
+- **An order that is gone** at Epicentr while the helpdesk still wanted to read its comments is
+  tried again every 15 minutes, and the shop's row says that one conversation cannot be read
+  (section 7). The other orders are not affected.
+
+### Who writes here
+
+Epicentr does not say whether a comment is the operator's or somebody's of the shop. The
+helpdesk takes everybody for the operator, but for two kinds of authors:
+
+- the one **your replies from the helpdesk stand under** at Epicentr. It is known after the first
+  reply. What is written in the cabinet under the same name then comes in as the shop's, marked
+  "Written on Epicentr", and gives the conversation to the team when an AI agent had it;
+- everybody an **administrator marks as the shop's**. "Who writes here", beside the
+  conversation, names each who has written on the order and says whose he is. When it calls a
+  colleague of yours the operator, press the button that says he is from your shop.
+
+A mark holds for the whole shop and for comments that come in after it; those already here stay
+as they are. The same place takes it back. Agents of the team see it and cannot change it. Until a
+colleague is marked, an AI agent answers his comments like the operator's.
+
+### Answer
+
+- **A reply becomes a comment of the order**, as plain text. One longer than 2,000 characters
+  leaves as several comments. Links and phone numbers are sent. Epicentr names no longest
+  comment; that number is ours.
+- **When the connection breaks before Epicentr answers**, the helpdesk looks for the reply among
+  the comments (section 10), by its words and by the name your replies stand under. Before the
+  first reply that name is not known. Then a comment with the same words, written within half a
+  minute of the reply, is taken for it, also when the operator wrote it.
+- **Files are not sent**: the comments of an order take only text. A reply with a file stays here
+  with its text, and says so.
+- **No automatic text goes out**: no greeting, no out-of-office text and no text at automatic
+  resolution. They are written for buyers, and an employee of Epicentr reads here. They do not
+  stand in the conversation either.
+- When Epicentr refuses a reply, its own words are shown. An order you have not confirmed yet may
+  be the cause: confirm it in the cabinet and press Retry.

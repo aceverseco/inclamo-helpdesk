@@ -8,7 +8,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useAlert } from 'dashboard/composables';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-import { dayField, explain, fieldLabel, keyAction, keyFields, marketplacesApi } from '../marketplaces';
+import { counterpartText, dayField, explain, fieldLabel, keyAction, keyFields, marketplacesApi, platformName } from '../marketplaces';
 import { has, t } from '../i18n';
 
 const props = defineProps({
@@ -186,11 +186,11 @@ defineExpose({ open });
             <template v-if="offered.length > 1">
               <label :for="idOf('platform')" class="!mb-0">{{ fieldLabel(platform, 'platform') }}</label>
               <select :id="idOf('platform')" :value="form.platform" class="!mb-0" data-testid="inclamo-marketplaces-platform" @change="choosePlatform($event.target.value)">
-                <option v-for="one in offered" :key="one.key" :value="one.key">{{ one.title }}</option>
+                <option v-for="one in offered" :key="one.key" :value="one.key">{{ platformName(one) }}</option>
               </select>
             </template>
-            <p v-else class="mb-0 font-medium" data-testid="inclamo-marketplaces-platform-name">{{ platform?.title }}</p>
-            <p v-if="platform" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-form-counterpart">{{ t(`MARKETPLACES.COUNTERPART.${platform.counterpart}`) }}</p>
+            <p v-else class="mb-0 font-medium" data-testid="inclamo-marketplaces-platform-name">{{ platformName(platform) }}</p>
+            <p v-if="platform" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-form-counterpart">{{ counterpartText(platform.key, platform.counterpart) }}</p>
           </div>
           <div class="flex flex-col gap-1.5">
             <label :for="idOf('name')" class="!mb-0">{{ fieldLabel(platform, 'name') }}</label>

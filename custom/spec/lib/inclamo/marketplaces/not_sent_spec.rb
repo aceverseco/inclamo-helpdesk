@@ -177,6 +177,7 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(said(errors::Refused.new(reason: :too_many_files), Inclamo::Marketplaces::Adapters::Olx)).to include('9 at most')
       expect(said(errors::Refused.new(reason: :too_many_files))).to start_with('Prom.ua does not take this reply as it is')
       expect(said(errors::Refused.new(reason: :never_heard_of))).to start_with('Prom.ua does not take this reply as it is')
+      expect(said(errors::Refused.new(reason: :order_not_found))).to eq('This order is not found on Prom.ua, so the reply was not sent.')
     end
 
     it 'tells apart what never left, what nobody knows, and a dialog that is closed or not there' do
@@ -188,6 +189,17 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(said(errors::ThreadClosed.new)).to eq('The dialog is closed on Prom.ua.')
       expect(said(errors::NotFound.new)).to start_with('This dialog is not found on Prom.ua')
       expect(said(ArgumentError.new('a word of a buyer'))).to eq('The reply could not be sent to Prom.ua. Send it again in a minute.')
+    end
+
+    # Inside a sentence its name would need an ending.
+    it "begins a sentence with the platform's name as the language writes it" do
+      epicentr = Inclamo::Marketplaces::Adapters::Epicentr
+      refused = errors::Refused.new(reason: 'Not %{platform} yet')
+
+      expect(said(refused, epicentr, locale: 'uk')).to eq('Епіцентр відхилив відповідь: Not %{platform} yet')
+      expect(said(refused, epicentr)).to eq('Epicentr refused the reply: Not %{platform} yet')
+      expect(said(errors::NotFound.new, epicentr, locale: 'uk')).to start_with('Цей діалог не знайдено на Epicentr,')
+      expect(said(refused, locale: 'uk')).to start_with('Prom.ua відхилив')
     end
 
     it 'leaves one of its own as it is' do

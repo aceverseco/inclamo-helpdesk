@@ -3,7 +3,8 @@
 module Inclamo
   module Marketplaces
     # Finds out whose shop a key opens where the platform does not say it
-    # (capability marketplace-inbound): the names of the dialogs tell, once
+    # when it takes the key (capability marketplace-inbound): what it states with a
+    # dialog tells (ThreadSummary#account_id), or the names of the dialogs, once
     # there are enough of them (Adapter.own_account), or the dialogs themselves
     # where a number names one on the whole platform (Adapter.thread_ids_unique?).
     # Two keys of one shop would file every message twice, so the connection whose
@@ -23,9 +24,10 @@ module Inclamo
     # connection comes in.
     #
     # Then that number may be of a shop connected here, by anybody: the one our
-    # people write to. So a number alone stops nobody. Two keys are of one shop
-    # when they open the same dialogs (.one_shop?), and a shop that had a number
-    # goes on as it is.
+    # people write to. So a number that was counted stops nobody alone. Two keys
+    # are of one shop when they open the same dialogs (.one_shop?) or when the
+    # platform itself states one number for both, and a shop that had a number goes
+    # on as it is.
     module ShopNumber
       PROBLEM = 'connected_elsewhere'
       # The latest dialogs of a shop that are looked for in the other one, and
@@ -36,19 +38,21 @@ module Inclamo
       module_function
 
       # Answers whether the shop goes on being read. `shown` are the ids of the
-      # dialogs that have just been seen. A number that is known is counted anew
-      # only while there is another one it could give way to.
-      def settle!(connection, shown = [])
+      # dialogs that have just been seen, `stated` the numbers of the shop the
+      # platform stated with them. More than one says nothing. A number that is
+      # known is counted anew only while there is another one it could give way to.
+      def settle!(connection, shown = [], stated = [])
         known = connection.external_account_id.presence
         return true if known && others(connection, known).empty?
         return settle_with_holders(connection, shown) if platform(connection).thread_ids_unique?
 
-        number = certain(connection, known)
+        stated = (stated.first if stated.one?)
+        number = stated || certain(connection, known)
         return true if number.nil? || number == known
 
         rival = rival_of(connection, number)
         return keep(connection, number) unless rival
-        return true if known || !one_shop?(connection, rival)
+        return true if known || !(stated || one_shop?(connection, rival))
 
         settle_with(rival, connection, number)
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid

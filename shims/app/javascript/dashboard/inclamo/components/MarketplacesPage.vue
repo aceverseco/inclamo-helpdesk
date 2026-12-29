@@ -16,7 +16,20 @@ import { useStore } from 'dashboard/composables/store';
 import MarketplaceConnectDialog from './MarketplaceConnectDialog.vue';
 import MarketplaceSignInDialog from './MarketplaceSignInDialog.vue';
 import { Button } from '../ui/button';
-import { dayText, endNotice, explain, explainProblem, keyAction, marketplacesApi, notGiven, signInResult, siteState, takeSignIn } from '../marketplaces';
+import {
+  counterpartText,
+  dayText,
+  endNotice,
+  explain,
+  explainProblem,
+  keyAction,
+  marketplacesApi,
+  notGiven,
+  platformName,
+  signInResult,
+  siteState,
+  takeSignIn,
+} from '../marketplaces';
 import { has, t } from '../i18n';
 
 const CONFIRM_TITLE_ID = 'inclamo-marketplaces-confirm-title';
@@ -225,7 +238,7 @@ onDeactivated(() => {
               <div class="flex min-w-0 flex-col gap-1.5">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <h2 :id="idOf(connection, 'name')" class="m-0 min-w-0 break-words text-sm font-semibold" data-testid="inclamo-marketplaces-name">{{ connection.name }}</h2>
-                  <span class="text-n-slate-11" data-testid="inclamo-marketplaces-platform-title">{{ connection.title }}</span>
+                  <span class="text-n-slate-11" data-testid="inclamo-marketplaces-platform-title">{{ platformName({ key: connection.platform, title: connection.title }) }}</span>
                   <span class="inline-flex items-center gap-1.5 text-n-slate-11" data-testid="inclamo-marketplaces-status">
                     <span class="size-2 shrink-0 rounded-full" :class="DOTS[connection.status]" aria-hidden="true" />
                     {{ t(`MARKETPLACES.STATUS.${connection.status}`) }}
@@ -257,7 +270,7 @@ onDeactivated(() => {
                     {{ t('MARKETPLACES.VALID_UNTIL', { date: dayText(connection.credential_expires_on) }) }}
                   </p>
                 </template>
-                <p v-if="connection.counterpart" class="mb-0 leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-counterpart">{{ t(`MARKETPLACES.COUNTERPART.${connection.counterpart}`) }}</p>
+                <p v-if="connection.counterpart" class="mb-0 leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-counterpart">{{ counterpartText(connection.platform, connection.counterpart) }}</p>
                 <RouterLink
                   v-if="connection.inbox_id"
                   :to="{ name: 'inbox_dashboard', params: { inbox_id: connection.inbox_id } }"

@@ -135,13 +135,17 @@ end
 #                            is another buyer's dialog. All of it, each time;
 #   dialog_id(word)          the dialog's name on the platform;
 #   feed                     the list that is read, where it is not the first;
-#   page_size                how many messages make sure to fill several pages.
+#   page_size                how many messages make sure to fill several pages;
+#   told_at                  the times a first reading gives two dialogs, where
+#                            they are not those of their last messages.
 RSpec.shared_examples 'a marketplace adapter that reads' do
   include_context 'with no marketplace calls counted'
 
   let(:values) { Inclamo::Marketplaces::Values }
   let(:feed) { described_class.feeds(connection).first }
   let(:now) { Time.current.floor }
+
+  let(:told_at) { contain_exactly(now - 60, now - 30).or(all(be_nil)) }
 
   before { connection.started_at = 1.hour.ago }
 
@@ -182,7 +186,7 @@ RSpec.shared_examples 'a marketplace adapter that reads' do
     expect(shown.map(&:kind) - values::THREAD_KINDS).to be_empty
     expect(shown.map(&:marker)).to all(be_a(String).and(be_present))
     expect(shown.map(&:site)).to all(be_a(String).or(be_nil))
-    expect(shown.map(&:last_message_at)).to contain_exactly(now - 60, now - 30).or(all(be_nil))
+    expect(shown.map(&:last_message_at)).to told_at
     expect(shown.filter_map(&:buyer)).to all(have_attributes(key: be_present))
   end
 

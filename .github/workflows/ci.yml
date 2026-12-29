@@ -160,7 +160,7 @@ jobs:
       - name: The stand-in for hCaptcha answers and refuses as hCaptcha's guide says
         run: node --test e2e/stand-in-captcha/server.test.mjs
       - name: The stand-in marketplaces answer and refuse as the platforms' pages say
-        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
+        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/epicentr.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot
