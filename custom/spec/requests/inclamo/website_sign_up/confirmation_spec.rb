@@ -366,7 +366,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       expect { sign_up_by_email }.not_to change(Account, :count)
 
-      expect_sent_to_sign_in made: own_account
+      expect_sent_to_sign_in
       expect(person.tokens).to be_blank
       post '/auth/sign_in', params: { email: email, password: password }, as: :json
       expect(response).to have_http_status(:partial_content)

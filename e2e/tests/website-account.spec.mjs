@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
 import { eventually, users } from '../lib/helpdesk.mjs';
-import { expectAsked, joinAccount, waiting } from '../lib/invitation.mjs';
+import { addAtOnce, expectAsked, joinAccount, waiting } from '../lib/invitation.mjs';
 import { lettersTo } from '../lib/mail.mjs';
 import { makeWebsiteAccount, deleteInConsole, operatorsChat } from '../lib/operator.mjs';
 
@@ -169,7 +169,7 @@ test.describe('An account has so many letters a day', () => {
   }
 
   // Which of the first `count` receivers got no letter yet.
-  async function waiting(name, count) {
+  async function without(name, count) {
     const numbers = Array.from({ length: count }, (_, index) => index + 1);
     const got = await Promise.all(numbers.map(async number => (await lettersTo(receiver(name, number))).length));
     return numbers.filter((_, index) => got[index] === 0);
@@ -181,7 +181,7 @@ test.describe('An account has so many letters a day', () => {
 
     expect(await transcripts(site, 'letters', OTHERS)).toEqual(Array(OTHERS).fill(200));
     // A letter counts when it goes.
-    await expect.poll(() => waiting('letters', OTHERS), { timeout: 60_000 }).toEqual([]);
+    await expect.poll(() => without('letters', OTHERS), { timeout: 60_000 }).toEqual([]);
     expect(await transcripts(site, 'letters-late', 1)).toEqual([429]);
 
     const invited = person('letters-invited').email;
@@ -195,7 +195,7 @@ test.describe('An account has so many letters a day', () => {
     expect(line).toContain(`It has ${LETTERS} a day`);
     expect(line).not.toContain(site.email);
     expect(line).not.toContain(website('letters'));
-    expect(await waiting('letters-late', 1)).toEqual([1]);
+    expect(await without('letters-late', 1)).toEqual([1]);
   });
 
   test('Visitors left while the letters run out', async () => {
@@ -219,10 +219,10 @@ test.describe('An account has so many letters a day', () => {
     const notes = async id => (await account.get(`/conversations/${id}/messages`)).body.payload.filter(message => message.private).map(message => message.content);
     const allNotes = async () => (await Promise.all(conversations.map(notes))).flat();
     await expect.poll(allNotes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE]);
-    await expect.poll(async () => (await waiting('visitor', FOR_ANSWERS + 1)).length, { timeout: 60_000 }).toBe(1);
+    await expect.poll(async () => (await without('visitor', FOR_ANSWERS + 1)).length, { timeout: 60_000 }).toBe(1);
 
-    const [without] = await waiting('visitor', FOR_ANSWERS + 1);
-    expect(await notes(conversations[without - 1])).toEqual([NOTE]);
+    const [refused] = await without('visitor', FOR_ANSWERS + 1);
+    expect(await notes(conversations[refused - 1])).toEqual([NOTE]);
   });
 
   test("A store's account asks for as many", async () => {
@@ -230,7 +230,7 @@ test.describe('An account has so many letters a day', () => {
     const api = await personApi(users.admin.email, users.admin.password);
 
     expect(await transcripts({ api, accountId, account: api.within(accountId) }, 'store-letters', LETTERS + 1)).toEqual(Array(LETTERS + 1).fill(200));
-    await expect.poll(() => waiting('store-letters', LETTERS + 1), { timeout: 60_000 }).toEqual([]);
+    await expect.poll(() => without('store-letters', LETTERS + 1), { timeout: 60_000 }).toEqual([]);
   });
 });
 
@@ -238,7 +238,7 @@ test.describe('Notices go to people who confirmed their address', () => {
   test('An administrator who never confirmed', async () => {
     const site = await newWebsiteAccount('import');
     const added = person('import-added').email;
-    expect((await site.account.post('/agents', { email: added, name: 'E2E Added', role: 'administrator' })).status).toBe(200);
+    await addAtOnce({ email: site.email, password: password('import') }, site.accountId, { email: added, role: 'administrator' });
 
     const { headers } = await signInWith(site.email, password('import'));
     const form = new FormData();

@@ -852,7 +852,9 @@ address and the role, and the press of its button makes them a member. A person 
 new here, or never confirmed the email, gives a name and a password on that page, by the
 rules of the [sign-up page](#sign-up-on-the-website), and signs in with them afterwards;
 the name the administrator typed only stands in the field at first. Until the press
-there is neither a user nor a membership. The administrator is told the same of every
+there is neither a user nor a membership. After it the account opens for a person who is
+signed in in that browser; anybody else is led to the login page, in the language of the
+letter, and from there to the account. The administrator is told the same of every
 address, and Chatwoot's own invitation is not sent.
 
 The link works for one yes and for 7 days. Below the agents, the page of the agents
@@ -939,11 +941,11 @@ once they asked, so they sign in with the old address first. The letter greets i
 reader by their address and does not say who asked, because the reader may never have
 heard of them.
 
-So a user of a hosted helpdesk has an address only when its owner used the helpdesk
-with it, or when you or the store app said that it is theirs. That is what the store
-app's requests, [Google](#signing-in-with-google) and the
-[sign-up page](#sign-up-on-the-website) rely on when they let the user with an
-address in.
+So an address a user has confirmed is one whose owner opened a letter sent there, such
+as that of [an invitation](#adding-a-person-to-an-account), or proved it to Google, or
+one that you or the store app said is theirs. That is what the store app's requests,
+[Google](#signing-in-with-google) and the [sign-up page](#sign-up-on-the-website) rely
+on when they let the user with an address in.
 
 - **A person who no longer gets to the browser they work in**, or whose link does
   not work, changes the address in the profile once more and opens the new letter
@@ -1028,9 +1030,9 @@ letter is refused, with its number and nobody's name:
 Open the address in the line. An account that is busy and yours to keep gets a number
 of its own, as above. One that writes to strangers is suspended there: "Edit", the
 status "Suspended", a category such as spam and a reason, and save. From then on its
-people cannot open it, its widget answers nobody, and it has no letters, an invitation
-asked for again and a new address of its people among them; nothing of it is deleted,
-and "Active" at the same place gives it all back. The store app is
+people cannot open it, its widget answers nobody, the links of its invitations no longer
+work, and it has no letters, one to a new address of its people among them; nothing of it
+is deleted, and "Active" at the same place gives it all back. The store app is
 [told](#what-the-store-app-is-told-of-website-accounts) of both.
 
 ## A request that sets up no password
@@ -1239,9 +1241,11 @@ page says so in the same words whether or not a user has the address. Then:
   account, and is sent to [the sign-up page](#sign-up-on-the-website) while that is
   open. So is a person who was invited and has not answered: the
   [invitation](#adding-a-person-to-an-account) waits on;
-- a user who never confirmed the email is made safe and confirmed first
+- a user who never confirmed the email is made safe and confirmed first, out of the
+  accounts an administrator added them to
   ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
-  If they are not let in after all, they are left as they were;
+  If they are not let in after all, such as one who is in no other account, they are left
+  as they were;
 - a user with two-factor authentication is asked for the code on the login page,
   and has no session before;
 - a user who must turn it on because an account of theirs requires it gets the
@@ -1424,10 +1428,10 @@ A user who has confirmed the address is asked for neither: the page has the webs
 e-mail, the terms and the button. The button makes the account and gives no session, and
 their name, password and second factor stay as they are. They are sent to the login page,
 which says in the language they signed up in that the account is ready and that they sign
-in with the password they have; "Forgot your password?" stands there. Once they are signed
-in, the new account opens on its setup. So is a person who got an account of their own in
-the meantime, such as by the store app, for whom nothing is made, and one whom an account
-they are in asks for a second factor.
+in with the password they have; "Forgot your password?" stands there. So is a person who
+got an account of their own in the meantime, such as by the store app, for whom nothing is
+made, and one whom an account they are in asks for a second factor. Once they are signed
+in, an account made just now opens on its setup.
 
 **What visitors see.** The name a person gives, or Google names, stands under their
 answers in the chat. It is never their e-mail: where there is no name, or the e-mail
@@ -1566,7 +1570,7 @@ exception and leaves the user as they are. Making the user safe means that:
   removed, and every confirmation or password letter sent before stops working;
 - the user is confirmed, without a letter, and gets the name the app gives, or the
   part of the email before the @ when it gives none (an entry changes no name);
-- the user leaves every account that somebody added them to, and every account
+- the user leaves every account an administrator added them to, and every account
   that is no store's, such as the one the registration made: they never said yes
   to any. The accounts stay, with whoever else is in them. A place in the account
   the request is about stays too.

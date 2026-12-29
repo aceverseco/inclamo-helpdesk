@@ -113,11 +113,12 @@ RSpec.describe 'A user whom others added before people were asked first', type: 
     expect(Inclamo::Invitation.count).to eq(0)
   end
 
-  it 'changes an e-mail as before once it is confirmed' do
+  it 'has nothing to do with another e-mail of a person who said yes, who changes it where they are signed in' do
     say_yes(invited(create(:account).tap { |own| member(own, 'new-boss@example.test', role: :administrator) }, 'sam@example.test'),
             name: 'Sam', password: 'SamsOwn1!')
     sam = User.from_email('sam@example.test')
     sam.update!(email: 'sam.smith@example.test')
+    cookies['cw_d_session_info'] = sam.create_new_auth_token.to_json
 
     post '/auth/confirmation', params: { confirmation_token: sam.reload.confirmation_token }, as: :json
 

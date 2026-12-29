@@ -38,7 +38,7 @@ On a hosted installation Chatwoot's own registration SHALL create no user and no
 
 ### Requirement: The sign-up page is ours
 
-The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in.
+The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in; a person who has to set a password first comes to it from the page for that, which does not keep the language.
 
 #### Scenario: A visitor with a Ukrainian browser
 

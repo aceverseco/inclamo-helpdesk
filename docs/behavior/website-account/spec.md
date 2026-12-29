@@ -84,7 +84,7 @@ On a hosted installation a notice to the administrators of an account and the le
 
 #### Scenario: An administrator who never confirmed
 
-- **WHEN** an import of contacts is done in an account to which somebody added an administrator who never confirmed the address
+- **WHEN** an import of contacts is done in an account one of whose administrators never confirmed the address, such as one added before people were asked first
 - **THEN** the notice goes to the administrators who confirmed theirs, and not to that address
 
 ### Requirement: The record goes with the account

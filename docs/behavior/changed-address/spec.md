@@ -14,7 +14,7 @@ On a hosted installation, when a person who confirmed their e-mail address asks 
 
 There the link SHALL show a page that says to sign in with the address used until now and to open the link again in the same browser, and that nothing changes for a person who asked for nothing. The page SHALL be in English or Ukrainian by the browser, SHALL lead to the login page in that language and SHALL NOT say whose user it is.
 
-The first confirmation of an address, the letter for a new password, and a change by the operator, in the super-admin console or through Chatwoot's platform API, SHALL be as Chatwoot has them. So SHALL all of it on an installation without the store app's secret.
+The first confirmation of an address, the letter for a new password, and a change by the operator, in the super-admin console or through Chatwoot's platform API, SHALL need no session, as Chatwoot has them; what the first confirmation does to the memberships others made for the person is in [account-invitation](../account-invitation/spec.md). An installation without the store app's secret SHALL have all of it as Chatwoot does.
 
 #### Scenario: A person changes their address
 

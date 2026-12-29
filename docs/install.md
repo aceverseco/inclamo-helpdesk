@@ -155,8 +155,9 @@ console, and the first account. Do it right after the install: until then,
 whoever opens the address first becomes the administrator.
 
 After that the onboarding page is gone (it leads to the sign-in page), and
-nobody can create an account by signing up: further people are invited by an
-administrator.
+nobody can create an account by signing up, unless you open the
+[sign-up page](app-provisioning-setup.md#sign-up-on-the-website) of a helpdesk that works
+with a store app: further people are invited by an administrator.
 
 ## Mail
 
