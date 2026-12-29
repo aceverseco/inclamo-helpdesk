@@ -2,6 +2,8 @@
 <%
   texts = "inclamo.website_sign_up"
   notice_name = "sign-up-notice"
+  google = Inclamo::WebsiteSignUp.google_open?
+  email = Inclamo::WebsiteSignUp.email_open?
 %>
 <%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
   <nav class="mb-4 flex justify-end gap-3 text-sm">
@@ -13,15 +15,18 @@
       <% end %>
     <% end %>
   </nav>
-  <% if notice == :no_account %>
-    <p id="<%= notice_name %>" role="status" class="mb-4 rounded-lg border border-n-slate-6 bg-n-slate-2 px-3.5 py-2.5 text-body-main"><%= t("#{texts}.notices.no_account") %></p>
+  <% if %i[no_account check_mail].include?(notice) %>
+    <p id="<%= notice_name %>" role="status" class="mb-4 rounded-lg border border-n-slate-6 bg-n-slate-2 px-3.5 py-2.5 text-body-main"><%= t("#{texts}.notices.#{notice}") %></p>
   <% elsif notice %>
     <%= render "super_admin/application/alert", id: notice_name, role: "alert", extra: "mb-4" do %>
       <%= t("#{texts}.notices.#{notice}", **{ count: minutes }.compact) %>
+      <%= t("#{texts}.notices.by_email_instead") if notice == :other_mailbox && email %>
     <% end %>
   <% end %>
   <p class="mb-4 text-body-main"><%= t("#{texts}.line") %></p>
-  <%= form_with url: Inclamo::WebsiteSignUp::START_PATH, scope: :sign_up, class: "space-y-4" do |fields| %>
+  <%# One form for both ways, so one token for both addresses it is sent to. %>
+  <%= form_with url: google ? Inclamo::WebsiteSignUp::START_PATH : Inclamo::WebsiteSignUp::EMAIL_PATH, scope: :sign_up,
+                authenticity_token: form_authenticity_token, class: "space-y-4" do |fields| %>
     <%= hidden_field_tag :lang, language, id: nil %>
     <%= fields.hidden_field :terms_version, value: Inclamo::WebsiteSignUp.terms_version %>
     <div>
@@ -41,7 +46,31 @@
       <% end %>
     </div>
     <div class="h-captcha min-h-20" data-sitekey="<%= Inclamo::WebsiteSignUp.captcha_site_key %>"></div>
-    <%= render "super_admin/application/button", label: t("#{texts}.button"), type: "submit", extra: "h-10 w-full" %>
+    <% if google %>
+      <%= render "super_admin/application/button", label: t("#{texts}.button"), type: "submit", extra: "h-10 w-full" %>
+    <% end %>
+    <% if email %>
+      <% wrong_email = notice == :email_unreadable || (notice == :throw_away && form.email.present?) %>
+      <div>
+        <%= fields.label :email, t("#{texts}.email"), class: "text-label" %>
+        <%= fields.email_field :email, value: form.email, required: !google, size: nil, maxlength: Inclamo::Provisioning::EntryPayload::MAX_EMAIL,
+                                       autocomplete: "email", aria: ({ invalid: true, describedby: notice_name } if wrong_email),
+                                       class: ui(:input, "mt-1 min-h-10") %>
+      </div>
+      <%= render "super_admin/application/button", label: t("#{texts}.email_button"), type: "submit", id: "sign-up-by-email",
+                                                   formaction: Inclamo::WebsiteSignUp::EMAIL_PATH, variant: google ? :secondary : :primary,
+                                                   extra: "h-10 w-full" %>
+    <% end %>
+  <% end %>
+  <% if google && email %>
+    <script>
+      // Enter in the e-mail field goes on by e-mail, and not by the form's first button, which is Google's.
+      document.getElementById("sign_up_email").addEventListener("keydown", event => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        event.preventDefault();
+        event.target.form.requestSubmit(document.getElementById("sign-up-by-email"));
+      });
+    </script>
   <% end %>
   <p class="mt-6 text-sm text-n-slate-11"><%= t("#{texts}.shopify") %></p>
   <script src="<%= Inclamo::WebsiteSignUp.captcha_script_url %>?hl=<%= language %>" async defer></script>

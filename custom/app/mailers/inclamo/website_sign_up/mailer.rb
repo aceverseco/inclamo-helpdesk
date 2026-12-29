@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# The two letters of signing up by e-mail (Inclamo::WebsiteSignUp::LetterJob):
+# to a new person the link that makes their account, and to one who has an
+# account the login page, with nothing in it that makes or changes anything.
+# Which of them goes is seen by the mailbox's owner only.
+#
+# Not one of Chatwoot's mailers: theirs log who they write to and take one kind
+# of refusal for a success.
+class Inclamo::WebsiteSignUp::Mailer < ActionMailer::Base
+  self.raise_delivery_errors = true
+  default from: -> { Inclamo::WebsiteSignUp.sender }
+
+  TEXTS = 'inclamo.website_sign_up.letters'
+
+  def new_person(email, language, secret)
+    letter(:new_person, email, language, "#{Inclamo::WebsiteSignUp::CONFIRM_PATH}/#{secret}")
+  end
+
+  def known_person(email, language)
+    letter(:known_person, email, language, Inclamo::GoogleSignIn::LOGIN_PAGE)
+  end
+
+  private
+
+  def letter(kind, email, language, path)
+    subject = I18n.t("#{TEXTS}.#{kind}.subject", locale: language)
+    text = I18n.t("#{TEXTS}.#{kind}.text", locale: language)
+    mail(to: email, subject: subject) do |format|
+      format.text { render plain: "#{text}\n\n#{Inclamo::Provisioning.helpdesk_url}#{path}\n" }
+    end
+    # Sent by the mail library itself. Rails would write each letter to the log
+    # on its way: a refusal with the mail server's words, which name the
+    # address, and on a talkative log the whole letter.
+    message.delivery_handler = nil
+  end
+end

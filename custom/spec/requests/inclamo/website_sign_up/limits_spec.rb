@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require Rails.root.join('custom/spec/support/website_sign_up_requests')
+require Rails.root.join('custom/spec/support/sign_up_by_email_requests')
 
 # How many attempts to sign up one network address may make: five in half an
 # hour. The day's number for the whole installation is in account_spec.rb.
@@ -104,6 +104,58 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
       with_modified_env(INCLAMO_SIGNUP_ADDRESS_LIMIT: number) { continue_from }
       expect(at_google?).to be(true)
       Rack::Attack.cache.store.clear
+    end
+  end
+
+  describe 'with sign-up by e-mail open too' do
+    include_context 'with sign-up by e-mail'
+
+    let(:email) { 'alex@example.test' }
+
+    def ask_from(address = '203.0.113.9', **)
+      ask_for_letter(headers: { 'REMOTE_ADDR' => address }, **)
+    end
+
+    it 'counts both ways together, and sends no letter over the limit' do
+      3.times { continue_from }
+      2.times { ask_from }
+      expect(said).to start_with('Check your mail')
+      send_letters
+      expect(letters.size).to eq(2)
+
+      ask_from
+      expect_refused
+      expect(document.at_css("[name='sign_up[email]']")['value']).to eq(email)
+      expect(send_letters).to eq(0)
+      continue_from
+      expect_refused
+
+      ask_from('203.0.113.10')
+      expect(said).to start_with('Check your mail')
+    end
+
+    it 'sends one mailbox three letters for ten requests from ten addresses, each answered the same' do
+      answers = Array.new(10) do |number|
+        ask_from("203.0.113.#{number + 20}")
+        [response.status, said]
+      end
+      send_letters
+
+      expect(answers.uniq).to eq([[200, SignUpByEmailRequests::CHECK_MAIL]])
+      expect(letters.size).to eq(3)
+    end
+
+    it 'holds neither a letter\'s link nor its password' do
+      link = link_for
+      5.times { ask_from }
+      ask_from
+      expect_refused
+
+      get URI.parse(link).path, headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+      expect(response).to have_http_status(:ok)
+      post SignUpByEmailRequests::CONFIRM, params: { sign_up: { secret: secret_of(link), password: SignUpByEmailRequests::PASSWORD } },
+                                           headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+      expect(dashboard_session).to be_present
     end
   end
 

@@ -1,0 +1,27 @@
+<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the e-mail and asks for a password. It loads nothing from outside. %>
+<%
+  texts = "inclamo.website_sign_up"
+  notice_name = "sign-up-notice"
+  length = Devise.password_length
+%>
+<%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
+  <% if notice %>
+    <%= render "super_admin/application/alert", id: notice_name, role: "alert", extra: "mb-4" do %>
+      <%= t("#{texts}.notices.#{notice}", parts: lacking.map { |part| t("#{texts}.password_parts.#{part}", min: length.min, max: length.max) }.join(", ")) %>
+    <% end %>
+  <% end %>
+  <%= form_with url: Inclamo::WebsiteSignUp::CONFIRM_PATH, scope: :sign_up, class: "space-y-4" do |fields| %>
+    <%= fields.hidden_field :secret, value: secret, id: nil, autocomplete: "off" %>
+    <div>
+      <%= fields.label :email, t("#{texts}.email"), class: "text-label" %>
+      <%= fields.email_field :email, value: email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
+    </div>
+    <div>
+      <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
+      <%= fields.password_field :password, required: true, size: nil, autocomplete: "new-password", autofocus: true,
+                                           aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
+                                           class: ui(:input, "mt-1 min-h-10") %>
+    </div>
+    <%= render "super_admin/application/button", label: t("#{texts}.create"), type: "submit", extra: "h-10 w-full" %>
+  <% end %>
+<% end %>

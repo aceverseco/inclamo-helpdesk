@@ -71,7 +71,7 @@ RSpec.describe 'Website sign-up: the page', type: :request do
 
     it 'says why a person is back, in both languages, and nothing for a name it does not know' do
       { 'no-account' => :no_account, 'other-mailbox' => :other_mailbox, 'throw-away' => :throw_away, 'too-many-today' => :too_many_today,
-        'failed' => :try_again }.each do |name, text|
+        'old-link' => :link_too_old, 'failed' => :try_again }.each do |name, text|
         open_page(notice: name)
         expect(said).to eq(I18n.t("inclamo.website_sign_up.notices.#{text}", locale: :en))
         open_page(notice: name, lang: 'uk')

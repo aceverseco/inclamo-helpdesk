@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 # The page on which a person makes an account without a Shopify store
-# (capability website-sign-up, Inclamo::WebsiteSignUp), and the start of the way
-# through Google from it; the way back is Inclamo::GoogleSignInController's.
-# While sign-up is closed neither address is known (custom/config/routes.rb).
+# (capability website-sign-up, Inclamo::WebsiteSignUp), and where its form
+# leads: on to Google, whose way back is Inclamo::GoogleSignInController's, or
+# to a letter, whose link is Inclamo::WebsiteSignUpConfirmationController's. The
+# page offers the ways that are open; a closed one has no address, and without
+# any there is no page (custom/config/routes.rb).
 #
 # Drawn by the server, like the sign-in to the administration, with texts in
 # custom/config/locales/. What is wrong is said on the page itself, with what
@@ -20,7 +22,7 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
 
   # What the person can put right, each with a text of its own; after anything
   # else that stops an attempt the page says to try again.
-  THEIRS_TO_CORRECT = %i[website_unreadable terms_missing terms_changed].freeze
+  THEIRS_TO_CORRECT = %i[website_unreadable terms_missing terms_changed email_unreadable throw_away].freeze
 
   def show
     draw notice: Inclamo::WebsiteSignUp::NOTICES.key(params[:notice])
@@ -36,6 +38,17 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
     cookies[attempts.own_cookie(attempt.state)] = attempts.cookie(attempt, request)
     # A bare Location: `redirect_to` would write the attempt's state to the log.
     head :found, location: Inclamo::GoogleSignIn.authorize_url(attempt)
+  end
+
+  # The answer is the same whoever has the e-mail: nobody has looked yet
+  # (Inclamo::WebsiteSignUp::LetterJob). The form stays, to ask again.
+  def email
+    problem = form.email_problem || captcha_problem || throw_away
+    return turn_back(problem) if problem
+
+    Inclamo::WebsiteSignUp::LetterJob.perform_later Inclamo::WebsiteSignUp::Registration.ask(form.email_address, form.carried(language))
+    Inclamo::WebsiteSignUp.note :letter_asked
+    draw notice: :check_mail
   end
 
   # Not a route: what Inclamo::WebsiteSignUp::Limits answers an attempt over the
@@ -57,6 +70,10 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
   def captcha_problem
     outcome = Inclamo::WebsiteSignUp::Captcha.outcome(params[Inclamo::WebsiteSignUp::Captcha::FIELD])
     outcome unless outcome == :passed
+  end
+
+  def throw_away
+    :throw_away if Inclamo::WebsiteSignUp::Admission.throw_away?(form.email_address)
   end
 
   def draw(notice: nil, minutes: nil, status: :ok)

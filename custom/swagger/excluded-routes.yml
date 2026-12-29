@@ -104,3 +104,12 @@ routes:
   - verb: POST
     path: /inclamo/sign-up/google
     reason: Where that page's form leads, on to Google's own page; a browser redirect behind a captcha, not an API.
+  - verb: POST
+    path: /inclamo/sign-up/email
+    reason: The same form sent to ask for a letter instead; it answers with the page, behind the same captcha, not an API.
+  - verb: GET
+    path: /inclamo/sign-up/confirm
+    reason: The page the link in that letter opens, where the person chooses a password; a page for a browser, not an API.
+  - verb: POST
+    path: /inclamo/sign-up/confirm
+    reason: Where that page's form leads, on to the dashboard; a page for a browser, not an API.

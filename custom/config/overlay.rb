@@ -139,9 +139,11 @@ Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_
 # Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
 # are hidden above, the person's Workspace here, as a whole name.
 Rails.application.config.filter_parameters |= [/\Ahd\z/]
-# The sign-up page (Inclamo::WebsiteSignUp): the website a person names, and the
-# captcha's answer, which its script sends under two names.
-Rails.application.config.filter_parameters |= ['sign_up.website', /\A(?:h-captcha|g-recaptcha)-response\z/]
+# The sign-up page (Inclamo::WebsiteSignUp): the website and the e-mail a person
+# names, and the captcha's answer, which its script sends under two names. The
+# secret of a letter's link and the password sent with it are hidden by
+# Chatwoot's own names (`secret`, `password`).
+Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', /\A(?:h-captcha|g-recaptcha)-response\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -210,7 +212,13 @@ end
 
 # Chatwoot looks a new user's picture up in a job that is given their email,
 # and ActiveJob writes a job's arguments to the log. Nobody's email is there.
-Rails.application.config.to_prepare { Avatar::AvatarFromGravatarJob.log_arguments = false }
+# Queued for a user whose making was undone after all (a sign-up on a day whose
+# accounts are made), it would find nobody and write its arguments itself, so it
+# is queued once there is a user.
+Rails.application.config.to_prepare do
+  Avatar::AvatarFromGravatarJob.log_arguments = false
+  Avatar::AvatarFromGravatarJob.enqueue_after_transaction_commit = :always
+end
 
 # A deleted user's mailbox is forgotten where their website account is recorded.
 Rails.application.config.to_prepare { User.include(Inclamo::WebsiteAccount::Owner) }

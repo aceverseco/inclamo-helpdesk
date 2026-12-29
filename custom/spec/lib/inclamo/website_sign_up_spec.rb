@@ -16,6 +16,9 @@ RSpec.describe Inclamo::WebsiteSignUp do
       INCLAMO_SIGNUP_CAPTCHA_SECRET: 'captcha-secret-for-specs', INCLAMO_SIGNUP_TERMS_URL: 'https://terms.example.test/website',
       INCLAMO_SIGNUP_TERMS_VERSION: 'version-for-specs', INCLAMO_SIGNUP_PRIVACY_URL: 'https://terms.example.test/privacy' }
   end
+  let(:of_email) do
+    { INCLAMO_SIGNUP_EMAIL: 'true', SMTP_ADDRESS: 'mail-server.example.test', MAILER_SENDER_EMAIL: 'Example Helpdesk <hello@example.test>' }
+  end
   let(:names) { values.keys.map(&:to_s) }
   let(:task) do
     Rake::Task.define_task(:environment) unless Rake::Task.task_defined?(:environment)
@@ -26,7 +29,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
   around do |example|
     enabled = Rack::Attack.enabled
     Rack::Attack.enabled = true
-    with_modified_env(of_google.merge(values)) { example.run }
+    with_modified_env(of_google.merge(values).merge(of_email.transform_values { nil })) { example.run }
   ensure
     Rack::Attack.enabled = enabled
   end
@@ -37,14 +40,17 @@ RSpec.describe Inclamo::WebsiteSignUp do
   end
 
   # Runs the command: after the lines of signing in with Google it names each
-  # setting, `missing` as the one that is not there, and never a value.
-  def expect_status(state, missing: nil)
-    lines = names.map { |name| "#{name}: #{name == missing ? 'missing' : 'set'}" } +
-            ["Website sign-up with Google is #{state}.", 'Health check backup: good', 'Health check restore_test: failing']
+  # setting, those in `missing` as the ones that are not there, and never a
+  # value.
+  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s))
+    line = ->(name) { "#{name}: #{missing.include?(name.to_s) ? 'missing' : 'set'}" }
+    lines = names.map(&line) + ["Website sign-up with Google is #{state}."] +
+            of_email.keys.map(&line) + ["Website sign-up by e-mail is #{by_email}."] +
+            ['Health check backup: good', 'Health check restore_test: failing']
     task.reenable
 
     expect { task.invoke }.to output("#{(Inclamo::GoogleSignIn.status + lines).join("\n")}\n").to_stdout
-    values.except(:INCLAMO_SIGNUP_GOOGLE).each_value { |value| expect(lines.join).not_to include(value) }
+    values.merge(of_email).except(:INCLAMO_SIGNUP_GOOGLE, :INCLAMO_SIGNUP_EMAIL).each_value { |value| expect(lines.join).not_to include(value) }
   end
 
   it 'is open with everything set, and the command says so without a value, with the two health checks' do
@@ -57,7 +63,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
 
     with_modified_env(names.index_with { nil }) do
       expect(described_class).not_to be_open
-      expect(described_class.settings.values).to all(be(false))
+      expect(described_class.settings.values + described_class.email_settings.values).to all(be(false))
       described_class.warn_when_it_stays_closed
     end
 
@@ -70,7 +76,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
       [nil, ' '].each do |nothing|
         with_modified_env(name => nothing) do
           expect(described_class).not_to be_open
-          expect_status('closed', missing: name)
+          expect_status('closed', missing: [name, *of_email.keys.map(&:to_s)])
         end
       end
     end
@@ -88,6 +94,65 @@ RSpec.describe Inclamo::WebsiteSignUp do
   it 'is switched on by one word and nothing like it' do
     ['false', '1', 'yes', 'TRUE', 'true '].each do |word|
       with_modified_env(INCLAMO_SIGNUP_GOOGLE: word) { expect(described_class.open?).to be(word.strip == 'true') }
+    end
+  end
+
+  describe 'the way by e-mail' do
+    around { |example| with_modified_env(of_email) { example.run } }
+
+    def ways
+      [described_class.google_open?, described_class.email_open?, described_class.open?]
+    end
+
+    it 'is open next to the one with Google, and the command names both' do
+      expect(ways).to eq([true, true, true])
+      expect_status('open', by_email: 'open', missing: [])
+    end
+
+    it 'needs nothing of Google\'s client nor its switch, and neither way opens or closes the other' do
+      %i[INCLAMO_GOOGLE_CLIENT_ID INCLAMO_GOOGLE_CLIENT_SECRET INCLAMO_SIGNUP_GOOGLE].each do |name|
+        with_modified_env(name => nil) { expect(ways).to eq([false, true, true]) }
+      end
+      with_modified_env(INCLAMO_SIGNUP_EMAIL: nil) { expect(ways).to eq([true, false, true]) }
+      with_modified_env(INCLAMO_SIGNUP_EMAIL: nil, INCLAMO_SIGNUP_GOOGLE: nil) { expect(ways).to eq([false, false, false]) }
+    end
+
+    %w[INCLAMO_SIGNUP_EMAIL SMTP_ADDRESS MAILER_SENDER_EMAIL].each do |name|
+      it "is closed without #{name}, which the command names, and the one with Google stays open" do
+        [nil, ' '].each do |nothing|
+          with_modified_env(name => nothing) do
+            expect(ways).to eq([true, false, true])
+            expect_status('open', by_email: 'closed', missing: [name])
+          end
+        end
+      end
+    end
+
+    it 'is closed without what both ways need' do
+      (%i[INCLAMO_APP_PROVISIONING_SECRET] + values.keys.without(:INCLAMO_SIGNUP_GOOGLE)).each do |name|
+        with_modified_env(name => nil) { expect(ways).to eq([false, false, false]) }
+      end
+      Rack::Attack.enabled = false
+      expect(ways).to eq([false, false, false])
+    end
+
+    it 'is switched on by one word, and sends from nothing but an address' do
+      ['false', '1', 'yes', 'TRUE'].each { |word| with_modified_env(INCLAMO_SIGNUP_EMAIL: word) { expect(described_class).not_to be_email_open } }
+      ['Example Helpdesk', 'hello@', '<<', 'Example <hello>'].each do |sender|
+        with_modified_env(MAILER_SENDER_EMAIL: sender) { expect(described_class.email_settings).to include('MAILER_SENDER_EMAIL' => false) }
+      end
+      with_modified_env(MAILER_SENDER_EMAIL: 'hello@example.test') { expect(described_class).to be_email_open }
+    end
+
+    it 'is named in the log when the process starts, by itself, when it was switched on and stays closed' do
+      allow(Rails.logger).to receive(:warn)
+
+      described_class.warn_when_it_stays_closed
+      with_modified_env(INCLAMO_SIGNUP_EMAIL: nil, SMTP_ADDRESS: nil) { described_class.warn_when_it_stays_closed }
+      expect(Rails.logger).not_to have_received(:warn)
+      with_modified_env(SMTP_ADDRESS: nil, INCLAMO_SIGNUP_GOOGLE: nil) { described_class.warn_when_it_stays_closed }
+
+      expect(Rails.logger).to have_received(:warn).with('[inclamo sign-up] by e-mail closed, missing: SMTP_ADDRESS').once
     end
   end
 
@@ -146,6 +211,8 @@ RSpec.describe Inclamo::WebsiteSignUp do
   end
 
   it 'loads every file under the name the autoloader expects' do
-    expect { Rails.autoloaders.main.eager_load_dir(Rails.root.join('custom/lib/inclamo/website_sign_up').to_s) }.not_to raise_error
+    %w[lib app/jobs app/mailers].each do |place|
+      expect { Rails.autoloaders.main.eager_load_dir(Rails.root.join("custom/#{place}/inclamo/website_sign_up").to_s) }.not_to raise_error
+    end
   end
 end

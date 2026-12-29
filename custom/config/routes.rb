@@ -57,7 +57,16 @@ end
 # operator opened it. Google sends the browser back to the address above.
 constraints(->(_request) { Inclamo::WebsiteSignUp.open? }) do
   get '/inclamo/sign-up', to: 'inclamo/website_sign_up#show', format: false
+end
+constraints(->(_request) { Inclamo::WebsiteSignUp.google_open? }) do
   post '/inclamo/sign-up/google', to: 'inclamo/website_sign_up#google', format: false
+end
+# By e-mail: the request for a letter, the page its link opens, whose secret
+# InclamoSecretPath has taken out of the path, and the password sent from there.
+constraints(->(_request) { Inclamo::WebsiteSignUp.email_open? }) do
+  post '/inclamo/sign-up/email', to: 'inclamo/website_sign_up#email', format: false
+  get '/inclamo/sign-up/confirm', to: 'inclamo/website_sign_up_confirmation#show', format: false
+  post '/inclamo/sign-up/confirm', to: 'inclamo/website_sign_up_confirmation#create', format: false
 end
 
 # Signed delivery of validated website-widget images.

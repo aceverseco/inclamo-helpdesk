@@ -12,12 +12,15 @@ module Inclamo
     #      store;
     #   3. the login page would refuse the user: :refused;
     #   4. they have an account of their own: nothing is made;
-    #   5. the address is a throw-away one or of a domain the operator blocked:
+    #   5. their mailbox has a website account under another spelling of the
+    #      address: they are its user, and nothing is made. Google runs the
+    #      mailbox, so both spellings are one person's;
+    #   6. the address is a throw-away one or of a domain the operator blocked:
     #      :throw_away;
-    #   6. today's accounts are made: :too_many_today, and the operator is told;
-    #   7. an account is made for them, for the website and in the language they
+    #   7. today's accounts are made: :too_many_today, and the operator is told;
+    #   8. an account is made for them, for the website and in the language they
     #      gave on the page.
-    # After 4 and 7 they come in as from the login page (GoogleSignIn::
+    # After 4, 5 and 8 they come in as from the login page (GoogleSignIn::
     # Admission.way_in), to their own account.
     #
     # What makes a user nobody confirmed safe, what an account of one's own is
@@ -38,6 +41,21 @@ module Inclamo
         end
       end
 
+      # Chatwoot's own check of a registration's address: throw-away services,
+      # and the domains the operator blocked. It may look the domain up.
+      def self.throw_away?(email)
+        Account::SignUpEmailValidationService.new(email).perform
+        false
+      rescue CustomExceptions::Account::InvalidEmail
+        true
+      end
+
+      # As a visit to the account does it, so they see it before those they were
+      # invited to, also when a second factor is asked for first.
+      def self.open_first(account, user)
+        user.account_users.find_by!(account_id: account.id).update!(active_at: Time.current)
+      end
+
       # `carried` is what the page gave the attempt (Form#carried), with string
       # keys.
       def initialize(identity, carried)
@@ -51,7 +69,9 @@ module Inclamo
 
         own = account_of_their_own
         user = own.user.reload
-        open_first(own.account, user)
+        return Result.new(outcome: :refused, user: user) unless user.active_for_authentication?
+
+        Admission.open_first(own.account, user)
         Result.new(outcome: GoogleSignIn::Admission.way_in(user), user: user, made: own.made?)
       rescue NotMade => e
         DailyLimit.alarm if e.outcome == :too_many_today
@@ -65,7 +85,7 @@ module Inclamo
       private
 
       def refused_before
-        return :closed unless WebsiteSignUp.open?
+        return :closed unless WebsiteSignUp.google_open?
         return :other_mailbox unless @identity.google_mailbox?
 
         :refused if login_page_refuses?
@@ -79,31 +99,26 @@ module Inclamo
       end
 
       def account_of_their_own
-        # Asked before the transaction: it may look the domain up.
-        throw_away = throw_away?
+        # Asked before the transaction, since it may look the domain up.
+        throw_away = Admission.throw_away?(@identity.email)
         maker = Provisioning::WebsiteAccountForProvedEmail.new(
           email: @identity.email, name: @identity.name, website_url: @carried.fetch('website'), language: @carried.fetch('language'),
           made_via: 'google', terms: { version: @carried.fetch('terms_version'), accepted_at: Time.zone.parse(@carried.fetch('terms_accepted_at')) }
         )
+        known = nil
         maker.call do
+          # Its lock comes first: of two spellings of one mailbox at the same
+          # moment the second then finds the account of the first.
+          full = DailyLimit.reached?
+          known = WebsiteAccount.of_mailbox(@identity.email)
+          raise NotMade, :known if known
           raise NotMade, :throw_away if throw_away
-          raise NotMade, :too_many_today if DailyLimit.reached?
+          raise NotMade, :too_many_today if full
         end
-      end
+      rescue NotMade
+        raise unless known
 
-      # Chatwoot's own check of a registration's address: throw-away services,
-      # and the domains the operator blocked.
-      def throw_away?
-        Account::SignUpEmailValidationService.new(@identity.email).perform
-        false
-      rescue CustomExceptions::Account::InvalidEmail
-        true
-      end
-
-      # As a visit to the account does it, so they see it before those they were
-      # invited to, also when a second factor is asked for first.
-      def open_first(account, user)
-        user.account_users.find_by!(account_id: account.id).update!(active_at: Time.current)
+        Provisioning::WebsiteAccountForProvedEmail::Result.new(outcome: 'existed', account: known.account, user: known.user)
       end
     end
   end

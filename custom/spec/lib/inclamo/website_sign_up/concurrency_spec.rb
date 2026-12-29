@@ -2,12 +2,14 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/at_once')
-require Rails.root.join('custom/spec/support/website_sign_up_requests')
+require Rails.root.join('custom/spec/support/sign_up_by_email_requests')
 
 # Two people, or one person twice, at the same moment. Each has a database
 # connection of its own and has to see the other's commit, so these examples
 # run outside a transaction and remove what they made.
 RSpec.describe Inclamo::WebsiteSignUp::Admission do
+  include SignUpByEmailRequests
+
   self.use_transactional_tests = false
 
   let(:key) { SecureRandom.hex(4) }
@@ -30,6 +32,7 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
   before { allow(Resolv::DNS).to receive(:open).and_return([]) }
 
   after do
+    sign_up_keys.each { |key| Redis::Alfred.delete(key) }
     users = User.where(email: emails).to_a
     Inclamo::ProvisioningEvent.where(user_id: users.map(&:id)).delete_all
     accounts.to_a.each do |account|
@@ -45,6 +48,15 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
     identity = instance_double(Inclamo::GoogleSignIn::Identity, email: email, name: 'Alex Example', google_mailbox?: true)
     carried = { 'website' => "https://#{host}", 'language' => 'en', 'terms_version' => '2026-12', 'terms_accepted_at' => Time.current.iso8601 }
     -> { described_class.new(identity, carried).call }
+  end
+
+  # The press of the button on a letter's page. The link is read here: each
+  # thread's Redis of the specs may be another one.
+  def press(email, host, password = 'OwnPassword1!')
+    given = { website: "https://#{host}", language: 'en', terms_version: '2026-12', terms_accepted_at: Time.current.iso8601 }
+    registrations = Inclamo::WebsiteSignUp::Registration
+    confirmation = Inclamo::WebsiteSignUp::Confirmation.new(registrations.waiting(registrations.ask(email, given)).link, password)
+    -> { confirmation.call }
   end
 
   # The first is held inside its transaction, before its account is made, so
@@ -75,5 +87,37 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
     expect(second.user).to eq(first.user)
     expect(accounts.sole.name).to eq(hosts.first)
     expect(AccountUser.where(user_id: first.user.id).sole).to have_attributes(account_id: accounts.sole.id, active_at: be_present)
+  end
+
+  describe 'by e-mail' do
+    it 'makes one user and one account for two presses, with the password of the first' do
+      first, second = both_at_once(press(emails.first, hosts.first), press(emails.first, hosts.last, 'AnotherPassword1!'))
+
+      expect([first, second].map(&:outcome)).to eq(%i[signed_in known])
+      expect(accounts.sole.name).to eq(hosts.first)
+      user = User.where(email: emails.first).sole
+      expect([user.valid_password?('OwnPassword1!'), user.valid_password?('AnotherPassword1!')]).to eq([true, false])
+    end
+
+    it 'makes one account for two letters to two spellings of one mailbox' do
+      emails.replace(["first-#{key}@gmail.com", "fi.rst-#{key}+shop@gmail.com"])
+
+      first, second = both_at_once(press(emails.first, hosts.first), press(emails.last, hosts.last))
+
+      expect([first, second].map(&:outcome)).to eq(%i[signed_in known])
+      expect(accounts.sole.name).to eq(hosts.first)
+      expect(User.where(email: emails).pluck(:email)).to eq([emails.first])
+    end
+
+    it 'makes one account for a person who comes both ways, whichever is first' do
+      first, second = both_at_once(attempt(emails.first, hosts.first), press(emails.first, hosts.last))
+      expect([first, second].map(&:outcome)).to eq(%i[signed_in known])
+      expect(User.find_by!(email: emails.first)).not_to be_valid_password('OwnPassword1!')
+
+      first, second = both_at_once(press(emails.last, hosts.last), attempt(emails.last, hosts.last))
+      expect([first, second].map(&:outcome)).to eq(%i[signed_in signed_in])
+      expect(first.user).to eq(second.user)
+      expect(accounts.pluck(:name)).to match_array(hosts)
+    end
   end
 end

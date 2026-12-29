@@ -1,0 +1,115 @@
+# frozen_string_literal: true
+
+# What the link in a sign-up letter opens (capability website-sign-up,
+# Inclamo::WebsiteSignUp::Confirmation): a page that names the e-mail and asks
+# for a password, and the account made from it. While signing up by e-mail is
+# closed neither address is known (custom/config/routes.rb).
+#
+# The link's secret never reaches the router or the request log:
+# InclamoSecretPath takes it out of the path, marks every answer here not to be
+# cached and to send no referrer, and leaves the secret in the environment. The
+# page's form sends it on under a name the log hides.
+#
+# Opening the link makes nothing, whoever opens it: mail services open links
+# before the person does. Every way on is a bare Location, as `redirect_to`
+# would write it to the log.
+class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
+  layout false
+
+  # A page that sends no referrer names no origin either, so its own form comes
+  # with "null", which Rails takes for another site's. The form's token is asked
+  # for all the same.
+  self.forgery_protection_origin_check = false
+
+  # The form is another visit's: the page is shown again with a token of this one.
+  rescue_from(ActionController::InvalidAuthenticityToken) { shown_again :form_unknown }
+
+  def show
+    return head(:no_content) if request.head?
+
+    @secret = request.env[InclamoSecretPath::SIGN_UP_SECRET]
+    registration ? draw : turn_away(sign_up::Registration.missing(@secret))
+  end
+
+  def create
+    @secret = field(:secret)
+    confirmation = sign_up::Confirmation.new(@secret, field(:password))
+    @registration = confirmation.registration
+    result = confirmation.call
+    case result.outcome
+    when :signed_in then start_session(result)
+    when :known, :second_factor then go_to_login_page(result.outcome, result)
+    when :password_refused then draw notice: :password_refused, lacking: result.lacking, status: refused(:password_refused)
+    when :not_made then shown_again(:not_made)
+    else turn_away(result.outcome)
+    end
+  end
+
+  private
+
+  def sign_up
+    Inclamo::WebsiteSignUp
+  end
+
+  # The page's form as a person's browser sends it; nothing else is read.
+  def field(name)
+    fields = params[:sign_up]
+    fields[name] if fields.is_a?(ActionController::Parameters) && fields[name].is_a?(String)
+  end
+
+  def registration
+    @registration ||= sign_up::Registration.of_link(@secret)
+  end
+
+  def shown_again(outcome)
+    @secret ||= field(:secret)
+    return turn_away(sign_up::Registration.missing(@secret)) unless registration
+
+    draw notice: :try_again, status: refused(outcome)
+  end
+
+  def refused(outcome)
+    sign_up.note outcome
+    :unprocessable_entity
+  end
+
+  def draw(notice: nil, lacking: [], status: :ok)
+    page = { email: registration.email, language: registration.language, secret: @secret, notice: notice, lacking: lacking }
+    I18n.with_locale(registration.language) { render 'inclamo/website_sign_up/confirm', formats: [:html], status: status, locals: page }
+  end
+
+  # To the sign-up page, which says why and lets them start again. Whoever used
+  # the link has an account: to the login page, which opens the dashboard for
+  # one who is signed in still.
+  def turn_away(outcome)
+    sign_up.note outcome
+    page = outcome == :link_used ? Inclamo::GoogleSignIn.login_page : sign_up.page_after(outcome, language: registration&.language)
+    head :found, location: page
+  end
+
+  # A session this browser still has may be another user's, and the login page
+  # would not be shown to it.
+  def go_to_login_page(outcome, result)
+    cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
+    note outcome, result
+    head :found, location: Inclamo::GoogleSignIn.login_page
+  end
+
+  # An ordinary session of the dashboard, as the way back from Google gives one
+  # (Inclamo::GoogleSignInController).
+  def start_session(result)
+    user = result.user
+    return go_to_login_page(:refused, result) unless catch(:warden) { sign_in(:user, user, store: false, bypass: false) && true } == true
+
+    session = Inclamo::Provisioning::EntrySession
+    headers = session.start(user, request)
+    cookies[session::SESSION_COOKIE] = session.cookie(headers, request)
+    note :signed_in, result
+    head :found, location: "/app/accounts/#{user.active_account_user.account_id}/dashboard"
+  end
+
+  def note(outcome, result)
+    user = result.user
+    sign_up.note outcome, user_id: user&.id, account_id: user&.active_account_user&.account_id, made: result.made
+  end
+end
