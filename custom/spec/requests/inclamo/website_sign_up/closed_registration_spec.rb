@@ -40,6 +40,12 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
     response
   end
 
+  def register_with_the_library(**changed)
+    post '/auth', params: { email: email, password: password, password_confirmation: password, confirm_success_url: 'http://www.example.com' }
+      .merge(changed), as: :json
+    [response.status, response.media_type]
+  end
+
   def come_from_google(**params)
     get '/omniauth/google_oauth2/callback', params: params
     follow_redirect!
@@ -64,6 +70,17 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
         expect(response).to have_http_status(:not_found)
         expect(User.from_email(email)).to be_nil
       end
+    end
+
+    it 'has no address for the sign-in library\'s own registration, whoever\'s e-mail it is given' do
+      create(:user, email: 'known@example.test')
+      answers = on(:hosted) do
+        [email, 'known@example.test', nil].map { |one| register_with_the_library(email: one) }
+      end
+
+      post '/no/such/address', as: :json
+      expect(answers.uniq).to eq([[404, response.media_type]])
+      expect(User.pluck(:email)).to eq(['known@example.test'])
     end
 
     it 'makes nobody and nothing by Chatwoot\'s way through Google, which says there is no account' do
@@ -123,6 +140,15 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
         expect(response).to have_http_status(:ok)
         expect(AccountBuilder).to have_received(:new).with(hash_including(email: email)).once
       end
+    end
+
+    # With nothing in it: once it is given an address, the library changes how
+    # the user model works, for the examples after this one too.
+    it 'has the address of the sign-in library\'s own registration' do
+      on(:own) { post '/auth', as: :json }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['errors']).to eq([I18n.t('errors.messages.validate_sign_up_params')])
     end
 
     # Chatwoot gives its builder no password on this way, which the builder does

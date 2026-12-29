@@ -231,6 +231,7 @@ Rails.application.config.to_prepare do
   GlobalConfigService.singleton_class.prepend(Inclamo::ClosedRegistration::Setting)
   Api::V1::AccountsController.prepend(Inclamo::ClosedRegistration::Form)
   DeviseOverrides::OmniauthCallbacksController.prepend(Inclamo::ClosedRegistration::Google)
+  DeviseTokenAuth::RegistrationsController.prepend(Inclamo::ClosedRegistration::Library)
   DashboardController.prepend(Inclamo::WebsiteSignUp::LoginPageConfig)
 end
 

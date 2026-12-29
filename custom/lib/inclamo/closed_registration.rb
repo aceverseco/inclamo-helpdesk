@@ -33,5 +33,17 @@ module Inclamo
         !Provisioning.enabled? && super
       end
     end
+
+    # DeviseTokenAuth::RegistrationsController, the sign-in library's own, which
+    # no page uses: what it asks first of a new registration.
+    module Library
+      private
+
+      def validate_sign_up_params
+        raise ActionController::RoutingError, 'Not Found' if Provisioning.enabled?
+
+        super
+      end
+    end
   end
 end

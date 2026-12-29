@@ -143,6 +143,9 @@ test.describe("Chatwoot's own sign-up stays closed on a hosted installation", ()
       for (const version of ['v1', 'v2']) {
         expect(await register(hosted, version, { account_name: 'Walk-in', user_full_name: name, email, password: password('walk-in') }), version).toBe(404);
       }
+      // And the sign-in library's own.
+      const library = { name, email, password: password('walk-in'), password_confirmation: password('walk-in'), confirm_success_url: hosted };
+      expect(await statusOf(`${hosted}/auth`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(library) })).toBe(404);
       expect((await signInWith(email, password('walk-in'))).status).toBe(401);
     } finally {
       await setInConsole(browser, 'ENABLE_ACCOUNT_SIGNUP', 'false');

@@ -29,11 +29,11 @@ Creating an account on the sign-up page SHALL be possible only on a hosted insta
 
 ### Requirement: Chatwoot's own sign-up stays closed on a hosted installation
 
-On a hosted installation Chatwoot's own registration SHALL create no user and no account by any of its addresses, whatever the installation's stored setting for it says. On any other installation it SHALL be as Chatwoot has it.
+On a hosted installation Chatwoot's own registration, and that of the library it signs people in with, SHALL create no user and no account by any of its addresses and SHALL answer the same whoever's email it is given, whatever the installation's stored setting for it says. On any other installation it SHALL be as Chatwoot has it.
 
 #### Scenario: The stored setting is turned on
 
-- **WHEN** Chatwoot's sign-up setting is turned on in the super-admin console of a hosted installation, and a stranger sends a registration with an email and a password
+- **WHEN** Chatwoot's sign-up setting is turned on in the super-admin console of a hosted installation, and a stranger sends a registration with an email and a password to each of its addresses
 - **THEN** it is answered as not found and no user exists with that email
 
 ### Requirement: The sign-up page is ours
