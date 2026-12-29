@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/invitation_requests')
+require Rails.root.join('custom/db/migrate/20261229220000_create_inclamo_invitations')
 
 # How long an invitation is kept, and with whom it goes.
 RSpec.describe Inclamo::Invitation, type: :request do
@@ -49,5 +50,17 @@ RSpec.describe Inclamo::Invitation, type: :request do
     described_class.ask(account: account, inviter: admin, email: ' Sam@Example.Test ', role: :administrator)
 
     expect(described_class.sole).to have_attributes(email: 'sam@example.test', role: 'administrator', name: nil)
+  end
+
+  # A new image may run before its migrations; the example's transaction gives
+  # the table back.
+  it 'keeps nobody from coming and going while its table is not made yet' do
+    ActiveRecord::Migration.suppress_messages { CreateInclamoInvitations.new.migrate(:down) }
+
+    kai = member(account, 'kai@example.test')
+    expect(AccountUser.exists?(account: account, user: kai)).to be(true)
+    account.account_users.find_by!(user: kai).destroy!
+    sam.destroy!
+    expect(User.where(email: [kai.email, sam.email])).to contain_exactly(kai)
   end
 end

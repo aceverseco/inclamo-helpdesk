@@ -50,11 +50,19 @@ class Inclamo::Invitation < ApplicationRecord
     extend ActiveSupport::Concern
 
     included do
-      before_destroy { Inclamo::Invitation.where(email: email).delete_all }
+      before_destroy(if: -> { Inclamo::Invitation.kept? }) { Inclamo::Invitation.where(email: email).delete_all }
     end
   end
 
   class << self
+    # Until the migrations of a new version have run there may be no table, and
+    # nobody was asked then either: people come and go as before. The database is
+    # asked, not the model, which would remember that until the process starts
+    # again.
+    def kept?
+      connection.table_exists?(table_name)
+    end
+
     # Asks the person with that address, as an administrator wants it. Refused as
     # Chatwoot's own way of adding refuses: a full account, one who is in it, an
     # address that is none, and the account's letters of the day. `place` is what
