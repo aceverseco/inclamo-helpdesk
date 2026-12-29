@@ -51,7 +51,7 @@ module Inclamo
       def panel(conversation)
         dialog = dialog(conversation)
         { marketplace: { platform: platform, title: adapter ? adapter.title(dialog&.site) : platform,
-                         counterpart: adapter&.counterpart, subject: dialog&.subject&.to_h, **writers(dialog) } }
+                         counterpart: adapter&.counterpart, subject: dialog&.subject&.to_h, **writers(dialog), **key_notice } }
       end
 
       # `counterpart` is who writes to the shop: the buyer, or the platform's
@@ -65,6 +65,12 @@ module Inclamo
         return false if NEVER_ALLOWED.include?(what) || adapter.nil?
 
         adapter.rules.allows_automatic?(what)
+      end
+
+      # Everybody of the platform's who writes to the shop is one contact
+      # (Filing::OtherSide::SERVICE).
+      def one_contact?
+        adapter.present? && adapter.counterpart != :buyer
       end
 
       # The platforms are asked for messages, they do not send them.
@@ -94,6 +100,16 @@ module Inclamo
       def writers(dialog)
         authors = Authors.new(@connection).in_dialog(dialog)
         authors ? { connection_id: @connection.id, authors: authors.map(&:to_h) } : {}
+      end
+
+      # What whoever answers there should know of the shop's key, and only when
+      # there is something: that it ends soon, or that the platform refuses it. A
+      # shop connected by signing in has none.
+      def key_notice
+        return {} if adapter.nil? || adapter.oauth?
+        return { key_refused: true } if @connection.refused? && @connection.problem == 'key_refused'
+
+        { key_ends_in_days: @connection.key_ends_in_days }.compact
       end
 
       def dialog(conversation)

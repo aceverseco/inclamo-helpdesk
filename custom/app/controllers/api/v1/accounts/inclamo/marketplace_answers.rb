@@ -13,12 +13,11 @@ module Api::V1::Accounts::Inclamo::MarketplaceAnswers
   def refuse(refusal, platform)
     adapter = ::Inclamo::Marketplaces.adapter_class(platform)
     sentence = sentence_of(refusal.code, adapter)
-    title = adapter&.title
-    words = { platform: ::Inclamo::Marketplaces.name_for(sentence, I18n.locale, title) }
+    words = { platform: adapter&.title_for(sentence, I18n.locale), days: adapter&.key_days }
     words[:right] = right_name(platform, refusal.right) if refusal.code == :right_missing
     words[:field] = I18n.t("inclamo.marketplaces.fields.#{refusal.field}", default: refusal.field) if refusal.field
     render json: { error: refusal.code, message: I18n.interpolate(sentence, words),
-                   right: words[:right], field: refusal.field }.compact,
+                   right: words[:right], field: refusal.field, days: (words[:days] if refusal.code == :day_impossible) }.compact,
            status: refusal.code == :no_answer ? :bad_gateway : :unprocessable_entity
   end
 

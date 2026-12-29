@@ -48,6 +48,14 @@ const WORDS = {
     advertNumber: 'OLX: advert 6101',
     platform_operator: "The marketplace's operator writes here, not the buyer.",
     platform_support: "The marketplace's support writes here, not the buyer.",
+    refused: 'Prom.ua no longer accepts the key. Messages do not come in and replies do not leave until an administrator enters a new one.',
+    ends: {
+      14: 'The Prom.ua key ends in 14 days. An administrator should replace it.',
+      2: 'The Prom.ua key ends in 2 days. An administrator should replace it.',
+      1: 'The Prom.ua key ends tomorrow. An administrator should replace it.',
+      0: 'The Prom.ua key ends today. An administrator should replace it.',
+      '-1': 'By the date entered with it, the Prom.ua key has ended. An administrator should replace it.',
+    },
   },
   uk: {
     order: 'Prom.ua: замовлення 1047',
@@ -57,6 +65,14 @@ const WORDS = {
     advertNumber: 'OLX: оголошення 6101',
     platform_operator: 'Тут пише оператор маркетплейсу, а не покупець.',
     platform_support: 'Тут пише підтримка маркетплейсу, а не покупець.',
+    refused: 'Prom.ua більше не приймає ключ. Повідомлення не надходять і відповіді не надсилаються, доки адміністратор не введе новий.',
+    ends: {
+      14: 'Ключ Prom.ua діє ще 14 днів. Адміністратору слід його замінити.',
+      2: 'Ключ Prom.ua діє ще 2 дні. Адміністратору слід його замінити.',
+      1: 'Термін дії ключа Prom.ua закінчується завтра. Адміністратору слід його замінити.',
+      0: 'Термін дії ключа Prom.ua закінчується сьогодні. Адміністратору слід його замінити.',
+      '-1': 'За вказаною датою термін дії ключа Prom.ua минув. Адміністратору слід його замінити.',
+    },
   },
 };
 
@@ -99,6 +115,19 @@ describe.each(Object.entries(WORDS))('the section of a marketplace conversation 
 
   it.each(['platform_operator', 'platform_support'])('says that the buyer is not on the other side: %s', async counterpart => {
     expect((await show(ORDER, { counterpart })).counterpart.text()).toBe(words[counterpart]);
+  });
+
+  it.each(Object.keys(WORDS.en.ends))('says when the key of the shop ends: in %s days', async days => {
+    const { section } = await show(ORDER, { key_ends_in_days: Number(days) });
+
+    expect(byId(section, 'inclamo-marketplace-key').text()).toBe(words.ends[days]);
+  });
+
+  it('says that the marketplace refuses the key, and no more of its end', async () => {
+    const { section } = await show(ORDER, { key_refused: true });
+
+    expect(byId(section, 'inclamo-marketplace-key').text()).toBe(words.refused);
+    expect(section.text()).toContain(words.order);
   });
 });
 

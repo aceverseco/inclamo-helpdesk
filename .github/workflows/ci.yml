@@ -115,6 +115,17 @@ jobs:
           ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ci-only-deterministic-key-000000000
           ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ci-only-key-derivation-salt-0000000
 
+      # It counts the events of a conversation. Specs of the overlay that prepare
+      # the application again register Chatwoot's listeners once more for the rest
+      # of their process, so it has a process of its own.
+      - name: Run Chatwoot's specs of a conversation
+        working-directory: build/chatwoot
+        run: bundle exec rspec --format progress spec/models/conversation_spec.rb
+        env:
+          ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ci-only-primary-key-0000000000000000
+          ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ci-only-deterministic-key-000000000
+          ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ci-only-key-derivation-salt-0000000
+
   graphql:
     name: Shopify documents match the schema, fixtures hold no real people
     runs-on: ubuntu-latest
@@ -153,7 +164,7 @@ jobs:
       - name: The stand-in Meta pages and refuses as Meta's pages say
         run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/whatsapp.test.mjs
       - name: The stand-in marketplaces answer and refuse as the platforms' pages say
-        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/epicentr.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
+        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/epicentr.test.mjs e2e/stand-in-marketplaces/monomarket.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

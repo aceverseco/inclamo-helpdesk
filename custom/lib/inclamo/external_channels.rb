@@ -35,6 +35,9 @@ module Inclamo
   #                          read here some time after it was given, so that
   #                          reports go by the platform's times (AnswerTimes); an
   #                          entry that is told of it at once need not answer;
+  #   one_contact?           whether everybody who writes there is one contact, so
+  #                          that none of them can be muted alone; an entry whose
+  #                          buyers are contacts of their own need not answer;
   #   reply_written!(message)  a reply was written, or Retry was pressed: its job
   #                          is about to be queued, and may be lost; an entry that
   #                          does not look after it need not answer;
@@ -70,6 +73,11 @@ module Inclamo
     def answers_read_later?(inbox)
       entry = self.for(inbox)
       entry.respond_to?(:answers_read_later?) && entry.answers_read_later?
+    end
+
+    def one_contact?(inbox)
+      entry = self.for(inbox)
+      entry.respond_to?(:one_contact?) && entry.one_contact?
     end
 
     # In the transaction that saves the reply, so it is quick and never fails.

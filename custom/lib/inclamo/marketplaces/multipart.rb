@@ -22,10 +22,11 @@ module Inclamo
         part("name=\"#{name}\"", type, content)
       end
 
-      # The name goes as it is but for what would end it.
+      # The name goes as it is but for what would end it. The file is read here,
+      # before the call begins: whatever our storage has against it, nothing left.
       def file(field, file)
         name = file.name.to_s.scrub.gsub(/["\\[:cntrl:]]/, '_').presence || 'file'
-        part("name=\"#{field}\"; filename=\"#{name}\"", file.content_type, file.open(&:read))
+        part("name=\"#{field}\"; filename=\"#{name}\"", file.content_type, content_of(file))
       end
 
       def to_s
@@ -38,6 +39,13 @@ module Inclamo
       end
 
       private
+
+      # The words of these errors may name the file.
+      def content_of(file)
+        file.open(&:read)
+      rescue StandardError
+        raise Error::Refused.new('a file of the reply could not be read', reason: :file_missing), cause: nil
+      end
 
       def part(disposition, type, content)
         @body << "--#{@boundary}\r\nContent-Disposition: form-data; #{disposition}\r\nContent-Type: #{type}\r\n\r\n".b << content.b << "\r\n".b

@@ -9,9 +9,13 @@ module Inclamo
     # marked as failed with the reason: a person must not take it for sent.
     class SendService < ::Base::SendOnChannelService
       # How often a reply comes again, a second or more apart, for its files and
-      # for whoever has the dialog's turn. For a reply before it, it comes as
-      # long as that one does.
-      TIMES = { files: 10, turn: 100 }.freeze
+      # for whoever has the dialog's turn, and when a call of the platform is used
+      # up for a moment (MethodBudget). For a reply before it, it comes as long as
+      # that one does.
+      TIMES = { files: 10, turn: 100, calls: 10 }.freeze
+      # Where many replies wait for one call, each of them comes soon and finds it
+      # used up again.
+      BETWEEN_CALLS = 20 # seconds
       COMES_AGAIN = 'inclamo:marketplace:again:%<reason>s:%<id>d'
 
       private
@@ -77,6 +81,9 @@ module Inclamo
 
         Sending::Courier.new(message, thread.reload, adapter, turn).call
         nil
+      rescue Error::MethodOverBudget => e
+        @used_up = e
+        :calls
       end
 
       # Chatwoot stores the files of a reply after it has queued this job, which
@@ -94,13 +101,20 @@ module Inclamo
         times = again(reason)
         if too_often?(reason)
           ::Redis::Alfred.delete(times)
+          raise NotSent.for(@used_up, adapter) if reason == :calls
+
           return outcome.given_up!
         end
 
         ::Redis::Alfred.incr(times)
         ::Redis::Alfred.expire(times, 1.hour.to_i)
         Sending::Promise.renew!(@thread, message.id)
-        SendReplyJob.set(wait: 1.second).perform_later(message.id)
+        SendReplyJob.set(wait: reason == :calls ? until_calls : 1.second).perform_later(message.id)
+      end
+
+      # No longer than Promise.before? takes a reply for one that is coming.
+      def until_calls
+        Pace.own(@used_up.retry_after.clamp(BETWEEN_CALLS, MethodBudget::WINDOW)).seconds
       end
 
       def too_often?(reason)

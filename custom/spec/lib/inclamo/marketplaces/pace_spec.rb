@@ -62,6 +62,11 @@ RSpec.describe Inclamo::Marketplaces::Pace do
       expect(after(errors::Throttled.new(retry_after: 0)).first).to be >= 1
     end
 
+    # A method's calls come back one after another, and not with the minute.
+    it 'goes on when the first call of a method is a minute old' do
+      expect(after(errors::MethodOverBudget.new(retry_after: 4))).to match([be_between(4, 4.1), be_between(4.3, 4.4)])
+    end
+
     it 'goes on in the next minute where it named nothing or the budget is used up, not all at once' do
       [errors::Throttled.new, errors::OverBudget.new(retry_after: 40)].each do |error|
         expect(after(error)).to match([be_between(40, 43), be_between(57, 60)])

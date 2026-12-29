@@ -46,48 +46,48 @@ class MarketplacesAPI extends ApiClient {
 
 export const marketplacesApi = new MarketplacesAPI();
 
-// The end of a key is announced from this many days before it.
-export const KEY_NOTICE_DAYS = 14;
-
-// Whole days from today to a day without a time ("2026-12-31"), both as the
-// administrator's calendar has them. Below zero: the day has passed.
-export const daysUntil = day => {
-  const [year, month, dayOfMonth] = day.split('-').map(Number);
-  const now = new Date();
-  return Math.round((Date.UTC(year, month - 1, dayOfMonth) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
-};
-
-// Such a day in words. On its own it would be read as midnight in Greenwich,
-// which west of it is still the day before.
-export const dayText = day => date(`${day}T00:00`);
-
-// What to say of a key that ends soon or has ended; '' while there is time.
-export const endNotice = day => {
-  if (!day) return '';
-  const days = daysUntil(day);
-  if (days > KEY_NOTICE_DAYS) return '';
-  if (days < 0) return t('MARKETPLACES.ENDS.PASSED');
-  if (days === 0) return t('MARKETPLACES.ENDS.TODAY');
-  return days === 1 ? t('MARKETPLACES.ENDS.TOMORROW') : t('MARKETPLACES.ENDS.SOON', { days });
-};
-
 // A platform ({ key, title }) as the language of the page writes its name, for
 // where it stands alone.
 export const platformName = platform => {
   const own = `MARKETPLACES.PLATFORMS.${platform?.key}.NAME`;
   return has(own) ? t(own) : platform?.title;
 };
+// The platform of a shop, or of what the panel says of a conversation.
+const platformOf = ({ platform, title }) => ({ key: platform, title });
 // A text with {platform} in it: that name where the text begins with it. Further
 // on the name would need an ending, and stays as the platform writes it.
 const say = (key, platform, params = {}) => {
-  const first = t(key, { platform: '{platform}' }).startsWith('{platform}');
+  const first = t(key, { ...params, platform: '{platform}' }).startsWith('{platform}');
   return t(key, { ...params, platform: first ? platformName(platform) : platform?.title });
 };
 
-// Who writes to the shop there: in words of the platform's own, else by the side.
-export const counterpartText = (platform, side) => {
-  const own = `MARKETPLACES.PLATFORMS.${platform}.COUNTERPART`;
-  return t(has(own) ? own : `MARKETPLACES.COUNTERPART.${side}`);
+// The key of a platform's own text where it has one, else of the common text.
+const ownKey = (platform, name) => {
+  const own = `MARKETPLACES.PLATFORMS.${platform}.${name}`;
+  return has(own) ? own : `MARKETPLACES.${name}`;
+};
+
+// Who writes to the shop there, for a platform, a shop or the panel's answer.
+export const counterpartText = ({ platform, key, counterpart }) => t(ownKey(platform || key, `COUNTERPART.${counterpart}`));
+
+// The day a key ends ("2026-12-31") in words. On its own it would be read as
+// midnight in Greenwich, which west of it is still the day before.
+export const dayText = day => date(`${day}T00:00`);
+
+const endOf = days => (days < 0 ? 'PASSED' : ['TODAY', 'TOMORROW'][days] || 'SOON');
+
+// What to say of a key that ends soon or has ended; '' while there is time. The
+// helpdesk counts the days, by the calendar of the marketplace and not of whoever
+// looks, and tells them when it is time.
+export const endNotice = ({ key_ends_in_days: days }) => (Number.isInteger(days) ? t(`MARKETPLACES.ENDS.${endOf(days)}`, { days }) : '');
+
+// The same beside a conversation, and that the platform refuses the key, for
+// whoever answers there: only an administrator can enter a new one. The panel's
+// answer tells it when it is time.
+export const keyNotice = marketplace => {
+  const { platform, key_ends_in_days: days, key_refused: refused } = marketplace;
+  if (!refused && !Number.isInteger(days)) return '';
+  return say(ownKey(platform, `KEY_NOTICE.${refused ? 'REFUSED' : endOf(days)}`), platformOf(marketplace), { days });
 };
 
 // The fields of a platform's form. The day the key ends is kept apart from the
@@ -105,17 +105,17 @@ export const keyAction = (connection, platform) => {
 // What a field is called: the platform's own word for it, else the common one,
 // else the name the platform's adapter gave it.
 export const fieldLabel = (platform, name) => {
-  if (name === dayField(platform)?.name || name === 'credential_expires_on') return t('MARKETPLACES.FIELDS.credential_expires_on');
-  return [`MARKETPLACES.PLATFORMS.${platform?.key}.FIELDS.${name}`, `MARKETPLACES.FIELDS.${name}`].filter(has).map(key => t(key))[0] || name;
+  const field = name === dayField(platform)?.name ? 'credential_expires_on' : name;
+  return [`MARKETPLACES.PLATFORMS.${platform?.key}.FIELDS.${field}`, `MARKETPLACES.FIELDS.${field}`].filter(has).map(key => t(key))[0] || name;
 };
 
 // Why the helpdesk refused, in the language of the page: in the platform's own
 // words where it has them, as where a right comes with a role and not alone. A
 // refusal the page does not know is told in the helpdesk's own words.
 export const explain = (failure, platform) => {
-  const { error, message, right, field } = failure.response?.data || {};
+  const { error, message, right, field, days } = failure.response?.data || {};
   const key = [`MARKETPLACES.PLATFORMS.${platform?.key}.ERRORS.${error}`, `MARKETPLACES.ERRORS.${error}`].find(has);
-  if (key) return say(key, platform, { right, field: field && fieldLabel(platform, field) });
+  if (key) return say(key, platform, { right, days, field: field && fieldLabel(platform, field) });
   return message || t('MARKETPLACES.FAILED');
 };
 
@@ -138,8 +138,7 @@ export const explainProblem = (connection, platform) => {
   const since = sites.filter(one => one.since && one.state === problem).map(one => one.since);
   const time = connection.problem_until || site?.since || since.sort().pop() || connection.problem_at;
   // A site has its own name, and not that of the marketplace it belongs to.
-  const named = site ? { title: site.title } : { key: connection.platform, title: connection.title };
-  return say(key, named, { right, time: dateTime(time) });
+  return say(key, site ? { title: site.title } : platformOf(connection), { right, time: dateTime(time) });
 };
 
 // What to say of a site the marketplace has never given anything of; '' where
@@ -189,11 +188,16 @@ export const signInResult = (code, { platform, shop }) => {
   };
 };
 
+// The title of a request of the platform's support, or ''. It is the request's
+// own, not that of the order or product the request is about.
+export const requestTitle = ({ counterpart, subject }) => (counterpart === 'platform_support' && subject?.title) || '';
+
 // What a dialog on a marketplace is about, in one line. Something this version
 // has no word for is called what the platform calls it.
 export const subjectText = ({ subject, ...marketplace }) => {
-  const platform = { key: marketplace.platform, title: marketplace.title };
-  const { type, id, title } = subject || {};
+  const platform = platformOf(marketplace);
+  const { type, id } = subject || {};
+  const title = !requestTitle({ subject, ...marketplace }) && subject?.title;
   if (!title && !id) return platformName(platform);
   const key = [title && 'TITLE', id && 'ID'].filter(Boolean).map(part => `MARKETPLACES.SUBJECT.${type}.${part}`).find(has);
   return key ? say(key, platform, { id, title }) : say('MARKETPLACES.SUBJECT.other', platform, { name: title || id });

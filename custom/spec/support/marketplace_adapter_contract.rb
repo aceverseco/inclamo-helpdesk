@@ -53,7 +53,7 @@ RSpec.shared_examples 'a marketplace adapter' do
       expect(feeds).to be_present.and(all(be_a(values::Feed)))
       expect(feeds.map(&:key)).to eq(feeds.map(&:key).uniq)
       expect(feeds.map(&:seconds)).to all(be_positive)
-      expect(described_class.requests_per_minute).to be_positive
+      expect(described_class.requests_per_minute).to be_nil.or(be_positive)
     end
 
     it 'has a list, a name and a channel for each site one key opens' do

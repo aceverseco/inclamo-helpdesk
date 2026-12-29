@@ -86,7 +86,7 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
     {
       id: record.id, platform: record.platform, title: adapter&.title || record.platform, name: record.name,
       country: record.country, status: record.status, **trouble(record), sites: sites(record, adapter), counterpart: adapter&.counterpart,
-      inbox_id: record.inbox_id, inbox_name: record.inbox&.name, credential_expires_on: entered_day(record, adapter),
+      inbox_id: record.inbox_id, inbox_name: record.inbox&.name, **key_day(record, adapter),
       connected_at: record.connected_at, disconnected_at: record.disconnected_at, last_success_at: record.last_success_at
     }
   end
@@ -116,8 +116,9 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
 
   # The end of a token a platform renews by itself is no concern of the
   # administrator's: only a day he can enter is shown.
-  def entered_day(record, adapter)
-    record.credential_expires_on if adapter&.credential_fields&.any? { |field| field.kind == :date }
+  def key_day(record, adapter)
+    entered = adapter&.credential_fields&.any? { |field| field.kind == :date }
+    { credential_expires_on: (record.credential_expires_on if entered), key_ends_in_days: (record.key_ends_in_days if entered) }
   end
 
   def missing_right(record)

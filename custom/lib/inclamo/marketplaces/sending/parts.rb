@@ -121,6 +121,15 @@ module Inclamo
           end
         end
 
+        # The reply comes again before long: until then there is nothing Settle
+        # could find out. What of it has not left is laid out anew.
+        def come_later!
+          transaction do
+            of_message.laid_out.delete_all
+            of_message.pending.update_all(check_at: nil) # rubocop:disable Rails/SkipsModelValidations
+          end
+        end
+
         # Nobody knows whether the platform has it: Settle looks, counted from now.
         def in_doubt!
           transaction { look_after!(first_wait) }
@@ -172,9 +181,13 @@ module Inclamo
           Outcome.new(@thread, other.chatwoot_message_id, @adapter).open_again!
         end
 
-        # Two messages the platform gives one name are a name we do not know.
+        # Two messages the platform gives one name are a name we do not know. One
+        # that a reading during the request could not file yet is this one.
         def unused(name)
-          name unless name.nil? || @thread.message_keys.exists?(external_id: name)
+          return if name.nil?
+
+          @thread.message_keys.tried.where(external_id: name).delete_all
+          name unless @thread.message_keys.exists?(external_id: name)
         end
       end
     end

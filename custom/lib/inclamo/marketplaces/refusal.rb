@@ -7,7 +7,7 @@ module Inclamo
     # changed. The codes and their words: `inclamo.marketplaces.errors` of the
     # locale files.
     #   right  the symbol of the missing right, for :right_missing;
-    #   field  the name of the form's field, for :field_missing.
+    #   field  the name of the form's field, for :field_missing and :day_impossible.
     class Refusal < StandardError
       attr_reader :code, :right, :field
 

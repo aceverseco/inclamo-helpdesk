@@ -187,7 +187,7 @@ RSpec.describe Inclamo::Marketplaces::SendService do
     [:Forbidden, [nil, { right: :chat }]] => 'Test Market does not let this shop send messages',
     [:Throttled, ['429', { retry_after: 600 }]] => 'Test Market asks us to slow down, so the reply was not sent. Send it again in 10 min.',
     [:EgressBlocked, []] => 'Test Market asks us to slow down',
-    [:OverBudget, []] => 'Test Market asks us to slow down',
+    [:OverBudget, []] => 'The helpdesk has used up the requests Test Market takes in a minute, so the reply was not sent.',
     [:Unreachable, []] => 'Test Market does not answer, so the reply was not sent',
     [:NotFound, []] => 'This dialog is not found on Test Market',
     [:ThreadClosed, []] => 'The dialog is closed on Test Market',
@@ -226,7 +226,7 @@ RSpec.describe Inclamo::Marketplaces::SendService do
   it 'is within the calls of a minute, whatever the readings may ask' do
     allow(test_market).to receive(:requests_per_minute).and_return(0)
 
-    expect(leave(reply)).to have_attributes(status: 'failed', external_error: start_with('Test Market asks us to slow down'))
+    expect(leave(reply)).to have_attributes(status: 'failed', external_error: start_with('The helpdesk has used up the requests Test Market takes'))
     expect(calls).to be_empty
   end
 

@@ -1604,6 +1604,13 @@
       "TODAY": "The key ends today. Enter a new key or a new date.",
       "PASSED": "By the date you entered, the key has ended. Enter a new key or a new date."
     },
+    "KEY_NOTICE": {
+      "SOON": "The {platform} key ends in {days} days. An administrator should replace it.",
+      "TOMORROW": "The {platform} key ends tomorrow. An administrator should replace it.",
+      "TODAY": "The {platform} key ends today. An administrator should replace it.",
+      "PASSED": "By the date entered with it, the {platform} key has ended. An administrator should replace it.",
+      "REFUSED": "{platform} no longer accepts the key. Messages do not come in and replies do not leave until an administrator enters a new one."
+    },
     "PROBLEMS": {
       "key_refused": "{platform} no longer accepts the key. New messages do not come in. Enter a new key.",
       "right_missing": "The key may no longer read chats, so messages do not come in. Open that right for it in the marketplace's cabinet and enter the key again.",
@@ -1640,6 +1647,9 @@
       "product": {
         "TITLE": "{platform}: product {title}",
         "ID": "{platform}: product {id}"
+      },
+      "ticket": {
+        "ID": "{platform}: request {id}"
       },
       "other": "{platform}: {name}"
     },
@@ -1708,10 +1718,38 @@
     "PLATFORMS": {
       "epicentr": {
         "NAME": "Epicentr",
-        "COUNTERPART": "An operator of Epicentr's call centre writes here, not the buyer. The buyer does not see your replies: the operator passes on what is needed.",
+        "COUNTERPART": {
+          "platform_operator": "An operator of Epicentr's call centre writes here, not the buyer. The buyer does not see your replies: the operator passes on what is needed."
+        },
         "KEY_PLACE": "In the Epicentr cabinet: Settings, Company settings, API. Switch tokens on in \"Additional settings\" first. Only the company's administrator can make one.",
         "ERRORS": {
           "right_missing": "The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do."
+        }
+      },
+      "monomarket": {
+        "NAME": "monomarket",
+        "COUNTERPART": {
+          "platform_support": "monomarket's support writes here, not the buyer. The buyer does not see your replies."
+        },
+        "KEY_PLACE": "This key can also approve returns and cancel orders. Inclamo Helpdesk uses it only for support requests. A new key stops the earlier one after 7 days. If another system uses that key, give it the new one too.",
+        "DAY_NOTE": "(the cabinet shows \"Активний до\")",
+        "FIELDS": {
+          "credential_expires_on": "Key ends on"
+        },
+        "KEY_NOTICE": {
+          "SOON": "The monomarket key ends in {days} days. An administrator should replace it.",
+          "TOMORROW": "The monomarket key ends tomorrow. An administrator should replace it.",
+          "TODAY": "The monomarket key ends today. An administrator should replace it.",
+          "PASSED": "By the date entered with it, the monomarket key has ended. An administrator should replace it."
+        },
+        "ERRORS": {
+          "right_missing": "monomarket does not let this key read support requests. Make a new key in the cabinet and enter it here."
+        },
+        "PROBLEMS": {
+          "key_refused": "monomarket no longer accepts the key. Messages do not come in and replies do not leave until an administrator enters a new one."
+        },
+        "TROUBLE": {
+          "right_missing": "monomarket does not let the key read support requests, so messages do not come in. We keep trying. If it does not pass, make a new key in the cabinet and enter it here."
         }
       },
       "olx": {
@@ -1749,7 +1787,8 @@
       "connected_elsewhere": "This shop is already connected on this installation.",
       "another_shop": "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\".",
       "encryption_missing": "Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.",
-      "field_missing": "Fill in \"{field}\"."
+      "field_missing": "Fill in \"{field}\".",
+      "day_impossible": "Enter a day after today. A key lives {days} days at most."
     }
   },
   "PUBLICATIONS": {

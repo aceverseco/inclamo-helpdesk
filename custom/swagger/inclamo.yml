@@ -3869,7 +3869,8 @@ paths:
             Nothing was made. `platform_not_offered`; `authorization_needed`:
             the platform has a sign-in in place of a key; `encryption_missing`: the
             installation cannot keep a key encrypted; `field_missing`: a field
-            of the form is empty or is not a day (`field`); `key_refused`: the
+            of the form is empty or is not a day (`field`); `day_impossible`: no
+            key of this platform can end on that day (`field`); `key_refused`: the
             platform does not take the key; `right_missing`: it takes the key
             and refuses it the dialogs (`right`); `connected_elsewhere`: the
             shop is connected on this installation already, in this account or
@@ -3976,6 +3977,10 @@ paths:
         `credential_expires_on`, a connected shop only gets that day, null
         takes it off, and the platform is not asked. A platform that is no
         longer offered is no obstacle.
+
+        Where the form marks the day as `required` (`credential_fields`), a new
+        key without one and a null are both refused with `field_missing`, and
+        nothing changes.
       x-required-role: administrator
       requestBody:
         required: true
@@ -7227,6 +7232,14 @@ components:
                   shop:
                     type: boolean
                     description: Whether what he writes counts as the shop's.
+            key_ends_in_days:
+              type: integer
+              maximum: 14
+              description: How many days the shop's key still works, from 14 days before its end; below zero when the day has passed. Not there otherwise.
+              examples: [5]
+            key_refused:
+              type: boolean
+              description: True when the platform no longer accepts the shop's key, so nothing comes in and no reply leaves. Not there otherwise.
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -8239,10 +8252,10 @@ components:
     MarketplaceKeyDay:
       type: ['string', 'null']
       format: date
-      description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
+      description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only. A platform whose form marks it as `required` takes no key without it.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, key_ends_in_days, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8329,6 +8342,11 @@ components:
         inbox_name: {type: ['string', 'null']}
         credential_expires_on:
           $ref: '#/components/schemas/MarketplaceKeyDay'
+        key_ends_in_days:
+          type: ['integer', 'null']
+          maximum: 14
+          description: How many days the key of a connected shop still works, by the marketplace's calendar, from 14 days before its end; below zero when the day has passed. Null otherwise.
+          examples: [5]
         connected_at: {type: ['string', 'null'], format: date-time}
         disconnected_at: {type: ['string', 'null'], format: date-time}
         last_success_at:
@@ -8354,7 +8372,7 @@ components:
       properties:
         error:
           type: string
-          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing]
+          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing, day_impossible]
         message:
           type: string
           description: A sentence for the administrator, in the account's language or the one the member chose instead.
@@ -8363,7 +8381,10 @@ components:
           description: For `right_missing`, the right to open, as the platform's cabinet names it.
         field:
           type: string
-          description: For `field_missing`, the name of the field.
+          description: For `field_missing` and `day_impossible`, the name of the field.
+        days:
+          type: integer
+          description: For `day_impossible`, how many days a key of this platform lives at most.
     TiktokShopConnections:
       type: object
       required: [configured, encryption_configured, connections]

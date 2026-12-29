@@ -14,7 +14,8 @@ module Inclamo
     #   and address, for all shops together, up to the adapter's
     #   `requests_per_minute`. Reading may use four fifths of it; the rest is
     #   kept for replies and for connecting a shop, so no reading keeps a
-    #   person waiting.
+    #   person waiting. A platform that names none, but limits each of its
+    #   methods, has the MethodBudget in place of this.
     #
     # Workers behind another address say so with a name of their own in
     # INCLAMO_MARKETPLACE_EGRESS.
@@ -54,6 +55,7 @@ module Inclamo
       def spend!
         hold(blocked_key, Error::EgressBlocked, 'has shut this address out')
         hold(slow_key, Error::Throttled, 'asked this shop to slow down') if @reading && slow_key
+        return unless @platform.requests_per_minute
 
         over! if spent >= limit
         return if count(+1) <= limit

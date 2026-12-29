@@ -28,6 +28,20 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # The same in one language, for where the name stands alone:
+      # `inclamo.marketplaces.platforms.<key>.title` where people write it in
+      # another way there.
+      def self.title_in(locale, site = nil)
+        I18n.t("inclamo.marketplaces.platforms.#{key}.title", locale: locale, default: nil) || title(site)
+      end
+
+      # The same for a sentence of ours with %{platform} in it: that name where the
+      # sentence begins with it. Further on it would need an ending, so there it
+      # stays as the platform writes it.
+      def self.title_for(sentence, locale, site = nil)
+        sentence.start_with?('%{platform}') ? title_in(locale, site) : title(site)
+      end
+
       # Who writes to the shop there: one of COUNTERPARTS.
       def self.counterpart
         raise NotImplementedError
@@ -68,6 +82,13 @@ module Inclamo
         [:shop, counterpart == :buyer ? :buyer : :platform].include?(message.author)
       end
 
+      # Where a list does not tell whether a dialog has something new, its marker
+      # changes all the same, so that the dialog is read. The turn such a marker
+      # stands for, a larger number for a later one; nil for any other marker.
+      def self.turn_of(_marker)
+        nil
+      end
+
       # The shop's own number read out of the names of its dialogs, or nil
       # while it is not certain. `known` is the one that was certain before: what
       # it left out is lost to nobody only while another one has to lead clearly.
@@ -92,6 +113,18 @@ module Inclamo
       # and the engine finds out who is the shop's own (Authors).
       def self.author_roles?
         true
+      end
+
+      # How many days a key lives at most, or nil where the platform names no
+      # number. With one, a day the key cannot end on is refused before the
+      # platform is asked (EnteredKey).
+      def self.key_days
+        nil
+      end
+
+      # Whose calendar the day a key ends is of.
+      def self.time_zone
+        'UTC'
       end
 
       # How long before a token ends it is renewed, in seconds.
@@ -126,7 +159,8 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # The most the platform is asked from one address.
+      # The most the platform is asked from one address, or nil where it names no
+      # such number and `request` is told the limit of each method.
       def self.requests_per_minute
         raise NotImplementedError
       end
@@ -146,6 +180,12 @@ module Inclamo
       # with a sign-in asks for an application of the installation.
       def self.configured?
         true
+      end
+
+      # What is wrong where it has not, for the operator's log: the end of
+      # 'INCLAMO_MARKETPLACES names "olx", ...'.
+      def self.missing_setting
+        'whose application is not set'
       end
 
       # [Country] a seller can sign in for: those whose application the
@@ -270,11 +310,14 @@ module Inclamo
       # Http::Answer of one call, or the error its status stands for. Every call
       # of an adapter goes through here, or for a file through #download, and is
       # counted in the Budget. `right` names what the key must be allowed for it,
-      # `time_limit` is longer for a call that carries files.
-      def request(method, path, query: {}, headers: {}, body: nil, right: nil, time_limit: Http::TIME_LIMIT)
+      # `time_limit` is longer for a call that carries files. `method_limit` is
+      # for a platform that limits each of its methods: the name of this one, and
+      # how often a minute the platform takes it of a shop.
+      def request(method, path, query: {}, headers: {}, body: nil, right: nil, time_limit: Http::TIME_LIMIT, method_limit: nil)
         uri = URI.parse("#{base_url}#{path}")
         uri.query = URI.encode_www_form(query) if query.present?
         budget.spend!
+        MethodBudget.new(connection, purpose).spend!(*method_limit) if method_limit
         answer = Http.request(method, uri, headers: headers, body: body, time_limit: time_limit)
         raise budget.heed(error_for(answer, right)) unless answer.success?
 

@@ -173,6 +173,75 @@ RSpec.describe Inclamo::Marketplaces::Filing do
     end
   end
 
+  # It had something new when it was listed, and is gone when it is to be read.
+  describe 'a dialog the platform has no more' do
+    # At once, after a minute and after five more.
+    def three_tries
+      [0, 61, 301].each do |seconds|
+        travel(seconds.seconds)
+        poll
+      end
+    end
+
+    def write(text)
+      travel(1.minute)
+      market.write('101:7', text)
+    end
+
+    before { market.failures[[:read, '101:7']] = errors::NotFound.new('test answered 404') }
+
+    it 'is given up after the tries a message has, and its conversation says so once', :aggregate_failures do
+      market.failures.clear
+      market.write('101:7', 'Before')
+      poll
+      market.failures[[:read, '101:7']] = errors::NotFound.new('test answered 404')
+      write('Never seen')
+      poll
+      travel(61.seconds)
+      poll
+      expect([dialog('101:7').failures, trouble]).to eq([2, ['dialog_unreadable', conversation.display_id]])
+      expect(shown).to eq([%w[incoming Before]])
+      travel(301.seconds)
+      poll
+
+      expect(shown).to eq([%w[incoming Before], passed_over])
+      expect(dialog('101:7')).to have_attributes(waiting?: false, failures: 0)
+      expect(trouble).to eq(['message_passed_over', conversation.display_id])
+      test_market.calls.clear
+      3.times { poll_again }
+      expect(calls(:read)).to be_empty
+
+      # A list that goes on showing it brings no second line.
+      write('Never seen either')
+      poll
+      expect(shown.size).to eq(2)
+      expect(dialog('101:7')).not_to be_waiting
+    end
+
+    it 'is given up without a conversation too, and with it the trouble that named it' do
+      market.write('101:7', 'Never seen')
+      three_tries
+
+      expect(dialog('101:7')).to have_attributes(waiting?: false, conversation_id: nil)
+      expect(trouble).to eq(['message_passed_over', nil])
+      travel(8.days)
+      poll
+      expect(trouble).to eq([nil, nil])
+    end
+
+    it 'comes in with all that was written once the platform has it again' do
+      market.write('101:7', 'Seen later')
+      three_tries
+
+      market.failures.clear
+      write('And this')
+      poll
+
+      expect(shown.map(&:last)).to eq(['Seen later', 'And this'])
+      expect(dialog('101:7')).not_to be_waiting
+    end
+  end
+
   describe 'the word on the settings page of a message that was passed over' do
     before do
       market.write('101:7', 'One')

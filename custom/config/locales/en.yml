@@ -278,10 +278,6 @@ en:
           messages: Messages with buyers
         epicentr:
           other: Orders and their comments
-      # A platform whose name the language writes in its own way: for where the
-      # name stands alone or begins a sentence.
-      names:
-        Epicentr: Epicentr
       # The fields of the form, as a refusal names them.
       fields:
         name: Shop name
@@ -311,13 +307,6 @@ en:
         platform_operator: "Operator of %{platform}"
         platform_support: "Support of %{platform}"
         phone: Phone on the marketplace
-      platforms:
-        epicentr:
-          contact: Epicentr operator
-          opening: "Comments on order %{subject}. An operator of Epicentr's call centre is on the other side. The buyer does not see this conversation."
-          errors:
-            right_missing: The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do.
-      # A platform may have one of its own: platforms.<its key>.errors.
       errors:
         forbidden: Only an administrator can see and change the connected marketplace shops.
         platform_not_offered: This marketplace cannot be connected on this helpdesk.
@@ -330,6 +319,30 @@ en:
         another_shop: "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\"."
         encryption_missing: Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.
         field_missing: "Fill in \"%{field}\"."
+        day_impossible: Enter a day after today. A key lives %{days} days at most.
+      # A platform's own words, where the common ones do not fit it, in the
+      # account's language: how people write its name there, for where it stands
+      # alone or begins a sentence; the contact and the first line of its
+      # conversations (see `opening` above), a line about what happened there, why
+      # its key was not taken (`errors` above), and why a reply did not leave
+      # (`replies` below).
+      platforms:
+        epicentr:
+          title: Epicentr
+          contact: Epicentr operator
+          opening: "Comments on order %{subject}. An operator of Epicentr's call centre is on the other side. The buyer does not see this conversation."
+          errors:
+            right_missing: The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do.
+        monomarket:
+          title: monomarket
+          contact: monomarket support
+          opening: A request in monomarket's support. Its employee writes here, and the buyer does not see this conversation.
+          closed: monomarket closed this request.
+          errors:
+            right_missing: monomarket does not let this key read support requests. Make a new key in the cabinet and enter it here.
+          replies:
+            closed: This request is closed. It can be reopened only in the monomarket cabinet, within 14 days.
+            text_required: monomarket needs a text beside a file. Nothing was sent.
       # Why a reply did not leave, or did not arrive (Inclamo::Marketplaces::
       # NotSent): stored on the message as its error, in the account's language.
       # The names are the codes; `marketplace` stands in where no name is known,
@@ -339,7 +352,7 @@ en:
         not_connected: The shop is not connected, so the reply was not sent. An administrator can connect it in Settings, Marketplaces.
         no_right: "The key may not send messages. Open \"%{right}\" in the %{platform} cabinet."
         role_without_right: "The role of the key may not send messages. An administrator can make a key for a role that has \"%{right}\" in the %{platform} cabinet and enter it in Settings, Marketplaces."
-        no_right_unnamed: "%{platform} does not let this shop send messages. Check in the %{platform} cabinet what is allowed."
+        no_right_unnamed: "%{platform} does not let this shop send messages. Check in the seller's cabinet what is allowed."
         application_refused: "%{platform} does not accept this helpdesk's application, so the reply was not sent. Tell the helpdesk's operator."
         not_allowed: "%{platform} does not allow \"%{fragment}\". Change the text and send it again."
         too_long: "%{platform} takes only one message of up to %{limit} characters. Make the text shorter and send it again."
@@ -358,6 +371,7 @@ en:
         too_many_files: "Files in one reply on %{platform}: %{limit} at most. Nothing was sent."
         slow_down: "%{platform} asks us to slow down, so the reply was not sent. Send it again in a minute."
         slow_down_longer: "%{platform} asks us to slow down, so the reply was not sent. Send it again in %{minutes} min."
+        over_budget: "The helpdesk has used up the requests %{platform} takes in a minute, so the reply was not sent. Send it again in a minute."
         address_blocked: "%{platform} takes no requests from this server until %{time}. The reply was not sent. Send it again after that."
         no_answer: "%{platform} does not answer, so the reply was not sent. Send it again in a few minutes."
         refused: "%{platform} refused the reply: %{reason}"
@@ -401,6 +415,7 @@ en:
           too_many_files: "Files in one reply on %{platform}: %{limit} at most."
           slow_down: "%{platform} asks us to slow down. Wait a minute."
           slow_down_longer: "%{platform} asks us to slow down. Wait %{minutes} min."
+          over_budget: "The helpdesk has used up the requests %{platform} takes in a minute. Wait a minute."
           address_blocked: "%{platform} takes no requests from this server until %{time}."
           no_answer: "%{platform} does not answer. Wait a few minutes."
           not_arrived: "The rest of the reply is not in the dialog on %{platform}."

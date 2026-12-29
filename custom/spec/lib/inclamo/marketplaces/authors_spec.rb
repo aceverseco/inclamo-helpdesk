@@ -170,6 +170,20 @@ RSpec.describe Inclamo::Marketplaces::Authors do
           expect(writers.pluck(1)).to all(be(false))
         end
       end
+
+      it 'is not taken for it where nobody knows when it was written' do
+        turns_of_epicentr << :never
+        part = Inclamo::MarketplaceMessageKey.parts_of(leave(reply('Thanks')).id).sole
+        dated = Inclamo::Marketplaces::Values::RemoteMessage.new(external_id: 'one', author: :platform, author_id: '55', text: 'Thanks', label: nil,
+                                                                 files: [], written_at: Time.current, edited_at: nil, delivery: nil, reason: nil,
+                                                                 subject: nil)
+        replies = Inclamo::Marketplaces::Sending::OwnReplies.new(dialog, Inclamo::Marketplaces.adapter_class('epicentr'))
+
+        replies.read_back!([dated.with(undated: true)])
+        expect(part.reload).to be_pending
+        replies.read_back!([dated])
+        expect(part.reload).to be_sent
+      end
     end
   end
 

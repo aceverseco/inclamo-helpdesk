@@ -184,15 +184,17 @@ module Inclamo
         Marketplaces.adapter_class(@connection.platform)
       end
 
-      # The dialogs to be read, as [id, site], those of the sites that answer
-      # first. The dialogs of a site whose list fails and is not asked for this
-      # time wait for the list, and cost no request. One the platform gives no time
-      # for is a dialog that has just been found, and not behind all it found before.
+      # The dialogs to be read, as [id, site, ...], those of the sites that answer
+      # first. The dialogs of a site whose list fails and is not asked
+      # for this time wait for the list, and cost no request. One the platform gives
+      # no time for is a dialog that has just been found, and not behind all it found
+      # before.
       def waiting
         failing = platform.several_sites & @connection.feeds.unanswered.pluck(:key)
         dialogs = @connection.threads.waiting.due.where.not(id: passed_by).where.not(site: failing - @asked.to_a)
         longest = Inclamo::MarketplaceThread.arel_table[:last_message_at].asc.nulls_first
-        answering, others = dialogs.order(longest, :id).pluck(:id, :site, :failures).partition { |_, site| @answered.include?(site_of(site)) }
+        dialogs = in_turn(dialogs.order(longest, :id).pluck(:id, :site, :failures, :seen_marker, :read_marker))
+        answering, others = dialogs.partition { |_, site| @answered.include?(site_of(site)) }
         answering + untried_first(others)
       end
 
@@ -200,7 +202,16 @@ module Inclamo
       # that fails each time would be taken for the silence of the whole site (#read),
       # and the others would not be asked for as long as the list does not come.
       def untried_first(dialogs)
-        dialogs.partition { |*, failures| failures.zero? }.flatten(1)
+        dialogs.partition { |_, _, failures| failures.zero? }.flatten(1)
+      end
+
+      # The oldest first, and behind those that have something new the ones of which
+      # the list does not tell it: any that was never read, and then the one read
+      # longest ago. All of these wait again at each reading, so in any other order
+      # the last of them would never be read where the time ends before them.
+      def in_turn(dialogs)
+        news, others = dialogs.partition { |*, seen, _| platform.turn_of(seen).nil? }
+        news + others.sort_by.with_index { |(*, read), place| [platform.turn_of(read) || -Float::INFINITY, place] }
       end
 
       # The marker is taken before the messages are: what the platform shows
@@ -228,6 +239,22 @@ module Inclamo
         return @silent << site if e.is_a?(Error) && @answered.exclude?(site)
 
         report("dialog #{id}", e)
+        e.is_a?(Error::NotFound) ? pass_over(id) : put_off(id)
+      end
+
+      # The platform had something new in a dialog and now says it has no such
+      # dialog. Asking on would name a trouble for ever that nobody can end, so
+      # after as many tries as a message has that cannot be read, this counts as
+      # one: the conversation says so, once until something else comes into it.
+      def pass_over(id)
+        thread = Inclamo::MarketplaceThread.find_by(id: id) || return
+        marker = thread.seen_marker
+        latest = thread.message_keys.received.maximum(:chatwoot_message_id)
+        lost = Values::RemoteMessage.new(external_id: "?gone:#{latest}", author: :system, text: nil, label: nil, files: [], written_at: Time.current,
+                                         edited_at: nil, delivery: nil, reason: nil, subject: nil, unreadable: true)
+        file(thread, [lost], nil) ? thread.read!(marker) : put_off(id)
+      rescue StandardError => e
+        report("the end of dialog #{id}", e)
         put_off(id)
       end
 
