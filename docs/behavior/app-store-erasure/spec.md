@@ -96,7 +96,7 @@ A user who belonged only to the erased account SHALL be deleted. A user who also
 
 ### Requirement: What is kept after a store's erasure
 
-After a store's erasure the helpdesk SHALL keep only the store's domain, that it was erased and when. A later request to provision the same store SHALL create a new, empty account with a new account id, and SHALL NOT bring back anything of the erased one.
+After a store's erasure the helpdesk SHALL keep only the store's domain, that it was erased and when. A later request to provision the same store, other than one that sets up no password, SHALL create a new, empty account with a new account id, and SHALL NOT bring back anything of the erased one.
 
 #### Scenario: Installing again after erasure
 

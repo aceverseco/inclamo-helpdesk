@@ -479,7 +479,8 @@ The first argument is the store's permanent `myshopify.com` domain, the second
 the account's id (the super admin console shows it). On success the task
 prints `example-store.myshopify.com is linked to account 42 (active)`, and the
 store's next request is answered `existed` with that account. A suspended
-account is linked as suspended, and the store's next request restores it.
+account is linked as suspended, and the store's next request restores it,
+unless it is one [that sets up no password](#a-request-that-sets-up-no-password).
 
 The task refuses, changes nothing and exits with an error when the domain is
 not a `myshopify.com` domain, the account does not exist, the domain is
@@ -681,7 +682,9 @@ not theirs. The user it makes waits, unconfirmed, with a password its maker
 knows, and on an installation without pages (`CW_API_ONLY_SERVER`) also with a
 session and an API key. When the store app then names that email, which Shopify
 verified, for a store's account or for an entry, the helpdesk first makes the
-user safe, in the same transaction:
+user safe, in the same transaction. A request
+[that sets up no password](#a-request-that-sets-up-no-password) is the
+exception and leaves the user as they are. Making the user safe means that:
 
 - the password becomes a random one nobody knows, every session ends, and the
   API key and the key of live updates are replaced;
@@ -696,7 +699,8 @@ user safe, in the same transaction:
 The answer to the store's `PUT` then carries a password link, as for a person
 the helpdesk has just created. An invited agent who never opened the
 invitation is such a user too: the invitation letter stops working once they
-came in from the app or were named by it. A confirmed user is never touched.
+came in from the app or were named by it, other than in a request that sets up
+no password. A confirmed user is never touched.
 
 Each time is a row `user_claimed` of `inclamo_provisioning_events`, with the
 user, the store's account and the request id, next to the row of the request

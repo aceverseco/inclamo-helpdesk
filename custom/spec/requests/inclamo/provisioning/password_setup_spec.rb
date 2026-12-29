@@ -59,7 +59,7 @@ RSpec.describe 'App provisioning: a request that sets up no password', type: :re
     it 'leaves an invited person who has not confirmed the email as they are, and their invitation opens' do
       account = store_account
       invited = create(:user, email: email, skip_confirmation: false, account: account, role: :agent, inviter: account.administrators.sole)
-      invited.update_columns(confirmation_token: 'an-invitation')
+      invited.update!(confirmation_token: 'an-invitation')
       before = stored(invited)
       key = invited.access_token.token
 
@@ -89,12 +89,16 @@ RSpec.describe 'App provisioning: a request that sets up no password', type: :re
       expect(provisioned.account.limits['agents']).to eq(5)
     end
 
-    it 'keeps the limit of an account the operator suspended while the app is installed' do
+    it 'keeps the limit of an account the operator suspended while the app is installed, and leaves its user as they are' do
       store_account.update!(status: :suspended)
+      owner = provisioned.account.administrators.sole
+      before = stored(owner)
 
-      state_only(userLimit: 5)
+      state_only(userLimit: 5, admin: { email: owner.email })
 
-      expect(response.parsed_body).to include('outcome' => 'existed', 'state' => 'suspended')
+      expect(response.parsed_body).to include('outcome' => 'existed', 'state' => 'suspended', 'admin_is_member' => true)
+      expect(response.parsed_body).not_to have_key('password_setup_url')
+      expect(stored(owner)).to eq(before)
       expect(provisioned.account).to have_attributes(status: 'suspended', limits: include('agents' => 5))
     end
 
