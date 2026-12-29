@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch, onUnmounted } from 'vue';
 import InclamoAPI from '../api';
 import { notePanel, invalidateKnownOrder } from '../orderState';
+import { noteStore } from '../withoutStore';
 
 const entries = new Map();
 const currentContexts = new Map();
@@ -25,6 +26,7 @@ export function acceptPanel(entry, data) {
   entry.panel = data;
   entry.updatedAt = Date.now();
   entry.failed = false;
+  noteStore(entry.account, data);
   if (entry.contextEpoch === epoch.value && currentContexts.get(`${entry.account}:${entry.conversationId}`) === entry.key) {
     notePanel(entry.conversationId, data, entry.account);
   }

@@ -8,7 +8,7 @@ have.
 
 ### Requirement: What counts as an account without a store
 
-The helpdesk SHALL treat an account as one without a store while it is a website account (`website-account`), has no store connection, working or broken, and is not tied to a store by the store app or the operator. It SHALL decide this from its own records, never from what a browser sends. Every other account SHALL keep the setup and the surfaces it had, including an account from the Shopify app whose store is not connected yet, an account an operator made by hand in the console, and every account of a self-hosted installation.
+The helpdesk SHALL treat an account as one without a store while it is a website account (`website-account`), has no store connection, working or broken, and is not tied to a store by the store app or the operator. It SHALL decide this from its own records, never from what a browser sends. Every other account SHALL keep the setup and the surfaces it had, including an account from the Shopify app whose store is not connected yet, an account an operator made by hand in the console, and every account of a self-hosted installation. When the account gets a store while its dashboard is open, the open page SHALL show what is about the store from its next answer about a conversation's orders on, without a reload.
 
 #### Scenario: An account from the Shopify app that is not connected yet
 
@@ -19,6 +19,11 @@ The helpdesk SHALL treat an account as one without a store while it is a website
 
 - **WHEN** a website account that finished its setup gets a store connection
 - **THEN** the Orders section and the store's settings pages are shown, and setup is not complete until the store and both reviews of order rights are done
+
+#### Scenario: A store comes while the dashboard is open
+
+- **WHEN** a website account gets a store connection while a member has a conversation open
+- **THEN** once the page has read the conversation's orders again, the Orders section and the purchase statistics are there and the store's settings pages are in the menu, without a reload
 
 #### Scenario: The store connection breaks
 

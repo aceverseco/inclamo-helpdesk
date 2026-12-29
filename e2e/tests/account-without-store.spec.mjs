@@ -525,6 +525,28 @@ test.describe('What counts as an account without a store', () => {
     });
   });
 
+  test('A store comes while the dashboard is open', async ({ browser, page }) => {
+    test.setTimeout(360_000);
+    const id = await websiteConversation(browser);
+    await signIn(page, english);
+    await openConversation(page, english, id);
+    await expectNothingOfStore(page);
+    await page.evaluate(() => {
+      window.e2eNotReloaded = true;
+    });
+
+    await connected(async () => {
+      // The page looks at the orders of the open conversation once a minute, and
+      // passes over an answer that is not a minute old yet.
+      await expect(widget(page, 'orders')).toBeVisible({ timeout: 150_000 });
+      await expect(widget(page, 'purchase-statistics')).toBeVisible();
+      await withWorkspaceTools(page, async menu => {
+        for (const path of STORE_PAGES) await expect(menuLink(menu, path)).toBeVisible();
+      });
+      expect(await page.evaluate(() => window.e2eNotReloaded)).toBe(true);
+    });
+  });
+
   test('The store connection breaks', async ({ browser, page }) => {
     const id = await websiteConversation(browser);
     await connected(async () => {

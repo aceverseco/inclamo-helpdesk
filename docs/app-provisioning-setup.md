@@ -552,6 +552,8 @@ pages for order rights, rule presets and discount codes, and the AI's order
 rights are not shown (behavior contract
 [account-without-store](behavior/account-without-store/spec.md)). Linking it to a
 store, or a store connection of its own, shows them, and setup asks for the store.
+A dashboard that is open then shows them the next time it reads the orders of a
+conversation.
 
 ## The settings a storefront chat starts with
 

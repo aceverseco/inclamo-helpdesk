@@ -8,11 +8,20 @@ import { clearCommerce } from '../widgets/commerce';
 import { noteWithoutStore } from '../withoutStore';
 import InclamoAPI from '../api';
 import { flush } from './helpers';
+import { later } from './publicationHelpers';
 
 const { route, dashboard } = vi.hoisted(() => ({ route: { params: { accountId: '1' } }, dashboard: { conversations: [], layout: null } }));
 vi.mock('vue-router', () => ({ useRoute: () => route }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
-vi.mock('../api', () => ({ default: { url: '/api/v1/accounts/1/inclamo', getPanel: vi.fn(), getStatus: vi.fn() } }));
+vi.mock('../api', () => ({
+  default: {
+    get url() {
+      return `/api/v1/accounts/${route.params.accountId}/inclamo`;
+    },
+    getPanel: vi.fn(),
+    getStatus: vi.fn(),
+  },
+}));
 vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ getters: { getConversationById: id => dashboard.conversations.find(one => one.id === Number(id)) } }),
 }));
@@ -98,6 +107,73 @@ describe('a conversation in an account without a store', () => {
     await flush();
 
     expect(widgets()).toEqual(['customer-profile', 'purchase-statistics', 'orders']);
+  });
+});
+
+// The dashboard asked once what the account is, and it was one without a store.
+// What tells it of a store that came since is the answer about the orders.
+describe('a store that comes while the page is open', () => {
+  const ALL = ['customer-profile', 'purchase-statistics', 'orders'];
+  const NO_STORE = { state: 'not_connected', connection: { connected: false, managed_by_app: false } };
+  const CONNECTED = { state: 'no_identifier', connection: { connected: true, status: 'working', managed_by_app: false } };
+  const answer = data => InclamoAPI.getPanel.mockResolvedValue({ data });
+  // What is learnt of an account stays, so every example has its own.
+  let account = 10;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    account += 1;
+    route.params.accountId = String(account);
+    InclamoAPI.getStatus.mockResolvedValue({ data: { without_store: true } });
+    answer(NO_STORE);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('is there with the next answer about the open conversation', async () => {
+    await open(WEBSITE);
+    expect(widgets()).toEqual(['customer-profile']);
+
+    answer(CONNECTED);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush();
+
+    expect(widgets()).toEqual(ALL);
+    expect(InclamoAPI.getStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['connected', CONNECTED],
+    ['connected, and broken since', { state: 'broken', connection: { connected: true, status: 'broken', managed_by_app: false } }],
+    ['tied to the account, and not connected yet', { state: 'not_connected', connection: { connected: false, managed_by_app: true } }],
+  ])('is there with the next conversation that is opened, being %s', async (_, panel) => {
+    await open(WEBSITE);
+    expect(widgets()).toEqual(['customer-profile']);
+    wrapper.unmount();
+
+    answer(panel);
+    await open({ id: 9, custom_attributes: {} });
+
+    expect(widgets()).toEqual(ALL);
+  });
+
+  it('is only of the account it came to, also when the answer comes after that account was left', async () => {
+    const answered = later();
+    InclamoAPI.getPanel.mockReturnValueOnce(answered.promise);
+    await open(WEBSITE);
+    wrapper.unmount();
+    const left = route.params.accountId;
+    account += 1;
+    route.params.accountId = String(account);
+
+    await open(WEBSITE);
+    answered.resolve({ data: CONNECTED });
+    await flush();
+    expect(widgets()).toEqual(['customer-profile']);
+    wrapper.unmount();
+
+    route.params.accountId = left;
+    await open(WEBSITE);
+    expect(widgets()).toEqual(ALL);
   });
 });
 
