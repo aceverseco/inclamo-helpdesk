@@ -26,18 +26,20 @@ The behavior is described in
 [behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md),
 [behavior/prom-bigl-chat/spec.md](behavior/prom-bigl-chat/spec.md),
 [behavior/rozetka-chat/spec.md](behavior/rozetka-chat/spec.md),
+[behavior/rozetka-questions-and-reviews/spec.md](behavior/rozetka-questions-and-reviews/spec.md),
 [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md),
 [behavior/olx-chat/spec.md](behavior/olx-chat/spec.md),
 [behavior/epicentr-order-comments/spec.md](behavior/epicentr-order-comments/spec.md) and
 [behavior/monomarket-support/spec.md](behavior/monomarket-support/spec.md).
 
-On all of them messages come in and replies leave.
+On all of them messages come in and replies leave. What buyers ask and write in public
+on Rozetka can be read and answered here too, on a page of its own (section 17).
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
 the operator, and in section 12, for the administrator. What is different on
 Rozetka is in section 14, on Epicentr in section 15 and on monomarket in section 16,
-for both.
+for both. The public questions and reviews of Rozetka are in section 17, also for both.
 
 ## 1. Offer a platform
 
@@ -138,7 +140,8 @@ messages, the order, product or advert it is about, and how far it was read; for
 reply a fingerprint of its parts, by which they are known again on the platform, and what
 the platform said of them. Texts, names and phones are only where the helpdesk has
 them for every channel: in the conversation and the contact. Files of messages are
-copied to the installation's attachment storage.
+copied to the installation's attachment storage. Of public questions and reviews more
+is kept here, and section 17 says what.
 
 For an Epicentr shop the names of those who write for the shop, and their numbers there,
 are kept with the connection as well: of the one your replies stand under, and of whoever an
@@ -625,8 +628,8 @@ The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
 `e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
 `e2e/tests/prom-bigl-chat.spec.mjs`, `e2e/tests/olx-connection.spec.mjs`,
 `e2e/tests/olx-chat.spec.mjs`, `e2e/tests/rozetka-chat.spec.mjs`,
-`e2e/tests/epicentr-order-comments.spec.mjs` and
-`e2e/tests/monomarket-support.spec.mjs`, one test per
+`e2e/tests/epicentr-order-comments.spec.mjs`, `e2e/tests/monomarket-support.spec.mjs`
+and `e2e/tests/rozetka-questions-and-reviews.spec.mjs`, one test per
 scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
@@ -698,7 +701,10 @@ A shop without a chat is not recognised until its first one.
   stopped and enter the shop's own key. The other shop is not touched. Reading goes on where
   it stood before the mistake, so what buyers wrote meanwhile comes in. A chat of the other
   shop that had come into this inbox before the stop stays there: resolve it, and answer in the
-  other shop's inbox, where it comes in as well.
+  other shop's inbox, where it comes in as well. The other shop's public questions and reviews
+  (section 17) go from this shop's, but for one that was answered from here, has an erased
+  text or had come in before the last key was entered, as when the wrong one was entered
+  twice. This shop's own stay, with their answers and with what was erased in them.
 - **Two shops got each other's keys.** Enter the right key at both. If one of them stops all
   the same, it got its key while the other still had one of its shop: enter it there once more.
 
@@ -712,8 +718,8 @@ After you have entered a new key, look at the names of the buyers who write.
   order's number, or the product with a link to its page, is named beside the conversation.
   Rozetka gives no address of an order. It sends the buyer's phone along with an order: the
   helpdesk does not ask for it, and the contact has none.
-- **Reviews and public questions** about products do not come in, nor do requests to return
-  an order.
+- **Reviews and public questions** are no chats. They have a page of their own where the
+  installation reads them (section 17). Requests to return an order do not come in.
 - **A conversation begins when the buyer writes.** Every order has a chat from its first
   minute, and Rozetka writes in it by itself. So a chat in which only the shop or Rozetka
   has written is not in the inbox. When the buyer answers in it, the conversation begins
@@ -987,3 +993,123 @@ The seller makes the key in monomarket's cabinet, for 30, 90 or 180 days.
   phone in a request, and the contact is the support, so nothing leads from the buyer to that
   conversation. Search the conversations for the number of his order and for his phone, and
   delete those you find.
+
+## 17. Public questions and reviews on Rozetka
+
+Under a product on Rozetka buyers ask questions and write reviews, and they review the
+shop itself. Everybody reads them, and the shop's answers too. The helpdesk can show all
+three on the page **Questions and reviews**, where the team answers them. They are not
+messages: none of them makes a conversation, a contact, a notification, a timer or an
+event for an automation, and an AI agent is told nothing of them.
+
+### Switch it on
+
+`INCLAMO_MARKETPLACE_PUBLIC` in the instance's environment file names the platforms whose
+public texts are read. This version knows `rozetka` there:
+
+```
+INCLAMO_MARKETPLACE_PUBLIC=rozetka
+```
+
+It is empty by default, and then nothing of this is read, shown or answered. It is for the
+whole installation and does not depend on `INCLAMO_MARKETPLACES`: shops that are connected
+already get their questions and reviews within a quarter of an hour after the setting
+appears. Create the containers anew after changing it, the page's and the worker's. When you
+empty it again, the page goes and nothing more is read; what was read stays in the database,
+and comes back with the setting. The chats go on as before either way.
+
+**Switch it on only after you have tried it with a shop whose owner agrees.** It is built
+after the pages of Rozetka's seller API and tested against a stand-in. An answer stays
+public for good, so agree on its words with the shop first. Let somebody write a question
+and a review as a buyer, and look at these:
+
+- which of the shop's roles may read and answer each of the three kinds;
+- a question the helpdesk has shown is still new in the Rozetka cabinet;
+- how long Rozetka's check takes, and what a blocked answer looks like in the cabinet and
+  here;
+- a long answer arrives whole, and one with the shop's name in it is let through or not.
+
+Each shop then costs a few requests more: [scaling.md](scaling.md) has the numbers.
+
+### What comes in
+
+- **The last 30 days** come in when a shop is connected. Of a shop that was connected before
+  the setting appeared it is what was written from 30 days before its connection on, and no
+  more than the last 90 days. After that the lists are read every 15 minutes, so a new
+  question is here within a quarter of an hour. An entry older than 90 days stays as it was
+  when it was last read.
+- **Each question or review is one entry** with everything written under it: what buyers
+  answered each other, and what the shop answered in the Rozetka cabinet. The page shows the
+  product with a link, the buyer's name and the time; of a review also the mark, the
+  advantages and shortcomings, and how many pictures it has. The pictures are only on
+  Rozetka.
+- **An entry waits for an answer** while a buyer has the last word in it and everybody can
+  read that word. The page opens with those that wait, the longest waiting first. An answer
+  given in the cabinet ends the waiting too.
+- **Who sees it**: the members of the shop's inbox its entries, and administrators all.
+- **The key needs a role that works with products and reviews.** A role that only answers
+  buyers in chats may lack it. Then the chats go on, and the page names the shop and says
+  which key to make. Enter it with **New key** (section 14).
+- **When some do not come in**, the page says so above the list, names the shop, and says which of
+  them are missing when it is not all: Rozetka has not given all of them since a time, the shop's
+  key is no longer accepted, or the shop is connected already (section 14). The first passes by
+  itself: they are asked for again every 15 minutes, and what buyers wrote meanwhile comes in
+  afterwards. "Some … may not have come in" means that something failed in the helpdesk: if it
+  stays, ask the operator to look into the worker's log. The shop's row in **Settings,
+  Marketplaces** tells only of the chats, so of these it has only why a shop was stopped.
+
+### Answer in public
+
+Before an answer leaves, the page says under what everybody will see it, and asks once more:
+it cannot be changed or removed from the helpdesk.
+
+- **What may not be in it.** Rozetka does not allow advertising, contacts, links, people's
+  names or the shop's name. The helpdesk refuses an answer with a web address, an email
+  address, a phone number, the number of an order or a variable, and says which it found. It
+  does not look for the rest. The number of a standard, a product's code after the word "Код"
+  and a short number after "№" may stand in it. An answer has 2,000 characters at most, a
+  limit of ours: Rozetka names none.
+- **If anything has changed there meanwhile**, the answer waits: somebody has written, here or
+  in the cabinet, the question has other words, or an earlier answer has been let through after
+  all. The page shows it as it is now, and you press the button again if your answer is still
+  needed.
+- **You may look at another entry while an answer is being published.** It goes on. When you
+  come back, the answer stands there and the field is empty, or your text is still in it with
+  the reason.
+- **Rozetka checks an answer first.** It reads "In review" until then, and after that
+  "Published" or "Blocked by Rozetka". The helpdesk looks after one minute, then less and
+  less often for three days, and with every reading of the list.
+- **After a blocked answer** the entry waits again. Under a question or a review of a product
+  write another. A review of the shop takes one answer only: change it in the Rozetka cabinet.
+- **When Rozetka does not say whether it took an answer**, the page says so and takes no other
+  for this entry. The helpdesk looks for the answer in Rozetka's list. If it is not there after
+  a little more than an hour, it reads "Did not arrive", and you can answer again.
+- **What cannot be answered** says why: a review of the shop without a text, one that has its
+  answer, and a text Rozetka has not published.
+
+### What is kept, and how to erase it
+
+Of each entry the helpdesk keeps the product's name and address, the name a buyer signed with,
+the texts, the marks and the times, and which member of the team wrote an answer. Rozetka sends
+the buyer's email or phone and the number of the order along with them: these are not kept, shown
+or logged. Disconnecting the shop leaves the entries readable without a field for an answer;
+deleting its inbox deletes them.
+
+These authors are not contacts, so deleting a contact does not reach what they wrote here, and
+neither does a store's request to erase a shopper. When somebody asks for it, ask for the name
+they wrote under and the shop. In the rails container:
+
+```sh
+bundle exec rails inclamo:erasure:marketplace_author
+bundle exec rails inclamo:erasure:marketplace_author CONNECTION=<number> NAME='<name>'
+bundle exec rails inclamo:erasure:marketplace_author CONNECTION=<number> NAME='<name>' CONFIRM=yes
+```
+
+The first lists the shops with their numbers. The second lists what was written under that name
+and changes nothing. The third erases the name and the texts in all of those entries. If several
+people have that name, add `ENTRY=<number>` from the list to erase in one entry only. The shop's
+answers in an entry are erased too, unless something of another buyer is left there. The
+same holds for an answer from the cabinet that was given before and is read later. An empty
+mark of each text stays, also when the shop gets another key, so that it does not come in
+again. The texts are still on Rozetka until they are deleted there. After a restore from a
+backup the command has to be run again.

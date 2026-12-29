@@ -72,6 +72,7 @@ const FILES = {
   'marketplace-replies': ['marketplace-replies.spec.mjs'],
   'prom-bigl-chat': ['prom-bigl-chat.spec.mjs'],
   'rozetka-chat': ['rozetka-chat.spec.mjs'],
+  'rozetka-questions-and-reviews': ['rozetka-questions-and-reviews.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],

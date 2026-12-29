@@ -174,3 +174,31 @@ describe('the way to the comments', () => {
     expect(header.find('.inclamo-workspace-breadcrumb').text()).toMatch(/Comments$/);
   });
 });
+
+describe('the way to the questions and reviews', () => {
+  const { globalConfig } = window;
+  const shop = { id: 5, name: 'Example Shop', channel_type: 'Channel::Api' };
+  const showLine = async config => {
+    window.globalConfig = config;
+    inboxes.list = [chat, shop];
+    const sidebar = mount(Sidebar, { shallow: true });
+    await flush();
+    return byId(mount(Navigation, { props: { items: sidebar.findComponent(Navigation).props('items') }, global: { stubs: { ...opened, RouterLink: RouterLinkStub } } }), 'inclamo-nav-public-texts');
+  };
+
+  beforeEach(() => vi.stubGlobal('axios', { get: vi.fn().mockResolvedValue({ data: { marketplace_public_texts: true } }) }));
+  afterEach(() => {
+    window.globalConfig = globalConfig;
+    vi.unstubAllGlobals();
+  });
+
+  it('is there only where the operator has switched them on, is marked while the page is open, and is named in its header', async () => {
+    expect((await showLine({ INCLAMO_MARKETPLACE_PUBLIC: false })).exists()).toBe(false);
+    expect((await showLine({ INCLAMO_MARKETPLACE_PUBLIC: true })).text()).toBe('Questions and reviews');
+
+    Object.assign(route, { name: 'inclamo_public_texts', path: '/app/accounts/1/questions-and-reviews' });
+    expect((await showLine({ INCLAMO_MARKETPLACE_PUBLIC: true })).attributes('aria-current')).toBe('page');
+    const header = mount(WorkspaceHeader, { global: { stubs: { Avatar: true, WorkspaceTools: true, WidgetHost: true, SupportLauncher: true } } });
+    expect(header.find('.inclamo-workspace-breadcrumb').text()).toMatch(/Questions and reviews$/);
+  });
+});

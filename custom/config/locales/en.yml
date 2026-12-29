@@ -294,6 +294,7 @@ en:
           chat: "Chat: read and write"
         rozetka:
           messages: Messages with buyers
+          questions_and_reviews: Products and reviews
         epicentr:
           other: Orders and their comments
       # The fields of the form, as a refusal names them.
@@ -361,6 +362,35 @@ en:
           replies:
             closed: This request is closed. It can be reopened only in the monomarket cabinet, within 14 days.
             text_required: monomarket needs a text beside a file. Nothing was sent.
+      # Why an answer everybody would read did not leave
+      # (Inclamo::Marketplaces::PublicAnswers), by its code.
+      public_texts:
+        errors:
+          not_found: This is not available to you. Refresh the list.
+          invalid_kind: Choose questions, product reviews or shop reviews.
+          invalid_cursor: The list cannot be continued from here. Refresh it.
+          invalid_operation: Open the text again and send the answer from there.
+          text_empty: Write an answer first.
+          text_too_long: The answer is longer than %{limit} characters. Shorten it.
+          text_variables: The answer has a variable in curly braces. Variables are not filled in here, because everybody will see the answer. Write the words themselves.
+          text_email: "The answer has an email address, and %{platform} does not allow contacts. Remove it."
+          text_phone: "The answer has a phone number, and %{platform} does not allow contacts. Remove it."
+          text_link: "The answer has the web address \"%{fragment}\", and %{platform} does not allow links. Remove it."
+          text_order: The answer has an order number, and everybody would see it. Remove it.
+          changed: This has changed since you opened it. Read it again, and publish your answer if it is still needed.
+          unconfirmed: "%{platform} did not confirm the last answer. We are checking whether it arrived. Do not send it again."
+          unpublished: "%{platform} has not published this text, so it cannot be answered yet."
+          no_text: This review has no text, so it cannot be answered.
+          answered: This review already has an answer, and there can be only one.
+          cabinet: "Change this answer in the %{platform} cabinet."
+          gone: "This text is no longer on %{platform}. Nothing was published."
+          not_connected: This shop is not connected, so nothing was published. An administrator can connect it under Settings, Marketplaces.
+          no_right: "The shop's key may not answer questions and reviews. Nothing was published. An administrator can enter a key of a role that works with products and reviews."
+          refused: "%{platform} did not take the answer: %{reason}"
+          refused_silently: "%{platform} did not take the answer and did not say why."
+          over_budget: "The helpdesk has used up its requests to %{platform} for this minute. Nothing was published. Try again in a minute."
+          slow_down: "%{platform} asks for fewer requests. Nothing was published. Try again in a few minutes."
+          no_answer: "%{platform} does not answer. Nothing was published. Try again in a few minutes."
       # Why a reply did not leave, or did not arrive (Inclamo::Marketplaces::
       # NotSent): stored on the message as its error, in the account's language.
       # The names are the codes; `marketplace` stands in where no name is known,

@@ -23,7 +23,8 @@ RSpec.describe 'Inclamo overlay status', type: :request do
       'chatwoot_version' => Inclamo::Overlay.chatwoot_version,
       'migrations_pending' => false,
       'meta_comments' => false,
-      'without_store' => false
+      'without_store' => false,
+      'marketplace_public_texts' => false
     )
     expect(Inclamo::Overlay.chatwoot_version).to eq("v#{Chatwoot.config[:version]}")
   end

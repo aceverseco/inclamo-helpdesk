@@ -32,6 +32,14 @@ RSpec.describe Inclamo::Marketplaces::DashboardConfig do
     expect(shown?('')).to be(false)
   end
 
+  it 'says whether public questions and reviews are read here' do
+    said = [nil, 'prom', 'rozetka'].map do |platforms|
+      with_modified_env(INCLAMO_MARKETPLACE_PUBLIC: platforms) { global_config('rozetka')['INCLAMO_MARKETPLACE_PUBLIC'] }
+    end
+
+    expect(said).to eq([false, false, true])
+  end
+
   it "keeps the rest of the installation's settings, and says nothing of the shops" do
     create(:inclamo_marketplace_connection, name: 'Example Shop')
 

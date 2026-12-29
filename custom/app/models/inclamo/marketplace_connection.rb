@@ -51,6 +51,11 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   validate :shop_connected_once, unless: :disconnected?
   validate :encryption_must_be_configured, if: -> { credentials.present? }
 
+  # The one of these problems to name, or nil where there is none.
+  def self.worst(problems)
+    (TROUBLES & problems).first || problems.first
+  end
+
   def credentials=(value)
     super(Inclamo::Marketplaces.tidy_credentials(value))
   end
@@ -78,18 +83,25 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # A row for each list the platform's adapter reads of the shop, due at once.
   # A list that was read before goes on from its place.
   def make_feeds_due!
-    Inclamo::Marketplaces.adapter_class(platform).feeds(self).each do |feed|
+    Inclamo::Marketplaces.feeds(self).each do |feed|
       feeds.find_or_initialize_by(key: feed.key).update!(next_poll_at: Time.current, failures: 0, problem: nil, problem_at: nil)
     end
   end
 
-  # A list the adapter did not read yet when the shop was connected. It begins,
-  # as every list does, where the shop was connected.
+  # A list that was not read yet when the shop was connected: this version's
+  # adapter has it, or the operator has switched the platform's public texts on.
+  # It begins, as every list does, where the shop was connected. The public ones
+  # come to every shop at once, so their first turns are spread.
   def add_new_feeds!
-    keys = Inclamo::Marketplaces.adapter_class(platform).feeds(self).map(&:key)
-    return if (keys - feeds.pluck(:key)).empty?
+    lists = Inclamo::Marketplaces.feeds(self)
+    return if (lists.map(&:key) - feeds.pluck(:key)).empty?
 
-    while_connected { (keys - feeds.pluck(:key)).each { |key| feeds.create!(key: key, next_poll_at: Time.current) } }
+    while_connected do
+      known = feeds.pluck(:key)
+      lists.reject { |feed| known.include?(feed.key) }.each do |feed|
+        feeds.create!(key: feed.key, next_poll_at: feed.public ? Inclamo::Marketplaces::Pace.first_turn(feed) : Time.current)
+      end
+    end
   end
 
   # The dialogs the platform named when the key was checked. Nothing in them
@@ -149,14 +161,16 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # The key of this shop turned out to open another one's: what it has brought is
   # undone. With the next key every list goes on from where it stood before this
   # one, and what the platform shows from there on is seen anew. What was filed
-  # stays, and so does what somebody erased or deleted, so nothing comes twice.
-  # Under the shop's lock (#refuse!).
+  # stays, and so does what somebody erased or deleted, so nothing comes twice. A
+  # question or review that was here before the key stays too: it only was shown to
+  # this key as well. Under the shop's lock (#refuse!).
   # rubocop:disable Rails/SkipsModelValidations
   def undo_key!
     feeds.where(cursor_at_key: nil).update_all(baseline_at: nil)
     feeds.update_all('cursor = cursor_at_key')
     shown = threads.where(id: threads.shown_to_key.pluck(:id))
-    shown.unbegun.delete_all
+    brought = shown.unbegun
+    brought.where.not(kind: Inclamo::Marketplaces::Values::PUBLIC_KINDS).or(brought.where(created_at: key_entered_at..)).delete_all
     shown.update_all('seen_marker = read_marker, failures = 0, read_after = NULL')
   end
   # rubocop:enable Rails/SkipsModelValidations
@@ -175,13 +189,14 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
     end
   end
 
-  # Keeps what is wrong now, for the settings page, and since when.
+  # Keeps what is wrong now, for the settings page, and since when. It is about
+  # the chats: what is wrong with the public texts is said where those are shown.
   def note_troubles!
     while_connected do
-      found = feeds.in_trouble.order(:id).pluck(:problem)
+      found = chat_feeds.in_trouble.order(:id).pluck(:problem)
       found << 'dialog_unreadable' if threads.failing.exists?
       found << 'message_passed_over' if passed_over.exists?
-      worst = (TROUBLES & found).first || found.first
+      worst = self.class.worst(found)
       update!(problem: worst, problem_at: worst && Time.current) unless worst == problem
     end
   end
@@ -198,7 +213,7 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
     sites = Inclamo::Marketplaces.adapter_class(platform)&.several_sites
     return if problem.nil? || sites.blank?
 
-    found = feeds.where(problem: problem).pluck(:key) + dialogs_in_trouble.distinct.pluck(:site)
+    found = chat_feeds.where(problem: problem).pluck(:key) + dialogs_in_trouble.distinct.pluck(:site)
     found.uniq.one? ? (sites & found).first : nil
   end
 
@@ -219,8 +234,13 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   def missing_right
     return unless problem == 'right_missing'
 
-    without_it = feeds.where(problem: problem).pluck(:key)
+    without_it = chat_feeds.where(problem: problem).pluck(:key)
     Inclamo::Marketplaces.adapter_class(platform)&.feeds(self)&.find { |feed| without_it.include?(feed.key) }&.right
+  end
+
+  # The rows of the lists of public texts, read now or before.
+  def public_feeds
+    feeds.where(key: public_lists)
   end
 
   # Never prints the key or its digest.
@@ -238,6 +258,14 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
     when 'message_passed_over' then threads.where(id: passed_over.select(:thread_id))
     else threads.none
     end
+  end
+
+  def chat_feeds
+    feeds.where.not(key: public_lists)
+  end
+
+  def public_lists
+    Inclamo::Marketplaces.adapter_class(platform)&.feeds(self).to_a.select(&:public).map(&:key)
   end
 
   # The keys of messages that were passed over and are still worth a word. One

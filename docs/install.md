@@ -252,10 +252,15 @@ the secret on, so every installation files one of its own
 offered. monomarket needs `INCLAMO_MARKETPLACE_MONOMARKET_URL`, the address of its API,
 which monomarket tells you (section 16 there).
 
+`INCLAMO_MARKETPLACE_PUBLIC` names, in the same way, the marketplaces whose public
+questions and reviews the team reads and answers in the helpdesk. This version knows
+`rozetka` there, and the default is none ([marketplaces.md](marketplaces.md),
+section 17).
+
 Taking a marketplace out stops new connections only; the shops connected before
 stay, and go on being read and answered. Read [marketplaces.md](marketplaces.md)
 first: offer `prom`, `olx`, `rozetka`, `epicentr` and `monomarket` only after you have tried
-each with one shop (sections 1 and 14 to 16). `INCLAMO_MARKETPLACE_EPICENTR_URL` names
+each with one shop (sections 1 and 14 to 17). `INCLAMO_MARKETPLACE_EPICENTR_URL` names
 another address of Epicentr's API, should the usual one take no token (section 15). OLX
 fetches the pictures of replies from the helpdesk, so its address has to be open to the
 internet. A worker (Sidekiq) reads the shops, and asks more of the platforms with every
