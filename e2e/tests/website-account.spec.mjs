@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
 import { eventually } from '../lib/helpdesk.mjs';
+import { joinAccount } from '../lib/invitation.mjs';
 import { makeWebsiteAccount, deleteInConsole } from '../lib/operator.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -51,7 +52,7 @@ async function newWebsiteAccount(name) {
   return { email, accountId: answer.accountId, link: answer.link, api, account: api.within(answer.accountId) };
 }
 
-const invite = (site, email, role = 'agent') => site.account.post('/agents', { email, name: 'E2E Invited', role });
+const invite = (site, email) => site.account.post('/agents', { email, name: 'E2E Invited', role: 'agent' });
 const roles = async api => Object.fromEntries((await api.accounts()).map(account => [account.id, account.role]));
 const profileStatus = async headers => (await fetch(`${helpdesk}/api/v1/profile`, { headers })).status;
 
@@ -165,7 +166,7 @@ test.describe('The record goes with the account', () => {
     const { id } = await site.api.profile();
     // A partner who has a password of their own goes on without the founder.
     const partner = await newWebsiteAccount('partner');
-    expect((await invite(site, partner.email, 'administrator')).status).toBe(200);
+    await joinAccount(site.account, { email: partner.email, role: 'administrator' });
     const partnersView = { account: partner.api.within(site.accountId) };
     for (const name of ['one', 'two', 'three']) expect((await invite(partnersView, person(`founder-${name}`).email)).status).toBe(200);
 

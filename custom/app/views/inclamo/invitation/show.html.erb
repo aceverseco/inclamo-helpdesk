@@ -1,0 +1,28 @@
+<%# The page an invitation's link opens (docs/behavior/account-invitation): the account, who invites and the role, what follows from a yes, and the button that is the yes. The account's name is somebody else's words: plain text, shortened, and kept from turning the line around it. The address is whole, so its end is never hidden. It loads nothing from outside. %>
+<% texts = "inclamo.invitation" %>
+<%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
+  <% if notice %>
+    <%= render "super_admin/application/alert", id: "invitation-notice", role: "alert", extra: "mb-4" do %>
+      <%= t("#{texts}.notices.#{notice}") %>
+    <% end %>
+  <% end %>
+  <% if invitation %>
+    <dl class="space-y-4">
+      <% { account: invitation.account.name.squish.truncate(60), invited_by: invitation.inviter.email,
+           role: t("#{texts}.roles.#{invitation.role}") }.each do |what, value| %>
+        <div>
+          <dt class="text-label"><%= t("#{texts}.#{what}") %></dt>
+          <dd class="mt-1 break-words text-sm font-medium"><bdi><%= value %></bdi></dd>
+        </div>
+      <% end %>
+    </dl>
+    <p class="mt-4 text-sm"><%= t("#{texts}.what_follows") %></p>
+    <%= form_with url: Inclamo::Invitation::PATH, scope: :invitation, class: "mt-6" do |fields| %>
+      <%= fields.hidden_field :secret, value: secret, id: nil, autocomplete: "off" %>
+      <%= render "super_admin/application/button", label: t("#{texts}.accept"), type: "submit", extra: "h-10 w-full" %>
+    <% end %>
+    <p class="mt-4 text-sm text-n-slate-11"><%= t("#{texts}.decline") %></p>
+  <% else %>
+    <%= link_to t("#{texts}.to_login"), Inclamo::GoogleSignIn.login_page, class: "text-sm text-n-blue-11 underline" %>
+  <% end %>
+<% end %>

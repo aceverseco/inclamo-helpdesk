@@ -208,4 +208,5 @@ jobs:
           app/javascript/dashboard/routes/dashboard/settings/automation app/javascript/dashboard/routes/dashboard/commands/specs/commandbar.spec.js
           app/javascript/dashboard/helper/specs/editorHelper.spec.js app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js app/javascript/dashboard/helper/specs/automationHelper.spec.js
           app/javascript/dashboard/routes/dashboard/settings/inbox app/javascript/dashboard/routes/dashboard/settings/templates app/javascript/v3/views/login
+          app/javascript/dashboard/store/modules/specs/agents
 

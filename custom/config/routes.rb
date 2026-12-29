@@ -44,6 +44,14 @@ if Inclamo::Provisioning.enabled?
   end
 end
 
+# The page of an invitation's link, and the person's yes (Inclamo::Invitation);
+# InclamoSecretPath has taken the secret out of the path. Asked at each request:
+# without the store app's secret nobody is invited this way.
+constraints(->(_request) { Inclamo::Provisioning.enabled? }) do
+  get '/inclamo/invitation', to: 'inclamo/invitation#show', format: false
+  post '/inclamo/invitation', to: 'inclamo/invitation#create', format: false
+end
+
 # Signing in with Google (Inclamo::GoogleSignIn): where the login page's button
 # leads, and where Google sends the person's browser back to. Whether they are
 # open is asked at each request; closed, they are unknown addresses.

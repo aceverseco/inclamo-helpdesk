@@ -23,9 +23,10 @@ class Inclamo::WebsiteSignUp::Mailer < ActionMailer::Base
 
   private
 
-  def letter(kind, email, language, path)
-    subject = I18n.t("#{TEXTS}.#{kind}.subject", locale: language)
-    text = I18n.t("#{TEXTS}.#{kind}.text", locale: language)
+  # `words` are what the text leaves room for.
+  def letter(kind, email, language, path, **words)
+    subject = I18n.t("#{self.class::TEXTS}.#{kind}.subject", locale: language)
+    text = I18n.t("#{self.class::TEXTS}.#{kind}.text", locale: language, **words)
     mail(to: email, subject: subject) do |format|
       format.text { render plain: "#{text}\n\n#{Inclamo::Provisioning.helpdesk_url}#{path}\n" }
     end

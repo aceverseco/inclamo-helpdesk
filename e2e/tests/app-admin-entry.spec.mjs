@@ -16,6 +16,7 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi, signInWith, registered, openLetter } from '../lib/app.mjs';
 import { totp, nextStep } from '../lib/authenticator.mjs';
+import { joinAccount } from '../lib/invitation.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const store = name => `e2e-${run}-entry-${name}.myshopify.com`;
@@ -47,8 +48,7 @@ async function stores() {
   if (made.first) return made;
   made.first = await storeWithAdministrator('first', 'olga');
   made.second = await storeWithAdministrator('second', 'boris');
-  const added = await made.first.api.post(`/api/v1/accounts/${made.first.accountId}/agents`, { name: 'Entry Boris', email: person('boris').email, role: 'agent' });
-  expect(added.status).toBe(200);
+  await joinAccount(made.first.api.within(made.first.accountId), person('boris'));
   return made;
 }
 

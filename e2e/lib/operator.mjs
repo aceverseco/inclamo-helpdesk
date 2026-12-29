@@ -5,6 +5,7 @@
 import { expect } from '@playwright/test';
 import { personApi, setPassword } from './app.mjs';
 import { users } from './helpdesk.mjs';
+import { joinAccount } from './invitation.mjs';
 
 const operatorUrl = () => process.env.E2E_OPERATOR_URL || 'http://operator:8094';
 const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
@@ -53,12 +54,11 @@ export async function newWebsiteAccount(name, { language = 'en' } = {}) {
 // The stack's agent (`users.agent`) joins a website account as an agent, in
 // every inbox it has. Answers the agent's id, which `agentLeaves` takes.
 export async function agentJoins(site) {
-  const joined = await site.account.post('/agents', { name: 'E2E Agent', email: users.agent.email, role: 'agent' });
-  expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+  const { id } = await joinAccount(site.account, { name: 'E2E Agent', email: users.agent.email });
   for (const inbox of (await site.account.get('/inboxes')).body.payload) {
-    expect((await site.account.post('/inbox_members', { inbox_id: inbox.id, user_ids: [joined.body.id] })).status).toBe(200);
+    expect((await site.account.post('/inbox_members', { inbox_id: inbox.id, user_ids: [id] })).status).toBe(200);
   }
-  return joined.body.id;
+  return id;
 }
 export const agentLeaves = (site, id) => site.account.delete(`/agents/${id}`);
 

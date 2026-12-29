@@ -11,6 +11,7 @@ The checker fails if contracts are missing or empty. Explicit exceptions name
 the alternative coverage in the checker. No private workspace is required.
 
 - [acceptance-ux-corrections](acceptance-ux-corrections/spec.md)
+- [account-invitation](account-invitation/spec.md)
 - [account-without-store](account-without-store/spec.md)
 - [agent-inbox-selection](agent-inbox-selection/spec.md)
 - [agent-personas](agent-personas/spec.md)

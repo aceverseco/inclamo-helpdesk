@@ -64,6 +64,10 @@ once you give it a Google client of your own (behavior contract
 account without a store can be opened on top of it: see
 [Sign-up on the website](#sign-up-on-the-website).
 
+On such an installation an administrator who adds a person who is a user already
+does not make them a member: the person is asked by a letter first. See
+[Adding a person who is a user already](#adding-a-person-who-is-a-user-already).
+
 ## Settings
 
 All are environment variables of the helpdesk's web process, and the secret,
@@ -94,7 +98,7 @@ changing one.
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts) and for the limits and the letters of the [sign-up page](#sign-up-on-the-website): both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts) and for the limits and the letters of the [sign-up page](#sign-up-on-the-website) and the letters of [invitations](#adding-a-person-who-is-a-user-already): both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -791,6 +795,59 @@ unchanged and which an app of either version takes. Deploy the helpdesk
 before the app: an app of version 2 is refused as `contract_unsupported` by a
 helpdesk that takes only version 1.
 
+## Adding a person who is a user already
+
+When an administrator adds a person by email and a user here has confirmed that
+email, the person is asked first (behavior contract
+[account-invitation](behavior/account-invitation/spec.md)). They get a letter with
+a link, the link opens a page that names the account, the inviter's address and the
+role, and the press of its button makes them a member. The link works for one yes
+and for 7 days. The administrator is told that a letter was sent, and sees the
+person in the list after the yes. To send another letter, they add the person again:
+the earlier link stops working. There is no list of the invitations that wait, and
+no button that takes one back.
+
+Everybody else is added at once, as before: a person new to the helpdesk, who gets
+Chatwoot's own invitation, one who never confirmed the email, and the person the store
+app names in its request, whose email Shopify verified. So are those you add in the
+super admin console or with the platform API. Members of today stay.
+
+A person who is in more than one account keeps the name they gave themselves: an
+administrator can change their role and availability, and is refused another name.
+
+It needs no setting beyond the secret. The link starts with `FRONTEND_URL`, the
+letters go through the mail server of the installation, and each counts among the
+letters its account may send in a day.
+
+**A letter that does not go** is sent again after 1, 4, 10, 20 and 25 minutes. Then,
+or at once when the mail server refuses it for good, one line goes to the operator's
+chat, at most once an hour, with the kind of the failure and neither the address nor
+the link:
+
+```
+[inclamo alarm] invitation_letter: Invitations on helpdesk.example.com: the mail server did not take a letter (Net::SMTPAuthenticationError 535), so a person does not learn that an account invites them. If more follow, look at the mail settings: SMTP_ADDRESS, MAILER_SENDER_EMAIL and those beside them. (posted)
+```
+
+**The log.** One line for each letter, in the worker's log, and for each press of the
+button, in the web process's, with the numbers of the account and the user and nothing
+that says who it was. The link's secret is taken out of the path before anything logs
+it: the log shows `GET /inclamo/invitation`.
+
+```
+[inclamo invitation] outcome: accepted, account: 17, user: 42
+```
+
+| Outcome | Meaning |
+| --- | --- |
+| `letter_sent` | The mail server took the letter |
+| `letter_refused` | The mail server refused it for good |
+| `letter_not_sent` | The mail server did not take it for an hour |
+| `accepted` | The person is a member |
+| `member` | The person was a member already: no letter went, or the press led them to the account |
+| `no_room` | The account has as many users as its limit; the link still works |
+| `gone` | The invitation is over: used, older than 7 days, replaced by a newer one, or for another email than the person has now; or the account is not active, or whoever invited is not its administrator any more. Without numbers, the link is not one of this installation |
+| `try_again` | The page's form was another visit's, so the page was shown again |
+
 ## A request that sets up no password
 
 The store's request that makes the account is also the one that keeps its user
@@ -853,7 +910,8 @@ email of their helpdesk user. The helpdesk does not create users, add them to
 accounts or send invitations on this request. It refuses:
 
 - a person whose email is no user, or a user of another account only
-  (`not_a_user`; one answer for both). An administrator invites that email,
+  (`not_a_user`; one answer for both). An administrator invites that email
+  ([a user of another account joins by their own yes](#adding-a-person-who-is-a-user-already)),
   or the person signs in with their password;
 - a user with two-factor authentication on, or one who must turn it on because
   an account of theirs requires it (`two_factor`): this way in does not ask
@@ -1407,6 +1465,11 @@ LIMIT 50;
   link that was used only that is left. The letters a mailbox got are counted for an
   hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`), and those of
   a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
+- For [an invitation](#adding-a-person-who-is-a-user-already) that waits, in Redis for
+  7 days at most: the role and the availability the person would have, the inviter's
+  number and a digest of the person's mailbox, under the numbers of the account and
+  the person (`INCLAMO_INVITATION::<account>::<user>`). It holds no email, no name
+  and nothing that makes the link, and is deleted at the yes.
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.
@@ -1441,7 +1504,9 @@ and the app's requests are answered `404`. Accounts created through it stay as
 ordinary accounts, and their rows stay for the day it is turned on again.
 [Signing in with Google](#signing-in-with-google) and the
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
-settings say.
+settings say. So are the links of
+[invitations that wait](#adding-a-person-who-is-a-user-already): from then on an
+administrator who adds a user makes them a member at once.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

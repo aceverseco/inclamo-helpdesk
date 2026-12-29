@@ -42,9 +42,9 @@ provisioning_header = overlay_lib.join('inclamo_provisioning_header.rb')
 loader.ignore(provisioning_header.to_s)
 require provisioning_header
 Rails.application.config.middleware.insert_before(0, InclamoProvisioningHeader)
-# The token of a one-time entry address and the secret of a sign-up letter's
-# link are taken out of the path before the request log sees them
-# (InclamoSecretPath).
+# The token of a one-time entry address and the secret of the link in a sign-up
+# letter or an invitation are taken out of the path before the request log sees
+# them (InclamoSecretPath).
 secret_path = overlay_lib.join('inclamo_secret_path.rb')
 loader.ignore(secret_path.to_s)
 require secret_path

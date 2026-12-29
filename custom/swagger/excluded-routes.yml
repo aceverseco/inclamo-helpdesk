@@ -38,6 +38,12 @@ routes:
   - verb: GET
     path: /inclamo/entry
     reason: One-time sign-in address the store app sends a staff member's browser to; the token is cut from the path before routing — a browser redirect, not an API.
+  - verb: GET
+    path: /inclamo/invitation
+    reason: The page an invitation's link opens; the link's secret is cut from the path before routing — a browser page, not an API.
+  - verb: POST
+    path: /inclamo/invitation
+    reason: The button of that page, by which a person joins the account that invites them — a browser form, not an API.
   - verb: PUT
     path: /inclamo/provisioning/stores/{shop_domain}
     reason: Store app — create, find or restore the store's account (signed provisioning call).

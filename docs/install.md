@@ -374,7 +374,8 @@ Two things raise the alarm, and both are needed:
   [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts),
   and when people made as many accounts in a day as you let them, asked for as many
   letters, or a letter to one of them could not be sent
-  ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)).
+  ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)), or
+  one that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already).
 
 ## Checklist for each new machine
 
