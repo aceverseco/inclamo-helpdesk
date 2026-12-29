@@ -39,8 +39,6 @@ const hosted = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/
 // Somebody else's website account, made once.
 const made = {};
 
-// One test puts the chat on a page of a person's website.
-test.use(storeBrowser);
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 test.beforeAll(async () => {
@@ -353,7 +351,7 @@ test.describe('One mailbox has one website account', () => {
 // --- A new account is ready for its first conversation ----------------------
 
 test.describe('A new account is ready for its first conversation', () => {
-  test('From the sign-up to the first answer', async ({ page, browser }) => {
+  test('From the sign-up to the first answer', async ({ page, playwright }) => {
     const { email } = person('first-chat');
     const site = website('first-chat');
     const { accountId, api } = await signUpByEmail(page, email, { website: site, password: password('first-chat') });
@@ -374,9 +372,11 @@ test.describe('A new account is ready for its first conversation', () => {
 
     // They paste the code into a page of their website, and somebody writes there.
     const [question, answer] = [`Do you ship to Lviv? ${run}`, `Yes, every day. ${run}`];
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    // The visitor has a browser of their own. With "test.use" this whole file would run
+    // after website-sign-up.spec.mjs, which leaves nothing of the day's accounts.
+    const visitors = await playwright.chromium.launch(storeBrowser.launchOptions);
     try {
-      const shop = await context.newPage();
+      const shop = await visitors.newPage({ viewport: { width: 1280, height: 900 } });
       await shop.route(`${helpdesk}/e2e-own-site`, route =>
         route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head><title>Own site</title></head><body><h1>Own site</h1>${code}</body></html>` })
       );
@@ -399,7 +399,7 @@ test.describe('A new account is ready for its first conversation', () => {
 
       await expect(chat.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: answer })).toBeVisible({ timeout: 45_000 });
     } finally {
-      await context.close();
+      await visitors.close();
     }
     expect(await websiteAccounts.told(accountId)).toHaveLength(1);
   });
