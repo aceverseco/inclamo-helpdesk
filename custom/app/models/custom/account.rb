@@ -22,26 +22,46 @@ module Custom::Account
     Inclamo::AccountLetters.limit(self) || super
   end
 
+  # Whether one more letter may go that is no answer to a visitor.
   def within_email_rate_limit?
     return super unless Inclamo::AccountLetters.limit(self)
-    return true if emails_sent_today < email_rate_limit
+    return true if inclamo_room_beside_answers?(1)
 
     log_email_limit_reached
     false
   end
 
-  def reserve_email_send_capacity(count = 1)
-    return super unless Inclamo::AccountLetters.limit(self)
+  # Chatwoot counts a letter here when it is queued. Where there is a limit it
+  # counts when it goes (Inclamo::AccountLetters::Receivers).
+  def increment_email_sent_count
+    super unless Inclamo::AccountLetters.limit(self)
+  end
 
-    # Nothing is answered when another letter was counted at the same moment.
-    reservation = attempt_email_capacity_reservation(count) until reservation.present?
-    return true unless reservation == :limit_exceeded
+  def reserve_email_send_capacity(count = 1, answer: false)
+    return super(count) unless Inclamo::AccountLetters.limit(self)
+
+    if answer || inclamo_room_beside_answers?(count)
+      # Nothing is answered when another letter was counted at the same moment.
+      reservation = attempt_email_capacity_reservation(count) until reservation.present?
+      return true unless reservation == :limit_exceeded
+    end
 
     log_email_limit_reached
     false
+  end
+
+  # The letters were reserved, and the mail server did not take them.
+  def give_back_email_send_capacity(count)
+    return unless Inclamo::AccountLetters.limit(self)
+
+    Redis::Alfred.with { |redis| redis.decrby(email_count_cache_key, count) }
   end
 
   private
+
+  def inclamo_room_beside_answers?(count)
+    emails_sent_today + count <= Inclamo::AccountLetters.limit_beside_answers(self)
+  end
 
   def log_email_limit_reached
     super

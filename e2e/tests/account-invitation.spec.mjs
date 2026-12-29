@@ -144,7 +144,8 @@ test.describe('Nobody joins an account without their own yes', () => {
 
   test('The account has sent its letters of the day', async () => {
     const { olga, boris } = made;
-    // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml.
+    // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml, less
+    // the two that are kept for answers to visitors.
     const LETTERS = 10;
     const site = await newWebsiteAccount('invitation-letters');
     const add = async ({ email }) => site.account.post('/agents', { email, name: 'E2E Invited', role: 'agent' });

@@ -7,17 +7,24 @@ module Inclamo
   # their own words sent to anybody, and lose the sender the good name with mail
   # services that every account's letters need.
   #
-  # Chatwoot counts these letters itself (AccountEmailRateLimitable) and stops
-  # them on its own cloud only; Custom::Account makes its limit hold here. What
-  # Chatwoot sends without asking is asked for by the modules beside this one:
-  # Receivers, Confirmations and RuleNotices, and by
-  # Custom::Api::V1::Accounts::PortalsController.
+  # Chatwoot counts these letters itself (AccountEmailRateLimitable), most of them
+  # when they are queued, and stops them on its own cloud only; Custom::Account
+  # makes its limit hold here. The modules beside this one count the rest:
   #
-  # Not counted, for a stranger chooses neither the words nor the receiver: a
-  # new password for somebody who confirmed their address, the notices about
-  # imports, exports, channels and integrations, the letters of the sign-up
-  # (WebsiteSignUp::DailyLetters) and of the in-product support, each with limits
-  # of its own; and whatever an inbox sends by a mail server of its own.
+  #   Receivers        every letter of the account's mailers, for each address it
+  #                    goes to, at the moment it goes;
+  #   Answers          leaves it to Receivers whether an answer from a chat may go;
+  #   Confirmations    the letters that ask somebody to confirm an address.
+  #
+  # An invitation is counted by the builder that asks for it (AgentBuilder,
+  # Custom::AgentBuilder). ConfirmedPeople keeps the notices to an account's own
+  # people from those who never confirmed their address.
+  #
+  # Not counted: a new password for somebody who confirmed their address and the
+  # file of an export, each of which goes to whoever asked for it; the letters of
+  # the sign-up (WebsiteSignUp::DailyLetters) and of the in-product support
+  # (Support::Recipients), each with limits of its own; and whatever an inbox
+  # sends by a mail server of its own.
   module AccountLetters
     # The account's own number in its `limits`, as Chatwoot names it.
     KEY = 'emails'
@@ -28,6 +35,9 @@ module Inclamo
     # Chatwoot's ACCOUNT_EMAILS_LIMIT is no such setting: every installation has
     # it from the start, with a number nobody chose.
     VARIABLE = 'INCLAMO_ACCOUNT_DAILY_LETTERS'
+    # The last fifth of the day's letters is kept for answers to visitors: every
+    # other letter stops before it.
+    PARTS = 5
 
     module_function
 
@@ -38,6 +48,12 @@ module Inclamo
 
       number = own(account) || of_all(account)
       number && account.suspended? ? 0 : number
+    end
+
+    # The same for every letter but an answer to a visitor.
+    def limit_beside_answers(account)
+      number = limit(account)
+      number - (number / PARTS)
     end
 
     # For Chatwoot's log line about the day's letters: tells the operator too,

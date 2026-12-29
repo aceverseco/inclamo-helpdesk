@@ -41,6 +41,7 @@ RSpec.describe 'The letters of an account', type: :request do
   def forget(id)
     Redis::Alfred.delete(format(Redis::Alfred::ACCOUNT_OUTBOUND_EMAIL_COUNT_KEY, account_id: id, date: Time.zone.today.to_s))
     Redis::Alfred.delete(format(Inclamo::OperatorAlarm::KEY, reason: "account_letters:#{id}"))
+    Conversation.where(account_id: id).ids.each { |one| Redis::Alfred.delete(format(Inclamo::AccountLetters::Receivers::TOLD, conversation_id: one)) }
   end
 
   # The mailers' and the alarms' jobs run afterwards; no other does.
@@ -63,7 +64,7 @@ RSpec.describe 'The letters of an account', type: :request do
   end
 
   def use_up(account)
-    account.reserve_email_send_capacity(account.email_rate_limit - account.emails_sent_today)
+    account.reserve_email_send_capacity(account.email_rate_limit - account.emails_sent_today, answer: true)
   end
 
   describe 'how many there are' do
@@ -147,7 +148,8 @@ RSpec.describe 'The letters of an account', type: :request do
       3.times { transcript('a@one.example') }
 
       expect(lines.size).to eq(1)
-      expect(lines.first).to include("Account #{account.id} on helpdesk.example.test has used its 2 letters of today",
+      expect(lines.first).to include("Account #{account.id} on helpdesk.example.test has reached its limit of letters for today",
+                                     'It has 2 a day, the last fifth of them for answers to visitors only.',
                                      "#{ProvisioningRequests::HELPDESK_URL}/super_admin/accounts/#{account.id}")
       expect(lines.first).not_to include(admin.email, 'Example Shop')
 
@@ -183,8 +185,6 @@ RSpec.describe 'The letters of an account', type: :request do
     it 'counts the copies of an answer that goes on by e-mail' do
       answer = create(:message, conversation: conversation, account: account, message_type: :outgoing,
                                 content_attributes: { cc_emails: ['a@one.example'], bcc_emails: %w[b@two.example c@three.example] })
-      # Whoever queues the answer counted one.
-      account.increment_email_sent_count
       summary = -> { ConversationReplyMailer.with(account: account).reply_with_summary(conversation, answer.id).deliver_now }
 
       summary.call
@@ -194,6 +194,123 @@ RSpec.describe 'The letters of an account', type: :request do
       summary.call
       expect(receivers).to contain_exactly(conversation.contact.email, 'a@one.example', 'b@two.example', 'c@three.example')
       expect(Account.find(account.id).emails_sent_today).to eq(4)
+    end
+
+    it 'counts once when the mail server takes it at the second attempt' do
+      answers = [-> { raise Errno::ECONNREFUSED }]
+      allow(ActionMailer::Base.deliveries).to receive(:<<).and_wrap_original do |take, letter|
+        answers.shift&.call
+        take.call(letter)
+      end
+      letter = ConversationReplyMailer.with(account: account).conversation_transcript(conversation, 'a@one.example, b@two.example')
+
+      expect { letter.deliver_now }.to raise_error(Errno::ECONNREFUSED)
+      expect(account.emails_sent_today).to eq(0)
+      letter.deliver_now
+      expect([receivers, account.emails_sent_today]).to eq([%w[a@one.example b@two.example], 2])
+    end
+  end
+
+  describe 'an answer in the chat of a website' do
+    let(:account) { website_account(name: 'Example Shop') }
+    let(:conversation) { visitor }
+    let(:note) do
+      'This answer was not sent by email: the daily email limit for this account has been reached. ' \
+        'Until tomorrow (UTC) the visitor sees answers only in the chat.'
+    end
+
+    def visitor
+      create(:conversation, account: account, inbox: account.inboxes.first)
+    end
+
+    # The agent answers; the letter is due two minutes later, and `meanwhile`
+    # is what happens before that.
+    def answer(to = conversation, &meanwhile)
+      path = "/api/v1/accounts/#{account.id}/conversations/#{to.display_id}/messages"
+      post path, params: { content: 'Tomorrow at ten' }, headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+      perform_enqueued_jobs(only: SendReplyJob)
+      meanwhile&.call
+      [ConversationReplyEmailJob, ActionMailer::MailDeliveryJob, Inclamo::AccountLetters::AlarmJob].each { |job| perform_enqueued_jobs(only: job) }
+    end
+
+    def notes(of = conversation)
+      of.messages.where(private: true).pluck(:content)
+    end
+
+    it 'costs nothing when the visitor has read it there' do
+      5.times { answer { conversation.update!(contact_last_seen_at: 1.second.from_now) } }
+
+      expect([receivers, account.emails_sent_today, notes, lines]).to eq([[], 0, [], []])
+      expect(transcript('a@one.example')).to eq(200)
+    end
+
+    it 'counts one when it goes by e-mail to a visitor who left' do
+      answer
+
+      expect([receivers, account.emails_sent_today, notes]).to eq([[conversation.contact.email], 1, []])
+    end
+
+    it 'says to the team, once a day in one conversation, that it did not go by e-mail' do
+      use_up(account)
+      other = visitor
+      3.times { answer }
+      answer(other)
+
+      expect([receivers, notes, notes(other)]).to eq([[], [note], [note]])
+      expect(conversation.messages.find_by(private: true).sender).to be_nil
+
+      travel_to(1.day.from_now) do
+        # The keys of the day before are Redis's to forget, by its own clock.
+        forget(account.id)
+        use_up(Account.find(account.id))
+        answer
+        expect(notes).to eq([note, note])
+        forget(account.id)
+      end
+    end
+
+    it 'says so too when the letters ran out while it waited' do
+      answer { use_up(account) }
+
+      expect([receivers, notes]).to eq([[], [note]])
+    end
+
+    it 'says nothing to the team of a visitor who has read it in the chat' do
+      use_up(account)
+      answer { conversation.update!(contact_last_seen_at: 1.second.from_now) }
+
+      expect(notes).to be_empty
+    end
+
+    it 'says it in the account\'s language' do
+      account.update!(locale: 'uk')
+      use_up(account)
+      answer
+
+      expect(notes).to eq(['Цю відповідь не надіслано електронною поштою: денний ліміт листів цього акаунта вичерпано. ' \
+                           'До завтра (UTC) відвідувач бачить відповіді лише в чаті.'])
+    end
+
+    it 'has the last fifth of the day\'s letters, which nothing else gets' do
+      with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '10') do
+        expect(Array.new(9) { |number| transcript("a#{number}@one.example") }).to eq([*Array.new(8, 200), 429])
+        expect(call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })).to eq(429)
+        ActionMailer::Base.deliveries.clear
+
+        2.times { answer }
+        expect([receivers.size, account.emails_sent_today, notes]).to eq([2, 10, []])
+        answer
+        expect([receivers.size, account.emails_sent_today, notes]).to eq([2, 10, [note]])
+      end
+    end
+
+    it 'is sent and counted as Chatwoot does where the account has no number' do
+      with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) do
+        3.times { answer }
+
+        expect([receivers.size, account.emails_sent_today, notes]).to eq([3, 3, []])
+      end
     end
   end
 
@@ -306,13 +423,82 @@ RSpec.describe 'The letters of an account', type: :request do
     end
   end
 
-  describe 'the notice of a rule that was turned off' do
-    it 'counts, for it carries the name somebody gave the rule' do
-      rule = create(:automation_rule, account: account)
-      notice = -> { AdministratorNotifications::AccountNotificationMailer.with(account: account).automation_rule_disabled(rule).deliver_now }
+  describe 'the notices to an account\'s own people' do
+    # An administrator whom somebody added and who never confirmed the address.
+    let!(:stranger) { create(:user, account: account, role: :administrator, confirmed_at: nil, skip_confirmation: false) }
 
-      3.times { notice.call }
+    # Of a mailer, such as that of a disconnected channel.
+    def notice(mailer, name, *)
+      with_letters { "AdministratorNotifications::#{mailer}Mailer".constantize.with(account: account).public_send(name, *).deliver_later }
+    end
+
+    def import
+      data = create(:data_import, account: account)
+      with_letters { DataImportJob.perform_now(data) }
+    end
+
+    def letter_of_a_rule(people)
+      team = create(:team, account: account)
+      people.each { |person| create(:team_member, team: team, user: person) }
+      letter = { action_name: 'send_email_to_team', action_params: [{ message: 'Words', team_ids: [team.id] }] }
+      rule = create(:automation_rule, account: account, actions: [letter])
+      AutomationRules::ActionService.new(rule, account, conversation).perform
+    end
+
+    # The letter that asks the stranger to confirm the address.
+    before { clear_enqueued_jobs }
+
+    it 'count each, that of a finished import too, and go to those only who confirmed their address' do
+      import
+      expect([receivers, account.emails_sent_today]).to eq([[admin.email], 1])
+
+      notice('IntegrationsNotification', :slack_disconnect)
+      notice('ChannelNotifications', :facebook_disconnect, conversation.inbox)
+      import
       expect(receivers).to eq([admin.email] * 2)
+      expect(lines.size).to eq(1)
+    end
+
+    it 'count where a rule was turned off, for that one carries the name somebody gave the rule' do
+      rule = create(:automation_rule, account: account)
+
+      3.times { notice('AccountNotification', :automation_rule_disabled, rule) }
+      expect(receivers).to eq([admin.email] * 2)
+    end
+
+    it 'go to nobody while nobody confirmed' do
+      admin.update!(confirmed_at: nil)
+      import
+
+      expect([receivers, account.emails_sent_today]).to eq([[], 0])
+    end
+
+    it 'count for each member of the team a rule writes to, those left out who confirmed no address' do
+      agents = create_list(:user, 2, account: account, role: :agent)
+      letter_of_a_rule([stranger, *agents])
+      expect(receivers).to match_array(agents.map(&:email))
+      expect(account.emails_sent_today).to eq(2)
+
+      forget(account.id)
+      ActionMailer::Base.deliveries.clear
+      letter_of_a_rule([admin, *agents])
+      expect([receivers, account.emails_sent_today]).to eq([[], 0])
+    end
+
+    it 'count no file of an export, which goes to whoever asked for it' do
+      use_up(account)
+      notice('AccountNotification', :contact_export_complete, 'https://helpdesk.example.test/file', admin.email)
+
+      expect([receivers, account.emails_sent_today]).to eq([[admin.email], 2])
+    end
+
+    it 'are Chatwoot\'s own where no store app works with the helpdesk' do
+      with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) do
+        3.times { import }
+        letter_of_a_rule([stranger])
+      end
+
+      expect(receivers).to match_array(([admin.email, stranger.email] * 3) + [stranger.email])
     end
   end
 end

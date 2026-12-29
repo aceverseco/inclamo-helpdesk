@@ -143,6 +143,8 @@ const ELSEWHERE = {
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
   'website-account › A person has one account of their own › Two attempts at once':
     'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
+  'website-account › An account has so many letters a day › The visitor has read the answer in the chat':
+    'no letter goes, and no page or address shows how many the account has left; covered by custom/spec/requests/inclamo/account_letters_spec.rb ("costs nothing when the visitor has read it there")',
   'in-product-support › Letters that verify an address are limited › One mailbox is asked for again and again':
     'the mailbox would get no code for the other tests until the hour is over, and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo_support_intake_spec.rb ("are three an hour for one mailbox, whoever asks for it and however it is spelled")',
   'in-product-support › Letters that verify an address are limited › A new installation sends its people':
