@@ -16,8 +16,8 @@ RSpec.describe 'Website sign-up: the log', type: :request do
 
   # What must be in no line, whatever the outcome: gathered as the attempts go.
   let(:secrets) do
-    [email, 'alex.example', 'Alex Example', 'the-shop-of-alex.example', GoogleSignInRequests::CODE, GoogleSignInRequests::CLIENT_SECRET,
-     WebsiteSignUpRequests::CAPTCHA_ANSWER, WebsiteSignUpRequests::SETTINGS[:INCLAMO_SIGNUP_CAPTCHA_SECRET]]
+    [email, Digest::MD5.hexdigest(email), 'alex.example', 'Alex Example', 'the-shop-of-alex.example', GoogleSignInRequests::CODE,
+     GoogleSignInRequests::CLIENT_SECRET, WebsiteSignUpRequests::CAPTCHA_ANSWER, WebsiteSignUpRequests::SETTINGS[:INCLAMO_SIGNUP_CAPTCHA_SECRET]]
   end
 
   # One attempt in a new browser; the one line it left.

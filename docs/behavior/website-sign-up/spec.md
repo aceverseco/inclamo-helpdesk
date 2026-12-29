@@ -268,7 +268,7 @@ The helpdesk SHALL send at most 3 sign-up letters an hour to one address, whoeve
 
 ### Requirement: The link and the e-mail stay out of the logs
 
-The link's secret part SHALL NOT be written to any record or log, and SHALL NOT be passed on to another site when the person follows a link from the page. The e-mail and the password SHALL NOT be written to a log.
+The link's secret part SHALL NOT be written to any record or log, and SHALL NOT be passed on to another site when the person follows a link from the page. The e-mail, also as a digest anybody can make, and the password SHALL NOT be written to a log.
 
 #### Scenario: The link is opened
 

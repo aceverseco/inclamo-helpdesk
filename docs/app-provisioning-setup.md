@@ -999,7 +999,9 @@ from Google, each letter asked for, what became of it, and each password sent, w
 the numbers of the user and the account when there are any, and nothing that says who
 it was. The lines of the letters are the worker's, the others the web process's. A
 link's secret is taken out of the path before anything logs it: the log shows
-`GET /inclamo/sign-up/confirm`.
+`GET /inclamo/sign-up/confirm`. Nor does a line hold a digest of the e-mail, by which
+Gravatar names people's pictures: the helpdesk asks it nothing about people who signed
+up here, and keeps the address it asks about others out of the log.
 
 ```
 [inclamo sign-up] outcome: signed_in, user: 42, account: 17, account made

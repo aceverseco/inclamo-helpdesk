@@ -13,8 +13,12 @@ RSpec.describe 'Website sign-up: the log of the way by e-mail', type: :request d
   let(:email) { 'alex.example@example.test' }
   let(:person) { User.from_email(email) }
 
-  # What must be in no line, as it is, in capitals or in an address.
-  let(:secrets) { ['alex.example', 'the-shop-of-alex.example', SignUpByEmailRequests::PASSWORD, WebsiteSignUpRequests::CAPTCHA_ANSWER] }
+  # What must be in no line, as it is, in capitals or in an address: the digest
+  # of an e-mail is turned back by whoever tries the addresses they know.
+  let(:secrets) do
+    ['alex.example', 'the-shop-of-alex.example', SignUpByEmailRequests::PASSWORD, WebsiteSignUpRequests::CAPTCHA_ANSWER,
+     Digest::MD5.hexdigest(email), Digest::SHA256.hexdigest(email)]
+  end
 
   # The outcomes the lines of the block name.
   def outcomes_of(&)

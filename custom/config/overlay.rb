@@ -210,14 +210,19 @@ Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::WebsiteSignUp::LoginPageConfig)
 end
 
-# Chatwoot looks a new user's picture up in a job that is given their email,
-# and ActiveJob writes a job's arguments to the log. Nobody's email is there.
-# Queued for a user whose making was undone after all (a sign-up on a day whose
-# accounts are made), it would find nobody and write its arguments itself, so it
-# is queued once there is a user.
+# Chatwoot looks a new user's picture up in a job that is given their email and
+# a second one that is given a digest of it, and ActiveJob writes a job's
+# arguments to the log. Neither is there, and Gravatar is asked nothing about
+# people who signed up on the website (Inclamo::QuietGravatar). Queued for a user
+# whose making was undone after all (a sign-up on a day whose accounts are made),
+# the first would find nobody and write its arguments itself, so it is queued
+# once there is a user. Prepended again after every reload.
 Rails.application.config.to_prepare do
   Avatar::AvatarFromGravatarJob.log_arguments = false
   Avatar::AvatarFromGravatarJob.enqueue_after_transaction_commit = :always
+  Avatar::AvatarFromGravatarJob.prepend(Inclamo::QuietGravatar::Lookup)
+  Avatar::AvatarFromUrlJob.log_arguments = false
+  Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
 end
 
 # A deleted user's mailbox is forgotten where their website account is recorded.

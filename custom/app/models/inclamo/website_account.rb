@@ -36,6 +36,11 @@ class Inclamo::WebsiteAccount < ApplicationRecord
     exists?(account_id: account.id)
   end
 
+  # Whether it is a user who made a website account for themselves.
+  def self.signed_up?(person)
+    person.is_a?(User) && where.not(made_via: 'operator').exists?(user_id: person.id)
+  end
+
   # The website account the mailbox has, under whatever spelling of its address,
   # nil for none. Only an account that is still there and whose user is still in
   # it counts, and only while that user's address is of this mailbox: one who
