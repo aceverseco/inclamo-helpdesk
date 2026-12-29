@@ -45,7 +45,7 @@ module Inclamo
           self.class.locking(@thread) do
             all = keys
             blocked = all.find(&:blocked?)
-            if blocked then failed!(self.blocked(blocked))
+            if blocked then blocked!(blocked)
             elsif whole?(all) then show(**arrived_as(all))
             # Nobody is at the rest of it, and more arrived than it says.
             elsif all.none?(&:pending?) && message&.failed? then failed!
@@ -97,6 +97,18 @@ module Inclamo
 
         private
 
+        # Whoever closed the conversation took the reply for one the buyer has, and
+        # nobody looks there again. So it is open for the team once more, with the
+        # person it was assigned to, when the message comes to say so and not each
+        # time that is read anew. A conversation closed because its buyer was
+        # blocked stays closed. It is locked before the message, as everywhere.
+        def blocked!(key)
+          conversation = Conversation.lock.find_by(id: Message.where(id: @message_id).select(:conversation_id))
+          return unless failed!(blocked(key)) && conversation&.resolved? && !conversation.muted?
+
+          conversation.update!(status: :open, ai_assignee: nil, waiting_since: conversation.waiting_since || Time.current)
+        end
+
         def keys
           Inclamo::MarketplaceMessageKey.parts_of(@message_id).to_a
         end
@@ -125,7 +137,7 @@ module Inclamo
         end
 
         # What became of it is said even where Chatwoot would not take the
-        # message as it is.
+        # message as it is. Answers whether that is new.
         def show(status:, external_error:, source_id: nil)
           shown = message || return
           shown.source_id = source_id if source_id
@@ -133,7 +145,7 @@ module Inclamo
           if status.nil? then shown.status = :sent if shown.failed?
           elsif !(shown.read? && status == :delivered) then shown.status = status
           end
-          shown.save!(validate: false) if shown.changed?
+          shown.changed? && shown.save!(validate: false)
         end
 
         def in_doubt(reason)

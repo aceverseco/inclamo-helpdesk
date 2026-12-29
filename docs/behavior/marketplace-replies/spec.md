@@ -125,3 +125,37 @@ When the shop is not connected, the key may not write, the dialog is closed or t
 
 - **WHEN** Prom refuses a reply because the key has no right to write
 - **THEN** the message is marked failed and names the right to open in Prom's cabinet
+
+### Requirement: A reply blocked after it was taken is shown as not delivered
+
+Where a platform checks a reply after taking it, the helpdesk SHALL show the reply as sent while the check goes on, as delivered when it passed, and as failed with the platform's reason when it was blocked. Retry of a blocked reply SHALL send nothing and SHALL say to write a new text. A blocked reply of the AI agent SHALL give the conversation to the team. A reply blocked in a conversation that was resolved meanwhile SHALL open it again for the team. The AI agent, reading the conversation, SHALL be told which reply did not arrive.
+
+#### Scenario: The platform lets a reply through
+
+- **WHEN** a teammate's reply is taken by Rozetka and passes its check a little later
+- **THEN** the message is shown as sent at first and as delivered after the check
+
+#### Scenario: The platform blocks a reply it took
+
+- **WHEN** Rozetka takes a teammate's reply and its moderator blocks it
+- **THEN** the message is marked failed, says that a moderator blocked it and that a new text is needed, and the conversation does not show it a second time
+
+#### Scenario: The AI agent's reply is blocked
+
+- **WHEN** Rozetka takes a reply of the AI agent in a Pending conversation and its automatic check blocks it
+- **THEN** the message is marked failed with the reason, and the conversation is Open for the team
+
+#### Scenario: Retry of a blocked reply
+
+- **WHEN** a teammate presses Retry on a blocked reply
+- **THEN** Rozetka gets no request to send, and the message is failed again and says to write a new text
+
+#### Scenario: A reply blocked after the conversation was resolved
+
+- **WHEN** a teammate replies, resolves the conversation, and Rozetka blocks the reply afterwards
+- **THEN** the conversation is Open again with the same assignee, and the message is marked failed
+
+#### Scenario: The AI agent reads a conversation with a blocked reply
+
+- **WHEN** a conversation with a blocked reply is given back to the AI agent and it reads the messages
+- **THEN** the blocked reply is marked as one that did not arrive, and the others are not

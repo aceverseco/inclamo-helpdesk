@@ -557,7 +557,10 @@ GET …/messages?limit=30        (at most 100)
 The last public messages, oldest first. `role` is `shopper` (incoming),
 `agent` (our bot) or `team` (a person, or the helpdesk's own automation).
 Private notes, activity messages and Chatwoot's template messages are left
-out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
+out. A message of `agent` or `team` with `"undelivered": true` did not arrive, or not
+all of it did: the shopper does not have it, so do not build on it, and do not send the
+same text again. A message without the field has no known trouble. It is so in every
+channel. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
@@ -638,7 +641,9 @@ team, once, with the same hand-over as `toggle_status open`. You get
 and do not send the message again. An external channel may tell it minutes later:
 then a conversation you have resolved meanwhile is opened for the team too, unless
 the customer or a person has written in it since. One that a person has closed, or
-whose customer is blocked, stays closed. In the inboxes of Chatwoot's
+whose customer is blocked, stays closed. Where a marketplace took the message and
+blocked it afterwards, the conversation is opened also when a person has closed it: that
+person saw it as sent. In the inboxes of Chatwoot's
 other channels (the website, email, Messenger and the like) the team sees the
 failed message and the conversation stays as it is.
 
@@ -1106,7 +1111,7 @@ Created at connection; an existing label of the same title is left alone.
 | the shop answers on the platform itself: in TikTok's Seller Center (§5.5) or a marketplace's cabinet (§5.8) | Open, the AI assignee cleared; a conversation of a marketplace that begins with such an answer starts Open | gets `conversation_status_changed`, stops |
 | a marketplace no longer takes the shop's key or the seller's access, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
-| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation, nobody has written since and no person has closed it | gets `conversation_status_changed`, stops; does not send the message again |
+| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation, nobody has written since and no person has closed it, unless a marketplace blocked the message after taking it (§5.4) | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |

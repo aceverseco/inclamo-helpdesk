@@ -399,6 +399,28 @@ test('a text the rules of the chat forbid is taken and blocked at once', async (
   assert.equal((await create(shop.key, reply(chat))).body.content.status, 4);
 });
 
+test('a reply waits in moderation until the test decides, and the time of its chat stays', async () => {
+  const shop = await newShop();
+  const chat = await orderChat(shop);
+  await done('settings', { moderation: 'waits' });
+  const search = async () => (await orders(shop.key)).chats[0];
+  for (const [verdict, status] of [['passes', 5], ['blocks', 4], ['moderator_blocks', 2]]) {
+    const { body } = await create(shop.key, reply(chat));
+    assert.equal(body.content.status, 0, verdict);
+    const { updated } = await search();
+    assert.equal((await search()).messages.at(-1).status, 1, verdict);
+    later(60);
+    assert.deepEqual(await done('decide', { message: body.content.id, verdict }), { message: body.content.id, status });
+    const after = await search();
+    assert.deepEqual([after.messages.at(-1).status, after.updated], [status, updated], verdict);
+    // A verdict is the last word.
+    await refusedControl('decide', { message: body.content.id, verdict: 'passes' });
+  }
+  await refusedControl('decide', { message: 1, verdict: 'passes' });
+  // What the rules forbid is blocked at once all the same.
+  assert.equal((await create(shop.key, reply(chat, { body: '1 + 1' }))).body.content.status, 4);
+});
+
 test('a reply that is not complete, to nobody, or to another buyer is refused and saves nothing', async () => {
   const shop = await newShop();
   const chat = await orderChat(shop);

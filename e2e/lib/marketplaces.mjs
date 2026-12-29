@@ -137,6 +137,9 @@ export const rozetka = {
   }),
   // The seller opened the chat in the cabinet: all of it is read there.
   open: thread => control('POST', 'rozetka/open', { thread }),
+  // What its check says of a reply that waits for it, under the setting
+  // `moderation: 'waits'`: passes, blocks or moderator_blocks.
+  decide: (message, verdict) => control('POST', 'rozetka/decide', { message, verdict }),
 };
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller

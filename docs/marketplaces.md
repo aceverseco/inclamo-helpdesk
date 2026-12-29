@@ -310,6 +310,14 @@ otherwise than it was sent. So where the dialog holds a message of the shop from
 moment that the helpdesk does not know, it says that it could not check, and Retry does
 not send the reply either.
 
+**Some platforms check a reply after they took it**, as Rozetka does. The message says
+sent while the check goes on, delivered when it passed, and failed when the reply was
+blocked, with the platform's reason. The buyer has nothing of a blocked reply; of one that
+left as several messages he has those that passed. Retry does not send it again, because the
+same words would be blocked again: write a new text. A conversation that was resolved
+meanwhile is open again, with the same assignee, and one the AI agent had is the team's.
+Where the platform has not decided within a day, the message stays sent.
+
 **When the helpdesk itself was stopped** before a reply began to leave, the reply
 leaves once it runs again. Where the reply was lost with the stop, it is marked failed
 some five minutes later. Press Retry.
@@ -324,7 +332,7 @@ plain, and loses what the platform does not allow. Before its reply leaves, the 
 is read once more: when the shop has answered on the platform meanwhile, the reply is
 not sent. A reply of the AI agent that did not arrive gives the conversation to the team,
 also when the AI agent has resolved it meanwhile and nobody has written since. What a
-person has closed stays closed.
+person has closed stays closed, unless the platform blocked the reply after taking it.
 
 ### Why a reply failed
 

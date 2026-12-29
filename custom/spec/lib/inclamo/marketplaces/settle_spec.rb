@@ -436,6 +436,92 @@ RSpec.describe Inclamo::Marketplaces::Settle do
       expect(arrived.size).to eq(1)
     end
 
+    describe 'that comes when the conversation is no longer open' do
+      def blocked(message = waiting, status: :resolved, **fields)
+        conversation.update!(status: status, assignee: person, **fields)
+        market.mend('m2', delivery: :blocked, reason: 'Advertising')
+        settle(message)
+      end
+
+      it 'opens a resolved one for the team, with the same assignee' do
+        message = blocked
+
+        expect(message).to have_attributes(status: 'failed', external_error: include('Advertising'))
+        expect(conversation.reload).to have_attributes(status: 'open', assignee: person, waiting_since: be_present)
+      end
+
+      it 'opens it once: what is known already opens nothing' do
+        message = blocked
+        conversation.reload.update!(status: :resolved)
+        market.write('101:7', 'We called you.', author: :shop)
+        poll_again
+        Inclamo::Marketplaces::Sending::Outcome.new(thread, message.id, test_market).known!
+
+        expect(conversation.reload).to be_resolved
+        expect(retry!(message)).to be_failed
+        expect(conversation.reload).to be_resolved
+      end
+
+      it 'opens it for a reply that had failed for another reason, once the platform blocks what it took' do
+        rules_of_the_market(split: true, text_limit: 20)
+        sending.turns << { state: :waiting } << errors::Refused.new('Too many')
+        message = leave(reply('First sentence. Second sentence.'))
+        expect(message).to have_attributes(status: 'failed', external_error: include('1 of 2 parts were sent'))
+
+        expect(blocked(message).external_error).to eq('Test Market blocked this reply: Advertising. Write a new text.')
+        expect(conversation.reload).to be_open
+      end
+
+      it 'leaves a snoozed one its time, and an open one as it is' do
+        until_then = 1.day.from_now
+        blocked(status: :snoozed, snoozed_until: until_then)
+        expect(conversation.reload).to have_attributes(status: 'snoozed', snoozed_until: until_then)
+
+        market.write('101:7', 'And the price?')
+        poll_again
+        expect(conversation.reload).to be_open
+        sending.turns << { state: :blocked, reason: 'Advertising' }
+        expect { leave(reply) }.not_to(change { conversation.reload.attributes.slice('status', 'assignee_id', 'snoozed_until') })
+      end
+
+      it 'leaves one closed that was closed with its buyer blocked' do
+        message = waiting
+        conversation.mute!
+
+        expect(blocked(message)).to be_failed
+        expect(conversation.reload).to be_resolved
+      end
+
+      it 'opens nothing when the reply passes' do
+        message = waiting
+        conversation.update!(status: :resolved)
+        market.mend('m2', delivery: :passed)
+
+        expect(settle(message)).to be_delivered
+        expect(conversation.reload).to be_resolved
+      end
+    end
+
+    describe 'about one part of a reply in two' do
+      before { rules_of_the_market(split: true, text_limit: 20) }
+
+      let(:message) do
+        sending.turns << { state: :waiting } << { state: :waiting }
+        leave(reply('First sentence. Second sentence.'))
+      end
+
+      { 'the first' => 'm2', 'the last' => 'm3' }.each do |which, blocked|
+        it "fails the whole reply when it blocks #{which}, and Retry sends neither" do
+          expect(message).to be_sent
+          %w[m2 m3].each { |id| market.mend(id, delivery: id == blocked ? :blocked : :passed, reason: ('Advertising' if id == blocked)) }
+
+          expect(settle(message)).to have_attributes(status: 'failed', external_error: 'Test Market blocked this reply: Advertising. Write a new text.')
+          expect(retry!(message)).to have_attributes(status: 'failed', external_error: include('Write a new text.'))
+          expect(arrived).to eq(['First sentence.', 'Second sentence.'])
+        end
+      end
+    end
+
     it 'is asked for until the last time, and then left, which the log says' do
       message = waiting
       left_at = Time.current

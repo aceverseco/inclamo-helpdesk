@@ -7881,6 +7881,12 @@ components:
                 type: string
                 enum: [shopper, agent, team]
               text: {type: string}
+              undelivered:
+                type: boolean
+                enum: [true]
+                description: |-
+                  Only on a message of `agent` or `team` that did not arrive, or
+                  not whole, in any channel. The shopper does not have it.
               files:
                 type: array
                 items:

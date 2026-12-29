@@ -5,7 +5,8 @@
 // They run against the stack of e2e/marketplaces, which has no store: Prom is
 // the stand-in of e2e/stand-in-marketplaces, which tells what the helpdesk sent
 // and what the buyer has before him, and refuses, loses or delays a message when
-// it is told to. The AI agent is that of e2e/stand-in-agent, and says what the
+// it is told to. Rozetka is there too, for the platform that checks a reply after
+// it took it: the check waits until the test decides. The AI agent is that of e2e/stand-in-agent, and says what the
 // test gives it. A teammate answers on the page. A message reads "sent" from the
 // start, as every message of Chatwoot does while a channel works, so a test
 // waits until its reply has come to an end; what is looked for after 15, 45 and
@@ -18,8 +19,8 @@ import { test, expect } from '@playwright/test';
 import { apiAs, eventually, signIn, users } from '../lib/helpdesk.mjs';
 import { messagesOf, standIn } from '../lib/agent.mjs';
 import {
-  CONNECTIONS, WAIT, accounts, agentHolds, agentMessages, agentSpeaks, ago, asSent, bubbleOf, connectAgent, connected, conversationWithBuyer, disconnectAgent,
-  disconnectAll, failureOn, forgetCalls, messageNow, pdfFile, pictureFile, prom, reasonOf, replyAs, replyOn, retryOn, settled, shopWithBuyers,
+  CONNECTIONS, WAIT, accounts, agentHolds, agentMessages, agentReads, agentSpeaks, ago, asSent, bubbleOf, connectAgent, connected, conversationWithBuyer, disconnectAgent,
+  disconnectAll, failureOn, forgetCalls, messageNow, pdfFile, pictureFile, prom, reasonOf, replyAs, replyOn, retryOn, rozetka, settled, shopWithBuyers,
 } from '../lib/marketplaces.mjs';
 
 const helpdeskUrl = process.env.HELPDESK_URL || 'http://helpdesk:3000';
@@ -42,6 +43,8 @@ const SAYS = {
   notConnected: 'The shop is not connected, so the reply was not sent. An administrator can connect it in Settings, Marketplaces.',
   noRight: 'The key may not send messages. Open "Chat: read and write" in the Prom.ua cabinet.',
   slowDown: 'Prom.ua asks us to slow down, so the reply was not sent. Send it again in a minute.',
+  blockedAutomatically: 'Rozetka blocked this reply: the automatic check did not let it through. Write a new text.',
+  blockedByModerator: 'Rozetka blocked this reply: a moderator did not let it through. Write a new text.',
 };
 
 test.describe.configure({ timeout: 180_000 });
@@ -652,5 +655,148 @@ test.describe('A reply that cannot leave says why', () => {
     await retryOn(page, message);
     await arrived(message);
     await prom.shows(thread, [['buyer', QUESTION], ['buyer', 'Are you there?'], ['shop', 'Yes, two are left.']]);
+  });
+});
+
+// --- A reply blocked after it was taken is shown as not delivered ---------------------
+
+test.describe('A reply blocked after it was taken is shown as not delivered', () => {
+  test.beforeEach(async () => {
+    await rozetka.reset();
+    await rozetka.settings({ moderation: 'waits' });
+  });
+  test.afterAll(() => rozetka.reset());
+
+  // A shop on Rozetka, in whose inbox the teammate works: { shop, id, inboxId }.
+  async function shopOnRozetka() {
+    const shop = await rozetka.shop();
+    const { id, inbox_id: inboxId } = await connected(first, shop, 'rozetka');
+    expect((await first.post('/inbox_members', { inbox_id: inboxId, user_ids: [first.userId, agent.userId] })).status).toBe(200);
+    return { shop, id, inboxId };
+  }
+  // A buyer asks there about an order: { thread, id }.
+  async function asksOnRozetka({ shop, inboxId }) {
+    const { thread } = await rozetka.thread(shop.id, { buyer: { name: 'Marta Example' }, order: {}, messages: [QUESTION] });
+    const { id } = await conversationWithBuyer(first, inboxId, 'Marta Example');
+    return { thread, id };
+  }
+  // Rozetka has taken the reply, and its check goes on: the number it has there.
+  async function taken(message) {
+    const now = await arrived(message);
+    return Number(now.source_id);
+  }
+  const becomes = (message, status) => eventually(() => messageNow(first, message), now => now.status === status, WAIT);
+
+  test('The platform lets a reply through', async ({ page }) => {
+    const { thread, id } = await asksOnRozetka(await shopOnRozetka());
+    await teammateIn(page, id);
+
+    const message = await replyOn(page, { text: 'Two are left.' });
+    const number = await taken(message);
+    await shownAsSent(page, message);
+    // Rozetka is asked, says that it has not decided, and nothing changes.
+    const { length } = await rozetka.looks(thread);
+    await eventually(() => rozetka.looks(thread), looks => looks.length > length, WAIT);
+    expect((await messageNow(first, message)).status).toBe('sent');
+
+    await rozetka.decide(number, 'passes');
+
+    const now = await becomes(message, 'delivered');
+    expect(reasonOf(now)).toBeFalsy();
+    await expect(bubbleOf(page, message).locator('.i-lucide-check-check')).toBeVisible(WAIT);
+    expect(await rozetka.sent({ thread })).toHaveLength(1);
+  });
+
+  test('The platform blocks a reply it took', async ({ page }) => {
+    const place = await shopOnRozetka();
+    const { thread, id } = await asksOnRozetka(place);
+    await teammateIn(page, id);
+    const message = await replyOn(page, { text: 'Two are left.' });
+
+    await rozetka.decide(await taken(message), 'moderator_blocks');
+
+    expect(reasonOf(await becomes(message, 'failed'))).toBe(SAYS.blockedByModerator);
+    await failureOn(page, message, SAYS.blockedByModerator);
+    // Rozetka goes on showing it in the chat, as blocked.
+    await rozetka.read(place.shop.id, { times: 2 });
+    expect(await written(id)).toEqual([[INCOMING, QUESTION], [OUTGOING, 'Two are left.']]);
+    expect(await rozetka.sent({ thread })).toHaveLength(1);
+  });
+
+  test("The AI agent's reply is blocked", async ({ page }) => {
+    const place = await shopOnRozetka();
+    await connectAgent(first, [place.inboxId], { answers: [{ text: 'Yes, two are left.' }] });
+    const { thread, id } = await asksOnRozetka(place);
+    const [message] = await agentMessages(first, id);
+    const number = await taken(message);
+    expect(await statusOf(id)).toBe('pending');
+
+    await rozetka.decide(number, 'blocks');
+
+    expect(reasonOf(await becomes(message, 'failed'))).toBe(SAYS.blockedAutomatically);
+    await eventually(() => statusOf(id), status => status === 'open', WAIT);
+    await signIn(page, users.admin);
+    await openConversation(page, id);
+    await failureOn(page, message, SAYS.blockedAutomatically);
+    await expect(takeOver(page)).toHaveCount(0);
+    expect(await rozetka.sent({ thread })).toHaveLength(1);
+  });
+
+  test('Retry of a blocked reply', async ({ page }) => {
+    const { thread, id } = await asksOnRozetka(await shopOnRozetka());
+    await teammateIn(page, id);
+    const message = await replyOn(page, { text: 'Two are left.' });
+    await rozetka.decide(await taken(message), 'moderator_blocks');
+    await becomes(message, 'failed');
+    await failureOn(page, message, SAYS.blockedByModerator);
+
+    await retryOn(page, message);
+
+    expect(reasonOf(await becomes(message, 'failed'))).toBe(SAYS.blockedByModerator);
+    await failureOn(page, message, SAYS.blockedByModerator);
+    expect((await rozetka.requests({ thread })).filter(({ call }) => call === 'create')).toHaveLength(1);
+    // A new text leaves.
+    await rozetka.settings({ moderation: 'passes' });
+    await becomes(await replyOn(page, { text: 'We have two of them.' }), 'delivered');
+    expect((await rozetka.sent({ thread })).map(({ text }) => text)).toEqual(['Two are left.', 'We have two of them.']);
+  });
+
+  test('A reply blocked after the conversation was resolved', async ({ page }) => {
+    const { id } = await asksOnRozetka(await shopOnRozetka());
+    expect((await first.post(`/conversations/${id}/assignments`, { assignee_id: agent.userId })).status).toBe(200);
+    await teammateIn(page, id);
+    const message = await replyOn(page, { text: 'Two are left.' });
+    const number = await taken(message);
+    await page.getByRole('button', { name: 'Resolve', exact: true }).first().click();
+    await eventually(() => statusOf(id), status => status === 'resolved', WAIT);
+
+    await rozetka.decide(number, 'blocks');
+
+    expect(reasonOf(await becomes(message, 'failed'))).toBe(SAYS.blockedAutomatically);
+    await eventually(() => statusOf(id), status => status === 'open', WAIT);
+    expect((await first.get(`/conversations/${id}`)).body.meta.assignee.id).toBe(agent.userId);
+    await expect(page.getByRole('button', { name: 'Resolve', exact: true }).first()).toBeVisible(WAIT);
+    await failureOn(page, message, SAYS.blockedAutomatically);
+  });
+
+  test('The AI agent reads a conversation with a blocked reply', async () => {
+    const place = await shopOnRozetka();
+    await connectAgent(first, [place.inboxId]);
+    const { id } = await asksOnRozetka(place);
+    const blocked = await replyAs(agent, id, { text: 'Two are left.' });
+    await rozetka.decide(await taken(blocked), 'moderator_blocks');
+    await becomes(blocked, 'failed');
+    await rozetka.settings({ moderation: 'passes' });
+    await becomes(await replyAs(agent, id, { text: 'We have two of them.' }), 'delivered');
+
+    expect((await first.post(`/conversations/${id}/toggle_status`, { status: 'pending' })).status).toBe(200);
+
+    const { status, messages } = await agentReads(first, id);
+    expect(status).toBe('pending');
+    expect(messages.map(({ role, text, undelivered }) => [role, text, undelivered])).toEqual([
+      ['shopper', QUESTION, undefined],
+      ['team', 'Two are left.', true],
+      ['team', 'We have two of them.', undefined],
+    ]);
   });
 });
