@@ -12,7 +12,7 @@ RSpec.describe ReplyMailbox do
     payload = instance_double(Inclamo::Provisioning::Payload, shop_domain: 'example-store.myshopify.com', shop_name: 'Example Store',
                                                              locale: nil, timezone: nil, admin_email: 'alex@example.test',
                                                              admin_name: 'Alex Example', store_access_url: nil,
-                                                             user_limit_given?: false, user_limit: nil)
+                                                             user_limit_given?: false, user_limit: nil, password_setup?: true)
     Inclamo::Provisioning::Provision.new(payload)
   end
   let(:account) { provision.call.account }

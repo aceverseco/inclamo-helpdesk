@@ -38,12 +38,20 @@ module Inclamo
         @timezone = text(shop['timezone'])
         @user_limit_given = body.key?('userLimit')
         @user_limit = read_user_limit(body['userLimit'])
+        @password_setup = read_password_setup(body)
       end
 
       # Whether the request states the account's user limit at all: `userLimit`
       # absent leaves the limit the account has, null removes it.
       def user_limit_given?
         @user_limit_given
+      end
+
+      # Whether the request may set up a password for the named person, with
+      # all it takes. False when it says so: it only states something of the
+      # account there is, and leaves that person as they are (Provision).
+      def password_setup?
+        @password_setup
       end
 
       private
@@ -55,6 +63,14 @@ module Inclamo
         return value if value.is_a?(Integer) && UserLimit::RANGE.cover?(value)
 
         invalid!('user_limit_invalid', "userLimit is not null or a whole number from #{UserLimit::RANGE.min} to #{UserLimit::RANGE.max}")
+      end
+
+      # `password_setup`: true or false, and true when it is absent.
+      def read_password_setup(body)
+        value = body.fetch('password_setup', true)
+        return value if [true, false].include?(value)
+
+        invalid!('password_setup_invalid', 'password_setup is neither true nor false')
       end
 
       # A body that is not a JSON object states no contract version at all.

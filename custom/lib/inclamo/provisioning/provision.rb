@@ -12,6 +12,10 @@ module Inclamo
     # limit (Inclamo::UserLimit) is the one the request states, when it states
     # one, in each case. A named person whose user never confirmed the email is
     # made safe first (Claim), in the transaction that gives them the account.
+    #
+    # A request that sets up no password (`password_setup` false) states what
+    # it states of an account the store uses, and does nothing to the named
+    # person: they are not made safe, and a password link they have still works.
     class Provision
       # `admin_is_member`: whether the named person is a user of the account
       # once the request is done. `erasure_cancelled`: a scheduled erasure of
@@ -58,6 +62,7 @@ module Inclamo
       # there is never a new account without it; an account that existed or is
       # restored gets none here (docs/app-storefront-chat.md §2.1).
       def create
+        ensure_account_in_use!(nil)
         ActiveRecord::Base.transaction(requires_new: true) do
           row = ProvisionedAccount.create!(shop_domain: @payload.shop_domain, state: 'active', store_access_url: @payload.store_access_url)
           user, no_password, claimed = administrator
@@ -72,23 +77,38 @@ module Inclamo
 
       def existing(row)
         row.with_lock do
+          ensure_account_in_use!(row)
           row.update!(store_access_url: @payload.store_access_url) if @payload.store_access_url
           next recreate(row) unless row.account
           row.active? ? existed(row, row.account) : restore(row, row.account)
         end
       end
 
+      # An account that is made or restored is given to the named person, and a
+      # request that sets up no password gives nobody anything. So it is refused
+      # for a store without an account and for one whose account was suspended
+      # when the app was removed, and changes nothing there: an erasure stays
+      # scheduled. The store's next request that says nothing of a password
+      # makes the account, or restores it.
+      def ensure_account_in_use!(row)
+        return if @payload.password_setup?
+        raise Refused.new('no_account', 'the store has no account, and a request that sets up no password makes none') unless row&.account
+        raise Refused.new('account_suspended', 'the account is suspended, and a request that sets up no password restores none') unless row.active?
+      end
+
       # Nothing is created and nobody is added. A user of the account who has
       # never signed in gets a new link, since the answer that carried the
       # first one may have been lost; the new one replaces it. So does one who
-      # is made safe now; a user who is not of the account is not touched.
+      # is made safe now; a user who is not of the account is not touched, and
+      # neither is anybody by a request that sets up no password.
       def existed(row, account)
         keep_user_limit(account)
         user = Claim.user_of(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
-        claimed = claim(user) if member
+        set_up = member && @payload.password_setup?
+        claimed = claim(user) if set_up
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
-                   password_setup_url: (password_link(user) if member && (claimed || never_signed_in?(user))))
+                   password_setup_url: (password_link(user) if set_up && (claimed || never_signed_in?(user))))
       end
 
       # The people of the earlier install may be gone, so the person named now

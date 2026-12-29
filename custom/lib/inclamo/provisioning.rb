@@ -13,7 +13,8 @@ module Inclamo
     # `userLimit` to the store's `PUT` (Inclamo::UserLimit). A request of
     # version 1 is still taken, so an app that has not moved to version 2 keeps
     # working; it leaves an account's user limit as it is. Any other version is
-    # `contract_unsupported`.
+    # `contract_unsupported`. `password_setup` of the same `PUT` is read in
+    # both versions; a helpdesk from before it ignores it.
     CONTRACT = 2
     CONTRACTS = [1, 2].freeze
     # The version this installation states in its own request to the app, the
