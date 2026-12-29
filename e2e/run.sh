@@ -26,7 +26,8 @@
 # Signing in with Google talks to a stand-in for Google, on a third helpdesk
 # process with a Google client, made for this stack, and with request limits on.
 # A fourth has sign-up on the website open as well, with a stand-in for hCaptcha
-# whose keys are made for this stack.
+# whose keys are made for this stack, and with a mail server that keeps every
+# letter and sends none on.
 # The operator's command that makes a website account is run for the tests by a
 # small server in the helpdesk's image, which is the operator's chat too
 # (e2e/operator/server.mjs).
@@ -90,7 +91,7 @@ finish() {
 trap finish EXIT INT TERM
 
 echo "e2e: starting $HELPDESK_IMAGE as project $project"
-compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta stand-in-google stand-in-captcha >/dev/null
+compose up -d postgres redis shopify-proxy stand-in-agent stand-in-app stand-in-tiktok stand-in-meta stand-in-google stand-in-captcha mail >/dev/null
 compose run --rm -T rails bundle exec rails db:chatwoot_prepare >/dev/null
 # The users' passwords reach the container from the stack's env file.
 printed=$(compose run --rm -T rails bundle exec rails runner - < "$root/e2e/setup.rb") || true
@@ -126,7 +127,7 @@ docker run --rm --ipc=host --network "${project}_default" \
   -e SHOPIFY_BENCH_DOMAIN -e SHOPIFY_BENCH_CLIENT_ID -e SHOPIFY_BENCH_CLIENT_SECRET \
   -e SHOPIFY_SEEDER_DOMAIN -e SHOPIFY_SEEDER_CLIENT_ID -e SHOPIFY_SEEDER_CLIENT_SECRET \
   -e SHOPIFY_LIMITED_DOMAIN -e SHOPIFY_LIMITED_CLIENT_ID -e SHOPIFY_LIMITED_CLIENT_SECRET \
-  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_GOOGLE_URL=http://stand-in-google:8094 -e E2E_GOOGLE_HELPDESK_URL=http://rails-google:3000 -e E2E_CAPTCHA_URL=http://stand-in-captcha:8095 -e E2E_SIGN_UP_URL=http://rails-sign-up:3000 -e E2E_ACCOUNT_ID="$account" \
+  -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_GOOGLE_URL=http://stand-in-google:8094 -e E2E_GOOGLE_HELPDESK_URL=http://rails-google:3000 -e E2E_CAPTCHA_URL=http://stand-in-captcha:8095 -e E2E_SIGN_UP_URL=http://rails-sign-up:3000 -e E2E_MAIL_URL=http://mail:8025 -e E2E_ACCOUNT_ID="$account" \
   -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE \
   -e E2E_OUTPUT=/out -e E2E_RUN="${E2E_RUN:-r$(date +%m%d%H%M%S)}" -e E2E_OTHER_SHOP_DOMAIN -e CI="${CI:-}" \
   -v "$root":/repo:ro -v "$output":/out -w /work \

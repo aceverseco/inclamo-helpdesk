@@ -1,32 +1,43 @@
 // The website's sign-up page in the end-to-end tests (docs/behavior/website-
 // sign-up): the helpdesk that has it open, which is a process of its own
 // (dev/docker-compose.e2e.yaml), the stand-in for hCaptcha
-// (e2e/stand-in-captcha/server.mjs), and a person's way over the page and
-// Google to their account.
+// (e2e/stand-in-captcha/server.mjs), and a person's way to their account, over
+// the page and Google or over a letter and its link.
 import { randomInt } from 'node:crypto';
 import { expect, request } from '@playwright/test';
 import { sessionApi } from './app.mjs';
 import { google, sessionOf, signedIn } from './google.mjs';
+import { lettersTo } from './mail.mjs';
 
 const captchaUrl = () => process.env.E2E_CAPTCHA_URL || 'http://stand-in-captcha:8095';
 
 export const signUpHelpdeskUrl = () => (process.env.E2E_SIGN_UP_URL || 'http://rails-sign-up:3000').replace(/\/$/, '');
 export const SIGN_UP_PAGE = '/inclamo/sign-up';
 export const SIGN_UP_START = '/inclamo/sign-up/google';
+export const SIGN_UP_BY_EMAIL = '/inclamo/sign-up/email';
+export const SIGN_UP_LINK = '/inclamo/sign-up/confirm';
 
 // How many accounts people may make in a day there: INCLAMO_SIGNUP_DAILY_LIMIT
-// of dev/docker-compose.e2e.yaml.
-export const A_DAY = 20;
+// of dev/docker-compose.e2e.yaml. Enough for both files of tests:
+// website-sign-up.spec.mjs, which runs last, uses the rest up.
+export const A_DAY = 35;
 
 export const PAGE_SAYS = {
   noAccount: 'There is no account with this e-mail yet. Create one here.',
   otherMailbox:
-    'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password.',
+    'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password. You can continue with your e-mail instead.',
   tooManyToday: 'We cannot create more accounts today. Please come back tomorrow.',
   tryAgain: 'That did not work. Please try again.',
   website: 'This does not look like the address of a website. Enter it like example.com.',
   terms: 'To continue, please accept the terms and the privacy policy.',
   newTerms: 'The terms have changed. Please read them and accept them again.',
+  checkMail: 'Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again.',
+};
+
+// The subjects of the two letters.
+export const LETTER = {
+  withLink: 'Finish creating your Inclamo Helpdesk account',
+  known: 'You already have an Inclamo Helpdesk account',
 };
 
 async function control(method, path, body) {
@@ -67,15 +78,18 @@ export async function openSignUp(page) {
   await expect(page.locator('input[name="sign_up[website]"]')).toBeVisible();
 }
 
-// Fills the page in, in either language.
-export async function fillIn(page, { website, terms = true }) {
+// Fills the page in, in either language; the e-mail is asked of those alone who
+// go on by e-mail.
+export async function fillIn(page, { website, email, terms = true }) {
   await page.locator('input[name="sign_up[website]"]').fill(website);
+  if (email) await page.locator('input[name="sign_up[email]"]').fill(email);
   await page.locator('input[name="sign_up[terms]"]').setChecked(terms);
   await page.getByLabel('I am human').check();
   await expect(page.locator('textarea[name="h-captcha-response"]')).toHaveValue(/.+/);
 }
 
 export const goOn = page => page.getByRole('button', { name: /^(Continue with|Продовжити з) Google$/ }).click();
+export const goOnByEmail = page => page.getByRole('button', { name: /^(Continue with e-mail|Продовжити з поштою)$/ }).click();
 
 export const atGoogle = page => expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
 
@@ -100,6 +114,63 @@ export async function onSignUpPage(page, message) {
   expect(await sessionOf(page, signUpHelpdeskUrl())).toBeNull();
 }
 
+// Asks for a letter on the page, which says the same to everybody.
+export async function askForLetter(page, email, website) {
+  await openSignUp(page);
+  await fillIn(page, { website, email });
+  await goOnByEmail(page);
+  await onSignUpPage(page, PAGE_SAYS.checkMail);
+}
+
+// The letters of the sign-up page that reached the address, oldest first;
+// Chatwoot writes to some of these people as well.
+export const signUpLetters = async email => (await lettersTo(email)).filter(({ subject }) => Object.values(LETTER).includes(subject));
+
+// The letter that brings the address to `count` of them, once it is there.
+export async function signUpLetter(email, count = 1) {
+  let letters = [];
+  await expect.poll(async () => (letters = await signUpLetters(email)).length, { timeout: 60_000 }).toBe(count);
+  return letters.at(-1);
+}
+
+// Where a letter leads: the path of the one address in it.
+export const pathIn = letter => {
+  const addresses = letter.text.match(/https?:\/\/\S+/g);
+  expect(addresses).toHaveLength(1);
+  return new URL(addresses[0]).pathname;
+};
+
+// The link that makes an account, at the helpdesk that has sign-up open: the
+// letters name the first helpdesk of the stack (dev/docker-compose.e2e.yaml).
+export const linkIn = letter => {
+  const path = pathIn(letter);
+  expect(letter.subject).toBe(LETTER.withLink);
+  expect(path).toMatch(new RegExp(`^${SIGN_UP_LINK}/[A-Za-z0-9_-]{43}$`));
+  return `${signUpHelpdeskUrl()}${path}`;
+};
+
+// The page a letter's link opens, with nobody signed in.
+export async function openLink(page, link, email) {
+  await page.goto(link);
+  await expect(page.locator('input[name="sign_up[email]"]')).toHaveValue(email);
+  await expect(page.locator('input[name="sign_up[password]"]')).toBeVisible();
+  expect(await sessionOf(page, signUpHelpdeskUrl())).toBeNull();
+}
+
+export async function sendPassword(page, password) {
+  await page.locator('input[name="sign_up[password]"]').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+// The whole way by e-mail, on a page nobody is signed in on: the account they
+// came in to, as arrivedAt gives it.
+export async function signUpByEmail(page, email, { website, password }) {
+  await askForLetter(page, email, website);
+  await openLink(page, linkIn(await signUpLetter(email)), email);
+  await sendPassword(page, password);
+  return arrivedAt(page);
+}
+
 // The account the person came in to, whichever it is: its number, their profile
 // and the helpdesk's API as them.
 export async function arrivedAt(page) {
@@ -112,29 +183,52 @@ export async function arrivedAt(page) {
 const unescape = text => text.replace(/&#(\d+);/g, (whole, code) => String.fromCharCode(Number(code))).replace(/&amp;/g, '&');
 const attribute = (tag, name) => unescape(tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? '');
 
-// The same way without a browser, for people who are only needed: where the
-// helpdesk led them at the end, and, when that is an account, its number and
-// the helpdesk's API as them.
+// A visitor without a browser, from a network address of their own, for `work`.
+async function asQuickVisitor(work) {
+  const visitor = await request.newContext({ extraHTTPHeaders: { 'X-Forwarded-For': newAddress() } });
+  try {
+    return await work(visitor);
+  } finally {
+    await visitor.dispose();
+  }
+}
+
+// The page's form as they opened it, filled in.
+async function formFor(visitor, website) {
+  const page = await (await visitor.get(`${signUpHelpdeskUrl()}${SIGN_UP_PAGE}`)).text();
+  const field = name => attribute([...page.matchAll(/<input [^>]*>/g)].map(([tag]) => tag).find(tag => attribute(tag, 'name') === name), 'value');
+  const solved = await visitor.post(`${captchaUrl()}/answer`, { data: page.match(/ data-sitekey="([^"]*)"/)[1] });
+  return {
+    authenticity_token: field('authenticity_token'),
+    lang: 'en',
+    'sign_up[website]': website,
+    'sign_up[terms]': '1',
+    'sign_up[terms_version]': field('sign_up[terms_version]'),
+    'h-captcha-response': await solved.text(),
+  };
+}
+
+// Asks for a letter in the same way: the status of the page and what it said.
+export const askForLetterQuickly = (email, website) =>
+  asQuickVisitor(async visitor => {
+    const form = { ...(await formFor(visitor, website)), 'sign_up[email]': email };
+    const answer = await visitor.post(`${signUpHelpdeskUrl()}${SIGN_UP_BY_EMAIL}`, { form });
+    const said = (await answer.text()).match(/<p id="sign-up-notice"[^>]*>([^<]*)<\/p>/)?.[1];
+    return { status: answer.status(), said: said && unescape(said).trim() };
+  });
+
+// The same way as signUpWithGoogle without a browser, for people who are only
+// needed: where the helpdesk led them at the end, and, when that is an account,
+// its number and the helpdesk's API as them.
 export async function signUpQuickly(email, website) {
   await google.account(email);
   const helpdesk = signUpHelpdeskUrl();
-  const visitor = await request.newContext({ extraHTTPHeaders: { 'X-Forwarded-For': newAddress() } });
   const ledTo = async answer => {
     expect((await answer).status()).toBe(302);
     return (await answer).headers().location;
   };
-  try {
-    const page = await (await visitor.get(`${helpdesk}${SIGN_UP_PAGE}`)).text();
-    const field = name => attribute([...page.matchAll(/<input [^>]*>/g)].map(([tag]) => tag).find(tag => attribute(tag, 'name') === name), 'value');
-    const solved = await visitor.post(`${captchaUrl()}/answer`, { data: page.match(/ data-sitekey="([^"]*)"/)[1] });
-    const form = {
-      authenticity_token: field('authenticity_token'),
-      lang: 'en',
-      'sign_up[website]': website,
-      'sign_up[terms]': '1',
-      'sign_up[terms_version]': field('sign_up[terms_version]'),
-      'h-captcha-response': await solved.text(),
-    };
+  return asQuickVisitor(async visitor => {
+    const form = await formFor(visitor, website);
     const googles = await ledTo(visitor.post(`${helpdesk}${SIGN_UP_START}`, { form, maxRedirects: 0 }));
     const choices = [...(await (await visitor.get(googles)).text()).matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
     const [, choice] = choices.find(([, , text]) => unescape(text) === email);
@@ -144,7 +238,5 @@ export async function signUpQuickly(email, website) {
     const cookie = (await visitor.storageState()).cookies.find(entry => entry.name === 'cw_d_session_info');
     const accountId = Number(landed.match(/^\/app\/accounts\/(\d+)\//)?.[1]) || null;
     return { landed, accountId, api: cookie ? sessionApi(JSON.parse(decodeURIComponent(cookie.value))) : null };
-  } finally {
-    await visitor.dispose();
-  }
+  });
 }

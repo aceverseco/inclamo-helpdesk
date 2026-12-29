@@ -36,7 +36,7 @@ super_admin.save!
 # asked for the user to be moved to another email, and one still has the
 # account its registration made, with a colleague in it, who is confirmed. Two
 # are at gmail.com, for coming in with Google, and can be nobody's: Google gives
-# out no address with a hyphen.
+# out no address with a hyphen. The last one signs up by e-mail.
 registered_password = ENV.fetch('STAND_REGISTERED_PASSWORD')
 registered = lambda do |name, at: 'example.test', **attributes|
   email = "e2e-registered-#{name}@#{at}"
@@ -46,7 +46,7 @@ registered = lambda do |name, at: 'example.test', **attributes|
   user.save!
   user
 end
-%w[home link keys factor moved outsider twins account entry enforced website google signup].each do |name|
+%w[home link keys factor moved outsider twins account entry enforced website google signup mail].each do |name|
   session = { 'token' => DeviseTokenAuth::TokenFactory.token_hash(registered_password), 'expiry' => 1.day.from_now.to_i }
   user = registered.call(name, at: %w[google signup].include?(name) ? 'gmail.com' : 'example.test', tokens: { 'e2e-registered' => session })
   AccessToken.find_by!(owner: user).update!(token: "#{name}-#{registered_password}")

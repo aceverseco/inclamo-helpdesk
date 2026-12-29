@@ -74,7 +74,7 @@ const FILES = {
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
   'website-account': ['website-account.spec.mjs'],
-  'website-sign-up': ['website-sign-up.spec.mjs'],
+  'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -146,6 +146,16 @@ const ELSEWHERE = {
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/website_sign_up/account_spec.rb ("meets a failure half-way: nothing is left, and the next attempt makes all")',
   'website-sign-up › Attempts are recorded without personal data › An outcome is looked up':
     'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/log_spec.rb (one line for every outcome, and nothing personal or secret in any line)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Mail is not set':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers Google alone without a mail server or a sender, and a request sent straight there is one to an unknown address") and custom/spec/lib/inclamo/website_sign_up_spec.rb ("is closed without SMTP_ADDRESS, which the command names, and the one with Google stays open", and the same for the sender)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Only e-mail is open':
+    'the one process of the test installation with sign-up open has a Google client, as the other scenarios need; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers the e-mail alone without Google\'s client, and an account can be made")',
+  'website-sign-up › Nothing exists before the e-mail is proved › The link is too old':
+    'the link lives for 24 hours and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo/website_sign_up/confirmation_spec.rb ("leads back to the sign-up page when it is a day old, forged or cut off")',
+  'website-sign-up › Letters are limited and their failure is seen › The mail server is down':
+    'a letter is tried again for an hour before the operator is told, and the tests cannot move the installation\'s clock; covered by custom/spec/jobs/inclamo/website_sign_up/letter_job_spec.rb ("goes again for an hour, then alarms the operator and gives up", "alarms once in an hour, whichever way it failed and for whom")',
+  'website-sign-up › The link and the e-mail stay out of the logs › The link is opened':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/email_log_spec.rb ("follows a new person from the request to the account")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':

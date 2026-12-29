@@ -11,7 +11,8 @@
 # (e2e/stand-in-meta/server.mjs, whatsapp.mjs). A stand-in for Google's sign-in
 # says who a person is for the helpdesks that offer it
 # (e2e/stand-in-google/server.mjs), and one for hCaptcha lets them pass on the
-# page where people make an account (e2e/stand-in-captcha/server.mjs). The
+# page where people make an account (e2e/stand-in-captcha/server.mjs). A mail
+# server keeps every letter for the tests to read and sends none on. The
 # operator's own command is run for the tests by a small server beside them,
 # which has the operator's chat too (e2e/operator/server.mjs). Never for an
 # instance that serves real customers: the proxy sees the store's access token,
@@ -101,8 +102,31 @@ x-e2e: &e2e
 services:
   rails:
     <<: *e2e
+  # Works for every helpdesk of the stack, on the same database. The letters of
+  # sign-up are sent only where that way is open for the worker too, so it has
+  # what the page's own process has (rails-sign-up below), and the mail server.
+  # Their links name the first helpdesk, whose address this one has.
   sidekiq:
-    <<: *e2e
+    extends:
+      service: rails
+    environment:
+      - ENABLE_RACK_ATTACK=true
+      - INCLAMO_SIGNUP_EMAIL=true
+      - INCLAMO_SIGNUP_CAPTCHA_SITE_KEY=e2e-captcha-site
+      - INCLAMO_SIGNUP_CAPTCHA_SECRET=${E2E_CAPTCHA_SECRET:-}
+      - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
+      - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
+      - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
+      - SMTP_ADDRESS=mail
+      - SMTP_PORT=1025
+      - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
+  # Takes every letter of the stack and keeps it (Mailpit); e2e/lib/mail.mjs
+  # reads them.
+  mail:
+    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    environment:
+      - MP_MAX_MESSAGES=5000
+    restart: unless-stopped
   shopify-proxy:
     image: node:24-alpine
     command: node /proxy/server.mjs
@@ -237,10 +261,10 @@ services:
     volumes:
       - storage:/app/storage
     restart: unless-stopped
-  # The same as the one above, with sign-up on the website open too
-  # (docs/app-provisioning-setup.md). hCaptcha's two addresses are the
-  # stand-in's (honoured only with INCLAMO_E2E=1), and its secret is made for the
-  # stack. The day's number is one the tests can reach (A_DAY in
+  # The same as the one above, with sign-up on the website open too, with Google
+  # and by e-mail (docs/app-provisioning-setup.md). hCaptcha's two addresses are
+  # the stand-in's (honoured only with INCLAMO_E2E=1), and its secret is made for
+  # the stack. The day's number is one the tests can reach (A_DAY in
   # e2e/lib/signUp.mjs), and the operator's chat is e2e/operator/server.mjs.
   rails-sign-up:
     profiles: ['google']
@@ -263,6 +287,10 @@ services:
       - INCLAMO_GOOGLE_AUTHORIZE_URL=http://stand-in-google:8094/o/oauth2/v2/auth
       - INCLAMO_GOOGLE_TOKEN_URL=http://stand-in-google:8094/token
       - INCLAMO_SIGNUP_GOOGLE=true
+      - INCLAMO_SIGNUP_EMAIL=true
+      - SMTP_ADDRESS=mail
+      - SMTP_PORT=1025
+      - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
       - INCLAMO_SIGNUP_CAPTCHA_SITE_KEY=e2e-captcha-site
       - INCLAMO_SIGNUP_CAPTCHA_SECRET=${E2E_CAPTCHA_SECRET:-}
       - INCLAMO_SIGNUP_CAPTCHA_SCRIPT_URL=http://stand-in-captcha:8095/1/api.js
@@ -270,7 +298,7 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
-      - INCLAMO_SIGNUP_DAILY_LIMIT=20
+      - INCLAMO_SIGNUP_DAILY_LIMIT=35
       - ALERT_WEBHOOK_URL=http://operator:8094/chat
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
@@ -310,6 +338,10 @@ services:
       - INCLAMO_WHATSAPP_EMBEDDED_SIGNUP_ACCOUNTS=*
       - INCLAMO_WHATSAPP_CAMPAIGN_ACCOUNTS=*
       - INCLAMO_SIGNUP_GOOGLE=true
+      - INCLAMO_SIGNUP_EMAIL=true
+      - SMTP_ADDRESS=mail
+      - SMTP_PORT=1025
+      - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
       - INCLAMO_SIGNUP_CAPTCHA_SITE_KEY=e2e-captcha-site
       - INCLAMO_SIGNUP_CAPTCHA_SECRET=${E2E_CAPTCHA_SECRET:-}
       - INCLAMO_SIGNUP_CAPTCHA_SCRIPT_URL=http://stand-in-captcha:8095/1/api.js

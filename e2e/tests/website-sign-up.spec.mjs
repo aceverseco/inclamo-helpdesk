@@ -15,6 +15,10 @@
 // One network address may make five attempts in half an hour, so each test is a
 // visitor from an address of its own.
 //
+// Signing up by e-mail has a file of its own, website-sign-up-email.spec.mjs,
+// which has to run before this one: the last test here uses the day's accounts
+// up. The files run by their names.
+//
 // Three scenarios are not here, each named with its reason in the checker: a
 // missing key of the captcha, a failure half-way, and the operator's look in
 // the log. That no letter is sent, and what is kept about the terms accepted,
@@ -24,8 +28,8 @@ import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registe
 import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles, setPasswordAndFactor } from '../lib/google.mjs';
 import { operatorsChat, setInConsole } from '../lib/operator.mjs';
 import {
-  A_DAY, PAGE_SAYS, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, goOn, isCaptchas, newAddress, onSignUpPage,
-  openSignUp, signUpHelpdeskUrl, signUpQuickly, signUpWithGoogle, visitFrom,
+  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, goOn, isCaptchas,
+  newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -62,7 +66,9 @@ const seconds = count => new Promise(resolve => { setTimeout(resolve, count * 10
 // The addresses do not exist and no page leads there.
 async function expectNoSignUp(page, installation) {
   expect(await statusOf(`${installation}${SIGN_UP_PAGE}`)).toBe(404);
-  expect(await statusOf(`${installation}${SIGN_UP_START}`, { method: 'POST' })).toBe(404);
+  for (const way of [SIGN_UP_START, SIGN_UP_BY_EMAIL, SIGN_UP_LINK]) {
+    expect(await statusOf(`${installation}${way}`, { method: 'POST' }), way).toBe(404);
+  }
   const asked = [];
   page.on('request', request => asked.push(request.url()));
   await page.goto(`${installation}/app/login`);
@@ -100,7 +106,7 @@ const accountOf = async (api, accountId) => (await api.get(`/api/v1/accounts/${a
 test.describe('Website sign-up is closed unless the operator opens it', () => {
   test('A self-hosted installation', async ({ page }) => {
     // The process without the store app's secret was given the page's settings
-    // too: the switch, the captcha's keys and the terms.
+    // too: the switches, the captcha's keys, the terms and the mail server.
     expect(await statusOf(`${helpdesk}${SIGN_UP_PAGE}`)).toBe(200);
 
     await expectNoSignUp(page, unprovisionedUrl());
