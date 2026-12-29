@@ -50,6 +50,10 @@ const limitedBody = (domain, admin, userLimit) => ({
   userLimit,
 });
 
+// The same request when the app only states the limit and shows the answer to
+// nobody: it sets up no password.
+const statedBody = (domain, admin, userLimit, password_setup = false) => ({ ...limitedBody(domain, admin, userLimit), password_setup });
+
 // A new store on a plan of `userLimit` users, its administrator signed in.
 async function limitedStore(storeName, personName, userLimit) {
   const admin = person(personName);
@@ -614,6 +618,97 @@ test.describe('The app sets how many users an account may have', () => {
     // Still five: the seventh user's place is not there, and the eighth is refused.
     const refused = await invite(linden, 'lin7');
     expect([refused.status, refused.body.error]).toEqual([402, expect.stringMatching(PLAN_TEXT)]);
+  });
+});
+
+test.describe("A request can leave the person's way in alone", () => {
+  test('The person has a link they have not opened', async () => {
+    const admin = person('wanda');
+    const first = await storeApp.provision(store('hazel'), { body: limitedBody(store('hazel'), admin, 5) });
+    expect(first.status).toBe(201);
+
+    const stated = await storeApp.provision(store('hazel'), { body: statedBody(store('hazel'), admin, 2) });
+
+    expect(stated.status).toBe(200);
+    expect(stated.body).toMatchObject({ account_id: first.body.account_id, outcome: 'existed', state: 'active', admin_is_member: true });
+    expect('password_setup_url' in stated.body).toBe(false);
+    expect(await setPassword(first.body.password_setup_url, password('wanda'))).toBe(200);
+    const hazel = { admin, accountId: first.body.account_id, api: await personApi(admin.email, password('wanda')) };
+    // Two users now, not five.
+    expect((await invite(hazel, 'wes')).status).toBe(200);
+    expect((await invite(hazel, 'wilma')).status).toBe(402);
+    made.hazel = hazel;
+  });
+
+  test('The person has not confirmed the email', async () => {
+    const { hazel } = made;
+    const wes = async () => (await hazel.api.get(`/api/v1/accounts/${hazel.accountId}/agents`)).body.find(member => member.email === person('wes').email);
+    expect((await wes()).confirmed).toBe(false);
+
+    const stated = await storeApp.provision(store('hazel'), { body: statedBody(store('hazel'), person('wes'), 2) });
+
+    expect([stated.status, stated.body.outcome, stated.body.admin_is_member]).toEqual([200, 'existed', true]);
+    expect('password_setup_url' in stated.body).toBe(false);
+    // Neither made safe nor confirmed; that their letter still opens is shown by
+    // the request specs, since this stack has no mailbox to look into.
+    expect((await wes()).confirmed).toBe(false);
+  });
+
+  test('The person is no user of the account', async () => {
+    const { hazel } = made;
+    const stated = await storeApp.provision(store('hazel'), { body: statedBody(store('hazel'), person('winnie'), 3) });
+
+    expect([stated.status, stated.body.outcome, stated.body.admin_is_member]).toEqual([200, 'existed', false]);
+    expect('password_setup_url' in stated.body).toBe(false);
+    expect((await hazel.api.members(hazel.accountId)).map(member => member.email).sort()).toEqual([person('wes').email, hazel.admin.email].sort());
+    // The limit is three now, so there is a place for one more.
+    expect((await invite(hazel, 'wilma')).status).toBe(200);
+    expect((await invite(hazel, 'walter')).status).toBe(402);
+  });
+
+  test('The store has no account', async () => {
+    const admin = person('willa');
+    const refused = await storeApp.provision(store('no-account'), { body: statedBody(store('no-account'), admin, 5) });
+
+    expect([refused.status, refused.body.error]).toEqual([422, 'no_account']);
+    expect(refused.body.message).toBeTruthy();
+    expect((await storeApp.status(store('no-account'))).body).toEqual(NO_ACCOUNT);
+    // No user came of it either: the request that makes the account creates
+    // the person, who gets a link.
+    const later = await storeApp.provision(store('no-account'), { body: limitedBody(store('no-account'), admin, 5) });
+    expect([later.status, later.body.outcome]).toEqual([201, 'created']);
+    expect(later.body.password_setup_url).toBeTruthy();
+  });
+
+  test('The app was removed from the store', async () => {
+    const { hazel } = made;
+    expect((await storeApp.removal(store('hazel'))).body.state).toBe('suspended');
+
+    const refused = await storeApp.provision(store('hazel'), { body: statedBody(store('hazel'), hazel.admin, 5) });
+
+    expect([refused.status, refused.body.error]).toEqual([422, 'account_suspended']);
+    expect(refused.body.message).toBeTruthy();
+    expect((await storeApp.status(store('hazel'))).body).toMatchObject({ account_id: hazel.accountId, state: 'suspended' });
+    expect(await hazel.api.opens(hazel.accountId)).toBe(401);
+    const restored = await storeApp.provision(store('hazel'), { body: limitedBody(store('hazel'), hazel.admin, 3) });
+    expect(restored.body).toMatchObject({ account_id: hazel.accountId, outcome: 'restored', state: 'active' });
+    expect(await hazel.api.opens(hazel.accountId)).toBe(200);
+  });
+
+  test('A statement that does not read', async () => {
+    const admin = person('wade');
+    const first = await storeApp.provision(store('wisteria'), { body: limitedBody(store('wisteria'), admin, 1) });
+    expect(first.status).toBe(201);
+
+    for (const value of [null, 'false', 0]) {
+      const refused = await storeApp.provision(store('wisteria'), { body: statedBody(store('wisteria'), admin, 5, value) });
+      expect([refused.status, refused.body.error]).toEqual([422, 'password_setup_invalid']);
+      expect(refused.body.message).toBeTruthy();
+    }
+
+    expect(await setPassword(first.body.password_setup_url, password('wade'))).toBe(200);
+    const wisteria = { accountId: first.body.account_id, api: await personApi(admin.email, password('wade')) };
+    expect((await invite(wisteria, 'walter')).status).toBe(402);
   });
 });
 

@@ -69,6 +69,13 @@ RSpec.describe 'App provisioning: the request body', type: :request do
     end
   end
 
+  it 'refuses a password setup that is neither true nor false' do
+    [nil, 'false', 'true', 0, 1, [], {}].each do |value|
+      provision(body: provisioning_body(password_setup: value))
+      expect_refused('password_setup_invalid')
+    end
+  end
+
   it 'refuses an email that Shopify did not verify' do
     body = provisioning_body
     body[:admin].delete(:email_verified)

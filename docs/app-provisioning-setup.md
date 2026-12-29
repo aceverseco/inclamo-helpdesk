@@ -529,7 +529,8 @@ The first argument is the store's permanent `myshopify.com` domain, the second
 the account's id (the super admin console shows it). On success the task
 prints `example-store.myshopify.com is linked to account 42 (active)`, and the
 store's next request is answered `existed` with that account. A suspended
-account is linked as suspended, and the store's next request restores it.
+account is linked as suspended, and the store's next request restores it,
+unless it is one [that sets up no password](#a-request-that-sets-up-no-password).
 
 The task refuses, changes nothing and exits with an error when the domain is
 not a `myshopify.com` domain, the account does not exist, the domain is
@@ -787,6 +788,51 @@ and 2. Its own store key request states version 1, which version 2 leaves
 unchanged and which an app of either version takes. Deploy the helpdesk
 before the app: an app of version 2 is refused as `contract_unsupported` by a
 helpdesk that takes only version 1.
+
+## A request that sets up no password
+
+The store's request that makes the account is also the one that keeps its user
+limit current. For a user of the account who has never signed in, each such
+request answers with a new password link, and the link of the earlier answer
+stops working. When the app only states a limit, nobody sees that answer, and
+the person would be left with a link that no longer works. The app then adds
+`password_setup`:
+
+| `password_setup` | What the request does |
+| --- | --- |
+| absent, or `true` | Everything it did before the field existed |
+| `false` | States what it states of the account the store has, the user limit and the app's address for key requests among it, and does nothing to the person it names |
+| anything else, `null` included | Refused with `422` as `password_setup_invalid`; nothing changes |
+
+With `false` the answer is `200` with the outcome `existed`. It carries no
+`password_setup_url`, as for a person who gets no link for another reason, and
+`admin_is_member` says as always whether the person is a user of the account.
+A link they have still works for as long as it would have. Nobody is created,
+added to the account or sent a letter, no password, key or session changes, and
+a user who has not confirmed the email is not
+[made safe](#an-email-registered-and-never-confirmed): their invitation still
+opens.
+
+Such a request never makes or restores an account, since either is given to the
+person named. It is refused with `422`, and nothing is created or changed:
+
+- as `no_account` for a store that has none: it never had one, or the account
+  is being erased or was erased;
+- as `account_suspended` for a store that removed the app. The account stays
+  suspended, and an erasure stays scheduled for its date.
+
+A later request without the field makes the account or restores it, and states
+the limit too, so nothing is lost. An account the operator suspended by hand
+while the app is installed is `existed`, as before, and takes the limit.
+
+Sent again with the same request id, the request has the stored answer for ten
+minutes, and after that it is done again with the same result. The field is
+part of the body the id belongs to: the same id with it added or taken away is
+another request, `request_id_reused`.
+
+The field is read in requests of contract version 1 and 2. A helpdesk from
+before it ignores the field and makes a new link, so deploy the helpdesk before
+the app.
 
 ## A staff member's entry from the app
 
@@ -1216,7 +1262,9 @@ it became one. The user it makes waits, unconfirmed, with a password its maker
 knows, and on an installation without pages (`CW_API_ONLY_SERVER`) also with a
 session and an API key. When the store app then names that email, which Shopify
 verified, for a store's account or for an entry, the helpdesk first makes the
-user safe, in the same transaction:
+user safe, in the same transaction. A request
+[that sets up no password](#a-request-that-sets-up-no-password) is the
+exception and leaves the user as they are. Making the user safe means that:
 
 - the password becomes a random one nobody knows, every session ends, and the
   API key and the key of live updates are replaced;
@@ -1231,7 +1279,8 @@ user safe, in the same transaction:
 The answer to the store's `PUT` then carries a password link, as for a person
 the helpdesk has just created. An invited agent who never opened the
 invitation is such a user too: the invitation letter stops working once they
-came in from the app or were named by it. A confirmed user is never touched.
+came in from the app or were named by it, other than in a request that sets up
+no password. A confirmed user is never touched.
 
 Each time is a row `user_claimed` of `inclamo_provisioning_events`, with the
 user, the store's account and the request id, next to the row of the request
@@ -1368,8 +1417,10 @@ The request log shows the addresses with the store's domain in the path.
 The person's email and name and the password link are filtered out of it.
 
 The password link in an answer is a Devise reset link. It works once and for
-the installation's `reset_password_within` (6 hours in Chatwoot v4.19.1). The
-helpdesk sends no letter when it creates an account this way.
+the installation's `reset_password_within` (6 hours in Chatwoot v4.19.1), or
+until a later answer carries a newer one; a request
+[that sets up no password](#a-request-that-sets-up-no-password) leaves it
+working. The helpdesk sends no letter when it creates an account this way.
 
 ## Turning it off
 
