@@ -7,6 +7,10 @@ en:
       mfa_setup: If your organization requires two-factor authentication, finish setup in the dashboard before signing in here.
     brand:
       welcome: Welcome to Inclamo
+    # The private note in a conversation whose visitor gets no answer by e-mail
+    # (Inclamo::AccountLetters::Receivers), the first of a day only.
+    account_letters:
+      answer_not_sent: "This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat."
     # A new user over the account's limit (Inclamo::UserLimit), in place of
     # Chatwoot's "Account limit exceeded. Please purchase more licenses".
     user_limit:

@@ -18,7 +18,7 @@ class Inclamo::Support::IntakeController < ActionController::API
   rescue_from Inclamo::Support::Unavailable, with: -> { head :service_unavailable }
 
   def register
-    Inclamo::Support::Authentication.rate!("enrollment:#{request.remote_ip}", limit: 10, seconds: 3600)
+    Inclamo::Support::Authentication.rate!("enrollment:#{Inclamo::VisitorNetwork.of(request)}", limit: 10, seconds: 3600)
     value = payload
     public_key = value.fetch('public_key')
     raise Inclamo::Support::Invalid, 'invalid_key' unless public_key.is_a?(String) && public_key.bytesize <= 512

@@ -387,7 +387,9 @@ Two things raise the alarm, and both are needed:
     what you set for it ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website));
   - a letter that [asks a person to join an account](app-provisioning-setup.md#adding-a-person-to-an-account)
     could not be sent;
-  - an account used its [letters of the day](app-provisioning-setup.md#letters-per-account) up.
+  - an account reached its number of [letters](app-provisioning-setup.md#letters-per-account)
+    for the day, or the central support did with those that
+    [verify an address](workspace-widgets-and-support.md#delivery-replies-and-email).
 
 ## Checklist for each new machine
 

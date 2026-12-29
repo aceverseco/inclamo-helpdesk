@@ -11,10 +11,10 @@
 // The words of a new inbox are the tests' own, in Ukrainian alone
 // (e2e/fixtures/website_inbox_texts.json).
 //
-// Two scenarios are not here, each named with its reason in the checker: a
-// failure half-way and two attempts at the same moment. The other ways an
-// account has of sending letters are in
-// custom/spec/requests/inclamo/account_letters_spec.rb. That no letter is sent
+// Three scenarios are not here, each named with its reason in the checker: a
+// failure half-way, two attempts at the same moment and a visitor who has read
+// every answer in the chat. The other ways an account has of sending letters are
+// in custom/spec/requests/inclamo/account_letters_spec.rb. That no letter is sent
 // and what the record holds is shown by the backend specs: no address of the
 // helpdesk shows either.
 import { readFileSync } from 'node:fs';
@@ -147,8 +147,13 @@ test.describe('A website account has at most 5 users', () => {
 });
 
 test.describe('An account has so many letters a day', () => {
-  // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml.
-  const LETTERS = 10;
+  // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml, and
+  // how many of them are for answers to visitors only.
+  const LETTERS = 12;
+  const FOR_ANSWERS = 2;
+  const OTHERS = LETTERS - FOR_ANSWERS;
+  const NOTE =
+    'This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const receiver = (name, number) => person(`${name}-${number}`).email;
 
   // The transcript of one conversation, asked for by one address after another:
@@ -163,13 +168,21 @@ test.describe('An account has so many letters a day', () => {
     return statuses;
   }
 
+  // Which of the first `count` receivers got no letter yet.
+  async function waiting(name, count) {
+    const numbers = Array.from({ length: count }, (_, index) => index + 1);
+    const got = await Promise.all(numbers.map(async number => (await lettersTo(receiver(name, number))).length));
+    return numbers.filter((_, index) => got[index] === 0);
+  }
+
   test('The letters of a day are used up', async () => {
     const site = await newWebsiteAccount('letters');
+    made.letters = site;
 
-    expect(await transcripts(site, 'letters', LETTERS + 1)).toEqual([...Array(LETTERS).fill(200), 429]);
-
-    await expect.poll(async () => (await lettersTo(receiver('letters', LETTERS))).length, { timeout: 60_000 }).toBe(1);
-    expect(await lettersTo(receiver('letters', LETTERS + 1))).toEqual([]);
+    expect(await transcripts(site, 'letters', OTHERS)).toEqual(Array(OTHERS).fill(200));
+    // A letter counts when it goes.
+    await expect.poll(() => waiting('letters', OTHERS), { timeout: 60_000 }).toEqual([]);
+    expect(await transcripts(site, 'letters-late', 1)).toEqual([429]);
 
     const invited = person('letters-invited').email;
     const refused = await invite(site, invited);
@@ -179,9 +192,37 @@ test.describe('An account has so many letters a day', () => {
     const about = async () => (await operatorsChat()).filter(line => line.includes(`Account ${site.accountId} on `));
     await expect.poll(async () => (await about()).length, { timeout: 60_000 }).toBe(1);
     const [line] = await about();
-    expect(line).toContain(`its ${LETTERS} letters`);
+    expect(line).toContain(`It has ${LETTERS} a day`);
     expect(line).not.toContain(site.email);
     expect(line).not.toContain(website('letters'));
+    expect(await waiting('letters-late', 1)).toEqual([1]);
+  });
+
+  test('Visitors left while the letters run out', async () => {
+    // The letter with an answer goes two minutes after it.
+    test.setTimeout(400_000);
+    const { account } = made.letters;
+    // The stack has no domain for incoming mail, and the letter's Message-ID
+    // names one; the account was made in Ukrainian, and so would the note be.
+    expect((await account.patch('', { domain: 'example.test', locale: 'en' })).status).toBe(200);
+    const inbox = (await account.get('/inboxes')).body.payload.find(({ channel_type: type }) => type === 'Channel::WebWidget');
+    const conversations = [];
+    for (let number = 1; number <= FOR_ANSWERS + 1; number += 1) {
+      const { contact, contact_inbox: visit } = (
+        await account.post('/contacts', { inbox_id: inbox.id, name: `E2E Visitor ${number}`, email: receiver('visitor', number) })
+      ).body.payload;
+      const { id } = (await account.post('/conversations', { source_id: visit.source_id, inbox_id: inbox.id, contact_id: contact.id })).body;
+      expect((await account.post(`/conversations/${id}/messages`, { content: `Tomorrow at ten, visitor ${number}` })).status).toBe(200);
+      conversations.push(id);
+    }
+
+    const notes = async id => (await account.get(`/conversations/${id}/messages`)).body.payload.filter(message => message.private).map(message => message.content);
+    const allNotes = async () => (await Promise.all(conversations.map(notes))).flat();
+    await expect.poll(allNotes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE]);
+    await expect.poll(async () => (await waiting('visitor', FOR_ANSWERS + 1)).length, { timeout: 60_000 }).toBe(1);
+
+    const [without] = await waiting('visitor', FOR_ANSWERS + 1);
+    expect(await notes(conversations[without - 1])).toEqual([NOTE]);
   });
 
   test("A store's account asks for as many", async () => {
@@ -189,6 +230,26 @@ test.describe('An account has so many letters a day', () => {
     const api = await personApi(users.admin.email, users.admin.password);
 
     expect(await transcripts({ api, accountId, account: api.within(accountId) }, 'store-letters', LETTERS + 1)).toEqual(Array(LETTERS + 1).fill(200));
+    await expect.poll(() => waiting('store-letters', LETTERS + 1), { timeout: 60_000 }).toEqual([]);
+  });
+});
+
+test.describe('Notices go to people who confirmed their address', () => {
+  test('An administrator who never confirmed', async () => {
+    const site = await newWebsiteAccount('import');
+    const added = person('import-added').email;
+    expect((await site.account.post('/agents', { email: added, name: 'E2E Added', role: 'administrator' })).status).toBe(200);
+
+    const { headers } = await signInWith(site.email, password('import'));
+    const form = new FormData();
+    form.append('import_file', new Blob([`name,email\nE2E Shopper,${person('import-shopper').email}\n`], { type: 'text/csv' }), 'contacts.csv');
+    const answer = await fetch(`${helpdesk}/api/v1/accounts/${site.accountId}/contacts/import`, { method: 'POST', headers, body: form });
+    expect(answer.status).toBe(200);
+
+    const notices = async email => (await lettersTo(email)).filter(({ subject }) => subject === 'Contact Import Completed').length;
+    // An import begins a minute after it is asked for.
+    await expect.poll(() => notices(site.email), { timeout: 150_000 }).toBe(1);
+    expect(await notices(added)).toBe(0);
   });
 });
 

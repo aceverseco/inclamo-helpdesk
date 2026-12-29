@@ -53,8 +53,9 @@ x-e2e: &e2e
     - INCLAMO_WEBSITE_ACCOUNT_NOTICE_SECONDS=5
     - ALERT_WEBHOOK_URL=http://operator:8094/chat
     # How many letters a website account may have sent in a day: few enough for
-    # a test to use them up, and more than any other test sends.
-    - INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS=10
+    # a test to use them up, and more than any other test sends. The last two of
+    # them are for answers to visitors.
+    - INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS=12
     # A store's erasure comes due half a minute after the app's request, not
     # a week, and due erasures are looked for every few seconds, not once a
     # day (honoured only with INCLAMO_E2E=1). The journal stays in the container.

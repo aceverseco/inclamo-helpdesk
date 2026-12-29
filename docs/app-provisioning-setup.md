@@ -100,7 +100,7 @@ changing one.
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-to-an-account), when an account used its [letters of the day](#letters-per-account) up, and when [Google](#signing-in-with-google) or hCaptcha does not take what you set for it: both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the number of letters that [verify an address](workspace-widgets-and-support.md#delivery-replies-and-email) for the in-product support, for the letters of [invitations](#adding-a-person-to-an-account), when an account reached its number of [letters](#letters-per-account) for the day, and when [Google](#signing-in-with-google) or hCaptcha does not take what you set for it: both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -941,31 +941,47 @@ bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.
 bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.except("emails"))'
 ```
 
-**What counts.** Transcripts and answers that go out by e-mail, one for each address
-they go to; [invitations](#adding-a-person-to-an-account), and each time one is asked
-for again; the letter to a new address somebody enters in their profile;
-the instructions for a help center's domain; the letters of automation rules; and the
-notices the account's own people get by e-mail.
+The last fifth of the number is kept for answers to visitors: of 50 letters every
+other kind stops after the 40th of the day, whichever they were, and answers go on to
+the 50th.
+
+**What counts.** Each letter when it goes to the mail server, once for each address it
+goes to: transcripts and answers that go out by e-mail; the instructions for a help
+center's domain; the letters of automation rules; the notices the account's own people
+get by e-mail, and those to its administrators that an import is done, that a channel
+or an integration has to be connected again or that a rule was turned off. An answer in
+a chat goes by e-mail two minutes later, when the visitor left an address and has not
+seen it by then; one they have seen is no letter and costs nothing. An
+[invitation](#adding-a-person-to-an-account) and a letter that asks somebody to confirm
+an address, such as a new one they enter in their profile, count when they are asked
+for, each time.
 
 **What does not.** A letter for a new password, once the person confirmed their
-address; notices that an import or an export is ready or a channel has to be
-connected again; the letters of the sign-up page and of the in-product support, which
+address, and the file of an export: each goes to whoever asked for it. The letters of
+the sign-up page and of the [in-product support](workspace-widgets-and-support.md#delivery-replies-and-email)
 have limits of their own. An inbox with a mail server of its own, or one connected to
 Google or Microsoft, does not use your sender, and nothing it sends counts.
+
+**Who gets notices.** Those to administrators and the letter a rule sends to a team go
+to the people who confirmed their address, as a notice to one agent does. This holds
+for every account of a helpdesk that works with a store app, with or without a number.
 
 **What people see.** Over the number nothing is sent, and nothing is kept to be sent
 later. Whoever invites somebody, enters a new address or asks for the instructions is
 told "The daily email limit for this account has been reached", and an answer from an
 e-mail inbox is marked as failed with the same words. Whoever asks for a transcript in
 the dashboard is told "There was an error, please try again". An answer in a chat is
-there for the visitor in the chat, and only its copy by e-mail does not go; the
-notices to the account's people stay in the dashboard.
+there for the visitor in the chat; when its letter does not go, a private note in the
+conversation says so to the team, once a day: "This answer was not sent by email: the
+daily email limit for this account has been reached. Until tomorrow (UTC) the visitor
+sees answers only in the chat." The notices to the account's people stay in the
+dashboard.
 
-**What you see.** One line in your chat, once a day for one account, with its number
-and nobody's name:
+**What you see.** One line in your chat, once a day for one account, when the first
+letter is refused, with its number and nobody's name:
 
 ```
-[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has used its 50 letters of today (UTC), and no more go out until tomorrow. If it writes to strangers, suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
+[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has reached its limit of letters for today (UTC). It has 50 a day, the last fifth of them for answers to visitors only. If it writes to strangers, suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
 ```
 
 Open the address in the line. An account that is busy and yours to keep gets a number

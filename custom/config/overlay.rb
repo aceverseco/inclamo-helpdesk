@@ -76,11 +76,17 @@ Rails.application.config.to_prepare do
   # A new user over the account's limit is refused with the plan's text in
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
-  # The letters Chatwoot sends without asking for the account's limit of them
-  # (Inclamo::AccountLetters).
-  ConversationReplyMailer.prepend(Inclamo::AccountLetters::Receivers)
+  # The letters of an account count when they go, and the notices to its own
+  # people go to those who confirmed their address (Inclamo::AccountLetters). The
+  # notice of a deleted account is the operator's and has neither.
+  notices = [AdministratorNotifications::AccountNotificationMailer, AdministratorNotifications::ChannelNotificationsMailer,
+             AdministratorNotifications::IntegrationsNotificationMailer, TeamNotifications::AutomationNotificationMailer]
+  notices.each { |mailer| mailer.prepend(Inclamo::AccountLetters::ConfirmedPeople) }
+  [ConversationReplyMailer, PortalInstructionsMailer, AgentNotifications::ConversationNotificationsMailer, *notices].each do |mailer|
+    mailer.prepend(Inclamo::AccountLetters::Receivers)
+  end
+  Messages::SendEmailNotificationService.prepend(Inclamo::AccountLetters::Answers)
   User.prepend(Inclamo::AccountLetters::Confirmations)
-  AdministratorNotifications::AccountNotificationMailer.prepend(Inclamo::AccountLetters::RuleNotices)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
   # teams and conversations is queued once the leaving is committed. Queued
   # inside a transaction that is then undone (Inclamo::Provisioning::Claim), it

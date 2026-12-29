@@ -1,5 +1,7 @@
 uk:
   inclamo:
+    account_letters:
+      answer_not_sent: "Цю відповідь не надіслано електронною поштою: денний ліміт листів цього акаунта вичерпано. До завтра (UTC) відвідувач бачить відповіді лише в чаті."
     # A new user over the account's limit, as custom/config/locales/en.yml
     # has it, `reached_website` included.
     user_limit:
