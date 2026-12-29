@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/code_loaded_anew')
 
 # The TikTok Shop jobs in the overlay's schedule (custom/config/overlay.rb),
 # read as Sidekiq's own process asks sidekiq-cron for them.
 RSpec.describe 'The TikTok Shop schedule' do # rubocop:disable RSpec/DescribeClass
+  include CodeLoadedAnew
+
   before do
     allow(Sidekiq::Cron).to receive(:configure)
     allow(Sidekiq::Cron::Job).to receive_messages(load_from_hash!: nil, load_from_hash: nil, destroy: nil)
@@ -14,7 +17,7 @@ RSpec.describe 'The TikTok Shop schedule' do # rubocop:disable RSpec/DescribeCla
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
     asked.select { |entry| entry[:name].start_with?('inclamo_tiktok_shop_') }
   end
 

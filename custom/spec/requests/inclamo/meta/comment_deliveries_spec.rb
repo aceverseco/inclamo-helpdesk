@@ -1,11 +1,14 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/code_loaded_anew')
 require Rails.root.join('custom/spec/support/meta_comment_stubs')
 
 # Meta's own deliveries at the two addresses where private messages arrive,
 # signed as Meta signs them.
 RSpec.describe "Meta's deliveries with comments", type: :request do
+  include CodeLoadedAnew
+
   let(:account) { create(:account) }
   let(:inbox) { create_page_inbox(account, instagram_id: MetaStubs::INSTAGRAM_ID) }
   let!(:page) { set_up_comments(inbox) }
@@ -75,7 +78,7 @@ RSpec.describe "Meta's deliveries with comments", type: :request do
     end
 
     it 'bring a comment once although the code was loaded anew' do
-      Rails.application.reloader.prepare!
+      load_code_anew
       expect(Facebook::Messenger::Server.ancestors.count { |one| one.name == 'Inclamo::Meta::FacebookCommentHook' }).to eq(1)
     end
   end

@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/code_loaded_anew')
 
 # The overlay adds its periodic jobs to Chatwoot's schedule from
 # custom/config/overlay.rb, in a block that runs only inside Sidekiq's own
 # process. This runs that block as Sidekiq's process would and reads what it
 # asks sidekiq-cron for.
 RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
+  include CodeLoadedAnew
+
   # Chatwoot loads its own schedule in the same way; none of it is written to
   # Redis here.
   before do
@@ -18,7 +21,7 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
     asked
   end
 
@@ -87,7 +90,7 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(false)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
 
     expect(asked).to be_empty
   end
