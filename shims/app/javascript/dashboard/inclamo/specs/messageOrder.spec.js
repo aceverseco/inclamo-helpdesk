@@ -85,6 +85,16 @@ it('goes by the number within a second, and leaves a message that is being sent 
   expect(texts()).toEqual(['at 10', 'the earlier of 20', 'at 20', 'at 15']);
 });
 
+it('puts what was read on the marketplace before what the helpdesk wrote within the same second', () => {
+  const cabinet = { message_type: 1, content_attributes: { inclamo_written_on: 'Prom.ua' } };
+  begin('prom', first);
+  arrives(message(4, 20, { content: 'a note', message_type: 1, private: true }));
+  arrives(message(5, 20, { content: 'a question' }), message(6, 20, { content: 'an answer from the cabinet', ...cabinet }));
+  arrives(message(7, 20, { content: 'a reply', message_type: 1 }));
+
+  expect(texts()).toEqual(['at 10', 'a question', 'an answer from the cabinet', 'a note', 'a reply']);
+});
+
 describe('a message written before all that is loaded', () => {
   it('is left to be loaded with those between', () => {
     begin('prom', third);

@@ -14,9 +14,17 @@ import { ofMarketplace } from './externalChannels';
 // One being sent has no number of the helpdesk's yet, and stands at the end.
 const isSending = message => typeof message.id !== 'number';
 
-// Times are in seconds; of one second, the number tells.
-const isLater = (message, other) =>
-  isSending(message) || message.created_at > other.created_at || (message.created_at === other.created_at && message.id > other.id);
+// The customer's, or the shop's own from the marketplace's cabinet.
+const isRead = message => message.message_type === 0 || !!message.content_attributes?.inclamo_written_on;
+
+// Times are in seconds here. Marketplaces' are exact to the second too, the
+// helpdesk's own are not: of one second, what was read on the marketplace is
+// the earlier, as it is when the page is loaded. Else the number tells.
+const isLater = (message, other) => {
+  if (isSending(message)) return true;
+  if (message.created_at !== other.created_at) return message.created_at > other.created_at;
+  return isRead(message) === isRead(other) ? message.id > other.id : isRead(other);
+};
 
 // The message that has just arrived at the end of the conversation.
 const place = (chat, isOpening) => {
