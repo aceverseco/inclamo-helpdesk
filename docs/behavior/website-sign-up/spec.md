@@ -123,7 +123,7 @@ When the email belongs to a user who has an account of their own, as [website-ac
 
 ### Requirement: An invitation does not keep anybody from signing up
 
-When a person has no account of their own, because they were only invited somewhere, joined others by an invitation or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. A place they have by their own yes SHALL stay with its role, and an invitation that waits for their answer SHALL wait on ([account-invitation](../account-invitation/spec.md)). When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
+When a person has no account of their own, because they were only invited somewhere, joined others by an invitation or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. A place they have in somebody else's account SHALL stay with its role, and an invitation that waits for their answer SHALL wait on ([account-invitation](../account-invitation/spec.md)). When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
 
 #### Scenario: A stranger invited the address
 

@@ -24,7 +24,7 @@ When a website account is made for a person whose email was just proved, the hel
 
 ### Requirement: A person has one account of their own
 
-A person's own account SHALL be one they belong to without having been invited by anybody. No website account SHALL be made for a person who has one. An account they joined by an invitation SHALL NOT count, and SHALL keep them with their role when their own account is made; one that others added them to before they ever confirmed the email SHALL NOT keep them ([app-provisioned-account](../app-provisioned-account/spec.md)). An invitation that waits for their answer SHALL wait on.
+A person's own account SHALL be one they belong to without having been invited by anybody. No website account SHALL be made for a person who has one. An account somebody added them to, or that they joined by an invitation, SHALL NOT count, and SHALL keep them with their role when their own account is made. An invitation that waits for their answer SHALL wait on.
 
 #### Scenario: A store's administrator
 

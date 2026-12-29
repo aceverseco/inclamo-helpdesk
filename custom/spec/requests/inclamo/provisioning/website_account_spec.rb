@@ -306,8 +306,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
       expect(result).to have_attributes(outcome: 'made', user: user, no_password: true)
       expect(user.reload).to have_attributes(name: 'Alex Example', confirmed_at: be_present)
-      expect(memberships(user)).to eq([[result.account.id, 'administrator']])
-      expect(other.reload.users.count).to eq(1)
+      expect(memberships(user)).to contain_exactly([other.id, 'agent'], [result.account.id, 'administrator'])
       get '/api/v1/profile', headers: session
       expect(response).to have_http_status(:unauthorized)
       expect(sign_in_with(strangers_password)).to have_http_status(:unauthorized)
@@ -347,13 +346,13 @@ RSpec.describe 'An account that belongs to a website', type: :request do
     end
 
     it 'replaces a stranger\'s on a user nobody confirmed' do
-      added_by_a_stranger
+      other = added_by_a_stranger
       person.update!(password: strangers_password)
 
       result = ask(password: chosen)
 
       expect(result).to have_attributes(outcome: 'made', user: person, no_password: false)
-      expect(memberships(person)).to eq([[result.account.id, 'administrator']])
+      expect(memberships(person)).to contain_exactly([other.id, 'agent'], [result.account.id, 'administrator'])
       expect(sign_in_with(strangers_password)).to have_http_status(:unauthorized)
       expect(sign_in_with(chosen)).to have_http_status(:ok)
       expect(claims.sole).to have_attributes(user_id: person.id, account_id: result.account.id)
@@ -385,7 +384,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
   describe 'the log' do
     it 'tells of each account by numbers, with nothing personal' do
-      other = added_by_a_stranger
+      added_by_a_stranger
       made = nil
 
       text = logged do
@@ -395,7 +394,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
       expect(text).to include("[inclamo] website account made: account #{made.account.id}, user #{person.id}, by google",
                               "[inclamo] website account existed: account #{made.account.id}, user #{person.id}, by google",
-                              "unconfirmed user #{person.id} made safe for account #{made.account.id}, accounts left: #{other.id}")
+                              "unconfirmed user #{person.id} made safe for account #{made.account.id}, accounts left: none")
       [email, 'Alex Example', 'example.com'].each { |personal| expect(text).not_to include(personal) }
     end
   end

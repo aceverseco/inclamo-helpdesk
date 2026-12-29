@@ -144,17 +144,16 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
       expect(response.body).not_to include('Somebody Else')
     end
 
-    it 'is made safe by the yes, and is a member of no other account' do
+    it 'is made safe by the yes, and stays where they were added before' do
       key = user.access_token.token
       user.enable_two_factor!
       user.update!(otp_required_for_login: true)
-      other.update!(enforce_mfa: true)
 
       join
 
       expect(response.location).to eq("/app/login?error=account-ready&locale=en&sso_account_id=#{account.id}")
       expect(user.reload).to have_attributes(name: 'Kate Colleague', confirmed?: true, mfa_enabled?: false)
-      expect(user.accounts).to contain_exactly(account)
+      expect(user.accounts).to contain_exactly(account, other)
       expect(AccessToken.find_by(token: key)).to be_nil
       expect(sign_in_with(old_password)).to have_http_status(:unauthorized)
       expect(sign_in_with(password)).to have_http_status(:ok)

@@ -528,22 +528,23 @@ test.describe('The administrator sees who has not answered', () => {
 
 // --- Those who were added before people were asked first ----------------------
 
-test.describe('Who was added before people were asked first answers too', () => {
+test.describe('Who was added before people were asked first stays', () => {
   test("A person opens Chatwoot's letter from before", async () => {
     const { olga } = made;
     const email = `before.${run}@example.test`;
-    expect((await addAtOnce(olga, olga.accountId, { email, name: 'E2E Before' })).confirmed).toBe(false);
+    const { id, confirmed } = await addAtOnce(olga, olga.accountId, { email, name: 'E2E Before' });
+    expect(confirmed).toBe(false);
+    const [inbox] = (await olga.account.get('/inboxes')).body.payload;
+    expect((await olga.account.post('/inbox_members', { inbox_id: inbox.id, user_ids: [id] })).status).toBe(200);
     const CHATWOOTS = /https?:\/\/[^\s)\]>"]*reset_password_token=[\w-]+/;
     const [old] = await eventually(() => lettersTo(email), found => found.length > 0, { timeout: 60_000 });
 
     expect(await setPassword(old.text.match(CHATWOOTS)[0], PASSWORD)).toBe(200);
 
     const api = await personApi(email, PASSWORD);
-    expect(await accountsOf(api)).toEqual({});
-    const [letter] = await eventually(() => invitationsTo(email), found => found.length > 0, { timeout: 60_000 });
-    expect((await sayYes(linkIn(letter))).status).toBe(302);
     expect(await accountsOf(api)).toEqual({ [olga.accountId]: 'agent' });
-    expect((await signInWith(email, PASSWORD)).status).toBe(200);
+    expect((await api.within(olga.accountId).get('/inboxes')).body.payload.map(box => box.id)).toEqual([inbox.id]);
+    expect(await waiting(olga.account)).toEqual([]);
   });
 });
 

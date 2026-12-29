@@ -82,28 +82,6 @@ class Inclamo::Invitation < ApplicationRecord
       end
     end
 
-    # A person whom others added before the helpdesk asked people first is a
-    # member who never confirmed the e-mail and never answered. The letters they
-    # have confirm it, and none says for certain which of the accounts it means:
-    # Chatwoot's invitation, the letter of a registration (ByAnOldLetter) and the
-    # one for a forgotten password, which anybody can have sent to them
-    # (Custom::DeviseOverrides::PasswordsController). So on a hosted installation
-    # opening one is no yes to any: each such membership ends then and waits as
-    # an invitation, if whoever added them is in charge still. An account that
-    # has no letter left today can send it another day. An account without an
-    # inviter is theirs and stays.
-    def in_place_of_memberships(user)
-      return unless Inclamo::Provisioning.enabled?
-
-      AccountUser.where(user_id: user.id).where.not(inviter_id: nil).includes(:account, :inviter).find_each do |membership|
-        account, inviter = membership.destroy!.then { |left| [left.account, left.inviter] }
-        next unless AccountUser.administrator.exists?(account_id: account.id, user_id: inviter&.id)
-
-        put(account, user.email, inviter: inviter, letter: account.reserve_email_send_capacity, **membership.slice(*PLACE).symbolize_keys)
-      end
-      [user.account_users, user.accounts].each(&:reset)
-    end
-
     # Nil for what this installation did not sign, and for one that is no more.
     def of_link(secret)
       nonce = signature.verified(secret)
@@ -137,7 +115,7 @@ class Inclamo::Invitation < ApplicationRecord
     # In place of an earlier one, whose link is over then. A mailbox that had its
     # letters of the hour keeps the earlier one; without one the letter waits for
     # its turn (LetterJob).
-    def put(account, address, inviter:, letter: true, **place)
+    def put(account, address, inviter:, **place)
       nonce = SecureRandom.hex(16)
       earlier = where(account_id: account.id, email: address)
       asked = earlier.merge(waiting).first
@@ -145,7 +123,7 @@ class Inclamo::Invitation < ApplicationRecord
 
       earlier.delete_all
       create!(account: account, email: address, inviter: inviter, nonce: nonce, **place.compact,
-              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap { LetterJob.perform_later(nonce) if letter }
+              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap { LetterJob.perform_later(nonce) }
     end
 
     def refuse(email, reason)

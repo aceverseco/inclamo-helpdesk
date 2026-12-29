@@ -17,8 +17,8 @@ module Inclamo
     # A person has one account of their own: one they are in without an
     # inviter, as the store app, a registration and this class make them. When
     # they have one, nothing is made and that one is answered. A membership
-    # with an inviter does not count, and stays as it is when they confirmed the
-    # email before: it is a place in somebody else's account.
+    # with an inviter does not count and stays as it is: it is a place in
+    # somebody else's account.
     class WebsiteAccountForProvedEmail
       # Of a website account, its administrator included.
       USER_LIMIT = 5

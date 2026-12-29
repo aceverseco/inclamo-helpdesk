@@ -15,7 +15,7 @@ On a hosted installation, when an administrator adds a person, one at a time or 
 
 The account's own rules for adding a person SHALL be kept: one who is in the account already is refused, and the letter is one of those the account may send in a day ([website-account](../website-account/spec.md)), once however often the mail server makes the helpdesk try it again. An account with a limit of users SHALL invite no more people than it has room for: its members and the people who have not answered yet count together.
 
-A person the store app names in a signed request and a person who signs up themselves SHALL get into their own account at once: those emails are proved. An invitation that waits for such a person SHALL go on waiting. A membership of a person who confirmed their email SHALL stay. An installation without the store app's secret SHALL add everybody at once, as Chatwoot does.
+A person the store app names in a signed request and a person who signs up themselves SHALL get into their own account at once: those emails are proved. An invitation that waits for such a person SHALL go on waiting. An installation without the store app's secret SHALL add everybody at once, as Chatwoot does.
 
 #### Scenario: A stranger adds a merchant
 
@@ -81,7 +81,7 @@ The page of the link SHALL name the account, the inviter's whole email address a
 
 The press of the page's button SHALL make the membership, and SHALL lead to the account in a browser where the person is signed in and, in a browser without a session, to the login page in the letter's language, which SHALL open that account once they are signed in. Neither the link nor the press SHALL give a session, and of a user who confirmed the email they SHALL change neither the password nor anything about the second factor.
 
-A person who has no user, or whose user never confirmed the email, SHALL be asked on the page for a name and a password, by the rules, the words and the number of tries of the page of website sign-up ([website-sign-up](../website-sign-up/spec.md)). The name the administrator typed SHALL be no more than what the field holds at first. Without a name, or with a password the helpdesk does not take, nothing SHALL be made and the page SHALL say what is missing. The press SHALL make the user, confirmed, with that name, that password and this one membership, and SHALL lead to that same login page, which says that the account is ready. A user who was there and never confirmed SHALL be made safe first as when the store app names them ([app-provisioned-account](../app-provisioned-account/spec.md)), and every membership others made for them SHALL end.
+A person who has no user, or whose user never confirmed the email, SHALL be asked on the page for a name and a password, by the rules, the words and the number of tries of the page of website sign-up ([website-sign-up](../website-sign-up/spec.md)). The name the administrator typed SHALL be no more than what the field holds at first. Without a name, or with a password the helpdesk does not take, nothing SHALL be made and the page SHALL say what is missing. The press SHALL make the user, confirmed, with that name, that password and this one membership, and SHALL lead to that same login page, which says that the account is ready. A user who was there and never confirmed SHALL be made safe first as when the store app names them ([app-provisioned-account](../app-provisioned-account/spec.md)).
 
 #### Scenario: A person says yes
 
@@ -170,14 +170,14 @@ On a hosted installation the page of the agents SHALL show, below the agents, th
 - **WHEN** an administrator sends an invitation again on the page of the agents
 - **THEN** the person gets a new letter whose link works, and the link of the first no longer does
 
-### Requirement: Who was added before people were asked first answers too
+### Requirement: Who was added before people were asked first stays
 
-A person whom others added in the way of an installation without the store app, and who never confirmed the email, has Chatwoot's own letter. On a hosted installation that letter SHALL still work: it confirms the email and sets the password. No letter of that kind says for certain which account it means, so the first confirmation of the email by one SHALL end every membership that others made for the person and SHALL put an invitation in its place, with the same role and availability, for as long as whoever added them is an administrator there. An account of the person's own SHALL stay.
+A person whom somebody added in the way of an installation without the store app SHALL stay a member, with their inboxes, their teams and the conversations assigned to them, also when they never confirmed the email. Chatwoot's own letter, which such a person has, SHALL still confirm the email and set the password.
 
 #### Scenario: A person opens Chatwoot's letter from before
 
-- **WHEN** a person whom an administrator added in that way opens Chatwoot's letter and sets a password
-- **THEN** the person can sign in, is in no account, gets the helpdesk's letter, and is in the account after their yes
+- **WHEN** a person whom an administrator added in that way and gave an inbox opens Chatwoot's letter and sets a password
+- **THEN** the person can sign in, is in the account with that inbox, and gets no invitation
 
 ### Requirement: The name of a person in several accounts is theirs
 

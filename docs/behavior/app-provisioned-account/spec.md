@@ -159,9 +159,9 @@ When a valid request of the store app gives something to a user who never confir
 - **WHEN** two valid requests naming the same unconfirmed user arrive together
 - **THEN** the user is made safe once, and a password link given by the first is not broken by the second unless the second carries a newer link
 
-### Requirement: Accounts an unconfirmed user never said yes to are left
+### Requirement: Accounts of an unconfirmed user that nobody gave them are left
 
-When an unconfirmed user is made safe, the helpdesk SHALL end their membership of every account somebody added them to and of every account that is not a store's, and SHALL keep the others with their role, and so a place they have in the account they are given or let into now. It SHALL NOT delete an account or its content.
+When an unconfirmed user is made safe, the helpdesk SHALL end their membership of every account that is not a store's account and to which nobody added them, and SHALL keep every other membership with its role. It SHALL NOT delete an account or its content.
 
 #### Scenario: The account made at the registration
 
@@ -170,8 +170,8 @@ When an unconfirmed user is made safe, the helpdesk SHALL end their membership o
 
 #### Scenario: An account that added the person
 
-- **WHEN** another account that requires a second factor added the unconfirmed user as an agent, and the app sends a valid request naming their email
-- **THEN** they are administrator of the store's account and in no other, and come in from the store app without a second factor
+- **WHEN** another account added the unconfirmed user as an agent before people were asked first ([account-invitation](../account-invitation/spec.md)), and the app sends a valid request naming their email
+- **THEN** they are still an agent of that account and administrator of the store's
 
 ### Requirement: Making a user safe is recorded without personal data
 

@@ -250,12 +250,10 @@ Rails.application.config.to_prepare do
 end
 
 # A deleted user's mailbox is forgotten where their website account is recorded,
-# and their address where somebody invites them. A user whom others added before
-# people were asked first says yes to none of them by confirming the e-mail.
+# and their address where somebody invites them.
 Rails.application.config.to_prepare do
   User.include(Inclamo::WebsiteAccount::Owner)
   User.include(Inclamo::Invitation::Addressee)
-  User.prepend(Inclamo::Invitation::ByAnOldLetter)
 end
 
 # Comments under posts and Reels: the dashboard's page says whether this

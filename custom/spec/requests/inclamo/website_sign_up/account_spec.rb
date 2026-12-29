@@ -215,15 +215,15 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       expect(Inclamo::Invitation.waiting.pluck(:account_id, :email)).to eq([[other.id, email]])
     end
 
-    it 'gets their own, and that alone, when a stranger added the address and nobody opened a letter' do
-      added_by_a_stranger
+    it 'gets their own and sees it first, when a stranger added the address and nobody opened a letter' do
+      other = added_by_a_stranger
       person.update!(password: strangers_password)
       session = person.create_new_auth_token
 
       expect { sign_up_with_google }.to change(Account, :count).by(1).and not_change(User, :count)
 
       expect_signed_in_to_new(own_account)
-      expect(places(person)).to eq([[own_account.id, 'administrator']])
+      expect(places(person)).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
       expect(person.reload).to be_confirmed
       expect(password_opens?(strangers_password)).to be(false)
       get '/api/v1/profile', headers: session
@@ -279,18 +279,9 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       response.headers.slice('access-token', 'client', 'uid', 'expiry', 'token-type')
     end
 
-    it 'is not one whom an account that requires it added, and whom nobody confirmed' do
-      added_by_a_stranger.update!(enforce_mfa: true)
-
-      sign_up_with_google
-
-      expect_signed_in_to_new(own_account)
-    end
-
-    it 'is in their own account after they set a password and one, when an account they are in requires it' do
-      other = create(:account, enforce_mfa: true)
-      member(other, email, inviter: create(:user))
-      AccountUser.find_by!(user: person).update!(active_at: 1.hour.ago)
+    it 'is in their own account after they set a password and one, when the account that added them requires it' do
+      other = added_by_a_stranger
+      other.update!(enforce_mfa: true)
 
       expect { sign_up_with_google }.to change(Account, :count).by(1)
 

@@ -874,15 +874,9 @@ once, and so are those you add in the super admin console or with the platform A
 Members of today stay.
 
 **Who was added before.** A person added before your helpdesk asked people first, or
-while it had no secret, is a member at once and has Chatwoot's own invitation. One who
-never confirmed the email can still open that letter and set a password. The letter
-confirms the email and does not say for certain which account it means, and the letter
-for a forgotten password confirms it too. So with the first of them the memberships
-others made for that person end, and each account whose administrator added them sends an
-invitation of the new kind: the person gets into it by the yes. An account that has no
-letter left that day has the invitation in its list, to be sent another day. When the
-store app names such a person, or they sign up, those memberships end as well
-([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
+while it had no secret, is a member and stays one, with their inboxes, teams and
+conversations. One who has not opened Chatwoot's own letter yet can still confirm the
+email and set a password by it.
 
 A person who is in more than one account keeps the name they gave themselves: an
 administrator can change their role and availability, and is refused another name.
@@ -1241,11 +1235,9 @@ page says so in the same words whether or not a user has the address. Then:
   account, and is sent to [the sign-up page](#sign-up-on-the-website) while that is
   open. So is a person who was invited and has not answered: the
   [invitation](#adding-a-person-to-an-account) waits on;
-- a user who never confirmed the email is made safe and confirmed first, out of the
-  accounts an administrator added them to
+- a user who never confirmed the email is made safe and confirmed first
   ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
-  If they are not let in after all, such as one who is in no other account, they are left
-  as they were;
+  If they are not let in after all, they are left as they were;
 - a user with two-factor authentication is asked for the code on the login page,
   and has no session before;
 - a user who must turn it on because an account of theirs requires it gets the
@@ -1570,10 +1562,9 @@ exception and leaves the user as they are. Making the user safe means that:
   removed, and every confirmation or password letter sent before stops working;
 - the user is confirmed, without a letter, and gets the name the app gives, or the
   part of the email before the @ when it gives none (an entry changes no name);
-- the user leaves every account an administrator added them to, and every account
-  that is no store's, such as the one the registration made: they never said yes
-  to any. The accounts stay, with whoever else is in them. A place in the account
-  the request is about stays too.
+- the user leaves every account that is no store's and to which nobody added
+  them, such as the one the registration made. The account stays, with whoever
+  else is in it. Accounts somebody added them to keep them.
 
 The answer to the store's `PUT` then carries a password link, as for a person
 the helpdesk has just created. An agent
