@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/website_account_notices')
 
 RSpec.describe 'Source-scoped central support intake', type: :request do
   let(:account) { create(:account) }
@@ -190,4 +191,90 @@ RSpec.describe 'Source-scoped central support intake', type: :request do
     expect(seen.uniq).to eq(seen)
   end
 
+  describe 'the letters that verify an address' do
+    include_context 'with the app told of website accounts'
+
+    around do |example|
+      previous = Inclamo::Support::Mailer.delivery_method
+      Inclamo::Support::Mailer.delivery_method = :test
+      ActionMailer::Base.deliveries.clear
+      freeze_time { example.run }
+    ensure
+      Inclamo::Support::Mailer.delivery_method = previous
+      Redis::Alfred.delete(format(Inclamo::OperatorAlarm::KEY, reason: 'support_letters_day'))
+    end
+
+    def verify(*emails, from: 1, by: key, source_id: source.reference)
+      people = emails.each_with_index.map do |email, number|
+        { account_key: 'account:19', actor_key: "user:#{from + number}", email: email, active: true, request_verification: true }
+      end
+      signed(:post, 'recipients', { recipients: people }, signing_key: by, source_id: source_id)
+      response.status
+    end
+
+    def letters
+      ActionMailer::Base.deliveries.flat_map(&:to)
+    end
+
+    def another_source
+      other = OpenSSL::PKey.generate_key('ED25519')
+      record = Inclamo::Support::Source.create!(reference: SecureRandom.uuid, public_key: other.public_to_pem, base_url: 'https://second.example.test',
+                                                fingerprint: Inclamo::Support::Authentication.fingerprint(other.public_to_pem))
+      { by: other, source_id: record.reference }
+    end
+
+    it 'are three an hour for one mailbox, whoever asks for it and however it is spelled' do
+      spellings = %w[sam@one.example Sam@one.example sam+tag@one.example]
+      expect(spellings.each_with_index.map { |email, number| verify(email, from: number + 1) }).to all(eq(200))
+
+      expect([verify('sam@one.example', from: 9), verify('sam@one.example', **another_source)]).to eq([429, 429])
+      expect(verify('alex@one.example', from: 10)).to eq(200)
+      expect(letters.size).to eq(4)
+      travel_to(1.hour.from_now)
+      expect(verify('sam@one.example')).to eq(200)
+    end
+
+    it 'reach each of a hundred people an installation sends on its first day, and then no more of its own' do
+      people = Array.new(100) { |number| "person-#{number}@one.example" }
+      expect(verify(*people)).to eq(200)
+      expect(letters).to match_array(people)
+
+      expect(verify('late@one.example', from: 101)).to eq(429)
+      expect(verify('alex@two.example', **another_source)).to eq(200)
+      expect(lines).to be_empty
+      travel_to(1.day.from_now)
+      expect(verify('late@one.example', from: 101)).to eq(200)
+    end
+
+    it 'have a number for all installations together, of which the operator is told once a day' do
+      with_modified_env(INCLAMO_SUPPORT_DAILY_LETTERS: '2') do
+        expect([verify('a@one.example'), verify('b@two.example', **another_source)]).to eq([200, 200])
+        expect([verify('c@three.example', from: 3), verify('d@four.example', **another_source)]).to eq([429, 429])
+      end
+
+      expect(letters).to eq(%w[a@one.example b@two.example])
+      expect(lines).to eq(['In-product support on helpdesk.example.test: 2 letters that verify an address were asked for today (UTC), ' \
+                           'and nobody else can verify one until tomorrow. INCLAMO_SUPPORT_DAILY_LETTERS is the number.'])
+    end
+
+    it 'have 300 for all together when the operator set no number, or none that can be read' do
+      numbers = [nil, '', '0', 'many', '40'].map do |value|
+        with_modified_env(INCLAMO_SUPPORT_DAILY_LETTERS: value) { Inclamo::Support::Recipients.letters_of_a_day }
+      end
+
+      expect(numbers).to eq([300, 300, 300, 300, 40])
+    end
+  end
+
+  it 'counts the enrolments of an IPv6 visitor by their network' do
+    enroll = lambda do |address|
+      new_key = OpenSSL::PKey.generate_key('ED25519')
+      allow_any_instance_of(ActionDispatch::Request).to receive(:remote_ip).and_return(address) # rubocop:disable RSpec/AnyInstance
+      signed(:post, 'register', { public_key: new_key.public_to_pem, base_url: 'https://synthetic.example.test' }, signing_key: new_key)
+      response.status
+    end
+
+    expect(Array.new(10) { |number| enroll.call("2001:db8:1:2::#{number + 1}") }).to all(eq(200))
+    expect([enroll.call('2001:db8:1:2:ffff::1'), enroll.call('2001:db8:1:3::1'), enroll.call('203.0.113.7')]).to eq([429, 200, 200])
+  end
 end

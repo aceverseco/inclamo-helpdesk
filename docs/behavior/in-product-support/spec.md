@@ -137,6 +137,20 @@ New public support replies SHALL trigger an email notification to the author's v
 - **WHEN** no verified email is available or the email service fails
 - **THEN** the reply remains visible in My Requests with its unread state
 
+### Requirement: Letters that verify an address are limited
+
+The central service SHALL send the code that verifies an address to one mailbox at most 3 times in an hour of the clock, whichever installation asks and however the address is spelled, at most 100 times in a day (UTC) for one installation, and at most 300 times in a day for all installations together, or the number the operator set. Over a number the request SHALL be refused and no code SHALL be sent; requests and replies in the product SHALL go on. The operator SHALL be told, once a day, when the number for all is reached. Enrollments SHALL be limited by the network address they come from, an IPv6 one by its network (/64).
+
+#### Scenario: One mailbox is asked for again and again
+
+- **WHEN** a fourth code within one hour is asked for one mailbox, by another installation or under another spelling
+- **THEN** the request is refused and no letter goes, while another mailbox still gets one
+
+#### Scenario: A new installation sends its people
+
+- **WHEN** 100 people of an installation ask for a code on one day, and then one more
+- **THEN** each of the 100 gets one, and the last is refused until the next day
+
 ### Requirement: Retry without duplicate conversations or messages
 
 Submission SHALL expose whether a request is queued, delivered or failed. A stable submission identity SHALL survive retries. Duplicate submissions, transport timeouts and repeated reply events SHALL NOT create duplicate central conversations, messages or email notifications. A partial attachment failure SHALL NOT be silently presented as complete delivery.

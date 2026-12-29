@@ -143,6 +143,10 @@ const ELSEWHERE = {
     'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
   'website-account › A person has one account of their own › Two attempts at once':
     'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
+  'in-product-support › Letters that verify an address are limited › One mailbox is asked for again and again':
+    'the mailbox would get no code for the other tests until the hour is over, and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo_support_intake_spec.rb ("are three an hour for one mailbox, whoever asks for it and however it is spelled")',
+  'in-product-support › Letters that verify an address are limited › A new installation sends its people':
+    'needs a hundred people of one installation and the next day of its clock; covered by custom/spec/requests/inclamo_support_intake_spec.rb ("reach each of a hundred people an installation sends on its first day, and then no more of its own")',
   'website-account-notice › Every website account is told to the store app › The app is down during sign-up':
     'needs two hours of the installation\'s clock, which the tests cannot move; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is made while the app is down, works, and is told without anybody\'s help when the app answers again")',
   'website-account-notice › Every website account is told to the store app › Accounts made before the app was told of any':
