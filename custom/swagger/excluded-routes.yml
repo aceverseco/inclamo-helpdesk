@@ -44,6 +44,9 @@ routes:
   - verb: POST
     path: /inclamo/invitation
     reason: The button of that page, by which a person joins the account that invites them — a browser form, not an API.
+  - verb: GET
+    path: /app/auth/confirmation
+    reason: The page behind the letter to a person's new e-mail address, in a browser where they are not signed in — a browser page, not an API.
   - verb: PUT
     path: /inclamo/provisioning/stores/{shop_domain}
     reason: Store app — create, find or restore the store's account (signed provisioning call).

@@ -278,7 +278,7 @@ RSpec.describe 'The letters of an account', type: :request do
       use_up(account)
 
       expect(call(:put, '/api/v1/profile', { profile: { display_name: 'Sam' } })).to eq(200)
-      expect(admin.reload.confirm).to be(true)
+      expect(admin.reload.confirm(by: admin)).to be(true)
       expect(admin.reload.email).to eq('a@one.example')
     end
 

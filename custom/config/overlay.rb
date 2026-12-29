@@ -204,6 +204,17 @@ Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
 end
 
+# On a hosted installation a person's new e-mail address is theirs once they open
+# its letter where they are signed in (Inclamo::ChangedAddress). None of these
+# has an extension hook that can replace a method; prepended again after every
+# reload.
+Rails.application.config.to_prepare do
+  User.prepend(Inclamo::ChangedAddress::Holder)
+  DeviseOverrides::ConfirmationsController.prepend(Inclamo::ChangedAddress::Link)
+  Devise::Mailer.prepend(Inclamo::ChangedAddress::Letter)
+  SuperAdmin::UsersController.prepend(Inclamo::ChangedAddress::ByOperator)
+end
+
 # On a hosted installation Chatwoot's own registration is closed, whatever its
 # setting says (Inclamo::ClosedRegistration), and the login page links to our
 # sign-up page while that is open (Inclamo::WebsiteSignUp::LoginPageConfig).

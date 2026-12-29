@@ -553,6 +553,15 @@ en:
         known_person:
           subject: You already have an Inclamo Helpdesk account
           text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."
+    # A person moves to another e-mail address (Inclamo::ChangedAddress,
+    # capability changed-address): the page its letter's link opens where they
+    # are not signed in, and why a change is refused.
+    changed_address:
+      title: A new e-mail address
+      sign_in_first: Was it you who asked for this change? Sign in with the e-mail address you have used until now, and open the link from the letter again in the same browser.
+      not_you: You did not ask for it? Close this page. Nothing changes.
+      to_login: Go to the sign-in page
+      no_account: You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.
     # A person who is a user already is asked before they join an account
     # (Inclamo::Invitation, capability account-invitation).
     invitation:
