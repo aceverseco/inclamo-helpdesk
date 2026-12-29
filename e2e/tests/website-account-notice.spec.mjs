@@ -11,7 +11,7 @@
 // websites and the people are invented and of this run.
 //
 // Five accounts, made where they are first needed:
-//   oak    told, moved to another address, suspended and restored;
+//   oak    told, moved to other addresses, suspended and restored;
 //   elm    told, then deleted while it is active;
 //   ash    suspended before the app has taken it;
 //   yew    the app says it was erased, and the operator starts it again;
@@ -22,9 +22,9 @@
 // The chat gets one line a day for one reason, so the tests of the operator's
 // lines need a stack that has not shown them yet: e2e/run.sh starts one.
 //
-// Four scenarios are not here, each named with its reason in the checker: they
-// need a moved clock, accounts older than this behaviour, or an installation
-// without the app's address.
+// Six scenarios are not here, each named with its reason in the checker: they
+// need a moved clock, accounts older than this behaviour, an installation
+// without the app's address, or one restored from a backup.
 import { test, expect } from '@playwright/test';
 import { storeApp, websiteAccounts, setPassword, personApi } from '../lib/app.mjs';
 import { eventually } from '../lib/helpdesk.mjs';
@@ -123,6 +123,39 @@ test.describe("The app is told the site's address, and when it changes", () => {
     expect(requests).toHaveLength(before + 1);
     expect(last(requests)).toMatchObject({ state: 'active', site_url: `https://new-${website('oak')}`, created_at: oak.createdAt, outcome: 'existed' });
   });
+
+  test('The address is typed as people write it', async () => {
+    const { oak } = made;
+    const before = (await websiteAccounts.told(oak.accountId)).length;
+    const host = `Магазин-${website('oak')}`;
+
+    await moveTo(oak, `${host}/кошик`);
+
+    const { site_url: site, state } = last(await toldOnce(oak, list => list.length > before));
+    // As a browser reads the same host.
+    expect({ site, state }).toEqual({ site: new URL(`https://${host}`).origin, state: 'active' });
+    expect(site).toMatch(/^https:\/\/xn--/);
+  });
+
+  test('What is typed is no address', async () => {
+    const { oak } = made;
+    const before = (await websiteAccounts.told(oak.accountId)).length;
+
+    await moveTo(oak, `our new shop ${run}`);
+
+    const requests = await toldOnce(oak, list => list.length > before);
+    expect(requests).toHaveLength(before + 1);
+    expect(last(requests)).toMatchObject({ state: 'active', status: 200, fields: ['contract', 'created_at', 'helpdesk_url', 'state'] });
+    const lines = await eventually(() => linesAbout('does not read as one'), found => found.length > 0, { timeout: 30_000 });
+    expect(lines).toEqual([expect.stringContaining(`1 website account (${oak.accountId})`)]);
+    expect(lines[0]).not.toContain('our new shop');
+    const { status, stdout, stderr } = await websiteAccountsStatus();
+    expect(status, stderr).toBe(0);
+    expect(stdout).toMatch(new RegExp(`^Without the address of the site: 1\\n {2}account ${oak.accountId}: address_unreadable, since \\S+Z$`, 'm'));
+
+    await moveTo(oak, `https://new-${website('oak')}`);
+    expect(last(await toldOnce(oak, list => list.length > before + 1)).site_url).toBe(`https://new-${website('oak')}`);
+  });
 });
 
 test.describe('The app is told the state as it is', () => {
@@ -151,14 +184,40 @@ test.describe('The app is told the state as it is', () => {
     await deleteInConsole(browser, 'accounts', elm.accountId, website('elm'));
 
     const requests = (await toldOnce(elm, list => last(list).outcome === 'erased')).slice(before);
-    expect(requests.map(({ state, created_at, outcome }) => ({ state, created_at, outcome }))).toEqual([
+    // The console deletes the inboxes first and the account after them. A look
+    // that comes between the two finds an active account without a site, and says
+    // that before all else.
+    const [first] = requests;
+    const between = first.state === 'active' && first.site_url === null ? 1 : 0;
+    expect(requests.slice(between).map(({ state, created_at, outcome }) => ({ state, created_at, outcome }))).toEqual([
       { state: 'suspended', created_at: elm.createdAt, outcome: 'suspended' },
       { state: 'erased', created_at: elm.createdAt, outcome: 'erased' },
     ]);
     expect((await websiteAccounts.held())[elm.accountId]).toBe('erased');
     // Nothing is left to tell, and nothing is told.
     await pause(TWO_LOOKS);
-    expect(await websiteAccounts.told(elm.accountId)).toHaveLength(before + 2);
+    expect(await websiteAccounts.told(elm.accountId)).toHaveLength(before + requests.length);
+  });
+
+  test('A suspension after a failure', async ({ browser }) => {
+    const { oak } = made;
+    const before = (await websiteAccounts.told(oak.accountId)).length;
+    await websiteAccounts.set([oak.accountId], { answer: 'server_error' });
+    await moveTo(oak, `https://failed-${website('oak')}`);
+    // Three tries at once; the next one is an hour later.
+    await toldOnce(oak, list => list.length >= before + 3);
+    await websiteAccounts.set([oak.accountId]);
+    await pause(TWO_LOOKS);
+    expect((await websiteAccounts.told(oak.accountId)).slice(before).map(entry => entry.status)).toEqual([502, 502, 502]);
+
+    const suspendedAt = Date.now();
+    await setAccountStatusInConsole(browser, oak.accountId, 'suspended');
+
+    const request = last(await toldOnce(oak, list => last(list).outcome === 'suspended'));
+    expect(request.site_url).toBe(`https://failed-${website('oak')}`);
+    expect(Date.parse(request.at) - suspendedAt).toBeLessThan(120_000);
+    await setAccountStatusInConsole(browser, oak.accountId, 'active');
+    await toldOnce(oak, list => last(list).outcome === 'restored');
   });
 
   test('The state changes before the app answered', async ({ browser }) => {

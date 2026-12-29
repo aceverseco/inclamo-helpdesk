@@ -91,8 +91,15 @@ At most 16 KiB of JSON. The first four fields are required:
 | `site_url` | Optional. The `https:` origin of the account's site; null removes it, absent leaves what is kept. An app that does not read it yet ignores it |
 
 Other fields are ignored and kept nowhere. The helpdesk sends no name, e-mail or
-account name. It always sends `site_url`: the origin of the account's oldest
-website inbox, or null when there is none or its address is not `https:`.
+account name.
+
+`site_url` is the origin of the account's oldest website inbox. The helpdesk
+reads the inbox's address as people write it: `shop.example` and
+`https://shop.example/catalog` are both `https://shop.example`, and a host in
+another alphabet is sent in its `xn--` form. It is null when there is no such
+inbox, when its address is empty, and when that is written with `http://`. An
+address that does not read, such as `our new shop`, is not sent at all, so the
+app keeps the one it has; the helpdesk's operator is told of it.
 
 ## 4. What the app does
 
@@ -149,10 +156,10 @@ The checks run in this order, and a refusal changes nothing.
 | `409` | `account_has_merchant` | Another merchant holds the account | Alarm; stop |
 | `409` | `account_mismatch` | The recorded creation time is another | Alarm; stop |
 | `409` | `account_active` | `erased` for an account the app holds live | Alarm; send `suspended`, after its 2xx `erased` |
-| `409` | `account_erased` | `active` or `suspended` for an erased account, also one erased while the `active` was in progress | Alarm; stop |
+| `409` | `account_erased` | `active` or `suspended` for an erased account, also one erased while the `active` was in progress | Alarm; stop. For an account that is gone from the helpdesk too it confirms the erasure: nothing more is sent |
 | `403` | `website_accounts_off` | A new account, and the installation is not the default one, or this instance of the app sells no plan | Alarm; later |
 | `429` | `rate_limited`, with `Retry-After` | A new account, and 120 were made within the last hour | Wait `Retry-After` |
-| `503` | `unavailable`, with `Retry-After: 60` | A base of the app does not answer | Wait `Retry-After` |
+| `503` | `unavailable`, with `Retry-After: 60` | A base of the app does not answer | Wait `Retry-After`, with `suspended` and `erased` 5 minutes at most |
 
 "A bug" is told to the operator like every other refusal and tried again an hour
 later. A success that is not an answer of this contract, for this account and the
@@ -172,7 +179,10 @@ state that was sent, is no confirmation.
   without `Retry-After` it tries up to 3 times, 1 and 3 seconds apart. Then it
   tries later, at least once a day, until a 2xx or a code marked "stop".
 - **State at the moment of sending.** Each attempt reads the account's current
-  state. One request at a time for one account.
+  state. One request at a time for one account. A state that changed after a
+  refusal is sent at once and does not wait for the time of the next try. Only a
+  time the app named itself is kept, by `suspended` and `erased` for 5 minutes at
+  most.
 - **`erased` goes after a confirmed `suspended`.** The account is gone from the
   helpdesk by then, so its id and `created_at` are kept with the queued request.
   If the app never heard of the suspension, it answers `account_active`, and the
@@ -181,6 +191,9 @@ state that was sent, is no confirmation.
   facts.
 - **Another address** of the site is a request of its own, with the state the
   account has. While the app does not read addresses, it is sent again once a day.
+- **After a restore from a backup** the helpdesk's operator has every account told
+  again, with the state it has in the restored helpdesk. New accounts then get ids
+  above those the app may hold: no id is used for a second account.
 
 ## 8. Limits
 

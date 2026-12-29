@@ -34,12 +34,22 @@ The helpdesk SHALL tell the store app of each website account (`website-account`
 
 ### Requirement: The app is told the site's address, and when it changes
 
-The site's address SHALL be the `https:` origin of the account's oldest website inbox, or none. When it changes, the app SHALL be told the new one within 2 minutes while it answers.
+The site's address SHALL be the `https:` origin of the account's oldest website inbox. It SHALL be read as people write it: with or without `https://`, with a path, with a host in another alphabet. There SHALL be none only when there is no such inbox, its address is empty, or that is written with `http://`. An address that does not read SHALL NOT be sent, so that the app keeps the one it has, and the operator SHALL be told of the account. When the address changes, the app SHALL be told the new one within 2 minutes while it answers.
 
 #### Scenario: The address is corrected
 
 - **WHEN** an administrator changes the address of the website inbox from `https://old.example` to `https://new.example`
 - **THEN** the app is sent a request with `https://new.example` and the account's present state
+
+#### Scenario: The address is typed as people write it
+
+- **WHEN** an administrator types a host in Cyrillic letters with a path and without `https://`
+- **THEN** the app is sent `https://` and that host in its `xn--` form
+
+#### Scenario: What is typed is no address
+
+- **WHEN** an administrator types "our new shop" in the place of the address
+- **THEN** the app is sent the account's state without an address, the operator gets a line that names the account and not what was typed, and the command lists the account
 
 #### Scenario: The app does not read the address yet
 
@@ -48,7 +58,7 @@ The site's address SHALL be the `https:` origin of the account's oldest website 
 
 ### Requirement: The app is told the state as it is
 
-Each attempt SHALL send the account's state at that moment. For one account at most one request SHALL be under way. Attempts to tell the same state SHALL carry one request id, with a new time and signature each; another state SHALL get another id. "Erased" SHALL be sent only after the app confirmed "suspended", also when the account was deleted while active. What this needs SHALL be kept when the account itself is gone, and removed once the app confirmed the erasure.
+Each attempt SHALL send the account's state at that moment. For one account at most one request SHALL be under way. Attempts to tell the same state SHALL carry one request id, with a new time and signature each; another state SHALL get another id. A state that changed after a refusal SHALL be sent within 2 minutes and not wait out the pause after that refusal, unless the app itself named a time: "active" SHALL keep to that time, and "suspended" and "erased" for 5 minutes at most. "Erased" SHALL be sent only after the app confirmed "suspended", also when the account was deleted while active. What this needs SHALL be kept when the account itself is gone, and removed once the app confirmed the erasure or answered that it has erased the account already.
 
 #### Scenario: Suspended and restored
 
@@ -65,9 +75,14 @@ Each attempt SHALL send the account's state at that moment. For one account at m
 - **WHEN** the app has not accepted "active" yet and the operator suspends the account
 - **THEN** the next attempt says "suspended" under a new request id
 
+#### Scenario: A suspension after a failure
+
+- **WHEN** the app failed to take a changed address, so that nothing is tried for an hour, and the operator suspends the account
+- **THEN** the app is told "suspended" within 2 minutes
+
 ### Requirement: Only a readable confirmation counts
 
-The app SHALL count as told only when it answers with success, for this account, and names the state that was sent, or says that it holds nothing for a suspended or erased account. The helpdesk SHALL then apply the user limit in the answer, when there is one. On no answer, or a server error that names no time to wait, it SHALL try up to 3 times, 1 and 3 seconds apart, waiting at most 10 seconds for each answer. After that, and after any other refusal, it SHALL try again within a day at the latest, and not before the time the app named. It SHALL stop for an account the app says belongs to another merchant, has another creation time or was erased.
+The app SHALL count as told only when it answers with success, for this account, and names the state that was sent, or says that it holds nothing for a suspended or erased account. The helpdesk SHALL then apply the user limit in the answer, when there is one. On no answer, or a server error that names no time to wait, it SHALL try up to 3 times, 1 and 3 seconds apart, waiting at most 10 seconds for each answer. After that, and after any other refusal, it SHALL try again within a day at the latest, and not before the time the app named, save for a suspension or an erasure as above. It SHALL stop for an account the app says belongs to another merchant, has another creation time or was erased.
 
 #### Scenario: The app confirms
 
@@ -91,7 +106,7 @@ The app SHALL count as told only when it answers with success, for this account,
 
 ### Requirement: The operator sees what the app was not told
 
-The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, and which stopped and why, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
+The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
 
 #### Scenario: The shared secret differs
 
@@ -107,3 +122,17 @@ The operator SHALL be alarmed when a request is refused for a reason a repeat do
 
 - **WHEN** the operator runs the command
 - **THEN** it prints the numbers of active and suspended website accounts the app confirmed, to be compared with the app's own daily count
+
+### Requirement: Both sides agree again after a restore from a backup
+
+A command SHALL have the app told of every website account again, with the state and the address it has in the restored helpdesk, whatever the backup says was confirmed or stopped. The same command SHALL move the numbers of new accounts past those the app may hold, so that no account gets the number of one made since the backup.
+
+#### Scenario: The app holds an account in another state than the backup
+
+- **WHEN** an account was suspended after the backup, the backup is restored and the operator runs the command
+- **THEN** the app is told the account is active, as it is in the restored helpdesk
+
+#### Scenario: A person signs up after a restore
+
+- **WHEN** accounts were made after the backup, the backup is restored, the operator runs the command and a person signs up
+- **THEN** the new account's number is above that of every account made before the restore

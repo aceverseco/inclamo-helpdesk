@@ -143,6 +143,10 @@ const ELSEWHERE = {
     'the address is sent again after a day, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is told once a day to an app that does not read it, until it does; the state counts as told")',
   "website-account-notice › The operator sees what the app was not told › The app's address is not set":
     "needs an installation with website accounts and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/lib/inclamo/website_account_notices/alarms_spec.rb (\"says once a day that the address or the secret is missing, by the name of the setting, while there are website accounts\") and custom/spec/lib/inclamo/website_account_notices/status_spec.rb (\"names the settings that are missing, and never what they hold\")",
+  'website-account-notice › Both sides agree again after a restore from a backup › The app holds an account in another state than the backup':
+    'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("has the app told again of accounts it holds in another state than the backup says"), which brings back the rows a backup taken before the change holds and runs the command',
+  'website-account-notice › Both sides agree again after a restore from a backup › A person signs up after a restore':
+    'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("gives no new account a number the app may hold, and says from which number on they are")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':
