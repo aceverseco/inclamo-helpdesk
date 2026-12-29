@@ -933,9 +933,9 @@ sends a letter to the new one (behavior contract
 once the letter's link is opened **in a browser where that person is signed in**.
 Until then the old one stays. Opened anywhere else, the link changes nothing and
 shows a page: sign in with the address used until now and open the link again, or
-close the page if you asked for nothing. Chatwoot's profile page signs a person out
-once they asked, so they sign in with the old address first. The letter greets its
-reader by their address and does not say who asked, because the reader may never have
+close the page if you asked for nothing. The profile page keeps the person signed in and
+says that a letter went to the new address and where to open its link. The letter greets
+its reader by their address and does not say who asked, because the reader may never have
 heard of them.
 
 So an address a user has confirmed is one whose owner opened a letter sent there, such

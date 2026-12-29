@@ -112,13 +112,14 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    # INCLAMO_HOSTED is for the profile page (Inclamo::ChangedAddress).
     it 'is not offered by the login page' do
       controller = DashboardController.new
 
       on(:hosted) { controller.send(:set_global_config) }
-      expect(controller.instance_variable_get(:@global_config)['ENABLE_ACCOUNT_SIGNUP']).to be(false)
+      expect(controller.instance_variable_get(:@global_config)).to include('ENABLE_ACCOUNT_SIGNUP' => false, 'INCLAMO_HOSTED' => true)
       on(:own) { controller.send(:set_global_config) }
-      expect(controller.instance_variable_get(:@global_config)['ENABLE_ACCOUNT_SIGNUP']).to be(true)
+      expect(controller.instance_variable_get(:@global_config)).to include('ENABLE_ACCOUNT_SIGNUP' => true, 'INCLAMO_HOSTED' => false)
     end
 
     it 'leaves the setting itself as it is stored' do

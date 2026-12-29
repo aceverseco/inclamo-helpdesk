@@ -10,7 +10,7 @@ view is in [app provisioning setup](../../app-provisioning-setup.md#a-persons-e-
 
 ### Requirement: A changed address takes effect where its person is signed in
 
-On a hosted installation, when a person who confirmed their e-mail address asks for another one, the user SHALL keep the old address until the link of the letter sent to the new one is opened in a browser that is signed in to the helpdesk as that very user. Opening it there SHALL finish the change, and the person SHALL stay signed in and keep the password they have. Opened in any other browser, with nobody signed in or with somebody else, or by a program such as a mail scanner, the link SHALL change nothing and give no session, however often it is opened and by whichever of the helpdesk's addresses that take it.
+On a hosted installation, when a person who confirmed their e-mail address asks for another one, the user SHALL keep the old address until the link of the letter sent to the new one is opened in a browser that is signed in to the helpdesk as that very user. The profile page SHALL leave the person signed in, show the address they still have, and say that a letter was sent to the new one and that the old one works until its link is opened in this browser. Opening it there SHALL finish the change, and the person SHALL stay signed in and keep the password they have. Opened in any other browser, with nobody signed in or with somebody else, or by a program such as a mail scanner, the link SHALL change nothing and give no session, however often it is opened and by whichever of the helpdesk's addresses that take it.
 
 There the link SHALL show a page that says to sign in with the address used until now and to open the link again in the same browser, and that nothing changes for a person who asked for nothing. The page SHALL be in English or Ukrainian by the browser, SHALL lead to the login page in that language and SHALL NOT say whose user it is.
 
@@ -18,8 +18,8 @@ The first confirmation of an address, the letter for a new password, and a chang
 
 #### Scenario: A person changes their address
 
-- **WHEN** a person asks for another address in their profile, which signs them out there, opens the letter's link, signs in with the address they had as its page says, and opens the link again
-- **THEN** the helpdesk opens, they are signed in under the new address and sign in later with it and the password they had
+- **WHEN** a person asks for another address in their profile, opens the letter's link on another device, where they are not signed in, and then in the browser they work in
+- **THEN** the profile says that a letter was sent and shows the address they had, the other device shows the page with the words, and in the browser they work in the helpdesk opens under the new address, with which and the password they had they sign in later
 
 #### Scenario: The owner of the address asked for nothing
 
