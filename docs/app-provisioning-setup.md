@@ -99,6 +99,7 @@ changing one.
 | `INCLAMO_SIGNUP_GOOGLE`, `INCLAMO_SIGNUP_EMAIL` and the others that begin with `INCLAMO_SIGNUP_` | unset | The page where people make an account without a store, for the web and the worker processes. Closed unless one of these two is `true` and all it needs is set. See [Sign-up on the website](#sign-up-on-the-website) |
 | `INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS` | `50` | Letters one account that belongs to a website may have sent in a day (UTC), for the web and the worker processes. See [Letters per account](#letters-per-account) |
 | `INCLAMO_ACCOUNT_DAILY_LETTERS` | unset | The same for every other account, stores' among them. Unset, they have no limit |
+| `MAILER_INBOUND_EMAIL_DOMAIN` | unset | Chatwoot's own: a domain of yours, for the web and the worker processes. Without it answers from the chat go by e-mail only in an account that has a domain of its own. See [Mail](install.md#mail) |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
@@ -1000,9 +1001,9 @@ no number but the account's.
 your `MAILER_SENDER_EMAIL`, under the names the account shows. When the account has a
 support address of its own, an answer to a transcript or to an answer from the chat goes
 there. Such an account writes from its own address by an e-mail inbox with a mail server
-of its own, or one connected to Google or Microsoft. The letters of other accounts,
-stores' among them, leave from the account's support address when it has one, as in
-Chatwoot.
+of its own, or one connected to Google or Microsoft. What another account sends from its
+conversations, a store's for example, leaves from its support address when it has one, as
+in Chatwoot.
 
 **Answers from the chat by e-mail** need a domain, `MAILER_INBOUND_EMAIL_DOMAIN`
 ([Mail](install.md#mail)). While there is none, neither yours nor one of the account's
@@ -1020,7 +1021,7 @@ a chat goes by e-mail two minutes later, when the visitor left an address and ha
 seen it by then; one they have seen is no letter and costs nothing. An
 [invitation](#adding-a-person-to-an-account) and a letter that asks somebody to confirm
 an address, such as a new one they enter in their profile, count when they are asked
-for, each time.
+for, each time, also when an earlier invitation stands and no other letter goes.
 
 **What does not.** A letter for a new password, once the person confirmed their
 address, and the file of an export: each goes to whoever asked for it. The letters of
@@ -1436,8 +1437,8 @@ for the one with Google, `[inclamo sign-up] by e-mail closed, missing: SMTP_ADDR
 for the one by e-mail.
 
 **Chatwoot's own sign-up is another one** and stays closed on a hosted
-installation: with `INCLAMO_APP_PROVISIONING_SECRET` set, `/api/v1/accounts` and
-Chatwoot's way through Google make nobody, whatever `ENABLE_ACCOUNT_SIGNUP` says
+installation: with `INCLAMO_APP_PROVISIONING_SECRET` set, `/api/v1/accounts`, `/auth`
+and Chatwoot's way through Google make nobody, whatever `ENABLE_ACCOUNT_SIGNUP` says
 in the environment or in the super admin console.
 
 **Who gets an account with Google.** Google has to name a verified address at
@@ -1757,15 +1758,17 @@ LIMIT 50;
   itself. It is deleted within a day after its 7 days, when it is withdrawn, when the
   person leaves the account, and with the account, the inviter or the user of the email.
   It stays when that user is deleted because the last account they had removed them.
-  When each account's last letter to a mailbox goes or went is in Redis for 7 days, under
-  the mailbox's digest (`INCLAMO_INVITATION_LETTERS::<digest>`).
+  The time of each account's last letter to a mailbox, gone or to come, is in Redis for 7
+  days under the mailbox's digest (`INCLAMO_INVITATION_LETTERS::<digest>`).
 - For an hour, that a mailbox got a letter to
   [a person's new address](#a-persons-e-mail-address), in Redis under the mailbox's digest
   (`INCLAMO_NEW_ADDRESS_LETTERS::<digest>::<number>`).
 - For an account that has a number of [letters](#letters-per-account), how many of each
   kind it sent, in Redis for a day
-  (`INCLAMO_ACCOUNT_LETTERS::<account>::<day>`), and for an hour that a visitor asked for
-  the transcript of a conversation (`INCLAMO_VISITOR_TRANSCRIPT::<conversation>`).
+  (`INCLAMO_ACCOUNT_LETTERS::<account>::<day>`); for an hour, that a visitor asked for
+  the transcript of a conversation (`INCLAMO_VISITOR_TRANSCRIPT::<conversation>`); and
+  until the day ends, that a note in a conversation said that an answer was not sent
+  (`INCLAMO_ACCOUNT_LETTERS_TOLD::<conversation>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.

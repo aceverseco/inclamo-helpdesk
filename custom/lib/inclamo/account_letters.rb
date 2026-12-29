@@ -18,10 +18,10 @@ module Inclamo
   #
   # Kinds counts them by their kind, for the operator; VisitorTranscripts gives
   # those a visitor asks for a small number of their own; and Sender says whose
-  # address the letters of a website's account carry.
-  # An invitation is counted by the builder that asks for it (AgentBuilder,
-  # Custom::AgentBuilder). ConfirmedPeople keeps the notices to an account's own
-  # people from those who never confirmed their address.
+  # address the letters of a website's account carry. An invitation is counted
+  # where it is asked for (AgentBuilder, Inclamo::Invitation). ConfirmedPeople
+  # keeps the notices to an account's own people from those who never confirmed
+  # their address.
   #
   # Not counted: a new password for somebody who confirmed their address and the
   # file of an export, each of which goes to whoever asked for it; the letters of

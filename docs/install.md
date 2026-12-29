@@ -164,9 +164,11 @@ with a store app: further people are invited by an administrator.
 The instance sends all its mail (invitations, password resets, notifications)
 through the SMTP server you gave, from `MAILER_SENDER_EMAIL`, with links to
 `https://<domain>`. There is no fallback: this is why the install insists on
-a working server. The install's test message proves that the server accepts
-the mail, not that it reaches an inbox; set up SPF and DKIM for the sender's
-domain with your mail provider, and see the checklist.
+a working server. What an account sends from its conversations leaves from its own
+support address when it has one, as in Chatwoot, unless the account
+[belongs to a website](app-provisioning-setup.md#letters-per-account). The install's
+test message proves that the server accepts the mail, not that it reaches an inbox; set
+up SPF and DKIM for the sender's domain with your mail provider, and see the checklist.
 
 **Answers from the chat.** A visitor who left an address and has not seen an answer in
 the website chat gets it by e-mail two minutes later, but only once
