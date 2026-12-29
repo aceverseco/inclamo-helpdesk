@@ -20,6 +20,7 @@ const SIGN_IN_FIRST =
   'Was it you who asked for this change? Sign in with the e-mail address you have used until now, and open the link from the letter again in the same browser.';
 const UNTIL_THEN = 'Open its link in this browser to finish the change. Until then your old address works.';
 const NOT_YOU = 'You did not ask for it? Close this page. Nothing changes.';
+const TOO_MANY = 'Too many letters were sent to this address within the last hour. Try again in an hour.';
 const NO_ACCOUNT = 'You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.';
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
@@ -139,6 +140,28 @@ test.describe('The letter to a new address holds no words of whoever asked', () 
     const { subject, text } = await letterTo(wanted);
     expect(text).toContain(wanted);
     for (const theirs of [asker.name, asker.email, asker.shop, 'blocked']) expect(`${subject}\n${text}`).not.toContain(theirs);
+  });
+});
+
+// --- One mailbox gets few letters to a new address ---------------------------
+
+test.describe('One mailbox gets few letters to a new address', () => {
+  test('The fourth letter in an hour', async () => {
+    const wanted = address('wanted');
+    const askers = [];
+    for (const name of ['first', 'second', 'third', 'fourth']) askers.push(await storeOf(name));
+
+    for (const asker of askers.slice(0, 3)) expect((await askFor(asker, wanted)).status).toBe(200);
+    const refused = await askFor(askers[3], wanted);
+    expect([refused.status, refused.body.message]).toEqual([422, TOO_MANY]);
+
+    await expect.poll(async () => (await lettersTo(wanted)).length, { timeout: 60_000 }).toBe(3);
+    // Another address is another mailbox, and its letter goes after those.
+    const other = address('wanted.too');
+    expect((await askFor(askers[3], other)).status).toBe(200);
+    await letterTo(other);
+    expect(await lettersTo(wanted)).toHaveLength(3);
+    expect(await emailOf(askers[3])).toBe(askers[3].email);
   });
 });
 

@@ -33,6 +33,7 @@ const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g,
 const person = name => ({ email: `e2e-${run}-site-${name}@example.test`, name: `E2E Site ${name}` });
 const website = name => `e2e-${run}-${name}.example`;
 const password = name => `Own-${name}-Passw0rd!`;
+const BROWSER = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const helpdesk = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 // What the tests learn on the way and later ones use.
@@ -149,6 +150,26 @@ test.describe('A website account has at most 5 users', () => {
   });
 });
 
+// MAILER_SENDER_EMAIL of dev/docker-compose.e2e.yaml.
+const SENDER = 'helpdesk@example.test';
+
+const chatOf = async ({ account }) => (await account.get('/inboxes')).body.payload.find(({ channel_type: type }) => type === 'Channel::WebWidget');
+const notesIn = async ({ account }, id) =>
+  (await account.get(`/conversations/${id}/messages`)).body.payload.filter(message => message.private).map(message => message.content);
+
+// A visitor writes in the account's chat with an address of their own, and asks
+// for the transcript: { id, transcript }, the latter answering with a status.
+async function visitorWrites(site, email) {
+  const { website_token: token } = await chatOf(site);
+  const page = await (await fetch(`${helpdesk}/widget?website_token=${token}`, { headers: { 'User-Agent': BROWSER } })).text();
+  const headers = { 'Content-Type': 'application/json', 'X-Auth-Token': page.match(/window\.authToken = '([^']+)'/)[1] };
+  const send = (path, body) =>
+    fetch(`${helpdesk}/api/v1/widget/conversations${path}?website_token=${token}`, { method: 'POST', headers, body: JSON.stringify(body) });
+  const written = await send('', { contact: { name: 'E2E Visitor', email }, message: { content: 'Do you have it in blue?', referer_url: '', timestamp: '' } });
+  expect(written.status).toBe(200);
+  return { id: (await written.json()).id, transcript: async () => (await send('/transcript', { email })).status };
+}
+
 test.describe('An account has so many letters a day', () => {
   // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml, and
   // how many of them are for answers to visitors only.
@@ -189,7 +210,8 @@ test.describe('An account has so many letters a day', () => {
 
     const invited = person('letters-invited').email;
     const refused = await invite(site, invited);
-    expect([refused.status, refused.body.error]).toEqual([429, 'The daily email limit for this account has been reached']);
+    // In the account's language.
+    expect([refused.status, refused.body.error]).toEqual([429, 'Денний ліміт листів цього акаунта вичерпано']);
     expect(await waiting(site.account)).toEqual([]);
 
     const about = async () => (await operatorsChat()).filter(line => line.includes(`Account ${site.accountId} on `));
@@ -201,14 +223,31 @@ test.describe('An account has so many letters a day', () => {
     expect(await without('letters-late', 1)).toEqual([1]);
   });
 
+  test('Visitors ask for transcripts', async () => {
+    const site = await newWebsiteAccount('visitors');
+    made.visitors = site;
+    const [first, second, team] = ['first', 'second', 'team'].map(name => person(`visitors-${name}`).email);
+
+    // A tenth of 12 letters is one.
+    const visitor = await visitorWrites(site, first);
+    expect([await visitor.transcript(), await visitor.transcript()]).toEqual([200, 429]);
+    const another = await visitorWrites(site, second);
+    expect(await another.transcript()).toBe(429);
+    expect((await site.account.post(`/conversations/${another.id}/transcript`, { email: team })).status).toBe(200);
+
+    await expect.poll(async () => (await lettersTo(team)).length, { timeout: 60_000 }).toBe(1);
+    expect(await lettersTo(first)).toHaveLength(1);
+    expect(await lettersTo(second)).toEqual([]);
+  });
+
   test('Visitors left while the letters run out', async () => {
     // The letter with an answer goes two minutes after it.
     test.setTimeout(400_000);
     const { account } = made.letters;
-    // The stack has no domain for incoming mail, and the letter's Message-ID
-    // names one; the account was made in Ukrainian, and so would the note be.
+    // The stack has no domain for these letters, so the account gets its own;
+    // it was made in Ukrainian, and so would the note be.
     expect((await account.patch('', { domain: 'example.test', locale: 'en' })).status).toBe(200);
-    const inbox = (await account.get('/inboxes')).body.payload.find(({ channel_type: type }) => type === 'Channel::WebWidget');
+    const inbox = await chatOf(made.letters);
     const conversations = [];
     for (let number = 1; number <= FOR_ANSWERS + 1; number += 1) {
       const { contact, contact_inbox: visit } = (
@@ -219,13 +258,12 @@ test.describe('An account has so many letters a day', () => {
       conversations.push(id);
     }
 
-    const notes = async id => (await account.get(`/conversations/${id}/messages`)).body.payload.filter(message => message.private).map(message => message.content);
-    const allNotes = async () => (await Promise.all(conversations.map(notes))).flat();
+    const allNotes = async () => (await Promise.all(conversations.map(id => notesIn(made.letters, id)))).flat();
     await expect.poll(allNotes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE]);
     await expect.poll(async () => (await without('visitor', FOR_ANSWERS + 1)).length, { timeout: 60_000 }).toBe(1);
 
     const [refused] = await without('visitor', FOR_ANSWERS + 1);
-    expect(await notes(conversations[refused - 1])).toEqual([NOTE]);
+    expect(await notesIn(made.letters, conversations[refused - 1])).toEqual([NOTE]);
   });
 
   test("A store's account asks for as many", async () => {
@@ -234,6 +272,46 @@ test.describe('An account has so many letters a day', () => {
 
     expect(await transcripts({ api, accountId, account: api.within(accountId) }, 'store-letters', LETTERS + 1)).toEqual(Array(LETTERS + 1).fill(200));
     await expect.poll(() => without('store-letters', LETTERS + 1), { timeout: 60_000 }).toEqual([]);
+  });
+});
+
+test.describe("The letters of a website account leave from the installation's address", () => {
+  test('An account with a support address', async () => {
+    const support = `support@${website('visitors')}`;
+    expect((await made.visitors.account.patch('', { support_email: support })).status).toBe(200);
+    const reader = person('visitors-reader').email;
+    const { id } = await visitorWrites(made.visitors, person('visitors-third').email);
+    expect((await made.visitors.account.post(`/conversations/${id}/transcript`, { email: reader })).status).toBe(200);
+
+    await expect.poll(async () => (await lettersTo(reader)).map(({ from, replyTo }) => [from.Address, replyTo]), { timeout: 60_000 }).toEqual([[SENDER, [support]]]);
+  });
+});
+
+test.describe('The team is told when answers cannot go by e-mail', () => {
+  const NO_DOMAIN =
+    'This answer was not sent by email: this helpdesk has no email set up for answers from the chat. The visitor sees answers only in the chat.';
+
+  test('There is no domain for these letters', async () => {
+    // The letter with an answer goes two minutes after it.
+    test.setTimeout(400_000);
+    const { account } = made.visitors;
+    // The account was made in Ukrainian, and so would the note be.
+    expect((await account.patch('', { locale: 'en' })).status).toBe(200);
+    const email = person('visitors-gone').email;
+    const { id } = await visitorWrites(made.visitors, email);
+    const { id: later } = await visitorWrites(made.visitors, person('visitors-gone-too').email);
+    const answer = async (to, content) => expect((await account.post(`/conversations/${to}/messages`, { content })).status).toBe(200);
+    const noted = to => expect.poll(() => notesIn(made.visitors, to), { timeout: 180_000, intervals: [2000] }).toEqual([NO_DOMAIN]);
+
+    await answer(id, 'In blue from Monday');
+    await noted(id);
+    // By the time the other conversation has its note, this one would have had
+    // a second.
+    await answer(id, 'And in green');
+    await answer(later, 'In blue from Monday');
+    await noted(later);
+    expect(await notesIn(made.visitors, id)).toEqual([NO_DOMAIN]);
+    expect(await lettersTo(email)).toEqual([]);
   });
 });
 

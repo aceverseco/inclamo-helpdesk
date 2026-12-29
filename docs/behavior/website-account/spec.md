@@ -56,12 +56,19 @@ On a hosted installation the helpdesk SHALL count, for each day (UTC), the lette
 
 A letter over the number SHALL NOT be sent, that day or later. Whoever asked for an invitation, a new address or those instructions SHALL be told that the daily email limit for the account is reached; an answer from an inbox of e-mail SHALL show it as the reason it failed; and when the letter with an answer from a chat does not go, a private note in the conversation SHALL say so to the team, once a day.
 
-The operator SHALL be told, once a day for one account, which account was refused a letter, and nothing of whose it is. A suspended account with such a limit SHALL have no letters. A letter for a new password to a person who confirmed their address and the file of an export SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
+A transcript that a visitor asks for in the chat SHALL be sent, in an account with such a limit, once in an hour for one conversation and, for all visitors together, up to a tenth of the number; over it the chat SHALL say that it did not work. On a hosted installation the visitors of one network SHALL count as one where the requests of one visitor are limited.
+
+The operator SHALL be told, once a day for one account, which account was refused a letter, how many of each kind it sent, and nothing of whose it is. A suspended account with such a limit SHALL have no letters. A letter for a new password to a person who confirmed their address and the file of an export SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
 
 #### Scenario: The letters of a day are used up
 
 - **WHEN** the administrator of a website account asks for transcripts by e-mail until four fifths of its letters are gone, asks for another, and then invites somebody
 - **THEN** the letters within that number arrive and the next is refused, the invitation is refused with the reason and adds nobody, and the operator is told once which account it is
+
+#### Scenario: Visitors ask for transcripts
+
+- **WHEN** a visitor asks for the transcript of their conversation twice, and another visitor asks for one when visitors have had their tenth of the letters
+- **THEN** the first request alone sends a letter, the others are refused as too many, and the team can still have a transcript sent
 
 #### Scenario: Visitors left while the letters run out
 
@@ -77,6 +84,24 @@ The operator SHALL be told, once a day for one account, which account was refuse
 
 - **WHEN** the same number of transcripts and one more are asked for in an account that belongs to a store
 - **THEN** none is refused
+
+### Requirement: The letters of a website account leave from the installation's address
+
+A letter of an account that belongs to a website SHALL leave from the installation's sender, for its reader as for the mail servers on the way, whenever the installation's own mail server sends it. The name beside the address MAY be the account's own, in one line. An answer to such a letter SHALL go to the account's support address when it has one, unless the inbox reads the mail of an address of its own. An inbox with a mail server of its own SHALL send from its own address. The letters of any other account SHALL leave as Chatwoot sends them.
+
+#### Scenario: An account with a support address
+
+- **WHEN** a website account that gave a support address has a transcript sent
+- **THEN** the letter comes from the installation's address, and an answer to it goes to the support address
+
+### Requirement: The team is told when answers cannot go by e-mail
+
+Chatwoot sends an answer from a chat by e-mail only where the installation, or the account, has a domain for such letters. On a hosted installation, when an answer in an account with a limit of letters does not go for want of one, a private note SHALL say so to the team, once in a conversation, and no letter SHALL be counted.
+
+#### Scenario: There is no domain for these letters
+
+- **WHEN** the team of a website account answers a visitor who left the chat, then once more, and no domain is set
+- **THEN** no letter goes, and the conversation says so in one private note
 
 ### Requirement: Notices go to people who confirmed their address
 

@@ -7,10 +7,12 @@ en:
       mfa_setup: If your organization requires two-factor authentication, finish setup in the dashboard before signing in here.
     brand:
       welcome: Welcome to Inclamo
-    # The private note in a conversation whose visitor gets no answer by e-mail
-    # (Inclamo::AccountLetters::Receivers), the first of a day only.
+    # The private notes in a conversation whose visitor gets no answer by e-mail
+    # (Inclamo::AccountLetters::Receivers): the first of a day, and, where the
+    # installation has no domain for such letters, one for the conversation.
     account_letters:
       answer_not_sent: "This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat."
+      no_email_for_answers: "This answer was not sent by email: this helpdesk has no email set up for answers from the chat. The visitor sees answers only in the chat."
     # A new user over the account's limit (Inclamo::UserLimit), in place of
     # Chatwoot's "Account limit exceeded. Please purchase more licenses".
     user_limit:
@@ -568,6 +570,7 @@ en:
       not_you: You did not ask for it? Close this page. Nothing changes.
       to_login: Go to the sign-in page
       no_account: You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.
+      too_many_letters: Too many letters were sent to this address within the last hour. Try again in an hour.
     # On a hosted installation a person is asked before they join an account
     # (Inclamo::Invitation, capability account-invitation). The page asks one who
     # is new here for a name and a password in the words of website_sign_up.

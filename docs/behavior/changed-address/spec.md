@@ -40,6 +40,15 @@ On a hosted installation the letter to a new address SHALL greet its reader by t
 - **WHEN** a person whose name reads like a message asks for another address
 - **THEN** the letter to it holds nothing of that name
 
+### Requirement: One mailbox gets few letters to a new address
+
+On a hosted installation one mailbox SHALL get at most 3 letters to a new address in an hour, whoever asks for them and however the address is spelled. Over it the change SHALL be refused with the reason, the person SHALL keep the address they have, and no letter SHALL be sent. A request that is refused for another reason SHALL NOT count.
+
+#### Scenario: The fourth letter in an hour
+
+- **WHEN** four people ask for the same address one after another
+- **THEN** three letters go to it, and the fourth person is told to try again in an hour
+
 ### Requirement: Only a person of an account asks for another address
 
 On a hosted installation a person who is in no account, such as after their account was deleted, SHALL NOT change their e-mail address: the request SHALL be refused with the reason and no letter SHALL be sent. A person who never confirmed the address they have SHALL be refused in the same way. Whoever is in an account asks within its letters of the day ([website-account](../website-account/spec.md)).

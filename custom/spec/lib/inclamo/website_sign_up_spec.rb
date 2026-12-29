@@ -42,11 +42,11 @@ RSpec.describe Inclamo::WebsiteSignUp do
   # Runs the command: after the lines of signing in with Google it names each
   # setting, those in `missing` as the ones that are not there, and never a
   # value.
-  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s))
+  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s), domain: 'missing, so answers in the chat are not sent by e-mail')
     line = ->(name) { "#{name}: #{missing.include?(name.to_s) ? 'missing' : 'set'}" }
     lines = names.map(&line) + ["Website sign-up with Google is #{state}."] +
             of_email.keys.map(&line) + ["Website sign-up by e-mail is #{by_email}."] +
-            ['Health check backup: good', 'Health check restore_test: failing']
+            ['Health check backup: good', 'Health check restore_test: failing', "MAILER_INBOUND_EMAIL_DOMAIN: #{domain}"]
     task.reenable
 
     expect { task.invoke }.to output("#{(Inclamo::GoogleSignIn.status + lines).join("\n")}\n").to_stdout
@@ -56,6 +56,15 @@ RSpec.describe Inclamo::WebsiteSignUp do
   it 'is open with everything set, and the command says so without a value, with the two health checks' do
     expect(described_class).to be_open
     expect_status('open')
+  end
+
+  it 'closes nothing without a domain for the answers in a chat, which the command names' do
+    with_modified_env(MAILER_INBOUND_EMAIL_DOMAIN: 'chat.example.test') { expect_status('open', domain: 'set') }
+    InstallationConfig.create!(name: 'MAILER_INBOUND_EMAIL_DOMAIN', value: 'chat.example.test')
+    GlobalConfig.clear_cache
+    expect_status('open', domain: 'set')
+  ensure
+    GlobalConfig.clear_cache
   end
 
   it 'is closed by default: nothing of it is set and nothing is logged' do
