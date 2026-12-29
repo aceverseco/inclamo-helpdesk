@@ -289,8 +289,9 @@ restore test and waits for the health page. Users sign in with their
 passwords; conversations, attachments and the store connection are there; no
 onboarding is offered.
 
-An installation that works with a store app has two commands to run next:
-[After a restore](app-provisioning-setup.md#after-a-restore).
+An installation that works with a store app has two commands to run next, before
+anybody signs up or the app sends anything, and `deploy/restore.sh` says so at its
+end: [After a restore](app-provisioning-setup.md#after-a-restore).
 
 Without the restore key it stops before touching anything, and it never
 restores over an existing installation. Take the key off the machine when it

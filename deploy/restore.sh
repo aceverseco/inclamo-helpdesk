@@ -126,3 +126,8 @@ finish_first_start
 
 say "backup $backup is restored and the helpdesk is healthy at https://$(env_value HELPDESK_DOMAIN)"
 say 'take the restore key off this machine now'
+# The helpdesk forgot what the store app was told since the backup, and would give
+# its next accounts numbers the app holds already.
+if [ -n "$(env_value INCLAMO_APP_PROVISIONING_SECRET)" ]; then
+  say 'this helpdesk works with a store app: before anybody signs up, run the two commands of "After a restore" in docs/app-provisioning-setup.md'
+fi
