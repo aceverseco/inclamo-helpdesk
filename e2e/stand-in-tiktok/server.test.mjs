@@ -20,7 +20,10 @@ let tiktokUrl;
 let helpdesk;
 let helpdeskUrl;
 // What the stand-in sent to the helpdesk's webhook, and how the helpdesk answers.
+// The echo of a sent message comes after the answer, so one of an earlier test
+// may still arrive: each test looks for its own.
 const notifications = [];
+const notificationsOf = conversationId => notifications.filter(entry => entry.body.data.conversation_id === conversationId);
 let webhookStatus = 200;
 
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${server.address().port}`)));
@@ -176,8 +179,9 @@ test('delivers a buyer message signed for the helpdesk, again under a new notifi
   const { body: repeated } = await control('POST', 'redeliver', { message_id: delivered.message_id });
 
   assert.equal(delivered.status, 200);
-  assert.equal(notifications.length, 2);
-  const [first, second] = notifications;
+  const arrived = notificationsOf(conversation.id);
+  assert.equal(arrived.length, 2);
+  const [first, second] = arrived;
   assert.equal(first.path, '/inclamo/tiktok-shop/webhooks');
   assert.equal(first.authorization, signWebhook({ appKey: APP_KEY, secret: APP_SECRET, body: first.raw }));
   assert.equal(first.body.type, NOTIFICATION.NEW_MESSAGE);
@@ -238,7 +242,7 @@ test('takes a message with its sender role, echoes it after or before answering,
   const sendText = (text, role = 'ROBOT') => call('POST', path, { token, cipher: ciphers[SHOP], body: { type: 'TEXT', content: JSON.stringify({ content: text }), sender_role: role } });
 
   const after = await sendText('Hello from the agent.');
-  const echoAfter = await until(() => notifications, list => list.length === 1);
+  const echoAfter = await until(() => notificationsOf(conversation.id), list => list.length === 1);
   assert.equal(after.body.code, 0);
   assert.equal(echoAfter[0].body.data.message_id, after.body.data.message_id);
   assert.equal(echoAfter[0].body.data.sender.role, 'ROBOT');
@@ -246,11 +250,11 @@ test('takes a message with its sender role, echoes it after or before answering,
   await control('POST', 'sending', { echo: 'before' });
   const sending = sendText('A person here.', 'CUSTOMER_SERVICE');
   // A change of the setting while the send is held does not echo it again.
-  await until(() => notifications.length, count => count === 2);
+  await until(() => notificationsOf(conversation.id).length, count => count === 2);
   await control('POST', 'sending', { echo: 'after' });
   const sent = await sending;
   const answeredAt = Date.now();
-  const echoBefore = notifications.at(-1);
+  const echoBefore = notificationsOf(conversation.id).at(-1);
   assert.equal(echoBefore.body.data.message_id, sent.body.data.message_id);
   assert.ok(echoBefore.at < answeredAt, 'the echo came before the answer');
   await sleep(150);
@@ -385,7 +389,8 @@ test('a revoked authorization is notified and its tokens are refused from then o
   const afterwards = await call('GET', '/customer_service/202309/conversations', { token, cipher: ciphers[SHOP], query: { page_size: '20' } });
 
   assert.equal(body.status, 200);
-  const notice = notifications.at(-1);
+  const notice = notifications.find(entry => entry.body.tts_notification_id === body.notification_id);
+  assert.ok(notice, 'the helpdesk got the notice');
   assert.equal(notice.body.type, NOTIFICATION.SELLER_DEAUTHORIZATION);
   assert.equal(notice.body.shop_id, SHOP);
   assert.equal(notice.authorization, signWebhook({ appKey: APP_KEY, secret: APP_SECRET, body: notice.raw }));
