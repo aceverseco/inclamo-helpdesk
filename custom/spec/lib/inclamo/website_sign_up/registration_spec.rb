@@ -21,15 +21,21 @@ RSpec.describe Inclamo::WebsiteSignUp::Registration do
   end
 
   it 'waits for its letter under a name that says nothing about the person' do
-    name = described_class.ask(email, given)
+    asked_at = Time.current.iso8601
+    name = travel_to(Time.zone.parse(asked_at)) { described_class.ask(email, given) }
 
     expect(name).to match(/\A\h{8}-/)
-    expect(described_class.waiting(name)).to have_attributes(email: email, website: 'https://example.com', language: 'uk', terms_version: '2026-12',
-                                                             accepted_at: Time.zone.parse(given[:terms_accepted_at]))
+    expect(described_class.waiting(name)).to have_attributes(email: email, website: 'https://example.com', language: 'uk', asked_at: asked_at)
     expect(described_class.waiting(SecureRandom.uuid)).to be_nil
 
     described_class.done_waiting(name)
     expect(described_class.waiting(name)).to be_nil
+  end
+
+  it 'keeps nothing of the terms, which the person who opens the letter accepts there' do
+    described_class.ask(email, given)
+
+    expect(JSON.parse(Redis::Alfred.get(sign_up_keys.sole)).keys).to match_array(%w[email website language asked_at])
   end
 
   it 'is found by the secret of its link, of which Redis holds a digest' do

@@ -54,10 +54,11 @@ module SignUpByEmailRequests
     response
   end
 
-  # The password page's form as the browser sends it.
-  def choose_password(link, password = PASSWORD)
-    post CONFIRM, params: { sign_up: { secret: secret_of(link), email: 'of-the-page', password: password } },
-                  headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }
+  # The password page's form as the browser sends it; a version given as nil is
+  # left out.
+  def choose_password(link, password = PASSWORD, version: '2026-12', headers: {})
+    fields = { secret: secret_of(link), terms_version: version, website: 'of-the-page', email: 'of-the-page', password: password }.compact
+    post CONFIRM, params: { sign_up: fields }, headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
     response
   end
 

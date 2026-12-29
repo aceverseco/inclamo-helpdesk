@@ -503,6 +503,7 @@ en:
       line: Free for up to 5 people. No card needed.
       website: Your website
       accept_html: "I accept %{terms} and %{privacy}"
+      accept_by_button_html: "By pressing “%{button}” you accept %{terms} and %{privacy}."
       terms: the terms
       privacy: the privacy policy
       button: Continue with Google
@@ -519,6 +520,7 @@ en:
         other_mailbox: Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password.
         throw_away: Please use a permanent e-mail address.
         too_many_today: We cannot create more accounts today. Please come back tomorrow.
+        too_many_letters: We cannot send more letters today. Please come back tomorrow.
         try_again: That did not work. Please try again.
         website_unreadable: This does not look like the address of a website. Enter it like example.com.
         terms_missing: To continue, please accept the terms and the privacy policy.

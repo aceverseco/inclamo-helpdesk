@@ -162,6 +162,106 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
     end
   end
 
+  describe 'on a day that has no more' do
+    let(:webhook) { 'https://chat.example.test/hook' }
+    # What reached the operator's chat.
+    let(:alarms) { [] }
+
+    around { |example| with_modified_env(ALERT_WEBHOOK_URL: webhook) { example.run } }
+
+    before do
+      # Midday, so an example is within one day.
+      travel_to(Time.now.utc.beginning_of_day + 12.hours)
+      stub_request(:post, webhook).to_return do |request|
+        alarms << JSON.parse(request.body)['text']
+        { status: 200 }
+      end
+    end
+
+    after { %w[website_sign_up_day website_sign_up_letters_day].each { |reason| Redis::Alfred.delete("INCLAMO_OPERATOR_ALARM::#{reason}") } }
+
+    def expect_come_tomorrow(line)
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(said).to eq(line)
+      expect(field('email')['value']).to eq(email)
+      expect(send_letters).to eq(0)
+    end
+
+    it 'sends no letter while its accounts are made, whoever asks, says so and tells the operator once' do
+      sign_up_by_email('sam@example.test')
+      reset!
+      ActionMailer::Base.deliveries.clear
+
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LIMIT: '1') do
+        ask_for_letter
+        expect_come_tomorrow('We cannot create more accounts today. Please come back tomorrow.')
+        create(:user, email: email)
+        ask_for_letter(lang: 'uk')
+        expect_come_tomorrow('Сьогодні ми більше не створюємо акаунтів. Приходьте, будь ласка, завтра.')
+      end
+
+      expect(letters).to be_empty
+      expect(alarms).to contain_exactly(a_string_including('helpdesk.example.test', '1 accounts were made today', 'INCLAMO_SIGNUP_DAILY_LIMIT'))
+      travel_to(Time.now.utc.end_of_day + 1.minute)
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LIMIT: '1') { ask_for_letter }
+      expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
+    end
+
+    it 'sends no more letters than the operator lets go in a day, to however many mailboxes and from however many networks' do
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '3') do
+        3.times { |number| ask_for_letter("person-#{number}@example.test", headers: { 'REMOTE_ADDR' => "2001:db8:1:#{number}::1" }) }
+        expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
+        send_letters
+        ask_for_letter
+        expect_come_tomorrow('We cannot send more letters today. Please come back tomorrow.')
+        create(:user, email: email)
+        ask_for_letter(lang: 'uk')
+        expect_come_tomorrow('Сьогодні ми більше не надсилаємо листів. Приходьте, будь ласка, завтра.')
+      end
+
+      expect(ActionMailer::Base.deliveries.size).to eq(3)
+      expect(alarms).to contain_exactly(a_string_including('helpdesk.example.test', '3 letters', 'INCLAMO_SIGNUP_DAILY_LETTERS'))
+      expect(alarms.join).not_to match(/@|person|alex/)
+    end
+
+    it 'has as many letters again the next day, and takes a number the operator raised at once' do
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '1') { 3.times { ask_for_letter } }
+      expect(said).to start_with('We cannot send more letters today.')
+
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '2') { ask_for_letter }
+      expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
+      travel_to(Time.now.utc.end_of_day + 1.minute)
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '1') { ask_for_letter }
+      expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
+    end
+
+    it 'counts no request the page turned back, and is over after a hundred unless the operator says another number' do
+      ask_for_letter('alex')
+      stub_captcha({ success: false })
+      ask_for_letter
+      stub_captcha
+      expect(sign_up_keys).to be_empty
+
+      ['', '0', '-1', 'many', nil].each do |number|
+        with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: number) { expect(Inclamo::WebsiteSignUp::DailyLetters.limit).to eq(100) }
+      end
+    end
+
+    it 'keeps nobody from signing up with Google for its letters, nor from the link of a letter they have' do
+      link = link_for('sam@example.test')
+
+      with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '1') do
+        ask_for_letter
+        expect(said).to start_with('We cannot send more letters today.')
+        choose_password(link)
+        expect(dashboard_session).to be_present
+        reset!
+        sign_up_with_google
+        expect(dashboard_session).to be_present
+      end
+    end
+  end
+
   describe 'a form that is turned back' do
     it 'has a text that is not one e-mail address' do
       ['alex', '', nil, 'alex@example', 'alex@example.test,sam@example.test', 'a b@example.test', "alex@example.test\nsam@example.test",

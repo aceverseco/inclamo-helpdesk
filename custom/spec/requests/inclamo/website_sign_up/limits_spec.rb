@@ -4,7 +4,8 @@ require 'rails_helper'
 require Rails.root.join('custom/spec/support/sign_up_by_email_requests')
 
 # How many attempts to sign up one network address may make: five in half an
-# hour. The day's number for the whole installation is in account_spec.rb.
+# hour, and twenty passwords in five minutes. The day's numbers for the whole
+# installation are in account_spec.rb and email_spec.rb.
 RSpec.describe 'Website sign-up: attempts from one network address', type: :request do
   include_context 'with website sign-up'
 
@@ -72,6 +73,22 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
     continue_from(in_front, headers: { 'HTTP_X_FORWARDED_FOR' => '192.0.2.200, 198.51.100.7' })
     expect_refused
     continue_from(in_front, headers: { 'HTTP_X_FORWARDED_FOR' => '198.51.100.8' })
+    expect(at_google?).to be(true)
+  end
+
+  it 'counts the /64 network of an IPv6 address, which one visitor has to themselves, and an IPv4 address whole' do
+    5.times { |number| continue_from("2001:db8:1:1::#{number + 1}") }
+    expect(at_google?).to be(true)
+    continue_from('2001:db8:1:1:ffff:ffff:ffff:ffff')
+    expect_refused
+    continue_from('2001:db8:1:2::1')
+    expect(at_google?).to be(true)
+
+    # An IPv4 visitor as a server that listens on IPv6 sees them.
+    5.times { continue_from('::ffff:203.0.113.9') }
+    continue_from
+    expect_refused
+    continue_from('::ffff:203.0.113.10')
     expect(at_google?).to be(true)
   end
 
@@ -153,9 +170,75 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
 
       get URI.parse(link).path, headers: { 'REMOTE_ADDR' => '203.0.113.9' }
       expect(response).to have_http_status(:ok)
-      post SignUpByEmailRequests::CONFIRM, params: { sign_up: { secret: secret_of(link), password: SignUpByEmailRequests::PASSWORD } },
-                                           headers: { 'REMOTE_ADDR' => '203.0.113.9' }
+      choose_password(link, headers: { 'REMOTE_ADDR' => '203.0.113.9' })
       expect(dashboard_session).to be_present
+    end
+
+    describe 'the passwords sent from a letter\'s page' do
+      let!(:link) { link_for }
+
+      def send_from(address = '203.0.113.9', password = 'too-weak')
+        choose_password(link, password, headers: { 'REMOTE_ADDR' => address })
+      end
+
+      def expect_password_refused_unread(line = 'Too many attempts from your network. Please try again in 5 minutes.')
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.headers['Retry-After']).to eq('300')
+        expect(response.headers['Cache-Control']).to eq('no-store')
+        expect(said).to eq(line)
+        expect(document.at_css('#sign_up_email')['value']).to eq(email)
+        expect(document.at_css("[name='sign_up[secret]']")['value']).to eq(secret_of(link))
+      end
+
+      it 'are twenty in five minutes from one address: the next is not looked at, and the link stays' do
+        statuses = Array.new(20) { send_from.status }
+        expect(statuses.uniq).to eq([422])
+        allow(BCrypt::Password).to receive(:create).and_call_original
+
+        expect { send_from('203.0.113.9', SignUpByEmailRequests::PASSWORD) }.not_to(change { made })
+        expect_password_refused_unread
+        expect(BCrypt::Password).not_to have_received(:create)
+        expect(logged { send_from }).to include("[inclamo sign-up] outcome: too_many_attempts\n")
+
+        send_from('203.0.113.10', SignUpByEmailRequests::PASSWORD)
+        expect(dashboard_session).to be_present
+      end
+
+      it 'are taken again five minutes later' do
+        21.times { send_from }
+        expect_password_refused_unread
+
+        travel_to(5.minutes.from_now) { send_from('203.0.113.9', SignUpByEmailRequests::PASSWORD) }
+
+        expect(dashboard_session).to be_present
+      end
+
+      it 'are counted by the /64 network of an IPv6 address, and apart from the attempts to sign up' do
+        20.times { |number| send_from("2001:db8:1:1::#{number + 1}") }
+        send_from('2001:db8:1:1:a::1')
+        expect_password_refused_unread
+
+        ask_from('2001:db8:1:1::1')
+        expect(said).to start_with('Check your mail')
+      end
+
+      it 'are refused in the language of the page, and without a link that works lead back to the sign-up page' do
+        theirs = link_for(lang: 'uk')
+        20.times { choose_password(theirs, 'x', headers: { 'REMOTE_ADDR' => '203.0.113.9' }) }
+
+        choose_password(theirs, headers: { 'REMOTE_ADDR' => '203.0.113.9' })
+        expect(said).to eq('Забагато спроб із вашої мережі. Спробуйте, будь ласка, ще раз через 5 хвилин.')
+        choose_password("#{theirs}x", headers: { 'REMOTE_ADDR' => '203.0.113.9' })
+        expect_sign_up_page('old-link', lang: nil)
+      end
+
+      it 'are not counted while the way by e-mail is closed' do
+        with_modified_env(INCLAMO_SIGNUP_EMAIL: nil) { 21.times { send_from } }
+        expect(response).to have_http_status(:not_found)
+
+        send_from
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
     end
   end
 

@@ -43,6 +43,11 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     expect(dashboard_session).to be_nil
   end
 
+  # The line above the button.
+  def accepted_by_the_button
+    document.at_css('#sign-up-terms')
+  end
+
   def expect_not_kept_by_the_browser
     expect(response.headers['Cache-Control']).to eq('no-store')
     expect(response.headers['Referrer-Policy']).to eq('no-referrer')
@@ -70,8 +75,8 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
   end
 
   describe 'opened' do
-    it 'shows a page that names the e-mail and asks for a password, and makes nothing however often' do
-      link = link_for
+    it 'shows a page that names the website and the e-mail and asks for a password, and makes nothing however often' do
+      link = link_for(website: 'Example.com/shop')
 
       expect { 3.times { open_link(link) } }.not_to(change { made })
 
@@ -79,12 +84,26 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect_not_kept_by_the_browser
       expect(document.at_css('html')['lang']).to eq('en')
       expect(document.at_css('h1').text).to eq('Create your Inclamo Helpdesk account')
+      expect(document.at_css('#sign_up_website').to_h).to include('value' => 'https://example.com', 'readonly' => 'readonly')
       expect(document.at_css('#sign_up_email').to_h).to include('value' => email, 'readonly' => 'readonly', 'autocomplete' => 'username')
       expect(document.at_css('#sign_up_password').to_h).to include('type' => 'password', 'autocomplete' => 'new-password')
       expect(document.at_css('main button').text).to eq('Create account')
       expect(said).to be_nil
       expect(response.body).not_to match(/chatwoot/i)
-      expect(document.css('a, link, script, img, iframe').filter_map { |one| one['href'] || one['src'] }.grep(%r{\Ahttps?://})).to be_empty
+      expect(document.css('link, script, img, iframe').filter_map { |one| one['href'] || one['src'] }.grep(%r{\Ahttps?://})).to be_empty
+    end
+
+    it 'says that the button accepts the terms and the privacy policy, and links to both and nowhere else' do
+      open_link(link_for)
+
+      expect(accepted_by_the_button.text.squish).to eq('By pressing “Create account” you accept the terms and the privacy policy.')
+      expect(document.css('a').map { |link| [link.text, link['href'], link['target']] })
+        .to eq([['the terms', 'https://terms.example.test/website', '_blank'],
+                ['the privacy policy', 'https://terms.example.test/privacy', '_blank']])
+      expect(document.at_css("[name='sign_up[terms_version]']")['value']).to eq('2026-12')
+
+      open_link(link_for(lang: 'uk'))
+      expect(accepted_by_the_button.text.squish).to eq('Натискаючи «Створити акаунт», ви приймаєте умови та політику приватності.')
     end
 
     it 'is in the language the person asked in, whatever their browser prefers' do
@@ -93,7 +112,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       get URI.parse(link).path, headers: { 'Accept-Language' => 'en' }
 
       expect(document.at_css('html')['lang']).to eq('uk')
-      expect(document.css('main label').map(&:text)).to eq(['Ваша пошта', 'Пароль'])
+      expect(document.css('main label').map(&:text)).to eq(['Ваш сайт', 'Ваша пошта', 'Пароль'])
       expect(document.at_css('main button').text).to eq('Створити акаунт')
     end
 
@@ -147,16 +166,35 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(password_opens?('Password1!')).to be(false)
     end
 
-    it 'has the terms of the request in the record, also when newer ones are shown by then' do
+    it 'has the terms the letter\'s page showed in the record, accepted by the press there and not by the request' do
       freeze_time do
         link = link_for
-        accepted = Time.current
         travel(3.hours)
-        with_modified_env(INCLAMO_SIGNUP_TERMS_VERSION: '2027-01') { choose_password(link) }
+        with_modified_env(INCLAMO_SIGNUP_TERMS_VERSION: '2027-01') do
+          open_link(link)
+          travel(2.minutes)
+          choose_password(link, version: document.at_css("[name='sign_up[terms_version]']")['value'])
+        end
 
         expect(Inclamo::WebsiteAccount.sole)
-          .to have_attributes(user_id: person.id, made_via: 'email', language: 'en', terms_version: '2026-12', terms_accepted_at: accepted)
+          .to have_attributes(user_id: person.id, made_via: 'email', language: 'en', terms_version: '2027-01', terms_accepted_at: Time.current)
       end
+    end
+
+    it 'accepts nothing for terms the page did not show, and is shown the current ones' do
+      link = link_for
+
+      with_modified_env(INCLAMO_SIGNUP_TERMS_VERSION: '2027-01', INCLAMO_SIGNUP_TERMS_URL: 'https://terms.example.test/newer') do
+        ['2026-12', nil, ''].each do |version|
+          expect { choose_password(link, version: version) }.not_to(change { made })
+          expect_shown_again('The terms have changed. Please read them and accept them again.')
+          expect(document.at_css("[name='sign_up[terms_version]']")['value']).to eq('2027-01')
+          expect(accepted_by_the_button.at_css('a')['href']).to eq('https://terms.example.test/newer')
+        end
+
+        choose_password(link, version: '2027-01')
+      end
+      expect_signed_in_to(own_account)
     end
 
     it 'is told what a refused password lacks, and the next one on the same page works' do
@@ -181,6 +219,16 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect_signed_in_to(own_account)
     end
 
+    it 'costs the helpdesk no hash with a password that is too weak by its form' do
+      link = link_for
+      allow(BCrypt::Password).to receive(:create).and_call_original
+
+      ['password', 'Ab1!', 'Пароль1!', ''].each { |word| choose_password(link, word) }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(BCrypt::Password).not_to have_received(:create)
+    end
+
     it 'is told so in the language of the page' do
       choose_password(link_for(lang: 'uk'), 'password1!')
 
@@ -194,7 +242,8 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
         expect { post SignUpByEmailRequests::CONFIRM, params: params }.not_to(change { made })
         expect_sign_up_page('old-link', lang: nil)
       end
-      expect { post SignUpByEmailRequests::CONFIRM, params: { sign_up: { secret: secret_of(link), password: [password] } } }.not_to(change { made })
+      list = { secret: secret_of(link), terms_version: '2026-12', password: [password] }
+      expect { post SignUpByEmailRequests::CONFIRM, params: { sign_up: list } }.not_to(change { made })
       expect(response).to have_http_status(:unprocessable_entity)
     end
 
@@ -214,7 +263,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       previous = [ActionController::Base.allow_forgery_protection, ActionController::Base.forgery_protection_origin_check]
       ActionController::Base.allow_forgery_protection = ActionController::Base.forgery_protection_origin_check = true
       link = link_for_with_token
-      form = { secret: secret_of(link), password: password }
+      form = { secret: secret_of(link), terms_version: '2026-12', password: password }
 
       expect { post SignUpByEmailRequests::CONFIRM, params: { sign_up: form }, headers: { 'HTTP_ORIGIN' => 'null' } }.not_to(change { made })
       expect_shown_again('That did not work. Please try again.')

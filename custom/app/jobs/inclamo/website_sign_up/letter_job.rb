@@ -9,7 +9,9 @@ require 'net/smtp'
 # A person whose user confirmed the e-mail, or whose mailbox has a website
 # account, gets the login page; anybody else gets the link that makes an
 # account. So does one whose user never confirmed it: anybody can invite an
-# e-mail that is not theirs, and would keep its owner from signing up.
+# e-mail that is not theirs, and would keep its owner from signing up. No link
+# goes while the day's accounts are made: the page has said so by then, unless
+# the last of them was made since.
 #
 # The job is given the name the registration waits under and nothing of what it
 # holds, and it writes nothing personal: of an error only its class and the mail
@@ -66,6 +68,9 @@ class Inclamo::WebsiteSignUp::LetterJob < ApplicationJob
     if known?(email)
       sign_up::Mailer.known_person(email, registration.language).deliver_now
       :letter_to_known
+    elsif sign_up::DailyLimit.full?
+      sign_up::DailyLimit.alarm
+      :too_many_today
     else
       sign_up::Mailer.new_person(email, registration.language, registration.link).deliver_now
       :letter_to_new

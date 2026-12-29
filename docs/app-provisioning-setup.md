@@ -878,8 +878,9 @@ the web and the worker processes, and create the containers anew:
 | `SMTP_ADDRESS`, `MAILER_SENDER_EMAIL` | The mail server and the sender of all the installation's mail ([install.md](install.md)). A sender that is no address counts as missing |
 | `INCLAMO_SIGNUP_CAPTCHA_SITE_KEY`, `INCLAMO_SIGNUP_CAPTCHA_SECRET` | The two keys of an [hCaptcha](https://www.hcaptcha.com/) site made for this helpdesk's domain. Chatwoot's `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SERVER_KEY` are other settings |
 | `INCLAMO_SIGNUP_TERMS_URL`, `INCLAMO_SIGNUP_PRIVACY_URL` | The addresses of your terms and your privacy policy, `https://...`. One that is not a web address counts as missing |
-| `INCLAMO_SIGNUP_TERMS_VERSION` | The version of those terms, such as `2026-01`. It is kept with each account. Change it together with the terms: a page opened before shows itself again and asks for the tick anew |
+| `INCLAMO_SIGNUP_TERMS_VERSION` | The version of those terms, such as `2026-01`. It is kept with each account. Change it together with the terms: a page opened before shows itself again and asks for the tick anew, and the page of a letter for its button |
 | `INCLAMO_SIGNUP_DAILY_LIMIT` | Accounts people may make in a day (UTC), both ways together, 50 when unset |
+| `INCLAMO_SIGNUP_DAILY_LETTERS` | Letters people may ask for in a day (UTC), all mailboxes together, 100 when unset |
 | `INCLAMO_SIGNUP_ADDRESS_LIMIT` | Attempts from one network address in half an hour, both ways together, 5 when unset |
 
 The worker sends the letters, and sends none while the way by e-mail is not open
@@ -943,8 +944,11 @@ the letter says is for the owner of the mailbox alone:
 
 Until the link is used there is no user, no account and nothing in the database,
 only what the person gave, in Redis. Opening it makes nothing, so a mail service
-that opens links by itself does no harm. The page it opens names the e-mail and asks
-for a password. With one the helpdesk takes the account is made, and the person is in
+that opens links by itself does no harm. The page it opens names the website and the
+e-mail, asks for a password, and says with links to both that its button accepts the
+terms and the privacy policy. Whoever asked for the letter may have been somebody else,
+so it is this press that counts: the record has its moment and the version that page
+showed. With a password the helpdesk takes the account is made, and the person is in
 it; a user nobody had confirmed is made safe first
 ([below](#an-email-registered-and-never-confirmed)) and then gets that password. When
 somebody confirmed the address in the meantime, such as by the store app, nothing is
@@ -962,19 +966,34 @@ While the page is open, the login page has a link to it, and "Sign in with Googl
 sends a person without an account there.
 
 **Limits.** An attempt over the address's limit is answered with the page, the
-minutes to wait and `429`; an attempt the page turned back counts as well. The
-address is read as for [signing in with Google](#signing-in-with-google). One mailbox
-gets at most 3 letters in an hour, whoever asks for them and however it is spelled;
-the page says the same when none goes for that reason. When the day's number is
-reached, the page tells the next person to come back tomorrow, and one line goes to
-the operator's chat at `ALERT_WEBHOOK_URL`, once that day; a link opened on such a day
+minutes to wait and `429`; an attempt the page turned back counts as well. The page of
+a letter has a limit of its own, answered the same way: 20 passwords from one address
+in 5 minutes. The address is read as for
+[signing in with Google](#signing-in-with-google), and here an IPv6 one counts by its
+network (/64), which one visitor has to themselves.
+
+One mailbox gets at most 3 letters in an hour, whoever asks for them and however it is
+spelled; the page says the same when none goes for that reason. All mailboxes together
+get no more in a day than the day's letters: a letter counts when the page takes the
+request for it. When they are asked for, or the day's accounts are made, the page tells
+the next person to come back tomorrow, whoever has the e-mail, and sends no letter. A
+way that is not out of its number goes on: with the day's letters gone people still
+sign up with Google.
+
+For each of the two numbers one line goes to the operator's chat at
+`ALERT_WEBHOOK_URL`, once that day. A link opened on a day whose accounts are made
 still works the next, while its 24 hours last. Accounts the operator makes do not
 count, and nobody who has an account is kept from signing in. Every such line is in
-the web process's log too, also without a webhook:
+the log too, also without a webhook:
 
 ```
 [inclamo alarm] website_sign_up_day: Website sign-up on helpdesk.example.com: 50 accounts were made today (UTC), and nobody else can sign up until tomorrow. INCLAMO_SIGNUP_DAILY_LIMIT is the number. (posted)
+[inclamo alarm] website_sign_up_letters_day: Website sign-up on helpdesk.example.com: 100 letters were asked for today (UTC), and nobody else can sign up by e-mail until tomorrow. INCLAMO_SIGNUP_DAILY_LETTERS is the number. (posted)
 ```
+
+The day's letters are few on purpose. A stranger who makes the helpdesk write to many
+mailboxes costs your sender its good name with mail services, and every other letter
+of the helpdesk needs it.
 
 The end of the line says what became of the post: `posted`, `posted_before`,
 `not_posted` (the next time it is tried again) or `no_webhook`.
@@ -1011,14 +1030,14 @@ up here, and keeps the address it asks about others out of the log.
 | --- | --- |
 | `signed_in` | The person has a session. With `account made`, the account is new |
 | `code_asked`, `password_page` | As in the table above; `account made` says whether the account is new |
-| `website_unreadable`, `terms_missing`, `terms_changed` | What the person entered: not a website, no tick, or a page with another version of the terms |
+| `website_unreadable`, `terms_missing`, `terms_changed` | What the person entered: not a website, no tick, or a page, also that of a letter, with another version of the terms |
 | `captcha_missing`, `captcha_refused` | There was no answer to the captcha, or hCaptcha did not confirm it |
 | `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: compare both with hCaptcha |
 | `captcha_unreachable`, `captcha_unreadable` | hCaptcha did not answer within 5 seconds, or not in a way that reads |
-| `too_many_attempts` | Over the limit of one network address |
+| `too_many_attempts` | Over the limit of one network address, for attempts or for the passwords sent from a letter's page |
 | `form_unknown` | The form was not of a page this browser had opened, or was left open too long |
 | `email_unreadable` | What the person entered is not an e-mail address, or, of one who came back from Google, as in the table above |
-| `letter_asked` | The page said that a letter was sent. One of the next six follows in the worker's log, or `closed` |
+| `letter_asked` | The page said that a letter was sent. One of the next six follows in the worker's log, or `closed`, or `too_many_today` when the last of the day's accounts was made in between |
 | `letter_to_new` | The mail server took the letter with the link |
 | `letter_to_known` | The mail server took the letter for a person who has an account |
 | `letters_limited` | That mailbox had its 3 letters in this hour, and none was sent |
@@ -1032,7 +1051,8 @@ up here, and keeps the address it asks about others out of the log.
 | `link_too_old` | A link older than 24 hours, or none of ours |
 | `other_mailbox` | Google does not run the mailbox |
 | `throw_away` | A throw-away address or a blocked domain |
-| `too_many_today` | The day's number is reached |
+| `too_many_today` | The day's accounts are made |
+| `too_many_letters` | The day's letters are asked for |
 | `refused` | Chatwoot would not let this user sign in |
 | `closed` | Sign-up was closed while the person was at Google, or while their letter waited |
 | `not_made` | Making the account failed and nothing of it is left. The line `[inclamo] website account not made: ...` before it names the error's class |
@@ -1168,11 +1188,12 @@ LIMIT 50;
   from `SECRET_KEY_BASE`. It is deleted with its account, whichever way that goes;
   when the user is deleted it stays without them and without the digest.
 - For a sign-up by e-mail, in Redis and for 24 hours at most from the request: the
-  e-mail, the website, the language and the version and time of the terms, first
+  e-mail, the website, the language and the time of the request, first
   under a random name (`INCLAMO_SIGN_UP_LETTER::<name>`) until the letter is sent,
   then under a digest of the link's secret (`INCLAMO_SIGN_UP_LINK::<digest>`). Of a
   link that was used only that is left. The letters a mailbox got are counted for an
-  hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`).
+  hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`), and those of
+  a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.

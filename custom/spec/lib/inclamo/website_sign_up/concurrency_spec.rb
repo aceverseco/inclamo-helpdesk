@@ -53,9 +53,9 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
   # The press of the button on a letter's page. The link is read here: each
   # thread's Redis of the specs may be another one.
   def press(email, host, password = 'OwnPassword1!')
-    given = { website: "https://#{host}", language: 'en', terms_version: '2026-12', terms_accepted_at: Time.current.iso8601 }
     registrations = Inclamo::WebsiteSignUp::Registration
-    confirmation = Inclamo::WebsiteSignUp::Confirmation.new(registrations.waiting(registrations.ask(email, given)).link, password)
+    link = registrations.waiting(registrations.ask(email, { website: "https://#{host}", language: 'en' })).link
+    confirmation = Inclamo::WebsiteSignUp::Confirmation.new(link, password, '2026-12')
     -> { confirmation.call }
   end
 

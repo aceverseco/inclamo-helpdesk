@@ -18,16 +18,20 @@ module Inclamo
       # second waits and then counts the account of the first.
       def reached?
         ApplicationRecord.connection.execute("SELECT pg_advisory_xact_lock(#{LOCK})")
+        full?
+      end
+
+      # The same without the lock, for whoever is about to make nothing.
+      def full?
         ApplicationRecord.uncached { made_today } >= limit
       end
 
       # Tells the operator, once for each day whose number is reached. Outside
       # any transaction: it waits for the chat's answer.
       def alarm
-        now = Time.now.utc
         OperatorAlarm.raise_once('website_sign_up_day', "Website sign-up on #{URI.parse(Provisioning.helpdesk_url).host}: #{limit} accounts were " \
                                                         "made today (UTC), and nobody else can sign up until tomorrow. #{VARIABLE} is the number.",
-                                 every: (now.end_of_day - now).ceil.clamp(1, 1.day.to_i))
+                                 every: OperatorAlarm.rest_of_the_day)
       end
 
       def made_today

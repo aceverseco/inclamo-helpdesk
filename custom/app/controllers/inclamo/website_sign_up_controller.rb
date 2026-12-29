@@ -20,9 +20,9 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
   # The form is another visit's, or not ours at all.
   rescue_from(ActionController::InvalidAuthenticityToken) { turn_back :form_unknown }
 
-  # What the person can put right, each with a text of its own; after anything
-  # else that stops an attempt the page says to try again.
-  THEIRS_TO_CORRECT = %i[website_unreadable terms_missing terms_changed email_unreadable throw_away].freeze
+  # What has a text of its own: what the person can put right, and a day that has
+  # no more. After anything else that stops an attempt the page says to try again.
+  WITH_A_TEXT = %i[website_unreadable terms_missing terms_changed email_unreadable throw_away too_many_today too_many_letters].freeze
 
   def show
     draw notice: Inclamo::WebsiteSignUp::NOTICES.key(params[:notice])
@@ -43,7 +43,7 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
   # The answer is the same whoever has the e-mail: nobody has looked yet
   # (Inclamo::WebsiteSignUp::LetterJob). The form stays, to ask again.
   def email
-    problem = form.email_problem || captcha_problem || throw_away
+    problem = form.email_problem || captcha_problem || throw_away || nothing_left_today
     return turn_back(problem) if problem
 
     Inclamo::WebsiteSignUp::LetterJob.perform_later Inclamo::WebsiteSignUp::Registration.ask(form.email_address, form.carried(language))
@@ -64,7 +64,7 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
 
   def turn_back(problem)
     Inclamo::WebsiteSignUp.note problem
-    draw notice: THEIRS_TO_CORRECT.include?(problem) ? problem : :try_again, status: :unprocessable_entity
+    draw notice: WITH_A_TEXT.include?(problem) ? problem : :try_again, status: :unprocessable_entity
   end
 
   def captcha_problem
@@ -74,6 +74,20 @@ class Inclamo::WebsiteSignUpController < ActionController::Base
 
   def throw_away
     :throw_away if Inclamo::WebsiteSignUp::Admission.throw_away?(form.email_address)
+  end
+
+  # The same for everybody, whoever has the e-mail. A link that makes an account
+  # is not sent while the day's accounts are made, and there are so many letters
+  # in a day. Asked last, since it takes one of them.
+  def nothing_left_today
+    limits = Inclamo::WebsiteSignUp
+    if limits::DailyLimit.full?
+      limits::DailyLimit.alarm
+      :too_many_today
+    elsif !limits::DailyLetters.room?
+      limits::DailyLetters.alarm
+      :too_many_letters
+    end
   end
 
   def draw(notice: nil, minutes: nil, status: :ok)

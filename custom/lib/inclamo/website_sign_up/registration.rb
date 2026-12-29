@@ -3,9 +3,11 @@
 module Inclamo
   module WebsiteSignUp
     # What a person who signs up by e-mail gave on the page: the e-mail, the
-    # website, the language, and which terms they accepted when. Kept in Redis
-    # and forgotten LIFETIME after they asked; nothing of it is in the database,
-    # so nobody is a user before the letter was opened.
+    # website and the language, and when they asked. Kept in Redis and forgotten
+    # LIFETIME after that; nothing of it is in the database, so nobody is a user
+    # before the letter was opened. The terms they ticked are not kept: anybody
+    # can ask for a letter to another's mailbox, and its owner accepts them on the
+    # page the link opens (Confirmation).
     #
     # First it waits for the letter under a name of its own, which is all the
     # job is given (LetterJob). The job then makes the link: 256 random bits
@@ -19,7 +21,7 @@ module Inclamo
       LINKED = 'INCLAMO_SIGN_UP_LINK::%<digest>s'
       USED = 'used'
       SECRET = /\A[A-Za-z0-9_-]{43}\z/
-      FIELDS = %w[email website language terms_version terms_accepted_at].freeze
+      FIELDS = %w[email website language asked_at].freeze
 
       attr_reader(*FIELDS)
 
@@ -27,7 +29,7 @@ module Inclamo
         # `given` is what the form carries on (Form#carried); the name of what
         # waits for its letter.
         def ask(email, given)
-          registration = new({ 'email' => email }.merge(given.stringify_keys))
+          registration = new({ 'email' => email, 'asked_at' => Time.current.iso8601 }.merge(given.stringify_keys))
           SecureRandom.uuid.tap { |name| registration.keep(format(WAITING, name: name)) }
         end
 
@@ -82,13 +84,8 @@ module Inclamo
         ::Redis::Alfred.set(key, FIELDS.index_with { |name| public_send(name) }.to_json, ex: [seconds_left, 1].max)
       end
 
-      # The terms are accepted by the press that asks for the letter.
       def seconds_left
-        (accepted_at + LIFETIME - Time.current).ceil
-      end
-
-      def accepted_at
-        Time.zone.parse(terms_accepted_at)
+        (Time.zone.parse(asked_at) + LIFETIME - Time.current).ceil
       end
     end
   end

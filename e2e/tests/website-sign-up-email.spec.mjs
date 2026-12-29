@@ -11,7 +11,8 @@
 // afterwards.
 //
 // One network address may make five attempts in half an hour, so each test is a
-// visitor from an address of its own.
+// visitor from an address of its own. The last test asks for all the letters of
+// the day that are left.
 //
 // Five scenarios are not here, each named with its reason in the checker: the
 // two about settings that are missing, the link that is too old, the mail server
@@ -19,9 +20,11 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { signedIn, turnedAway, roles } from '../lib/google.mjs';
+import { operatorsChat } from '../lib/operator.mjs';
 import {
-  LETTER, PAGE_SAYS, arrivedAt, askForLetter, askForLetterQuickly, captcha, linkIn, openLink, pathIn, sendPassword, signUpByEmail,
-  signUpHelpdeskUrl, signUpLetter, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
+  LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, fillIn, goOnByEmail, linkIn,
+  newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendPassword, signUpByEmail, signUpHelpdeskUrl, signUpLetter, signUpLetters,
+  signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -51,6 +54,7 @@ test.beforeEach(async ({ page }) => {
 
 const profileStatus = async headers => (await fetch(`${hosted}/api/v1/profile`, { headers })).status;
 const seconds = count => new Promise(resolve => { setTimeout(resolve, count * 1000); });
+const notice = page => page.locator('#sign-up-notice');
 
 // A store's account made by the store app, and its merchant, new to the
 // helpdesk, who set a password.
@@ -127,6 +131,38 @@ test.describe('The link makes the account once a password is set', () => {
     }
   });
 
+  test('The owner of the mailbox reads what they accept', async ({ page }) => {
+    const { email } = person('reader');
+    await askForLetterQuickly(email, `https://${website('reader')}/about`);
+    await openLink(page, linkIn(await signUpLetter(email)), email);
+
+    await expect(page.locator('input[name="sign_up[website]"]')).toHaveValue(`https://${website('reader')}`);
+    await expect(page.locator('input[name="sign_up[website]"]')).not.toBeEditable();
+    await expect(page.locator('#sign-up-terms')).toHaveText('By pressing “Create account” you accept the terms and the privacy policy.');
+    await expect(page.getByRole('link', { name: 'the terms' })).toHaveAttribute('href', 'https://terms.example.test/website');
+    await expect(page.getByRole('link', { name: 'the privacy policy' })).toHaveAttribute('href', 'https://terms.example.test/privacy');
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
+  });
+
+  test('The terms changed after the page was opened', async ({ page }) => {
+    const { email } = person('late-reader');
+    await askForLetterQuickly(email, website('late-reader'));
+    await openLink(page, linkIn(await signUpLetter(email)), email);
+    // The page as it was opened under the earlier version, which it carries.
+    const version = page.locator('input[name="sign_up[terms_version]"]');
+    const current = await version.inputValue();
+    await version.evaluate(field => { field.value = 'an-earlier-one'; });
+    await sendPassword(page, password('late-reader'));
+
+    await expect(notice(page)).toHaveText(PAGE_SAYS.newTerms);
+    await expect(version).toHaveValue(current);
+    expect((await signInWith(email, password('late-reader'))).status).toBe(401);
+
+    await sendPassword(page, password('late-reader'));
+    const { accountId, profile } = await arrivedAt(page);
+    expect(roles(profile)).toEqual([[accountId, 'administrator']]);
+  });
+
   test('A mail scanner opens the link first', async ({ page, browser }) => {
     const { email } = person('scanned');
     await askForLetter(page, email, website('scanned'));
@@ -157,7 +193,7 @@ test.describe('The link makes the account once a password is set', () => {
     await openLink(page, linkIn(await signUpLetter(email)), email);
 
     await sendPassword(page, 'simple');
-    await expect(page.locator('#sign-up-notice')).toHaveText(
+    await expect(notice(page)).toHaveText(
       'This password cannot be used. It has to have: a capital letter (A-Z), a digit, a sign such as ! or -.'
     );
     expect((await signInWith(email, 'simple')).status).toBe(401);
@@ -200,6 +236,35 @@ test.describe('The link makes the account once a password is set', () => {
     await turnedAway(page, null, helpdesk);
     expect((await signInWith(email, password('quick-website'))).status).toBe(401);
     expect(await accountsOf(email, password('quick-store'))).toEqual([[store.accountId, 'administrator']]);
+  });
+});
+
+// --- Robots and floods are stopped ------------------------------------------
+
+test.describe('Robots and floods are stopped', () => {
+  test('Too many passwords', async ({ page }) => {
+    const { email } = person('guesser');
+    await askForLetterQuickly(email, website('guesser'));
+    const link = linkIn(await signUpLetter(email));
+    // The passwords are counted by the clock's five minutes: all in the same ones.
+    const left = 300 - (Math.floor(Date.now() / 1000) % 300);
+    if (left < 90) await seconds(left + 1);
+    const address = newAddress();
+    for (let attempt = 1; attempt <= 20; attempt += 1) {
+      const refused = await fetch(`${helpdesk}${SIGN_UP_LINK}`, { method: 'POST', headers: { 'X-Forwarded-For': address }, redirect: 'manual' });
+      expect(refused.status, `attempt ${attempt}, whose form is of no page`).toBe(302);
+    }
+
+    await visitFrom(page, address);
+    await openLink(page, link, email);
+    await sendPassword(page, password('guesser'));
+    await expect(notice(page)).toHaveText(/^\s*Too many attempts from your network\. Please try again in \d minutes?\.\s*$/);
+    expect((await signInWith(email, password('guesser'))).status).toBe(401);
+
+    await visitFrom(page);
+    await sendPassword(page, password('guesser'));
+    const { accountId, profile } = await arrivedAt(page);
+    expect(roles(profile)).toEqual([[accountId, 'administrator']]);
   });
 });
 
@@ -296,5 +361,36 @@ test.describe('Letters are limited and their failure is seen', () => {
     await signUpLetter(later);
     await seconds(5);
     expect((await signUpLetters(email)).map(({ subject }) => subject)).toEqual(Array(3).fill(LETTER.withLink));
+  });
+
+  test("The day's letters are asked for", async ({ page }) => {
+    // The letters are counted by the day in UTC: all in the same one.
+    const left = 86_400 - (Math.floor(Date.now() / 1000) % 86_400);
+    if (left < 120) await seconds(left + 1);
+    let answer;
+    for (let number = 1; number <= LETTERS_A_DAY && answer?.status !== 422; number += 1) {
+      answer = await askForLetterQuickly(person(`day-${number}`).email, website('day'));
+    }
+    expect(answer).toEqual({ status: 422, said: PAGE_SAYS.tooManyLetters });
+
+    // The same for somebody nobody knows and for one with an account.
+    const [nobody, known] = [person('late').email, person('new').email];
+    const before = await signUpLetters(known);
+    for (const email of [nobody, known]) {
+      await openSignUp(page);
+      await fillIn(page, { website: website('late'), email });
+      await goOnByEmail(page);
+      await onSignUpPage(page, PAGE_SAYS.tooManyLetters);
+      await expect(page.locator('input[name="sign_up[email]"]')).toHaveValue(email);
+    }
+    await seconds(5);
+    expect(await signUpLetters(nobody)).toEqual([]);
+    expect(await signUpLetters(known)).toEqual(before);
+
+    // One line for the operator, and nobody named in it.
+    const lines = (await operatorsChat()).filter(line => line.includes('letters were asked for today (UTC)'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(`${LETTERS_A_DAY} letters`);
+    expect(lines[0]).not.toMatch(/@|example/);
   });
 });

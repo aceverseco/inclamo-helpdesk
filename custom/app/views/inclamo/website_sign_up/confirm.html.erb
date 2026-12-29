@@ -1,4 +1,4 @@
-<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the e-mail and asks for a password. It loads nothing from outside. %>
+<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the website and the e-mail, asks for a password and says that its button accepts the terms, since a stranger may have asked for the letter. It loads nothing from outside. %>
 <%
   texts = "inclamo.website_sign_up"
   notice_name = "sign-up-notice"
@@ -7,14 +7,20 @@
 <%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
   <% if notice %>
     <%= render "super_admin/application/alert", id: notice_name, role: "alert", extra: "mb-4" do %>
-      <%= t("#{texts}.notices.#{notice}", parts: lacking.map { |part| t("#{texts}.password_parts.#{part}", min: length.min, max: length.max) }.join(", ")) %>
+      <%= t("#{texts}.notices.#{notice}", parts: lacking.map { |part| t("#{texts}.password_parts.#{part}", min: length.min, max: length.max) }.join(", "),
+                                          **{ count: minutes }.compact) %>
     <% end %>
   <% end %>
   <%= form_with url: Inclamo::WebsiteSignUp::CONFIRM_PATH, scope: :sign_up, class: "space-y-4" do |fields| %>
     <%= fields.hidden_field :secret, value: secret, id: nil, autocomplete: "off" %>
+    <%= fields.hidden_field :terms_version, value: Inclamo::WebsiteSignUp.terms_version, id: nil, autocomplete: "off" %>
+    <div>
+      <%= fields.label :website, t("#{texts}.website"), class: "text-label" %>
+      <%= fields.text_field :website, value: registration.website, readonly: true, size: nil, autocomplete: "off", class: ui(:input, "mt-1 min-h-10") %>
+    </div>
     <div>
       <%= fields.label :email, t("#{texts}.email"), class: "text-label" %>
-      <%= fields.email_field :email, value: email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
+      <%= fields.email_field :email, value: registration.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
     </div>
     <div>
       <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
@@ -22,6 +28,12 @@
                                            aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
                                            class: ui(:input, "mt-1 min-h-10") %>
     </div>
+    <p id="sign-up-terms" class="text-sm">
+      <% link = { target: "_blank", rel: "noopener", class: "text-n-blue-11 underline" } %>
+      <%= t("#{texts}.accept_by_button_html", button: t("#{texts}.create"),
+                                              terms: link_to(t("#{texts}.terms"), Inclamo::WebsiteSignUp.terms_url, **link),
+                                              privacy: link_to(t("#{texts}.privacy"), Inclamo::WebsiteSignUp.privacy_url, **link)) %>
+    </p>
     <%= render "super_admin/application/button", label: t("#{texts}.create"), type: "submit", extra: "h-10 w-full" %>
   <% end %>
 <% end %>

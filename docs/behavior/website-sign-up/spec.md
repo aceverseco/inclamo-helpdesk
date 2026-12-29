@@ -52,7 +52,7 @@ The page SHALL carry the product's name and look, SHALL be shown in English or U
 
 ### Requirement: The terms are accepted before and the acceptance is kept
 
-An account SHALL be created only after the person ticked that they accept the terms, in the version shown to them. The helpdesk SHALL keep, for each account made this way, who accepted, when, which version, and the way of signing up. A form that carries another version than the current one SHALL accept nothing and SHALL show the page again.
+An account SHALL be created only after the person ticked that they accept the terms, in the version shown to them. By e-mail, where a stranger may have ticked, the owner of the mailbox SHALL accept them on the page the letter's link opens, and that acceptance SHALL be the one that is kept. The helpdesk SHALL keep, for each account made this way, who accepted, when, which version, and the way of signing up. A form that carries another version than the current one SHALL accept nothing and SHALL show the page again.
 
 #### Scenario: The tick is missing
 
@@ -137,7 +137,7 @@ When a user has no account of their own, because they were only invited somewher
 
 ### Requirement: Robots and floods are stopped
 
-Every attempt to sign up SHALL pass the captcha before the person is sent to Google or a letter is asked for; an answer the captcha service does not confirm, or no answer from that service, SHALL stop the attempt. The helpdesk SHALL accept at most 5 attempts from one network address in 30 minutes, whichever way they take, and SHALL create at most 50 website accounts in a day (UTC), those the operator makes not counted; the operator SHALL be able to change both numbers. Signing in SHALL NOT be stopped by the day's number. An email of a throw-away service, or of a domain the operator blocked, SHALL create nothing. When the day's number is reached, the person SHALL be told to come back, and the operator SHALL be alarmed once that day.
+Every attempt to sign up SHALL pass the captcha before the person is sent to Google or a letter is asked for; an answer the captcha service does not confirm, or no answer from that service, SHALL stop the attempt. The helpdesk SHALL accept at most 5 attempts from one network address in 30 minutes, whichever way they take, and SHALL create at most 50 website accounts in a day (UTC), those the operator makes not counted; the operator SHALL be able to change both numbers. Of the passwords sent from the page of a letter it SHALL accept at most 20 from one network address in 5 minutes, SHALL NOT look at one over that, and SHALL leave its link usable. All addresses of one IPv6 network (/64) SHALL count as one. Signing in SHALL NOT be stopped by the day's number. An email of a throw-away service, or of a domain the operator blocked, SHALL create nothing. When the day's number is reached, the person SHALL be told to come back, whether they come from Google or ask for a letter, no letter with a link SHALL be sent, and the operator SHALL be alarmed once that day.
 
 #### Scenario: The captcha service does not answer
 
@@ -149,10 +149,15 @@ Every attempt to sign up SHALL pass the captcha before the person is sent to Goo
 - **WHEN** a sixth attempt comes from one network address within 30 minutes
 - **THEN** it is refused with the time to try again, and an attempt from another address passes
 
+#### Scenario: Too many passwords
+
+- **WHEN** a person sends a 21st password from one network address within 5 minutes
+- **THEN** nothing is created and the page says when to try again, and the same link works from another address
+
 #### Scenario: The day's number is reached
 
-- **WHEN** the day's number of website accounts was made today and another person completes Google
-- **THEN** no user and no account are created for them, the page says to come back, one alarm reached the operator, and people who have an account still sign in
+- **WHEN** the day's number of website accounts was made today, another person completes Google, and one asks for a letter
+- **THEN** no user and no account are created for them and no letter is sent, the page says to come back, one alarm reached the operator, and people who have an account still sign in
 
 ### Requirement: Attempts are recorded without personal data
 
@@ -193,12 +198,22 @@ After the person gave a website and an e-mail, accepted the terms and passed the
 
 ### Requirement: The link makes the account once a password is set
 
-Opening the link SHALL only show a page that names the e-mail and asks for a password. Sending that page with a password the helpdesk accepts SHALL make what sign-up with Google makes, a website account as [website-account](../website-account/spec.md) describes it, with the version of the terms accepted at the request, SHALL use the link up, and SHALL sign the person in. A password the helpdesk refuses SHALL leave the link usable. The user SHALL be called by their e-mail until they give a name.
+Opening the link SHALL only show a page that names the website and the e-mail, asks for a password, links to the terms and the privacy policy, and says that its button accepts them. Sending that page with a password the helpdesk accepts SHALL make what sign-up with Google makes, a website account as [website-account](../website-account/spec.md) describes it, with the version of the terms that page showed and the moment it was sent, SHALL use the link up, and SHALL sign the person in. A password the helpdesk refuses SHALL leave the link usable, and so SHALL a page that showed another version of the terms than the current one. The user SHALL be called by their e-mail until they give a name.
 
 #### Scenario: A new person
 
 - **WHEN** a person asks for an account for `example.com`, opens the link and sets a password
 - **THEN** they are signed in as administrator of the account "example.com", and later sign in on the login page with that e-mail and password
+
+#### Scenario: The owner of the mailbox reads what they accept
+
+- **WHEN** a person opens the link of a letter somebody asked for with their e-mail and the website `example.com`
+- **THEN** the page names `example.com` and their e-mail, links to the terms and the privacy policy, and says that "Create account" accepts them
+
+#### Scenario: The terms changed after the page was opened
+
+- **WHEN** the version of the terms changes while a person has the letter's page open, and they send a password
+- **THEN** nothing is created or accepted, and the page is shown again with the current terms and works
 
 #### Scenario: A mail scanner opens the link first
 
@@ -254,12 +269,17 @@ Two spellings of one mailbox SHALL count as one in website sign-up: a "+" tag at
 
 ### Requirement: Letters are limited and their failure is seen
 
-The helpdesk SHALL send at most 3 sign-up letters an hour to one address, whoever asks, and SHALL answer the page the same when it sends none for that reason. When a letter could not be handed to the mail server after its repeats, or was refused by it, the operator SHALL be alarmed, at most once an hour. The page SHALL tell the person to ask again when no letter comes.
+The helpdesk SHALL send at most 3 sign-up letters an hour to one address, whoever asks, and SHALL answer the page the same when it sends none for that reason. It SHALL take requests for at most 100 letters in a day (UTC), for all addresses together, and the operator SHALL be able to change that number; when it is reached, the page SHALL tell the next person to come back tomorrow, whether or not a user has the e-mail, and the operator SHALL be alarmed once that day. When a letter could not be handed to the mail server after its repeats, or was refused by it, the operator SHALL be alarmed, at most once an hour. The page SHALL tell the person to ask again when no letter comes.
 
 #### Scenario: Somebody floods a mailbox
 
 - **WHEN** ten requests in an hour name the same e-mail from different network addresses
 - **THEN** that mailbox gets 3 letters
+
+#### Scenario: The day's letters are asked for
+
+- **WHEN** the day's number of letters was asked for, for many e-mails and from many network addresses, and another person asks for one
+- **THEN** none is sent to them, the page says to come back tomorrow, and one alarm reached the operator
 
 #### Scenario: The mail server is down
 

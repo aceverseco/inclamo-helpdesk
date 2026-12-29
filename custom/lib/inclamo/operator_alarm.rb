@@ -24,6 +24,12 @@ module Inclamo
       new(reason, text, every).call
     end
 
+    # `every` for a line that is due once in a day (UTC): what is left of it.
+    def self.rest_of_the_day
+      now = Time.now.utc
+      (now.end_of_day - now).ceil.clamp(1, 1.day.to_i)
+    end
+
     def initialize(reason, text, every)
       @key = format(KEY, reason: reason)
       @reason = reason

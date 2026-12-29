@@ -17,7 +17,7 @@
 //
 // Signing up by e-mail has a file of its own, website-sign-up-email.spec.mjs,
 // which has to run before this one: the last test here uses the day's accounts
-// up. The files run by their names.
+// up, and one asks for a letter only to be told so. The files run by their names.
 //
 // Three scenarios are not here, each named with its reason in the checker: a
 // missing key of the captcha, a failure half-way, and the operator's look in
@@ -28,8 +28,8 @@ import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registe
 import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles, setPasswordAndFactor } from '../lib/google.mjs';
 import { operatorsChat, setInConsole } from '../lib/operator.mjs';
 import {
-  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, goOn, isCaptchas,
-  newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpQuickly, signUpWithGoogle, visitFrom,
+  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, goOn, goOnByEmail,
+  isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -484,10 +484,18 @@ test.describe('Robots and floods are stopped', () => {
     await signUpWithGoogle(page, late.email, { website: website('late') });
     await onSignUpPage(page, PAGE_SAYS.tooManyToday);
 
+    // Nor does anybody get a letter with a link.
+    const writer = person('writer', 'example.test').email;
+    await fillIn(page, { website: website('writer'), email: writer });
+    await goOnByEmail(page);
+    await onSignUpPage(page, PAGE_SAYS.tooManyToday);
+    await seconds(5);
+    expect(await signUpLetters(writer)).toEqual([]);
+
     // One line for the operator, and nobody named in it.
-    const lines = (await operatorsChat()).filter(line => line.startsWith('Website sign-up on '));
+    const lines = (await operatorsChat()).filter(line => line.includes('accounts were made today (UTC)'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain(`${A_DAY} accounts were made today (UTC)`);
+    expect(lines[0]).toContain(`${A_DAY} accounts`);
     expect(lines[0]).not.toMatch(/@|example/);
     // No user was made: an invitation makes them, with the name it gives.
     expect(await invite(made.stranger, late)).toMatchObject({ confirmed: false, name: late.name });

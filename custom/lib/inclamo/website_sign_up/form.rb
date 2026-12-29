@@ -45,7 +45,8 @@ module Inclamo
       end
 
       # What the attempt carries through Google or through the letter, so nothing
-      # is left to fill in after it (Admission, Registration).
+      # is left to fill in after it (Admission, Registration). Through the letter
+      # the terms do not go: they are accepted anew on its page.
       def carried(language)
         { website: website_url, language: language, terms_version: @terms_version, terms_accepted_at: Time.current.iso8601 }
       end

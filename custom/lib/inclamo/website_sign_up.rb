@@ -11,7 +11,7 @@ module Inclamo
   #
   #   Form          what the person filled in, and what is wrong with it;
   #   Captcha       the check against robots, asked of hCaptcha;
-  #   Limits        how many attempts one network address may make;
+  #   Limits        how many attempts, and passwords, one visitor may send;
   #   DailyLimit    how many accounts are made in a day;
   #   Admission     who came back from Google, and the account made for them.
   #
@@ -19,6 +19,7 @@ module Inclamo
   #   Registration  what the person gave, kept until the link is used;
   #   LetterJob     which letter they get, and what happens when it does not go;
   #   LetterLimit   how many letters one mailbox gets;
+  #   DailyLetters  how many letters are asked for in a day;
   #   Mailer        the two letters;
   #   Confirmation  the account made once the link was opened and a password set.
   #

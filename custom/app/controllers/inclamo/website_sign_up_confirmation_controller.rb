@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 # What the link in a sign-up letter opens (capability website-sign-up,
-# Inclamo::WebsiteSignUp::Confirmation): a page that names the e-mail and asks
-# for a password, and the account made from it. While signing up by e-mail is
-# closed neither address is known (custom/config/routes.rb).
+# Inclamo::WebsiteSignUp::Confirmation): a page that names the website and the
+# e-mail, asks for a password and says that its button accepts the terms, and the
+# account made from it. While signing up by e-mail is closed neither address is
+# known (custom/config/routes.rb).
 #
 # The link's secret never reaches the router or the request log:
 # InclamoSecretPath takes it out of the path, marks every answer here not to be
@@ -21,6 +22,9 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
   # for all the same.
   self.forgery_protection_origin_check = false
 
+  # The address limit is asked before anything of the request is believed.
+  skip_forgery_protection only: :too_many_attempts
+
   # The form is another visit's: the page is shown again with a token of this one.
   rescue_from(ActionController::InvalidAuthenticityToken) { shown_again :form_unknown }
 
@@ -33,16 +37,29 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
 
   def create
     @secret = field(:secret)
-    confirmation = sign_up::Confirmation.new(@secret, field(:password))
+    confirmation = sign_up::Confirmation.new(@secret, field(:password), field(:terms_version))
     @registration = confirmation.registration
     result = confirmation.call
     case result.outcome
     when :signed_in then start_session(result)
     when :known, :second_factor then go_to_login_page(result.outcome, result)
+    when :terms_changed then draw notice: :terms_changed, status: refused(:terms_changed)
     when :password_refused then draw notice: :password_refused, lacking: result.lacking, status: refused(:password_refused)
     when :not_made then shown_again(:not_made)
     else turn_away(result.outcome)
     end
+  end
+
+  # Not a route: what Inclamo::WebsiteSignUp::Limits answers a password over the
+  # address limit with. Nothing of it is read but the link, which stays good.
+  def too_many_attempts
+    @secret = field(:secret)
+    return turn_away(sign_up::Registration.missing(@secret)) unless registration
+
+    seconds = request.env.fetch(sign_up::Limits::WAIT)
+    response.headers['Retry-After'] = seconds.to_s
+    sign_up.note :too_many_attempts
+    draw notice: :too_many_attempts, minutes: (seconds / 60.0).ceil, status: :too_many_requests
   end
 
   private
@@ -73,8 +90,8 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
     :unprocessable_entity
   end
 
-  def draw(notice: nil, lacking: [], status: :ok)
-    page = { email: registration.email, language: registration.language, secret: @secret, notice: notice, lacking: lacking }
+  def draw(notice: nil, lacking: [], minutes: nil, status: :ok)
+    page = { registration: registration, secret: @secret, notice: notice, lacking: lacking, minutes: minutes }
     I18n.with_locale(registration.language) { render 'inclamo/website_sign_up/confirm', formats: [:html], status: status, locals: page }
   end
 

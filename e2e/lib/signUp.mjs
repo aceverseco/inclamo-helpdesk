@@ -21,12 +21,16 @@ export const SIGN_UP_LINK = '/inclamo/sign-up/confirm';
 // of dev/docker-compose.e2e.yaml. Enough for both files of tests:
 // website-sign-up.spec.mjs, which runs last, uses the rest up.
 export const A_DAY = 35;
+// How many letters people may ask for in a day there:
+// INCLAMO_SIGNUP_DAILY_LETTERS. website-sign-up-email.spec.mjs asks for them all.
+export const LETTERS_A_DAY = 40;
 
 export const PAGE_SAYS = {
   noAccount: 'There is no account with this e-mail yet. Create one here.',
   otherMailbox:
     'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password. You can continue with your e-mail instead.',
   tooManyToday: 'We cannot create more accounts today. Please come back tomorrow.',
+  tooManyLetters: 'We cannot send more letters today. Please come back tomorrow.',
   tryAgain: 'That did not work. Please try again.',
   website: 'This does not look like the address of a website. Enter it like example.com.',
   terms: 'To continue, please accept the terms and the privacy policy.',
@@ -213,7 +217,7 @@ export const askForLetterQuickly = (email, website) =>
   asQuickVisitor(async visitor => {
     const form = { ...(await formFor(visitor, website)), 'sign_up[email]': email };
     const answer = await visitor.post(`${signUpHelpdeskUrl()}${SIGN_UP_BY_EMAIL}`, { form });
-    const said = (await answer.text()).match(/<p id="sign-up-notice"[^>]*>([^<]*)<\/p>/)?.[1];
+    const said = (await answer.text()).match(/<(p|div)\b[^>]* id="sign-up-notice"[^>]*>([^<]*)<\/\1>/)?.[2];
     return { status: answer.status(), said: said && unescape(said).trim() };
   });
 

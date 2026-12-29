@@ -13,8 +13,7 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
   let(:known_person) { 'You already have an Inclamo Helpdesk account' }
 
   def ask(address = email)
-    given = { website: 'https://example.com', language: 'en', terms_version: '2026-12', terms_accepted_at: Time.current.iso8601 }
-    described_class.perform_later Inclamo::WebsiteSignUp::Registration.ask(address, given)
+    described_class.perform_later Inclamo::WebsiteSignUp::Registration.ask(address, { website: 'https://example.com', language: 'en' })
   end
 
   # What the letter to the address says it is, nil without one.
@@ -84,6 +83,27 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
 
       expect(letters).to be_empty
       expect(sign_up_keys).to be_empty
+    end
+  end
+
+  describe 'when the day\'s accounts were made after the request' do
+    after { Redis::Alfred.delete('INCLAMO_OPERATOR_ALARM::website_sign_up_day') }
+
+    # Midday, so the example is within one day.
+    before do
+      travel_to(Time.now.utc.beginning_of_day + 12.hours)
+      Inclamo::WebsiteAccount.create!(account: create(:account), made_via: 'google', language: 'en',
+                                      terms_version: '1', terms_accepted_at: Time.current)
+    end
+
+    around { |example| with_modified_env(INCLAMO_SIGNUP_DAILY_LIMIT: '1', ALERT_WEBHOOK_URL: nil) { example.run } }
+
+    it 'is none with a link, and a known person has theirs' do
+      expect_outcome('too_many_today') { expect(answer).to be_nil }
+      expect(sign_up_keys.grep(/LINK|LETTER::/)).to be_empty
+
+      create(:user, email: email)
+      expect(answer).to eq(known_person)
     end
   end
 
