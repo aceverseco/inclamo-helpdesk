@@ -113,6 +113,7 @@ RSpec.describe Inclamo::Provisioning::AppRequest do
     {
       { status: 503, body: '{"error":"unavailable"}', headers: { 'Retry-After' => '60' } } => [{ 'error' => 'unavailable' }, 'unavailable', 60],
       { status: 429, body: '{"error":"Not a code!"}', headers: { 'Retry-After' => 'Wed, 30 Dec 2026 10:00:00 GMT' } } => [{ 'error' => 'Not a code!' }, nil, nil],
+      { status: 403, body: "{\"error\":\"\xFF\"}" } => [{ 'error' => "\xFF" }, nil, nil],
       { status: 503, body: '{"error":7}', headers: { 'Retry-After' => '-5' } } => [{ 'error' => 7 }, nil, nil],
       { status: 200, body: '<html>a page</html>' } => [{}, nil, nil],
       { status: 200, body: '[1]' } => [{}, nil, nil],

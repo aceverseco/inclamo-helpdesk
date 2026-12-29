@@ -44,8 +44,7 @@ module Inclamo
       def call
         response = deliver
         fields = parse(response.body.to_s)
-        code = fields['error'] if fields['error'].is_a?(String) && CODE.match?(fields['error'])
-        Answer.new(status: response.code.to_i, fields: fields, code: code, retry_after: seconds(response['Retry-After']))
+        Answer.new(status: response.code.to_i, fields: fields, code: code_of(fields['error']), retry_after: seconds(response['Retry-After']))
       end
 
       private
@@ -89,6 +88,11 @@ module Inclamo
         data.is_a?(Hash) ? data : {}
       rescue JSON::ParserError, EncodingError
         {}
+      end
+
+      # A text of JSON may hold bytes that are no letters of any alphabet.
+      def code_of(value)
+        value if value.is_a?(String) && value.valid_encoding? && CODE.match?(value)
       end
 
       def seconds(value)
