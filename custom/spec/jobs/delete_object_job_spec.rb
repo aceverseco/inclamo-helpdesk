@@ -2,9 +2,10 @@
 
 require 'rails_helper'
 
-# Chatwoot's deletion of an account, an inbox or a conversation that has rows in
-# the overlay's tables that hold it back (Custom::DeleteObjectJob). The tables
-# are the erasure's own list: one added to it without a row here fails.
+# Chatwoot's deletion of an account, an inbox, a conversation or a contact that
+# has rows in the overlay's tables that hold it back (Custom::DeleteObjectJob,
+# Custom::Concerns::Contact), and of a user such a row names. The tables are the
+# erasure's own list: one added to it without a row here fails.
 RSpec.describe DeleteObjectJob, type: :job do
   let(:account) { create(:account) }
   let(:user) { create(:user, account: account, role: :administrator) }
@@ -77,6 +78,19 @@ RSpec.describe DeleteObjectJob, type: :job do
     expect(rows('inclamo_setup_states')).to eq(1)
   end
 
+  # Who verified a shopper is no part of what the verification is bound to
+  # (docs/ai-connector.md): it holds without the person.
+  it 'deletes the user who verified a shopper, who stays verified' do
+    hold_back('inclamo_ai_identity_verifications')
+    verified = -> { Inclamo::AiIdentityVerification.pick(:contact_inbox_id, :customer_id, :user_id) }
+    expect(verified.call).to eq([conversation.contact_inbox_id, 'gid://shopify/Customer/1', user.id])
+
+    described_class.perform_now(user)
+
+    expect(User.exists?(user.id)).to be(false)
+    expect(verified.call).to eq([conversation.contact_inbox_id, 'gid://shopify/Customer/1', nil])
+  end
+
   # What stays of the account is as it was, with the rows about it.
   describe 'of a conversation or an inbox, the account staying' do
     let(:inbox) { conversation.inbox }
@@ -125,6 +139,28 @@ RSpec.describe DeleteObjectJob, type: :job do
       expect(Inbox.where(id: [inbox.id, elsewhere.inbox_id])).to contain_exactly(elsewhere.inbox)
       expect(ContactInbox.where(inbox_id: inbox.id)).to be_empty
       expect(named).to eq([[], [elsewhere.contact_inbox_id]])
+    end
+
+    # An administrator's deletion of a contact is no job of its own: the
+    # conversations and the contact's inboxes go by jobs of the database's own.
+    it 'deletes a contact the AI proposed an action for and whom somebody verified, whole' do
+      [conversation, elsewhere].product(about_a_conversation) { |one, table| hold_back(table, one) }
+
+      perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) { conversation.contact.destroy! }
+
+      expect(Contact.where(account_id: account.id)).to contain_exactly(elsewhere.contact)
+      expect(Conversation.where(account_id: account.id)).to contain_exactly(elsewhere)
+      expect(ContactInbox.where(contact_id: conversation.contact_id)).to be_empty
+      expect(named).to eq([[elsewhere.id], [elsewhere.contact_inbox_id]])
+    end
+
+    it 'keeps what was proposed and verified for a contact that is merged into another' do
+      about_a_conversation.each { |table| hold_back(table) }
+      merge = ContactMergeAction.new(account: account, base_contact: elsewhere.contact, mergee_contact: conversation.contact)
+
+      perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) { merge.perform }
+
+      expect(named).to eq([[conversation.id], [conversation.contact_inbox_id]])
     end
 
     it 'removes those of an inbox before anything of it is destroyed' do

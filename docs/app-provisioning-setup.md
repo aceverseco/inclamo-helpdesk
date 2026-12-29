@@ -72,8 +72,8 @@ does not make them a member: the person is asked by a letter first. See
 
 All are environment variables of the helpdesk's web process, and the secret,
 the two store key settings, the shopper's waiting time, the erasure journal's
-place, the operator's chat and those of the sign-up page of its worker process
-too (in the development stack, `dev/.env`; see `dev/env.example`; in the
+place, the operator's chat, the letters per account and those of the sign-up page
+of its worker process too (in the development stack, `dev/.env`; see `dev/env.example`; in the
 installation of [install.md](install.md), `deploy/env.template`, whose values
 both processes get). They are read when the process starts: restart it after
 changing one.
@@ -95,10 +95,12 @@ changing one.
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
 | `INCLAMO_GOOGLE_CLIENT_ID`, `INCLAMO_GOOGLE_CLIENT_SECRET` | unset | The Google client of the login page's "Sign in with Google", for the web process. Without both there is no such button. See [Signing in with Google](#signing-in-with-google) |
 | `INCLAMO_SIGNUP_GOOGLE`, `INCLAMO_SIGNUP_EMAIL` and the others that begin with `INCLAMO_SIGNUP_` | unset | The page where people make an account without a store, for the web and the worker processes. Closed unless one of these two is `true` and all it needs is set. See [Sign-up on the website](#sign-up-on-the-website) |
+| `INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS` | `50` | Letters one account that belongs to a website may have sent in a day (UTC), for the web and the worker processes. See [Letters per account](#letters-per-account) |
+| `INCLAMO_ACCOUNT_DAILY_LETTERS` | unset | The same for every other account, stores' among them. Unset, they have no limit |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts) and for the limits and the letters of the [sign-up page](#sign-up-on-the-website) and the letters of [invitations](#adding-a-person-who-is-a-user-already): both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-who-is-a-user-already), and when an account used its [letters of the day](#letters-per-account) up: both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -373,8 +375,19 @@ and the times.
 
 ### After a restore
 
-Run two commands right after the database is restored from a backup, before the
+Two commands belong right after the database is restored from a backup, before the
 store app reaches the helpdesk again and before anybody signs up.
+
+`deploy/restore.sh` runs the first one itself, before the web server starts, where
+`INCLAMO_APP_PROVISIONING_SECRET` is set. The second one is yours, since it takes the
+newest copy of the journal, which no backup holds. Where
+`INCLAMO_ERASURE_JOURNAL_PATH` is set, or when the first command failed, the restore
+closes the [sign-up page](#sign-up-on-the-website): it sets those of
+`INCLAMO_SIGNUP_GOOGLE` and `INCLAMO_SIGNUP_EMAIL` that were `true` to `false` in the
+environment file, and names them and the command that is left at its end. Run the
+command, set them to `true` again and create the containers anew. A database you
+restored in another way needs both commands from you, with sign-up closed until they
+are done.
 
 **1. The website accounts** (see
 [What the store app is told of website accounts](#what-the-store-app-is-told-of-website-accounts)):
@@ -406,7 +419,9 @@ New accounts have numbers above 1000057: the store app may hold accounts made si
 - Running it twice is harmless: the app is told once more, and the numbers move on
   by another million; there is room for two thousand of these.
 
-**2. The erasures:**
+**2. The erasures.** Put the newest copy of [the journal](#the-journal) at the place
+`INCLAMO_ERASURE_JOURNAL_PATH` names first, since the restore may have brought back one
+as old as the backup:
 
 ```sh
 bundle exec rails 'inclamo:erasure:reapply[/path/to/the/journal]'
@@ -848,6 +863,65 @@ it: the log shows `GET /inclamo/invitation`.
 | `gone` | The invitation is over: used, older than 7 days, replaced by a newer one, or for another email than the person has now; or the account is not active, or whoever invited is not its administrator any more. Without numbers, the link is not one of this installation |
 | `try_again` | The page's form was another visit's, so the page was shown again |
 
+## Letters per account
+
+Anybody can make themselves an account on the [sign-up page](#sign-up-on-the-website),
+and an account can have its own words sent to any address by e-mail, with the sender
+of your helpdesk. Mail services judge that sender for all accounts together, so the
+helpdesk counts what each account sends in a day (UTC) and stops at a number:
+
+| Account | Letters a day |
+| --- | --- |
+| One that belongs to a website | `INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS`, 50 when unset |
+| Any other, such as a store's | No limit, unless you set `INCLAMO_ACCOUNT_DAILY_LETTERS` |
+| One with a number of its own | That number; `0` for no letters at all |
+
+A value that is not a whole number above 0 counts as unset. Restart the web and the
+worker processes after changing one. Chatwoot's own setting in the super admin
+console, `ACCOUNT_EMAILS_LIMIT`, does nothing here. To see or change one account's
+number and what it has sent today:
+
+```sh
+bundle exec rails runner 'a = Account.find(42); p a.limits, a.emails_sent_today'
+bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.merge("emails" => 200))'
+bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.except("emails"))'
+```
+
+**What counts.** Transcripts and answers that go out by e-mail, one for each address
+they go to; invitations, and each time one is asked for again; the letter to a new
+address somebody enters in their profile; the instructions for a help center's
+domain; the letters of automation rules; and the notices the account's own people get
+by e-mail.
+
+**What does not.** A letter for a new password, once the person confirmed their
+address; notices that an import or an export is ready or a channel has to be
+connected again; the letters of the sign-up page and of the in-product support, which
+have limits of their own. An inbox with a mail server of its own, or one connected to
+Google or Microsoft, does not use your sender, and nothing it sends counts.
+
+**What people see.** Over the number nothing is sent, and nothing is kept to be sent
+later. Whoever invites somebody, enters a new address or asks for the instructions is
+told "The daily email limit for this account has been reached", and an answer from an
+e-mail inbox is marked as failed with the same words. Whoever asks for a transcript in
+the dashboard is told "There was an error, please try again". An answer in a chat is
+there for the visitor in the chat, and only its copy by e-mail does not go; the
+notices to the account's people stay in the dashboard.
+
+**What you see.** One line in your chat, once a day for one account, with its number
+and nobody's name:
+
+```
+[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has used its 50 letters of today (UTC), and no more go out until tomorrow. If it writes to strangers, suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
+```
+
+Open the address in the line. An account that is busy and yours to keep gets a number
+of its own, as above. One that writes to strangers is suspended there: "Edit", the
+status "Suspended", a category such as spam and a reason, and save. From then on its
+people cannot open it, its widget answers nobody, and it has no letters, an invitation
+asked for again and a new address of its people among them; nothing of it is deleted,
+and "Active" at the same place gives it all back. The store app is
+[told](#what-the-store-app-is-told-of-website-accounts) of both.
+
 ## A request that sets up no password
 
 The store's request that makes the account is also the one that keeps its user
@@ -943,10 +1017,11 @@ with `Retry-After`, gives no address and is recorded as `entry_limited`. The
 person's count is kept under a keyed digest of the email (the key is derived
 from `SECRET_KEY_BASE`), never the email. Opening the addresses has a limit
 per network address, in periods of five minutes: an opening over it signs
-nobody in and shows the login page, and the address stays usable for the rest
-of its minute. Chatwoot's own limits on its login form (five sign-ins in five
-minutes from one address) do not apply to this way in, which does not use the
-form, and are unchanged for it. All of these are Rack::Attack rules, so
+nobody in and shows the login page, and the one-time address stays usable for
+the rest of its minute. An IPv6 network address counts by its network (/64),
+which one visitor has to themselves. Chatwoot's own limits on its login form
+(five sign-ins in five minutes from one address) do not apply to this way in,
+which does not use the form, and are unchanged for it. All of these are Rack::Attack rules, so
 `ENABLE_RACK_ATTACK` and the allow-list apply to them as to the others.
 
 **Logs.** The token never reaches the request log: it is taken out of the path
@@ -1055,7 +1130,8 @@ of the person.
 
 **Limit.** One network address may start 30 attempts in five minutes; one more goes
 back to the login page. The address is the visitor's as Rails reads it behind your
-web server: the last address of `X-Forwarded-For` that is not a private one. With
+web server: the last address of `X-Forwarded-For` that is not a private one. An
+IPv6 one counts by its network (/64), which one visitor has to themselves. With
 another proxy in front of the web server, such as a CDN or a load balancer,
 everybody who comes through one address of that proxy shares one count; the
 installation of [install.md](install.md) has no setting that tells them apart.
@@ -1224,9 +1300,8 @@ sends a person without an account there.
 **Limits.** An attempt over the address's limit is answered with the page, the
 minutes to wait and `429`; an attempt the page turned back counts as well. The page of
 a letter has a limit of its own, answered the same way: 20 passwords from one address
-in 5 minutes. The address is read as for
-[signing in with Google](#signing-in-with-google), and here an IPv6 one counts by its
-network (/64), which one visitor has to themselves.
+in 5 minutes. The address is read, and an IPv6 one counted by its network, as for
+[signing in with Google](#signing-in-with-google).
 
 One mailbox gets at most 3 letters in an hour, whoever asks for them and however it is
 spelled; the page says the same when none goes for that reason. All mailboxes together
@@ -1506,7 +1581,8 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
 settings say. So are the links of
 [invitations that wait](#adding-a-person-who-is-a-user-already): from then on an
-administrator who adds a user makes them a member at once.
+administrator who adds a user makes them a member at once. And no account has a limit
+of [letters](#letters-per-account) any more.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

@@ -32,7 +32,7 @@ Only the current connected bot SHALL request order context or actions for its co
 
 ### Requirement: Staff reviews an immutable proposal
 
-A proposal SHALL identify the requested action, target, requested changes, current monetary effect and expiry. It SHALL change nothing until an authorized staff member confirms it. Staff without every required permission SHALL not approve. Rejection SHALL perform no mutation. Approval SHALL apply only to the exact proposal shown, after rechecking permissions, policy, connection, customer and current Shopify state; changed facts SHALL require a refreshed review instead of silently changing the confirmed outcome. A proposal, decided or not, SHALL NOT keep an administrator from deleting its conversation or the inbox of that conversation: it goes with the conversation, and what staff verified about a shopper's identity goes with the inbox.
+A proposal SHALL identify the requested action, target, requested changes, current monetary effect and expiry. It SHALL change nothing until an authorized staff member confirms it. Staff without every required permission SHALL not approve. Rejection SHALL perform no mutation. Approval SHALL apply only to the exact proposal shown, after rechecking permissions, policy, connection, customer and current Shopify state; changed facts SHALL require a refreshed review instead of silently changing the confirmed outcome. A proposal, decided or not, SHALL NOT keep an administrator from deleting its conversation, the contact or the inbox of that conversation: it goes with the conversation, and what staff verified about a shopper's identity goes with the contact or the inbox. A verification SHALL NOT keep the person who made it from being deleted: it holds on without them, because it is bound to the shopper and not to who verified them.
 
 #### Scenario: Confirm with the right permission
 
@@ -53,6 +53,11 @@ A proposal SHALL identify the requested action, target, requested changes, curre
 
 - **WHEN** an administrator deletes a conversation in which a proposal awaits staff
 - **THEN** the conversation is gone, and the proposals of the same shopper's other conversation are there
+
+#### Scenario: A contact with a proposal is deleted
+
+- **WHEN** an administrator deletes a contact in whose conversation a proposal awaits staff
+- **THEN** the contact and the conversation are gone, and the proposals of another shopper's conversation are there
 
 #### Scenario: AI item edit is reviewed and verified by the shopper
 

@@ -105,6 +105,12 @@ function expectRuns(pinned) {
   for (const container of containers) expect(container.Image, `${container.Name} runs ${pinned}`).toBe(id);
 }
 const serviceOf = container => container.Config.Labels['com.docker.compose.service'];
+// The jobs the workers have scheduled, by name.
+const scheduled = () =>
+  run(`${call} compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli smembers cron_jobs:default'`)
+    .split('\n')
+    .map(key => key.replace('cron_job:default:', ''))
+    .sort();
 const psql = sql => run(`${call} compose exec -T postgres psql --no-align --tuples-only --username=postgres --dbname=chatwoot_production --command ${quote(sql)}`);
 
 // Nothing of an instance is on the machine: no environment file, no container
@@ -821,8 +827,10 @@ test('Failed upgrade is rolled back', async () => {
   test.setTimeout(minutes(40));
   await forgetAlarms();
   const pinned = envValue('HELPDESK_IMAGE');
+  const jobs = scheduled();
+  expect(jobs).toContain('inclamo_sla_check_job');
   // The broken release runs its migrations (one more table) and then never
-  // answers its health page.
+  // answers its health page. Its workers start, with one more scheduled job.
   const attempt = script(`${deploy('upgrade.sh')} ${env.INSTALL_BROKEN_TAG}`);
   expect(attempt.status).not.toBe(0);
   expect(attempt.output).toContain('the helpdesk did not become healthy');
@@ -835,6 +843,8 @@ test('Failed upgrade is rolled back', async () => {
   expect(psql("SELECT to_regclass('public.install_test_markers') IS NULL")).toBe('t');
   await expectPhotoOpens();
   await expectStoreReads();
+  // The schedule is the release's own again.
+  await expect.poll(scheduled, { timeout: minutes(2), intervals: [3_000] }).toEqual(jobs);
   const texts = await alarms();
   const alarm = texts.find(text => text.includes('Upgrade to'));
   expect(alarm, texts.join(' | ')).toBeTruthy();
@@ -881,8 +891,21 @@ test('Upgrade to a newer tag', async ({ page }) => {
 // Restore
 // =============================================================================
 
+// What an instance that works with a store app has set, invented: its sign-up
+// page is open, and it keeps a journal of erasures.
+const withStoreApp = {
+  INCLAMO_APP_PROVISIONING_SECRET: 'install-test-secret-0123456789abcdef0123456789abcdef',
+  INCLAMO_SIGNUP_EMAIL: 'true',
+  INCLAMO_ERASURE_JOURNAL_PATH: '/app/storage/erasures.jsonl',
+};
+const setEnv = values => {
+  for (const [name, value] of Object.entries(values)) run(`${call} set_env_value ${name} ${quote(value)}`);
+};
+
 test('Restore into an empty installation', async ({ page }) => {
   test.setTimeout(minutes(40));
+  // What the restore does with these is looked at by the next test.
+  setEnv(withStoreApp);
   const backup = script(deploy('backup.sh'));
   expect(backup.status).toBe(0);
   const pinned = envValue('HELPDESK_IMAGE');
@@ -898,6 +921,7 @@ test('Restore into an empty installation', async ({ page }) => {
   const restore = script(`${deploy('restore.sh')} --identity ${quote(env.INSTALL_IDENTITY)}`, { env: target });
   expect(restore.status).toBe(0);
   expect(restore.output).toContain(`backup ${latest} is restored`);
+  remember({ restored: restore.output });
   expect(envValue('HELPDESK_IMAGE')).toBe(pinned);
   expect(run(`stat --format '%a %U' ${quote(places().envFile)}`)).toBe('600 root');
   await expectHealthy();
@@ -912,6 +936,20 @@ test('Restore into an empty installation', async ({ page }) => {
   await expectStoreReads();
   await page.goto(`${origin}/installation/onboarding`);
   await expect(page).toHaveURL(/\/app\/login/);
+});
+
+test('Restore of an instance that works with a store app', async () => {
+  test.setTimeout(minutes(10));
+  const { restored } = state();
+  expect(Number(psql('SELECT last_value FROM accounts_id_seq'))).toBeGreaterThan(1_000_000);
+  expect(envValue('INCLAMO_SIGNUP_EMAIL')).toBe('false');
+  expect(restored).toContain('Before anybody signs up, run inclamo:erasure:reapply:');
+  expect(restored).toContain('Afterwards set INCLAMO_SIGNUP_EMAIL to true');
+
+  // The tests that follow know an instance without a store app.
+  setEnv(Object.fromEntries(Object.keys(withStoreApp).map(name => [name, ''])));
+  run(`${call} compose up --detach`);
+  await expectHealthy();
 });
 
 // =============================================================================

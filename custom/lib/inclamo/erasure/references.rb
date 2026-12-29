@@ -115,7 +115,7 @@ module Inclamo
       # The overlay's tables whose rows hold back what `column` names, and so are
       # deleted before it: an account's by Erasure::Store, and by
       # Custom::DeleteObjectJob for every other way; one conversation's or one
-      # inbox's by that job.
+      # inbox's by that job, one contact's by Custom::Concerns::Contact.
       def holding(column)
         LIST.select { |table, columns| columns[column] == :restrict && KEPT.exclude?(table) }.keys
       end
@@ -128,6 +128,21 @@ module Inclamo
       # back, unless others are named.
       def delete_rows(account_id, tables = holding_account)
         tables.each { |table| delete_named(table, 'account_id', connection.quote(Integer(account_id))) }
+      end
+
+      # Deletes the rows that hold back `record`, or what Chatwoot destroys with
+      # it: an account, an inbox, a contact or a conversation. Nothing holds back
+      # anything else.
+      def delete_rows_holding(record)
+        case record
+        when ::Account
+          delete_rows(record.id)
+        when ::Inbox, ::Contact
+          delete_rows_of('conversation_id', record.conversations)
+          delete_rows_of('contact_inbox_id', record.contact_inboxes)
+        when ::Conversation
+          delete_rows_of('conversation_id', ::Conversation.where(id: record.id))
+        end
       end
 
       # Deletes the rows that hold back any of `records`, a relation of what

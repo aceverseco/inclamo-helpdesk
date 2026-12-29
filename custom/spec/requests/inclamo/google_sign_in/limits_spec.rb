@@ -66,6 +66,16 @@ RSpec.describe 'Sign-in with Google: limits', type: :request do
     expect(at_google?).to be(true)
   end
 
+  it 'counts the /64 network of an IPv6 address, which one visitor has to themselves' do
+    30.times { |number| start(from: "2001:db8:1:1::#{(number + 1).to_s(16)}") }
+    expect(at_google?).to be(true)
+
+    start(from: '2001:db8:1:1:ffff:ffff:ffff:ffff')
+    expect_refused
+    start(from: '2001:db8:1:2::1')
+    expect(at_google?).to be(true)
+  end
+
   it 'counts nothing but attempts: not a HEAD, not the way back, and nothing while it is closed' do
     40.times do
       head GoogleSignInRequests::START, headers: { 'REMOTE_ADDR' => '203.0.113.9' }

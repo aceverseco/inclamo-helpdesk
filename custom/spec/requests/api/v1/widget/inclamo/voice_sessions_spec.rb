@@ -535,5 +535,22 @@ RSpec.describe 'Website widget voice sessions', type: :request do
         expect(given.call('198.51.100.1')).to have_been_made.once
       end
     end
+
+    it 'counts the /64 network of an IPv6 address, which one visitor has to themselves, and gives the AI service the whole address' do
+      stub = stub_service
+      with_modified_env INCLAMO_WIDGET_VOICE_SESSION_LIMIT: '2' do
+        %w[2001:db8:1:1::1 2001:db8:1:1::2].each do |address|
+          ask(address: address)
+          expect(response).to have_http_status(:created)
+          expect(a_request(:post, service_url).with { |request| JSON.parse(request.body).dig('visitor', 'ip') == address }).to have_been_made.once
+        end
+        ask(address: '2001:db8:1:1:ffff:ffff:ffff:ffff')
+        expect(response).to have_http_status(:too_many_requests)
+        expect(stub).to have_been_requested.twice
+
+        ask(address: '2001:db8:1:2::1')
+        expect(response).to have_http_status(:created)
+      end
+    end
   end
 end

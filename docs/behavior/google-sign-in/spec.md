@@ -114,7 +114,7 @@ A user with two-factor authentication SHALL be asked for the code before a sessi
 
 ### Requirement: Attempts are limited and recorded without personal data
 
-The helpdesk SHALL accept at most 30 attempts from one network address in 5 minutes. It SHALL write one log line for each attempt that came back from Google, with the outcome and, when there are any, the numbers of the user and the account. No log SHALL hold an e-mail, a name, Google's answer, a token, a link or a secret.
+The helpdesk SHALL accept at most 30 attempts from one network address in 5 minutes. An IPv6 address SHALL count by its network (/64), which one visitor has to themselves. It SHALL write one log line for each attempt that came back from Google, with the outcome and, when there are any, the numbers of the user and the account. No log SHALL hold an e-mail, a name, Google's answer, a token, a link or a secret.
 
 #### Scenario: Too many attempts
 

@@ -12,7 +12,9 @@
 # When the migrations fail or the helpdesk does not become healthy, the
 # previous image and the dump taken after intake stopped are put back, the
 # stack is started and the alarm names the failed tag. Migrations are not
-# rolled back: Chatwoot's are not all reversible.
+# rolled back: Chatwoot's are not all reversible. The workers' schedule starts
+# empty of the overlay's jobs either way, and the worker that starts writes its
+# own.
 set -euo pipefail
 # shellcheck source=deploy/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -52,14 +54,30 @@ rm -rf "$work"
 mkdir -p "$work"
 : > "$log"
 
+# Takes the overlay's own jobs out of the workers' schedule, which is in Redis.
+# A worker writes every job of its release there each time it starts
+# (custom/config/overlay.rb) and removes none, so a release that went back
+# would be asked every minute for jobs it does not have. Done with Redis's own
+# client, since the image at hand may be the one that failed.
+clear_schedule() {
+  compose exec -T redis sh -c '
+    export REDISCLI_AUTH="$REDIS_PASSWORD"
+    redis-cli smembers cron_jobs:default | grep "^cron_job:default:inclamo_" | while read -r job; do
+      redis-cli srem cron_jobs:default "$job"
+      redis-cli del "$job" "$job:enqueued" "$job:jid_history"
+    done' < /dev/null >> "$log" 2>&1 || warn 'the schedule of the workers could not be cleared: jobs of another release may stay in it'
+}
+
 say 'stopping the helpdesk and its workers'
 compose stop rails sidekiq >> "$log" 2>&1
+clear_schedule
 
 # From here on a failure puts the previous image and this dump back.
 roll_back() {
   local reason=$1 state='is running again'
   warn "the upgrade to $tag failed ($reason): returning to $previous and the pre-upgrade database"
   compose stop rails sidekiq >> "$log" 2>&1 || true
+  clear_schedule
   set_env_value HELPDESK_IMAGE "$previous"
   if [ -s "$work/database.dump" ]; then
     {

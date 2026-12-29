@@ -289,9 +289,14 @@ restore test and waits for the health page. Users sign in with their
 passwords; conversations, attachments and the store connection are there; no
 onboarding is offered.
 
-An installation that works with a store app has two commands to run next, before
-anybody signs up or the app sends anything, and `deploy/restore.sh` says so at its
-end: [After a restore](app-provisioning-setup.md#after-a-restore).
+Where the installation works with a store app, the restore also numbers new accounts
+past those the app may hold and has the app told of the website accounts again. It
+does so before the web server starts, so nobody signs up before it. One thing is left
+to you when you keep a journal of erasures: put its newest copy in its place and run
+the command that erases again what the backup brought back. Until then the page where
+people sign up stays closed; the restore says at its end what to run and which
+settings open the page again:
+[After a restore](app-provisioning-setup.md#after-a-restore).
 
 Without the restore key it stops before touching anything, and it never
 restores over an existing installation. Take the key off the machine when it
@@ -342,6 +347,11 @@ polled for up to five minutes; a restore test.
 - When the migrations fail or the helpdesk does not become healthy, the
   previous image and the dump taken after the helpdesk stopped are put back,
   the stack is started, and the alarm names the failed tag.
+- The schedule of the background jobs is kept in Redis, which neither the dump nor
+  the image brings back. The script takes this product's jobs out of it while the
+  helpdesk is stopped, before an upgrade and before a rollback, and the worker that
+  starts writes those of its own release. So a job of the newer release does not stay
+  behind for an older one.
 
 The helpdesk does not take messages for the length of the upgrade (minutes).
 A rollback returns to the database of that moment; migrations are not run
@@ -375,7 +385,9 @@ Two things raise the alarm, and both are needed:
   and when people made as many accounts in a day as you let them, asked for as many
   letters, or a letter to one of them could not be sent
   ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)), or
-  one that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already).
+  one that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already),
+  and when one account used its letters of the day up
+  ([Letters per account](app-provisioning-setup.md#letters-per-account)).
 
 ## Checklist for each new machine
 

@@ -76,6 +76,11 @@ Rails.application.config.to_prepare do
   # A new user over the account's limit is refused with the plan's text in
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
+  # The letters Chatwoot sends without asking for the account's limit of them
+  # (Inclamo::AccountLetters).
+  ConversationReplyMailer.prepend(Inclamo::AccountLetters::Receivers)
+  User.prepend(Inclamo::AccountLetters::Confirmations)
+  AdministratorNotifications::AccountNotificationMailer.prepend(Inclamo::AccountLetters::RuleNotices)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
   # teams and conversations is queued once the leaving is committed. Queued
   # inside a transaction that is then undone (Inclamo::Provisioning::Claim), it
