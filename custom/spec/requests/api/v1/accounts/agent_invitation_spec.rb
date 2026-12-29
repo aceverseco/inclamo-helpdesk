@@ -144,10 +144,12 @@ RSpec.describe 'Adding a person to an account', type: :request do
   it 'asks a person who never confirmed the e-mail as it asks anybody, by our letter alone' do
     pending = create(:user, email: 'pending@example.test', skip_confirmation: false)
     before = stored(pending)
-    ActionMailer::Base.deliveries.clear
+    # The letter of their registration, from before.
+    clear_enqueued_jobs
 
     expect(add_agent(own, 'pending@example.test')).to have_http_status(:accepted)
-    perform_enqueued_jobs
+    expect(enqueued_jobs.pluck(:job)).not_to include(ActionMailer::MailDeliveryJob)
+    send_invitations
 
     expect(own.users).to contain_exactly(mallory)
     expect(stored(pending)).to eq(before)

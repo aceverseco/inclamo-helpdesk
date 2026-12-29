@@ -27,6 +27,9 @@ RSpec.describe 'A changed address of a user', type: :request do
     ActionMailer::Base.delivery_method = previous
   end
 
+  # A test environment has no built assets, whose addresses the page names.
+  before { allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" } }
+
   after { Redis::Alfred.scan_each(match: 'INCLAMO_NEW_ADDRESS_LETTERS::*') { |key| Redis::Alfred.delete(key) } }
 
   def with_letters(&)
