@@ -6,12 +6,14 @@ require 'net/smtp'
 # website-sign-up, Inclamo::WebsiteSignUp). The page has answered already, and
 # the same to everybody: whether the e-mail is known is looked up here only.
 #
-# A person whose user confirmed the e-mail, or whose mailbox has a website
-# account, gets the login page; anybody else gets the link that makes an
-# account. So does one whose user never confirmed it: anybody can invite an
-# e-mail that is not theirs, and would keep its owner from signing up. No link
-# goes while the day's accounts are made: the page has said so by then, unless
-# the last of them was made since.
+# A person with an account of their own, or whose mailbox has a website account,
+# gets the login page; anybody else gets the link that makes an account. Two
+# letters bring it: one to a user who confirmed the e-mail and has none, such as
+# an invited colleague, who signs in with the password they have, and one to
+# everybody else. A user who never confirmed it is a new person: anybody can
+# invite an e-mail that is not theirs, and would keep its owner from signing up.
+# No link goes while the day's accounts are made: the page has said so by then,
+# unless the last of them was made since.
 #
 # The job is given the name the registration waits under and nothing of what it
 # holds, and it writes nothing personal: of an error only its class and the mail
@@ -65,20 +67,27 @@ class Inclamo::WebsiteSignUp::LetterJob < ApplicationJob
 
   def send_letter(registration)
     email = registration.email
-    if known?(email)
+    if account?(registration)
       sign_up::Mailer.known_person(email, registration.language).deliver_now
       :letter_to_known
     elsif sign_up::DailyLimit.full?
       sign_up::DailyLimit.alarm
       :too_many_today
+    elsif registration.user?
+      sign_up::Mailer.person_with_user(email, registration.language, registration.link).deliver_now
+      :letter_to_user
     else
       sign_up::Mailer.new_person(email, registration.language, registration.link).deliver_now
       :letter_to_new
     end
   end
 
-  def known?(email)
-    User.from_email(email)&.confirmed? || Inclamo::WebsiteAccount.of_mailbox(email).present?
+  # What is asked of a person who comes back from Google too
+  # (Inclamo::WebsiteSignUp::Admission).
+  def account?(registration)
+    email = registration.email
+    (registration.user? && Inclamo::Provisioning::WebsiteAccountForProvedEmail.own_account_of(User.from_email(email)).present?) ||
+      Inclamo::WebsiteAccount.of_mailbox(email).present?
   end
 
   def words_of(error)

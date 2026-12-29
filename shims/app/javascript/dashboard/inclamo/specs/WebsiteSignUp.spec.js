@@ -1,20 +1,29 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { createStore } from 'vuex';
+import { useAlert } from 'dashboard/composables';
 import Login from 'v3/views/login/Index.vue';
 import routes from 'v3/views/routes';
+import { setLanguage } from '../i18n';
+import { websiteSignUpMessage } from '../websiteSignUp';
 
 // The login page's link to the helpdesk's own sign-up page
-// (docs/behavior/website-sign-up): only while the operator has it open. The
-// page itself is drawn by the server.
-const open = async config => {
+// (docs/behavior/website-sign-up): only while the operator has it open; and the
+// line for a person whom the link of a letter sent there. The sign-up page
+// itself is drawn by the server.
+vi.mock('dashboard/composables', async original => ({ ...(await original()), useAlert: vi.fn() }));
+
+const Field = { name: 'FormInput', template: '<label><slot /></label>' };
+
+const open = async (config, address = '/app/login') => {
   window.globalConfig = config;
-  const router = createRouter({ history: createMemoryHistory(), routes: routes.filter(route => ['login', 'auth_signup'].includes(route.name)) });
-  router.push('/app/login');
+  const pages = ['login', 'auth_signup', 'auth_reset_password'];
+  const router = createRouter({ history: createMemoryHistory(), routes: routes.filter(route => pages.includes(route.name)) });
+  router.push(address);
   await router.isReady();
   const store = createStore({ modules: { globalConfig: { namespaced: true, getters: { get: () => ({ installationName: 'Inclamo' }) } } } });
   const wrapper = mount({ template: '<router-view />' }, {
-    global: { plugins: [router, store], stubs: { FormInput: true, NextButton: true, Icon: true } },
+    global: { plugins: [router, store], stubs: { FormInput: Field, NextButton: true, Icon: true } },
   });
   await flushPromises();
   return wrapper.findComponent(Login);
@@ -60,5 +69,34 @@ describe('The way to the sign-up page on the login page', () => {
     const both = await open({ INCLAMO_WEBSITE_SIGN_UP: true });
     expect(ours(both).exists()).toBe(true);
     expect(chatwoots(both).exists()).toBe(false);
+  });
+});
+
+describe('The line for a person whose account is ready', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.chatwootConfig = { signupEnabled: 'false', allowedLoginMethods: ['email'] };
+  });
+  afterEach(() => {
+    setLanguage('en');
+    delete window.globalConfig;
+    delete window.chatwootConfig;
+  });
+
+  // "Forgot your password?" stands there for one who has none.
+  it.each([
+    ['en', 'Your account is ready. Sign in with the password you have.'],
+    ['uk', 'Ваш акаунт готовий. Увійдіть із паролем, який у вас уже є.'],
+  ])('says it beside the ordinary form (%s)', async (language, text) => {
+    setLanguage(language);
+    const page = await open({ INCLAMO_WEBSITE_SIGN_UP: true }, '/app/login?error=account-ready');
+
+    expect(useAlert.mock.calls).toEqual([[text, { duration: 6000 }]]);
+    expect(page.find('form').exists()).toBe(true);
+    expect(page.find('a[href="/app/auth/reset/password"]').exists()).toBe(true);
+  });
+
+  it('is said for nothing else', () => {
+    expect(['no-account-found', 'google-failed', 'constructor', '', undefined].map(websiteSignUpMessage)).toEqual(Array(5).fill(undefined));
   });
 });

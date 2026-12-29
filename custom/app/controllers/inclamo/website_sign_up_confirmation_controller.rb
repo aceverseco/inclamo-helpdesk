@@ -2,9 +2,9 @@
 
 # What the link in a sign-up letter opens (capability website-sign-up,
 # Inclamo::WebsiteSignUp::Confirmation): a page that names the website and the
-# e-mail, asks for a password and says that its button accepts the terms, and the
-# account made from it. While signing up by e-mail is closed neither address is
-# known (custom/config/routes.rb).
+# e-mail, asks a new person for a name and a password and says that its button
+# accepts the terms, and the account made from it. While signing up by e-mail is
+# closed neither address is known (custom/config/routes.rb).
 #
 # The link's secret never reaches the router or the request log:
 # InclamoSecretPath takes it out of the path, marks every answer here not to be
@@ -37,13 +37,13 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
 
   def create
     @secret = field(:secret)
-    confirmation = sign_up::Confirmation.new(@secret, field(:password), field(:terms_version))
+    confirmation = sign_up::Confirmation.new(@secret, name: field(:name), password: field(:password), terms_version: field(:terms_version))
     @registration = confirmation.registration
     result = confirmation.call
     case result.outcome
     when :signed_in then start_session(result)
-    when :known, :second_factor then go_to_login_page(result.outcome, result)
-    when :terms_changed then draw notice: :terms_changed, status: refused(:terms_changed)
+    when :known, :second_factor, :asked_to_sign_in then go_to_login_page(result.outcome, result)
+    when :terms_changed, :name_missing then draw notice: result.outcome, status: refused(result.outcome)
     when :password_refused then draw notice: :password_refused, lacking: result.lacking, status: refused(:password_refused)
     when :not_made then shown_again(:not_made)
     else turn_away(result.outcome)
@@ -91,7 +91,7 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
   end
 
   def draw(notice: nil, lacking: [], minutes: nil, status: :ok)
-    page = { registration: registration, secret: @secret, notice: notice, lacking: lacking, minutes: minutes }
+    page = { registration: registration, secret: @secret, name: field(:name), notice: notice, lacking: lacking, minutes: minutes }
     I18n.with_locale(registration.language) { render 'inclamo/website_sign_up/confirm', formats: [:html], status: status, locals: page }
   end
 
@@ -100,16 +100,16 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
   # one who is signed in still.
   def turn_away(outcome)
     sign_up.note outcome
-    page = outcome == :link_used ? Inclamo::GoogleSignIn.login_page : sign_up.page_after(outcome, language: registration&.language)
+    page = outcome == :link_used ? sign_up::LOGIN_PAGE : sign_up.page_after(outcome, language: registration&.language)
     head :found, location: page
   end
 
-  # A session this browser still has may be another user's, and the login page
-  # would not be shown to it.
+  # With the word that the account is ready. A session this browser still has may
+  # be another user's, and the login page would not be shown to it.
   def go_to_login_page(outcome, result)
     cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
     note outcome, result
-    head :found, location: Inclamo::GoogleSignIn.login_page
+    head :found, location: sign_up::LOGIN_PAGE
   end
 
   # An ordinary session of the dashboard, as the way back from Google gives one

@@ -38,7 +38,7 @@ On a hosted installation Chatwoot's own registration SHALL create no user and no
 
 ### Requirement: The sign-up page is ours
 
-The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open.
+The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website. It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open.
 
 #### Scenario: A visitor with a Ukrainian browser
 
@@ -49,6 +49,11 @@ The page SHALL carry the product's name and look, SHALL be shown in English or U
 
 - **WHEN** a visitor enters something that is not a website's address and continues
 - **THEN** the page says so, keeps what was entered, and nobody is sent to Google
+
+#### Scenario: A website in another alphabet
+
+- **WHEN** a person asks for an account for `магазин.укр/каталог` by e-mail, opens the link and sets a name and a password
+- **THEN** the letter's page names `https://магазин.укр`, and they are administrator of the account "магазин.укр" with the chat of that website
 
 ### Requirement: The terms are accepted before and the acceptance is kept
 
@@ -161,7 +166,7 @@ Every attempt to sign up SHALL pass the captcha before the person is sent to Goo
 
 ### Requirement: Attempts are recorded without personal data
 
-The helpdesk SHALL write one log line for each attempt to sign up that came back from Google and each one it refused before, and by e-mail one for each request for a letter, for what became of the letter and for each password sent, with the outcome and, when there are any, the numbers of the user and the account. When an account could not be made, a line of its own SHALL name the kind of the error besides. No line SHALL hold an email, also not as a digest anybody can make, a name, a website's address, Google's answer or a secret, and neither SHALL the request log. No picture SHALL be looked up by the email of a person who signed up on the page.
+The helpdesk SHALL write one log line for each attempt to sign up that came back from Google and each one it refused before, and by e-mail one for each request for a letter, for what became of the letter and for each press on the letter's page, with the outcome and, when there are any, the numbers of the user and the account. When an account could not be made, a line of its own SHALL name the kind of the error besides. No line SHALL hold an email, also not as a digest anybody can make, a name, a website's address, Google's answer or a secret, and neither SHALL the request log. No picture SHALL be looked up by the email of a person who signed up on the page.
 
 #### Scenario: An outcome is looked up
 
@@ -184,7 +189,7 @@ Signing up by e-mail SHALL be possible only when the shared conditions of websit
 
 ### Requirement: Nothing exists before the e-mail is proved
 
-After the person gave a website and an e-mail, accepted the terms and passed the captcha, the helpdesk SHALL send a letter with a one-time link to that e-mail and SHALL create no user and no account. It SHALL NOT ask for a password at this step. The registration SHALL be forgotten 24 hours after it was made.
+After the person gave a website and an e-mail, accepted the terms and passed the captcha, the helpdesk SHALL send a letter with a one-time link to that e-mail and SHALL create no user and no account. It SHALL NOT ask for a name or a password at this step. The registration SHALL be forgotten 24 hours after it was made.
 
 #### Scenario: A stranger enters somebody else's e-mail
 
@@ -196,14 +201,14 @@ After the person gave a website and an e-mail, accepted the terms and passed the
 - **WHEN** the link is opened 25 hours after the request
 - **THEN** nothing is created and the page offers to start again
 
-### Requirement: The link makes the account once a password is set
+### Requirement: The link makes the account once a name and a password are set
 
-Opening the link SHALL only show a page that names the website and the e-mail, asks for a password, links to the terms and the privacy policy, and says that its button accepts them. Sending that page with a password the helpdesk accepts SHALL make what sign-up with Google makes, a website account as [website-account](../website-account/spec.md) describes it, with the version of the terms that page showed and the moment it was sent, SHALL use the link up, and SHALL sign the person in. A password the helpdesk refuses SHALL leave the link usable, and so SHALL a page that showed another version of the terms than the current one. The user SHALL be called by their e-mail until they give a name.
+Opening the link SHALL only show a page that names the website and the e-mail, asks for a name and a password, says that visitors of the website see the name in the chat, links to the terms and the privacy policy, and says that its button accepts them. Sending that page with a name and a password the helpdesk accepts SHALL make what sign-up with Google makes, a website account as [website-account](../website-account/spec.md) describes it, with the version of the terms that page showed and the moment it was sent, SHALL use the link up, and SHALL sign the person in. A missing name and a password the helpdesk refuses SHALL leave the link usable, and so SHALL a page that showed another version of the terms than the current one. The user SHALL be called by the name they gave, as plain text wherever it is shown, and never by their e-mail, as [website-account](../website-account/spec.md) says.
 
 #### Scenario: A new person
 
-- **WHEN** a person asks for an account for `example.com`, opens the link and sets a password
-- **THEN** they are signed in as administrator of the account "example.com", and later sign in on the login page with that e-mail and password
+- **WHEN** a person asks for an account for `example.com`, opens the link and sets a name and a password
+- **THEN** they are signed in under that name as administrator of the account "example.com", and later sign in on the login page with that e-mail and password
 
 #### Scenario: The owner of the mailbox reads what they accept
 
@@ -225,6 +230,11 @@ Opening the link SHALL only show a page that names the website and the e-mail, a
 - **WHEN** the person sends a password the helpdesk refuses
 - **THEN** the page says what is missing, nothing is created, and the next password on the same page works
 
+#### Scenario: The name is missing
+
+- **WHEN** the person sends a password without a name
+- **THEN** the page asks for the name, nothing is created, and the same page works with one
+
 #### Scenario: Sent twice
 
 - **WHEN** the person presses the button twice
@@ -237,20 +247,29 @@ Opening the link SHALL only show a page that names the website and the e-mail, a
 
 ### Requirement: An invitation that was never opened does not stand in the way
 
-An e-mail whose user never confirmed it SHALL be treated as a new person's: the letter SHALL carry the link, and sending the password SHALL first make that user safe as [app-provisioned-account](../app-provisioned-account/spec.md) says for an unconfirmed user, then set the password and create an account of their own. Memberships they were invited to SHALL stay. The password SHALL NOT be set on a user who confirmed the e-mail before.
+An e-mail whose user never confirmed it SHALL be treated as a new person's: the letter SHALL carry the link, and sending the name and the password SHALL first make that user safe as [app-provisioned-account](../app-provisioned-account/spec.md) says for an unconfirmed user, then set both and create an account of their own. Memberships they were invited to SHALL stay. The password SHALL NOT be set on a user who confirmed the e-mail before.
 
 #### Scenario: A stranger invited the address
 
-- **WHEN** an administrator of another account added a person's e-mail as an agent, no letter was opened, and that person signs up by e-mail for `example.com` and sets a password
+- **WHEN** an administrator of another account added a person's e-mail as an agent, no letter was opened, and that person signs up by e-mail for `example.com` and sets a name and a password
 - **THEN** they are administrator of a new account "example.com", sign in with the password they set and with no other, and are still an agent of the other account
+
+### Requirement: A user without an account of their own needs the button only
+
+A user who confirmed the e-mail and has no account of their own, as [website-account](../website-account/spec.md) defines it, SHALL get a letter with a link too, which says that they sign in with the password they have. Its page SHALL name the website and the e-mail, link to the terms and say that the button accepts them, and SHALL ask for neither a name nor a password. The button SHALL make the account and use the link up as for a new person, within the same numbers, and SHALL give no session and change nothing of the user: not the name, the password or the second factor. It SHALL send them to the login page, which SHALL say that the account is ready and that they sign in with the password they have, and has the way to set another.
+
+#### Scenario: An invited colleague asks for an account of their own
+
+- **WHEN** a person who works as an invited agent of another account asks by e-mail for an account for `example.com`, opens the link and presses the button
+- **THEN** the login page says that the account is ready, nobody is signed in before they enter the password they have, and then they are administrator of the account "example.com" and still an agent of the other account
 
 ### Requirement: The answer does not tell who is known
 
-The page SHALL give the same answer, in words and in kind, whether or not a user has the e-mail. When a user who confirmed it has it, the letter SHALL say that they already have a user and how to sign in, and SHALL carry no link that creates or changes anything.
+The page SHALL give the same answer, in words and in kind, whether or not a user has the e-mail. When a user with an account of their own has it, the letter SHALL say that they already have one and how to sign in, and SHALL carry no link that creates or changes anything.
 
 #### Scenario: A known e-mail
 
-- **WHEN** a visitor enters the e-mail of an existing user
+- **WHEN** a visitor enters the e-mail of a user who has an account of their own
 - **THEN** the page says the same as for an unknown e-mail, and the user gets a letter with the address of the login page
 
 ### Requirement: One mailbox has one website account
@@ -274,7 +293,7 @@ An account made on the page, with Google or by e-mail, SHALL open on its setup, 
 #### Scenario: From the sign-up to the first answer
 
 - **WHEN** a person signs up by e-mail for `example.com`, puts the code their setup gives on a page of their website, and a visitor writes there
-- **THEN** the store app has been told of the account once, with its website and nothing of the person, the message is in the person's dashboard, and the visitor reads the person's answer
+- **THEN** the store app has been told of the account once, with its website and nothing of the person, the message is in the person's dashboard, and the visitor reads the person's answer under the name the person gave, and their e-mail nowhere
 
 ### Requirement: Letters are limited and their failure is seen
 
@@ -297,9 +316,9 @@ The helpdesk SHALL send at most 3 sign-up letters an hour to one address, whoeve
 
 ### Requirement: The link and the e-mail stay out of the logs
 
-The link's secret part SHALL NOT be written to any record or log, and SHALL NOT be passed on to another site when the person follows a link from the page. The e-mail, also as a digest anybody can make, and the password SHALL NOT be written to a log.
+The link's secret part SHALL NOT be written to any record or log, and SHALL NOT be passed on to another site when the person follows a link from the page. The e-mail, also as a digest anybody can make, the name and the password SHALL NOT be written to a log.
 
 #### Scenario: The link is opened
 
-- **WHEN** a person opens the link and sets a password
-- **THEN** the helpdesk's log shows that a registration was completed, and holds neither the secret part, nor the e-mail, nor the password
+- **WHEN** a person opens the link and sets a name and a password
+- **THEN** the helpdesk's log shows that a registration was completed, and holds neither the secret part, nor the e-mail, nor the name, nor the password

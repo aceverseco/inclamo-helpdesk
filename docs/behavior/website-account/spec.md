@@ -10,7 +10,7 @@ page where the operator opened it ([website-sign-up](../website-sign-up/spec.md)
 
 ### Requirement: A website account is made whole
 
-When a website account is made for a person whose email was just proved, the helpdesk SHALL create, all together or not at all: a confirmed user with that email and the name given (the email when none is given) when no user has it; an account named after the website's host, in the language given; the person as its administrator; the website inbox every new hosted account starts with (`default-website-widget`), for that website; and the record of how it was made. No letter SHALL be sent. A new user SHALL have no password anybody knows, unless the person chose one with a link sent to that email. A user who never confirmed the email SHALL first be made safe as `app-provisioned-account` says for an unconfirmed user. The account SHALL open in the dashboard without Chatwoot's first-run questions.
+When a website account is made for a person whose email was just proved, the helpdesk SHALL create, all together or not at all: a confirmed user with that email and the name given when no user has it; an account named after the website's host, in the letters people write it with, and in the language given; the person as its administrator; the website inbox every new hosted account starts with (`default-website-widget`), for that website; and the record of how it was made. No letter SHALL be sent. A new user SHALL have no password anybody knows, unless the person chose one with a link sent to that email. A user who never confirmed the email SHALL first be made safe as `app-provisioned-account` says for an unconfirmed user. The account SHALL open in the dashboard without Chatwoot's first-run questions. Visitors of the website see what the person is called, so it SHALL never be their email: when no name is given, or the email for one, it SHALL be the part of the email before the @.
 
 #### Scenario: A new person
 
@@ -66,12 +66,17 @@ The helpdesk SHALL keep, for each website account, who it was made for, when, wh
 
 ### Requirement: The operator can make a website account
 
-On a hosted installation (one with the store app's shared secret) the operator SHALL be able to make a website account by a command on the server, whether or not sign-up is open. The record SHALL say that the operator made it, and name no terms. The command SHALL answer with the account's number and, for a person without a password, a link to set one, which works once and SHALL NOT be written to any log. Elsewhere it SHALL be refused.
+On a hosted installation (one with the store app's shared secret) the operator SHALL be able to make a website account by a command on the server, whether or not sign-up is open. It SHALL ask for the person's name, which visitors see, and make nothing without one. The record SHALL say that the operator made it, and name no terms. The command SHALL answer with the account's number and, for a person without a password, a link to set one, which works once and SHALL NOT be written to any log. Elsewhere it SHALL be refused.
 
 #### Scenario: Our own account before the opening
 
 - **WHEN** sign-up is closed and the operator runs the command for an address of their team and a website
 - **THEN** the account exists as sign-up would make it, and the person sets a password with the link and signs in
+
+#### Scenario: The name is missing
+
+- **WHEN** the operator runs the command without a name
+- **THEN** nothing is made, and the answer says that visitors see the name and how to give it
 
 #### Scenario: A self-hosted installation
 

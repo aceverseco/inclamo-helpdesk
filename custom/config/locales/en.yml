@@ -495,9 +495,9 @@ en:
     # The page on which a person makes an account without a Shopify store
     # (custom/app/views/inclamo/website_sign_up). `notices` are what it says to
     # a person who comes back to it or whose form stops there, and what the page
-    # for the password says; `password_parts` stand in `password_refused`.
-    # `letters` are the two of Inclamo::WebsiteSignUp::Mailer: the link stands
-    # under the text.
+    # of a letter says; `password_parts` stand in `password_refused`. `letters`
+    # are the three of Inclamo::WebsiteSignUp::Mailer: the link stands under the
+    # text.
     website_sign_up:
       title: Create your Inclamo Helpdesk account
       line: Free for up to 5 people. No card needed.
@@ -509,6 +509,8 @@ en:
       button: Continue with Google
       email: Your e-mail
       email_button: Continue with e-mail
+      name: Your name
+      name_hint: Visitors see it in the chat on your website.
       password: Password
       create: Create account
       shopify: Have a Shopify store? Install the Inclamo app, and the account is made there.
@@ -532,6 +534,7 @@ en:
         email_unreadable: This does not look like an e-mail address. Enter it like name@example.com.
         check_mail: "Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again."
         link_too_old: This link no longer works. Please start again.
+        name_missing: Please enter your name.
         password_refused: "This password cannot be used. It has to have: %{parts}."
       password_parts:
         length: "%{min} to %{max} characters"
@@ -544,6 +547,9 @@ en:
         new_person:
           subject: Finish creating your Inclamo Helpdesk account
           text: "Open this link and choose a password. If you did not ask for an account, ignore this letter: nothing was created."
+        person_with_user:
+          subject: Finish creating your Inclamo Helpdesk account
+          text: "You already sign in to Inclamo Helpdesk with this e-mail. To get an account of your own, open this link and press the button. You will sign in with the password you have. If you did not ask for an account, ignore this letter: nothing was created."
         known_person:
           subject: You already have an Inclamo Helpdesk account
           text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."

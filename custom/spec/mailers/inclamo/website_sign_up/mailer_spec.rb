@@ -3,7 +3,7 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/sign_up_by_email_requests')
 
-# The two letters of signing up by e-mail, in both languages.
+# The three letters of signing up by e-mail, in both languages.
 RSpec.describe Inclamo::WebsiteSignUp::Mailer do
   include_context 'with sign-up by e-mail'
 
@@ -34,6 +34,17 @@ RSpec.describe Inclamo::WebsiteSignUp::Mailer do
                   'Open this link and choose a password. If you did not ask for an account, ignore this letter: nothing was created.', link
     expect_letter described_class.new_person(email, 'uk', secret), 'Завершіть створення акаунта Inclamo Helpdesk',
                   'Відкрийте посилання й придумайте пароль. Якщо ви не просили акаунта, не зважайте на цей лист: нічого не створено.', link
+  end
+
+  it 'gives a user without an account of their own the link, and says that they keep the password they have' do
+    link = "#{ProvisioningRequests::HELPDESK_URL}/inclamo/sign-up/confirm/#{secret}"
+
+    expect_letter described_class.person_with_user(email, 'en', secret), 'Finish creating your Inclamo Helpdesk account',
+                  'You already sign in to Inclamo Helpdesk with this e-mail. To get an account of your own, open this link and press the button. ' \
+                  'You will sign in with the password you have. If you did not ask for an account, ignore this letter: nothing was created.', link
+    expect_letter described_class.person_with_user(email, 'uk', secret), 'Завершіть створення акаунта Inclamo Helpdesk',
+                  'Ви вже входите в Inclamo Helpdesk із цією поштою. Щоб отримати власний акаунт, відкрийте посилання й натисніть кнопку. ' \
+                  'Увійдете з паролем, який уже маєте. Якщо ви не просили акаунта, не зважайте на цей лист: нічого не створено.', link
   end
 
   it 'gives a person who has an account the login page and nothing that makes or changes anything' do

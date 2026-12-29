@@ -111,6 +111,22 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(a_request(:post, WebsiteSignUpRequests::CAPTCHA_URL)).not_to have_been_made
     end
 
+    it 'takes a website in any alphabet, with a path, and shows it back as it was written' do
+      continue_with_google(website: 'https://Магазин.укр/каталог', terms: nil)
+      expect(field('website')['value']).to eq('https://Магазин.укр/каталог')
+
+      continue_with_google(website: 'https://Магазин.укр/каталог')
+      expect(response).to have_http_status(:found)
+      expect(JSON.parse(Redis::Alfred.get(attempt_keys.sole))['carried']).to include('website' => 'https://xn--80aairftm.xn--j1amh')
+    end
+
+    it 'turns back a host that is longer than an account can be made for here, and not at the end of the way' do
+      continue_with_google(website: "#{'a.' * 122}shop")
+
+      expect_shown_again('This does not look like the address of a website. Enter it like example.com.')
+      expect(attempt_keys).to be_empty
+    end
+
     it 'sends nobody on without the tick, and keeps the website' do
       [nil, '0', 'on', ''].each do |tick|
         continue_with_google(terms: tick, lang: 'uk')

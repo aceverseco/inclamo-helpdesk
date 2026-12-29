@@ -1,4 +1,4 @@
-<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the website and the e-mail, asks for a password and says that its button accepts the terms, since a stranger may have asked for the letter. It loads nothing from outside. %>
+<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the website and the e-mail, asks a new person for a name and a password, and says that its button accepts the terms, since a stranger may have asked for the letter. A user who confirmed the e-mail is asked for neither. It loads nothing from outside. %>
 <%
   texts = "inclamo.website_sign_up"
   notice_name = "sign-up-notice"
@@ -16,18 +16,29 @@
     <%= fields.hidden_field :terms_version, value: Inclamo::WebsiteSignUp.terms_version, id: nil, autocomplete: "off" %>
     <div>
       <%= fields.label :website, t("#{texts}.website"), class: "text-label" %>
-      <%= fields.text_field :website, value: registration.website, readonly: true, size: nil, autocomplete: "off", class: ui(:input, "mt-1 min-h-10") %>
+      <%= fields.text_field :website, value: Inclamo::SiteHost.shown(registration.website), readonly: true, size: nil, autocomplete: "off", class: ui(:input, "mt-1 min-h-10") %>
     </div>
     <div>
       <%= fields.label :email, t("#{texts}.email"), class: "text-label" %>
       <%= fields.email_field :email, value: registration.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
     </div>
-    <div>
-      <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
-      <%= fields.password_field :password, required: true, size: nil, autocomplete: "new-password", autofocus: true,
-                                           aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
-                                           class: ui(:input, "mt-1 min-h-10") %>
-    </div>
+    <% unless registration.user? %>
+      <div>
+        <%= fields.label :name, t("#{texts}.name"), class: "text-label" %>
+        <%= fields.text_field :name, value: name, required: true, size: nil, maxlength: Inclamo::Provisioning::PersonName::MAX,
+                                     autocomplete: "name", autofocus: notice != :password_refused,
+                                     aria: { invalid: (true if notice == :name_missing),
+                                             describedby: [(notice_name if notice == :name_missing), "sign-up-name-hint"] },
+                                     class: ui(:input, "mt-1 min-h-10") %>
+        <p id="sign-up-name-hint" class="mt-1 text-sm text-n-slate-11"><%= t("#{texts}.name_hint") %></p>
+      </div>
+      <div>
+        <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
+        <%= fields.password_field :password, required: true, size: nil, autocomplete: "new-password", autofocus: notice == :password_refused,
+                                             aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
+                                             class: ui(:input, "mt-1 min-h-10") %>
+      </div>
+    <% end %>
     <p id="sign-up-terms" class="text-sm">
       <% link = { target: "_blank", rel: "noopener", class: "text-n-blue-11 underline" } %>
       <%= t("#{texts}.accept_by_button_html", button: t("#{texts}.create"),

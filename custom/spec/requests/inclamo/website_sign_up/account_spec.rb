@@ -90,13 +90,17 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       expect(dashboard_session).to be_present
     end
 
-    it 'goes by their email when Google gives no name that reads' do
+    it 'goes by the part of their email before the @ when Google gives no name that reads, or the email for one' do
       sign_up_with_google(name: nil)
-      expect(person.name).to eq(email)
+      expect(person.name).to eq(email.split('@').first)
 
       reset!
       sign_up_with_google(email: 'sam@gmail.com', name: ['Sam'])
-      expect(User.from_email('sam@gmail.com').name).to eq('sam@gmail.com')
+      expect(User.from_email('sam@gmail.com').name).to eq('sam')
+
+      reset!
+      sign_up_with_google(email: 'kim@gmail.com', name: 'kim@gmail.com')
+      expect(User.from_email('kim@gmail.com').name).to eq('kim')
     end
 
     it 'comes in from the login page afterwards' do

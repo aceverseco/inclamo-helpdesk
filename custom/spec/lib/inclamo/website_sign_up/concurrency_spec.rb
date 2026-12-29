@@ -55,7 +55,7 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
   def press(email, host, password = 'OwnPassword1!')
     registrations = Inclamo::WebsiteSignUp::Registration
     link = registrations.waiting(registrations.ask(email, { website: "https://#{host}", language: 'en' })).link
-    confirmation = Inclamo::WebsiteSignUp::Confirmation.new(link, password, '2026-12')
+    confirmation = Inclamo::WebsiteSignUp::Confirmation.new(link, name: 'Alex Example', password: password, terms_version: '2026-12')
     -> { confirmation.call }
   end
 
@@ -97,6 +97,15 @@ RSpec.describe Inclamo::WebsiteSignUp::Admission do
       expect(accounts.sole.name).to eq(hosts.first)
       user = User.where(email: emails.first).sole
       expect([user.valid_password?('OwnPassword1!'), user.valid_password?('AnotherPassword1!')]).to eq([true, false])
+    end
+
+    it 'makes one account for two presses of a user who had none' do
+      create(:user, email: emails.first)
+
+      first, second = both_at_once(press(emails.first, hosts.first, nil), press(emails.first, hosts.last, nil))
+
+      expect([first, second].map(&:outcome)).to eq(%i[asked_to_sign_in known])
+      expect(accounts.sole.name).to eq(hosts.first)
     end
 
     it 'makes one account for two letters to two spellings of one mailbox' do

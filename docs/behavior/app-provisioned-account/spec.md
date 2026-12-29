@@ -48,7 +48,7 @@ The helpdesk SHALL keep at most one account per Shopify store, recognised by the
 
 ### Requirement: The first administrator is the person the app names
 
-The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, the email SHALL serve as the name. When the installation already has a confirmed user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their sessions, their other accounts and their roles in them. When the installation has a user with that email who never confirmed it, the helpdesk SHALL first make that user safe as "An unconfirmed user is made safe before it is given anything" says, and then make them administrator. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
+The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, or the email for one, the part of the email before the @ SHALL serve as the name, since visitors of the store read it. When the installation already has a confirmed user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their sessions, their other accounts and their roles in them. When the installation has a user with that email who never confirmed it, the helpdesk SHALL first make that user safe as "An unconfirmed user is made safe before it is given anything" says, and then make them administrator. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
 
 #### Scenario: A person new to the installation
 
@@ -63,7 +63,7 @@ The administrator SHALL be created with the name and the email the app gives, as
 #### Scenario: The app gives no name
 
 - **WHEN** an account is created for a staff member new to the installation and the app gives no name, or an empty one
-- **THEN** that person is created with their email as their name and is administrator of the new account
+- **THEN** that person is created with the part of their email before the @ as their name and is administrator of the new account
 
 #### Scenario: The email was registered by somebody else
 

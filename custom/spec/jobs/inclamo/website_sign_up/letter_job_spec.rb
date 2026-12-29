@@ -16,12 +16,21 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
     described_class.perform_later Inclamo::WebsiteSignUp::Registration.ask(address, { website: 'https://example.com', language: 'en' })
   end
 
+  # A user with an account of their own, as the store app makes them.
+  def known(address = email)
+    member(create(:account), address)
+  end
+
   # What the letter to the address says it is, nil without one.
   def answer(address = email)
     ActionMailer::Base.deliveries.clear
     ask(address)
     send_letters
     letters(address).sole.subject if letters(address).any?
+  end
+
+  def text_of(letter)
+    letter.body.decoded.force_encoding('UTF-8')
   end
 
   def expect_outcome(outcome, &)
@@ -45,14 +54,24 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
       expect(Inclamo::WebsiteSignUp::Registration.of_link(secret_of(link_in(letters.sole)))).to have_attributes(email: email)
     end
 
-    it 'is a known person\'s for a user who confirmed the address, with or without an account' do
-      create(:user, email: email)
-      member(create(:account), 'sam@example.test')
+    it 'is a known person\'s for a user who has an account of their own, with no link in it' do
+      known
 
       expect_outcome('letter_to_known') { expect(answer).to eq(known_person) }
-      expect(answer('sam@example.test')).to eq(known_person)
 
       expect(sign_up_keys.grep(/LINK/)).to be_empty
+    end
+
+    it 'has the link for a user who confirmed the address and has no account of their own, and changes nothing of theirs' do
+      users = [create(:user, email: email), create(:user, email: 'sam@example.test', account: create(:account), inviter: create(:user))]
+      before = users.map { |user| stored(user) }
+
+      expect_outcome('letter_to_user') { expect(answer).to eq(new_person) }
+      expect(text_of(letters.sole)).to start_with('You already sign in to Inclamo Helpdesk with this e-mail.')
+      expect(Inclamo::WebsiteSignUp::Registration.of_link(secret_of(link_in(letters.sole)))).to have_attributes(email: email)
+      expect_outcome('letter_to_user') { answer('sam@example.test') }
+
+      expect(users.map { |user| stored(user) }).to eq(before)
     end
 
     it 'is a new person\'s for a user nobody confirmed, whom somebody invited' do
@@ -100,9 +119,11 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
 
     it 'is none with a link, and a known person has theirs' do
       expect_outcome('too_many_today') { expect(answer).to be_nil }
+      create(:user, email: 'sam@example.test')
+      expect_outcome('too_many_today') { expect(answer('sam@example.test')).to be_nil }
       expect(sign_up_keys.grep(/LINK|LETTER::/)).to be_empty
 
-      create(:user, email: email)
+      known
       expect(answer).to eq(known_person)
     end
   end
@@ -117,7 +138,7 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
     end
 
     it 'counts those of a known person too, and has a place free again an hour after its letter' do
-      create(:user, email: email)
+      known
       expect(Array.new(4) { answer }).to eq([known_person, known_person, known_person, nil])
 
       places = sign_up_keys.grep(/LETTERS/)

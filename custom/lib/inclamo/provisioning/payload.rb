@@ -30,8 +30,8 @@ module Inclamo
         @shop_domain = read_domain(shop['domain'], address_domain)
         @shop_name = text(shop['name']) || invalid!('shop_name_missing', 'shop.name is absent or empty')
         @admin_email = read_email(admin['email'])
-        # Shopify may give no name: the email stands in for it.
-        @admin_name = text(admin['name']) || @admin_email
+        # Shopify may give no name.
+        @admin_name = PersonName.of(admin['name'], @admin_email)
         invalid!('admin_email_unverified', 'admin.email_verified must be true') unless admin['email_verified'] == true
         @store_access_url = read_url(body['store_access_url'])
         @locale = Provisioning.language(shop['locale'])

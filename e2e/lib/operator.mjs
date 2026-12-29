@@ -9,15 +9,15 @@ import { users } from './helpdesk.mjs';
 const operatorUrl = () => process.env.E2E_OPERATOR_URL || 'http://operator:8094';
 const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
 
-// Runs `inclamo:website_accounts:make`. `hosted: false` runs it as on an
-// installation without the store app's secret. Answers the exit status, what
-// was printed, and out of it the account's number and the link to set a
-// password, null when there is none.
-export async function makeWebsiteAccount({ email, website, language = 'uk', hosted = true }) {
+// Runs `inclamo:website_accounts:make`; an empty `name` runs it without one.
+// `hosted: false` runs it as on an installation without the store app's secret.
+// Answers the exit status, what was printed, and out of it the account's number
+// and the link to set a password, null when there is none.
+export async function makeWebsiteAccount({ email, website, language = 'uk', name = 'E2E Site Owner', hosted = true }) {
   const response = await fetch(`${operatorUrl()}/website-account`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, website, language, hosted }),
+    body: JSON.stringify({ email, website, language, name, hosted }),
   });
   if (!response.ok) throw new Error(`the operator's server answered ${response.status}`);
   const { status, stdout, stderr } = await response.json();

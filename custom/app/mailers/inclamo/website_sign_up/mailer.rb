@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# The two letters of signing up by e-mail (Inclamo::WebsiteSignUp::LetterJob):
-# to a new person the link that makes their account, and to one who has an
-# account the login page, with nothing in it that makes or changes anything.
-# Which of them goes is seen by the mailbox's owner only.
+# The three letters of signing up by e-mail (Inclamo::WebsiteSignUp::LetterJob):
+# to a new person, and to a user without an account of their own, the link that
+# makes their account, and to one who has an account the login page, with nothing
+# in it that makes or changes anything. Which of them goes is seen by the
+# mailbox's owner only.
 #
 # Not one of Chatwoot's mailers: theirs log who they write to and take one kind
 # of refusal for a success.
@@ -14,7 +15,11 @@ class Inclamo::WebsiteSignUp::Mailer < ActionMailer::Base
   TEXTS = 'inclamo.website_sign_up.letters'
 
   def new_person(email, language, secret)
-    letter(:new_person, email, language, "#{Inclamo::WebsiteSignUp::CONFIRM_PATH}/#{secret}")
+    letter(:new_person, email, language, link(secret))
+  end
+
+  def person_with_user(email, language, secret)
+    letter(:person_with_user, email, language, link(secret))
   end
 
   def known_person(email, language)
@@ -22,6 +27,10 @@ class Inclamo::WebsiteSignUp::Mailer < ActionMailer::Base
   end
 
   private
+
+  def link(secret)
+    "#{Inclamo::WebsiteSignUp::CONFIRM_PATH}/#{secret}"
+  end
 
   def letter(kind, email, language, path)
     subject = I18n.t("#{TEXTS}.#{kind}.subject", locale: language)

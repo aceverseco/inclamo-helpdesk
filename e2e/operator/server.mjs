@@ -5,13 +5,13 @@
 // helpdesk, and hands a test what it printed. It runs these three and nothing
 // else.
 //
-//   POST /website-account          { email, website, language, hosted }
+//   POST /website-account          { email, website, language, name, hosted }
 //   POST /website-accounts-status  {}
 //   POST /website-account-retry    { account_id }
 //     → { status, stdout, stderr }
 //
 // `hosted: false` runs the first as on an installation whose operator set no
-// secret of a store app.
+// secret of a store app; without a `name` it is run without one.
 //
 // It is also the operator's chat: the helpdesk posts its alarms here
 // (ALERT_WEBHOOK_URL), and a test reads them.
@@ -37,8 +37,8 @@ const run = (task, env = process.env) =>
   });
 
 const COMMANDS = {
-  'POST /website-account': ({ email, website, language, hosted = true }) =>
-    run(`make[${[email, website, language].join(',')}]`, hosted ? process.env : { ...process.env, ...NO_SECRET }),
+  'POST /website-account': ({ email, website, language, name, hosted = true }) =>
+    run(`make[${[email, website, language, ...(name ? [name] : [])].join(',')}]`, hosted ? process.env : { ...process.env, ...NO_SECRET }),
   'POST /website-accounts-status': () => run('status'),
   'POST /website-account-retry': ({ account_id: accountId }) => run(`retry[${accountId}]`),
 };

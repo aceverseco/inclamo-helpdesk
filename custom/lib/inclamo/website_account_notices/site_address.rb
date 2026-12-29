@@ -4,17 +4,13 @@ module Inclamo
   module WebsiteAccountNotices
     # The address of a website inbox as the store app is told it: the origin of
     # an https:// site. Chatwoot's field takes any text and asks for "your
-    # website domain", so it is read as people write it: without a scheme, with
-    # a path, with a host in letters of another alphabet.
+    # website domain", so it is read as people write it (SiteHost).
     #
     # There is no address without an inbox or a text, and none for a site that
     # is at http:// by its own words. Any other text that names no host does not
     # read. The app is then told nothing of the address and keeps the one it
     # has, since the text may be a slip, and the operator hears of it (Telling).
     class SiteAddress
-      # A name before the host is dropped after a scheme only: without one it
-      # makes the text an email.
-      WRITTEN = %r{\A(?:(?<scheme>[a-z][a-z0-9+.-]*)://(?:[^/?\#\\]*@)?)?(?<host>[^/?\#\\:@]+)(?<port>:\d+)?(?:[/?\#\\]|\z)}i
       # A name with a dot in it, as each site of the public internet has.
       HOST = /\A[a-z0-9_-]+(?:\.[a-z0-9_-]+)+\z/i
       PLAIN = %r{\Ahttp://}i
@@ -48,22 +44,11 @@ module Inclamo
       end
 
       def read
-        written = WRITTEN.match(@text)
+        written = SiteHost.written(@text)
         return unless written && [nil, 'https'].include?(written[:scheme]&.downcase)
 
-        host = network_name(written[:host].chomp('.'))
-        Provisioning::StorefrontAddress.origin("https://#{host}#{written[:port]}") if host
-      end
-
-      # The host in the form the network knows, which is `xn--` for letters of
-      # another alphabet; nil when it is no name of a site.
-      def network_name(host)
-        return if host.match?(Meta::WebLink::MISREAD_IN_HOST)
-
-        name = Addressable::IDNA.to_ascii(host)
-        name if HOST.match?(name)
-      rescue Addressable::IDNA::PunycodeBadInput, Addressable::IDNA::PunycodeBigOutput, Addressable::IDNA::PunycodeOverflow
-        nil
+        host = SiteHost.network_name(written[:host])
+        Provisioning::StorefrontAddress.origin("https://#{host}#{written[:port]}") if host && HOST.match?(host)
       end
     end
   end

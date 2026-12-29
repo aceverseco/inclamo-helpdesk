@@ -113,7 +113,7 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
       expect(states_said(another)).to eq(%w[active])
     end
 
-    it 'in the operator\'s console goes whole, the app is told, and the person can sign up again once their user is deleted too' do
+    it 'in the operator\'s console goes whole, the app is told, and the person can sign up again with the user they have' do
       account = used
       console = create(:super_admin)
 
@@ -122,13 +122,27 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
       perform_enqueued_jobs(only: DeleteObjectJob)
 
       expect_gone(account)
-      # The user stayed, and to a letter's reader they are a person who has one.
-      ask_for_letter
-      send_letters
-      expect(letters.last.subject).to eq('You already have an Inclamo Helpdesk account')
+      # The user stayed, so the letter's page has the button alone.
+      press_the_button(link_for(website: 'Example.com/shop'))
+      expect_sent_to_sign_in
+      expect(own_account.id).not_to eq(account.id)
+      expect(own_account.users.sole.email).to eq(email)
+      run
+      expect(states_said(own_account)).to eq(%w[active])
+    end
+
+    it 'in the operator\'s console with its person leaves nobody, and they can sign up again as a new person' do
+      account = used
+      console = create(:super_admin)
+
+      sign_in(console, scope: :super_admin)
+      delete "/super_admin/accounts/#{account.id}"
+      perform_enqueued_jobs(only: DeleteObjectJob)
       sign_in(console, scope: :super_admin)
       delete "/super_admin/users/#{person.id}"
-      reset!
+
+      expect(person).to be_nil
+      expect_gone(account)
       expect_another_after(account)
     end
 
