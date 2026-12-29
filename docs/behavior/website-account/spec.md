@@ -10,7 +10,7 @@ page where the operator opened it ([website-sign-up](../website-sign-up/spec.md)
 
 ### Requirement: A website account is made whole
 
-When a website account is made for a person whose email was just proved, the helpdesk SHALL create, all together or not at all: a confirmed user with that email and the name given (the email when none is given) when no user has it; an account named after the website's host, in the language given; the person as its administrator; the website inbox every new hosted account starts with (`default-website-widget`), for that website; and the record of how it was made. No letter SHALL be sent. A new user SHALL have no password anybody knows. A user who never confirmed the email SHALL first be made safe as `app-provisioned-account` says for an unconfirmed user. The account SHALL open in the dashboard without Chatwoot's first-run questions.
+When a website account is made for a person whose email was just proved, the helpdesk SHALL create, all together or not at all: a confirmed user with that email and the name given (the email when none is given) when no user has it; an account named after the website's host, in the language given; the person as its administrator; the website inbox every new hosted account starts with (`default-website-widget`), for that website; and the record of how it was made. No letter SHALL be sent. A new user SHALL have no password anybody knows, unless the person chose one with a link sent to that email. A user who never confirmed the email SHALL first be made safe as `app-provisioned-account` says for an unconfirmed user. The account SHALL open in the dashboard without Chatwoot's first-run questions.
 
 #### Scenario: A new person
 
@@ -52,7 +52,7 @@ A website account SHALL start with a limit of 5 users, the administrator include
 
 ### Requirement: The record goes with the account
 
-The helpdesk SHALL keep, for each website account, who it was made for, when, which way, in which language, and the version and time of the terms accepted, and SHALL keep no email, name or network address there. The record SHALL be deleted together with the account, by an erasure as by the operator's console, and SHALL NOT stop either. A person whose website account was deleted SHALL be able to get another.
+The helpdesk SHALL keep, for each website account, who it was made for, when, which way, in which language, and the version and time of the terms accepted, and SHALL keep no email, name or network address there. So that one mailbox gets one website account however it is spelled ([website-sign-up](../website-sign-up/spec.md)), it SHALL keep a digest of the mailbox, which tells nobody the email without the installation's secret and SHALL go when the person's user is deleted. The record SHALL be deleted together with the account, by an erasure as by the operator's console, and SHALL NOT stop either. A person whose website account was deleted SHALL be able to get another.
 
 #### Scenario: The account is deleted
 
@@ -62,7 +62,7 @@ The helpdesk SHALL keep, for each website account, who it was made for, when, wh
 #### Scenario: The person is deleted
 
 - **WHEN** the user a website account was made for is deleted and the account stays
-- **THEN** the record stays without the person, and the account still counts as a website account
+- **THEN** the record stays without the person and without anything made from their email, and the account still counts as a website account
 
 ### Requirement: The operator can make a website account
 

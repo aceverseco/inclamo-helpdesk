@@ -69,6 +69,14 @@ RSpec.describe 'An account that belongs to a website', type: :request do
                                                               terms_version: '2026-12', terms_accepted_at: Time.utc(2026, 12, 28, 10))
     end
 
+    it 'has the mailbox of their account written down, whichever way it was made' do
+      { 'google' => terms, 'email' => terms, 'operator' => nil }.each do |way, accepted|
+        made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
+
+        expect(Inclamo::WebsiteAccount.of_mailbox("#{way}.person+tag@example.test")).to have_attributes(account_id: made.account.id, made_via: way)
+      end
+    end
+
     it 'gets the inbox every new account of a hosted helpdesk starts with, as one without a store' do
       allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_call_original
 
@@ -283,6 +291,55 @@ RSpec.describe 'An account that belongs to a website', type: :request do
       expect { expect(ask).to have_attributes(outcome: 'made', user: user, no_password: false) }.not_to change(User, :count)
       expect(user.reload.name).to eq('Their Own Name')
       expect(sign_in_with('OwnPassword1!')).to have_http_status(:ok)
+    end
+  end
+
+  describe 'a password the person chose' do
+    let(:chosen) { 'OwnPassword1!' }
+    let(:refused) { Inclamo::Provisioning::WebsiteAccountForProvedEmail::ConfirmedBefore }
+
+    it 'is a new person\'s, whom nobody needs to give a link' do
+      result = ask(password: chosen)
+
+      expect(result).to have_attributes(outcome: 'made', user: person, no_password: false)
+      expect(sign_in_with(chosen)).to have_http_status(:ok)
+      expect(response.headers['access-token']).to be_present
+    end
+
+    it 'replaces a stranger\'s on a user nobody confirmed' do
+      other = invited_by_a_stranger
+      person.update!(password: strangers_password)
+
+      result = ask(password: chosen)
+
+      expect(result).to have_attributes(outcome: 'made', user: person, no_password: false)
+      expect(memberships(person)).to contain_exactly([other.id, 'agent'], [result.account.id, 'administrator'])
+      expect(sign_in_with(strangers_password)).to have_http_status(:unauthorized)
+      expect(sign_in_with(chosen)).to have_http_status(:ok)
+      expect(claims.sole).to have_attributes(user_id: person.id, account_id: result.account.id)
+    end
+
+    it 'is never set on a user who confirmed the email, and nothing is made for them' do
+      user = create(:user, email: email, password: strangers_password)
+      before = stored(user)
+
+      expect { expect { ask(password: chosen) }.to raise_error(refused) }.not_to(change { kept })
+      expect(stored(user)).to eq(before)
+
+      ask
+      before = stored(user)
+      expect { expect { ask(password: chosen) }.to raise_error(refused) }.not_to(change { kept })
+      expect(stored(user)).to eq(before)
+    end
+
+    it 'is not left on a user when the account cannot be made' do
+      user = create(:user, email: email, password: strangers_password, skip_confirmation: false)
+      before = stored(user)
+      allow(Inclamo::WebsiteAccount).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, 'gone')
+
+      expect { ask(password: chosen) }.to raise_error(ActiveRecord::StatementInvalid)
+
+      expect(stored(user)).to eq(before)
     end
   end
 

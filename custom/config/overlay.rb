@@ -212,6 +212,9 @@ end
 # and ActiveJob writes a job's arguments to the log. Nobody's email is there.
 Rails.application.config.to_prepare { Avatar::AvatarFromGravatarJob.log_arguments = false }
 
+# A deleted user's mailbox is forgotten where their website account is recorded.
+Rails.application.config.to_prepare { User.include(Inclamo::WebsiteAccount::Owner) }
+
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one
 # subscription a Page has at Meta stays right when Chatwoot writes it
