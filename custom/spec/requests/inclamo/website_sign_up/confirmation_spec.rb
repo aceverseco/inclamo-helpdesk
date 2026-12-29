@@ -418,6 +418,18 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(password_opens?(password)).to be(true)
     end
 
+    it 'gets one account under both names Gmail has' do
+      sign_up_by_email('al.ex.one@gmail.com')
+      account = own_account
+      reset!
+
+      ask_for_letter('alexone@googlemail.com')
+      send_letters
+
+      expect(letters('alexone@googlemail.com').sole.subject).to eq('You already have an Inclamo Helpdesk account')
+      expect(own_account).to eq(account)
+    end
+
     it 'is not asked about for an address Google does not run' do
       sign_up_by_email('info@shop.com')
       reset!

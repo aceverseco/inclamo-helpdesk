@@ -22,6 +22,12 @@ RSpec.describe Inclamo::Provisioning::Mailbox do
     expect(one?('alexexample@mail.gmail.com', 'alex.example@mail.gmail.com')).to be(false)
   end
 
+  it 'takes googlemail.com for the other name of gmail.com that it is' do
+    expect(one?('al.ex.one@gmail.com', 'alexone@googlemail.com')).to be(true)
+    expect(one?('alexone@googlemail.com', 'alexone+shop@gmail.com')).to be(true)
+    expect(one?('alexone@gmail.com', 'alexone@mail.googlemail.com')).to be(false)
+  end
+
   it 'does not tell capitals and spaces around apart' do
     expect(one?('alex@example.test', ' Alex@Example.TEST ')).to be(true)
   end

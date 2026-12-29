@@ -4,10 +4,12 @@ module Inclamo
   module Provisioning
     # One mailbox under several spellings of its address: what stands after a
     # "+" is a tag of its owner's, at any mail service, and Gmail reads a name
-    # with dots as the one without. Only website accounts are compared this way
+    # with dots as the one without and has two domains for the same mailbox. Only
+    # website accounts are compared this way
     # (WebsiteAccount.of_mailbox); a user keeps the address as they wrote it.
     module Mailbox
-      WITHOUT_DOTS = %w[gmail.com googlemail.com].freeze
+      GMAIL = 'gmail.com'
+      GMAILS_OTHER_NAME = 'googlemail.com'
 
       module_function
 
@@ -25,8 +27,9 @@ module Inclamo
       # "+" has no other name.
       def plain(email)
         name, _at, domain = email.strip.downcase.rpartition('@')
+        domain = GMAIL if domain == GMAILS_OTHER_NAME
         name = name.split('+', 2).first unless name.start_with?('+')
-        name = name.delete('.') if WITHOUT_DOTS.include?(domain)
+        name = name.delete('.') if domain == GMAIL
         "#{name}@#{domain}"
       end
 

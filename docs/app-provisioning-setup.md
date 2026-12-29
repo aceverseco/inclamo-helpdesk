@@ -952,11 +952,11 @@ made, that user's password stays as it is, and the person is sent to the login p
 So is one whom an account they were invited to asks for a second factor.
 
 **One mailbox has one website account.** `name+shop@example.com` is taken for
-`name@example.com`, at any mail service, and dots in a name at gmail.com count for
-nothing. A mailbox that has a website account gets no second one under another
-spelling: by e-mail the letter is the one of a person who has an account, and with
-Google the person is signed in to the account the mailbox has. Accounts of the store
-app and invited people are not compared this way.
+`name@example.com`, at any mail service, dots in a name at gmail.com count for nothing,
+and googlemail.com is gmail.com. A mailbox that has a website account gets no second one
+under another spelling: by e-mail the letter is the one of a person who has an account,
+and with Google the person is signed in to the account the mailbox has. Accounts of the
+store app and invited people are not compared this way.
 
 While the page is open, the login page has a link to it, and "Sign in with Google"
 sends a person without an account there.

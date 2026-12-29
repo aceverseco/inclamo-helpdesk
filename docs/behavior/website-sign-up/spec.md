@@ -240,7 +240,7 @@ The page SHALL give the same answer, in words and in kind, whether or not a user
 
 ### Requirement: One mailbox has one website account
 
-Two spellings of one mailbox SHALL count as one in website sign-up: a "+" tag at any domain, and dots at gmail.com. A mailbox that has a website account SHALL NOT get a second one, whichever way it was made and whichever way the person comes now. By e-mail the person SHALL get the letter of a known person. By Google, from the sign-up page, they SHALL be signed in to the account the mailbox has. Accounts from the Shopify app and invited people SHALL NOT be compared this way.
+Two spellings of one mailbox SHALL count as one in website sign-up: a "+" tag at any domain, dots at gmail.com, and googlemail.com for gmail.com. A mailbox that has a website account SHALL NOT get a second one, whichever way it was made and whichever way the person comes now. By e-mail the person SHALL get the letter of a known person. By Google, from the sign-up page, they SHALL be signed in to the account the mailbox has. Accounts from the Shopify app and invited people SHALL NOT be compared this way.
 
 #### Scenario: The same mailbox under another spelling
 
