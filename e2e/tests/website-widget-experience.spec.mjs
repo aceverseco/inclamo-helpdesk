@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import { signIn, apiAs, users, eventually } from '../lib/helpdesk.mjs';
 import {
   websiteInbox, widgetConfig, publish, published, baseline, starter, counts, messagesOf, visitor,
-  conversationCreated, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
+  conversationCreated, messageSent, countCreates, openEditor, saveEditor, pngBytes, asUpload, helpdeskUrl, storeBrowser, toHome, toConversation, navigateWithin,
 } from '../lib/website.mjs';
 import { standIn, againstAiService } from '../lib/agent.mjs';
 import { SESSIONS, UNAVAILABLE, press, voiceVisitor } from '../lib/voice.mjs';
@@ -825,9 +825,9 @@ test('The unavailable message waits for the hand-over', async ({ browser }) => {
     await shopper.open();
     await toHome(shopper);
     await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
-    const created = conversationCreated(shopper.page);
+    const sent = messageSent(shopper.page);
     await write(shopper, 'I would like a person to look at my order.');
-    const { id } = await (await created).json();
+    const { conversation_id: id } = await (await sent).json();
 
     // The stand-in agent hands it over with a note for the team and no reply.
     await eventually(async () => (await admin.get(`/conversations/${id}`)).body.status, status => status === 'open');
