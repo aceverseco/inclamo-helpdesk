@@ -366,7 +366,7 @@ Two things raise the alarm, and both are needed:
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
   test or an upgrade fails. The helpdesk posts there too, when people made as many
-  accounts in a day as you let them
+  accounts in a day as you let them, or a letter to one of them could not be sent
   ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)).
 
 ## Checklist for each new machine
