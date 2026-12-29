@@ -158,9 +158,16 @@ export const navigateWithin = (page, path) =>
     document.body.append(document.createElement('span'));
   }, path);
 
-// The answer of the widget's request that creates a conversation.
-export const conversationCreated = page =>
-  page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/widget/conversations' && response.request().method() === 'POST');
+// The answer of a request the widget is about to make. A request that is not
+// made is said to be missing, and does not use up the test's whole time.
+const widgetAnswered = (page, path) =>
+  page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === 'POST', { timeout: 30_000 });
+
+// The answer of the widget's request that creates a conversation: that of a
+// starter or of the pre-chat form. A first message the visitor types creates
+// one too, with the request that sends it: its answer has `conversation_id`.
+export const conversationCreated = page => widgetAnswered(page, '/api/v1/widget/conversations');
+export const messageSent = page => widgetAnswered(page, '/api/v1/widget/messages');
 
 // Counts the conversations the visitor's widget asks to create.
 export function countCreates(page) {
