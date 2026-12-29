@@ -3,8 +3,10 @@
 # What the link of an invitation opens (capability account-invitation,
 # Inclamo::Invitation): a page that names the account, who invites and the role,
 # and says what follows from a yes; and the press of its button, which makes the
-# membership. It gives no session and asks for no password: who has the link
-# proved the mailbox, and signs in as they always do.
+# membership (Inclamo::Invitation::Answer). A person who is new here, or never
+# confirmed the e-mail, gives a name and a password with it, as on the page of
+# website sign-up. It gives nobody a session: who has the link proved the
+# mailbox, and signs in as they always do.
 #
 # The link's secret never reaches the router or the request log
 # (InclamoSecretPath), and the page's form sends it on under a name the log
@@ -19,6 +21,9 @@ class Inclamo::InvitationController < ActionController::Base
   # for all the same.
   self.forgery_protection_origin_check = false
 
+  # The address limit is asked before anything of the request is believed.
+  skip_forgery_protection only: :too_many_attempts
+
   # The form is another visit's: the page is shown again with a token of this one.
   rescue_from(ActionController::InvalidAuthenticityToken) { shown_again :try_again }
 
@@ -29,21 +34,36 @@ class Inclamo::InvitationController < ActionController::Base
   end
 
   def create
-    outcome = invitation ? invitation.accept : :gone
+    result = invitation && Inclamo::Invitation::Answer.new(invitation, name: field(:name), password: field(:password)).call
+    outcome = result&.outcome || :gone
     note outcome
-    return go_to_account if %i[accepted member].include?(outcome)
+    case outcome
+    when :accepted, :member then go_to_account
+    when :welcome then go_to_login_page
+    else draw_for outcome, lacking: result&.lacking
+    end
+  end
 
-    draw_for outcome
+  # Not a route: what Inclamo::WebsiteSignUp::Limits answers a press over the
+  # address limit with. Nothing of it is read but the link, which stays good.
+  def too_many_attempts
+    seconds = request.env.fetch(Inclamo::WebsiteSignUp::Limits::WAIT)
+    response.headers['Retry-After'] = seconds.to_s
+    note :too_many_attempts
+    draw_for invitation&.obstacle || :too_many_attempts, minutes: (seconds / 60.0).ceil, status: :too_many_requests
   end
 
   private
 
-  # Of the link, or of the page's form as a person's browser sends it; nothing
-  # else is read.
+  # Of the link, or of the page's form.
   def secret
+    @secret ||= request.env[InclamoSecretPath::INVITATION_SECRET] || field(:secret)
+  end
+
+  # The page's form as a person's browser sends it; nothing else is read.
+  def field(name)
     fields = params[:invitation]
-    @secret ||= request.env[InclamoSecretPath::INVITATION_SECRET] ||
-                (fields[:secret] if fields.is_a?(ActionController::Parameters) && fields[:secret].is_a?(String))
+    fields[name] if fields.is_a?(ActionController::Parameters) && fields[name].is_a?(String)
   end
 
   def invitation
@@ -56,16 +76,17 @@ class Inclamo::InvitationController < ActionController::Base
   end
 
   # A person who joined already, such as by an earlier press, is led on.
-  def draw_for(outcome)
+  def draw_for(outcome, status: request.get? ? :ok : :unprocessable_entity, **more)
     return draw(:gone, :gone) if invitation.nil? || outcome == :gone
     return go_to_account if outcome == :member
 
-    draw(outcome, request.get? ? :ok : :unprocessable_entity)
+    draw(outcome, status, **more)
   end
 
-  def draw(notice, status)
+  def draw(notice, status, lacking: nil, minutes: nil)
     language = Inclamo::WebsiteSignUp::Language.of(invitation&.language, request.headers['Accept-Language'])
-    page = { invitation: (invitation unless notice == :gone), secret: secret, notice: notice }
+    page = { invitation: (invitation unless notice == :gone), secret: secret, notice: notice, name: field(:name) || invitation&.name,
+             lacking: lacking, minutes: minutes }
     I18n.with_locale(language) { render 'inclamo/invitation/show', formats: [:html], status: status, locals: page }
   end
 
@@ -73,6 +94,14 @@ class Inclamo::InvitationController < ActionController::Base
   # browser, and its login page for anybody else.
   def go_to_account
     head :found, location: Inclamo::WebsiteSignUp.first_page(invitation.account_id, made: false)
+  end
+
+  # With the word that the account is ready, for a person who has a password
+  # from this moment on. A session this browser still has is another user's, and
+  # the login page would not be shown to it.
+  def go_to_login_page
+    cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
+    head :found, location: Inclamo::WebsiteSignUp::LOGIN_PAGE
   end
 
   def note(outcome)

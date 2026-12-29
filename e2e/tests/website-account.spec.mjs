@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
 import { eventually, users } from '../lib/helpdesk.mjs';
-import { joinAccount } from '../lib/invitation.mjs';
+import { expectAsked, joinAccount, waiting } from '../lib/invitation.mjs';
 import { lettersTo } from '../lib/mail.mjs';
 import { makeWebsiteAccount, deleteInConsole, operatorsChat } from '../lib/operator.mjs';
 
@@ -115,8 +115,7 @@ test.describe('A person has one account of their own', () => {
   test('A stranger invited the address', async () => {
     const invited = registered('website');
     const other = await newWebsiteAccount('stranger');
-    const invitation = await invite(other, invited.email);
-    expect([invitation.status, invitation.body.confirmed]).toEqual([200, false]);
+    expectAsked(await invite(other, invited.email));
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(200);
 
     const answer = await makeWebsiteAccount({ email: invited.email, website: website('invited') });
@@ -127,20 +126,23 @@ test.describe('A person has one account of their own', () => {
     expect((await signInWith(invited.email, invited.password)).status).toBe(401);
     expect(await setPassword(answer.link, password('invited'))).toBe(200);
     const api = await personApi(invited.email, password('invited'));
-    expect(await roles(api)).toEqual({ [other.accountId]: 'agent', [answer.accountId]: 'administrator' });
+    expect(await roles(api)).toEqual({ [answer.accountId]: 'administrator' });
+    expect((await waiting(other.account)).map(({ email }) => email)).toEqual([invited.email]);
   });
 });
 
 test.describe('A website account has at most 5 users', () => {
   test('The sixth user', async () => {
     const site = await newWebsiteAccount('team');
-    for (const name of ['one', 'two', 'three', 'four']) expect((await invite(site, person(`team-${name}`).email)).status).toBe(200);
-
+    const team = ['one', 'two', 'three', 'four'].map(name => person(`team-${name}`));
+    // Refused both while the four have not answered and once they are members.
+    for (const { email } of team) expectAsked(await invite(site, email));
+    expectRefusedWithoutShopify(await invite(site, person('team-five').email));
+    for (const colleague of team) await joinAccount(site.account, colleague);
     expectRefusedWithoutShopify(await invite(site, person('team-five').email));
 
     const members = (await site.api.members(site.accountId)).map(member => member.email);
-    expect(members).toHaveLength(5);
-    expect(members).not.toContain(person('team-five').email);
+    expect(members.sort()).toEqual([site.email, ...team.map(({ email }) => email)].sort());
   });
 });
 
@@ -172,7 +174,7 @@ test.describe('An account has so many letters a day', () => {
     const invited = person('letters-invited').email;
     const refused = await invite(site, invited);
     expect([refused.status, refused.body.error]).toEqual([429, 'The daily email limit for this account has been reached']);
-    expect((await site.api.members(site.accountId)).map(member => member.email)).not.toContain(invited);
+    expect(await waiting(site.account)).toEqual([]);
 
     const about = async () => (await operatorsChat()).filter(line => line.includes(`Account ${site.accountId} on `));
     await expect.poll(async () => (await about()).length, { timeout: 60_000 }).toBe(1);
@@ -217,7 +219,7 @@ test.describe('The record goes with the account', () => {
     const partner = await newWebsiteAccount('partner');
     await joinAccount(site.account, { email: partner.email, role: 'administrator' });
     const partnersView = { account: partner.api.within(site.accountId) };
-    for (const name of ['one', 'two', 'three']) expect((await invite(partnersView, person(`founder-${name}`).email)).status).toBe(200);
+    for (const name of ['one', 'two', 'three']) expectAsked(await invite(partnersView, person(`founder-${name}`).email));
 
     await deleteInConsole(browser, 'users', id, site.email);
 
@@ -225,7 +227,7 @@ test.describe('The record goes with the account', () => {
     expect(await partner.api.opens(site.accountId)).toBe(200);
     // The place of the founder is free once the job that removes them has run;
     // the next one is refused as in a website account.
-    await eventually(async () => (await invite(partnersView, person('founder-four').email)).status, status => status === 200, { timeout: 90_000 });
+    await eventually(async () => (await invite(partnersView, person('founder-four').email)).status, status => status === 202, { timeout: 90_000 });
     expectRefusedWithoutShopify(await invite(partnersView, person('founder-five').email));
   });
 });

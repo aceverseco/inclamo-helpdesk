@@ -17,9 +17,8 @@ module Inclamo
     # A person has one account of their own: one they are in without an
     # inviter, as the store app, a registration and this class make them. When
     # they have one, nothing is made and that one is answered. A membership
-    # with an inviter does not count and stays as it is: anybody can add an
-    # email that is not theirs, and its owner would land in a stranger's
-    # account and never get their own.
+    # with an inviter does not count, and stays as it is when they confirmed the
+    # email before: it is a place in somebody else's account.
     class WebsiteAccountForProvedEmail
       # Of a website account, its administrator included.
       USER_LIMIT = 5
@@ -75,7 +74,7 @@ module Inclamo
         rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
           # Another attempt made the user first: it has committed by the time we
           # are refused, so find what it made.
-          retry if user_made_first?(e) && attempts < ATTEMPTS
+          retry if NewAccount.user_made_first?(e) && attempts < ATTEMPTS
           raise
         end
         Claim.record(claimed, account_id: result.account.id)
@@ -92,7 +91,8 @@ module Inclamo
         if @password
           raise ConfirmedBefore unless no_password
 
-          no_password = !give_password(user)
+          NewAccount.give_password(user, @password)
+          no_password = false
         end
         own = self.class.own_account_of(user)
         unless own
@@ -100,12 +100,6 @@ module Inclamo
           made = make(user)
         end
         [Result.new(outcome: made ? 'made' : 'existed', account: made || own, user: user, no_password: no_password), claimed]
-      end
-
-      # Not validated, as in Claim: an old user may not pass today's other rules.
-      def give_password(user)
-        user.password = @password
-        user.save!(validate: false)
       end
 
       # Named after the host in the letters people write it with.
@@ -119,14 +113,6 @@ module Inclamo
         WebsiteAccount.create!(account: account, user: user, made_via: @made_via, language: account.locale, mailbox_digest: Mailbox.digest(@email),
                                terms_version: @terms[:version], terms_accepted_at: @terms[:accepted_at])
         account
-      end
-
-      # A user with the email, refused by the unique index, or by the model when
-      # the other attempt committed between our look and our insert.
-      def user_made_first?(error)
-        return true if error.is_a?(ActiveRecord::RecordNotUnique)
-
-        error.record.is_a?(User) && error.record.errors.of_kind?(:email, :taken)
       end
 
       # Numbers only: never the email, the name or the website.

@@ -3,8 +3,9 @@
 # Adding a person to an account, changing one and removing one. Prepended
 # through the extension hook at the end of Chatwoot's controller.
 module Custom::Api::V1::Accounts::AgentsController
-  # A person who was asked first (Custom::AgentBuilder) is no agent yet: the
-  # answer says that, and holds neither their name nor any other field of them.
+  # On a hosted installation whoever is added is asked first
+  # (Custom::AgentBuilder) and is no agent yet: the answer says that, the same of
+  # a person who is a user here and of one who is not.
   def create
     super
     return unless @agent.is_a?(Inclamo::Invitation)

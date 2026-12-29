@@ -24,7 +24,7 @@ When a website account is made for a person whose email was just proved, the hel
 
 ### Requirement: A person has one account of their own
 
-A person's own account SHALL be one they belong to without having been invited by anybody. No website account SHALL be made for a person who has one. An account they were only invited to SHALL NOT count, whether or not they ever came in there; such a membership SHALL stay with its role when their own account is made.
+A person's own account SHALL be one they belong to without having been invited by anybody. No website account SHALL be made for a person who has one. An account they joined by an invitation SHALL NOT count, and SHALL keep them with their role when their own account is made; one that others added them to before they ever confirmed the email SHALL NOT keep them ([app-provisioned-account](../app-provisioned-account/spec.md)). An invitation that waits for their answer SHALL wait on.
 
 #### Scenario: A store's administrator
 
@@ -33,8 +33,8 @@ A person's own account SHALL be one they belong to without having been invited b
 
 #### Scenario: A stranger invited the address
 
-- **WHEN** an administrator of another account added a person's address as an agent, nobody opened the invitation, and a website account is made for that person
-- **THEN** they are administrator of a new account of their own, no password or session from before works, and they are still an agent of the other account
+- **WHEN** an administrator of another account added a person's address as an agent, nobody answered, and a website account is made for that person
+- **THEN** they are administrator of a new account of their own and in no other, and the invitation still waits for their answer
 
 #### Scenario: Two attempts at once
 
@@ -48,11 +48,11 @@ A website account SHALL start with a limit of 5 users, the administrator include
 #### Scenario: The sixth user
 
 - **WHEN** the administrator invites four people and then a fifth
-- **THEN** the four are added, and the fifth is refused with a text that does not name Shopify
+- **THEN** the four are invited, and the fifth is refused with a text that does not name Shopify
 
 ### Requirement: An account has so many letters a day
 
-On a hosted installation the helpdesk SHALL count, for each day (UTC), the letters one account has it send with the installation's sender: transcripts and answers by e-mail, for each address they go to; invitations, those that ask a user for their own yes ([account-invitation](../account-invitation/spec.md)) among them, each time one is asked for; the letter to a new address of a person; the instructions for a help center's domain; and the notices to its users by e-mail. An account that belongs to a website SHALL have 50 a day, or the number the operator set for all of them; any other account SHALL have no limit unless the operator set one for those; and a number the operator gave one account SHALL hold for it before both. A letter over the number SHALL NOT be sent, that day or later. Whoever asked for an invitation, a new address or those instructions SHALL be told that the daily email limit for the account is reached, and an answer from an inbox of e-mail SHALL show it as the reason it failed.
+On a hosted installation the helpdesk SHALL count, for each day (UTC), the letters one account has it send with the installation's sender: transcripts and answers by e-mail, for each address they go to; invitations ([account-invitation](../account-invitation/spec.md)), each time one is asked for; the letter to a new address of a person; the instructions for a help center's domain; and the notices to its users by e-mail. An account that belongs to a website SHALL have 50 a day, or the number the operator set for all of them; any other account SHALL have no limit unless the operator set one for those; and a number the operator gave one account SHALL hold for it before both. A letter over the number SHALL NOT be sent, that day or later. Whoever asked for an invitation, a new address or those instructions SHALL be told that the daily email limit for the account is reached, and an answer from an inbox of e-mail SHALL show it as the reason it failed.
 
 The operator SHALL be told, once a day for one account, which account used its letters up, and nothing of whose it is. A suspended account with such a limit SHALL have no letters. A letter for a new password to a person who confirmed their address SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
 

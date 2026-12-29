@@ -6,8 +6,8 @@
 // call of docs/app-admin-entry.md with the stack's secret; the browser opens
 // the one-time address the helpdesk answers, as the app would send it there.
 // The stores are invented `myshopify.com` domains of this run, and their
-// people are made by provisioning or invited by those people, so no user of
-// the other files is touched; two of the invited are emails a stranger
+// people are made by provisioning or added by those people, so no user of
+// the other files is touched; two of the added are emails a stranger
 // registered and never confirmed (e2e/setup.rb).
 //
 // Three scenarios are not here, each named with its reason in the checker:
@@ -16,7 +16,7 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, setPassword, personApi, signInWith, registered, openLetter } from '../lib/app.mjs';
 import { totp, nextStep } from '../lib/authenticator.mjs';
-import { joinAccount } from '../lib/invitation.mjs';
+import { addAtOnce, invite, joinAccount, linkIn, sayYes } from '../lib/invitation.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const store = name => `e2e-${run}-entry-${name}.myshopify.com`;
@@ -325,23 +325,37 @@ test.describe('Two-factor users use their password and code', () => {
   });
 });
 
-test.describe('A user with a pending invitation gets in', () => {
-  test('An invited agent who never opened the invitation', async ({ page }) => {
+test.describe('A user who never confirmed the email gets in', () => {
+  // As before people were asked first: a member whom nobody confirmed.
+  const add = (shop, personName, somebody) => addAtOnce({ email: shop.admin.email, password: password(personName) }, shop.accountId, somebody);
+
+  test('An agent who never confirmed the email', async ({ page }) => {
     const { first } = await stores();
     const ivy = person('ivy');
-    const invited = await first.api.post(`/api/v1/accounts/${first.accountId}/agents`, { name: ivy.name, email: ivy.email, role: 'agent' });
-    expect(invited.status).toBe(200);
-    expect(invited.body.confirmed).toBe(false);
+    expect((await add(first, 'olga', ivy)).confirmed).toBe(false);
 
     const session = await enter(page, await addressFor(first.domain, ivy.email), first.accountId);
 
     expect((await asSession(session, '/api/v1/profile')).body).toMatchObject({ email: ivy.email, confirmed: true });
   });
 
+  test('An invited person who has not answered', async ({ page }) => {
+    const { first } = await stores();
+    const nina = person('nina');
+    const link = linkIn(await invite(first.api.within(first.accountId), nina));
+
+    const refused = await storeApp.entry(first.domain, { staff: { email: nina.email } });
+    expect([refused.status, refused.body]).toEqual([403, NOT_A_USER]);
+
+    expect((await sayYes(link)).status).toBe(302);
+    const session = await enter(page, await addressFor(first.domain, nina.email), first.accountId);
+    expect((await asSession(session, '/api/v1/profile')).body).toMatchObject({ email: nina.email, name: nina.name });
+  });
+
   test('A password set before the email was proved', async ({ page }) => {
     const { first } = await stores();
     const { email, password: strangers } = registered('entry');
-    expect((await first.api.post(`/api/v1/accounts/${first.accountId}/agents`, { name: 'Entry Registered', email, role: 'agent' })).status).toBe(200);
+    await add(first, 'olga', { email, name: 'Entry Registered' });
 
     const session = await enter(page, await addressFor(first.domain, email), first.accountId);
 
@@ -353,7 +367,7 @@ test.describe('A user with a pending invitation gets in', () => {
     const strict = await storeWithAdministrator('strict', 'sofia');
     const { email, letter } = registered('enforced');
     const account = `/api/v1/accounts/${strict.accountId}`;
-    expect((await strict.api.post(`${account}/agents`, { name: 'Entry Enforced', email, role: 'agent' })).status).toBe(200);
+    await add(strict, 'sofia', { email, name: 'Entry Enforced' });
     expect((await strict.api.patch(account, { enforce_mfa: true })).status).toBe(200);
 
     const answer = await storeApp.entry(strict.domain, { staff: { email } });

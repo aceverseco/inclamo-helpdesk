@@ -123,22 +123,22 @@ When the email belongs to a user who has an account of their own, as [website-ac
 
 ### Requirement: An invitation does not keep anybody from signing up
 
-When a user has no account of their own, because they were only invited somewhere or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. Every invited membership SHALL stay with its role. When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
+When a person has no account of their own, because they were only invited somewhere, joined others by an invitation or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. A place they have by their own yes SHALL stay with its role, and an invitation that waits for their answer SHALL wait on ([account-invitation](../account-invitation/spec.md)). When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
 
 #### Scenario: A stranger invited the address
 
-- **WHEN** an administrator of another website account added a person's gmail address as an agent, no letter was opened, and that person signs up with Google for `example.com`
-- **THEN** they are administrator of a new account "example.com" and see it first, no password anybody set before works, and they are still an agent of the other account
+- **WHEN** an administrator of another website account added a person's gmail address as an agent, nobody answered, and that person signs up with Google for `example.com`
+- **THEN** they are administrator of a new account "example.com" and in no other, and the invitation still waits for their answer
 
 #### Scenario: An invited colleague who works there
 
-- **WHEN** a person who works as an invited agent of a store signs up with Google for a website of their own
+- **WHEN** a person who works as an agent of a store by an invitation signs up with Google for a website of their own
 - **THEN** they get an account of their own, and their place in the store's account is unchanged
 
 #### Scenario: The stranger's account requires a second factor
 
 - **WHEN** a stranger's account that requires a second factor invited the address, and the person signs up with Google
-- **THEN** their own account is created, and they are in it after they set a password and a second factor
+- **THEN** their own account is created, and they are in it at once
 
 ### Requirement: Robots and floods are stopped
 
@@ -252,12 +252,12 @@ Opening the link SHALL only show a page that names the website and the e-mail, a
 
 ### Requirement: An invitation that was never opened does not stand in the way
 
-An e-mail whose user never confirmed it SHALL be treated as a new person's: the letter SHALL carry the link, and sending the name and the password SHALL first make that user safe as [app-provisioned-account](../app-provisioned-account/spec.md) says for an unconfirmed user, then set both and create an account of their own. Memberships they were invited to SHALL stay. The password SHALL NOT be set on a user who confirmed the e-mail before.
+An e-mail whose user never confirmed it SHALL be treated as a new person's: the letter SHALL carry the link, and sending the name and the password SHALL first make that user safe as [app-provisioned-account](../app-provisioned-account/spec.md) says for an unconfirmed user, then set both and create an account of their own. An invitation that waits for their answer SHALL wait on. The password SHALL NOT be set on a user who confirmed the e-mail before.
 
 #### Scenario: A stranger invited the address
 
-- **WHEN** an administrator of another account added a person's e-mail as an agent, no letter was opened, and that person signs up by e-mail for `example.com` and sets a name and a password
-- **THEN** they are administrator of a new account "example.com", sign in with the password they set and with no other, and are still an agent of the other account
+- **WHEN** an administrator of another account added a person's e-mail as an agent, nobody answered, and that person signs up by e-mail for `example.com` and sets a name and a password
+- **THEN** they are administrator of a new account "example.com" and in no other, sign in with the password they set, and the invitation still waits for their answer
 
 ### Requirement: A user without an account of their own needs the button only
 
@@ -265,7 +265,7 @@ A user who confirmed the e-mail and has no account of their own, as [website-acc
 
 #### Scenario: An invited colleague asks for an account of their own
 
-- **WHEN** a person who works as an invited agent of another account asks by e-mail for an account for `example.com`, opens the link and presses the button
+- **WHEN** a person who works as an agent of another account by an invitation asks by e-mail for an account for `example.com`, opens the link and presses the button
 - **THEN** the login page says that the account is ready, nobody is signed in before they enter the password they have, and then they are administrator of the account "example.com" and still an agent of the other account
 
 ### Requirement: The answer does not tell who is known

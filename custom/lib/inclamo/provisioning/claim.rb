@@ -14,7 +14,7 @@ module Inclamo
     # Everything is replaced or removed, and the user is confirmed without a
     # letter: until now nobody opened one sent to that email, since both the
     # confirmation and the password letter confirm, so its owner loses nothing
-    # they use. The user also leaves the accounts nobody gave them
+    # they use. The user also leaves the accounts they never said yes to
     # (#leave_accounts).
     #
     # It is all done or none of it: in one transaction, the caller's when there
@@ -54,10 +54,12 @@ module Inclamo
                           "accounts left: #{claimed.left_account_ids.join(', ').presence || 'none'}")
       end
 
-      # `name` replaces the one the user has, when it is given.
-      def initialize(user, name: nil)
+      # `name` replaces the one the user has, when it is given. `account` is the
+      # one the caller lets them into: a place they have there stays.
+      def initialize(user, name: nil, account: nil)
         @user = user
         @name = name
+        @account = account
       end
 
       # Claimed, or nil when the user is confirmed, also by another request
@@ -77,14 +79,16 @@ module Inclamo
 
       private
 
-      # Out of every account that is no store's and that nobody invited them
-      # to, such as the one a registration makes for itself: whoever made it
-      # may still be in it. Through Chatwoot's own removal, which takes them
-      # out of its inboxes, teams and conversations. The account itself stays.
+      # Out of every account somebody added them to, whom they never answered,
+      # and out of every account that is no store's, such as the one a
+      # registration makes for itself: whoever made it may still be in it.
+      # Through Chatwoot's own removal, which takes them out of its inboxes,
+      # teams and conversations. The account itself stays.
       def leave_accounts
         of_stores = ProvisionedAccount.where.not(account_id: nil).select(:account_id)
-        left = AccountUser.joins(:account).where(user_id: @user.id, inviter_id: nil).where.not(account_id: of_stores).order(:account_id)
-        left.map { |membership| membership.destroy!.account_id }
+        theirs = AccountUser.joins(:account).where(user_id: @user.id).where.not(account_id: @account&.id)
+        left = theirs.where.not(inviter_id: nil).or(theirs.where.not(account_id: of_stores))
+        left.order(:account_id).map { |membership| membership.destroy!.account_id }
       end
 
       # The password, the sessions, the second factor and the letters. With the

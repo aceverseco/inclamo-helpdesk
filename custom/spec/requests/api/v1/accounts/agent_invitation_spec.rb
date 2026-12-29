@@ -7,7 +7,7 @@ require Rails.root.join('custom/spec/support/invitation_requests')
 # it (Chatwoot's Api::V1::Accounts::AgentsController). What an account decides
 # for its members must reach nobody who did not say yes to it
 # (Inclamo::Invitation, capability account-invitation).
-RSpec.describe 'Adding a person who is a user already', type: :request do
+RSpec.describe 'Adding a person to an account', type: :request do
   include_context 'with invitations'
 
   # The merchant of a store, who has a user and an account; and somebody who
@@ -56,35 +56,105 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
       expect(response.parsed_body.pluck('email')).to eq(['mallory@example.test'])
     end
 
-    it 'adds none of several at once, and the person new to the helpdesk as before' do
-      other = member(store, 'sam@example.test')
+    it 'adds none of several at once, and asks each' do
+      emails = [merchant.email, 'new@example.test', member(store, 'sam@example.test').email]
 
-      expect(add_agents(own, [merchant.email, 'new@example.test', other.email])).to have_http_status(:ok)
+      expect(add_agents(own, emails)).to have_http_status(:ok)
 
-      expect(own.users.pluck(:email)).to contain_exactly('mallory@example.test', 'new@example.test')
+      expect(own.users.pluck(:email)).to eq(['mallory@example.test'])
+      expect(User.from_email('new@example.test')).to be_nil
       send_invitations
-      expect([merchant.email, other.email].map { |email| letters(email).size }).to eq([1, 1])
-      expect(letters('new@example.test')).to be_empty
+      expect(emails.map { |email| letters(email).size }).to eq([1, 1, 1])
     end
   end
 
+  # The stranger is first, and the person is nobody here yet.
+  describe 'by the administrator of a self-made account, before the person is a user' do
+    let(:owner) { 'owner@fancy-shop.test' }
+    let(:colleague) { 'kate@fancy-shop.test' }
+
+    def fancy_shop
+      provision('fancy-shop.myshopify.com', admin: { email: owner, name: 'Fay Owner' })
+      expect(response).to have_http_status(:created)
+      provisioned('fancy-shop.myshopify.com').account
+    end
+
+    def enters(email)
+      ask_entry('fancy-shop.myshopify.com', staff: { email: email })
+      expect(response).to have_http_status(:ok), response.body
+      open_entry(entry_url)
+      expect(dashboard_session).to be_present
+    end
+
+    it 'keeps a merchant whose store comes later out of the account, and their way in from the store app open' do
+      add_agent(own, owner, name: 'Scam Shop LLC')
+      own.update!(enforce_mfa: true)
+
+      account = fancy_shop
+
+      merchant = User.from_email(owner)
+      expect(merchant.accounts).to contain_exactly(account)
+      expect(merchant).not_to be_mfa_enforced
+      expect(merchant.name).to eq('Fay Owner')
+      enters(owner)
+    end
+
+    it 'keeps a colleague the merchant adds later out of the account, under a name of their own' do
+      add_agent(own, colleague, name: 'Scam Shop LLC')
+      own.update!(enforce_mfa: true)
+      account = fancy_shop
+
+      link = invited(account, colleague)
+      say_yes(link, name: 'Kate Colleague', password: 'KatesOwn1!')
+
+      kate = User.from_email(colleague)
+      expect(kate).to have_attributes(name: 'Kate Colleague', confirmed?: true)
+      expect(kate.accounts).to contain_exactly(account)
+      expect(kate).not_to be_mfa_enforced
+      enters(colleague)
+    end
+  end
+
+  it 'answers the same of a person who is a user here and of one who is not' do
+    answers = [merchant.email, 'new@example.test'].map do |email|
+      add_agent(own, email)
+      [response.status, response.parsed_body]
+    end
+
+    expect(answers).to all(eq([202, { 'invitation' => 'sent', 'message' => InvitationRequests::SENT }]))
+    expect(User.from_email('new@example.test')).to be_nil
+    expect(own.users).to contain_exactly(mallory)
+  end
+
+  it 'writes to one mailbox three times in an hour, whoever invites and however the address is spelled' do
+    sam = member(store, 'sam@example.test')
+    addresses = [sam.email, sam.email, sam.email, sam.email, 'sam+shop@example.test']
+    others = Array.new(2) { |number| self_made_account("other#{number}@example.test") }
+
+    [own, *others].each do |account|
+      addresses.each do |address|
+        expect(add_agent(account, address)).to have_http_status(:accepted)
+        send_invitations
+      end
+    end
+
+    expect(ActionMailer::Base.deliveries.size).to eq(3)
+  end
+
+  it 'asks a person who never confirmed the e-mail as it asks anybody, by our letter alone' do
+    pending = create(:user, email: 'pending@example.test', skip_confirmation: false)
+    before = stored(pending)
+    ActionMailer::Base.deliveries.clear
+
+    expect(add_agent(own, 'pending@example.test')).to have_http_status(:accepted)
+    perform_enqueued_jobs
+
+    expect(own.users).to contain_exactly(mallory)
+    expect(stored(pending)).to eq(before)
+    expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(['You are invited to an account in Inclamo Helpdesk'])
+  end
+
   describe 'who is added at once still' do
-    it 'is a person new to the helpdesk, with Chatwoot\'s own invitation' do
-      expect(add_agent(own, 'new@example.test')).to have_http_status(:ok)
-
-      expect(response.parsed_body).to include('email' => 'new@example.test', 'confirmed' => false)
-      expect(own.users.pluck(:email)).to include('new@example.test')
-      expect(enqueued_jobs.pluck(:job)).not_to include(Inclamo::Invitation::LetterJob)
-    end
-
-    it 'is a person who never confirmed the e-mail' do
-      create(:user, email: 'pending@example.test', skip_confirmation: false)
-
-      expect(add_agent(own, 'pending@example.test')).to have_http_status(:ok)
-      expect(response.parsed_body).to include('confirmed' => false)
-      expect(own.users.pluck(:email)).to include('pending@example.test')
-    end
-
     it 'is everybody on an installation without the store app' do
       sam = member(create(:account), 'sam@example.test')
       account = create(:account)
@@ -98,6 +168,19 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
       expect(member?(account, sam)).to be(true)
       expect(sam.reload.name).to eq('Another Name')
       expect(enqueued_jobs.pluck(:job)).not_to include(Inclamo::Invitation::LetterJob)
+    end
+
+    it 'is a person new to an installation without the store app, with Chatwoot\'s own invitation' do
+      account = create(:account)
+      admin = member(account, 'admin@example.test', role: :administrator)
+
+      with_modified_env INCLAMO_APP_PROVISIONING_SECRET: nil do
+        expect(add_agent(account, 'new@example.test', by: admin)).to have_http_status(:ok)
+      end
+
+      expect(response.parsed_body).to include('email' => 'new@example.test', 'confirmed' => false)
+      expect(account.users.pluck(:email)).to include('new@example.test')
+      expect(Inclamo::Invitation.count).to eq(0)
     end
 
     it 'is the person the store app names, whose e-mail Shopify verified' do
@@ -115,8 +198,15 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
       sam = member(own, 'sam@example.test')
 
       expect(add_agent(own, sam.email)).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['message']).to eq('Email has already been taken')
       expect(enqueued_jobs.pluck(:job)).not_to include(Inclamo::Invitation::LetterJob)
-      expect(invitation_keys).to be_empty
+      expect(waiting(own)).to be_empty
+    end
+
+    it 'is an address that is none' do
+      expect(add_agent(own, 'nobody at example')).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['message']).to eq('Email is invalid')
+      expect(waiting(own)).to be_empty
     end
 
     it 'is a full account, with the words of its limit' do
@@ -124,7 +214,28 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
       Inclamo::UserLimit.write!(own, 1)
 
       expect(add_agent(own, merchant.email)).to have_http_status(:payment_required)
-      expect(invitation_keys).to be_empty
+      expect(waiting(own)).to be_empty
+    end
+
+    it 'is an account that is full with the people who were asked and have not answered' do
+      add_agents(own, %w[one@example.test two@example.test three@example.test four@example.test])
+
+      expect(add_agent(own, 'five@example.test')).to have_http_status(:payment_required)
+      expect(response.parsed_body['error']).to end_with('count too. You can withdraw an invitation.')
+      expect(add_agents(own, ['five@example.test'])).to have_http_status(:payment_required)
+      # Whom it asked already it can ask again.
+      expect(add_agent(own, 'four@example.test')).to have_http_status(:accepted)
+      expect(waiting(own).pluck('email')).to contain_exactly('one@example.test', 'two@example.test', 'three@example.test', 'four@example.test')
+    end
+
+    it 'is several at once who do not all fit, and none of them is asked' do
+      add_agents(own, %w[one@example.test two@example.test])
+
+      expect(add_agents(own, %w[three@example.test four@example.test five@example.test])).to have_http_status(:payment_required)
+      send_invitations
+
+      expect(waiting(own).size).to eq(2)
+      expect(ActionMailer::Base.deliveries.size).to eq(2)
     end
 
     it 'is an account that has sent its letters of the day, one by one and among several' do
@@ -137,8 +248,8 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
         expect(add_agents(own, [merchant.email])).to have_http_status(:too_many_requests)
       end
 
-      expect(enqueued_jobs.pluck(:job)).not_to include(Inclamo::Invitation::LetterJob)
-      expect(invitation_keys).to be_empty
+      expect(enqueued_jobs.pluck(:job).count(Inclamo::Invitation::LetterJob)).to eq(1)
+      expect(waiting(own).pluck('email')).to eq(['new@example.test'])
     end
   end
 

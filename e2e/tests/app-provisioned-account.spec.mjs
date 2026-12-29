@@ -19,6 +19,7 @@
 // this installation's answers from an unknown address is checked here too.
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, signInWith, setPassword, personApi, registered, openLetter } from '../lib/app.mjs';
+import { addAtOnce, expectAsked, invite as askToJoin, joinAccount, linkIn, sayYes } from '../lib/invitation.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const store = name => `e2e-${run}-${name}.myshopify.com`;
@@ -64,6 +65,7 @@ async function limitedStore(storeName, personName, userLimit) {
 }
 
 const invite = (shop, name) => shop.api.post(`/api/v1/accounts/${shop.accountId}/agents`, { ...person(name), role: 'agent' });
+const within = shop => shop.api.within(shop.accountId);
 const PLAN_TEXT = /up to 5 users.*paid plan/;
 
 // A new store whose merchant's email a stranger registered and never
@@ -393,7 +395,7 @@ test.describe('An unconfirmed user is made safe before it is given anything', ()
   });
 });
 
-test.describe('Accounts of an unconfirmed user that nobody gave them are left', () => {
+test.describe('Accounts an unconfirmed user never said yes to are left', () => {
   // A colleague of the stranger, in the account the registration made.
   const colleague = () => personApi(registered('colleague').email, registered('colleague').password);
 
@@ -413,19 +415,19 @@ test.describe('Accounts of an unconfirmed user that nobody gave them are left', 
     expect(members).not.toContain(stranger.email);
   });
 
-  test('An invitation the person had', async () => {
-    const other = await colleague();
-    const [own] = await other.accounts();
-    const admin = person('invited');
-    const invited = await other.post(`/api/v1/accounts/${own.id}/agents`, { ...admin, role: 'agent' });
-    expect([invited.status, invited.body.confirmed]).toEqual([200, false]);
+  test('An account that added the person', async ({ page }) => {
+    // As before people were asked first: a member whom nobody confirmed.
+    const other = await storeWithAdministrator('adder', 'adam');
+    const admin = person('added');
+    const added = await addAtOnce({ email: other.admin.email, password: password('adam') }, other.accountId, admin);
+    expect(added.confirmed).toBe(false);
+    expect((await other.api.patch(`/api/v1/accounts/${other.accountId}`, { enforce_mfa: true })).status).toBe(200);
 
-    const answer = await storeApp.provision(store('invited'), { admin });
+    const answer = await storeApp.provision(store('added'), { admin });
 
     expect(answer.status).toBe(201);
-    expect(await setPassword(answer.body.password_setup_url, password('invited'))).toBe(200);
-    const both = await (await personApi(admin.email, password('invited'))).accounts();
-    expect(Object.fromEntries(both.map(account => [account.id, account.role]))).toEqual({ [own.id]: 'agent', [answer.body.account_id]: 'administrator' });
+    const { accounts } = await comesFromShopify(page, store('added'), admin.email, answer.body.account_id);
+    expect(accounts.map(account => [account.id, account.role])).toEqual([[answer.body.account_id, 'administrator']]);
   });
 });
 
@@ -559,7 +561,7 @@ test.describe('Installing again restores the same account', () => {
   test('A new person installs again into a full account', async () => {
     // A plan of two users, both taken.
     const elm = await limitedStore('elm', 'emma', 2);
-    expect((await invite(elm, 'eli')).status).toBe(200);
+    await joinAccount(within(elm), person('eli'));
     expect((await storeApp.removal(store('elm'))).body.state).toBe('suspended');
 
     const refused = await storeApp.provision(store('elm'), { body: limitedBody(store('elm'), person('ezra'), 2) });
@@ -579,11 +581,14 @@ test.describe('The app sets how many users an account may have', () => {
     const linden = await limitedStore('linden', 'lena', 5);
     made.linden = linden;
 
-    for (const name of ['lin1', 'lin2', 'lin3', 'lin4']) expect((await invite(linden, name)).status).toBe(200);
+    const letters = [];
+    for (const name of ['lin1', 'lin2', 'lin3', 'lin4']) letters.push(await askToJoin(within(linden), person(name)));
     const refused = await invite(linden, 'lin5');
 
     expect(refused.status).toBe(402);
     expect(refused.body.error).toMatch(PLAN_TEXT);
+    expect(await linden.api.members(linden.accountId)).toHaveLength(1);
+    for (const letter of letters) expect((await sayYes(linkIn(letter))).status).toBe(302);
     expect(await linden.api.members(linden.accountId)).toHaveLength(5);
   });
 
@@ -592,13 +597,13 @@ test.describe('The app sets how many users an account may have', () => {
     const answer = await storeApp.provision(store('linden'), { body: limitedBody(store('linden'), linden.admin, null) });
     expect([answer.status, answer.body.outcome]).toEqual([200, 'existed']);
 
-    expect((await invite(linden, 'lin5')).status).toBe(200);
+    await joinAccount(within(linden), person('lin5'));
     expect(await linden.api.members(linden.accountId)).toHaveLength(6);
   });
 
   test('An account has more users than its new limit', async () => {
     const { linden } = made;
-    expect((await invite(linden, 'lin6')).status).toBe(200);
+    await joinAccount(within(linden), person('lin6'));
 
     const answer = await storeApp.provision(store('linden'), { body: limitedBody(store('linden'), linden.admin, 5) });
 
@@ -634,8 +639,9 @@ test.describe("A request can leave the person's way in alone", () => {
     expect('password_setup_url' in stated.body).toBe(false);
     expect(await setPassword(first.body.password_setup_url, password('wanda'))).toBe(200);
     const hazel = { admin, accountId: first.body.account_id, api: await personApi(admin.email, password('wanda')) };
-    // Two users now, not five.
-    expect((await invite(hazel, 'wes')).status).toBe(200);
+    // Two users now, not five. The second is a member whom nobody confirmed, as
+    // before people were asked first.
+    await addAtOnce({ email: admin.email, password: password('wanda') }, hazel.accountId, person('wes'));
     expect((await invite(hazel, 'wilma')).status).toBe(402);
     made.hazel = hazel;
   });
@@ -650,7 +656,7 @@ test.describe("A request can leave the person's way in alone", () => {
     expect([stated.status, stated.body.outcome, stated.body.admin_is_member]).toEqual([200, 'existed', true]);
     expect('password_setup_url' in stated.body).toBe(false);
     // Neither made safe nor confirmed; that their letter still opens is shown by
-    // the request specs, since this stack has no mailbox to look into.
+    // the request specs.
     expect((await wes()).confirmed).toBe(false);
   });
 
@@ -662,7 +668,7 @@ test.describe("A request can leave the person's way in alone", () => {
     expect('password_setup_url' in stated.body).toBe(false);
     expect((await hazel.api.members(hazel.accountId)).map(member => member.email).sort()).toEqual([person('wes').email, hazel.admin.email].sort());
     // The limit is three now, so there is a place for one more.
-    expect((await invite(hazel, 'wilma')).status).toBe(200);
+    expectAsked(await invite(hazel, 'wilma'));
     expect((await invite(hazel, 'walter')).status).toBe(402);
   });
 

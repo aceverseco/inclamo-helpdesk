@@ -2285,6 +2285,16 @@
     "OTHER_MAILBOX": "Google does not run the mailbox of this address. Please sign in with your password.",
     "TRY_AGAIN": "That did not work. Please try again."
   },
+  "WAITING_INVITATIONS": {
+    "TITLE": "Invited, no answer yet",
+    "INTRO": "These people were sent an invitation. They appear in the list above after they accept it.",
+    "UNTIL": "The link works until {date}",
+    "SEND_AGAIN": "Send again",
+    "WITHDRAW": "Withdraw",
+    "WITHDRAWN": "The invitation was withdrawn. Its link no longer works.",
+    "LOAD_FAILED": "The invitations could not be loaded. Reload the page to try again.",
+    "FAILED": "That did not work. Reload the page and try again."
+  },
   "WEBSITE_SIGN_UP": {
     "ACCOUNT_READY": "Your account is ready. Sign in with the password you have."
   }

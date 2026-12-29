@@ -67,9 +67,11 @@ module InvitationRequests
     response
   end
 
-  # The page's button, as the browser sends its form.
-  def say_yes(link, headers: {})
-    post PAGE, params: { invitation: { secret: link.split('/').last } }, headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
+  # The page's button, as the browser sends its form: a new person's with a name
+  # and a password.
+  def say_yes(link, headers: {}, **fields)
+    post PAGE, params: { invitation: { secret: link.split('/').last }.merge(fields) },
+               headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
     response
   end
 
@@ -90,10 +92,17 @@ module InvitationRequests
     AccountUser.exists?(account_id: account.id, user_id: user.id)
   end
 
-  def invitation_keys
+  # The invitations that wait for an answer, as the administrator sees them.
+  def waiting(account, by: account.administrators.first)
+    get "/api/v1/accounts/#{account.id}/inclamo/invitations", headers: by.create_new_auth_token, as: :json
+    response.parsed_body['invitations']
+  end
+
+  # As if the hour of the letters every mailbox had were over.
+  def forget_letters
     keys = []
-    Redis::Alfred.scan_each(match: 'INCLAMO_INVITATION::*') { |key| keys << key }
-    keys
+    Redis::Alfred.scan_each(match: 'INCLAMO_INVITATION_LETTERS::*') { |key| keys << key }
+    keys.each { |key| Redis::Alfred.delete(key) }
   end
 end
 
@@ -119,5 +128,5 @@ RSpec.shared_context 'with invitations' do
     allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" }
   end
 
-  after { invitation_keys.each { |key| Redis::Alfred.delete(key) } }
+  after { forget_letters }
 end

@@ -19,12 +19,12 @@ module Inclamo
     #      website account under another spelling: :known;
     #   5. today's accounts are made: :too_many_today, and the operator is told;
     #   6. an account is made for them. A new person's user gets that name and
-    #      that password; one nobody confirmed is made safe first and stays where
-    #      they were invited to. A user who had confirmed the e-mail was asked for
-    #      neither, and nothing of theirs is changed.
-    # After 6 a new person comes in (:signed_in), unless an account they were
-    # invited to requires a second factor (:second_factor): the login page leads
-    # them to set it up. A user who was there signs in on the login page with the
+    #      that password; one nobody confirmed is made safe first, out of the
+    #      accounts others put them in. A user who had confirmed the e-mail was
+    #      asked for neither, and nothing of theirs is changed.
+    # After 6 a new person comes in (:signed_in), unless an account they are in
+    # still requires a second factor (:second_factor): the login page leads them
+    # to set it up. A user who was there signs in on the login page with the
     # password they have (:asked_to_sign_in), and so does one after :known. All
     # four use the link up; any other end leaves it, also :not_made, which is
     # whatever else went wrong.

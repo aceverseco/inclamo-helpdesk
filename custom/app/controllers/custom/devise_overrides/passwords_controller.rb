@@ -16,11 +16,20 @@ module Custom::DeviseOverrides::PasswordsController
       digest = Devise.token_generator.digest(User, :reset_password_token, token)
       return false unless recoverable.reset_password_token == digest && recoverable.reset_password_period_valid?
 
-      # Confirmation and token consumption must only persist with a valid new
-      # password. A failed validation must not confirm or sign in the user.
-      recoverable.skip_confirmation! unless recoverable.confirmed?
-      recoverable.confirmation_token = nil
-      recoverable.reset_password(password, confirmation)
+      set_password(recoverable, password, confirmation)
     end
+  end
+
+  # Confirmation and token consumption must only persist with a valid new
+  # password. A failed validation must not confirm or sign in the user. The
+  # letter of a user who is confirmed by it is no yes to the accounts that added
+  # them (Inclamo::Invitation).
+  def set_password(user, password, confirmation)
+    confirmed_now = !user.confirmed?
+    user.skip_confirmation! if confirmed_now
+    user.confirmation_token = nil
+    changed = user.reset_password(password, confirmation)
+    Inclamo::Invitation.in_place_of_memberships(user) if changed && confirmed_now
+    changed
   end
 end

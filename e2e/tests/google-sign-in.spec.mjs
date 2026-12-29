@@ -27,6 +27,7 @@ import {
   google, googleHelpdeskUrl, isGoogles, pressTheButton, comeWithGoogle, sessionOf, profileOf, signedIn, turnedAway, roles, setPasswordAndFactor,
 } from '../lib/google.mjs';
 import { operatorsChat, signInStatus } from '../lib/operator.mjs';
+import { invite as askToJoin, joinAccount, linkIn, nameProposed, sayYes, waiting } from '../lib/invitation.mjs';
 import { PAGE_SAYS, SIGN_UP_PAGE, onSignUpPage, signUpHelpdeskUrl, signUpQuickly } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -54,11 +55,8 @@ async function storeOf(name, merchant = person(name)) {
   return made[name];
 }
 
-async function invite(store, { email, name }) {
-  const invited = await store.api.post(`/api/v1/accounts/${store.accountId}/agents`, { name, email, role: 'agent' });
-  expect(invited.status).toBe(200);
-  return invited.body;
-}
+// The link of the letter a person gets whom the store's merchant adds.
+const invite = async (store, somebody) => linkIn(await askToJoin(store.api.within(store.accountId), somebody));
 
 // The way as far as the address Google sends the browser back to, not opened.
 async function answerOfGoogle(page, email) {
@@ -112,9 +110,11 @@ test.describe('The login page offers Google and creates nothing', () => {
     await comeWithGoogle(page, stranger.email, { name: 'Named by Google' });
     await turnedAway(page, SAYS.noAccount);
 
-    // Nothing came of it: an invitation makes the user, unconfirmed and with
-    // the name it gives, and the account it is for is their only one.
-    expect(await invite(store, stranger)).toMatchObject({ confirmed: false, name: stranger.name });
+    // Nothing came of it: an invitation finds nobody here, and the account it is
+    // for is their only one.
+    const link = await invite(store, stranger);
+    expect(await nameProposed(link)).toBe(stranger.name);
+    expect((await sayYes(link)).status).toBe(302);
     await comeWithGoogle(page, stranger.email);
     expect(roles(await signedIn(page, store.accountId))).toEqual([[store.accountId, 'agent']]);
   });
@@ -128,7 +128,7 @@ test.describe('The login page offers Google and creates nothing', () => {
     await onSignUpPage(page, PAGE_SAYS.noAccount);
     await expect(page).toHaveURL(`${signUpHelpdeskUrl()}${SIGN_UP_PAGE}?notice=no-account`);
     // Nothing came of it here either.
-    expect(await invite(store, visitor)).toMatchObject({ confirmed: false, name: visitor.name });
+    expect(await nameProposed(await invite(store, visitor))).toBe(visitor.name);
   });
 });
 
@@ -255,11 +255,17 @@ test.describe("Google's word is taken only for mailboxes Google runs", () => {
 });
 
 test.describe('An unconfirmed user is made safe before they come in', () => {
-  test('An invited colleague without the letter', async ({ page }) => {
+  test('An invited colleague who has not answered', async ({ page }) => {
     const store = await storeOf('merchant');
     const colleague = person('colleague');
-    expect((await invite(store, colleague)).confirmed).toBe(false);
+    const link = await invite(store, colleague);
 
+    await comeWithGoogle(page, colleague.email);
+    await turnedAway(page, SAYS.noAccount);
+    expect(await nameProposed(link)).toBe(colleague.name);
+    expect((await waiting(store.api.within(store.accountId))).map(({ email }) => email)).toContain(colleague.email);
+
+    expect((await sayYes(link)).status).toBe(302);
     await comeWithGoogle(page, colleague.email);
 
     const profile = await signedIn(page, store.accountId);
@@ -270,7 +276,7 @@ test.describe('An unconfirmed user is made safe before they come in', () => {
   test('A password set by a stranger', async ({ page }) => {
     const store = await storeOf('merchant');
     const { email, password: strangers, session } = registered('google');
-    await invite(store, { email, name: 'Google Owner' });
+    await joinAccount(store.api.within(store.accountId), { email, name: 'Google Owner' });
 
     await comeWithGoogle(page, email);
 
@@ -312,7 +318,7 @@ test.describe('The second factor is not skipped', () => {
     test.setTimeout(150_000);
     const store = await storeOf('strict');
     const newcomer = person('newcomer');
-    await invite(store, newcomer);
+    await joinAccount(store.api.within(store.accountId), newcomer);
     expect((await store.api.patch(`/api/v1/accounts/${store.accountId}`, { enforce_mfa: true })).status).toBe(200);
 
     await comeWithGoogle(page, newcomer.email);

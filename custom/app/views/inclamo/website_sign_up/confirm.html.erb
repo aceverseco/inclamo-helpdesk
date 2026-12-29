@@ -2,13 +2,11 @@
 <%
   texts = "inclamo.website_sign_up"
   notice_name = "sign-up-notice"
-  length = Devise.password_length
 %>
 <%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
   <% if notice %>
     <%= render "super_admin/application/alert", id: notice_name, role: "alert", extra: "mb-4" do %>
-      <%= t("#{texts}.notices.#{notice}", parts: lacking.map { |part| t("#{texts}.password_parts.#{part}", min: length.min, max: length.max) }.join(", "),
-                                          **{ count: minutes }.compact) %>
+      <%= t("#{texts}.notices.#{notice}", parts: Inclamo::WebsiteSignUp::PasswordRules.in_words(lacking), **{ count: minutes }.compact) %>
     <% end %>
   <% end %>
   <%= form_with url: Inclamo::WebsiteSignUp::CONFIRM_PATH, scope: :sign_up, class: "space-y-4" do |fields| %>
@@ -23,21 +21,7 @@
       <%= fields.email_field :email, value: registration.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
     </div>
     <% unless registration.user? %>
-      <div>
-        <%= fields.label :name, t("#{texts}.name"), class: "text-label" %>
-        <%= fields.text_field :name, value: name, required: true, size: nil, maxlength: Inclamo::Provisioning::PersonName::MAX,
-                                     autocomplete: "name", autofocus: notice != :password_refused,
-                                     aria: { invalid: (true if notice == :name_missing),
-                                             describedby: [(notice_name if notice == :name_missing), "sign-up-name-hint"] },
-                                     class: ui(:input, "mt-1 min-h-10") %>
-        <p id="sign-up-name-hint" class="mt-1 text-sm text-n-slate-11"><%= t("#{texts}.name_hint") %></p>
-      </div>
-      <div>
-        <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
-        <%= fields.password_field :password, required: true, size: nil, autocomplete: "new-password", autofocus: notice == :password_refused,
-                                             aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
-                                             class: ui(:input, "mt-1 min-h-10") %>
-      </div>
+      <%= render "inclamo/website_sign_up/new_person", fields: fields, name: name, notice: notice, notice_name: notice_name %>
     <% end %>
     <p id="sign-up-terms" class="text-sm">
       <% link = { target: "_blank", rel: "noopener", class: "text-n-blue-11 underline" } %>

@@ -14,6 +14,8 @@ en:
         one: Your plan includes %{count} user, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
         other: Your plan includes up to %{count} users, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
       reached: The helpdesk already has as many users as it allows. To add someone, remove a user first.
+      # Added to each of them while the account waits for people it invited.
+      waiting_too: People who were invited and have not answered yet count too. You can withdraw an invitation.
       # `reached_website`, for an account that belongs to a website
       # (Inclamo::WebsiteAccount), goes here once its words are approved, with
       # the plural forms and %{count} as `reached_plan` has them, in each
@@ -553,10 +555,12 @@ en:
         known_person:
           subject: You already have an Inclamo Helpdesk account
           text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."
-    # A person who is a user already is asked before they join an account
-    # (Inclamo::Invitation, capability account-invitation).
+    # On a hosted installation a person is asked before they join an account
+    # (Inclamo::Invitation, capability account-invitation). The page asks one who
+    # is new here for a name and a password in the words of website_sign_up.
     invitation:
       sent: An invitation was sent to this e-mail address. The person appears in the list after they accept it.
+      forbidden: Only an administrator can manage invitations.
       name_is_theirs: This person is also a user of another account, so only they can change their name. You can change their role and status.
       title: Invitation to an account
       account: Account
@@ -567,6 +571,7 @@ en:
         administrator: Administrator
       what_follows: "If you accept, the people of this account see your name and e-mail address. The account may require you to sign in with a second factor, and then you need it for your other accounts too."
       accept: Accept the invitation
+      new_here: To join, enter your name and choose a password. You will sign in with this e-mail and password.
       decline: Do not want to join? Close this page. Nothing changes.
       to_login: Go to the sign-in page
       notices:

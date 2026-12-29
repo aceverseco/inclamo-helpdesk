@@ -5,7 +5,8 @@ Behavior contract for this source revision.
 ### Authentication prerequisites
 
 An invited organization administrator sets their own password using the invitation
-link. A recovery link must be within the configured lifetime and can be consumed
+link; on a hosted installation [account-invitation](../account-invitation/spec.md)
+says how. A recovery link must be within the configured lifetime and can be consumed
 only once. Missing, invalid or mismatched passwords must not confirm the user,
 consume the link or issue a session. Organization membership does not grant access
 to other organizations or to the installation's SuperAdmin interface.

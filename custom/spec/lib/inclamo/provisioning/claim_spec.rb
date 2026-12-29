@@ -163,16 +163,25 @@ RSpec.describe Inclamo::Provisioning::Claim do
       expect(user.notification_settings).to be_empty
     end
 
-    it 'keeps the ones it was invited to and every store\'s, with their roles' do
-      inviting = create(:account)
-      create(:account_user, user: user, account: inviting, role: :agent, inviter: create(:user, account: inviting, role: :administrator))
+    it 'leaves the ones others added it to, a store\'s too, and keeps every store\'s of its own, with its role' do
+      added = [create(:account), store_account].each do |account|
+        create(:account_user, user: user, account: account, role: :agent, inviter: create(:user, account: account, role: :administrator))
+      end
       stores = [store_account, store_account(state: 'suspended')]
       stores.each { |account| create(:account_user, user: user, account: account, role: :administrator) }
 
-      expect(claim.left_account_ids).to eq([own.id])
+      expect(claim.left_account_ids).to eq([own, *added].map(&:id))
 
       expect(user.reload.account_users.pluck(:account_id, :role))
-        .to contain_exactly([inviting.id, 'agent'], [stores.first.id, 'administrator'], [stores.last.id, 'administrator'])
+        .to contain_exactly([stores.first.id, 'administrator'], [stores.last.id, 'administrator'])
+    end
+
+    it 'keeps its place, also one somebody gave it, in the account it is let into by the caller' do
+      added = create(:account)
+      create(:account_user, user: user, account: added, role: :agent, inviter: create(:user, account: added, role: :administrator))
+
+      expect(described_class.new(user, account: added).call.left_account_ids).to eq([own.id])
+      expect(user.reload.account_users.pluck(:account_id, :role)).to eq([[added.id, 'agent']])
     end
   end
 

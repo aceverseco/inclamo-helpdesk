@@ -4,30 +4,48 @@ Behavior contract for this source revision.
 
 On a hosted installation (one with the store app's shared secret) anybody can
 have an account and add whom they like to it, and what an account decides for its
-members, such as a second factor, holds for them wherever they work. So a person
-who is a user already joins an account by their own yes. The operator's view is
-in [app provisioning setup](../../app-provisioning-setup.md#adding-a-person-who-is-a-user-already).
+members, such as a second factor, holds for them wherever they work. So there is
+one way into somebody else's account, for a person who is a user and for one who
+is not: an invitation they answer with a yes. The operator's view is in
+[app provisioning setup](../../app-provisioning-setup.md#adding-a-person-to-an-account).
 
 ### Requirement: Nobody joins an account without their own yes
 
-On a hosted installation, when an administrator adds a person whose email belongs to a user who confirmed it, one at a time or several at once, no membership SHALL be made and nothing of the user SHALL change. The helpdesk SHALL send that person a letter with a link and SHALL make the membership when they say yes on the page the link opens, with the role and the availability the administrator chose. The account's own rules for adding a person SHALL be kept: one who is in the account already is refused, a full account adds nobody, and the letter is one of those the account may send in a day ([website-account](../website-account/spec.md)), once however often it is sent again.
+On a hosted installation, when an administrator adds a person, one at a time or several at once, in the dashboard or by the API, neither a user nor a membership SHALL be made, and nothing of a user who is there SHALL change. The helpdesk SHALL send that person a letter with a link, its own and never Chatwoot's invitation, and SHALL make the membership when they say yes on the page the link opens, with the role and the availability the administrator chose. That holds for whoever has the email: a user who confirmed it, one who never did, and nobody.
 
-A person whose email no user has, or whose user never confirmed it, SHALL be added at once, and a new one SHALL get Chatwoot's own invitation. A person the store app names in a signed request and a person who signs up themselves SHALL be added at once too: those emails are proved. A membership that exists SHALL stay. An installation without the store app's secret SHALL add everybody at once, as Chatwoot does.
+The account's own rules for adding a person SHALL be kept: one who is in the account already is refused, and the letter is one of those the account may send in a day ([website-account](../website-account/spec.md)), once however often the mail server makes the helpdesk try it again. An account with a limit of users SHALL invite no more people than it has room for: its members and the people who have not answered yet count together.
+
+A person the store app names in a signed request and a person who signs up themselves SHALL get into their own account at once: those emails are proved. An invitation that waits for such a person SHALL go on waiting. A membership of a person who confirmed their email SHALL stay. An installation without the store app's secret SHALL add everybody at once, as Chatwoot does.
 
 #### Scenario: A stranger adds a merchant
 
 - **WHEN** the administrator of an account they made for themselves adds a merchant's email, turns on the second factor for the account's members and tries to give the merchant another name
 - **THEN** the merchant is in their own account alone, keeps their name, and comes in from the store app as before
 
+#### Scenario: A stranger adds a merchant who is not there yet
+
+- **WHEN** the administrator of an account they made for themselves adds an email no user has and turns on the second factor for the account's members, and the store of the person with that email installs the store app later
+- **THEN** the person is in their store's account alone, under the name the store app gave, and comes in from the store app
+
+#### Scenario: A stranger adds a merchant's colleague first
+
+- **WHEN** a stranger adds the email of a person who is not there yet, the merchant adds the same email, and the person says yes to the merchant
+- **THEN** the person is in the merchant's account alone, under the name they chose, and comes in from the store app
+
 #### Scenario: A person new to the helpdesk
 
 - **WHEN** an administrator adds an email that no user has
-- **THEN** the person is in the account's list at once, not confirmed, and gets Chatwoot's invitation
+- **THEN** the answer is the one for a user, nobody is in the account's list, there is no user with that email, and the person gets the helpdesk's letter alone
 
 #### Scenario: An installation without the store app
 
 - **WHEN** an administrator there adds a person who is a user already
 - **THEN** the person is a member at once and no letter asks them
+
+#### Scenario: The account waits for as many people as it has room for
+
+- **WHEN** an account for 5 users has one member and four people who were invited and have not answered, and its administrator adds another
+- **THEN** the request is refused with the reason, which says that those who have not answered count too, and no letter goes; once one of them is withdrawn the person can be added
 
 #### Scenario: The account has sent its letters of the day
 
@@ -48,16 +66,37 @@ The letter SHALL say that a person with the inviter's email address invites its 
 - **WHEN** the part of the inviter's address before the "@" is made of many words
 - **THEN** the letter leaves that part out and names the domain
 
+### Requirement: One mailbox gets few invitations
+
+One mailbox SHALL get at most 3 letters with an invitation in an hour from all accounts together, however its address is spelled. When an administrator asks again over that number, the earlier invitation SHALL stay as it is; the letter of an account that did not ask before SHALL go when the mailbox has a place again. The administrator SHALL get the same answer in each case.
+
+#### Scenario: Several accounts write to one mailbox
+
+- **WHEN** administrators of two accounts add the same person five times within a minute, the last time with another role
+- **THEN** each is told that an invitation was sent, the person gets 3 letters, and the last of them still works, with the role it was sent with
+
 ### Requirement: The page asks, and the press of its button is the yes
 
 The page of the link SHALL name the account, the inviter's whole email address and the role, and SHALL say what follows from a yes: the people of the account see the person's name and email, and the account may require a second factor, which the person then needs for their other accounts too. The account's name SHALL be shown as plain text and shortened when long. Opening the link SHALL change nothing, however often and by whomever it is opened.
 
-The press of the page's button SHALL make the membership, and SHALL lead to the account in a browser where the person is signed in and to the login page in any other. Neither the link nor the press SHALL give a session, set a password or change anything about the second factor.
+The press of the page's button SHALL make the membership, and SHALL lead to the account in a browser where the person is signed in and to the login page in any other. Neither the link nor the press SHALL give a session, and of a user who confirmed the email they SHALL change neither the password nor anything about the second factor.
+
+A person who has no user, or whose user never confirmed the email, SHALL be asked on the page for a name and a password, by the rules, the words and the number of tries of the page of website sign-up ([website-sign-up](../website-sign-up/spec.md)). The name the administrator typed SHALL be no more than what the field holds at first. Without a name, or with a password the helpdesk does not take, nothing SHALL be made and the page SHALL say what is missing. The press SHALL make the user, confirmed, with that name, that password and this one membership, and SHALL lead to the login page, which says that the account is ready. A user who was there and never confirmed SHALL be made safe first as when the store app names them ([app-provisioned-account](../app-provisioned-account/spec.md)), and every membership others made for them SHALL end.
 
 #### Scenario: A person says yes
 
 - **WHEN** a user opens the link of the letter in a browser without a session, reads the page and presses its button
 - **THEN** they are at the login page, and once signed in with the password they had they are in the account with the role the administrator chose
+
+#### Scenario: A new person says yes
+
+- **WHEN** a person with no user opens the link, finds the name the administrator typed, gives a name of their own and a password, and presses the button
+- **THEN** they are at the login page, and once signed in with that password they are in the account under their own name, with the role the administrator chose
+
+#### Scenario: A new person gives a password the helpdesk does not take
+
+- **WHEN** a new person sends the page with a password that is too simple
+- **THEN** the page says what the password lacks, there is still no user with that email, and the link works on
 
 #### Scenario: A person who is signed in
 
@@ -76,7 +115,7 @@ The press of the page's button SHALL make the membership, and SHALL lead to the 
 
 ### Requirement: An invitation works once, for a while, and only while it stands
 
-An invitation SHALL work for one yes and for 7 days. At the press the helpdesk SHALL ask again whether the account is active, whether the person who invited is still its administrator, whether the reader's email is the one the letter went to, whether the reader is in the account already, and whether the account has room for one more user. While it is full the page SHALL say so and the link SHALL work on; a person who is a member already SHALL be led to the account; in any other case the page SHALL say that the invitation no longer works. A new invitation of the same person to the same account SHALL take the place of the earlier one. When a person leaves an account or is removed from it, no invitation from before SHALL bring them back.
+An invitation SHALL work for one yes and for 7 days. At the press the helpdesk SHALL ask again whether the account is active, whether the person who invited is still its administrator, whether the reader's email is the one the letter went to, whether the reader is in the account already, and whether the account has room for one more user. While it is full the page SHALL say so and the link SHALL work on; a person who is a member already SHALL be led to the account; in any other case the page SHALL say that the invitation no longer works. A new invitation of the same person to the same account SHALL take the place of the earlier one. When a person leaves an account or is removed from it, no invitation from before SHALL bring them back. An invitation SHALL be removed after its 7 days, and with its account, its inviter or the user of its address.
 
 #### Scenario: An administrator removes a person who said yes
 
@@ -105,12 +144,40 @@ An invitation SHALL work for one yes and for 7 days. At the press the helpdesk S
 
 ### Requirement: The administrator learns that a letter was sent and nothing of the person
 
-The answer to an administrator who adds a user SHALL say that an invitation was sent and that the person appears in the list after they accept it. It SHALL hold neither the person's name nor their number, nor any other field of their user. The dashboard SHALL show those words, close the dialog and leave the list as it was until the person joined.
+The answer to an administrator who adds a person SHALL say that an invitation was sent and that the person appears in the list after they accept it. It SHALL be the same whether the email belongs to a user or to nobody, and SHALL hold no field of a user. The dashboard SHALL show those words, close the dialog and leave the list as it was until the person joined.
 
 #### Scenario: A colleague is added in the dashboard
 
 - **WHEN** an administrator adds a user on the page of the agents
 - **THEN** the dashboard says that an invitation was sent, the list is as it was, and it has the person after their yes
+
+### Requirement: The administrator sees who has not answered
+
+On a hosted installation the page of the agents SHALL show, below the agents, the people who were invited and have not answered: the address, the role and the last day the link works. An administrator of the account SHALL be able to send such a person the letter again, with a new link that works for another 7 days and under the rules for adding a person, and to withdraw the invitation, whose link then no longer works. Nobody else SHALL see the list or change it. While nobody is waited for, and on an installation without the store app's secret, the page SHALL be as it was.
+
+#### Scenario: An administrator looks at who has not answered
+
+- **WHEN** an administrator adds two people on the page of the agents, and one of them says yes
+- **THEN** both are in the list of those who have not answered at once, and after the yes the one is among the agents and the other is still in that list, with the role and the last day of the link
+
+#### Scenario: An administrator withdraws an invitation
+
+- **WHEN** an administrator withdraws an invitation on the page of the agents, and the person opens the letter
+- **THEN** the person is in the list no more, and the page says that the invitation no longer works
+
+#### Scenario: An administrator sends an invitation again
+
+- **WHEN** an administrator sends an invitation again on the page of the agents
+- **THEN** the person gets a new letter whose link works, and the link of the first no longer does
+
+### Requirement: Who was added before people were asked first answers too
+
+A person whom others added in the way of an installation without the store app, and who never confirmed the email, has Chatwoot's own letter. On a hosted installation that letter SHALL still work: it confirms the email and sets the password. No letter of that kind says for certain which account it means, so the first confirmation of the email by one SHALL end every membership that others made for the person and SHALL put an invitation in its place, with the same role and availability, for as long as whoever added them is an administrator there. An account of the person's own SHALL stay.
+
+#### Scenario: A person opens Chatwoot's letter from before
+
+- **WHEN** a person whom an administrator added in that way opens Chatwoot's letter and sets a password
+- **THEN** the person can sign in, is in no account, gets the helpdesk's letter, and is in the account after their yes
 
 ### Requirement: The name of a person in several accounts is theirs
 
@@ -123,7 +190,7 @@ On a hosted installation the name of a user who is a member of more than one acc
 
 ### Requirement: Letters that do not go are seen, and nothing personal is recorded
 
-A letter the mail server does not take SHALL be sent again for an hour with the same link; then, or at once when the server refuses it for good, the operator SHALL be told, at most once in an hour. The log SHALL have a line for each letter and each press, with the outcome and the numbers of the account and the user. No line for either SHALL hold an email, a name or a link, and nothing the helpdesk keeps of an invitation SHALL open its page.
+A letter the mail server does not take SHALL be sent again for an hour with the same link; then, or at once when the server refuses it for good, the operator SHALL be told, at most once in an hour. The log SHALL have a line for each letter and each press, with the outcome and the numbers of the account and, when there is one, the user. No line for either SHALL hold an email, a name or a link, and nothing the helpdesk keeps of an invitation SHALL open its page.
 
 #### Scenario: The mail server takes no letters
 

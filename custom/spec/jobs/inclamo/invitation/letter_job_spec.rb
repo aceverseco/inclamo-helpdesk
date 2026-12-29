@@ -41,7 +41,7 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
       send_invitations
 
       expect(text_of(letter)).to match(/\AЛюдина з адресою пошти boss@example\.test запрошує вас/)
-      expect(letter.encoded + text_of(letter)).not_to match(/blocked|555|winner|Sam Smith/)
+      expect(letter.encoded + text_of(letter)).not_to match(/blocked|\+1 555|winner|Sam Smith/)
     end
 
     it 'names of an address made to be read as a message only what is none' do
@@ -54,13 +54,14 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
         send_invitations
         expect(text_of(letter)).to include("address #{shown} invites you")
         admin.update_columns(email: 'boss@example.test') # rubocop:disable Rails/SkipsModelValidations
+        forget_letters
       end
     end
 
     it 'does not go when the invitation is over by then, and goes when the account filled up' do
       add
-      Inclamo::Invitation.withdraw(account.id, sam.id)
-      expect(logged { send_invitations }).to include("[inclamo invitation] outcome: gone, account: #{account.id}, user: #{sam.id}\n")
+      Inclamo::Invitation.sole.destroy!
+      expect(logged { send_invitations }).to include("[inclamo invitation] outcome: gone\n")
       expect(letters(sam.email)).to be_empty
 
       add
@@ -68,6 +69,26 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
       send_invitations
       expect(letters(sam.email).size).to eq(1)
     end
+  end
+
+  it 'goes to one mailbox three times in an hour, from all accounts together, and then waits for its turn' do
+    others = Array.new(3) { |number| member(create(:account), "admin#{number}@example.test", role: :administrator) }
+    accounts = others.map { |other| other.accounts.sole }
+    add
+    accounts.first(2).zip(others) { |other, by| add_agent(other, sam.email, by: by) }
+    send_invitations
+    expect(letters(sam.email).size).to eq(3)
+
+    expect(add_agent(accounts.last, sam.email, by: others.last)).to have_http_status(:accepted)
+    expect(logged { send_invitations }).to include("[inclamo invitation] outcome: letter_waits, account: #{accounts.last.id}, user: #{sam.id}\n")
+    expect(letters(sam.email).size).to eq(3)
+
+    # The hour is over for the mailbox's places and for the letter.
+    forget_letters
+    send_invitations
+    expect(letters(sam.email).size).to eq(4)
+    say_yes(link_in(letter))
+    expect(member?(accounts.last, sam)).to be(true)
   end
 
   describe 'a letter that does not go' do
@@ -146,8 +167,7 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
 
     waiting = enqueued_jobs.find { |job| job[:job] == described_class }
     name = waiting[:args].sole
-    expect(name).to match(/\A#{account.id}:#{sam.id}:\h{32}\z/)
-    expect(Redis::Alfred.get(invitation_keys.sole)).not_to match(/sam|boss|Smith/)
+    expect(name).to match(/\A\h{32}\z/)
     open_invitation("https://helpdesk.example.test/inclamo/invitation/#{Base64.urlsafe_encode64(name.to_json, padding: false)}")
     expect(response).to have_http_status(:gone)
   end

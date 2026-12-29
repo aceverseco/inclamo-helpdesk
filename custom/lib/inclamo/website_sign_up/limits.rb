@@ -11,8 +11,10 @@ module Inclamo
     #   CONFIRM  passwords sent from the page of a letter, a count of its own.
     #            Each may cost a few hashes, and a link that is not used up lets
     #            its owner send as many as they like. One over the limit is not
-    #            looked at, and the link stays.
-    # The page is shown again either way and says when to come back.
+    #            looked at, and the link stays;
+    #   JOIN     the same for the page of an invitation (Invitation), counted
+    #            apart: it is there whether sign-up is open or not.
+    # The page is shown again in each case and says when to come back.
     module Limits
       ATTEMPT = 'inclamo/sign-up/ip'
       VARIABLE = 'INCLAMO_SIGNUP_ADDRESS_LIMIT'
@@ -23,9 +25,10 @@ module Inclamo
       CONFIRM = 'inclamo/sign-up/confirm/ip'
       CONFIRM_LIMIT = 20
       CONFIRM_PERIOD = 300
+      JOIN = 'inclamo/invitation/ip'
 
       # Where the page finds how many seconds are left (WebsiteSignUpController,
-      # WebsiteSignUpConfirmationController).
+      # WebsiteSignUpConfirmationController, InvitationController).
       WAIT = 'inclamo.sign_up.wait'
 
       module_function
@@ -37,14 +40,20 @@ module Inclamo
         Rack::Attack.throttle(ATTEMPT, limit: ->(_) { WebsiteSignUp.limit(VARIABLE, DEFAULT) }, period: PERIOD) do |request|
           VisitorNetwork.of(request) if request.post? && attempt?(request.path)
         end
-        Rack::Attack.throttle(CONFIRM, limit: CONFIRM_LIMIT, period: CONFIRM_PERIOD) do |request|
-          VisitorNetwork.of(request) if request.post? && password?(request.path)
-        end
+        limit_passwords(CONFIRM) { |path| path == CONFIRM_PATH && WebsiteSignUp.email_open? }
+        limit_passwords(JOIN) { |path| path == Invitation::PATH && Provisioning.enabled? }
 
         others = Rack::Attack.throttled_responder
         Rack::Attack.throttled_responder = lambda do |request|
           page = page_of(request.env['rack.attack.matched'])
           page ? refuse(request.env, page) : others.call(request)
+        end
+      end
+
+      # Of a page a letter's link opens; the block says whether a path is it.
+      def limit_passwords(rule)
+        Rack::Attack.throttle(rule, limit: CONFIRM_LIMIT, period: CONFIRM_PERIOD) do |request|
+          VisitorNetwork.of(request) if request.post? && yield(request.path)
         end
       end
 
@@ -56,14 +65,11 @@ module Inclamo
         end
       end
 
-      def password?(path)
-        path == CONFIRM_PATH && WebsiteSignUp.email_open?
-      end
-
       def page_of(rule)
         case rule
         when ATTEMPT then WebsiteSignUpController
         when CONFIRM then WebsiteSignUpConfirmationController
+        when JOIN then InvitationController
         end
       end
 

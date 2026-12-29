@@ -37,6 +37,19 @@ class InclamoAPI extends ApiClient {
     return axios.delete(`${this.url}/shopify/connection`);
   }
 
+  // The people the account invited who have not answered yet.
+  getInvitations() {
+    return axios.get(`${this.url}/invitations`);
+  }
+
+  sendInvitationAgain(id) {
+    return axios.post(`${this.url}/invitations/${id}/send_again`);
+  }
+
+  withdrawInvitation(id) {
+    return axios.delete(`${this.url}/invitations/${id}`);
+  }
+
   getAiPolicies() {
     return axios.get(`${this.url}/ai_policies`);
   }
