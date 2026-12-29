@@ -112,10 +112,15 @@ RSpec.describe 'The invitations of an account', type: :request do
     expect(Inclamo::Invitation.waiting.count).to eq(1)
   end
 
-  it 'is empty on an installation without the store app' do
+  it 'is empty on an installation without the store app, also of an invitation from before' do
+    invited(account, 'before@example.test', by: admin)
+    id = waiting(account, by: admin).sole['id']
+
     with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) do
       add_agent(account, kate, by: admin)
       expect(waiting(account, by: admin)).to eq([])
+      expect([send_again(id), withdraw(id)]).to all(have_http_status(:not_found))
     end
+    expect(waiting(account, by: admin).pluck('id')).to eq([id])
   end
 end

@@ -854,8 +854,9 @@ rules of the [sign-up page](#sign-up-on-the-website), and signs in with them aft
 the name the administrator typed only stands in the field at first. Until the press
 there is neither a user nor a membership. After it the account opens for a person who is
 signed in in that browser; anybody else is led to the login page, in the language of the
-letter, and from there to the account. The administrator is told the same of every
-address, and Chatwoot's own invitation is not sent.
+letter, and from there to the account. Another user who is signed in there is signed
+out. The administrator is told the same of every address, and Chatwoot's own invitation
+is not sent.
 
 The link works for one yes and for 7 days. Below the agents, the page of the agents
 lists the people who have not answered: the address, the role and the last day of the
@@ -1734,10 +1735,10 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 [Signing in with Google](#signing-in-with-google) and the
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
 settings say. So are the links of
-[invitations that wait](#adding-a-person-to-an-account): from then on an
-administrator who adds a user makes them a member at once. The letter to
-[a person's new address](#a-persons-e-mail-address) is Chatwoot's own again. And no
-account has a limit of [letters](#letters-per-account) any more.
+[invitations that wait](#adding-a-person-to-an-account), which the page of the agents
+lists no more: from then on an administrator who adds a user makes them a member at
+once. The letter to [a person's new address](#a-persons-e-mail-address) is Chatwoot's own
+again. And no account has a limit of [letters](#letters-per-account) any more.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

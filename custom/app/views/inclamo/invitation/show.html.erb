@@ -2,14 +2,14 @@
 <%
   texts = "inclamo.invitation"
   notice_name = "invitation-notice"
+  of_a_field = %i[name_missing password_refused].include?(notice)
+  reason = notice && render("super_admin/application/alert", id: notice_name, role: "alert", extra: of_a_field ? "mt-2" : "mb-4") do
+    t("#{texts}.notices.#{notice}", default: :"inclamo.website_sign_up.notices.#{notice}",
+                                    parts: Inclamo::WebsiteSignUp::PasswordRules.in_words(lacking), **{ count: minutes }.compact)
+  end
 %>
 <%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
-  <% if notice %>
-    <%= render "super_admin/application/alert", id: notice_name, role: "alert", extra: "mb-4" do %>
-      <%= t("#{texts}.notices.#{notice}", default: :"inclamo.website_sign_up.notices.#{notice}",
-                                          parts: Inclamo::WebsiteSignUp::PasswordRules.in_words(lacking), **{ count: minutes }.compact) %>
-    <% end %>
-  <% end %>
+  <%= reason unless of_a_field %>
   <% if invitation %>
     <dl class="space-y-4">
       <% { account: invitation.account.name.squish.truncate(60), invited_by: invitation.inviter.email,
@@ -29,7 +29,7 @@
           <%= fields.label :email, t("inclamo.website_sign_up.email"), class: "text-label" %>
           <%= fields.email_field :email, value: invitation.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
         </div>
-        <%= render "inclamo/website_sign_up/new_person", fields: fields, name: name, notice: notice, notice_name: notice_name %>
+        <%= render "inclamo/website_sign_up/new_person", fields: fields, name: name, notice: notice, notice_name: notice_name, reason: reason %>
       <% end %>
       <%= render "super_admin/application/button", label: t("#{texts}.accept"), type: "submit", extra: "h-10 w-full" %>
     <% end %>

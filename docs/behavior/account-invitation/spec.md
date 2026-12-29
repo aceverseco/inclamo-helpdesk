@@ -92,11 +92,11 @@ One mailbox SHALL get at most 3 letters with an invitation in an hour from all a
 
 ### Requirement: The page asks, and the press of its button is the yes
 
-The page of the link SHALL name the account, the inviter's whole email address and the role, and SHALL say what follows from a yes: the people of the account see the person's name and email, and the account may require a second factor, which the person then needs for their other accounts too. The account's name SHALL be shown as plain text and shortened when long. Opening the link SHALL change nothing, however often and by whomever it is opened.
+The page of the link SHALL name the account, the inviter's whole email address and the role, and SHALL say what follows from a yes: the people of the account see the person's name and email, and the account may require a second factor, which the person then needs for their other accounts too. The account's name SHALL be shown as plain text and shortened when long. Opening the link SHALL change nothing, however often and by whomever it is opened, and SHALL show the beginning of the page.
 
-The press of the page's button SHALL make the membership, and SHALL lead to the account in a browser where the person is signed in and, in a browser without a session, to the login page in the letter's language, which SHALL open that account once they are signed in. Neither the link nor the press SHALL give a session, and of a user who confirmed the email they SHALL change neither the password nor anything about the second factor.
+The press of the page's button SHALL make the membership, and SHALL lead to the account in a browser where the person is signed in and, in a browser without a session, to the login page in the letter's language, which SHALL open that account once they are signed in. Where another user is signed in the press SHALL lead to that login page too, which says that the account is ready; that user is signed out in this browser. Neither the link nor the press SHALL give a session, and of a user who confirmed the email they SHALL change neither the password nor anything about the second factor.
 
-A person who has no user, or whose user never confirmed the email, SHALL be asked on the page for a name and a password, by the rules, the words and the number of tries of the page of website sign-up ([website-sign-up](../website-sign-up/spec.md)). The name the administrator typed SHALL be no more than what the field holds at first. Without a name, or with a password the helpdesk does not take, nothing SHALL be made and the page SHALL say what is missing. The press SHALL make the user, confirmed, with that name, that password and this one membership, and SHALL lead to that same login page, which says that the account is ready. A user who was there and never confirmed SHALL be made safe first as when the store app names them ([app-provisioned-account](../app-provisioned-account/spec.md)).
+A person who has no user, or whose user never confirmed the email, SHALL be asked on the page for a name and a password, by the rules, the words and the number of tries of the page of website sign-up ([website-sign-up](../website-sign-up/spec.md)). The name the administrator typed SHALL be no more than what the field holds at first. Without a name, or with a password the helpdesk does not take, nothing SHALL be made and the page SHALL say what is missing, beside the field. The press SHALL make the user, confirmed, with that name, that password and this one membership, and SHALL lead to that same login page, which says that the account is ready. A user who was there and never confirmed SHALL be made safe first as when the store app names them ([app-provisioned-account](../app-provisioned-account/spec.md)).
 
 #### Scenario: A person says yes
 
@@ -117,6 +117,11 @@ A person who has no user, or whose user never confirmed the email, SHALL be aske
 
 - **WHEN** a user presses the button in the browser they work in
 - **THEN** the account opens
+
+#### Scenario: Another user is signed in
+
+- **WHEN** a user presses the button in a browser where another user is signed in
+- **THEN** the login page says that the account is ready, and opens it once the person who was invited signed in
 
 #### Scenario: A mail service opens the link
 
@@ -173,7 +178,7 @@ The answer to an administrator who adds a person SHALL say that an invitation wa
 
 ### Requirement: The administrator sees who has not answered
 
-On a hosted installation the page of the agents SHALL show, below the agents, the people who were invited and have not answered: the address, the role and the last day the link works. An administrator of the account SHALL be able to send such a person the letter again, with a new link that works for another 7 days, under the rules for adding a person and as often as a mailbox gets letters, and to withdraw the invitation, whose link then no longer works. Nobody else SHALL see the list or change it. While nobody is waited for, and on an installation without the store app's secret, the page SHALL be as it was.
+On a hosted installation the page of the agents SHALL show, below the agents, the people who were invited and have not answered: the address, the role and the last day the link works. An administrator of the account SHALL be able to send such a person the letter again, with a new link that works for another 7 days, under the rules for adding a person and as often as a mailbox gets letters, and to withdraw the invitation, whose link then no longer works. Nobody else SHALL see the list or change it. While nobody is waited for, and on an installation without the store app's secret, also one that had it before, the page SHALL be as it was.
 
 #### Scenario: An administrator looks at who has not answered
 

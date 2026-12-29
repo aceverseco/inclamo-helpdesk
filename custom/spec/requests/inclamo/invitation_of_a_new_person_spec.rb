@@ -55,6 +55,19 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
     expect(kate).to be_nil
   end
 
+  # A field in focus takes the browser to it, past the account and the inviter.
+  it 'opens at its beginning, and once a field was refused at that field, with the reason beside it' do
+    open_invitation(link)
+    expect(page.at_css('[autofocus]')).to be_nil
+
+    { 'password' => { password: 'simple' }, 'name' => { name: '' } }.each do |field, refused|
+      join(**refused)
+      expect(page.css('[autofocus]').pluck('name')).to eq(["invitation[#{field}]"])
+      expect(page.at_css('[autofocus]').parent.at_css('#invitation-notice')).to be_present
+      expect(page.css('#invitation-notice').size).to eq(1)
+    end
+  end
+
   it 'asks a person who signs in here already for neither' do
     member(create(:account), email)
 

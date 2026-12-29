@@ -352,9 +352,12 @@ test.describe('The page asks, and the press of its button is the yes', () => {
   test('A new person says yes', async ({ page }) => {
     const { olga } = made;
     const email = `new.${run}@example.test`;
+    await page.setViewportSize({ width: 360, height: 740 });
     await page.goto(linkIn(await invite(olga.account, { email, name: 'Typed by Olga', role: 'administrator' })));
 
     await expect(page.locator('main')).toContainText('To join, enter your name and choose a password.');
+    // The page is at its beginning: no field took it to itself.
+    await expect(page.locator('dd').first()).toBeInViewport();
     await expect(page.getByLabel('Your e-mail')).toHaveValue(email);
     await expect(page.getByLabel('Your name')).toHaveValue('Typed by Olga');
     await page.getByLabel('Your name').fill('E2E New Colleague');
@@ -372,6 +375,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
   test('A new person gives a password the helpdesk does not take', async ({ page }) => {
     const { olga } = made;
     const email = `simple.${run}@example.test`;
+    await page.setViewportSize({ width: 360, height: 640 });
     const link = linkIn(await invite(olga.account, { email, name: 'E2E Simple' }));
     await page.goto(link);
 
@@ -380,6 +384,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
 
     await expect(notice(page)).toContainText('This password cannot be used. It has to have: ');
     await expect(notice(page)).toContainText('a capital letter (A-Z)');
+    await expect(notice(page)).toBeInViewport();
     await expect(page.getByLabel('Your name')).toHaveValue('E2E Simple');
     expect(await people(olga.account)).not.toContain(email);
     // It asks for a name still, as of nobody's address.
@@ -400,6 +405,23 @@ test.describe('The page asks, and the press of its button is the yes', () => {
 
     await expect(page).toHaveURL(new RegExp(`/app/accounts/${anna.accountId}(/|$)`), { timeout: 45_000 });
     expect(await olga.api.opens(anna.accountId)).toBe(200);
+  });
+
+  test('Another user is signed in', async ({ page }) => {
+    const { olga, boris, petro } = made;
+    const link = linkIn(await invite(olga.account, petro));
+    await signIn(page, boris);
+
+    await page.goto(link);
+    await accept(page).click();
+
+    await expect(page).toHaveURL(loginPageOf(olga, 'error=account-ready&'), { timeout: 45_000 });
+    await toast(page, ACCOUNT_READY);
+    await page.locator('input[name="email_address"]').fill(petro.email);
+    await page.locator('input[name="password"]').fill(petro.password);
+    await page.getByTestId('submit_button').click();
+    await expect(page).toHaveURL(new RegExp(`/app/accounts/${olga.accountId}(/|$)`), { timeout: 45_000 });
+    expect(await people(olga.account)).toContain(petro.email);
   });
 
   test('A mail service opens the link', async () => {
