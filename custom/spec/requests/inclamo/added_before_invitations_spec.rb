@@ -24,11 +24,17 @@ RSpec.describe 'A colleague added before people were asked first', type: :reques
     end
   end
 
+  let(:place) { { role: 'agent', availability: 'busy', inviter_id: admin.id } }
+
+  def work_of(user)
+    [user.inboxes.where(account: account).to_a, user.teams.to_a, conversation.reload.assignee]
+  end
+
   def expect_everything_kept
     perform_enqueued_jobs(only: Agents::DestroyJob)
     expect(kate.reload).to be_confirmed
-    expect(kate.account_users.find_by!(account: account)).to have_attributes(role: 'agent', availability: 'busy', inviter_id: admin.id)
-    expect([kate.inboxes.where(account: account).to_a, kate.teams.to_a, conversation.reload.assignee]).to eq([[inbox], [team], kate])
+    expect(kate.account_users.find_by!(account: account)).to have_attributes(place)
+    expect(work_of(kate)).to eq([[inbox], [team], kate])
     expect(Inclamo::Invitation.count).to eq(0)
   end
 

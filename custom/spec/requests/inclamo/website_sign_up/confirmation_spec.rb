@@ -351,16 +351,18 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(person.name).to eq('Alex Example')
     end
 
-    # Of the account they are in once the second factor is set up.
+    # The account they are in once the second factor is set up.
+    def account_after_a_second_factor(setup)
+      post '/auth/sign_in', params: { mfa_setup_token: setup, otp_code: person.reload.current_otp }, as: :json
+      get '/api/v1/profile', headers: response.headers.slice('access-token', 'client', 'uid', 'expiry', 'token-type')
+      response.parsed_body['account_id']
+    end
+
     def expect_second_factor_first(account)
       expect(person.tokens).to be_blank
       post '/auth/sign_in', params: { email: email, password: password }, as: :json
       expect(response).to have_http_status(:partial_content)
-      setup = response.parsed_body.fetch('mfa_setup_token')
-      post '/auth/sign_in', params: { mfa_setup_token: setup, otp_code: person.reload.current_otp }, as: :json
-      expect(response).to have_http_status(:ok)
-      get '/api/v1/profile', headers: response.headers.slice('access-token', 'client', 'uid', 'expiry', 'token-type')
-      expect(response.parsed_body['account_id']).to eq(account.id)
+      expect(account_after_a_second_factor(response.parsed_body.fetch('mfa_setup_token'))).to eq(account.id)
     end
 
     it 'has no session before a second factor is set up, when that account requires one' do
