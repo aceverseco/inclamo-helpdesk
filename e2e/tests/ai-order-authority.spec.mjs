@@ -1,21 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { signIn, openOrders, apiAs, proxy, bench, runTag, users, shopperSees } from '../lib/helpdesk.mjs';
+import { signIn, openOrders, apiAs, proxy, bench, runTag, users, shopperSees, eventually } from '../lib/helpdesk.mjs';
 import { standIn, websiteInbox } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 const account = process.env.E2E_ACCOUNT_ID || '1';
-let admin, agent, store, conversation, order, paidOrder, foreignOrder, refundOrder, sequence = 0;
+let admin, agent, store, inbox, customer, conversation, order, paidOrder, foreignOrder, refundOrder, sequence = 0;
 // A failed test starts a new worker, which loads this file again: its requests
 // must not carry the ids of the earlier ones.
 const loaded = Date.now().toString(36);
 const permissions = ['address', 'refund', 'cancel', 'edit_items'];
-const propose = async (overrides = {}) => {
+const propose = async ({ within = conversation, ...overrides } = {}) => {
   const payload = { request_id: `${runTag('authority')}-${loaded}-${++sequence}`, action_name: 'address', order_id: order.id, address: { address1: '21 AI Review Street', city: 'Kyiv', country_code: 'UA', zip: '01030' }, ...overrides };
   if (payload.action_name !== 'address') delete payload.address;
-  const result = await standIn.orderTool(conversation.id, 'propose', payload);
+  const result = await standIn.orderTool(within.id, 'propose', payload);
   expect(result.status, JSON.stringify(result.body)).toBe(201);
   return result.body;
 };
+// Until the agent may act in the conversation.
+const agentHas = ({ id }) => expect.poll(async () => (await standIn.orderTool(id, 'context')).status, { timeout: 60000 }).toBe(200);
 const review = (proposal, action = 'approve', who = admin) => who.post(`/inclamo/conversations/${conversation.id}/ai_proposals/${proposal.id}/${action}`, { review_digest: proposal.review_digest });
 const autonomous = proposal => standIn.orderTool(conversation.id, 'execute', undefined, proposal.id);
 const policy = (action, mode, limits = {}) => admin.patch(`/inclamo/ai_policies/${action}`, { mode, limits });
@@ -28,16 +30,16 @@ test.beforeAll(async ({ playwright }) => {
   admin = await apiAs(request, users.admin); agent = await apiAs(request, users.agent);
   await proxy.reset(); await admin.disconnect(); await admin.connect(bench());
   await admin.delete('/inclamo/ai/connection');
-  const inbox = await websiteInbox(admin, [admin.userId, agent.userId]);
+  inbox = await websiteInbox(admin, [admin.userId, agent.userId]);
   const connection = await admin.post('/inclamo/ai/connection', { connection_code: await standIn.code(), inbox_ids: [inbox.id] });
   expect(connection.status).toBe(201);
   store = await openStore(runTag('authority'));
-  const customer = await store.customer('Authority');
+  customer = await store.customer('Authority');
   const stranger = await store.customer('OtherAuthority');
   order = await store.draftOrder(customer); paidOrder = await store.order(customer); foreignOrder = await store.order(stranger);
   refundOrder = await store.order(customer, { quantity: 2 });
   conversation = await admin.conversation(inbox, { name: 'AI Authority Shopper', email: customer.email, message: 'Please help me update this order.' });
-  await expect.poll(async () => (await standIn.orderTool(conversation.id, 'context')).status, { timeout: 60000 }).toBe(200);
+  await agentHas(conversation);
 });
 test.beforeEach(async () => {
   await proxy.reset(); await admin.takeRole(agent.userId);
@@ -115,6 +117,20 @@ test('Reject or expire', async ({ page }) => {
   await expect(page.getByTestId(`inclamo-ai-proposal-${proposal.id}`)).toContainText('Rejected');
   expect((await review(proposal)).body.error).toBe('already_decided');
   // Expiry is clock-controlled in ai_authority_spec.rb; this live path verifies rejection.
+});
+test('A conversation with a proposal is deleted', async () => {
+  const other = await admin.conversation(inbox, { name: 'AI Authority Shopper', email: customer.email, message: 'I wrote in the wrong window.' });
+  await agentHas(other);
+  const [kept, gone] = [await propose(), await propose({ within: other })];
+  const proposals = async ({ id }) => (await admin.get(`/inclamo/conversations/${id}/ai_proposals`)).body.proposals.map(proposal => proposal.id);
+  expect(await proposals(other)).toEqual([gone.id]);
+
+  expect((await admin.delete(`/conversations/${other.id}`)).status).toBe(200);
+
+  // A background job deletes it.
+  await eventually(async () => (await admin.get(`/conversations/${other.id}`)).status, status => status === 404, { timeout: 60_000 });
+  expect(await proposals(conversation)).toContain(kept.id);
+  // With an inbox, and with a verified shopper: custom/spec/jobs/delete_object_job_spec.rb.
 });
 test('Refund above the configured amount', async () => {
   await policy('refund', 'autonomous', limits('1'));

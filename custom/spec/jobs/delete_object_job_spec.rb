@@ -2,9 +2,9 @@
 
 require 'rails_helper'
 
-# Chatwoot's deletion of an account that has rows in the overlay's tables that
-# hold an account back (Custom::DeleteObjectJob). The tables are the erasure's
-# own list: one added to it without a row here fails.
+# Chatwoot's deletion of an account, an inbox or a conversation that has rows in
+# the overlay's tables that hold it back (Custom::DeleteObjectJob). The tables
+# are the erasure's own list: one added to it without a row here fails.
 RSpec.describe DeleteObjectJob, type: :job do
   let(:account) { create(:account) }
   let(:user) { create(:user, account: account, role: :administrator) }
@@ -16,22 +16,25 @@ RSpec.describe DeleteObjectJob, type: :job do
     connection.select_value("SELECT COUNT(*) FROM #{connection.quote_table_name(table)} WHERE account_id = #{Integer(of.id)}")
   end
 
-  # One row of the account in the table.
-  def hold_back(table)
+  # One row more of the account in the table: of its conversation, where the
+  # table names one or its contact's inbox, or of the one given.
+  def hold_back(table, conversation = self.conversation)
+    before = rows(table)
     {
       'inclamo_setup_states' => -> { Inclamo::SetupState.create!(account: account, completed_at: Time.current) },
       'inclamo_ai_policies' => -> { Inclamo::AiPolicy.create!(account: account, action: 'cancel', mode: 'propose') },
       'inclamo_ai_proposals' => lambda {
         Inclamo::AiProposal.insert!({ account_id: account.id, conversation_id: conversation.id,
-                                      agent_bot_id: create(:agent_bot, account: account).id, request_id: 'request-1', request_digest: 'digest',
-                                      review_digest: 'digest', action: 'cancel', payload: '{}', expires_at: 1.day.from_now })
+                                      agent_bot_id: create(:agent_bot, account: account).id, request_id: "request-#{conversation.id}",
+                                      request_digest: 'digest', review_digest: 'digest', action: 'cancel', payload: '{}',
+                                      expires_at: 1.day.from_now })
       },
       'inclamo_ai_identity_verifications' => lambda {
         Inclamo::AiIdentityVerification.create!(account: account, contact_inbox: conversation.contact_inbox, user: user,
                                                 customer_id: 'gid://shopify/Customer/1', identity_digest: 'digest')
       }
     }.fetch(table).call
-    expect(rows(table)).to eq(1), "no row of the account in #{table}"
+    expect(rows(table)).to eq(before + 1), "no row of the account in #{table}"
   end
 
   Inclamo::Erasure::References.holding_account.each do |table|
@@ -72,5 +75,71 @@ RSpec.describe DeleteObjectJob, type: :job do
     expect(Conversation.exists?(conversation.id)).to be(false)
     expect(Account.exists?(account.id)).to be(true)
     expect(rows('inclamo_setup_states')).to eq(1)
+  end
+
+  # What stays of the account is as it was, with the rows about it.
+  describe 'of a conversation or an inbox, the account staying' do
+    let(:inbox) { conversation.inbox }
+    let(:beside) { create(:conversation, account: account, inbox: inbox) }
+    let(:elsewhere) { create(:conversation, account: account) }
+    let(:about_a_conversation) { %w[inclamo_ai_proposals inclamo_ai_identity_verifications] }
+
+    # The conversations and the contacts' inboxes that rows are about.
+    def named
+      [Inclamo::AiProposal.order(:id).pluck(:conversation_id), Inclamo::AiIdentityVerification.order(:id).pluck(:contact_inbox_id)]
+    end
+
+    it 'deletes a conversation the AI proposed an action in' do
+      [conversation, beside].each { |one| hold_back('inclamo_ai_proposals', one) }
+
+      described_class.perform_now(conversation)
+
+      expect(Conversation.where(account_id: account.id)).to contain_exactly(beside)
+      expect(named).to eq([[beside.id], []])
+    end
+
+    it 'keeps who a shopper was found to be, which holds for their other conversations' do
+      hold_back('inclamo_ai_identity_verifications')
+
+      described_class.perform_now(conversation)
+
+      expect(Conversation.exists?(conversation.id)).to be(false)
+      expect(named).to eq([[], [conversation.contact_inbox_id]])
+    end
+
+    it 'deletes an inbox with proposals of the AI in its conversations, whole' do
+      [conversation, beside, elsewhere].each { |one| hold_back('inclamo_ai_proposals', one) }
+
+      described_class.perform_now(inbox)
+
+      expect(Inbox.where(id: [inbox.id, elsewhere.inbox_id])).to contain_exactly(elsewhere.inbox)
+      expect(Conversation.where(account_id: account.id)).to contain_exactly(elsewhere)
+      expect(named).to eq([[elsewhere.id], []])
+    end
+
+    it 'deletes an inbox with shoppers who were found to be who they say, whole' do
+      [conversation, beside, elsewhere].each { |one| hold_back('inclamo_ai_identity_verifications', one) }
+
+      described_class.perform_now(inbox)
+
+      expect(Inbox.where(id: [inbox.id, elsewhere.inbox_id])).to contain_exactly(elsewhere.inbox)
+      expect(ContactInbox.where(inbox_id: inbox.id)).to be_empty
+      expect(named).to eq([[], [elsewhere.contact_inbox_id]])
+    end
+
+    it 'removes those of an inbox before anything of it is destroyed' do
+      [conversation, beside].product(about_a_conversation) { |one, table| hold_back(table, one) }
+      job = described_class.new(inbox)
+      left = nil
+      allow(job).to receive(:purge_heavy_associations).and_wrap_original do |original, *arguments|
+        left = [named, inbox.conversations.count, inbox.contact_inboxes.count]
+        original.call(*arguments)
+      end
+
+      job.perform_now
+
+      expect(left).to eq([[[], []], 2, 2])
+      expect(Inbox.exists?(inbox.id)).to be(false)
+    end
   end
 end
