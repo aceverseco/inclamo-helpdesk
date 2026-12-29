@@ -105,6 +105,12 @@ function expectRuns(pinned) {
   for (const container of containers) expect(container.Image, `${container.Name} runs ${pinned}`).toBe(id);
 }
 const serviceOf = container => container.Config.Labels['com.docker.compose.service'];
+// The jobs the workers have scheduled, by name.
+const scheduled = () =>
+  run(`${call} compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli smembers cron_jobs:default'`)
+    .split('\n')
+    .map(key => key.replace('cron_job:default:', ''))
+    .sort();
 const psql = sql => run(`${call} compose exec -T postgres psql --no-align --tuples-only --username=postgres --dbname=chatwoot_production --command ${quote(sql)}`);
 
 // Nothing of an instance is on the machine: no environment file, no container
@@ -821,8 +827,10 @@ test('Failed upgrade is rolled back', async () => {
   test.setTimeout(minutes(40));
   await forgetAlarms();
   const pinned = envValue('HELPDESK_IMAGE');
+  const jobs = scheduled();
+  expect(jobs).toContain('inclamo_sla_check_job');
   // The broken release runs its migrations (one more table) and then never
-  // answers its health page.
+  // answers its health page. Its workers start, with one more scheduled job.
   const attempt = script(`${deploy('upgrade.sh')} ${env.INSTALL_BROKEN_TAG}`);
   expect(attempt.status).not.toBe(0);
   expect(attempt.output).toContain('the helpdesk did not become healthy');
@@ -835,6 +843,8 @@ test('Failed upgrade is rolled back', async () => {
   expect(psql("SELECT to_regclass('public.install_test_markers') IS NULL")).toBe('t');
   await expectPhotoOpens();
   await expectStoreReads();
+  // The schedule is the release's own again.
+  await expect.poll(scheduled, { timeout: minutes(2), intervals: [3_000] }).toEqual(jobs);
   const texts = await alarms();
   const alarm = texts.find(text => text.includes('Upgrade to'));
   expect(alarm, texts.join(' | ')).toBeTruthy();

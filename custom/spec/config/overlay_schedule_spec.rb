@@ -86,6 +86,17 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     end
   end
 
+  # deploy/upgrade.sh takes the overlay's jobs out of Redis by their names, with
+  # Redis's own client, before another release starts.
+  it 'holds jobs an upgrade finds in Redis by the name of the overlay' do
+    expect(entries.pluck(:name)).to all(start_with('inclamo_'))
+    expect(entries.pluck(:name).uniq.size).to eq(entries.size)
+
+    keys = [:redis_key, :job_enqueued_key, :jid_history_key].map { |key| Sidekiq::Cron::Job.public_send(key, 'inclamo_x') }
+    expect([Sidekiq::Cron::Job.jobs_key, *keys])
+      .to eq(%w[cron_jobs:default cron_job:default:inclamo_x cron_job:default:inclamo_x:enqueued cron_job:default:inclamo_x:jid_history])
+  end
+
   it 'asks for nothing outside Sidekiq\'s own process' do
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(false)

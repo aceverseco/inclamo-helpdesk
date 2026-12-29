@@ -145,7 +145,7 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 ### Requirement: Upgrades go by image tag and are rolled back when they fail
 
-`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag.
+`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag. The workers of the release that runs in the end SHALL have that release's scheduled jobs and none that only the other one had.
 
 #### Scenario: Upgrade to a newer tag
 
@@ -160,7 +160,7 @@ Every night the instance SHALL back up its database, its attachments when they a
 #### Scenario: Failed upgrade is rolled back
 
 - **WHEN** the instance is upgraded to a tag whose helpdesk does not become healthy
-- **THEN** the previous tag runs with the pre-upgrade database, and the alarm reaches the operator's chat naming the failed tag
+- **THEN** the previous tag runs with the pre-upgrade database and its own scheduled jobs, no job that only the failed tag has stays scheduled, and the alarm reaches the operator's chat naming the failed tag
 
 ### Requirement: Health is visible from outside and failures reach the operator
 

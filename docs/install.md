@@ -342,6 +342,11 @@ polled for up to five minutes; a restore test.
 - When the migrations fail or the helpdesk does not become healthy, the
   previous image and the dump taken after the helpdesk stopped are put back,
   the stack is started, and the alarm names the failed tag.
+- The schedule of the background jobs is kept in Redis, which neither the dump nor
+  the image brings back. The script takes this product's jobs out of it while the
+  helpdesk is stopped, before an upgrade and before a rollback, and the worker that
+  starts writes those of its own release. So a job of the newer release does not stay
+  behind for an older one.
 
 The helpdesk does not take messages for the length of the upgrade (minutes).
 A rollback returns to the database of that moment; migrations are not run
