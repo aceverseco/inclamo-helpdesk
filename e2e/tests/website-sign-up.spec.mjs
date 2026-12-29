@@ -26,7 +26,7 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles, setPasswordAndFactor } from '../lib/google.mjs';
-import { operatorsChat, setInConsole } from '../lib/operator.mjs';
+import { operatorsChat, setInConsole, signInStatus } from '../lib/operator.mjs';
 import {
   A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, forgetSession, goOn,
   goOnByEmail, isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
@@ -442,6 +442,32 @@ test.describe('Robots and floods are stopped', () => {
     await fillIn(page, { website: website('robot') });
     await goOn(page);
     await atGoogle(page);
+  });
+
+  test("The captcha's keys are wrong", async ({ page }) => {
+    const before = await askedOfGoogle();
+    const told = async () => (await operatorsChat()).filter(line => line.includes("hCaptcha does not take the captcha's keys"));
+    const refusals = async () => (await signInStatus()).stdout.split('\n').filter(line => line.startsWith('Refused at ') && line.includes('hCaptcha'));
+    // Each run of the command starts the helpdesk's code anew.
+    test.setTimeout(300_000);
+    await openSignUp(page);
+    for (const name of ['first-of-two', 'second-of-two']) {
+      await fillIn(page, { website: website(name) });
+      await captcha.next('wrong-secret');
+      await goOn(page);
+      await onSignUpPage(page, PAGE_SAYS.tryAgain);
+    }
+    expect(await askedOfGoogle()).toBe(before);
+
+    const settings = /\(invalid-input-secret\).*INCLAMO_SIGNUP_CAPTCHA_SITE_KEY and INCLAMO_SIGNUP_CAPTCHA_SECRET/;
+    expect(await told()).toEqual([expect.stringMatching(settings)]);
+    expect(await refusals()).toEqual([expect.stringMatching(settings)]);
+
+    // The next answer is confirmed, and the refusal is over.
+    await fillIn(page, { website: website('second-of-two') });
+    await goOn(page);
+    await atGoogle(page);
+    expect(await refusals()).toEqual([]);
   });
 
   test('The sixth attempt', async ({ page }) => {

@@ -15,7 +15,8 @@ module Inclamo
       # The field hCaptcha's script adds to the form around its widget.
       FIELD = 'h-captcha-response'
       TIME_LIMIT = 5
-      # What hCaptcha names when the fault is in our keys and nobody can pass.
+      # What hCaptcha names when the fault is in our keys and nobody can pass:
+      # the operator is told (RefusedSettings).
       WRONG_KEYS = %w[missing-input-secret invalid-input-secret sitekey-secret-mismatch].freeze
 
       module_function
@@ -34,9 +35,16 @@ module Inclamo
 
       def judge(verdict)
         return :captcha_unreadable unless verdict.is_a?(Hash)
-        return :passed if verdict['success'] == true
 
-        (Array(verdict['error-codes']) & WRONG_KEYS).any? ? :captcha_keys_wrong : :captcha_refused
+        if verdict['success'] == true
+          RefusedSettings.taken(:captcha)
+          return :passed
+        end
+        wrong = Array(verdict['error-codes']) & WRONG_KEYS
+        return :captcha_refused if wrong.empty?
+
+        RefusedSettings.refused(:captcha, wrong.first)
+        :captcha_keys_wrong
       end
 
       # One limit for the whole call: Net::HTTP allows its own to each step

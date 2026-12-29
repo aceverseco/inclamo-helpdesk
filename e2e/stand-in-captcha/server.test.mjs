@@ -76,6 +76,10 @@ test('the next check alone goes as a test plans it', async () => {
   assert.equal((await check((await solve()).answer)).success, false);
   assert.equal((await check((await solve()).answer)).success, true);
 
+  await plan('wrong-secret');
+  assert.deepEqual(await check((await solve()).answer), { success: false, 'error-codes': ['invalid-input-secret'] });
+  assert.equal((await check((await solve()).answer)).success, true);
+
   await plan('silence');
   await assert.rejects(check((await solve()).answer, {}, { signal: AbortSignal.timeout(300) }), { name: 'TimeoutError' });
   assert.equal((await check((await solve()).answer)).success, true);

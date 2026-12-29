@@ -11,6 +11,9 @@ RSpec.describe Inclamo::WebsiteSignUp::Captcha do
     with_modified_env(INCLAMO_SIGNUP_CAPTCHA_SITE_KEY: 'site-key-for-specs', INCLAMO_SIGNUP_CAPTCHA_SECRET: 'secret-for-specs') { example.run }
   end
 
+  # What the operator is told of it is in custom/spec/lib/inclamo/refused_settings_spec.rb.
+  before { allow(Inclamo::RefusedSettings).to receive(:refused) }
+
   def answered(body, status: 200)
     stub_request(:post, address).to_return(status: status, body: body.is_a?(String) ? body : body.to_json)
     described_class.outcome('answer-for-specs')
@@ -30,6 +33,7 @@ RSpec.describe Inclamo::WebsiteSignUp::Captcha do
     expect(answered({ success: false })).to eq(:captcha_refused)
     %w[missing-input-secret invalid-input-secret sitekey-secret-mismatch].each do |code|
       expect(answered({ success: false, 'error-codes': [code] })).to eq(:captcha_keys_wrong)
+      expect(Inclamo::RefusedSettings).to have_received(:refused).with(:captcha, code).once
     end
   end
 

@@ -142,12 +142,17 @@ When a user has no account of their own, because they were only invited somewher
 
 ### Requirement: Robots and floods are stopped
 
-Every attempt to sign up SHALL pass the captcha before the person is sent to Google or a letter is asked for; an answer the captcha service does not confirm, or no answer from that service, SHALL stop the attempt. The helpdesk SHALL accept at most 5 attempts from one network address in 30 minutes, whichever way they take, and SHALL create at most 50 website accounts in a day (UTC), those the operator makes not counted; the operator SHALL be able to change both numbers. Of the passwords sent from the page of a letter it SHALL accept at most 20 from one network address in 5 minutes, SHALL NOT look at one over that, and SHALL leave its link usable. All addresses of one IPv6 network (/64) SHALL count as one. Signing in SHALL NOT be stopped by the day's number. An email of a throw-away service, or of a domain the operator blocked, SHALL create nothing. When the day's number is reached, the person SHALL be told to come back, whether they come from Google or ask for a letter, no letter with a link SHALL be sent, and the operator SHALL be alarmed once that day.
+Every attempt to sign up SHALL pass the captcha before the person is sent to Google or a letter is asked for; an answer the captcha service does not confirm, or no answer from that service, SHALL stop the attempt. The helpdesk SHALL accept at most 5 attempts from one network address in 30 minutes, whichever way they take, and SHALL create at most 50 website accounts in a day (UTC), those the operator makes not counted; the operator SHALL be able to change both numbers. Of the passwords sent from the page of a letter it SHALL accept at most 20 from one network address in 5 minutes, SHALL NOT look at one over that, and SHALL leave its link usable. When the captcha service refuses the installation's own keys, nobody can sign up, so the operator SHALL be alarmed, once a day, and the status command SHALL show the last such refusal, its time and what to compare until the service confirms an answer again. All addresses of one IPv6 network (/64) SHALL count as one. Signing in SHALL NOT be stopped by the day's number. An email of a throw-away service, or of a domain the operator blocked, SHALL create nothing. When the day's number is reached, the person SHALL be told to come back, whether they come from Google or ask for a letter, no letter with a link SHALL be sent, and the operator SHALL be alarmed once that day.
 
 #### Scenario: The captcha service does not answer
 
 - **WHEN** the captcha service gives no answer within 5 seconds
 - **THEN** the page asks to try again and nobody is sent to Google
+
+#### Scenario: The captcha's keys are wrong
+
+- **WHEN** the captcha service refuses the installation's keys and two people try to sign up
+- **THEN** the page asks both to try again and nobody is sent to Google, one alarm that names the two settings reaches the operator, and the status command shows the refusal until the captcha is confirmed again
 
 #### Scenario: The sixth attempt
 

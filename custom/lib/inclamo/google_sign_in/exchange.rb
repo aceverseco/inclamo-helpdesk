@@ -13,6 +13,9 @@ module Inclamo
       # The ways a call ends without an answer.
       NO_ANSWER = [Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError, Net::HTTPBadResponse,
                    Net::ProtocolError, Zlib::Error].freeze
+      # What Google names when the fault is in our client and nobody can come in:
+      # the operator is told (RefusedSettings).
+      WRONG_CLIENT = %w[invalid_client unauthorized_client deleted_client redirect_uri_mismatch].freeze
 
       module_function
 
@@ -20,13 +23,27 @@ module Inclamo
       def identity_token(code)
         response = post(URI(GoogleSignIn.token_url), code: code, client_id: GoogleSignIn.client_id, client_secret: GoogleSignIn.client_secret,
                                                      redirect_uri: GoogleSignIn.redirect_uri, grant_type: 'authorization_code')
-        raise Refused, :google_refused unless response.is_a?(Net::HTTPOK)
+        refuse(response) unless response.is_a?(Net::HTTPOK)
 
-        answer = JSON.parse(response.body.to_s)
-        token = answer['id_token'] if answer.is_a?(Hash)
-        token.is_a?(String) ? token : raise(Refused, :answer_unreadable)
+        token = fields_of(response)['id_token']
+        raise Refused, :answer_unreadable unless token.is_a?(String)
+
+        RefusedSettings.taken(:google)
+        token
+      end
+
+      def refuse(response)
+        wrong = WRONG_CLIENT & [fields_of(response)['error']]
+        RefusedSettings.refused(:google, wrong.first) if wrong.any?
+        raise Refused, :google_refused
+      end
+
+      # Empty for an answer that does not read.
+      def fields_of(response)
+        fields = JSON.parse(response.body.to_s)
+        fields.is_a?(Hash) ? fields : {}
       rescue JSON::ParserError
-        raise Refused, :answer_unreadable
+        {}
       end
 
       # One limit for the whole call: Net::HTTP allows its own to each step
@@ -41,7 +58,7 @@ module Inclamo
       rescue *NO_ANSWER
         raise Refused, :google_unreachable
       end
-      private_class_method :post
+      private_class_method :refuse, :fields_of, :post
     end
   end
 end

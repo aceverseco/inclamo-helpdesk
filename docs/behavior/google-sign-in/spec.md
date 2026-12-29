@@ -34,7 +34,7 @@ On a hosted installation (one with the store app's shared secret) where our Goog
 
 ### Requirement: Sign-in with Google is closed unless the operator sets it up
 
-While the hosted mark, one of the client's two values or the request limits are missing, the login page SHALL be what it was, the addresses of this way SHALL be answered as addresses that do not exist, and the operator SHALL be able to read which setting is missing, without its value.
+While the hosted mark, one of the client's two values or the request limits are missing, the login page SHALL be what it was, the addresses of this way SHALL be answered as addresses that do not exist, and the operator SHALL be able to read which setting is missing, without its value. When Google refuses the client itself to the helpdesk, such as a wrong secret, nobody comes in this way, so the operator SHALL be alarmed, once a day, and the status command SHALL show the last such refusal, its time and what to compare until Google takes the client again.
 
 #### Scenario: Nothing is set
 
@@ -45,6 +45,11 @@ While the hosted mark, one of the client's two values or the request limits are 
 
 - **WHEN** the operator set the client's id only
 - **THEN** the page has no button, and the status command names the missing setting
+
+#### Scenario: Google refuses the client
+
+- **WHEN** Google refuses the client's secret and two people come back from Google
+- **THEN** both are told to try again, one alarm that names the settings and the redirect address reaches the operator, and the status command shows the refusal until a person comes in with Google again
 
 ### Requirement: Google proves the e-mail and gives nothing else
 

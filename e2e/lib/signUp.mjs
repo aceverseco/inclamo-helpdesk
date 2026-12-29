@@ -61,7 +61,7 @@ async function control(method, path, body) {
 export const captcha = {
   // { configured }: whether the stand-in holds the stack's two keys.
   status: () => control('GET', 'status'),
-  // How the next check alone goes: 'silence' or 'refuse'.
+  // How the next check alone goes: 'silence', 'refuse' or 'wrong-secret'.
   next: answer => control('POST', 'next', { answer }),
   // The checks so far, oldest first: [{ outcome, visitor }].
   checks: async () => (await control('GET', 'checks')).checks,

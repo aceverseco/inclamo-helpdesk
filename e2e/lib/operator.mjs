@@ -62,8 +62,8 @@ export async function agentJoins(site) {
 }
 export const agentLeaves = (site, id) => site.account.delete(`/agents/${id}`);
 
-// Runs `inclamo:website_accounts:status`, or `retry` for one account. Answers
-// the exit status and what was printed.
+// Runs one of the operator's other commands: the exit status and what was
+// printed.
 async function runCommand(path, body) {
   const response = await fetch(`${operatorUrl()}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) throw new Error(`the operator's server answered ${response.status}`);
@@ -71,6 +71,9 @@ async function runCommand(path, body) {
 }
 export const websiteAccountsStatus = () => runCommand('website-accounts-status', {});
 export const retryWebsiteAccount = accountId => runCommand('website-account-retry', { account_id: accountId });
+// Runs `inclamo:sign_in:status`: the last lines are what Google or hCaptcha
+// refused of the installation's settings.
+export const signInStatus = () => runCommand('sign-in-status', {});
 
 // The lines of the operator's chat, oldest first.
 export async function operatorsChat() {

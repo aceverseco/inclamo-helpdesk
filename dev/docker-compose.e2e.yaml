@@ -150,7 +150,7 @@ services:
       - ../e2e/stand-in-agent:/agent:ro
     restart: unless-stopped
   # The operator at the server's command line: the helpdesk's own image and
-  # settings, and a small server that runs three commands of the helpdesk's for
+  # settings, and a small server that runs four commands of the helpdesk's for
   # a test and hands over what they printed. The helpdesk's alarms go to it too
   # (e2e/operator/server.mjs).
   operator:
@@ -260,6 +260,7 @@ services:
       - INCLAMO_GOOGLE_CLIENT_SECRET=${E2E_GOOGLE_CLIENT_SECRET:-}
       - INCLAMO_GOOGLE_AUTHORIZE_URL=http://stand-in-google:8094/o/oauth2/v2/auth
       - INCLAMO_GOOGLE_TOKEN_URL=http://stand-in-google:8094/token
+      - ALERT_WEBHOOK_URL=http://operator:8094/chat
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

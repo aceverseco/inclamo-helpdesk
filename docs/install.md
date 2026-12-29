@@ -373,7 +373,8 @@ Two things raise the alarm, and both are needed:
   for one reason: when a store app is
   [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts),
   and when people made as many accounts in a day as you let them, asked for as many
-  letters, or a letter to one of them could not be sent
+  letters, or a letter to one of them could not be sent, or Google or hCaptcha does not
+  take what you set for it
   ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)).
 
 ## Checklist for each new machine

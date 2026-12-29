@@ -989,6 +989,21 @@ Sign-in with Google is closed.
 
 The lines after these are of [sign-up on the website](#sign-up-on-the-website).
 
+**When Google does not take the client.** The id or the secret is wrong, the client was
+deleted, or it does not name the redirect address. Everybody who comes back from Google
+is then told to try again, so one line a day goes to the operator's chat at
+`ALERT_WEBHOOK_URL`, with Google's own word for the reason, and the command above ends
+with the last such refusal and its time:
+
+```
+Refused at 2027-01-15T10:00:00Z, and not accepted since: Google does not take the client (invalid_client), so nobody comes in with Google. Compare INCLAMO_GOOGLE_CLIENT_ID and INCLAMO_GOOGLE_CLIENT_SECRET with the client in Google, which has to name https://helpdesk.example.com/inclamo/google/callback among its redirect addresses.
+```
+
+That line goes with the next person Google confirms. A wrong id, a deleted client and a
+redirect address it does not name are most often shown by Google itself on its own page,
+and the person never comes back: the helpdesk hears nothing of it, so press the button
+yourself after every change.
+
 A client with one of its two values is also named in the log when a process
 starts: `[inclamo google sign-in] closed: INCLAMO_GOOGLE_CLIENT_SECRET is missing`.
 
@@ -1044,7 +1059,7 @@ and the account. No line holds an email, a name, a code, a token or a link:
 | `declined` | The person gave up on Google's page |
 | `attempt_unknown` | An attempt older than 15 minutes, used already, or never started here |
 | `other_browser` | The answer was opened in another browser than the one that pressed the button. A person who pressed it twice, in two tabs, can finish only the later attempt |
-| `google_refused` | Google did not take the code or the client: compare the client's id, secret and redirect address with Google Cloud |
+| `google_refused` | Google did not take the code, or the client: then the command above says so, and what to compare |
 | `google_unreachable` | Google did not answer within 10 seconds |
 | `answer_unreadable`, `email_unreadable` | Google's answer, or the email in it, did not read |
 | `wrong_issuer`, `wrong_audience`, `wrong_nonce`, `token_expired`, `email_unverified` | The answer was not made by Google, for this client, for this attempt or in time, or the email is not verified |
@@ -1108,7 +1123,8 @@ for it as well: give both processes the same values, as the installation of
 `bundle exec rake inclamo:sign_in:status` answers, after the lines of signing in
 with Google, which of them is missing and never a value, and whether the backup
 and the restore test of [the health page](install.md#health-and-alarm) are good.
-Those two close nothing; have both good before you open:
+Those two close nothing; have both good before you open. When Google or hCaptcha did
+not take what is set, the last lines say when, and what to compare:
 
 ```
 INCLAMO_SIGNUP_GOOGLE: set
@@ -1124,7 +1140,11 @@ MAILER_SENDER_EMAIL: set
 Website sign-up by e-mail is closed.
 Health check backup: good
 Health check restore_test: failing
+Refused at 2027-01-15T10:00:00Z, and not accepted since: hCaptcha does not take the captcha's keys (invalid-input-secret), so nobody can sign up. Compare INCLAMO_SIGNUP_CAPTCHA_SITE_KEY and INCLAMO_SIGNUP_CAPTCHA_SECRET with the site key and the secret in hCaptcha.
 ```
+
+The last line is there from such a refusal to the next captcha hCaptcha confirms. It is
+posted to the operator's chat too, once a day: the page only tells people to try again.
 
 A way that is switched on and stays closed is also named in the log when a
 process starts: `[inclamo sign-up] closed, missing: INCLAMO_SIGNUP_CAPTCHA_SECRET`
@@ -1265,7 +1285,7 @@ signed up here, and keeps the address it asks about others out of the log.
 | `code_asked`, `password_page` | As in the table above; `account made` says whether the account is new |
 | `website_unreadable`, `terms_missing`, `terms_changed` | What the person entered: not a website, no tick, or a page, also that of a letter, with another version of the terms |
 | `captcha_missing`, `captcha_refused` | There was no answer to the captcha, or hCaptcha did not confirm it |
-| `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: compare both with hCaptcha |
+| `captcha_keys_wrong` | hCaptcha does not take the keys, so nobody can sign up: the status command above says what to compare |
 | `captcha_unreachable`, `captcha_unreadable` | hCaptcha did not answer within 5 seconds, or not in a way that reads |
 | `too_many_attempts` | Over the limit of one network address, for attempts or for the passwords sent from a letter's page |
 | `form_unknown` | The form was not of a page this browser had opened, or was left open too long |
@@ -1460,6 +1480,8 @@ LIMIT 50;
   [sign-up page](#sign-up-on-the-website) also holds the website, the language and
   the version and time of the terms the person gave there, until it comes back or
   its 15 minutes end.
+- When hCaptcha or Google did not take what is set for it, the service's word for the
+  reason and the time (`INCLAMO_REFUSED_SETTINGS::<service>`), in Redis until it takes it.
 - For the operator's chat, that a line was posted, by the name of its reason
   (`INCLAMO_OPERATOR_ALARM::<reason>`), in Redis until it may be posted again.
 
