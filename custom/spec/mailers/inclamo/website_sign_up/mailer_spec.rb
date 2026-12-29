@@ -48,13 +48,13 @@ RSpec.describe Inclamo::WebsiteSignUp::Mailer do
   end
 
   it 'gives a person who has an account the login page and nothing that makes or changes anything' do
-    link = "#{ProvisioningRequests::HELPDESK_URL}/app/login"
+    link = "#{ProvisioningRequests::HELPDESK_URL}/app/login?locale="
 
     expect_letter described_class.known_person(email, 'en'), 'You already have an Inclamo Helpdesk account',
                   'Somebody asked for a new account with this e-mail. You already have one: sign in here. ' \
-                  'Forgot the password? Set a new one on the same page.', link
+                  'Forgot the password? Set a new one on the same page.', "#{link}en"
     expect_letter described_class.known_person(email, 'uk'), 'Ви вже маєте акаунт Inclamo Helpdesk',
-                  'Хтось попросив новий акаунт на цю пошту. Ви вже його маєте: увійдіть тут. Забули пароль? Там само можна задати новий.', link
+                  'Хтось попросив новий акаунт на цю пошту. Ви вже його маєте: увійдіть тут. Забули пароль? Там само можна задати новий.', "#{link}uk"
   end
 
   it 'comes from the sender the operator has set by now' do

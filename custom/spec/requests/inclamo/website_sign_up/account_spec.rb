@@ -293,7 +293,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       expect(dashboard_session).to be_nil
       page, fragment = response.location.split('#')
-      expect(page).to eq('/app/login')
+      expect(page).to eq("/app/login?locale=en&redirect_url=settings%2Fsetup&sso_account_id=#{own_account.id}")
       token = Rack::Utils.parse_query(fragment).fetch('mfa_token')
       post '/auth/sign_in', params: { mfa_token: token, otp_code: user.current_otp }, as: :json
       expect(profile(session_headers)['account_id']).to eq(own_account.id)
@@ -308,7 +308,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       expect_nothing_made { sign_up_with_google }
 
-      expect_login_page('google-failed')
+      expect_login_page('google-failed', locale: 'en')
       expect(stored(user)).to eq(before)
     end
 
@@ -345,12 +345,12 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
     end
 
     it 'comes back after the operator closed it: they are on the login page' do
-      continue_with_google
+      continue_with_google(lang: 'uk')
       stub_google(token: identity_token)
 
       expect_nothing_made { with_modified_env(INCLAMO_SIGNUP_GOOGLE: nil) { come_back } }
 
-      expect_login_page('google-failed')
+      expect_login_page('google-failed', locale: 'uk')
     end
 
     it 'meets a failure half-way: nothing is left, and the next attempt makes all' do

@@ -82,7 +82,7 @@ class Inclamo::GoogleSignInController < ActionController::Base
   def let_in(result)
     case result.outcome
     when :signed_in then start_session(result)
-    when :code_asked then hand_over(result, code_form(result.user))
+    when :code_asked then hand_over(result, code_form(result))
     when :password_page then hand_over(result, Inclamo::Provisioning::PasswordLink.make(result.user))
     else turn_away(result.outcome, result)
     end
@@ -105,8 +105,15 @@ class Inclamo::GoogleSignInController < ActionController::Base
   # The login page with Chatwoot's own token for a second factor that is still
   # asked for: five minutes long and worth nothing without the code. It stands
   # behind the `#`, which no server is sent.
-  def code_form(user)
-    "#{Inclamo::GoogleSignIn.login_page}#mfa_token=#{Mfa::TokenService.new(user: user).generate_token}"
+  def code_form(result)
+    made = result.user.active_account_user.account_id if signing_up? && result.made
+    "#{login_page(made: made)}#mfa_token=#{Mfa::TokenService.new(user: result.user).generate_token}"
+  end
+
+  def login_page(word = nil, made: nil)
+    return Inclamo::GoogleSignIn.login_page(word) unless signing_up?
+
+    Inclamo::WebsiteSignUp.login_page(word, language: @attempt.carried['language'], made: made)
   end
 
   # On to a page that asks for more before there is a session: the login page
@@ -133,7 +140,7 @@ class Inclamo::GoogleSignInController < ActionController::Base
       return sign_up.page_after(outcome, language: @attempt.carried['language']) if signing_up? && outcome != :refused
       return sign_up.page_after(outcome) if outcome == :no_account
     end
-    Inclamo::GoogleSignIn.login_page(LOGIN_PAGES.fetch(outcome, :failed))
+    login_page LOGIN_PAGES.fetch(outcome, :failed)
   end
 
   def go_to(address)

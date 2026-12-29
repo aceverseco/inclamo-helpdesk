@@ -75,11 +75,16 @@ export async function signedIn(page, accountId, helpdesk = googleHelpdeskUrl()) 
   return profile;
 }
 
-// The login page of a helpdesk with its message, when it has one, and nobody signed in.
-export async function turnedAway(page, message, helpdesk = googleHelpdeskUrl()) {
+// The login page of a helpdesk with its message, when it has one, and nobody
+// signed in. `carries` is what its address has besides: the language, and the
+// page that opens after the sign-in.
+export async function turnedAway(page, message, helpdesk = googleHelpdeskUrl(), carries = {}) {
   if (message) await expect(page.getByText(message).first()).toBeVisible({ timeout: 45_000 });
   await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page).toHaveURL(`${helpdesk}/app/login`);
+  await expect.poll(() => {
+    const { origin, pathname, searchParams } = new URL(page.url());
+    return [origin + pathname, Object.fromEntries(searchParams)];
+  }).toEqual([`${helpdesk}/app/login`, carries]);
   expect(await sessionOf(page, helpdesk)).toBeNull();
 }
 

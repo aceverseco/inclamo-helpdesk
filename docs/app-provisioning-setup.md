@@ -1337,8 +1337,9 @@ password.
 A user who has confirmed the address is asked for neither: the page has the website, the
 e-mail, the terms and the button. The button makes the account and gives no session, and
 their name, password and second factor stay as they are. They are sent to the login page,
-which says that the account is ready and that they sign in with the password they have;
-"Forgot your password?" stands there. So is a person who got an account of their own in
+which says in the language they signed up in that the account is ready and that they sign
+in with the password they have; "Forgot your password?" stands there. Once they are signed
+in, the new account opens on its setup. So is a person who got an account of their own in
 the meantime, such as by the store app, for whom nothing is made, and one whom an account
 they were invited to asks for a second factor.
 
@@ -1599,9 +1600,9 @@ LIMIT 50;
   e-mail, the website, the language and the time of the request, first
   under a random name (`INCLAMO_SIGN_UP_LETTER::<name>`) until the letter is sent,
   then under a digest of the link's secret (`INCLAMO_SIGN_UP_LINK::<digest>`). Of a
-  link that was used only that is left. The letters a mailbox got are counted for an
-  hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`), and those of
-  a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
+  link that was used only that and the language are left. The letters a mailbox got are
+  counted for an hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`),
+  and those of a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
 - For [an invitation](#adding-a-person-who-is-a-user-already) that waits, in Redis for
   7 days at most: the role and the availability the person would have, the inviter's
   number and a digest of the person's mailbox, under the numbers of the account and

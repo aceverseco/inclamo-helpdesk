@@ -100,8 +100,8 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
   # one who is signed in still.
   def turn_away(outcome)
     sign_up.note outcome
-    page = outcome == :link_used ? sign_up::LOGIN_PAGE : sign_up.page_after(outcome, language: registration&.language)
-    head :found, location: page
+    page = sign_up.login_page(:account_ready, language: sign_up::Registration.language_of_used(@secret)) if outcome == :link_used
+    head :found, location: page || sign_up.page_after(outcome, language: registration&.language)
   end
 
   # With the word that the account is ready. A session this browser still has may
@@ -109,7 +109,8 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
   def go_to_login_page(outcome, result)
     cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
     note outcome, result
-    head :found, location: sign_up::LOGIN_PAGE
+    made = result.user.active_account_user.account_id if result.made
+    head :found, location: sign_up.login_page(:account_ready, language: registration.language, made: made)
   end
 
   # An ordinary session of the dashboard, as the way back from Google gives one

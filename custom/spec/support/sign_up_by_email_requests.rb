@@ -72,11 +72,14 @@ module SignUpByEmailRequests
     choose_password(link_for(address, **), password)
   end
 
-  # On the login page, which says that their account is ready, and without a
-  # session.
-  def expect_sent_to_sign_in
+  # On the login page, which says in the sign-up's language that their account
+  # is ready, and without a session. One made for them now opens on its setup
+  # once they are signed in.
+  def expect_sent_to_sign_in(made: nil, locale: 'en')
     expect(response).to have_http_status(:found)
-    expect(response.location).to eq('/app/login?error=account-ready')
+    query = { error: 'account-ready', locale: locale }
+    query.update(redirect_url: 'settings/setup', sso_account_id: made.id) if made
+    expect(response.location).to eq("/app/login?#{query.to_query}")
     expect(dashboard_session).to be_nil
   end
 

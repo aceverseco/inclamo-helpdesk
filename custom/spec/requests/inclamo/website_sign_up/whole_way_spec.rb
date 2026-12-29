@@ -95,7 +95,7 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
 
     press_the_button(link_for)
 
-    expect_sent_to_sign_in
+    expect_sent_to_sign_in made: own_account
     expect(sam.account_users.pluck(:account_id, :role)).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
     post '/auth/sign_in', params: { email: email, password: 'TheirPassword1!' }, as: :json
     expect(response.parsed_body.dig('data', 'account_id')).to eq(own_account.id)
@@ -145,7 +145,7 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
       expect_gone(account)
       # The user stayed, so the letter's page has the button alone.
       press_the_button(link_for(website: 'Example.com/shop'))
-      expect_sent_to_sign_in
+      expect_sent_to_sign_in made: own_account
       expect(own_account.id).not_to eq(account.id)
       expect(own_account.users.sole.email).to eq(email)
       run

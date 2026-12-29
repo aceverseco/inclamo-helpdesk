@@ -31,9 +31,8 @@ module Inclamo
     EMAIL_PATH = '/inclamo/sign-up/email'
     # A letter's link has its secret after it; InclamoSecretPath takes it out.
     CONFIRM_PATH = '/inclamo/sign-up/confirm'
-    # The login page with the word that the person's account is ready and that
-    # they sign in with the password they have (dashboard/inclamo/websiteSignUp.js).
-    LOGIN_PAGE = "#{GoogleSignIn::LOGIN_PAGE}?error=account-ready".freeze
+    # The first page of an account made on the page, inside the account.
+    SETUP = 'settings/setup'
 
     SWITCH = 'INCLAMO_SIGNUP_GOOGLE'
     EMAIL_SWITCH = 'INCLAMO_SIGNUP_EMAIL'
@@ -164,7 +163,14 @@ module Inclamo
       # website and says what else is left (capability account-without-store);
       # any other opens on its dashboard.
       def first_page(account_id, made:)
-        "/app/accounts/#{account_id}/#{made ? 'settings/setup' : 'dashboard'}"
+        "/app/accounts/#{account_id}/#{made ? SETUP : 'dashboard'}"
+      end
+
+      # The login page for whoever has to sign in on the way there, in the
+      # language they signed up in. `made` is the number of the account made for
+      # them just now, which then opens on that same first page.
+      def login_page(word = nil, language:, made: nil)
+        GoogleSignIn.login_page(word, language: language, account_id: made, page: (SETUP if made))
       end
 
       # One line for each attempt that was refused, came back from Google or
