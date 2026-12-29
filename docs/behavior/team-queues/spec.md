@@ -23,12 +23,17 @@ The workspace navigation SHALL list the account's team queues under the existing
 
 ### Requirement: Ready queues exist for every account
 
-Every account SHALL have these team queues without anybody creating them: "Urgent", "Handed over by AI", "Overdue", "Delivery", "Cancellation", "Damage", "Missing parts" and "Return". They SHALL exist for accounts created before this capability as well as for new ones.
+Every account SHALL have these team queues without anybody creating them: "Urgent", "Handed over by AI", "Overdue", "Delivery", "Cancellation", "Damage", "Missing parts" and "Return". They SHALL exist for accounts created before this capability as well as for new ones. In a website account the five queues about orders, "Delivery", "Cancellation", "Damage", "Missing parts" and "Return", SHALL start hidden, as `account-without-store` says; in every other account all eight SHALL start shown.
 
 #### Scenario: A new account has the ready queues
 
-- **WHEN** an account is created and its administrator opens the workspace
+- **WHEN** an account that is not a website account is created and its administrator opens the workspace
 - **THEN** the navigation lists the eight ready queues
+
+#### Scenario: A new website account has three of them shown
+
+- **WHEN** a website account is created and its administrator opens the workspace
+- **THEN** the navigation lists "Urgent", "Handed over by AI" and "Overdue", and the settings page of team queues lists all eight, five of them hidden
 
 #### Scenario: An existing account gets the ready queues on upgrade
 

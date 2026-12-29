@@ -12,6 +12,7 @@ import SourceProblem from './SourceProblem.vue';
 import { publicationKey } from './publication';
 import { useGallery } from './useGallery';
 import { needsReconnecting, usePageReconnect } from './usePageReconnect';
+import { useWithoutStore } from '../withoutStore';
 import { t } from '../i18n';
 import { date } from '../format';
 
@@ -20,6 +21,7 @@ const CHOICES = ['all', 'unbound', 'product', 'link'];
 const { accountId } = useAccount();
 const role = useMapGetter('getCurrentRole');
 const administrator = computed(() => role.value === 'administrator');
+const withoutStore = useWithoutStore(accountId);
 const { filters, filtered, publications, sources, catalogue, page, loading, failed, load, apply, clearFilters } = useGallery(accountId);
 
 const heading = ref(null);
@@ -152,7 +154,7 @@ const closed = () => keepFocus(Math.min(place, publications.value.length - 1));
         :aria-busy="loading === 'list'"
       >
         <li v-for="(publication, index) in publications" :key="publicationKey(publication)" class="flex min-w-0">
-          <PublicationCard :publication="publication" @edit="edit(publication, index)" />
+          <PublicationCard :publication="publication" :without-store="withoutStore" @edit="edit(publication, index)" />
         </li>
       </ul>
 
@@ -165,6 +167,6 @@ const closed = () => keepFocus(Math.min(place, publications.value.length - 1));
       </div>
     </div>
 
-    <PublicationEditor v-if="editing" ref="editor" :publication="editing" :catalogue="catalogue" @changed="changed" @close="closed" />
+    <PublicationEditor v-if="editing" ref="editor" :publication="editing" :catalogue="catalogue" :without-store="withoutStore" @changed="changed" @close="closed" />
   </section>
 </template>

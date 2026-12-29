@@ -1056,6 +1056,7 @@
     "REVIEW_CHANGED": "Settings changed since you opened this step. Reload and review them again.",
     "STEPS_LABEL": "Setup steps",
     "STEPS": {
+      "website": "Website",
       "store": "Shopify",
       "channels": "Channels and team",
       "staff": "Staff permissions",
@@ -1094,7 +1095,18 @@
     "EVIDENCE_HELP": "The actions below were accepted by Shopify. Setup completion does not verify the customer page, email delivery or real AI behavior.",
     "NO_ACTIONS": "No completed order actions recorded yet.",
     "THROUGH_APP": "Your store connects through the Inclamo app.",
-    "CONNECT_APP": "Connect through the Inclamo app"
+    "CONNECT_APP": "Connect through the Inclamo app",
+    "WEBSITE": {
+      "INTRO": "Put the chat on your website, add your channels and invite your team. You can return to these settings at any time.",
+      "CODE": "Paste this code before the closing </body> tag on every page of {address}. If someone else looks after your website, send it to them.",
+      "NOT_CHECKED": "We do not check your website. Open it after you paste the code and send a message from the chat.",
+      "CHANGE_ADDRESS": "Change the address",
+      "NO_CHAT": "This account has no website chat. Add one under \"Manage channels\".",
+      "NO_AI": "AI is not connected. Your team answers the messages.",
+      "TEST_OPEN": "Open your website and send a message from the chat.",
+      "TEST_REPLY": "Find it in Conversations and reply.",
+      "TEST_SEEN": "See that your reply appears in the chat on your website."
+    }
   },
   "BRAND": {
     "NAME": "Inclamo",
@@ -1400,6 +1412,7 @@
     "SAVE_CHANGES": "Save changes",
     "COPIED": "Copied",
     "COPY_INSTALLATION_CODE": "Copy installation code",
+    "CODE_NOT_COPIED": "The code was not copied. It is selected, so you can copy it yourself.",
     "LIVE_PREVIEW": "Live preview"
   },
   "SLA_OVERVIEW": {
@@ -1635,6 +1648,7 @@
     },
     "CARD": {
       "OPEN": "Choose a product or link for “{name}”",
+      "OPEN_LINK": "Choose a link for “{name}”",
       "ORIGINAL": "{where}: “{name}”",
       "BIND": "Product or link",
       "CHOICE_FOR": "for “{name}”",
@@ -1888,7 +1902,9 @@
     },
     "POST": "Publication",
     "BIND": "Add product or link",
+    "BIND_LINK": "Add link",
     "CHANGE_CHOICE": "change the product or link",
+    "CHANGE_LINK": "change the link",
     "COMMENTS": "Comments",
     "PUBLIC": "Public",
     "BY_AI": "AI agent",
@@ -2044,6 +2060,7 @@
     "PREPARE": {
       "OFFER": "The AI can prepare a draft for you to check.",
       "UNBOUND": "Until this post has a product or link, the AI cannot name a price or give the link.",
+      "NO_LINK": "Until this post has a link, the AI cannot give it.",
       "ASKED": "The AI is preparing a draft. It will appear here.",
       "MISSED": "The AI has not prepared a draft. Try again, or write the reply yourself.",
       "PREPARE": "Prepare a draft",

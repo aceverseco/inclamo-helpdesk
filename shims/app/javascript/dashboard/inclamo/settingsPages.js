@@ -1,10 +1,14 @@
 // The pages the overlay adds to the account settings. Chatwoot gives every
 // entry a route and a line in the sidebar's Settings group; an entry whose
 // `visible` says no keeps its route and has no line. It is told what only the
-// sidebar knows: `comments`, whether they are offered to this account. Load the
-// page only when its route opens: the settings frame itself imports the router.
+// sidebar knows: `comments`, whether they are offered to this account, and
+// `withoutStore`, whether the account is one without a store. Load the page
+// only when its route opens: the settings frame itself imports the router.
 import { t } from './i18n';
 import { ORDER_ROLES_ROUTE, RULE_PRESETS_ROUTE, DISCOUNT_SETTINGS_ROUTE, SLA_POLICIES_ROUTE, AI_AGENT_ROUTE, SETUP_ROUTE, TEAM_QUEUES_ROUTE, TIKTOK_SHOP_ROUTE, META_COMMENTS_ROUTE } from './routes';
+
+// A page about the orders of a store.
+const withStore = ({ withoutStore }) => !withoutStore;
 
 export default [
   {
@@ -38,6 +42,7 @@ export default [
     icon: 'i-lucide-shopping-bag',
     component: () => import('./components/OrderRolesPage.vue'),
     permissions: ['administrator'],
+    visible: withStore,
   },
   {
     name: RULE_PRESETS_ROUTE,
@@ -46,6 +51,7 @@ export default [
     icon: 'i-lucide-list-checks',
     component: () => import('./components/RulePresetsPage.vue'),
     permissions: ['administrator'],
+    visible: withStore,
   },
   {
     name: DISCOUNT_SETTINGS_ROUTE,
@@ -54,6 +60,7 @@ export default [
     icon: 'i-lucide-ticket-percent',
     component: () => import('./components/DiscountSettingsPage.vue'),
     permissions: ['administrator'],
+    visible: withStore,
   },
   {
     name: TEAM_QUEUES_ROUTE,

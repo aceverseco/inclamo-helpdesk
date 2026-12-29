@@ -105,10 +105,7 @@ module Inclamo
       end
 
       def delete_unreached(account_id)
-        connection = ActiveRecord::Base.connection
-        (References.holding_account + References::CHATWOOT_UNREACHED).each do |table|
-          connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE account_id = #{connection.quote(Integer(account_id))}")
-        end
+        References.delete_rows(account_id, References.holding_account + References::CHATWOOT_UNREACHED)
       end
 
       # Step 5. A user who joined another account since being chosen (the store

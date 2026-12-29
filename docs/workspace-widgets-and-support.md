@@ -8,7 +8,7 @@ Open **Customize widgets** beside either surface or in the customer pane header.
 
 Under **Settings → Workspace widgets**, an administrator can change the default, assign a layout to one current member or replace all members' layouts. The last operation explicitly confirms the affected membership count. Defaults preserve personal overrides. After an administrator replacement, members can personalize again. Concurrent changes require reloading the editor; an old editor cannot silently restore overwritten settings. Layouts belong to an account membership, not the user's global profile.
 
-Removing Customer or Orders retains permitted access through Manage. Conversation labels remain available. Commerce cards and the composer share one account/conversation/contact provider; cached data expires after 60 seconds and mutations refresh it. Header Notifications uses Chatwoot's existing store and destination.
+Removing Customer or Orders retains permitted access through Manage. An account without a store has no orders there either, except those of a TikTok Shop conversation. Conversation labels remain available. Commerce cards and the composer share one account/conversation/contact provider; cached data expires after 60 seconds and mutations refresh it. Header Notifications uses Chatwoot's existing store and destination.
 
 ## SLA overview
 
@@ -20,7 +20,7 @@ The widget is in the product's default header. Staff who saved a personal layout
 
 ## Adding or retiring a widget
 
-1. Add its stable ID and supported placement to `custom/config/workspace_widgets.json`.
+1. Add its stable ID and supported placement to `custom/config/workspace_widgets.json`, and `"store_only": true` for a widget that shows a store's data: an account without a store ([behavior](behavior/account-without-store/spec.md)) is not offered it, and a saved layout keeps its place.
 2. Add a descriptor in `shims/app/javascript/dashboard/inclamo/widgets/registry.js`: localized title/description, lazy component loader, availability check and context requirements. Add strings to `inclamo/locale/en.json`.
 3. Implement the owned Vue component and reuse an existing provider where possible. Availability never replaces server authorization. Failures stay within the widget boundary.
 4. Add behavior tests, including account changes and stale asynchronous responses. Neither WidgetHost needs a new conditional branch.

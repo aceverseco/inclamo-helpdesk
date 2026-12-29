@@ -18,6 +18,14 @@ describe('the card of a publication', () => {
     expect(byId(wrapper, 'publication-bind').text()).toContain('Product or link');
   });
 
+  it('offers a link only in an account without a store', () => {
+    const wrapper = mount(PublicationCard, { props: { publication: publication('1', { caption: 'Our lamps' }), withoutStore: true } });
+
+    expect(byId(wrapper, 'publication-bind').text()).toContain('Link');
+    expect(byId(wrapper, 'publication-open').attributes('aria-label')).toBe('Choose a link for “Our lamps”');
+    expect(byId(wrapper, 'publication-card').text()).not.toContain('roduct');
+  });
+
   it('shows the bound product with its picture', () => {
     const wrapper = show({ binding: choice({ revision: 1, product: product() }) });
 

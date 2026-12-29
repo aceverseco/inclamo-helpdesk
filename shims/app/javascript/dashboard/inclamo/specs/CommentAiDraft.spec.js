@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import { emitter } from 'shared/helpers/mitt';
 import { setLanguage } from '../i18n';
 import uk from '../locale/uk.json';
+import { noteWithoutStore } from '../withoutStore';
 import { flush } from './helpers';
 import { byId, choice, later, product, publication, refusal, teachDialog } from './publicationHelpers';
 import {
@@ -1045,6 +1046,15 @@ describe('asking for a draft', () => {
     helpdesk.binding.mockResolvedValue({ data: { binding: choice() } });
     await pressOn('comment-prepare-bind');
     expect(helpdesk.binding.mock.calls).toEqual([[{ publication: 'ref-p1' }]]);
+  });
+
+  it('begins with the link in an account without a store', async () => {
+    account.id.value = 2;
+    noteWithoutStore(2, true);
+    await show(undrafted([comment(1)], { post: { ref: 'ref-p1', publication: publication('p1') } }));
+
+    expect(find('comment-prepare').text()).toContain('Until this post has a link, the AI cannot give it.');
+    expect(find('comment-prepare').findAll('button').map(button => button.text())).toEqual(['Add link', 'Prepare without it']);
   });
 
   it('offers no product where the post cannot have one', async () => {

@@ -32,7 +32,7 @@ Only the current connected bot SHALL request order context or actions for its co
 
 ### Requirement: Staff reviews an immutable proposal
 
-A proposal SHALL identify the requested action, target, requested changes, current monetary effect and expiry. It SHALL change nothing until an authorized staff member confirms it. Staff without every required permission SHALL not approve. Rejection SHALL perform no mutation. Approval SHALL apply only to the exact proposal shown, after rechecking permissions, policy, connection, customer and current Shopify state; changed facts SHALL require a refreshed review instead of silently changing the confirmed outcome.
+A proposal SHALL identify the requested action, target, requested changes, current monetary effect and expiry. It SHALL change nothing until an authorized staff member confirms it. Staff without every required permission SHALL not approve. Rejection SHALL perform no mutation. Approval SHALL apply only to the exact proposal shown, after rechecking permissions, policy, connection, customer and current Shopify state; changed facts SHALL require a refreshed review instead of silently changing the confirmed outcome. A proposal, decided or not, SHALL NOT keep an administrator from deleting its conversation or the inbox of that conversation: it goes with the conversation, and what staff verified about a shopper's identity goes with the inbox.
 
 #### Scenario: Confirm with the right permission
 
@@ -48,6 +48,11 @@ A proposal SHALL identify the requested action, target, requested changes, curre
 
 - **WHEN** staff reject a proposal or attempt to approve it after expiry
 - **THEN** Shopify is unchanged and the UI reports its status
+
+#### Scenario: A conversation with a proposal is deleted
+
+- **WHEN** an administrator deletes a conversation in which a proposal awaits staff
+- **THEN** the conversation is gone, and the proposals of the same shopper's other conversation are there
 
 #### Scenario: AI item edit is reviewed and verified by the shopper
 

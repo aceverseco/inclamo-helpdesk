@@ -107,11 +107,35 @@ module Inclamo
         end
       end
 
-      # The overlay's tables whose rows hold an account back: an erasure
-      # deletes their rows of the account before the account itself.
-      def holding_account
-        LIST.select { |table, columns| columns['account_id'] == :restrict && KEPT.exclude?(table) }.keys
+      # The overlay's tables whose rows hold back what `column` names, and so are
+      # deleted before it: an account's by Erasure::Store, and by
+      # Custom::DeleteObjectJob for every other way; one conversation's or one
+      # inbox's by that job.
+      def holding(column)
+        LIST.select { |table, columns| columns[column] == :restrict && KEPT.exclude?(table) }.keys
       end
+
+      def holding_account
+        holding('account_id')
+      end
+
+      # Deletes the account's rows of these tables: of the ones that hold it
+      # back, unless others are named.
+      def delete_rows(account_id, tables = holding_account)
+        tables.each { |table| delete_named(table, 'account_id', connection.quote(Integer(account_id))) }
+      end
+
+      # Deletes the rows that hold back any of `records`, a relation of what
+      # `column` names.
+      def delete_rows_of(column, records)
+        holding(column).each { |table| delete_named(table, column, records.select(:id).to_sql) }
+      end
+
+      # `ids` is SQL: a number, or a query of them.
+      def delete_named(table, column, ids)
+        connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE #{connection.quote_column_name(column)} IN (#{ids})")
+      end
+      private_class_method :delete_named
 
       def connection
         ActiveRecord::Base.connection

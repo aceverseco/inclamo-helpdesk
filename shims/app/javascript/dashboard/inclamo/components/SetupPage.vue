@@ -6,7 +6,9 @@ import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/B
 import ConnectDialog from './ConnectDialog.vue';
 import StaffPermissionsEditor from './StaffPermissionsEditor.vue';
 import AiPolicyEditor from './AiPolicyEditor.vue';
+import ChatCode from '../website-widget/ChatCode.vue';
 import InclamoAPI from '../api';
+import { noteWithoutStore, useWithoutStore } from '../withoutStore';
 import { t } from '../i18n';
 import { dateTime } from '../format';
 const route = useRoute();
@@ -17,13 +19,24 @@ const busy = ref(false);
 const error = ref('');
 const editorReady = ref(false);
 const connectDialog = ref(null);
-const steps = ['store', 'channels', 'staff', 'ai', 'verify'];
-const step = computed(() => steps.includes(route.query.step) ? route.query.step : 'store');
+const STEPS = ['store', 'channels', 'staff', 'ai', 'verify'];
+// An account without a store (capability account-without-store) puts its chat
+// on its website instead, and has no orders to give rights to.
+const STEPS_WITHOUT_STORE = ['website', 'channels', 'verify'];
+const known = useWithoutStore();
+const withoutStore = computed(() => page.value ? page.value.without_store === true : known.value);
+const steps = computed(() => withoutStore.value ? STEPS_WITHOUT_STORE : STEPS);
+const step = computed(() => steps.value.includes(route.query.step) ? route.query.step : steps.value[0]);
 const accountPath = computed(() => `/app/accounts/${route.params.accountId}`);
 const choose = next => { editorReady.value = false; router.replace({ query: { ...route.query, step: next } }); };
+const chooseNext = () => choose(steps.value[steps.value.indexOf(step.value) + 1]);
 const load = async () => {
+  const account = route.params.accountId;
   error.value = '';
-  try { page.value = (await InclamoAPI.getSetup()).data; }
+  try {
+    page.value = (await InclamoAPI.getSetup()).data;
+    noteWithoutStore(account, page.value.without_store);
+  }
   catch { error.value = t('SETUP.LOAD_FAILED'); }
   finally { loading.value = false; }
 };
@@ -44,7 +57,7 @@ onMounted(load);
 
 <template>
   <SettingsLayout :is-loading="loading" :loading-message="t('SETUP.LOADING')">
-    <template #header><BaseSettingsHeader :title="t('SETUP.TITLE')" :description="t('SETUP.INTRO')" /></template>
+    <template #header><BaseSettingsHeader :title="t('SETUP.TITLE')" :description="t(withoutStore ? 'SETUP.WEBSITE.INTRO' : 'SETUP.INTRO')" /></template>
     <template #body>
       <div class="flex flex-col gap-5 text-sm text-n-slate-12" data-testid="inclamo-setup">
         <p v-if="error" role="alert" class="text-n-ruby-11" data-testid="inclamo-setup-error">{{ error }}</p>
@@ -68,6 +81,23 @@ onMounted(load);
               <button type="button" class="text-n-blue-text" @click="choose('channels')">{{ t('SETUP.NEXT') }}</button>
             </div>
           </section>
+          <section v-else-if="step === 'website'" class="flex flex-col gap-3" data-testid="setup-website">
+            <h3 class="font-semibold">{{ t('SETUP.STEPS.website') }}</h3>
+            <template v-if="page.website">
+              <p data-testid="setup-website-code">{{ t('SETUP.WEBSITE.CODE', { address: page.website.address }) }}</p>
+              <div class="flex flex-col gap-3 [&>button]:self-start"><ChatCode :website-token="page.website.website_token" say-refused /></div>
+              <p>{{ t('SETUP.WEBSITE.NOT_CHECKED') }}</p>
+            </template>
+            <p v-else class="text-n-amber-11" data-testid="setup-no-website">{{ t('SETUP.WEBSITE.NO_CHAT') }}</p>
+            <div class="flex flex-wrap gap-4">
+              <template v-if="page.website">
+                <router-link :to="`${accountPath}/settings/inboxes/${page.website.inbox_id}`" class="text-n-blue-text" data-testid="setup-website-address">{{ t('SETUP.WEBSITE.CHANGE_ADDRESS') }}</router-link>
+                <router-link :to="`${accountPath}/settings/website-widget`" class="text-n-blue-text" data-testid="setup-website-widget">{{ t('WEBSITE_WIDGET.WEBSITE_WIDGET') }}</router-link>
+              </template>
+              <router-link v-else :to="`${accountPath}/settings/inboxes/list`" class="text-n-blue-text">{{ t('SETUP.CHANNEL_SETTINGS') }}</router-link>
+              <button type="button" class="text-n-blue-text" @click="chooseNext">{{ t('SETUP.NEXT') }}</button>
+            </div>
+          </section>
           <section v-else-if="step === 'channels'" class="flex flex-col gap-3">
             <h3 class="font-semibold">{{ t('SETUP.STEPS.channels') }}</h3>
             <p>{{ t('SETUP.CHANNELS_HELP') }}</p>
@@ -78,7 +108,7 @@ onMounted(load);
               <router-link :to="`${accountPath}/settings/inboxes/list`" class="text-n-blue-text">{{ t('SETUP.CHANNEL_SETTINGS') }}</router-link>
               <router-link :to="`${accountPath}/settings/agents/list`" class="text-n-blue-text">{{ t('SETUP.TEAM_SETTINGS') }}</router-link>
               <button type="button" class="text-n-blue-text" @click="load">{{ t('SETUP.RELOAD') }}</button>
-              <button type="button" class="text-n-blue-text" @click="choose('staff')">{{ t('SETUP.NEXT') }}</button>
+              <button type="button" class="text-n-blue-text" @click="chooseNext">{{ t('SETUP.NEXT') }}</button>
             </div>
           </section>
           <section v-else-if="step === 'staff'" class="flex flex-col gap-4">
@@ -97,15 +127,20 @@ onMounted(load);
           </section>
           <section v-else class="flex flex-col gap-4" data-testid="setup-verification">
             <h3 class="font-semibold">{{ t('SETUP.STEPS.verify') }}</h3>
-            <ul class="flex flex-col gap-2"><li v-for="entry in steps.slice(0, 4)" :key="entry">{{ t(`SETUP.STEPS.${entry}`) }}: {{ t(page.checks[entry] ? 'SETUP.CHECK_OK' : 'SETUP.CHECK_MISSING') }}</li></ul>
-            <p>{{ t(page.ai_connected ? 'SETUP.AI_CONNECTED' : 'SETUP.AI_OPTIONAL') }}</p>
+            <ul class="flex flex-col gap-2"><li v-for="entry in steps.filter(one => one in page.checks)" :key="entry">{{ t(`SETUP.STEPS.${entry}`) }}: {{ t(page.checks[entry] ? 'SETUP.CHECK_OK' : 'SETUP.CHECK_MISSING') }}</li></ul>
+            <p v-if="!withoutStore">{{ t(page.ai_connected ? 'SETUP.AI_CONNECTED' : 'SETUP.AI_OPTIONAL') }}</p>
+            <p v-else-if="!page.ai_connected" data-testid="setup-no-ai">{{ t('SETUP.WEBSITE.NO_AI') }}</p>
             <button type="button" class="self-start rounded-md bg-n-brand px-3 py-2 text-white disabled:opacity-50" :disabled="busy || !page.ready" data-testid="setup-finish" @click="complete">{{ t('SETUP.FINISH') }}</button>
             <h4 class="font-semibold">{{ t('SETUP.TEST_TITLE') }}</h4>
-            <ol class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.TEST_CUSTOMER') }}</li><li>{{ t('SETUP.TEST_ACTION') }}</li><li>{{ t('SETUP.TEST_VERIFY') }}</li><li>{{ t('SETUP.TEST_CHANNEL') }}</li></ol>
+            <ol v-if="withoutStore" class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.WEBSITE.TEST_OPEN') }}</li><li>{{ t('SETUP.WEBSITE.TEST_REPLY') }}</li><li>{{ t('SETUP.WEBSITE.TEST_SEEN') }}</li></ol>
+            <ol v-else class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.TEST_CUSTOMER') }}</li><li>{{ t('SETUP.TEST_ACTION') }}</li><li>{{ t('SETUP.TEST_VERIFY') }}</li><li>{{ t('SETUP.TEST_CHANNEL') }}</li></ol>
             <router-link :to="`${accountPath}/dashboard`" class="text-n-blue-text">{{ t('SETUP.OPEN_CONVERSATIONS') }}</router-link>
-            <p class="text-n-slate-11">{{ t('SETUP.EVIDENCE_HELP') }}</p>
-            <p v-if="!page.order_actions.length" data-testid="setup-no-actions">{{ t('SETUP.NO_ACTIONS') }}</p>
-            <ul v-else class="flex flex-col gap-1"><li v-for="(action, index) in page.order_actions" :key="index">{{ t(`ACTION_RIGHTS.${action.action}`) }} {{ action.order_number }} · {{ dateTime(action.completed_at) }}</li></ul>
+            <p v-if="withoutStore" class="text-n-slate-11" data-testid="setup-not-checked">{{ t('SETUP.WEBSITE.NOT_CHECKED') }}</p>
+            <template v-else>
+              <p class="text-n-slate-11">{{ t('SETUP.EVIDENCE_HELP') }}</p>
+              <p v-if="!page.order_actions.length" data-testid="setup-no-actions">{{ t('SETUP.NO_ACTIONS') }}</p>
+              <ul v-else class="flex flex-col gap-1"><li v-for="(action, index) in page.order_actions" :key="index">{{ t(`ACTION_RIGHTS.${action.action}`) }} {{ action.order_number }} · {{ dateTime(action.completed_at) }}</li></ul>
+            </template>
           </section>
         </template>
         <ConnectDialog ref="connectDialog" @connected="load" />

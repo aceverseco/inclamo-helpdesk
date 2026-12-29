@@ -102,6 +102,14 @@ For a legacy installation, remove only the explicit presentation options you wan
 
 A custom site button may call `window.$chatwoot.toggle('open')` after `chatwoot:ready`. To hide the built-in launcher, set `window.chatwootSettings = { hideMessageBubble: true }` before loading the SDK.
 
+### Setup without a store
+
+An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that.
+
+With several website inboxes the step shows the oldest; the widget's settings page has the code of each. When the browser does not let the page copy, the code is selected and the button does not say "Copied"; such an account is also told so in words.
+
+An account that gets a store later is asked for the store and the two reviews of order rights, and setup is open again until they are done.
+
 ## Implementation seams
 
 Owned backend: `Inclamo::WebsiteWidget`, `Settings`, `Configuration`, `Image`, the account-scoped configuration/preview controller and signed image controller. Additive migrations create `inclamo_website_widgets` and its publication counter; native channel tables and message schema remain unchanged. The revision fingerprints shared native values, attached blob ids and the publication counter. Separate native edits conflict; background thumbnail/metadata processing does not create false conflicts.

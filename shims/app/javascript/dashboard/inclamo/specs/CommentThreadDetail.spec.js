@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import { emitter } from 'shared/helpers/mitt';
 import { setLanguage } from '../i18n';
+import { noteWithoutStore } from '../withoutStore';
 import { flush } from './helpers';
 import { allById, byId, choice, later, product, publication, refusal, teachDialog } from './publicationHelpers';
 import { comment, detail, item, onNetwork, page, press, pressIn, refused, showPage, startHelpdesk, storeReply, summary } from './threadHelpers';
@@ -264,6 +265,22 @@ describe('the post above the comments', () => {
 
     expect(byId(wrapper, 'comment-bind').attributes('data-binding')).toBe(kind);
     expect(byId(wrapper, 'comment-bind').text()).toContain(words);
+  });
+
+  it('asks for a link only in an account without a store, and its editor offers nothing else', async () => {
+    account.id.value = 2;
+    noteWithoutStore(2, true);
+    helpdesk.binding.mockResolvedValue({ data: { binding: choice() } });
+    await show(detail(1, [comment(1)]));
+    expect(byId(wrapper, 'comment-bind').text()).toBe('Add link');
+
+    await press(byId(wrapper, 'comment-bind'));
+    expect(byId(wrapper, 'publication-url').exists()).toBe(true);
+    expect(byId(wrapper, 'publication-kind-product').exists()).toBe(false);
+    wrapper.unmount();
+
+    await show(detail(1, [comment(1)], post(choice({ revision: 1, url: 'https://shop.example.com/lamps' }))));
+    expect(byId(wrapper, 'comment-bind').text()).toMatch(/shop\.example\.com\/lamps\s*change the link/);
   });
 
   it('says when the chosen product is no longer on sale', async () => {
