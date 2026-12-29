@@ -21,6 +21,7 @@ export default defineConfig({
     'marketplace-connection.spec.mjs',
     'marketplace-inbound.spec.mjs',
     'marketplace-replies.spec.mjs',
+    'olx-chat.spec.mjs',
     'olx-connection.spec.mjs',
   ],
   fullyParallel: false,

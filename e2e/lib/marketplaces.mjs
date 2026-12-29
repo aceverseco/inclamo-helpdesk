@@ -33,11 +33,13 @@ export const DAY = 86_400;
 export const later = (time, seconds) => new Date(Math.floor(Date.parse(time) / 1000 + seconds) * 1000).toISOString();
 export const ago = seconds => later(new Date().toISOString(), -seconds);
 
-// How often this stack reads a shop, and the longest it waits by itself before
-// it tries something again, in seconds (e2e/marketplaces/compose.yaml).
+// How often this stack reads a shop, the longest it waits by itself before it
+// tries something again, and how long it leaves OLX alone after OLX shut its
+// address out, in seconds (e2e/marketplaces/compose.yaml).
 export const pace = {
   poll: Number(process.env.INCLAMO_MARKETPLACE_POLL_SECONDS || 30),
   wait: Number(process.env.INCLAMO_MARKETPLACE_WAIT_SECONDS || 900),
+  olxPause: Number(process.env.INCLAMO_MARKETPLACE_OLX_PAUSE_SECONDS || 1800),
 };
 
 // A real photo for the `files` of a message.
@@ -126,9 +128,10 @@ export const prom = marketplace('prom', {
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
-// a rule of `next` may name OLX's own refusal as its `error`.
+// a rule of `next` may name OLX's own refusal as its `error`. A reading asks for
+// the beginning of the list of chats; the check of a sign-in asks for one chat.
 export const olx = {
-  ...marketplace('olx'),
+  ...marketplace('olx', { listing: ({ call, query }) => call === 'threads' && query.offset === '0' && query.limit !== '1', lists: { call: 'threads' } }),
   // An OLX account: { id, name }. OLX tells its email and phone too, made up
   // unless { email, phone } are given.
   shop: (options = {}) => control('POST', 'olx/shops', options),
@@ -179,6 +182,24 @@ export async function sellerSignsIn(page, shopId, options = {}) {
   );
 }
 export const sellerDeclines = page => sellerSignsIn(page, undefined, { decline: true });
+
+// An OLX account connected before the test's own steps begin, by a sign-in
+// without a page: the connection. `context` is what `api` was made with.
+export async function connectedAtOlx(context, api, seller) {
+  const { status, body } = await api.post('/inclamo/marketplaces/authorizations', { platform: 'olx', country: 'ua' });
+  expect(status, JSON.stringify(body)).toBe(200);
+  const { location } = await olx.authorize(body.authorize_url, seller.id);
+  // A browser brings the cookie of the first answer, which tells the return who
+  // started, and its session in the helpdesk.
+  const { cookies } = await context.storageState();
+  const started = cookies.find(cookie => cookie.name === 'inclamo_marketplaces_sign_in');
+  const session = encodeURIComponent(JSON.stringify(api.headers));
+  const back = await context.get(location, { maxRedirects: 0, headers: { Cookie: `${started.name}=${started.value}; cw_d_session_info=${session}` } });
+  expect([back.status(), back.headers().location]).toEqual([302, `${helpdeskUrl()}/app/accounts/${api.accountId}/settings/marketplaces?result=connected`]);
+  const [connection, ...others] = (await listOf(api)).connections.filter(one => one.platform === 'olx' && one.name === seller.name);
+  expect([connection?.status, others]).toEqual(['connected', []]);
+  return connection;
+}
 
 // A shop with dialogs of `buyers` different buyers, which is what tells whose
 // key it is on Prom: { id, name, key, threads }. They are of earlier days, so

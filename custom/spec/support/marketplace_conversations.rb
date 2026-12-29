@@ -2,11 +2,23 @@
 
 require Rails.root.join('custom/spec/support/marketplace_reading')
 
+# Wherever a spec had the code prepared again, each listener is there twice, and
+# everything would seem to happen twice.
+RSpec.shared_context 'with each listener told once' do
+  before do
+    Rails.configuration.dispatcher.then { |all| [all.sync_dispatcher, all.async_dispatcher] }.each do |dispatcher|
+      dispatcher.send(:local_registrations).clear
+      dispatcher.load_listeners
+    end
+  end
+end
+
 # A shop on the test marketplace whose dialogs are read and filed as they are in
 # use. Dialog '101:7' is the one most examples write in. Every person, number
 # and file is made up.
 RSpec.shared_context 'with dialogs filed' do
   include_context 'with a connected test shop'
+  include_context 'with each listener told once'
 
   let(:account) { shop.account }
   let(:inbox) { shop.inbox }
@@ -19,19 +31,7 @@ RSpec.shared_context 'with dialogs filed' do
     end
   end
 
-  before do
-    travel_to(Time.utc(2026, 12, 28, 10, 0, 0))
-    listen_once
-  end
-
-  # Wherever a spec had the code prepared again, each listener is there twice,
-  # and everything would seem to happen twice.
-  def listen_once
-    Rails.configuration.dispatcher.then { |all| [all.sync_dispatcher, all.async_dispatcher] }.each do |dispatcher|
-      dispatcher.send(:local_registrations).clear
-      dispatcher.load_listeners
-    end
-  end
+  before { travel_to(Time.utc(2026, 12, 28, 10, 0, 0)) }
 
   # The next reading, a minute later.
   def poll_again

@@ -28,6 +28,22 @@ module Inclamo
         ENV.fetch('INCLAMO_MARKETPLACE_EGRESS', '').strip.presence || 'default'
       end
 
+      # Until when a platform takes nothing from an address of ours, for people:
+      # in whole minutes, or nil. Whoever asks need not be behind that address.
+      def self.shut_out_until(platform)
+        ends = ::Redis::Alfred.get(shut_out_key(platform)).to_f
+        whole_minute(Time.at(ends).utc) if ends > Time.current.to_f
+      end
+
+      # A time that is told to somebody has passed when he reads it on a clock.
+      def self.whole_minute(time)
+        Time.at((time.to_f / 60).ceil * 60).utc
+      end
+
+      def self.shut_out_key(platform)
+        "#{KEYS}:shut_out:#{platform}"
+      end
+
       def initialize(platform, connection, purpose)
         @platform = platform
         @connection = connection
@@ -51,7 +67,8 @@ module Inclamo
       def heed(error)
         case error
         when Error::OverBudget then nil
-        when Error::EgressBlocked then keep_until(blocked_key, error.retry_after || Pace.own(BLOCKED_FOR))
+        when Error::EgressBlocked
+          [blocked_key, self.class.shut_out_key(@platform.key)].each { |key| keep_until(key, error.retry_after || Pace.own(BLOCKED_FOR)) }
         when Error::Throttled then keep_until(slow_key, error.retry_after) if slow_key && error.retry_after
         end
         error

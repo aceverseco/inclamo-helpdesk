@@ -55,7 +55,7 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(english.keys.map(&:to_sym)).to include(
         :not_connected, :no_right, :not_allowed, :file, :too_many_files, :slow_down, :refused, :not_arrived, :unknown, :answered_already, :partly,
         :blocked, :closed, :no_dialog, :empty, :not_built, :other, :files_not_taken, :text_only, :text_required, :file_without_text, :file_type,
-        :file_too_large
+        :file_too_large, :address_blocked
       )
     end
 
@@ -148,7 +148,21 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       [errors::Throttled.new, errors::Throttled.new(retry_after: 60), errors::OverBudget.new(retry_after: 40)].each do |error|
         expect(said(error)).to eq('Prom.ua asks us to slow down, so the reply was not sent. Send it again in a minute.')
       end
-      expect(said(errors::EgressBlocked.new(retry_after: 1790))).to end_with('Send it again in 30 min.')
+      expect(said(errors::Throttled.new(retry_after: 1790))).to end_with('Send it again in 30 min.')
+    end
+
+    # A minute that has begun has not passed yet.
+    it 'says until when the platform takes no requests from our address, by the clock it is given' do
+      travel_to(Time.utc(2026, 12, 28, 10, 0, 20))
+      blocked = described_class.for(errors::EgressBlocked.new(retry_after: 1800), prom)
+
+      expect(blocked.sentence('en'))
+        .to eq('Prom.ua takes no requests from this server until 10:31 UTC. The reply was not sent. Send it again after that.')
+      expect(blocked.sentence('uk', zone: ActiveSupport::TimeZone['Europe/Kyiv']))
+        .to eq('До 12:31 Prom.ua не приймає запити з цього сервера. Відповідь не надіслано. Надішліть її ще раз після цього часу.')
+      expect(described_class.new(:partly, sent: 1, total: 2, because: blocked).sentence('en', zone: ActiveSupport::TimeZone['Europe/Kyiv']))
+        .to eq('Prom.ua takes no requests from this server until 12:31. 1 of 2 parts were sent. Sending again sends the rest.')
+      expect(said(errors::EgressBlocked.new)).to eq('Prom.ua asks us to slow down, so the reply was not sent. Send it again in a minute.')
     end
 
     it "shows the platform's own words cut to a sensible length, and says so when it gave none" do

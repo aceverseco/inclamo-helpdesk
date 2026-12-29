@@ -111,7 +111,8 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
       expect(waiting.reload).to be_waiting
     end
 
-    it 'are part of the past of a shop that comes back after a disconnection' do
+    # Not every platform says when the message they wait for was written.
+    it 'are as if they had never been seen for a shop that comes back after a disconnection' do
       waiting.update!(last_message_at: 3.minutes.ago)
       never_dated = create(:inclamo_marketplace_thread, connection: connection, last_message_at: nil)
       other = create(:inclamo_marketplace_thread)
@@ -119,10 +120,8 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
 
       replace('key-a')
 
-      expect(never_dated.reload).not_to be_waiting
-
-      expect(waiting.reload).to have_attributes(read_marker: '7', failures: 0, read_after: nil)
-      expect(waiting).not_to be_waiting
+      expect([waiting.reload, never_dated.reload])
+        .to all(have_attributes(seen_marker: nil, read_marker: nil, failures: 0, read_after: nil, waiting?: false))
       expect(other.reload).to be_waiting
     end
 

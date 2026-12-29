@@ -365,6 +365,19 @@ test('a call without the version, or a GET that says its content is JSON, is ref
   assert.deepEqual((await requests('?call=threads')).map(entry => entry.status), [400, 400, 400, 400, 200]);
 });
 
+test('an answer in a form the caller does not accept is 406', async () => {
+  const shop = await seller();
+  const { thread } = await done('threads', { shop: shop.id });
+  await done('messages', { thread, text: 'Like this', files: [{ name: 'photo.png' }] });
+  const refused = await get(shop.access_token, '/threads', { headers: { Accept: 'text/html' } });
+  assert.deepEqual([refused.status, refused.body], [406, { error: { status: 406, title: 'Not Acceptable', detail: 'Not Acceptable' } }]);
+  const [{ uuid }] = await listOf(shop.access_token, `/threads/${thread}/messages`);
+  const file = `/threads/${thread}/messages/${uuid}/attachments/0`;
+  const statuses = async (path, accepted) => (await Promise.all(accepted.map(accept => get(shop.access_token, path, { headers: { Accept: accept } })))).map(answer => answer.status);
+  assert.deepEqual(await statuses('/threads', ['application/json', '*/*', 'text/html, application/*;q=0.8']), [200, 200, 200]);
+  assert.deepEqual(await statuses(file, ['application/json', '*/*', 'application/octet-stream']), [406, 200, 200]);
+});
+
 test('a token that is missing or unknown is 401, and one that allows less is insufficient_scope', async () => {
   for (const token of [null, 'nobody-has-this-token']) assert.equal((await get(token, '/users/me')).body.error, 'invalid_token');
 
@@ -489,6 +502,34 @@ test('messages have the fields of OLX, and what the seller wrote in the app is s
   assert.deepEqual((await listOf(shop.access_token, `/threads/${thread}/messages`, { offset: 2 })).map(message => message.uuid), [first]);
 });
 
+test('the messages of a chat take an offset, or do not, as the test sets it', async () => {
+  const shop = await seller();
+  const { thread } = await done('threads', { shop: shop.id, messages: ['1', '2', '3', '4', '5'] });
+  const texts = async query => (await listOf(shop.access_token, `/threads/${thread}/messages`, query)).map(message => message.text);
+  await done('settings', { page: 2 });
+  assert.deepEqual([await texts(), await texts({ offset: 2 }), await texts({ offset: 4 }), await texts({ offset: 5 })], [['1', '2'], ['3', '4'], ['5'], []]);
+  await done('settings', { message_paging: 'ignored' });
+  assert.deepEqual([await texts({ offset: 2 }), await texts({ offset: 4, limit: 1 })], [['1', '2'], ['1', '2']]);
+  await done('settings', { message_paging: 'refused' });
+  assert.deepEqual(await texts(), ['1', '2']);
+  const refused = await get(shop.access_token, `/threads/${thread}/messages`, { query: { offset: 2 } });
+  assert.deepEqual([refused.status, refused.body.error.validation[0].field], [400, 'offset']);
+  // The list of chats has both by OLX's reference.
+  assert.equal((await listOf(shop.access_token, '/threads', { offset: 0, limit: 1 })).length, 1);
+});
+
+test('a chat counts every message, or only those of the buyer', async () => {
+  const shop = await seller();
+  const { thread } = await done('threads', { shop: shop.id, messages: ['Hello', { author: 'shop', text: 'Good day' }, 'Is it new?'] });
+  const counted = async () => {
+    const { total_count: total, unread_count: unread } = (await get(shop.access_token, `/threads/${thread}`)).body.data;
+    return [total, unread];
+  };
+  assert.deepEqual(await counted(), [3, 1]);
+  await done('settings', { total_count: 'received' });
+  assert.deepEqual(await counted(), [2, 1]);
+});
+
 test('reading leaves a chat unread; the app, the command and the setting mark it', async () => {
   const shop = await seller();
   const { thread } = await done('threads', { shop: shop.id, messages: ['First'] });
@@ -552,6 +593,19 @@ test('a message goes into its chat, and the answer names it or not', async () =>
   assert.deepEqual(dialog.map(message => [message.id, message.author]), messages.map((message, index) => [message.uuid, index ? 'shop' : 'buyer']));
 });
 
+test('a phone and a link in a message stay, or are taken out as the test sets it', async () => {
+  const shop = await seller();
+  const { thread } = await done('threads', { shop: shop.id, messages: ['How do I reach you?'] });
+  const text = 'Call +1 500 555 0123 or see https://shop.example/desk, 25 pieces for 1200';
+  const send = async () => (await post(shop.access_token, `/threads/${thread}/messages`, { text })).body.data.text;
+  assert.equal(await send(), text);
+  await done('settings', { contacts: 'removed' });
+  assert.equal(await send(), 'Call *** or see *** 25 pieces for 1200');
+  // The list `sent` has what was sent, the chat what became of it.
+  assert.deepEqual((await sent(`?thread=${thread}`)).map(entry => entry.text), [text, text]);
+  assert.equal((await listOf(shop.access_token, `/threads/${thread}/messages`)).at(-1).text, 'Call *** or see *** 25 pieces for 1200');
+});
+
 test('OLX opens the files of a message at the addresses it is given', async () => {
   const asked = [];
   const files = createServer((request, response) => {
@@ -595,6 +649,8 @@ test('a message without a text, too long, or not in JSON is refused and reaches 
   }
   const form = await fetch(`${url}/olx/api/partner${path}`, { method: 'POST', headers: headersFor(shop.access_token), body: new URLSearchParams({ text: 'Hi' }) });
   assert.equal(form.status, 415);
+  const broken = await answerOf(await fetch(`${url}/olx/api/partner${path}`, { method: 'POST', headers: { ...headersFor(shop.access_token), 'Content-Type': 'application/json' }, body: '{"text":' }));
+  assert.deepEqual([broken.status, broken.body], [400, { data: { error: { status: 400, title: 'Bad Request', detail: 'Error while decoding JSON data: Syntax error' } } }]);
   assert.equal((await post(shop.access_token, `/threads/${crypto.randomUUID()}/messages`, { text: 'Hi' })).status, 404);
   assert.equal((await listOf(shop.access_token, path)).length, 2);
 });

@@ -311,7 +311,8 @@ RSpec.describe Inclamo::MarketplaceConnection do
       expect(problem).to eq('no_answer')
       reviews.update!(problem: 'right_missing')
       expect(problem).to eq('right_missing')
-
+      orders.update!(problem: 'application_refused')
+      expect(problem).to eq('application_refused')
       [orders, reviews].each { |feed| feed.update!(problem: nil) }
       dialog.read!(dialog.seen_marker)
       expect(problem).to be_nil

@@ -46,12 +46,21 @@ two workers never read one shop at the same time.
 | Platform | A shop is read | Calls for that | At most, from one address | Shops that fit |
 | --- | --- | --- | --- | --- |
 | Prom.ua (`prom`) | every 30 seconds | 2 a minute | 600 calls a minute, 480 of them for reading | 240 |
+| OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
+| OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
 
-- **The limit is ours.** Prom publishes none. Four fifths of it are for reading;
-  the rest is kept for replies and for connecting shops. One more call each cost
-  the first message of a dialog the helpdesk has not read yet, a message tried
-  again, a page after a full one of 100 messages, and a file. So plan for fewer
-  shops than fit where buyers write a lot.
+- **The limits are ours.** Prom publishes none. OLX shuts an address out after 4,500
+  requests in five minutes; ours is three fifths of that. Four fifths of ours are for
+  reading; the rest is kept for replies and for connecting shops. On Prom one more
+  call each cost the first message of a dialog the helpdesk has not read yet, a message
+  tried again, a page after a full one of 100 messages, and a file. On OLX a changed
+  chat costs one call, a new one four, and a file one; when an account is connected,
+  each unread chat costs one, as fast as OLX answers. The table counts the lists and
+  the renewal of the access, every fifteen minutes. So plan for fewer shops than fit
+  where buyers write a lot.
+- **Of OLX the server's address is shared** by all its accounts, and with every other
+  program behind it. The helpdesk counts only its own calls, so give such a program
+  another address ([marketplaces.md](marketplaces.md), section 11).
 - **Over the limit nothing is lost.** What does not fit is put off to the next
   minute, so with too many shops messages come later. Neither the page nor the log
   says so: count the connected shops against the table.
@@ -63,7 +72,8 @@ two workers never read one shop at the same time.
 - **Replies** leave from the queue `high`, one of a dialog at a time. A reply costs a
   call for each message it is split into and for each file, one more when it is the AI
   agent's, whose dialog is read again first, and up to three when the platform did not
-  say whether it took it. A file holds its worker thread until it is sent, sixty
+  say whether it took it. On OLX the files go in one call with the text, and each look
+  into a chat costs two. A file holds its worker thread until it is sent, sixty
   seconds at most. A reply is not put off: when the minute is used up, or the platform
   asks to slow down, it fails with that reason and a person sends it again. So keep
   well under the table where a team answers a lot.
@@ -74,7 +84,9 @@ two workers never read one shop at the same time.
   address would ask twice as much of the platform as the limit allows.
 - **After failures** a shop is asked less and less often, every 15 minutes at the
   longest. A time the platform names is kept to; where it shuts the address out
-  without naming one, nothing is asked of it from there for 30 minutes.
+  without naming one, nothing is asked of it from there for 30 minutes. The page then
+  says until when, for every shop on that platform, also for those another address
+  still reads.
 
 ## Deployment validation
 

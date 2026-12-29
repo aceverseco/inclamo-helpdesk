@@ -10,7 +10,7 @@
 class Inclamo::MarketplaceConnection < ApplicationRecord
   STATUSES = %w[connected refused disconnected].freeze
   # What may be wrong with a shop whose reading goes on, the worst first.
-  TROUBLES = %w[right_missing no_answer other dialog_unreadable message_passed_over].freeze
+  TROUBLES = %w[application_refused right_missing no_answer other dialog_unreadable message_passed_over].freeze
   # A message that was passed over is named until its conversation is resolved
   # or deleted, and no longer than this.
   PASSED_OVER_SHOWN = 7.days
@@ -138,6 +138,12 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
               when 'message_passed_over' then threads.where(id: passed_over.select(:thread_id))
               end
     dialogs.where.not(conversation_id: nil).order(:id).first&.conversation if dialogs
+  end
+
+  # Until when the platform takes no request of ours, whatever the shop
+  # (Budget), or nil. It passes by itself, so it is not kept among the troubles.
+  def shut_out_until
+    Inclamo::Marketplaces::Budget.shut_out_until(platform) if connected?
   end
 
   # Where the account is at home on a platform with a site in each country;

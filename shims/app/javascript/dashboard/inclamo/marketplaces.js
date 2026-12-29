@@ -96,13 +96,15 @@ export const explain = (failure, platform) => {
 // Why a shop stopped, or what is wrong with one whose reading goes on. The
 // reason is a code of the helpdesk's, as a refusal is, and the same code can
 // ask for something else of the administrator while the shop is connected. An
-// account that signed in stops for one reason: its access has ended.
+// account that signed in stops for one reason: its access has ended; and it has
+// no key whose rights could be opened.
 export const explainProblem = (connection, platform) => {
   if (platform?.oauth && connection.status === 'refused') return t('MARKETPLACES.SIGN_IN.ENDED', { platform: platform.title });
+  if (platform?.oauth && connection.problem === 'right_missing') return t('MARKETPLACES.SIGN_IN.NOT_ALLOWED', { platform: platform.title });
   const group = `MARKETPLACES.${connection.status === 'connected' ? 'TROUBLE' : 'PROBLEMS'}`;
   const right = connection.problem_right;
   const key = [right && `${group}.${connection.problem}_named`, `${group}.${connection.problem}`, `${group}.other`].filter(Boolean).find(has);
-  return t(key, { platform: connection.title, right, time: dateTime(connection.problem_at) });
+  return t(key, { platform: connection.title, right, time: dateTime(connection.problem_until || connection.problem_at) });
 };
 
 // The address a sign-in comes back to holds its result and nothing else. What

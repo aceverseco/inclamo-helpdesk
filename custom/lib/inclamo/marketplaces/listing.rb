@@ -34,7 +34,7 @@ module Inclamo
         written = @connection.while_connected do
           @row.lock!
           @page.threads.each { |summary| write(summary) }
-          @row.update!(cursor: @page.cursor, baseline_at: @row.baseline_at || (Time.current if @page.complete))
+          @row.update!(cursor: @page.cursor, problem: @page.problem, baseline_at: @row.baseline_at || (Time.current if @page.complete))
           @connection.update!(last_success_at: Time.current)
         end
         written.present?
@@ -131,8 +131,17 @@ module Inclamo
         # Somebody wrote again: that does not wait for the next try of what failed before.
         thread.read_after = nil
         thread.last_message_at = [thread.last_message_at, summary.last_message_at].compact.max
+        return if erased_undated?(thread, summary)
+
         thread.buyer_id = summary.buyer.key if summary.buyer
         thread.subject = summary.subject if summary.subject
+      end
+
+      # The buyer was erased, and the list does not tell when somebody wrote last.
+      # The reading of the dialog finds out, and brings him back only with a
+      # message that is newer.
+      def erased_undated?(thread, summary)
+        summary.last_message_at.nil? && thread.buyer_id.nil? && thread.erased_at.present?
       end
 
       def past?(summary)

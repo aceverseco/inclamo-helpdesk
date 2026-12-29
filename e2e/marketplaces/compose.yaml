@@ -27,11 +27,14 @@ x-olx: &olx
 # How soon things happen here (honoured only with INCLAMO_E2E=1): a shop is due
 # to be read every second, not every 30 or more, and in fact read every two or
 # three; what the helpdesk itself would try again minutes later it tries after 2
-# seconds at most. A time a platform names is kept as it is. The tests are told,
-# to know how long to wait.
+# seconds at most. A time a platform names is kept as it is. After OLX shut the
+# address out it is left alone for as long as a test needs to look at the page and
+# to write a reply, not for half an hour. The tests are told, to know how long to
+# wait.
 x-pace: &pace
   INCLAMO_MARKETPLACE_POLL_SECONDS: 1
   INCLAMO_MARKETPLACE_WAIT_SECONDS: 2
+  INCLAMO_MARKETPLACE_OLX_PAUSE_SECONDS: 40
 
 x-environment: &environment
   <<: [*olx, *pace]

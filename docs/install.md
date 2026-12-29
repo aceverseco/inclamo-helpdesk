@@ -234,9 +234,9 @@ offered.
 
 Taking a marketplace out stops new connections only; the shops connected before
 stay, and go on being read and answered. Read [marketplaces.md](marketplaces.md)
-first: offer `prom` only after you have tried it with one shop (section 1), and leave
-`olx` out on an installation people work in, because in this version its chats do not
-come in and replies to them do not leave. A worker (Sidekiq) reads the shops, and asks
+first: offer `prom` and `olx` only after you have tried each with one shop (section 1).
+OLX fetches the pictures of replies from the helpdesk, so its address has to be open to
+the internet. A worker (Sidekiq) reads the shops, and asks
 more of the platforms with every shop: [scaling.md](scaling.md) has the numbers.
 
 ## What the instance does not report

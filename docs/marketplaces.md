@@ -12,14 +12,11 @@ knows two platforms, and on both of them buyers write to the seller:
 The behavior is described in
 [behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
 [behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md),
-[behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md) and
-[behavior/olx-connection/spec.md](behavior/olx-connection/spec.md).
+[behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md),
+[behavior/olx-connection/spec.md](behavior/olx-connection/spec.md) and
+[behavior/olx-chat/spec.md](behavior/olx-chat/spec.md).
 
-**On Prom.ua messages come in and replies leave. On OLX neither works yet**: an
-account can be connected, its chats do not come in, and a reply written in its
-inbox does not reach the buyer. It is marked failed, with the reason. Until a later
-version adds both, leave `olx` out of the setting of section 1 on an installation
-people work in, and answer in OLX itself.
+On both of them messages come in and replies leave.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
@@ -52,6 +49,16 @@ with Prom's reason. Each reply has to be in the dialog on Prom once, unchanged, 
 the helpdesk once, also some minutes later. If something is not so, take `prom` off
 the setting again and disconnect the shop.
 
+**The same holds for `olx`**, and there the trial begins with a question OLX's
+documents leave open: whether they give the chats about adverts that were placed by
+hand on the site, or only of those placed by a program. Connect the account of a seller
+who knows of the trial, and have somebody write to it about an advert placed by hand.
+If that chat does not come in, OLX is of no use here: take `olx` off again. Then answer
+with a text, with a text and two pictures, and with a text that has a link and a phone
+number, and compare the times of the messages with those in the OLX app. Look there
+too whether the chat still shows as unread after the helpdesk has read it, and open a
+picture you sent once more on the next day.
+
 The setting is for the whole installation: every account on it is offered the
 same platforms. **Settings, Marketplaces** is in the menu of administrators
 while the setting names a platform, or while a shop is connected somewhere on
@@ -73,7 +80,8 @@ sign in again or disconnect them.
   most for an answer, sixty when it sends a file, and twelve for all it asks when a
   seller comes back from OLX.
 - **An address of yours** only for OLX, which sends the seller's browser back to
-  the helpdesk (section 11). No platform calls the helpdesk itself.
+  the helpdesk (section 11), and fetches the pictures of your replies from it. No
+  platform tells the helpdesk of a new message.
 - **The worker (Sidekiq)**, with its schedule. The platforms do not call the
   helpdesk when somebody writes, so a job asks them. Without a running worker no
   message comes in and no reply leaves, and nothing on the page says so. How much
@@ -100,8 +108,8 @@ comes back with is used once and not kept, and all three are out of the same
 places as a key.
 
 For each dialog: the platform's numbers of the dialog, the buyer and the
-messages, the order or product it is about, and how far it was read; for each reply
-a fingerprint of its parts, by which they are known again on the platform, and what
+messages, the order, product or advert it is about, and how far it was read; for each
+reply a fingerprint of its parts, by which they are known again on the platform, and what
 the platform said of them. Texts, names and phones are only where the helpdesk has
 them for every channel: in the conversation and the contact. Files of messages are
 copied to the installation's attachment storage.
@@ -171,16 +179,18 @@ Two things the check cannot see on Prom.ua:
 
 Once the shop is connected, the helpdesk asks the platform for new messages by
 itself: Prom.ua every 30 seconds, so a message is usually in the inbox within a
-minute. One dialog on the platform is one conversation, and each message has the
-time it was written.
+minute, and OLX every minute, so there it may take two. One dialog on the platform is
+one conversation, and each message has the time it was written. What is special on OLX
+is in section 12.
 
 - **Dialogs from before the connection** are not brought in. When a buyer writes
   in one again, its conversation begins with up to 20 of the dialog's messages of
   the last 30 days, shown as past ones: nobody is notified of them, and their
   files stay on the platform, with a line that names each.
-- **Your own answers from the platform's cabinet** come in too, marked "Written on
-  Prom.ua". If an AI agent had the conversation, it goes to the team. Reports
-  count such an answer from the buyer's message to the time you wrote it.
+- **Your own answers from the platform's cabinet** or its app come in too, marked
+  "Written on Prom.ua" or "Written on OLX". If an AI agent had the conversation, it
+  goes to the team. Reports count such an answer from the buyer's message to the time
+  you wrote it.
 - **A resolved conversation** is open again when the buyer writes, as in any other
   inbox.
 - **Files** are copied within the installation's limit for attachments. When one
@@ -188,10 +198,11 @@ time it was written.
   says to see it on the platform. Messages with many files may come in over
   several readings, in their order.
 - **A message of a kind the helpdesk does not know** is a line that says the same.
-- **The order or product** the dialog is about is named beside the conversation,
-  in the place of the store's orders. An order is a link to its page in the Prom
-  cabinet (Prom's documents do not name that address, so it may change); for a
-  product Prom gives only a number.
+- **The order, product or advert** the dialog is about is named beside the
+  conversation, in the place of the store's orders. An order is a link to its page in
+  the Prom cabinet (Prom's documents do not name that address, so it may change); for a
+  product Prom gives only a number. An advert of OLX has its title and is a link to
+  it, or only its number where OLX does not show it any more.
 - **The buyer** is a contact of its own. A phone the platform gives is shown with
   that contact as "Phone on the marketplace" and is not used to find or join
   other contacts.
@@ -211,6 +222,10 @@ While the shop is **Connected**, the helpdesk goes on by itself:
 | Prom.ua has not answered since … | The platform is down, or the installation does not reach it. It is asked again after longer and longer waits, 15 minutes at most. What buyers write meanwhile comes in afterwards. | Nothing at first. If it goes on while the Prom cabinet works, ask the operator whether the installation reaches `my.prom.ua`. |
 | The key lacks the right "Chat: read and write" on Prom.ua … | The key is good, and the right to read chats was taken from it. It is tried again every 15 minutes. | Open "Chat: read and write" for the key in the cabinet. The key stays the same. |
 | Since … one conversation on Prom.ua cannot be read. | The platform does not give one dialog, or one of its messages cannot be filed yet. It is tried again after 1, 5 and then every 15 minutes; no message is given up because the platform does not give the dialog. | Read that dialog in the cabinet meanwhile. |
+| OLX takes no requests from this server until … | OLX counts the requests of a server and shuts out one that asks too much, for half an hour. It concerns every OLX account of the installation, whoever caused it. No account is stopped, and what buyers write meanwhile comes in afterwards. | Answer urgent chats in the OLX app. A reply from here fails with the same time. If it comes again, tell the operator: [scaling.md](scaling.md) has the limits. |
+| OLX does not accept the application of this installation. | It is not about your account, and signing in again does not help: OLX has switched off the application, or its secret was replaced. It is tried again every 15 minutes. | Tell the operator (section 11). It goes on by itself once the application is in order. |
+| OLX does not let us read the chats of this account … | The account is known to OLX, and its chats are refused. It is tried again every 15 minutes. | Wait an hour. If it does not pass, press **Sign in again**. |
+| Some messages may not have come in. | On OLX, one part of a long list of chats has not come for several rounds; the other chats are read as always. For any platform, something may have gone wrong in the helpdesk itself. It is tried again either way, and what is missing comes in afterwards. | Look through the chats on the platform. If it goes on, ask the operator to look into the worker's log. |
 | One message could not be read, so it was left out. | A message made no sense, or could not be filed three times. The conversation has a line in its place, and the messages after it are there. | Open the conversation with the link, and see the message in the cabinet. The notice goes when the conversation is resolved, and after seven days in any case. |
 
 When the platform asks the helpdesk to slow down, the shop is left alone for as
@@ -222,6 +237,7 @@ conversations an AI agent had in its inbox are with the team:
 | The row says | What to do |
 | --- | --- |
 | Prom.ua no longer accepts the key. | Its last day has passed, or it was deleted in the cabinet. Make a key (section 4), press **New key** and enter it. Reading goes on where it stopped: what buyers wrote meanwhile comes in. |
+| OLX no longer lets us in: the access ran out or was taken back. | The application was removed in the settings of the OLX account, its password was changed, or nothing was asked with the access for thirty days. Press **Sign in again** (section 12). Reading goes on where it stopped. |
 | This shop is already connected on this installation. | Two keys turned out to be of one shop, which Prom tells only once two buyers have written. The one connected later was stopped. Disconnect it, and use the inbox of the first. |
 
 ## 8. When the key ends
@@ -259,15 +275,22 @@ Only the buyer writes first. A dialog begins on the marketplace, so the inbox is
 offered when somebody starts a new conversation from a contact.
 
 Answer in the conversation, as in any other inbox. The reply goes to the same dialog
-on the platform: its text first, then each file as a message of its own. Private notes
-stay in the helpdesk. The answers you still give in the platform's cabinet come in as
-section 6 says.
+on the platform: its text first, then each file as a message of its own. On OLX the
+files go in one message with the text. Private notes stay in the helpdesk. The answers
+you still give in the platform's cabinet come in as section 6 says.
 
 **What Prom.ua takes.** Messages of up to 2,000 characters, and files in JPG, PNG or
 PDF of up to 10 MB each. A longer text leaves as several messages, split between
 sentences. Bold and italic made in the reply box arrive as the words alone, and every
 other sign as it was typed. Links and phone numbers are sent, because Prom's
 documentation does not forbid them; if Prom refuses one, its reason is shown.
+
+**What OLX takes.** Messages of up to 4,000 characters, and with each reply up to nine
+pictures in JPG or PNG of up to 10 MB each. OLX takes no message without a text, so
+write a few words to a picture: a picture alone does not leave. The pictures go with the
+last part of a longer text. OLX's documents name none of these numbers; they are what
+other integrations found. OLX may change a phone number or a link in a message: look at
+the chat there when you send the first one.
 
 **The whole reply is checked before any of it leaves.** With a file the platform does
 not take the text stays here too. The helpdesk does not change what a person wrote: it
@@ -286,9 +309,9 @@ leaves once it runs again. Where the reply was lost with the stop, it is marked 
 some five minutes later. Press Retry.
 
 **Texts nobody types**: the greeting and the out-of-office text of the inbox and the
-account's text for conversations resolved by themselves go to buyers on Prom.ua, where
-nothing forbids them. A satisfaction survey is never sent on a marketplace, also when
-it is on for the inbox.
+account's text for conversations resolved by themselves go to buyers on Prom.ua and on
+OLX, where nothing forbids them. A satisfaction survey is never sent on a marketplace,
+also when it is on for the inbox.
 
 **An AI agent**, where it answers the inbox, keeps to the same rules. Its text is made
 plain, and loses what the platform does not allow. Before its reply leaves, the dialog
@@ -311,11 +334,15 @@ in place of "was not sent" or "Nothing was sent".
 | The shop is not connected, so the reply was not sent. | An administrator connects it again, or enters a new key (sections 7 and 9). Then press Retry. |
 | The key may not send messages. Open "…" in the cabinet. Or: … does not let this shop send messages. | Open "Chat: read and write" for the key in the Prom cabinet (section 4), then press Retry. The key stays the same. Where the reason names no right, look in the cabinet at what the key, and the shop, may do. |
 | … takes only … up to … MB, or: does not take the file "…", or: the file "…" is too large. Nothing was sent. | Write the reply anew with the file in one of the types named, or a smaller one. The type is told by what is in the file: a new ending of its name changes nothing. |
+| Files in one reply … at most. | OLX takes nine. Send the rest in another reply, with a few words. |
 | A file of this reply could not be read. | Attach the file again in a new reply. If it happens again, tell the operator: the installation's storage does not give the file. |
 | … cannot show a message of this kind. | A form, a card or a set of buttons, which a program or an automation sent. Write it as text. |
 | Nothing is left to send. | The text had only signs or addresses that do not go to the platform. It is said of texts of an AI agent or an automation. Write to the buyer yourself. |
 | … refused the reply: … Or: … refused the reply and did not say why. | The words after the colon are the platform's. On Prom.ua "Chat is disabled" means that the chat is switched off in the shop's settings there. Put right what they name, then press Retry. Where the platform did not say why, look at the dialog in the cabinet. |
 | … asks us to slow down, so the reply was not sent. | Press Retry after a minute, or after the time that is named. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
+| OLX takes no requests from this server until … The reply was not sent. | OLX has shut out the server the helpdesk runs on (section 7). Press Retry after the time that is named, or answer in the OLX app. The time is by the clock of the inbox's business hours, or of the account where those have none; where neither is set it is followed by "UTC". |
+| … takes a file only together with a text. | OLX does. Add a few words to the file, in a new reply. |
+| … does not accept this helpdesk's application. | It is not about your shop: tell the operator (section 11). |
 | … does not answer, so the reply was not sent. | Nothing has left. Press Retry in a few minutes. |
 | The reply is not in the dialog. You can send it again. | The reply was lost on the way: the connection broke, or the helpdesk was stopped. Press Retry. |
 | We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. Where another reason stands before it, such as "The shop is not connected.", that kept us from looking: put it right first. If the shop is read before that and the reply is found, the message turns to sent by itself. |
@@ -325,24 +352,21 @@ in place of "was not sent" or "Nothing was sent".
 | This dialog is not found on … | The conversation was not begun by a buyer on the platform, or the platform no longer has the dialog. Look in the cabinet. |
 | The shop has already answered on …, so the AI agent's reply was not sent. | Nothing: the answer from the cabinet is in the conversation, and the conversation is yours. |
 | We could not read the dialog on …, so the AI agent's reply was not sent. | The conversation is yours. Read the dialog in the cabinet if its last messages are missing here, and answer. |
-| Replies do not leave for … from here yet. | That is OLX in this version. Answer in OLX itself. |
+| Replies do not leave for … from here yet. | This version only connects shops of that marketplace. Answer in its cabinet. |
 | The reply could not be sent to … | Something went wrong in the helpdesk itself. Press Retry in a minute; if it fails again, ask the operator to look into the worker's log. |
 | … does not take this reply as it is, so it was not sent. | A rule of the platform this version has no words for. Make the reply simpler: a short text without files. |
 
-Other marketplaces have rules Prom.ua does not have, and reasons for them. They are here
-for the platforms of later versions; a shop on Prom.ua never gets them:
+Other marketplaces have rules Prom.ua and OLX do not have, and reasons for them. They are
+here for the platforms of later versions:
 
 | The reason | What to do |
 | --- | --- |
 | … does not allow "…". | The platform allows no links, no contacts, or not this sign. Change the fragment that is named, in a new reply. |
 | … takes only one message of up to … characters. | Make the text shorter. |
 | … takes no files here, or: takes only text here. | Send the text alone. |
-| … takes a file only together with a text. | Add a few words to the file. |
-| Files in one reply: … at most. | Send the rest in another reply. |
 | The dialog is closed on … | Nobody can write in it any more. The buyer has to begin another. |
 | … takes no automatic texts. | Nothing, or write to the buyer yourself. |
 | … blocked this reply. Write a new text. | The platform took the reply and its check did not let it through. Retry does not help: write it in other words. |
-| … does not accept this helpdesk's application. | It is not about your shop: tell the operator (section 11). |
 
 ## 11. OLX: the application of your installation
 
@@ -425,6 +449,33 @@ when the secret may have been seen by somebody else.
 OLX does not say whether the accesses sellers gave earlier outlive a new secret. If
 one does not, its administrator signs in again (section 12).
 
+### One limit for the whole server
+
+OLX counts the requests of a server's address, not those of an account, and shuts an
+address out for half an hour when it asks too much. The helpdesk stays well below that
+for all connected accounts together. It cannot see other programs behind the same
+address that ask OLX: they use up the same limit, so let them have an address of their
+own. When OLX shuts the address out all the same, the page of every account says until
+when, and the log of the worker has a line "olx shut this address out" with OLX's
+`Request ID`. Give OLX that number if the block does not end. How many accounts fit:
+[scaling.md](scaling.md).
+
+### The pictures of replies
+
+OLX does not take a file. It takes an address and fetches the file itself, so the
+helpdesk gives it one under `/rails/active_storage/` of your installation, which has to
+be open to the internet. The address needs no sign-in, because OLX has none here. It
+holds a signature, leads to that one file and ends after 24 hours. It is made when the
+reply leaves, and what the helpdesk logs of sending does not hold it. Two things to look
+after:
+
+- a proxy or a CDN that keeps answers may go on giving a picture after the 24 hours,
+  because Chatwoot marks these answers as fit to be kept. Have it keep nothing under
+  `/rails/active_storage/`;
+- an access log, of a proxy or of the helpdesk's web process, holds the whole address
+  once OLX has fetched the picture. Whoever reads the log within the 24 hours can open
+  it.
+
 ## 12. OLX: connect an account
 
 1. Open **Settings, Marketplaces** and press **Connect an OLX account**. The page
@@ -439,9 +490,11 @@ one does not, its administrator signs in again (section 12).
 The new inbox is called "OLX · *name of the OLX account*". All that sections 5 and 9
 say about members, the AI agent, disconnecting and deleting holds for it too, and
 only the buyer writes first there as well. There is no key and no last day to enter:
-the helpdesk renews the access by itself whenever it needs it. An access that is not
-renewed for thirty days ends, and the seller has to sign in again. This version does
-not read the chats yet, so that will happen to every account connected with it.
+the helpdesk renews the access by itself whenever it needs it. Only an access that is
+not renewed for thirty days ends, as when the installation stood still for so long, and
+the seller has to sign in again. An account that was connected with an earlier version,
+which did not read the chats, is read from now on by itself: what buyers wrote since it
+was connected and nobody opened in the OLX app comes in.
 
 Come back within thirty minutes and in the same browser. When nothing was
 connected, the page says why, and you can start again there:
@@ -463,16 +516,42 @@ it were new does the same: OLX tells whose account it is.
 **Disconnect** erases the access in the helpdesk. OLX has no call to end it on its
 side, so remove the application in the settings of the OLX account as well.
 
+### Chats on OLX
+
+Sections 6, 7 and 10 hold for OLX too, and this is special there:
+
+- **One chat is one buyer and one advert.** A buyer who asks about two adverts is one
+  contact with two conversations. Each names its advert, and a reply goes to the chat of
+  its conversation.
+- **A chat stays unread in the OLX app** until somebody opens it there. The helpdesk
+  does not mark it.
+- **When the account is connected**, every unread chat is looked into once, to tell old
+  messages from new ones. That goes as fast as OLX answers, for up to half a minute at
+  a time. With many hundreds of them it takes some minutes until the last one had its
+  turn.
+- **Your own purchases do not come in.** A chat your account began about an advert of
+  somebody else is left out: answer it in the OLX app. The helpdesk tells it by two
+  things together: the first message is yours, and OLX does not show the advert to you
+  as your own. So a chat with a buyer is left out as well when OLX has kept only the
+  later part of it, that part begins with your message, and the advert is deleted.
+- **What the row of section 7 calls a conversation that cannot be read** is on OLX also a
+  chat of which OLX counts more messages than it shows. What it shows is here, and the
+  rest comes in once OLX shows it; until then the AI agent does not answer in that chat.
+  Where OLX says for about an hour that it has no more, the message was probably deleted
+  there: the row then goes by itself.
+- **OLX says nothing of a message that was deleted there.** It stays here.
+
 ## 13. Testing without a marketplace
 
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
-`e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`
-and `e2e/tests/olx-connection.spec.mjs`, one test per scenario of the behavior
-contracts) run on a stack without a store
+`e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
+`e2e/tests/olx-connection.spec.mjs` and `e2e/tests/olx-chat.spec.mjs`, one test per
+scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
-documentation says. There a shop is read every few seconds, and what is tried
-again after minutes elsewhere is tried again after two seconds. No live shop, key
+documentation says. There a shop is read every few seconds, what is tried again
+after minutes elsewhere is tried again after two seconds, and after OLX shut the
+address out it is left alone for forty seconds, not for half an hour. No live shop, key
 or application is used, and the browser never opens OLX. They need Docker, and an
 image of the helpdesk:
 

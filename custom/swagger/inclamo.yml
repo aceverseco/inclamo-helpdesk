@@ -8165,7 +8165,7 @@ components:
       description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, country, status, problem, problem_at, problem_right, problem_dialog, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8191,16 +8191,25 @@ components:
             stopped (`status` is `refused`): `key_refused`, or
             `connected_elsewhere` when another connection turned out to be of
             the same shop. Of a connected shop, whose messages go on being read,
-            the worst of `right_missing`, `no_answer`, `other`,
-            `dialog_unreadable` (the platform does not give one dialog, or a
-            message of it cannot be filed yet) and `message_passed_over` (a
-            message could not be filed in three tries; a line in its
-            conversation says so). It goes away with the trouble; the last one
+            `address_blocked` while the platform takes no request from this
+            server, whatever the shop (`problem_until` says until when), else
+            the worst of `application_refused` (the platform does not take the
+            installation's application, which is its operator's to repair),
+            `right_missing`, `no_answer`, `other` (a part of a list has not
+            come for long, or something failed in the helpdesk itself),
+            `dialog_unreadable` (the platform does not give one dialog or not
+            all of it, or a message of it cannot be filed yet) and
+            `message_passed_over` (a message could not be filed in three tries;
+            a line in its conversation says so). It goes away with the trouble; the last one
             when its conversation is resolved or deleted, and after a week.
         problem_at:
           type: ['string', 'null']
           format: date-time
-          description: Since when.
+          description: Since when; null with `address_blocked`.
+        problem_until:
+          type: ['string', 'null']
+          format: date-time
+          description: Until when, in a whole minute, with `address_blocked`; null with every other problem.
         problem_right:
           type: ['string', 'null']
           description: The right the key lacks, with `right_missing` of a connected shop, as the platform's cabinet calls it and in the account's language; null where it is not known, and with every other problem.

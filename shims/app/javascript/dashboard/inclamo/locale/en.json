@@ -1611,6 +1611,8 @@
       "other": "Messages do not come in. Enter a new key."
     },
     "TROUBLE": {
+      "address_blocked": "{platform} takes no requests from this server until {time}. The accounts stay connected, and the messages will come in afterwards.",
+      "application_refused": "{platform} does not accept the application of this installation. Its operator has to check it. You do not need to sign in again.",
       "no_answer": "{platform} has not answered since {time}. We keep trying.",
       "right_missing": "The key lacks a right on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
       "right_missing_named": "The key lacks the right \"{right}\" on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
@@ -1620,6 +1622,10 @@
     },
     "TROUBLE_CONVERSATION": "Open conversation #{id}",
     "SUBJECT": {
+      "advert": {
+        "TITLE": "{platform}: advert \"{title}\"",
+        "ID": "{platform}: advert {id}"
+      },
       "order": {
         "ID": "{platform}: order {id}"
       },
@@ -1661,6 +1667,7 @@
       "GO": "Go to {platform}",
       "GOING": "Opening {platform}…",
       "ENDED": "{platform} no longer lets us in: the access ran out or was taken back. New messages do not come in.",
+      "NOT_ALLOWED": "{platform} does not let us read the chats of this account, so messages do not come in. We keep trying. If it does not pass, sign in again.",
       "STOPPED": "Messages do not come in. Sign in again, and they come to the same inbox.",
       "ANOTHER_ACCOUNT": "You signed in to another {platform} account, not to the one of this connection. Nothing was changed. Sign out at {platform} and try again.",
       "RESULTS": {

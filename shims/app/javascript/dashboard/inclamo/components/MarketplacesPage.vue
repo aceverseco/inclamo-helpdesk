@@ -233,7 +233,7 @@ onDeactivated(() => {
                 <p v-else-if="connection.status === 'disconnected'" class="mb-0 max-w-2xl leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-stopped">{{ stopped(connection) }}</p>
                 <template v-else>
                   <div v-if="connection.problem" class="max-w-2xl break-words rounded-lg bg-n-amber-3 px-3 py-2 leading-5">
-                    <p class="mb-0" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection) }}</p>
+                    <p class="mb-0" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection, platformOf(connection)) }}</p>
                     <RouterLink
                       v-if="connection.problem_dialog"
                       :to="{ name: 'inbox_conversation', params: { conversation_id: connection.problem_dialog } }"

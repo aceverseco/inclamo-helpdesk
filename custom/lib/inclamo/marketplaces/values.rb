@@ -48,7 +48,11 @@ module Inclamo
       end
 
       # One reading of a feed. Not `complete`: ask again with the new cursor.
-      Page = Data.define(:threads, :cursor, :complete)
+      # `problem`: the feed goes on, but a part of it has not come for long; one
+      # of MarketplaceConnection::TROUBLES, for the settings page.
+      Page = Data.define(:threads, :cursor, :complete, :problem) do
+        def initialize(threads:, cursor:, complete:, problem: nil) = super
+      end
 
       # A dialog in a feed. `marker` changes when the dialog does; `messages`
       # may come along or be nil; `account_id` is the shop's number only where
@@ -70,9 +74,9 @@ module Inclamo
       # A dialog's messages, oldest first. `buyer` where the feed does not name one.
       # `short`: the platform counts more messages than when the dialog was last
       # read and does not show all it counts: how many more, or true where that
-      # is not known. When none of those shown is new here, and replies of ours do
-      # not make up for the number, that is a trouble, and not a dialog with
-      # nothing new.
+      # is not known. When fewer of those shown are new here, replies of ours
+      # among them, or none where it is not known, that is a trouble: what is
+      # shown is filed, and the dialog goes on waiting for the rest.
       Reading = Data.define(:messages, :closed, :buyer, :short) do
         def initialize(messages:, closed:, buyer: nil, short: false) = super
       end

@@ -1022,8 +1022,9 @@ WhatsApp message does not hold for it: the conversation stays as it is.
 An account may connect its shops on marketplaces
 ([marketplaces.md](marketplaces.md)). Each shop has an API inbox of its own, and
 each dialog of the shop there is one conversation of that inbox. The helpdesk
-reads the platform, so a message arrives some seconds after it was written, with
-the platform's time in `created_at`. §5.1 answers for such a conversation:
+reads the platform, so a message arrives some seconds after it was written, on OLX
+up to two minutes, with the platform's time in `created_at`. §5.1 answers for such a
+conversation:
 
 ```json
 {
@@ -1036,9 +1037,9 @@ the platform's time in `created_at`. §5.1 answers for such a conversation:
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | the marketplace. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
+| `channel` | the marketplace: `prom` (Prom.ua) or `olx` (OLX). The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
 | `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one |
-| `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. The address is the shop's own page of it: it is not for the buyer. `null` when the platform names nothing |
+| `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. On Prom the address is the shop's own page of it: it is not for the buyer. On OLX it is the advert the buyer wrote about. `null` when the platform names nothing |
 | `channel_rules` | what the platform takes in a reply: `text_limit` characters in one message; whether `links` (web addresses, domains) and `contacts` (phone numbers, email addresses) are allowed; `forbidden`, the signs it refuses, each of one character or more. `null` for a marketplace this version of the helpdesk no longer knows |
 
 - **What the past is.** The conversation of a dialog that is older than the
@@ -1101,7 +1102,7 @@ Created at connection; an existing label of the same title is left alone.
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
 | the shop answers on the platform itself: in TikTok's Seller Center (§5.5) or a marketplace's cabinet (§5.8) | Open, the AI assignee cleared; a conversation of a marketplace that begins with such an answer starts Open | gets `conversation_status_changed`, stops |
-| a marketplace no longer takes the shop's key, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
+| a marketplace no longer takes the shop's key or the seller's access, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
 | WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation, nobody has written since and no person has closed it | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |

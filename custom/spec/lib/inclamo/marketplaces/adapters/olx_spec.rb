@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/marketplace_adapter_contract')
+require Rails.root.join('custom/spec/support/olx_chats')
 
 # OLX's answers in the form of its documentation. Every number, name, token and
 # secret is made up.
@@ -23,6 +24,8 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Olx do
   around do |example|
     with_modified_env(FRONTEND_URL: 'https://helpdesk.example.com/', INCLAMO_E2E: nil, **application) { example.run }
   end
+
+  before { OlxChats.forget_calls }
 
   def answer(body, status: 200, headers: {})
     { status: status, body: body.is_a?(String) ? body : body.to_json, headers: headers }
@@ -57,6 +60,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Olx do
 
   # The error a call raises, with all that could be read out of it.
   def failure
+    OlxChats.forget_calls
     yield
     nil
   rescue errors => e
