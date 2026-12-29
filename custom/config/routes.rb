@@ -18,7 +18,7 @@ get '/inclamo/health', to: 'inclamo/health#show', defaults: { format: 'json' }
 # address.
 if Inclamo::Provisioning.enabled?
   # The one-time address a staff member's entry gives (docs/app-admin-entry.md);
-  # InclamoEntryPath has taken the token out of the path.
+  # InclamoSecretPath has taken the token out of the path.
   get '/inclamo/entry', to: 'inclamo/entry#show', format: false
   scope '/inclamo/provisioning/stores/:shop_domain', controller: 'inclamo/provisioning/stores',
                                                      constraints: { shop_domain: %r{[^/]+} } do

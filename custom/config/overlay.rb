@@ -42,12 +42,13 @@ provisioning_header = overlay_lib.join('inclamo_provisioning_header.rb')
 loader.ignore(provisioning_header.to_s)
 require provisioning_header
 Rails.application.config.middleware.insert_before(0, InclamoProvisioningHeader)
-# The one-time entry address's token is taken out of the path before the
-# request log sees it (InclamoEntryPath).
-entry_path = overlay_lib.join('inclamo_entry_path.rb')
-loader.ignore(entry_path.to_s)
-require entry_path
-Rails.application.config.middleware.insert_before(0, InclamoEntryPath)
+# The token of a one-time entry address and the secret of a sign-up letter's
+# link are taken out of the path before the request log sees them
+# (InclamoSecretPath).
+secret_path = overlay_lib.join('inclamo_secret_path.rb')
+loader.ignore(secret_path.to_s)
+require secret_path
+Rails.application.config.middleware.insert_before(0, InclamoSecretPath)
 
 # Views: the overlay's templates are found before Chatwoot's, so a template of
 # the same path stands in for theirs (each one is recorded in CHATWOOT_FILES).
