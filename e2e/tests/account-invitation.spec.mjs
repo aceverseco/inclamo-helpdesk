@@ -8,15 +8,14 @@
 // Olga, the merchant of a store. Anna runs a store too and has a plain address;
 // she adds people of the stack. The people and stores are of this run.
 //
-// Four scenarios are not here, each named with its reason in the checker: the
-// one of seven days, the one of an account without letters left, and the two
-// about a mail server that is down and the log.
+// Three scenarios are not here, each named with its reason in the checker: the
+// one of seven days, and the two about a mail server that is down and the log.
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith } from '../lib/app.mjs';
 import { eventually, signIn } from '../lib/helpdesk.mjs';
 import { lettersTo } from '../lib/mail.mjs';
 import { invite, sayYes, joinAccount, linkIn } from '../lib/invitation.mjs';
-import { makeWebsiteAccount } from '../lib/operator.mjs';
+import { makeWebsiteAccount, newWebsiteAccount } from '../lib/operator.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const helpdesk = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -141,6 +140,28 @@ test.describe('Nobody joins an account without their own yes', () => {
     expect(await people(anna.account)).toContain(olga.email);
     expect((await call('DELETE', `/agents/${id}`)).status).toBe(200);
     expect(await accountsOf(olga.api)).toEqual({ [olga.accountId]: 'administrator' });
+  });
+
+  test('The account has sent its letters of the day', async () => {
+    const { olga, boris } = made;
+    // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml.
+    const LETTERS = 10;
+    const site = await newWebsiteAccount('invitation-letters');
+    const add = async ({ email }) => site.account.post('/agents', { email, name: 'E2E Invited', role: 'agent' });
+    const asked = async ({ email }) => (await lettersTo(email)).filter(({ text }) => text.includes('/inclamo/invitation/')).map(linkIn);
+    const before = await asked(boris);
+
+    const statuses = [];
+    for (let number = 1; number <= LETTERS; number += 1) statuses.push((await add(olga)).status);
+    expect(statuses).toEqual(Array(LETTERS).fill(202));
+    const refused = await add(boris);
+
+    expect([refused.status, refused.body]).toEqual([429, { error: 'The daily email limit for this account has been reached' }]);
+    // The last of them asks Olga still.
+    const pages = async () => Promise.all((await asked(olga)).map(async link => (await fetch(link)).text()));
+    await expect.poll(async () => (await pages()).some(page => page.includes(new URL(site.website).host)), { timeout: 60_000 }).toBe(true);
+    expect(await asked(boris)).toEqual(before);
+    expect(await people(site.account)).toEqual([site.email]);
   });
 });
 

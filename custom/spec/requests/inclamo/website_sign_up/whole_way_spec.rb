@@ -5,10 +5,12 @@ require Rails.root.join('custom/spec/support/sign_up_by_email_requests')
 require Rails.root.join('custom/spec/support/website_account_notices')
 
 # Where the parts of an account without a store meet (capabilities
-# website-sign-up, website-account-notice and account-without-store): a person
-# signs up by e-mail, the store app hears of the account, its setup gives the
-# chat's code, a visitor writes and the person answers. And what is left of all
-# that when the account goes again. Each part alone has specs of its own.
+# website-sign-up, website-account-notice, account-without-store and
+# account-invitation): a person signs up by e-mail, the store app hears of the
+# account, its setup gives the chat's code, a visitor writes and the person
+# answers; and a person who joined somebody else's account gets one of their own.
+# And what is left of all that when the account goes again. Each part alone has
+# specs of its own.
 RSpec.describe 'An account made on the sign-up page', type: :request do
   include_context 'with sign-up by e-mail'
   include_context 'with the app told of website accounts'
@@ -78,6 +80,25 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
     # Nothing changed for the store app by any of that.
     run
     expect(said.length).to eq(1)
+  end
+
+  # Capability account-invitation: they are in the other account by their own
+  # yes, and nothing of it is theirs.
+  it 'is one more place for a person who said yes to somebody else\'s account' do
+    sam = create(:user, email: email, password: 'TheirPassword1!')
+    other = create(:account, name: 'Not theirs')
+    boss = create(:user, account: other, role: :administrator)
+    post "/api/v1/accounts/#{other.id}/agents", params: { email: email, name: 'Sam', role: 'agent' }, headers: boss.create_new_auth_token, as: :json
+    perform_enqueued_jobs(only: Inclamo::Invitation::LetterJob)
+    post '/inclamo/invitation', params: { invitation: { secret: secret_of(link_in(letters.sole)) } }
+    expect(sam.account_users.pluck(:account_id)).to eq([other.id])
+
+    press_the_button(link_for)
+
+    expect_sent_to_sign_in
+    expect(sam.account_users.pluck(:account_id, :role)).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
+    post '/auth/sign_in', params: { email: email, password: 'TheirPassword1!' }, as: :json
+    expect(response.parsed_body.dig('data', 'account_id')).to eq(own_account.id)
   end
 
   describe 'that is deleted' do

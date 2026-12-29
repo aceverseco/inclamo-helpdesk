@@ -10,7 +10,7 @@ in [app provisioning setup](../../app-provisioning-setup.md#adding-a-person-who-
 
 ### Requirement: Nobody joins an account without their own yes
 
-On a hosted installation, when an administrator adds a person whose email belongs to a user who confirmed it, one at a time or several at once, no membership SHALL be made and nothing of the user SHALL change. The helpdesk SHALL send that person a letter with a link and SHALL make the membership when they say yes on the page the link opens, with the role and the availability the administrator chose. The account's own rules for adding a person SHALL be kept: one who is in the account already is refused, a full account adds nobody, and the letter is one of those the account may send in a day.
+On a hosted installation, when an administrator adds a person whose email belongs to a user who confirmed it, one at a time or several at once, no membership SHALL be made and nothing of the user SHALL change. The helpdesk SHALL send that person a letter with a link and SHALL make the membership when they say yes on the page the link opens, with the role and the availability the administrator chose. The account's own rules for adding a person SHALL be kept: one who is in the account already is refused, a full account adds nobody, and the letter is one of those the account may send in a day ([website-account](../website-account/spec.md)), once however often it is sent again.
 
 A person whose email no user has, or whose user never confirmed it, SHALL be added at once, and a new one SHALL get Chatwoot's own invitation. A person the store app names in a signed request and a person who signs up themselves SHALL be added at once too: those emails are proved. A membership that exists SHALL stay. An installation without the store app's secret SHALL add everybody at once, as Chatwoot does.
 
@@ -32,7 +32,7 @@ A person whose email no user has, or whose user never confirmed it, SHALL be add
 #### Scenario: The account has sent its letters of the day
 
 - **WHEN** an administrator adds a user while the account may send no more letters today
-- **THEN** the request is refused, and there is no invitation
+- **THEN** the request is refused with the reason, no letter goes to that user, and there is no invitation
 
 ### Requirement: The letter holds no words of whoever invites
 

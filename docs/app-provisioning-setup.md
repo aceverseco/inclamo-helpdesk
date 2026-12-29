@@ -852,9 +852,12 @@ super admin console or with the platform API. Members of today stay.
 A person who is in more than one account keeps the name they gave themselves: an
 administrator can change their role and availability, and is refused another name.
 
-It needs no setting beyond the secret. The link starts with `FRONTEND_URL`, the
-letters go through the mail server of the installation, and each counts among the
-letters its account may send in a day.
+It needs no setting beyond the secret. The link starts with `FRONTEND_URL`, and the
+letters go through the mail server of the installation. Each time somebody is asked
+counts as one of the [letters the account may send in a day](#letters-per-account);
+over that number the administrator is told so, and nobody is asked. A person who joined
+this way and has no account of their own can make one on the
+[sign-up page](#sign-up-on-the-website).
 
 **A letter that does not go** is sent again after 1, 4, 10, 20 and 25 minutes. Then,
 or at once when the mail server refuses it for good, one line goes to the operator's
@@ -910,10 +913,11 @@ bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.
 ```
 
 **What counts.** Transcripts and answers that go out by e-mail, one for each address
-they go to; invitations, and each time one is asked for again; the letter to a new
-address somebody enters in their profile; the instructions for a help center's
-domain; the letters of automation rules; and the notices the account's own people get
-by e-mail.
+they go to; invitations, those that
+[ask a user first](#adding-a-person-who-is-a-user-already) among them, and each time
+one is asked for again; the letter to a new address somebody enters in their profile;
+the instructions for a help center's domain; the letters of automation rules; and the
+notices the account's own people get by e-mail.
 
 **What does not.** A letter for a new password, once the person confirmed their
 address; notices that an import or an export is ready or a channel has to be

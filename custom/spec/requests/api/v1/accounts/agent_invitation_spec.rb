@@ -129,21 +129,25 @@ RSpec.describe 'Adding a person who is a user already', type: :request do
 
     it 'is an account that has sent its letters of the day, one by one and among several' do
       merchant
-      allow_any_instance_of(Account).to receive(:reserve_email_send_capacity).and_return(false) # rubocop:disable RSpec/AnyInstance
+      with_modified_env INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '1' do
+        add_agent(own, 'new@example.test')
 
-      expect(add_agent(own, merchant.email)).to have_http_status(:too_many_requests)
-      expect(add_agents(own, [merchant.email])).to have_http_status(:too_many_requests)
+        expect(add_agent(own, merchant.email)).to have_http_status(:too_many_requests)
+        expect(response.parsed_body).to eq('error' => 'The daily email limit for this account has been reached')
+        expect(add_agents(own, [merchant.email])).to have_http_status(:too_many_requests)
+      end
+
       expect(enqueued_jobs.pluck(:job)).not_to include(Inclamo::Invitation::LetterJob)
       expect(invitation_keys).to be_empty
     end
   end
 
-  it 'takes one letter of the account\'s for each person' do
-    counted = 0
-    allow_any_instance_of(Account).to receive(:reserve_email_send_capacity) { counted += 1 } # rubocop:disable RSpec/AnyInstance
+  it 'takes one letter of the account\'s each time a person is added, and none for one that is sent again' do
+    allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_raise(Net::OpenTimeout) # rubocop:disable RSpec/AnyInstance
+    expect { 2.times { add_agent(own, merchant.email) } }.to change(own, :emails_sent_today).by(2)
 
-    add_agent(own, merchant.email)
-    expect(counted).to eq(1)
+    expect { 2.times { send_invitations } }.not_to change(own, :emails_sent_today)
+    expect(enqueued_jobs.pluck(:job)).to include(Inclamo::Invitation::LetterJob)
   end
 
   describe 'the name of a person in two accounts' do

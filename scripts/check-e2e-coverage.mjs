@@ -223,8 +223,6 @@ const ELSEWHERE = {
     "needs an order of the store with a known total; covered by shims/app/javascript/dashboard/inclamo/specs/language.spec.js, where the interface is Ukrainian and the environment's own language is English",
   'interface-language › One word for one thing › Conversation has one name':
     'a property of the dictionary, not of a screen; covered by scripts/check-ui-strings.mjs, which refuses the words locale/uk.rules.json rules out',
-  'account-invitation › Nobody joins an account without their own yes › The account has sent its letters of the day':
-    'the limit is the day\'s whole count of the account\'s letters, which no request of the tests can fill; covered by custom/spec/requests/api/v1/accounts/agent_invitation_spec.rb ("is an account that has sent its letters of the day, one by one and among several")',
   'account-invitation › An invitation works once, for a while, and only while it stands › Seven days have passed':
     'needs seven days of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/inclamo/invitation_spec.rb ("is one of seven days ago")',
   'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The mail server takes no letters':
