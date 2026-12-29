@@ -14,6 +14,7 @@ RSpec.describe 'The letters of an account', type: :request do
   let(:account) { website_account(website_url: nil, name: 'Example Shop') }
   let(:admin) { create(:user, account: account, role: :administrator) }
   let(:conversation) { create(:conversation, account: account) }
+  let(:visitor) { visitor_in(account) }
   let(:words) { 'The daily email limit for this account has been reached' }
 
   around do |example|
@@ -39,12 +40,15 @@ RSpec.describe 'The letters of an account', type: :request do
   after do
     Current.reset
     Account.ids.each { |id| forget(id) }
-    Redis::Alfred.scan_each(match: 'INCLAMO_INVITATION_LETTERS::*') { |key| Redis::Alfred.delete(key) }
+    %w[INCLAMO_INVITATION_LETTERS INCLAMO_NEW_ADDRESS_LETTERS INCLAMO_VISITOR_TRANSCRIPT].each do |name|
+      Redis::Alfred.scan_each(match: "#{name}::*") { |key| Redis::Alfred.delete(key) }
+    end
   end
 
   def forget(id)
     Redis::Alfred.delete(format(Redis::Alfred::ACCOUNT_OUTBOUND_EMAIL_COUNT_KEY, account_id: id, date: Time.zone.today.to_s))
     Redis::Alfred.delete(format(Inclamo::OperatorAlarm::KEY, reason: "account_letters:#{id}"))
+    Redis::Alfred.delete(Inclamo::AccountLetters::Kinds.key(id))
     Conversation.where(account_id: id).ids.each { |one| Redis::Alfred.delete(format(Inclamo::AccountLetters::Receivers::TOLD, conversation_id: one)) }
   end
 
@@ -67,8 +71,23 @@ RSpec.describe 'The letters of an account', type: :request do
     call(:post, "/api/v1/accounts/#{of.account_id}/conversations/#{of.display_id}/transcript", { email: to }, person: of.account.administrators.first)
   end
 
+  # A visitor of the account's website, in a chat of their own.
+  def visitor_in(account)
+    create(:conversation, account: account, inbox: create(:channel_widget, account: account).inbox)
+  end
+
+  # The visitor asks in the chat for its transcript.
+  def ask_as(visitor, address: '203.0.113.9')
+    token = Widget::TokenService.new(payload: { source_id: visitor.contact_inbox.source_id, inbox_id: visitor.inbox_id }).generate_token
+    with_letters do
+      post '/api/v1/widget/conversations/transcript', params: { website_token: visitor.inbox.channel.website_token }, as: :json,
+                                                      headers: { 'X-Auth-Token' => token, 'REMOTE_ADDR' => address }
+    end
+    response.status
+  end
+
   def use_up(account)
-    account.reserve_email_send_capacity(account.email_rate_limit - account.emails_sent_today, answer: true)
+    account.reserve_email_send_capacity(account.email_rate_limit - account.emails_sent_today, kind: 'answers')
   end
 
   describe 'how many there are' do
@@ -154,6 +173,7 @@ RSpec.describe 'The letters of an account', type: :request do
       expect(lines.size).to eq(1)
       expect(lines.first).to include("Account #{account.id} on helpdesk.example.test has reached its limit of letters for today",
                                      'It has 2 a day, the last fifth of them for answers to visitors only.',
+                                     'Look at what it sent before you suspend it',
                                      "#{ProvisioningRequests::HELPDESK_URL}/super_admin/accounts/#{account.id}")
       expect(lines.first).not_to include(admin.email, 'Example Shop')
 
@@ -165,6 +185,23 @@ RSpec.describe 'The letters of an account', type: :request do
         expect(lines.size).to eq(2)
         forget(account.id)
       end
+    end
+
+    it 'is told what the letters were' do
+      with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '10') do
+        visitor.contact.update!(email: 'v@one.example')
+        ask_as(visitor)
+        transcript('a@one.example, b@two.example, c@three.example')
+        call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })
+        account.reserve_email_send_capacity(3, kind: 'notices')
+        # The mail server did not take these.
+        account.give_back_email_send_capacity(1, kind: 'notices')
+        account.reserve_email_send_capacity(1, kind: 'answers')
+        transcript('d@four.example')
+      end
+
+      expect(lines.sole).to include('Sent today: 4 transcripts (1 asked for by visitors), 1 answers to visitors, ' \
+                                    '1 invitations and letters that confirm an address, 2 notices.')
     end
 
     it 'is told of a refused invitation, whose transaction is undone' do
@@ -212,6 +249,69 @@ RSpec.describe 'The letters of an account', type: :request do
       expect(account.emails_sent_today).to eq(0)
       letter.deliver_now
       expect([receivers, account.emails_sent_today]).to eq([%w[a@one.example b@two.example], 2])
+    end
+  end
+
+  describe 'a transcript that a visitor asks for' do
+    around { |example| with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '50') { example.run } }
+
+    it 'goes once an hour for one conversation' do
+      expect(Array.new(3) { ask_as(visitor) }).to eq([200, 429, 429])
+      expect(receivers).to eq([visitor.contact.email])
+
+      asked = format(Inclamo::AccountLetters::VisitorTranscripts::ASKED, conversation_id: visitor.id)
+      expect(Redis::Alfred.ttl(asked)).to be_between(1, 1.hour.to_i)
+      Redis::Alfred.delete(asked)
+      expect(ask_as(visitor)).to eq(200)
+    end
+
+    it 'takes a tenth of the day\'s letters at most, however many ask, and leaves the others to the account' do
+      expect(Array.new(8) { ask_as(visitor_in(account)) }).to eq([*Array.new(5, 200), 429, 429, 429])
+
+      expect([receivers.size, account.emails_sent_today]).to eq([5, 5])
+      expect(transcript('a@one.example')).to eq(200)
+      expect(call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })).to eq(202)
+      expect(lines).to be_empty
+    end
+
+    it 'counts for nobody who left no address' do
+      visitor.contact.update!(email: nil)
+      expect([ask_as(visitor), receivers]).to eq([200, []])
+
+      visitor.contact.update!(email: 'v@one.example')
+      expect(ask_as(visitor)).to eq(200)
+    end
+
+    it 'is asked for as often as Chatwoot lets them where the account has no number' do
+      store = visitor_in(create(:account))
+
+      expect(Array.new(3) { ask_as(store) }).to all(eq(200))
+    end
+
+    describe 'by many addresses of one visitor' do
+      around do |example|
+        previous = [Rack::Attack.enabled, Rack::Attack.cache.store]
+        Rack::Attack.enabled = true
+        Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+        example.run
+      ensure
+        Rack::Attack.enabled, Rack::Attack.cache.store = previous
+      end
+
+      before { account.update!(limits: { 'emails' => 100 }) }
+
+      def by_addresses(network = '2001:db8:1:1')
+        Array.new(6) { |number| ask_as(visitor_in(account), address: "#{network}::#{number + 1}") }
+      end
+
+      it 'counts for their network, by Chatwoot\'s number of an hour' do
+        expect(by_addresses).to eq([*Array.new(5, 200), 429])
+        expect(ask_as(visitor_in(account), address: '2001:db8:1:2::1')).to eq(200)
+      end
+
+      it 'counts for each address where no store app works with the helpdesk' do
+        with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { expect(by_addresses).to all(eq(200)) }
+      end
     end
   end
 
@@ -296,6 +396,52 @@ RSpec.describe 'The letters of an account', type: :request do
                            'До завтра (UTC) відвідувач бачить відповіді лише в чаті.'])
     end
 
+    describe 'while the installation has no domain for such letters' do
+      let(:note) do
+        'This answer was not sent by email: this helpdesk has no email set up for answers from the chat. The visitor sees answers only in the chat.'
+      end
+
+      around { |example| with_modified_env(MAILER_INBOUND_EMAIL_DOMAIN: nil) { example.run } }
+
+      before { account.update!(domain: nil) }
+
+      it 'says to the team, once in one conversation, that none goes by e-mail' do
+        other = visitor
+        2.times { answer }
+        answer(other)
+        travel_to(1.day.from_now) { answer }
+
+        expect([receivers, notes, notes(other)]).to eq([[], [note], [note]])
+        expect([account.emails_sent_today, lines]).to eq([0, []])
+      end
+
+      it 'says it in the account\'s language, and nothing of a visitor who has read the answer in the chat' do
+        account.update!(locale: 'uk')
+        answer { conversation.update!(contact_last_seen_at: 1.second.from_now) }
+        expect(notes).to be_empty
+
+        conversation.update!(contact_last_seen_at: nil)
+        answer
+        expect(notes).to eq(['Цю відповідь не надіслано електронною поштою: у цьому хелпдеску не налаштовано пошту для відповідей із чату. ' \
+                             'Відвідувач бачить відповіді лише в чаті.'])
+      end
+
+      it 'sends it once there is one, of the installation or of the account' do
+        with_modified_env(MAILER_INBOUND_EMAIL_DOMAIN: 'helpdesk.example.test') { answer }
+        account.update!(domain: 'site.example')
+        answer
+
+        expect([receivers, notes]).to eq([[conversation.contact.email] * 2, []])
+      end
+
+      it 'says nothing where the account has no number of letters, as Chatwoot does' do
+        with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) do
+          expect { answer }.to raise_error(StandardError, 'Channel email domain not present.')
+        end
+        expect(notes).to be_empty
+      end
+    end
+
     it 'has the last fifth of the day\'s letters, which nothing else gets' do
       with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '10') do
         expect(Array.new(9) { |number| transcript("a#{number}@one.example") }).to eq([*Array.new(8, 200), 429])
@@ -360,6 +506,14 @@ RSpec.describe 'The letters of an account', type: :request do
       expect(receivers).to eq(%w[a@one.example b@two.example])
     end
 
+    it 'is refused in the account\'s language' do
+      account.update!(locale: 'uk')
+      use_up(account)
+
+      expect(invite('a@one.example')).to eq(429)
+      expect(response.parsed_body).to eq('error' => 'Денний ліміт листів цього акаунта вичерпано')
+    end
+
     it 'of Chatwoot\'s, from before people were asked first, counts each time it is asked for again, by whichever way, and is then sent no more' do
       expect(with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { invite('a@one.example') }).to eq(200)
       expect(call(:post, '/resend_confirmation', { email: 'a@one.example' }, person: nil)).to eq(200)
@@ -393,6 +547,34 @@ RSpec.describe 'The letters of an account', type: :request do
       expect(response.parsed_body['message']).to eq(words)
       expect(admin.reload.unconfirmed_email).to eq('b@two.example')
       expect(receivers.size).to eq(2)
+    end
+
+    it 'is refused after three letters to one mailbox in an hour, whoever asks and however it is spelled' do
+      with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '50') do
+        other = create(:user, account: create(:account), role: :administrator)
+        spellings = %w[a.b@gmail.com ab@gmail.com ab+shop@gmail.com]
+        expect(spellings.map { |to| move(to) } + [move('ab@gmail.com', person: other)]).to eq([200, 200, 200, 422])
+
+        expect(response.parsed_body['message']).to eq('Too many letters were sent to this address within the last hour. Try again in an hour.')
+        expect([receivers, other.reload.unconfirmed_email]).to eq([spellings, nil])
+        expect(move('c@three.example', person: other)).to eq(200)
+        # The operator's change is theirs.
+        expect(User.find(other.id).tap(&:skip_reconfirmation!).update(email: 'ab@gmail.com')).to be(true)
+      end
+    end
+
+    it 'is refused in the account\'s language' do
+      account.update!(locale: 'uk')
+      Array.new(3) { create(:user, account: create(:account)) }.each { |other| move('a@one.example', person: other) }
+      expect([move('a@one.example'), response.parsed_body['message']])
+        .to eq([422, 'За останню годину на цю адресу надіслано забагато листів. Спробуйте ще раз за годину.'])
+
+      use_up(account)
+      expect([move('b@two.example'), response.parsed_body['message']]).to eq([422, 'Денний ліміт листів цього акаунта вичерпано'])
+    end
+
+    it 'is asked for as often as Chatwoot lets them where no store app works with the helpdesk' do
+      with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { expect(Array.new(5) { move('a@one.example') }).to all(eq(200)) }
     end
 
     it 'is refused to nobody who changes something else, and is confirmed when the letters are used up' do

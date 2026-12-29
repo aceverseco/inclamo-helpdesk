@@ -76,6 +76,7 @@ Rails.application.config.to_prepare do
   # A new user over the account's limit is refused with the plan's text in
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
+  CustomExceptions::Account::EmailLimitExceeded.prepend(Inclamo::AccountLetters::RefusalText)
   # The letters of an account count when they go, and the notices to its own
   # people go to those who confirmed their address (Inclamo::AccountLetters). The
   # notice of a deleted account is the operator's and has neither.
@@ -85,6 +86,8 @@ Rails.application.config.to_prepare do
   [ConversationReplyMailer, PortalInstructionsMailer, AgentNotifications::ConversationNotificationsMailer, *notices].each do |mailer|
     mailer.prepend(Inclamo::AccountLetters::Receivers)
   end
+  ConversationReplyMailer.prepend(Inclamo::AccountLetters::Sender)
+  Api::V1::Widget::ConversationsController.prepend(Inclamo::AccountLetters::VisitorTranscripts)
   Messages::SendEmailNotificationService.prepend(Inclamo::AccountLetters::Answers)
   User.prepend(Inclamo::AccountLetters::Confirmations)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
@@ -173,6 +176,9 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.i
 # The website widget's requests for a voice session have one of their own
 # (Inclamo::WebsiteWidget::VoiceLimit).
 Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.install }
+# Chatwoot's own for the transcripts visitors ask for counts a visitor's network
+# (Inclamo::AccountLetters::VisitorTranscripts).
+Rails.application.config.after_initialize { Inclamo::AccountLetters::VisitorTranscripts.install }
 # So do attempts to come in with Google (Inclamo::GoogleSignIn::Limits). A
 # Google client of which only one value is set is named in the log at start.
 Rails.application.config.after_initialize do
@@ -218,6 +224,7 @@ end
 # reload.
 Rails.application.config.to_prepare do
   User.prepend(Inclamo::ChangedAddress::Holder)
+  Api::V1::ProfilesController.prepend(Inclamo::ChangedAddress::Profile)
   DeviseOverrides::ConfirmationsController.prepend(Inclamo::ChangedAddress::Link)
   Devise::Mailer.prepend(Inclamo::ChangedAddress::Letter)
   SuperAdmin::UsersController.prepend(Inclamo::ChangedAddress::ByOperator)
@@ -356,8 +363,9 @@ Rails.application.config.to_prepare do
   end
 end
 
-# Locales of the overlay's backend messages.
-I18n.load_path += Dir[overlay_root.join('config/locales/**/*.yml').to_s]
+# Locales of the overlay's backend messages, after Chatwoot's own: a text we give
+# under a name of theirs is the one people read.
+Rails.application.config.i18n.load_path += Dir[overlay_root.join('config/locales/**/*.yml').to_s]
 
 # The overlay's tables are created by its own migrations (see
 # Inclamo::Overlay::Migrations), so they stay out of Chatwoot's schema dump.

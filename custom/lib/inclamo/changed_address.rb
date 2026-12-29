@@ -10,7 +10,9 @@ module Inclamo
   # of that very user. The first confirmation of an address, the letter for a new
   # password, the platform's API and the operator's console are Chatwoot's.
   #
-  #   Holder      on User: who may ask for the change, and what finishes it;
+  #   Holder      on User: who may ask for the change, how often, and what
+  #               finishes it;
+  #   Profile     the page where they ask;
   #   Link        what the page behind the letter's link sends;
   #   Letter      the letter to the new address;
   #   ByOperator  the console's own change.
@@ -42,10 +44,13 @@ module Inclamo
     module Holder
       extend ActiveSupport::Concern
 
+      # Places of their own for these letters (WebsiteSignUp::LetterLimit).
+      LETTERS = 'INCLAMO_NEW_ADDRESS_LETTERS::%<mailbox>s::%<number>s'
+
       prepended do
         attr_accessor :inclamo_changed_by_operator
 
-        validate :inclamo_who_changes_the_address, on: :update
+        validate :inclamo_who_changes_the_address, :inclamo_letter_to_the_mailbox, on: :update, if: :inclamo_asks_for_another_address?
       end
 
       # `by` is the user who is signed in where the link was opened.
@@ -59,11 +64,34 @@ module Inclamo
       private
 
       # A change that waits for no letter is the operator's or the platform's.
-      def inclamo_who_changes_the_address
-        return if @bypass_confirmation_postpone || inclamo_changed_by_operator || !will_save_change_to_email? || !Provisioning.enabled?
+      def inclamo_asks_for_another_address?
+        !@bypass_confirmation_postpone && !inclamo_changed_by_operator && will_save_change_to_email? && Provisioning.enabled?
+      end
 
+      def inclamo_who_changes_the_address
         errors.add(:base, I18n.t('devise.failure.unconfirmed')) unless confirmed?
         errors.add(:base, I18n.t('inclamo.changed_address.no_account')) if accounts.empty?
+      end
+
+      # The new address gets few letters in an hour, whoever asks. A change that
+      # is looked at twice is one letter.
+      def inclamo_letter_to_the_mailbox
+        @inclamo_letter ||= SecureRandom.uuid
+        return if errors.any? || WebsiteSignUp::LetterLimit.room?(email, @inclamo_letter, place: LETTERS)
+
+        errors.add(:base, I18n.t('inclamo.changed_address.too_many_letters'))
+      end
+    end
+
+    # A profile is in no account, so Chatwoot would say a refusal in the
+    # installation's language. It is said in the person's, or in that of the
+    # account they work in.
+    module Profile
+      def update
+        return super unless Provisioning.enabled?
+
+        @current_account = @user.active_account_user&.account
+        switch_locale_using_account_locale { super }
       end
     end
 

@@ -53,6 +53,8 @@ module Inclamo
     # What the operator should have proved before opening it: shown beside the
     # settings, and closing nothing.
     HEALTH_CHECKS = %i[backup restore_test].freeze
+    # So is Chatwoot's setting without which no answer in a chat goes by e-mail.
+    DOMAIN = 'MAILER_INBOUND_EMAIL_DOMAIN'
 
     # What the page says to a person who comes back to it, by the name its
     # address carries. A person who declined on Google's page knows why they are
@@ -92,11 +94,12 @@ module Inclamo
       end
 
       # For the operator (rake inclamo:sign_in:status): what is set and what is
-      # missing, never a value, and the two health checks.
+      # missing, never a value, and what closes nothing.
       def status
         lines_of(settings) + ["Website sign-up with Google is #{google_open? ? 'open' : 'closed'}."] +
           lines_of(email_settings) + ["Website sign-up by e-mail is #{email_open? ? 'open' : 'closed'}."] +
-          HEALTH_CHECKS.map { |name| "Health check #{name}: #{Health.passes?(name) ? 'good' : 'failing'}" }
+          HEALTH_CHECKS.map { |name| "Health check #{name}: #{Health.passes?(name) ? 'good' : 'failing'}" } +
+          ["#{DOMAIN}: #{Account.new.inbound_email_domain.present? ? 'set' : 'missing, so answers in the chat are not sent by e-mail'}"]
       end
 
       # The operator opened a way and it stays closed: no page shows that, so

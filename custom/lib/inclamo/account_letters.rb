@@ -16,6 +16,9 @@ module Inclamo
   #   Answers          leaves it to Receivers whether an answer from a chat may go;
   #   Confirmations    the letters that ask somebody to confirm an address.
   #
+  # Kinds counts them by their kind, for the operator; VisitorTranscripts gives
+  # those a visitor asks for a small number of their own; and Sender says whose
+  # address the letters of a website's account carry.
   # An invitation is counted by the builder that asks for it (AgentBuilder,
   # Custom::AgentBuilder). ConfirmedPeople keeps the notices to an account's own
   # people from those who never confirmed their address.
@@ -79,6 +82,6 @@ module Inclamo
     def of_a_website?(account)
       WebsiteAccount.connection.table_exists?(WebsiteAccount.table_name) && WebsiteAccount.account?(account)
     end
-    private_class_method :own, :of_all, :of_a_website?
+    private_class_method :own, :of_all
   end
 end

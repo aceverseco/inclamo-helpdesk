@@ -46,7 +46,7 @@ backup (at most a day is lost) and the restore, not the machine.
 | What | Why | Given to the install as |
 | --- | --- | --- |
 | The domain | the address of the instance | `--domain` |
-| An SMTP account and a sender address | invitations, password resets, notifications | `SMTP_ADDRESS`, `SMTP_PORT`, `MAILER_SENDER_EMAIL`, and as the server needs `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_OPENSSL_VERIFY_MODE`, `SMTP_SSL`, `SMTP_TLS` |
+| An SMTP account and a sender address | invitations, password resets, notifications | `SMTP_ADDRESS`, `SMTP_PORT`, `MAILER_SENDER_EMAIL`, and as the server needs `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_OPENSSL_VERIFY_MODE`, `SMTP_SSL`, `SMTP_TLS`; optionally `MAILER_INBOUND_EMAIL_DOMAIN`, for [answers from the chat](#mail) |
 | A mailbox you can read | the install sends a test message there | `--mail-to` |
 | A bucket for backups on S3-compatible storage, in another region than the machine | nightly backups | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, optionally `BACKUP_S3_PREFIX` (default `helpdesk`) and `BACKUP_S3_FORCE_PATH_STYLE` |
 | A restore key | only its holder can read a backup | `BACKUP_AGE_RECIPIENT` (the public half) |
@@ -167,6 +167,21 @@ through the SMTP server you gave, from `MAILER_SENDER_EMAIL`, with links to
 a working server. The install's test message proves that the server accepts
 the mail, not that it reaches an inbox; set up SPF and DKIM for the sender's
 domain with your mail provider, and see the checklist.
+
+**Answers from the chat.** A visitor who left an address and has not seen an answer in
+the website chat gets it by e-mail two minutes later, but only once
+`MAILER_INBOUND_EMAIL_DOMAIN` is set (or the account has a domain of its own): Chatwoot
+writes a domain into the header of each such letter and sends none without it. Any
+domain of yours will do, such as that of the sender. It is a setting for all accounts:
+from then on each of them sends these letters. Give it to the install with the others, or
+add it to the environment file and create the containers anew.
+
+Sending needs nothing more. The setting does not receive mail: a reply to such a letter
+goes to `reply+<number>@<that domain>`, where nobody reads it unless you set up incoming
+mail as Chatwoot describes (`RAILS_INBOUND_EMAIL_SERVICE` and what goes with it). An
+account that belongs to a website can have a support address, and then the reply goes
+there. With the setting on, the settings of an e-mail inbox also show an address at that
+domain to forward mail to. It too works only with incoming mail set up.
 
 ## Attachments
 

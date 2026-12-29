@@ -957,6 +957,8 @@ on when they let the user with an address in.
 - **A person in no account**, such as after you deleted theirs, is refused with the
   reason, and no letter goes. So is one who has not confirmed the address they have.
 - The letters count among [those the account may send in a day](#letters-per-account).
+  And one mailbox gets at most 3 of them in an hour, whoever asks and however it is
+  spelled: the next person who wants that address is told to try again in an hour.
 
 It needs no setting beyond the secret.
 
@@ -987,6 +989,30 @@ bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.
 The last fifth of the number is kept for answers to visitors: of 50 letters every
 other kind stops after the 40th of the day, whichever they were, and answers go on to
 the 50th.
+
+A visitor can ask in the chat for its transcript, to the address they entered there.
+In an account that has a number, one conversation gives one such letter in an hour, and
+all visitors together get a tenth of the day's letters at most, 5 of 50; over it the
+chat says "There was an error, please try again". How many one visitor may ask for in
+an hour is Chatwoot's own setting, `RATE_LIMIT_WIDGET_TRANSCRIPT`, 5 when unset; a
+helpdesk that works with a store app counts a visitor by their network, as on the
+[sign-up page](#sign-up-on-the-website). Transcripts the account's people ask for have
+no number but the account's.
+
+**From which address.** The letters of an account that belongs to a website leave from
+your `MAILER_SENDER_EMAIL`, under the names the account shows. When the account has a
+support address of its own, an answer to a transcript or to an answer from the chat goes
+there. Such an account writes from its own address by an e-mail inbox with a mail server
+of its own, or one connected to Google or Microsoft. The letters of other accounts,
+stores' among them, leave from the account's support address when it has one, as in
+Chatwoot.
+
+**Answers from the chat by e-mail** need a domain, `MAILER_INBOUND_EMAIL_DOMAIN`
+([Mail](install.md#mail)). While there is none, neither yours nor one of the account's
+own, no visitor who left the chat gets an answer by e-mail. In an account that has a
+number of letters a private note then says so to the team, once in a conversation: "This
+answer was not sent by email: this helpdesk has no email set up for answers from the
+chat. The visitor sees answers only in the chat."
 
 **What counts.** Each letter when it goes to the mail server, once for each address it
 goes to: transcripts and answers that go out by e-mail; the instructions for a help
@@ -1021,19 +1047,52 @@ sees answers only in the chat." The notices to the account's people stay in the
 dashboard.
 
 **What you see.** One line in your chat, once a day for one account, when the first
-letter is refused, with its number and nobody's name:
+letter is refused, with its number, what the letters were and nobody's name:
 
 ```
-[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has reached its limit of letters for today (UTC). It has 50 a day, the last fifth of them for answers to visitors only. If it writes to strangers, suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
+[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has reached its limit of letters for today (UTC). It has 50 a day, the last fifth of them for answers to visitors only. Sent today: 34 transcripts (5 asked for by visitors), 2 answers to visitors, 4 invitations and letters that confirm an address, 2 notices. Look at what it sent before you suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
 ```
 
-Open the address in the line. An account that is busy and yours to keep gets a number
+Look first. What visitors asked for is no doing of the account's people, and answers and
+notices are what a busy account sends. Many transcripts that its own people asked for,
+or many invitations, may be letters to strangers: the worker's log has a line for each
+transcript, "Email sent from ... to ...", and your mail service lists whom each letter
+went to.
+
+Then open the address in the line. An account that is busy and yours to keep gets a number
 of its own, as above. One that writes to strangers is suspended there: "Edit", the
 status "Suspended", a category such as spam and a reason, and save. From then on its
 people cannot open it, its widget answers nobody, the links of its invitations no longer
 work, and it has no letters, one to a new address of its people among them; nothing of it
 is deleted, and "Active" at the same place gives it all back. The store app is
 [told](#what-the-store-app-is-told-of-website-accounts) of both.
+
+## An address that another account's inbox has
+
+An e-mail address belongs to one inbox of the whole helpdesk. Whoever connects a mailbox
+that an inbox of another account has already is told "Email has already been taken", and
+turns to you. See which inbox has it:
+
+```sh
+bundle exec rails runner 'Channel::Email.where("lower(email) = ?", "support@shop.example").each { |c| p account: c.account_id, inbox: c.inbox.id, name: c.inbox.name, made: c.created_at, reads_mail: c.imap_enabled, conversations: c.inbox.conversations.count }'
+```
+
+Then find out whose address it is: have the person write to you from it. If the inbox is
+not theirs, free the address. Either ask the administrators of the other account to
+delete the inbox or to give it another address, or delete it yourself, by the number of
+the inbox:
+
+```sh
+bundle exec rails runner 'DeleteObjectJob.perform_later(Inbox.find(17))'
+```
+
+This deletes the inbox with its conversations, as its administrator's "Delete" does, and
+the address can be connected again a moment later. To keep the conversations, give the
+inbox an address nobody has instead:
+
+```sh
+bundle exec rails runner 'Inbox.find(17).channel.update!(email: "freed-17@invalid.example")'
+```
 
 ## A request that sets up no password
 
@@ -1351,8 +1410,9 @@ for it as well: give both processes the same values, as the installation of
 `bundle exec rake inclamo:sign_in:status` answers, after the lines of signing in
 with Google, which of them is missing and never a value, and whether the backup
 and the restore test of [the health page](install.md#health-and-alarm) are good.
-Those two close nothing; have both good before you open. When Google or hCaptcha did
-not take what is set, the last lines say when, and what to compare:
+Those two close nothing; have both good before you open. Nor does the line after them,
+which says whether answers from the chat [go by e-mail](install.md#mail). When Google or
+hCaptcha did not take what is set, the last lines say when, and what to compare:
 
 ```
 INCLAMO_SIGNUP_GOOGLE: set
@@ -1368,6 +1428,7 @@ MAILER_SENDER_EMAIL: set
 Website sign-up by e-mail is closed.
 Health check backup: good
 Health check restore_test: failing
+MAILER_INBOUND_EMAIL_DOMAIN: missing, so answers in the chat are not sent by e-mail
 Refused at 2027-01-15T10:00:00Z, and not accepted since: hCaptcha does not take the captcha's keys (invalid-input-secret), so nobody can sign up. Compare INCLAMO_SIGNUP_CAPTCHA_SITE_KEY and INCLAMO_SIGNUP_CAPTCHA_SECRET with the site key and the secret in hCaptcha.
 ```
 
@@ -1702,7 +1763,13 @@ LIMIT 50;
   deleted within a day after its 7 days, when it is withdrawn, when the person leaves
   the account, and with the account, the inviter or the user of the email. The letters
   a mailbox got are counted for an hour under its digest, in Redis
-  (`INCLAMO_INVITATION_LETTERS::<digest>::<number>`).
+  (`INCLAMO_INVITATION_LETTERS::<digest>::<number>`), and so are those to
+  [a person's new address](#a-persons-e-mail-address)
+  (`INCLAMO_NEW_ADDRESS_LETTERS::<digest>::<number>`).
+- For an account that has a number of [letters](#letters-per-account), how many of each
+  kind it sent, in Redis for a day
+  (`INCLAMO_ACCOUNT_LETTERS::<account>::<day>`), and for an hour that a visitor asked for
+  the transcript of a conversation (`INCLAMO_VISITOR_TRANSCRIPT::<conversation>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.

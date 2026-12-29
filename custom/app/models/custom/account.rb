@@ -18,14 +18,17 @@ module Custom::Account
     limit ? super.merge(agents: limit) : super
   end
 
+  # The day's number, and for a letter that is no answer to a visitor, while its
+  # place is taken, the part of it that such a letter may use.
   def email_rate_limit
-    Inclamo::AccountLetters.limit(self) || super
+    number = @inclamo_beside_answers ? Inclamo::AccountLetters.limit_beside_answers(self) : Inclamo::AccountLetters.limit(self)
+    number || super
   end
 
   # Whether one more letter may go that is no answer to a visitor.
   def within_email_rate_limit?
     return super unless Inclamo::AccountLetters.limit(self)
-    return true if inclamo_room_beside_answers?(1)
+    return true if emails_sent_today < Inclamo::AccountLetters.limit_beside_answers(self)
 
     log_email_limit_reached
     false
@@ -37,31 +40,33 @@ module Custom::Account
     super unless Inclamo::AccountLetters.limit(self)
   end
 
-  def reserve_email_send_capacity(count = 1, answer: false)
+  # `kind` is one of Inclamo::AccountLetters::Kinds.
+  def reserve_email_send_capacity(count = 1, kind: 'invitations')
     return super(count) unless Inclamo::AccountLetters.limit(self)
 
-    if answer || inclamo_room_beside_answers?(count)
-      # Nothing is answered when another letter was counted at the same moment.
-      reservation = attempt_email_capacity_reservation(count) until reservation.present?
-      return true unless reservation == :limit_exceeded
+    @inclamo_beside_answers = kind != 'answers'
+    # Nothing is answered when another letter was counted at the same moment.
+    reservation = attempt_email_capacity_reservation(count) until reservation.present?
+    if reservation == :limit_exceeded
+      log_email_limit_reached
+      return false
     end
 
-    log_email_limit_reached
-    false
+    Inclamo::AccountLetters::Kinds.count(id, kind, count)
+    true
+  ensure
+    @inclamo_beside_answers = false
   end
 
   # The letters were reserved, and the mail server did not take them.
-  def give_back_email_send_capacity(count)
+  def give_back_email_send_capacity(count, kind:)
     return unless Inclamo::AccountLetters.limit(self)
 
     Redis::Alfred.with { |redis| redis.decrby(email_count_cache_key, count) }
+    Inclamo::AccountLetters::Kinds.count(id, kind, -count)
   end
 
   private
-
-  def inclamo_room_beside_answers?(count)
-    emails_sent_today + count <= Inclamo::AccountLetters.limit_beside_answers(self)
-  end
 
   def log_email_limit_reached
     super

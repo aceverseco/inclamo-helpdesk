@@ -1,7 +1,12 @@
 uk:
+  # Chatwoot's own words, which its Ukrainian does not have.
+  errors:
+    account:
+      email_limit_exceeded: Денний ліміт листів цього акаунта вичерпано
   inclamo:
     account_letters:
       answer_not_sent: "Цю відповідь не надіслано електронною поштою: денний ліміт листів цього акаунта вичерпано. До завтра (UTC) відвідувач бачить відповіді лише в чаті."
+      no_email_for_answers: "Цю відповідь не надіслано електронною поштою: у цьому хелпдеску не налаштовано пошту для відповідей із чату. Відвідувач бачить відповіді лише в чаті."
     # A new user over the account's limit, as custom/config/locales/en.yml
     # has it, `reached_website` included.
     user_limit:
@@ -273,6 +278,7 @@ uk:
       not_you: Не просили? Закрийте цю сторінку. Нічого не зміниться.
       to_login: Перейти на сторінку входу
       no_account: Зараз ви не маєте жодного акаунта, тому змінити адресу пошти не можна. Спершу створіть акаунт або приєднайтеся до іншого.
+      too_many_letters: За останню годину на цю адресу надіслано забагато листів. Спробуйте ще раз за годину.
     # Як у custom/config/locales/en.yml (Inclamo::Invitation).
     invitation:
       sent: Ми надіслали запрошення на цю адресу пошти. Людина з'явиться у списку, коли прийме його.

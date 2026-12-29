@@ -10,10 +10,11 @@ async function ask(path) {
 }
 
 // The letters that reached the address, spelled just so, oldest first:
-// [{ from, subject, text }].
+// [{ from, replyTo, subject, text }], `replyTo` being the addresses an answer
+// goes to.
 export async function lettersTo(email) {
   const { messages } = await ask(`search?limit=200&query=${encodeURIComponent(`to:${email}`)}`);
   const theirs = messages.filter(({ To }) => To.some(({ Address }) => Address === email)).reverse();
   const letters = await Promise.all(theirs.map(({ ID }) => ask(`message/${ID}`)));
-  return letters.map(({ From, Subject, Text }) => ({ from: From, subject: Subject, text: Text }));
+  return letters.map(({ From, ReplyTo, Subject, Text }) => ({ from: From, replyTo: (ReplyTo || []).map(({ Address }) => Address), subject: Subject, text: Text }));
 }
