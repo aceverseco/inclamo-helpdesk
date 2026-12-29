@@ -116,7 +116,7 @@ RSpec.shared_context 'with app provisioning' do
 
   after do
     Redis::Alfred.with do |redis|
-      redis.scan_each(match: 'INCLAMO_PROVISIONING_REQUEST::*') { |key| redis.del(key) }
+      redis.scan_each(match: 'INCLAMO_PROVISIONING_REQUEST::*').to_a.each { |key| redis.del(key) }
     end
   end
 end
