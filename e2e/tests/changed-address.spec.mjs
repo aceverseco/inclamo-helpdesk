@@ -18,6 +18,7 @@ const helpdesk = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/
 const PASSWORD = 'Own-Address-Passw0rd!';
 const SIGN_IN_FIRST =
   'Was it you who asked for this change? Sign in with the e-mail address you have used until now, and open the link from the letter again in the same browser.';
+const UNTIL_THEN = 'Open its link in this browser to finish the change. Until then your old address works.';
 const NOT_YOU = 'You did not ask for it? Close this page. Nothing changes.';
 const NO_ACCOUNT = 'You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.';
 
@@ -58,7 +59,7 @@ async function expectWords(page) {
 // --- A changed address takes effect where its person is signed in ------------
 
 test.describe('A changed address takes effect where its person is signed in', () => {
-  test('A person changes their address', async ({ page }) => {
+  test('A person changes their address', async ({ page, browser }) => {
     const anna = await storeOf('anna');
     const wanted = address('anna.new');
     await signIn(page, anna);
@@ -67,16 +68,17 @@ test.describe('A changed address takes effect where its person is signed in', ()
     await expect(field).toHaveValue(anna.email, { timeout: 45_000 });
     await field.fill(wanted);
     await page.getByRole('button', { name: 'Update Profile' }).click();
-    await expect(page).toHaveURL(/\/app\/login/, { timeout: 45_000 });
+    await expect(page.getByText(`We sent a letter to ${wanted}. ${UNTIL_THEN}`)).toBeVisible();
+    await expect(field).toHaveValue(anna.email);
 
     const link = await linkFor(wanted);
-    await page.goto(link);
-    await expectWords(page);
+    const phone = await browser.newPage();
+    await phone.goto(link);
+    await expectWords(phone);
+    await phone.getByRole('link', { name: 'Go to the sign-in page' }).click();
+    await expect(phone).toHaveURL(/\/app\/login/, { timeout: 45_000 });
+    await phone.close();
     expect((await signInWith(wanted, PASSWORD)).status).toBe(401);
-    await page.getByRole('link', { name: 'Go to the sign-in page' }).click();
-    await page.locator('input[name="email_address"]').fill(anna.email);
-    await page.locator('input[name="password"]').fill(PASSWORD);
-    await page.getByTestId('submit_button').click();
     expect((await signedIn(page, anna.accountId, helpdesk)).email).toBe(anna.email);
 
     await page.goto(link);

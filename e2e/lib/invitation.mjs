@@ -4,7 +4,8 @@
 // tests that only need the member.
 //
 // A mailbox gets at most three of these letters in an hour, from every account of
-// the run together: a test that asks somebody more often takes somebody else.
+// the run together, and one of an account: a test that asks somebody more often
+// takes somebody else.
 import { expect } from '@playwright/test';
 import { signInWith, unprovisionedUrl } from './app.mjs';
 import { eventually } from './helpdesk.mjs';

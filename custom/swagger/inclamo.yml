@@ -1160,7 +1160,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, email, role, expires_at]
+                      required: [id, email, role, letter_waits, expires_at]
                       properties:
                         id:
                           type: integer
@@ -1169,6 +1169,9 @@ paths:
                         role:
                           type: string
                           enum: [agent, administrator]
+                        letter_waits:
+                          type: boolean
+                          description: Whether the letter has not gone yet, since the mailbox had its letters of the hour.
                         expires_at:
                           type: string
                           format: date-time
@@ -1208,7 +1211,7 @@ paths:
       summary: Send an invitation again
       description: >-
         A letter with a new link that works for 7 days, in place of the earlier one, which stops working. A mailbox that
-        had its letters of the hour keeps the earlier one; the answer is the same.
+        had a letter of the account's, or three of any, within the hour keeps the earlier one; the answer is the same.
       x-required-role: administrator
       responses:
         '202':

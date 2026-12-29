@@ -18,14 +18,11 @@
 # (Custom::Concerns::AccountUser): their link leads on to the account until they
 # leave it, and then the row goes, so no letter brings back whom an administrator
 # removed. The row goes with the account and with the inviter too, and with the
-# user of its address (Addressee).
+# user of its address (Addressee), unless that one goes only because no account
+# has them any more.
 class Inclamo::Invitation < ApplicationRecord
   PATH = '/inclamo/invitation'
   LIFETIME = 7.days
-  # The mailbox's places among the hour's letters (WebsiteSignUp::LetterLimit),
-  # apart from those of the sign-up page: inviting somebody does not keep them
-  # from an account of their own.
-  LETTERS = 'INCLAMO_INVITATION_LETTERS::%<mailbox>s::%<number>s'
   # What the inviter chose, as the membership will have it.
   PLACE = %w[role availability auto_offline].freeze
 
@@ -46,11 +43,15 @@ class Inclamo::Invitation < ApplicationRecord
   }
 
   # Included in User (custom/config/overlay.rb): with a person their address goes.
+  # Not with one whom their last account removed (RemovedAgentJob): whoever else
+  # asks them waits for an answer still, and has it from a new person.
   module Addressee
     extend ActiveSupport::Concern
 
     included do
-      before_destroy(if: -> { Inclamo::Invitation.kept? }) { Inclamo::Invitation.where(email: email).delete_all }
+      attr_accessor :asked_still
+
+      before_destroy(if: -> { !asked_still && Inclamo::Invitation.kept? }) { Inclamo::Invitation.where(email: email).delete_all }
     end
   end
 
@@ -80,28 +81,6 @@ class Inclamo::Invitation < ApplicationRecord
 
         put(account, address, inviter: inviter, **place)
       end
-    end
-
-    # A person whom others added before the helpdesk asked people first is a
-    # member who never confirmed the e-mail and never answered. The letters they
-    # have confirm it, and none says for certain which of the accounts it means:
-    # Chatwoot's invitation, the letter of a registration (ByAnOldLetter) and the
-    # one for a forgotten password, which anybody can have sent to them
-    # (Custom::DeviseOverrides::PasswordsController). So on a hosted installation
-    # opening one is no yes to any: each such membership ends then and waits as
-    # an invitation, if whoever added them is in charge still. An account that
-    # has no letter left today can send it another day. An account without an
-    # inviter is theirs and stays.
-    def in_place_of_memberships(user)
-      return unless Inclamo::Provisioning.enabled?
-
-      AccountUser.where(user_id: user.id).where.not(inviter_id: nil).includes(:account, :inviter).find_each do |membership|
-        account, inviter = membership.destroy!.then { |left| [left.account, left.inviter] }
-        next unless AccountUser.administrator.exists?(account_id: account.id, user_id: inviter&.id)
-
-        put(account, user.email, inviter: inviter, letter: account.reserve_email_send_capacity, **membership.slice(*PLACE).symbolize_keys)
-      end
-      [user.account_users, user.accounts].each(&:reset)
     end
 
     # Nil for what this installation did not sign, and for one that is no more.
@@ -134,18 +113,18 @@ class Inclamo::Invitation < ApplicationRecord
       account.usage_limits[:agents] > account.account_users.count + others.count
     end
 
-    # In place of an earlier one, whose link is over then. A mailbox that had its
-    # letters of the hour keeps the earlier one; without one the letter waits for
-    # its turn (LetterJob).
-    def put(account, address, inviter:, letter: true, **place)
-      nonce = SecureRandom.hex(16)
-      earlier = where(account_id: account.id, email: address)
-      asked = earlier.merge(waiting).first
-      return asked if asked && !Inclamo::WebsiteSignUp::LetterLimit.room?(address, nonce, place: LETTERS)
+    # In place of an earlier one, whose link is over then. While the mailbox
+    # takes no letter of this account's (LetterTurn) the earlier one stands;
+    # without one the letter waits for its turn.
+    def put(account, address, inviter:, **place)
+      turn = Inclamo::Invitation::LetterTurn.new(address, account.id)
+      asked = waiting.where(account_id: account.id).find { |one| Inclamo::Provisioning::Mailbox.same?(one.email, address) }
+      return asked if asked && turn.time.future?
 
-      earlier.delete_all
-      create!(account: account, email: address, inviter: inviter, nonce: nonce, **place.compact,
-              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap { LetterJob.perform_later(nonce) if letter }
+      where(account_id: account.id, email: address).delete_all
+      turn.take
+      create!(account: account, email: address, inviter: inviter, nonce: SecureRandom.hex(16), letter_at: turn.time, **place.compact,
+              name: Inclamo::Provisioning::PersonName.read(place[:name])).tap(&:send_letter)
     end
 
     def refuse(email, reason)
@@ -158,6 +137,16 @@ class Inclamo::Invitation < ApplicationRecord
   # The same once more, by an administrator who may be another than the first.
   def ask_again(inviter)
     self.class.ask(account: account, inviter: inviter, email: email, name: name, **slice(*PLACE).symbolize_keys)
+  end
+
+  def letter_waits?
+    letter_at.future?
+  end
+
+  # At its time (LetterTurn).
+  def send_letter
+    LetterJob.set(wait_until: (letter_at if letter_waits?)).perform_later(nonce)
+    self.class.note(:letter_waits, self) if letter_waits?
   end
 
   def link

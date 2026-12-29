@@ -854,35 +854,32 @@ rules of the [sign-up page](#sign-up-on-the-website), and signs in with them aft
 the name the administrator typed only stands in the field at first. Until the press
 there is neither a user nor a membership. After it the account opens for a person who is
 signed in in that browser; anybody else is led to the login page, in the language of the
-letter, and from there to the account. The administrator is told the same of every
-address, and Chatwoot's own invitation is not sent.
+letter, and from there to the account. Another user who is signed in there is signed
+out. The administrator is told the same of every address, and Chatwoot's own invitation
+is not sent.
 
 The link works for one yes and for 7 days. Below the agents, the page of the agents
 lists the people who have not answered: the address, the role and the last day of the
 link, with a button that sends the letter again and one that withdraws the invitation.
 A letter that is sent again has a new link, and the earlier one stops working, as it
-does when the person is added again.
+does when the person is added again. Of a letter that has not gone yet the list says so.
 
 People who have not answered count together with the members when somebody else is
 invited to an account with a [limit of users](#users-per-account). At the yes the members
-alone count. One mailbox gets at most 3 of these letters in an hour, from all accounts
-together. Over that number the administrator is told the same as ever: an invitation the
-account sent before stays as it is, and a first letter goes an hour later.
+alone count. One mailbox gets at most 3 of these letters in an hour from all accounts
+together, and one from the same account. Over that number the administrator is told the
+same as ever: an invitation of the account's that still waits stays as it is, and
+otherwise the letter goes at the mailbox's next free time, whatever other accounts ask
+meanwhile.
 
 The person the store app names in its request, whose email Shopify verified, is added at
 once, and so are those you add in the super admin console or with the platform API.
 Members of today stay.
 
 **Who was added before.** A person added before your helpdesk asked people first, or
-while it had no secret, is a member at once and has Chatwoot's own invitation. One who
-never confirmed the email can still open that letter and set a password. The letter
-confirms the email and does not say for certain which account it means, and the letter
-for a forgotten password confirms it too. So with the first of them the memberships
-others made for that person end, and each account whose administrator added them sends an
-invitation of the new kind: the person gets into it by the yes. An account that has no
-letter left that day has the invitation in its list, to be sent another day. When the
-store app names such a person, or they sign up, those memberships end as well
-([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
+while it had no secret, is a member and stays one, with their inboxes, teams and
+conversations. One who has not opened Chatwoot's own letter yet can still confirm the
+email and set a password by it.
 
 A person who is in more than one account keeps the name they gave themselves: an
 administrator can change their role and availability, and is refused another name.
@@ -917,7 +914,7 @@ it: the log shows `GET /inclamo/invitation`.
 | `letter_sent` | The mail server took the letter |
 | `letter_refused` | The mail server refused it for good |
 | `letter_not_sent` | The mail server did not take it for an hour |
-| `letter_waits` | The mailbox had its 3 letters in this hour: this one goes an hour later |
+| `letter_waits` | The mailbox had its letters of the hour: this one goes at its next free time. In the web process's log |
 | `accepted` | The person is a member |
 | `welcome` | A new person is a user with the name and the password they gave, and a member: they were sent to the login page |
 | `name_missing` | A new person gave no name; the link still works |
@@ -936,9 +933,9 @@ sends a letter to the new one (behavior contract
 once the letter's link is opened **in a browser where that person is signed in**.
 Until then the old one stays. Opened anywhere else, the link changes nothing and
 shows a page: sign in with the address used until now and open the link again, or
-close the page if you asked for nothing. Chatwoot's profile page signs a person out
-once they asked, so they sign in with the old address first. The letter greets its
-reader by their address and does not say who asked, because the reader may never have
+close the page if you asked for nothing. The profile page keeps the person signed in and
+says that a letter went to the new address and where to open its link. The letter greets
+its reader by their address and does not say who asked, because the reader may never have
 heard of them.
 
 So an address a user has confirmed is one whose owner opened a letter sent there, such
@@ -1241,11 +1238,9 @@ page says so in the same words whether or not a user has the address. Then:
   account, and is sent to [the sign-up page](#sign-up-on-the-website) while that is
   open. So is a person who was invited and has not answered: the
   [invitation](#adding-a-person-to-an-account) waits on;
-- a user who never confirmed the email is made safe and confirmed first, out of the
-  accounts an administrator added them to
+- a user who never confirmed the email is made safe and confirmed first
   ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
-  If they are not let in after all, such as one who is in no other account, they are left
-  as they were;
+  If they are not let in after all, they are left as they were;
 - a user with two-factor authentication is asked for the code on the login page,
   and has no session before;
 - a user who must turn it on because an account of theirs requires it gets the
@@ -1570,10 +1565,9 @@ exception and leaves the user as they are. Making the user safe means that:
   removed, and every confirmation or password letter sent before stops working;
 - the user is confirmed, without a letter, and gets the name the app gives, or the
   part of the email before the @ when it gives none (an entry changes no name);
-- the user leaves every account an administrator added them to, and every account
-  that is no store's, such as the one the registration made: they never said yes
-  to any. The accounts stay, with whoever else is in them. A place in the account
-  the request is about stays too.
+- the user leaves every account that is no store's and to which nobody added
+  them, such as the one the registration made. The account stays, with whoever
+  else is in it. Accounts somebody added them to keep them.
 
 The answer to the store's `PUT` then carries a password link, as for a person
 the helpdesk has just created. An agent
@@ -1698,11 +1692,12 @@ LIMIT 50;
 - `inclamo_invitations`: one row per account and person who was
   [invited](#adding-a-person-to-an-account): the email, the name the administrator
   typed, the role and the availability the person would have, the inviter, the time,
-  who said yes, and a random number that does not open the link by itself. It is
-  deleted within a day after its 7 days, when it is withdrawn, when the person leaves
-  the account, and with the account, the inviter or the user of the email. The letters
-  a mailbox got are counted for an hour under its digest, in Redis
-  (`INCLAMO_INVITATION_LETTERS::<digest>::<number>`).
+  that of the letter, who said yes, and a random number that does not open the link by
+  itself. It is deleted within a day after its 7 days, when it is withdrawn, when the
+  person leaves the account, and with the account, the inviter or the user of the email.
+  It stays when that user is deleted because the last account they had removed them.
+  When each account's last letter to a mailbox goes or went is in Redis for 7 days, under
+  the mailbox's digest (`INCLAMO_INVITATION_LETTERS::<digest>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.
@@ -1740,10 +1735,10 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 [Signing in with Google](#signing-in-with-google) and the
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
 settings say. So are the links of
-[invitations that wait](#adding-a-person-to-an-account): from then on an
-administrator who adds a user makes them a member at once. The letter to
-[a person's new address](#a-persons-e-mail-address) is Chatwoot's own again. And no
-account has a limit of [letters](#letters-per-account) any more.
+[invitations that wait](#adding-a-person-to-an-account), which the page of the agents
+lists no more: from then on an administrator who adds a user makes them a member at
+once. The letter to [a person's new address](#a-persons-e-mail-address) is Chatwoot's own
+again. And no account has a limit of [letters](#letters-per-account) any more.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

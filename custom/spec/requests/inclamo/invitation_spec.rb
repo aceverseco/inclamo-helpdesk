@@ -130,6 +130,25 @@ RSpec.describe 'The page of an invitation', type: :request do
       expect_in_the_account over: "/app/accounts/#{account.id}/dashboard"
     end
 
+    it 'leads to the login page, which says that the account is ready, where another user is signed in' do
+      cookies['cw_d_session_info'] = admin.create_new_auth_token.to_json
+
+      say_yes(link)
+
+      expect_in_the_account over: "/app/login?error=account-ready&locale=en&sso_account_id=#{account.id}"
+      expect(cookies['cw_d_session_info']).to be_blank
+    end
+
+    it 'leaves that user\'s session as it is when the link is only opened' do
+      say_yes(link)
+      cookies['cw_d_session_info'] = admin.create_new_auth_token.to_json
+
+      open_invitation(link)
+
+      expect_in_the_account over: "/app/accounts/#{account.id}/dashboard"
+      expect(cookies['cw_d_session_info']).to be_present
+    end
+
     it 'leads to the login page in the letter\'s language, also where a session is over' do
       sam.update!(ui_settings: { 'locale' => 'uk' })
       cookies['cw_d_session_info'] = sam.create_new_auth_token.merge('access-token' => 'over').to_json
@@ -196,6 +215,7 @@ RSpec.describe 'The page of an invitation', type: :request do
 
     it 'is one that a newer took the place of, which works' do
       old = link
+      travel 1.hour + 1.second
       newer = invited(account, sam.email, by: admin, role: 'administrator')
 
       say_yes(old)

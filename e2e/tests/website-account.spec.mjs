@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
 import { eventually, users } from '../lib/helpdesk.mjs';
-import { addAtOnce, expectAsked, joinAccount, waiting } from '../lib/invitation.mjs';
+import { addAtOnce, expectAsked, invitationsTo, joinAccount, linkIn, sayYes, waiting } from '../lib/invitation.mjs';
 import { lettersTo } from '../lib/mail.mjs';
 import { makeWebsiteAccount, deleteInConsole, operatorsChat } from '../lib/operator.mjs';
 
@@ -138,7 +138,10 @@ test.describe('A website account has at most 5 users', () => {
     // Refused both while the four have not answered and once they are members.
     for (const { email } of team) expectAsked(await invite(site, email));
     expectRefusedWithoutShopify(await invite(site, person('team-five').email));
-    for (const colleague of team) await joinAccount(site.account, colleague);
+    for (const { email } of team) {
+      const [letter] = await eventually(() => invitationsTo(email), letters => letters.length > 0, { timeout: 60_000 });
+      expect((await sayYes(linkIn(letter))).status).toBe(302);
+    }
     expectRefusedWithoutShopify(await invite(site, person('team-five').email));
 
     const members = (await site.api.members(site.accountId)).map(member => member.email);

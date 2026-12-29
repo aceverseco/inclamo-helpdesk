@@ -29,11 +29,11 @@ Creating an account on the sign-up page SHALL be possible only on a hosted insta
 
 ### Requirement: Chatwoot's own sign-up stays closed on a hosted installation
 
-On a hosted installation Chatwoot's own registration SHALL create no user and no account by any of its addresses, whatever the installation's stored setting for it says. On any other installation it SHALL be as Chatwoot has it.
+On a hosted installation Chatwoot's own registration, and that of the library it signs people in with, SHALL create no user and no account by any of its addresses and SHALL answer the same whoever's email it is given, whatever the installation's stored setting for it says. On any other installation it SHALL be as Chatwoot has it.
 
 #### Scenario: The stored setting is turned on
 
-- **WHEN** Chatwoot's sign-up setting is turned on in the super-admin console of a hosted installation, and a stranger sends a registration with an email and a password
+- **WHEN** Chatwoot's sign-up setting is turned on in the super-admin console of a hosted installation, and a stranger sends a registration with an email and a password to each of its addresses
 - **THEN** it is answered as not found and no user exists with that email
 
 ### Requirement: The sign-up page is ours
@@ -123,7 +123,7 @@ When the email belongs to a user who has an account of their own, as [website-ac
 
 ### Requirement: An invitation does not keep anybody from signing up
 
-When a person has no account of their own, because they were only invited somewhere, joined others by an invitation or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. A place they have by their own yes SHALL stay with its role, and an invitation that waits for their answer SHALL wait on ([account-invitation](../account-invitation/spec.md)). When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
+When a person has no account of their own, because they were only invited somewhere, joined others by an invitation or belong to no account, signing up with Google SHALL create one for them, as for a new person, and SHALL show it to them. A place they have in somebody else's account SHALL stay with its role, and an invitation that waits for their answer SHALL wait on ([account-invitation](../account-invitation/spec.md)). When an account of theirs requires a second factor they have not set, they SHALL be taken to set a password and the second factor, and SHALL find their own account after it.
 
 #### Scenario: A stranger invited the address
 

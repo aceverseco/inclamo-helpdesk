@@ -71,24 +71,83 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
     end
   end
 
-  it 'goes to one mailbox three times in an hour, from all accounts together, and then waits for its turn' do
-    others = Array.new(3) { |number| member(create(:account), "admin#{number}@example.test", role: :administrator) }
-    accounts = others.map { |other| other.accounts.sole }
-    add
-    accounts.first(2).zip(others) { |other, by| add_agent(other, sam.email, by: by) }
-    send_invitations
-    expect(letters(sam.email).size).to eq(3)
+  describe 'the letters of one mailbox' do
+    let(:others) { Array.new(4) { |number| create(:account).tap { |other| member(other, "admin#{number}@example.test", role: :administrator) } } }
 
-    expect(add_agent(accounts.last, sam.email, by: others.last)).to have_http_status(:accepted)
-    expect(logged { send_invitations }).to include("[inclamo invitation] outcome: letter_waits, account: #{accounts.last.id}, user: #{sam.id}\n")
-    expect(letters(sam.email).size).to eq(3)
+    def invite(other, email = sam.email)
+      logged do
+        expect(add_agent(other, email)).to have_http_status(:accepted)
+        send_invitations(due: Time.current)
+      end
+    end
 
-    # The hour is over for the mailbox's places and for the letter.
-    forget_letters
-    send_invitations
-    expect(letters(sam.email).size).to eq(4)
-    say_yes(link_in(letter))
-    expect(member?(accounts.last, sam)).to be(true)
+    def letter_waits?(other)
+      waiting(other).sole['letter_waits']
+    end
+
+    it 'are three in an hour, from all accounts together, and the next waits for its turn' do
+      freeze_time
+      others.first(3).each { |other| invite(other) && travel(10.minutes) }
+      expect(letters(sam.email).size).to eq(3)
+
+      expect(invite(others.last)).to include("[inclamo invitation] outcome: letter_waits, account: #{others.last.id}, user: #{sam.id}\n")
+      expect([letters(sam.email).size, letter_waits?(others.last), letter_waits?(others.first)]).to eq([3, true, false])
+
+      travel 30.minutes - 1.second
+      send_invitations(due: Time.current)
+      expect(letters(sam.email).size).to eq(3)
+      travel 1.second
+      send_invitations(due: Time.current)
+      expect([letters(sam.email).size, letter_waits?(others.last)]).to eq([4, false])
+      say_yes(link_in(letter))
+      expect(member?(others.last, sam)).to be(true)
+    end
+
+    it 'are one in an hour from one account, however often it asks, so another account\'s first letter goes at once' do
+      freeze_time
+      stranger, store = others
+      first = nil
+      ['sam@example.test', 'sam@example.test', 'sam+shop@example.test'].each do |address|
+        invite(stranger, address)
+        first ||= link_in(letter)
+        travel 1.minute
+      end
+      expect(waiting(stranger).pluck('email')).to eq([sam.email])
+      expect(open_invitation(first)).to have_http_status(:ok)
+
+      Inclamo::Invitation.find_by!(account: stranger).destroy!
+      2.times { invite(stranger) }
+      expect(letter_waits?(stranger)).to be(true)
+      invite(store)
+
+      expect(ActionMailer::Base.deliveries.size).to eq(2)
+      expect(letter_waits?(store)).to be(false)
+      travel 1.hour
+      send_invitations(due: Time.current)
+      expect(ActionMailer::Base.deliveries.size).to eq(3)
+    end
+
+    it 'keep their turn, whatever other accounts ask meanwhile' do
+      freeze_time
+      *strangers, store = others
+      strangers.each { |stranger| invite(stranger) }
+      invite(store)
+
+      3.times do
+        travel 15.minutes
+        strangers.each do |stranger|
+          Inclamo::Invitation.where(account: stranger).destroy_all
+          invite(stranger)
+        end
+      end
+      expect(letters(sam.email).size).to eq(3)
+      travel 15.minutes
+      send_invitations(due: Time.current)
+
+      expect(letters(sam.email).size).to eq(6)
+      say_yes(link_in(letters(sam.email).find { |one| text_of(one).include?('admin3@example.test') }))
+      expect(member?(store, sam)).to be(true)
+    end
   end
 
   describe 'a letter that does not go' do

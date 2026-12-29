@@ -106,7 +106,7 @@ module Inclamo
         user = Claim.user_of(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
         set_up = member && @payload.password_setup?
-        claimed = Claim.new(user, name: @payload.admin_name, account: account).call if set_up
+        claimed = Claim.new(user, name: @payload.admin_name).call if set_up
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
                    password_setup_url: (password_link(user) if set_up && (claimed || never_signed_in?(user))))
       end
@@ -127,7 +127,7 @@ module Inclamo
         account.update!(status: :active)
         cancelled = Erasure.cancel!(row)
         row.update!(state: 'active')
-        user, no_password, claimed = administrator(account)
+        user, no_password, claimed = administrator
         membership = AccountUser.find_or_initialize_by(account_id: account.id, user_id: user.id)
         membership.update!(role: :administrator)
         Result.new(row: row, account: account, outcome: 'restored', admin_is_member: true, claimed: claimed, erasure_cancelled: cancelled,
@@ -168,10 +168,9 @@ module Inclamo
         PasswordLink.make(user)
       end
 
-      # The user with that email, or a new confirmed one (NewAccount). `account`
-      # is the store's, when it has one they may be in.
-      def administrator(account = nil)
-        NewAccount.administrator(email: @payload.admin_email, name: @payload.admin_name, account: account)
+      # The user with that email, or a new confirmed one (NewAccount).
+      def administrator
+        NewAccount.administrator(email: @payload.admin_email, name: @payload.admin_name)
       end
 
       # The store's name, language and time zone are used here and never

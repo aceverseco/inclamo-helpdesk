@@ -15,12 +15,11 @@ module Inclamo
       # signs them in yet, so they get a link to set one; and what Claim did.
       # A new user gets a password nobody knows, as one made safe does; no
       # confirmation or invitation letter is sent. Nothing of a known and
-      # confirmed user is touched. `account` is one that is there already and
-      # that the caller lets them into (Claim).
-      def administrator(email:, name:, account: nil)
+      # confirmed user is touched.
+      def administrator(email:, name:)
         user = Claim.user_of(email)
         if user
-          claimed = Claim.new(user, name: name, account: account).call
+          claimed = Claim.new(user, name: name).call
           return [user, claimed.present?, claimed]
         end
 

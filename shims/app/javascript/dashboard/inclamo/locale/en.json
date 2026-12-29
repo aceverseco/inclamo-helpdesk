@@ -2289,11 +2289,15 @@
     "TITLE": "Invited, no answer yet",
     "INTRO": "These people were sent an invitation. They appear in the list above after they accept it.",
     "UNTIL": "The link works until {date}",
+    "LETTER_WAITS": "The letter is still to be sent",
     "SEND_AGAIN": "Send again",
     "WITHDRAW": "Withdraw",
     "WITHDRAWN": "The invitation was withdrawn. Its link no longer works.",
     "LOAD_FAILED": "The invitations could not be loaded. Reload the page to try again.",
     "FAILED": "That did not work. Reload the page and try again."
+  },
+  "CHANGED_ADDRESS": {
+    "LETTER_SENT": "We sent a letter to {email}. Open its link in this browser to finish the change. Until then your old address works."
   },
   "WEBSITE_SIGN_UP": {
     "ACCOUNT_READY": "Your account is ready. Sign in with the password you have."

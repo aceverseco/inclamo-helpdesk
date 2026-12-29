@@ -9,8 +9,7 @@
 #   3. anybody else gave no name: :name_missing, or the helpdesk does not take
 #      their password: :password_refused, by the sign-up page's rules;
 #   4. they are made a user with both, or one nobody confirmed is made safe
-#      first, out of every other account somebody put them in, and they join:
-#      :welcome.
+#      first, and they join: :welcome.
 # 1 is asked again under the lock Chatwoot adds a person under, so of two
 # presses one makes the membership, and all of 4 is done or none of it.
 class Inclamo::Invitation::Answer
@@ -56,7 +55,7 @@ class Inclamo::Invitation::Answer
       outcome = @invitation ? @invitation.obstacle : :gone
       next if outcome
 
-      user, no_password, claimed = Inclamo::Provisioning::NewAccount.administrator(email: @invitation.email, name: @name, account: account)
+      user, no_password, claimed = Inclamo::Provisioning::NewAccount.administrator(email: @invitation.email, name: @name)
       Inclamo::Provisioning::NewAccount.give_password(user, @password) if no_password
       AccountUser.create!(user: user, **@invitation.membership)
       outcome = no_password ? :welcome : :accepted

@@ -150,6 +150,7 @@ RSpec.describe 'Sign-in with Google: before there is a session', type: :request 
 
     it 'is one who never confirmed the email too: made safe, then given the page' do
       user.update_columns(confirmed_at: nil)
+      AccountUser.find_by(user: user, account: account).update!(inviter: account.administrators.first)
 
       sign_in_with_google
 

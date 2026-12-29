@@ -1,7 +1,8 @@
 <script setup>
 // The people the account invited who have not answered yet: the address, the
-// role and the last day of the link. An administrator sends the letter again or
-// withdraws the invitation. Not there when nobody is waited for.
+// role, the last day of the link and whether the letter has not gone yet. An
+// administrator sends it again or withdraws the invitation. Not there when nobody
+// is waited for.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
@@ -46,8 +47,12 @@ const act = async (id, request, said) => {
 const sendAgain = id => act(id, key => InclamoAPI.sendInvitationAgain(key));
 const withdraw = id => act(id, key => InclamoAPI.withdrawInvitation(key), t('WAITING_INVITATIONS.WITHDRAWN'));
 
-const place = ({ role, expires_at: until }) =>
-  `${chatwoot(`AGENT_MGMT.AGENT_TYPES.${role.toUpperCase()}`)} · ${t('WAITING_INVITATIONS.UNTIL', { date: date(until) })}`;
+const place = ({ role, expires_at: until, letter_waits: letterWaits }) =>
+  [
+    chatwoot(`AGENT_MGMT.AGENT_TYPES.${role.toUpperCase()}`),
+    t('WAITING_INVITATIONS.UNTIL', { date: date(until) }),
+    ...(letterWaits ? [t('WAITING_INVITATIONS.LETTER_WAITS')] : []),
+  ].join(' · ');
 
 onMounted(load);
 // The dialog above has just invited somebody (store/modules/agents.js).

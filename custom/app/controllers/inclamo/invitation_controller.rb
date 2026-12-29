@@ -90,18 +90,22 @@ class Inclamo::InvitationController < ActionController::Base
     I18n.with_locale(language) { render 'inclamo/invitation/show', formats: [:html], status: status, locals: page }
   end
 
-  # The account, where somebody is signed in; in any other browser the login
-  # page, which opens the account after the sign-in.
+  # The account, where the person is signed in; in any other browser the login
+  # page, which opens the account after the sign-in. A person who said yes where
+  # another user is signed in is told there that it counted; a link that is only
+  # opened ends nobody's session.
   def go_to_account
-    return go_to_login_page unless Inclamo::Provisioning::EntrySession.user_of(request)
+    signed_in = Inclamo::Provisioning::EntrySession.user_of(request)
+    return go_to_login_page unless signed_in
+    return go_to_login_page(:account_ready) if request.post? && signed_in != (invitation.user || invitation.person)
 
     head :found, location: Inclamo::WebsiteSignUp.first_page(invitation.account_id, made: false)
   end
 
   # In the language of the letter, and with the word that the account is ready
-  # for a person who has a password from this moment on. The login page is not
-  # shown to a browser that keeps a session; one that it still has here is over,
-  # or another user's.
+  # for a person who has a password from this moment on, or said yes where another
+  # user is signed in. The login page is not shown to a browser that keeps a
+  # session; one that it still has here is over, or that other user's.
   def go_to_login_page(word = nil)
     cookies.delete(Inclamo::Provisioning::EntrySession::SESSION_COOKIE, path: '/')
     head :found, location: Inclamo::GoogleSignIn.login_page(word, language: invitation.language, account_id: invitation.account_id)

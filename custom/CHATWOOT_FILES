@@ -127,6 +127,10 @@ e998e5d380d68fdee097092d6a4a4d14dcab5df0 app/javascript/dashboard/routes/dashboa
 # with the inbox's own time zone in its list.
 62c420048d73e551f80bf88a0db0f5f768781f01 app/javascript/dashboard/routes/dashboard/settings/inbox/components/WeeklyAvailability.vue
 
+# The profile page: ours is Chatwoot's component, extended, and signs nobody out
+# who asks for another e-mail address on a hosted installation.
+c794ac7a006379f0055e532d897f7410ad90a2ba app/javascript/dashboard/routes/dashboard/settings/profile/Index.vue
+
 # Screens the workspace redraws, carried whole: each is Chatwoot's component
 # with the workspace's drawing in it (docs/inclamo-product-design.md).
 def75b2a2ae5c6f5d1b033bc7f797d170b076746 app/javascript/dashboard/components-next/sidebar/Sidebar.vue

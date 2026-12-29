@@ -395,7 +395,7 @@ test.describe('An unconfirmed user is made safe before it is given anything', ()
   });
 });
 
-test.describe('Accounts an unconfirmed user never said yes to are left', () => {
+test.describe('Accounts of an unconfirmed user that nobody gave them are left', () => {
   // A colleague of the stranger, in the account the registration made.
   const colleague = () => personApi(registered('colleague').email, registered('colleague').password);
 
@@ -421,13 +421,12 @@ test.describe('Accounts an unconfirmed user never said yes to are left', () => {
     const admin = person('added');
     const added = await addAtOnce({ email: other.admin.email, password: password('adam') }, other.accountId, admin);
     expect(added.confirmed).toBe(false);
-    expect((await other.api.patch(`/api/v1/accounts/${other.accountId}`, { enforce_mfa: true })).status).toBe(200);
 
     const answer = await storeApp.provision(store('added'), { admin });
 
     expect(answer.status).toBe(201);
     const { accounts } = await comesFromShopify(page, store('added'), admin.email, answer.body.account_id);
-    expect(accounts.map(account => [account.id, account.role])).toEqual([[answer.body.account_id, 'administrator']]);
+    expect(Object.fromEntries(accounts.map(account => [account.id, account.role]))).toEqual({ [other.accountId]: 'agent', [answer.body.account_id]: 'administrator' });
   });
 });
 

@@ -55,6 +55,19 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
     expect(kate).to be_nil
   end
 
+  # A field in focus takes the browser to it, past the account and the inviter.
+  it 'opens at its beginning, and once a field was refused at that field, with the reason beside it' do
+    open_invitation(link)
+    expect(page.at_css('[autofocus]')).to be_nil
+
+    { 'password' => { password: 'simple' }, 'name' => { name: '' } }.each do |field, refused|
+      join(**refused)
+      expect(page.css('[autofocus]').pluck('name')).to eq(["invitation[#{field}]"])
+      expect(page.at_css('[autofocus]').parent.at_css('#invitation-notice')).to be_present
+      expect(page.css('#invitation-notice').size).to eq(1)
+    end
+  end
+
   it 'asks a person who signs in here already for neither' do
     member(create(:account), email)
 
@@ -144,17 +157,16 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
       expect(response.body).not_to include('Somebody Else')
     end
 
-    it 'is made safe by the yes, and is a member of no other account' do
+    it 'is made safe by the yes, and stays where they were added before' do
       key = user.access_token.token
       user.enable_two_factor!
       user.update!(otp_required_for_login: true)
-      other.update!(enforce_mfa: true)
 
       join
 
       expect(response.location).to eq("/app/login?error=account-ready&locale=en&sso_account_id=#{account.id}")
       expect(user.reload).to have_attributes(name: 'Kate Colleague', confirmed?: true, mfa_enabled?: false)
-      expect(user.accounts).to contain_exactly(account)
+      expect(user.accounts).to contain_exactly(account, other)
       expect(AccessToken.find_by(token: key)).to be_nil
       expect(sign_in_with(old_password)).to have_http_status(:unauthorized)
       expect(sign_in_with(password)).to have_http_status(:ok)
@@ -187,6 +199,36 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
       expect(response.location).to eq("/app/login?locale=en&sso_account_id=#{account.id}")
       expect(stored(kate)).to eq(before)
       expect(kate.accounts).to contain_exactly(own, account)
+    end
+  end
+
+  describe 'a person whose user is deleted while the invitation waits' do
+    let(:agency) { create(:account) }
+    let!(:user) { member(agency, email, name: 'Kate of the agency') }
+
+    it 'is asked as a new person when the last account they had removed them' do
+      link
+      remove_agent(agency, user, by: member(agency, 'agency@example.test', role: :administrator))
+      perform_enqueued_jobs(only: Inclamo::RemovedAgentJob)
+      expect(kate).to be_nil
+
+      expect(waiting(account, by: admin).pluck('email')).to eq([email])
+      open_invitation(link)
+      expect(page.at_css("[name='invitation[name]']")['value']).to eq('Kate of the boss')
+      join
+
+      expect(kate).to have_attributes(name: 'Kate Colleague', confirmed?: true)
+      expect(kate.accounts).to contain_exactly(account)
+    end
+
+    it 'has no invitation any more when they deleted it themselves' do
+      link
+      delete '/auth', headers: user.create_new_auth_token, as: :json
+      expect([response.status, kate]).to eq([200, nil])
+
+      expect(waiting(account, by: admin)).to be_empty
+      expect(join).to have_http_status(:gone)
+      expect(kate).to be_nil
     end
   end
 
