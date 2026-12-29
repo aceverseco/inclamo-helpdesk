@@ -152,6 +152,8 @@ namespace :api, defaults: { format: 'json' } do
             # The merchant's personas, read and switched through the AI service (docs/ai-connector.md §1.6).
             get 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#show'
             put 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#update'
+            # The AI service says that it can take no voice calls, or can again (docs/ai-connector.md §5.8).
+            put 'voice', to: '/api/v1/accounts/inclamo/ai_voice#update'
             scope 'conversations/:conversation_id', controller: '/api/v1/accounts/inclamo/ai_conversations' do
               get 'messages', action: :messages
               post 'reply', action: :reply

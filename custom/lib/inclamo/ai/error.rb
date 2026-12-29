@@ -75,6 +75,17 @@ module Inclamo
         end
       end
 
+      # The AI service answered 409: no call can be taken now, whoever asks.
+      # `available_at` is the moment it named, or nil without one that reads.
+      class VoiceNotNow < VoiceUnavailable
+        attr_reader :available_at
+
+        def initialize(message = nil, reason: 'refused', available_at: nil)
+          @available_at = available_at
+          super(message, reason: reason)
+        end
+      end
+
       # The AI service answered 429: a cap, and when to try again, in seconds.
       class VoiceCapped < Error
         attr_reader :retry_after

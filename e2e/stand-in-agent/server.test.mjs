@@ -422,6 +422,56 @@ test("gives a voice session for an inbox of the connection, with the bot's token
   assert.ok(!JSON.stringify(log).includes('203.0.113.7'), 'the log keeps the visitor address');
 });
 
+test('says "not now" to a voice session with the moment it is told, or stays silent', async () => {
+  const { connection_id: id } = await connect();
+  const ask = () => post(`/connections/${id}/voice-sessions`, { contract: 1, inbox_id: 3, visitor: { ip: '203.0.113.7' } }, { Authorization: `Bearer ${token}` });
+
+  await post('/__e2e/voice', { mode: 'not_now', available_at: '2027-02-01T00:00:00Z' });
+  const named = await ask();
+  await post('/__e2e/voice', { mode: 'not_now', error: 'not_served' });
+  const unnamed = await ask();
+  await post('/__e2e/voice', { mode: 'silent', delay_ms: 200 });
+  const started = Date.now();
+  const silent = await ask();
+  await post('/__e2e/voice', {});
+
+  assert.deepEqual([named.status, named.body.error, named.body.available_at], [409, 'allowance_used', '2027-02-01T00:00:00Z']);
+  assert.deepEqual([unnamed.status, unnamed.body.error, 'available_at' in unnamed.body], [409, 'not_served', false]);
+  assert.equal(silent.status, 503);
+  assert.ok(Date.now() - started >= 190, 'the answer came at once');
+  assert.equal((await ask()).status, 201);
+});
+
+test("tells the helpdesk whether voice calls can be taken, with the account's token or another account's, also before it refuses a session", async () => {
+  const { connection_id: id } = await connect();
+  const { account_id: accountId } = await (await fetch(`${agentUrl}/__e2e/connection`)).json();
+  const off = { available: false, until: '2027-02-01T00:00:00Z', reason: 'allowance_used' };
+  const told = () => calls.filter(call => call.method === 'PUT' && call.url.endsWith('/inclamo/ai/voice'));
+  const before = told().length;
+
+  const { body: pairing } = await post('/__e2e/tokens', {});
+  await post('/connections', {
+    contract: 1, helpdesk_url: helpdeskUrl, account: { id: 909, name: 'Neighbour' }, bot: { id: 9, access_token: 'token-of-the-neighbour', secret }, inbox_ids: [5],
+  }, { Authorization: `Bearer ${pairing.token}` });
+
+  const answer = await post('/__e2e/voice-state', { account_id: accountId, message: off });
+  await post('/__e2e/voice-state', { account_id: accountId, as_account_id: 909, message: off });
+  await post('/__e2e/voice', { mode: 'not_now', meanwhile: { available: true } });
+  const refused = await post(`/connections/${id}/voice-sessions`, { contract: 1, inbox_id: 3, visitor: { ip: '203.0.113.7' } }, { Authorization: `Bearer ${token}` });
+  await post('/__e2e/voice', {});
+
+  assert.equal(answer.body.status, 200);
+  assert.equal(refused.status, 409);
+  const [first, stranger, second] = told().slice(before);
+  assert.deepEqual(first, { method: 'PUT', url: `/api/v1/accounts/${accountId}/inclamo/ai/voice`, token, body: { contract: 1, ...off } });
+  assert.deepEqual([stranger.url, stranger.token], [first.url, 'token-of-the-neighbour']);
+  assert.deepEqual([second.token, second.body], [token, { contract: 1, available: true }]);
+  assert.equal(told().length, before + 3);
+  const log = (await (await fetch(`${agentUrl}/__e2e/log`)).json()).log.filter(entry => entry.connection_id === id);
+  assert.deepEqual(log.slice(-3).map(entry => entry.outcome ?? entry.available), [false, 'not_now', true]);
+  assert.ok(!JSON.stringify(log).includes(token), 'the log keeps the token');
+});
+
 test("lists and switches the personas of the connection's agents by the AI service's rules, with the bot's token", async () => {
   const { connection_id: id } = await connect();
   const auth = (bearerToken = token) => ({ Authorization: `Bearer ${bearerToken}` });

@@ -16,9 +16,17 @@ itself is in [the contract](behavior/interface-language/spec.md).
 | `shims/app/javascript/dashboard/inclamo/locale/en.json` | Every text of our screens, in English |
 | `shims/app/javascript/dashboard/inclamo/locale/uk.json` | The same keys in Ukrainian |
 | `shims/app/javascript/dashboard/inclamo/locale/uk.rules.json` | Words the Ukrainian glossary rules out, and the keys allowed to stay as in English |
+| `shims/app/javascript/widget/inclamo/locale/en.json` | The website widget's own texts (the voice button and panel), in English |
+| `shims/app/javascript/widget/inclamo/locale/uk.json` | The same keys in Ukrainian |
 
 Chatwoot's own screens take their words from Chatwoot's dictionaries, which this
 repository does not change.
+
+The website widget speaks the widget's language, not the staff member's. Its own
+texts are added to the widget's dictionary (vue-i18n) by
+`shims/app/javascript/widget/inclamo/i18n.js`; a widget in a language without
+them shows them in English, the widget's fallback. The same check holds them to
+the same rules and the same glossary.
 
 ## Changing or adding a text
 
@@ -62,7 +70,10 @@ a text gives three forms; a text with two forms reads as it always did.
 3. If the language has more than two forms of a counted word and Chatwoot's
    texts should follow them, add its rule in `inclamo/plural.js`.
 4. Optionally add `locale/<code>.rules.json` with the words to rule out.
-5. Run `node scripts/check-ui-strings.mjs` and the component tests.
+5. For the website widget, add `widget/inclamo/locale/<code>.json` with every key
+   of its `en.json` and import it in `widget/inclamo/i18n.js`, with the widget's
+   code for the language.
+6. Run `node scripts/check-ui-strings.mjs` and the component tests.
 
 Dates, times and money on our screens are written by `Intl` for the interface
 language; nothing has to be added for them.

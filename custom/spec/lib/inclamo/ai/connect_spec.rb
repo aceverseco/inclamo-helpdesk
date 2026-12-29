@@ -88,6 +88,16 @@ RSpec.describe Inclamo::Ai::Connect do
       expect(account.inboxes.where(name: 'Phone').count).to eq(1)
     end
 
+    it 'starts with voice available, whatever the AI service of an earlier connection said' do
+      first = connect
+      Inclamo::AiConnection.find(first.id).update!(state: 'disconnected', voice_off: true, voice_off_until: 1.month.from_now, voice_off_reason: 'paused')
+      Inclamo::Ai.remove_bot(AgentBot.find(first.agent_bot_id))
+
+      connect
+
+      expect(first.reload).to have_attributes(state: 'connected', voice_off: false, voice_off_until: nil, voice_off_reason: nil)
+    end
+
     it 'refuses an account that is connected already, without asking the AI service' do
       connect
       WebMock.reset_executed_requests!
