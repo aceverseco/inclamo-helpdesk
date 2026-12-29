@@ -75,11 +75,13 @@ module Inclamo
           return false if key && (key.sent? || key.created_at <= part.created_at)
           return false if message.written_at.nil? || !shops?(message)
 
-          window(part).cover?(message.written_at) && !@authors.anothers?(message, part.created_at)
+          in_time?(part, message) && !@authors.anothers?(message, part.created_at)
         end
 
+        # One that a reading could not file yet, because the platform only named it,
+        # is not here.
         def unknown(messages)
-          here = @thread.message_keys.where(external_id: messages.map(&:external_id)).pluck(:external_id).to_set
+          here = @thread.message_keys.where(external_id: messages.map(&:external_id)).reject(&:tried?).to_set(&:external_id)
           messages.uniq(&:external_id).select { |one| here.exclude?(one.external_id) && !one.unreadable && one.written_at && shops?(one) }
         end
 
@@ -119,6 +121,7 @@ module Inclamo
         def take!(key, message)
           said = key.waiting? && message.delivery.nil? ? {} : Parts.verdict(@adapter, message.delivery, message.reason)
           known = key.pending? ? Inclamo::MarketplaceMessageKey::GUESSED : Inclamo::MarketplaceMessageKey::SHOWN
+          @thread.message_keys.tried.where(external_id: message.external_id).delete_all
           key.update!(kind: 'sent', external_id: message.external_id, known_by: known, **said)
           @under << [message, key.created_at] unless @authors.other_side?(message)
           key.chatwoot_message_id
@@ -133,14 +136,15 @@ module Inclamo
         # owner of its key, who has written in the cabinet before: his words are
         # ours where they came at the moment ours left, and in doubt after it.
         def taken_for?(part, message)
-          return false unless window(part).cover?(message.written_at)
+          return false unless in_time?(part, message)
           return true if @adapter.author_roles?
           return !@authors.anothers?(message, part.created_at) if part.sent?
 
           names = @authors.names_of_replies(part.created_at)
           return names.include?(message.author_id) if names.any?
 
-          (message.written_at - part.created_at).abs <= IN_FLIGHT || !@authors.other_side?(message)
+          at_that_moment = !message.undated && (message.written_at - part.created_at).abs <= IN_FLIGHT
+          at_that_moment || !@authors.other_side?(message)
         end
 
         # What the platform said it took comes before what it may have taken. One
@@ -148,6 +152,11 @@ module Inclamo
         def candidates(messages, shown)
           sent = own.sent.where(created_at: (messages.map(&:written_at).min - ANSWERED)..).order(:id)
           sent.select { |key| key.external_id.nil? || (key.known_by.nil? && shown.exclude?(key.external_id)) } + own.uncertain.order(:id).to_a
+        end
+
+        # A message the platform does not date may be of any time.
+        def in_time?(key, message)
+          message.undated || window(key).cover?(message.written_at)
         end
 
         def window(key)

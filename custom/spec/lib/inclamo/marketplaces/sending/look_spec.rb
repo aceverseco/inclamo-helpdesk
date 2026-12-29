@@ -82,9 +82,62 @@ RSpec.describe Inclamo::Marketplaces::Sending::Look do
 
   it 'does not stop for what cannot be read: it may be no answer' do
     message = answer
-    market.write('101:7', nil, author: :shop, unreadable: true)
+    market.write('101:7', nil, author: :system, unreadable: true)
 
     expect(leave(message)).to be_sent
+  end
+
+  it 'does not send it when what cannot be read is of the shop: it is not known what was answered' do
+    message = answer
+    market.write('101:7', nil, author: :shop, unreadable: true)
+
+    expect(leave(message)).to have_attributes(status: 'failed', external_error: start_with('We could not read the dialog on Test Market'))
+    expect(conversation.reload).to be_open
+  end
+
+  it 'does not stop for one of the shop that could not be read and was passed over before' do
+    market.write('101:7', nil, author: :shop, unreadable: true)
+    4.times do
+      travel(16.minutes)
+      poll
+    end
+    expect(shown.last).to eq(['activity', '[One message could not be read. See it on Test Market.]'])
+
+    conversation.reload.update!(status: :pending)
+    expect(leave(answer)).to be_sent
+  end
+
+  # Its time is only a place among the others: here before the question.
+  describe 'what the shop wrote at a time the platform does not tell' do
+    def undated(text = 'It is sold')
+      market.write('101:7', text, author: :shop, at: asked_at - 5.minutes, undated: true)
+    end
+
+    it 'stops it, unless that was here before the reply' do
+      undated('We are open')
+      poll
+      conversation.reload.update!(status: :pending)
+      expect(leave(answer('One'))).to be_sent
+
+      message = answer('Two')
+      undated
+      expect(leave(message)).to have_attributes(status: 'failed', external_error: start_with('The shop has already answered'))
+    end
+
+    it 'stops it while that is still tried to be filed, and not where it was left out or gone before' do
+      allow(Inclamo::Marketplaces::Filing).to receive(:call).and_return(false)
+      key = thread.message_keys.create!(kind: 'received', external_id: undated)
+      refused = answer
+      expect(leave(refused)).to have_attributes(status: 'failed', external_error: start_with('The shop has already answered'))
+
+      %w[past gone].each do |reason|
+        key.update!(kind: 'skipped', reason: reason)
+        expect(leave(answer(reason))).to be_sent
+      end
+      # It was not known yet when that one was written.
+      key.update!(created_at: refused.created_at + 1.second)
+      expect(retry!(refused)).to be_failed
+    end
   end
 
   it 'stops for whoever a message says is of the shop, also where the platform does not say it' do

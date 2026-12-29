@@ -239,6 +239,26 @@ export async function connectedAtOlx(context, api, seller) {
   return connection;
 }
 
+// monomarket, where a dialog is a request of its support, who is the author of a
+// message unless the shop is: `buyerWrites` is the support writing. A key has the
+// rights write, none or revoked. A reading goes through the open requests, page by
+// page; the check of a key asks for one request, and some readings look for the
+// closed ones too.
+export const monomarket = {
+  ...marketplace('monomarket', { listing: ({ call, query }) => call === 'list' && query.status !== 'CLOSED' && query.limit !== '1', lists: { call: 'list' } }),
+  // The support closed the request. From then on it takes no message.
+  close: thread => control('POST', 'monomarket/close', { thread }),
+  // The shop opened it again in monomarket's cabinet, with a message: { ids }.
+  reopen: (thread, text, fields = {}) => control('POST', 'monomarket/reopen', { thread, text, ...fields }),
+  // The request is not among those of the shop any more.
+  remove: thread => control('POST', 'monomarket/remove', { thread }),
+  // No rules, the usual settings, and nothing counted against a limit.
+  reset: async () => {
+    await monomarket.next();
+    return control('POST', 'monomarket/reset', {});
+  },
+};
+
 // A shop with dialogs of `buyers` different buyers, which is what tells whose
 // key it is on Prom: { id, name, key, threads }. They are of earlier days, so
 // they open no conversation.
@@ -281,8 +301,10 @@ export const connectionOf = async (api, id) => (await listOf(api)).connections.f
 // one, and how each site is read.
 export const apartFromReading = ({ last_success_at: _, sites, ...connection }) => ({ ...connection, sites: sites.map(({ key, title }) => ({ key, title })) });
 
-// Asks the API to connect a shop of the stand-in: { status, body }.
-export const ask = (api, { name, key }, path = CONNECTIONS, platform = 'prom') => api.post(path, { platform, name, credentials: { token: key } });
+// Asks the API to connect a shop of the stand-in: { status, body }. `until` is
+// the day its key ends, "2027-01-02", where the platform's form asks for it.
+export const ask = (api, { name, key, until }, path = CONNECTIONS, platform = 'prom') =>
+  api.post(path, { platform, name, credentials: { token: key }, ...(until && { credential_expires_on: until }) });
 
 // A shop connected before the test's own steps begin.
 export async function connected(api, shop, platform = 'prom') {

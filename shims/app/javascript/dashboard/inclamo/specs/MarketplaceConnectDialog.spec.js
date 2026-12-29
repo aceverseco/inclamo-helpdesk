@@ -154,9 +154,10 @@ it.each(Object.entries(ON_EPICENTR))('says what a key of Epicentr may not read, 
   expect(text('error')).toBe(words.rightMissing);
 });
 
-// A country is refused only before a sign-in: MarketplaceSignIn.spec.js.
+// A country is refused only before a sign-in: MarketplaceSignIn.spec.js; a day
+// where a key lives so many days at most: Monomarket.spec.js.
 it('has a text for every refusal it is tested with, and no other', () => {
-  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual([...Object.keys(WORDS.en.errors), 'country_not_offered'].sort()));
+  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual([...Object.keys(WORDS.en.errors), 'country_not_offered', 'day_impossible'].sort()));
 });
 
 describe.each(Object.entries(WORDS))('connecting a shop (%s)', (language, words) => {

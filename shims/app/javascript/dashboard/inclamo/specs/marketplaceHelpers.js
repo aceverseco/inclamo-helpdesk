@@ -67,6 +67,7 @@ export const shop = (overrides = {}) => ({
   inbox_id: 9,
   inbox_name: 'Prom.ua · Example Lamps',
   credential_expires_on: null,
+  key_ends_in_days: null,
   connected_at: '2026-12-01T10:00:00Z',
   disconnected_at: null,
   last_success_at: null,

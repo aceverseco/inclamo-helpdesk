@@ -1,5 +1,5 @@
 import { setLanguage } from '../i18n';
-import { counterpartText, dayText, daysUntil, editedOn, endNotice, explain, explainProblem, fieldLabel, marketplacesApi, platformName, subjectText, writtenOn } from '../marketplaces';
+import { counterpartText, dayText, editedOn, endNotice, explain, explainProblem, fieldLabel, marketplacesApi, platformName, subjectText, writtenOn } from '../marketplaces';
 import en from '../locale/en.json';
 import uk from '../locale/uk.json';
 import { other, prom, startHelpdesk } from './marketplaceHelpers';
@@ -34,17 +34,12 @@ describe('marketplace calls', () => {
 });
 
 describe('the day a key ends', () => {
-  // The last minutes of a day and its first ones, by the administrator's clock.
-  it.each([[new Date(2026, 11, 28, 23, 59)], [new Date(2026, 11, 28, 0, 1)]])('is counted in days of the calendar at %s', now => {
-    vi.useFakeTimers({ toFake: ['Date'], now });
+  // The browser may be in another day than the marketplace.
+  it('is as far away as the helpdesk says, whatever day it is here', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 28, 23, 59) });
 
-    expect(['2027-01-12', '2027-01-11', '2026-12-29', '2026-12-28', '2026-12-27'].map(daysUntil)).toEqual([15, 14, 1, 0, -1]);
-  });
-
-  it('is counted right across the change to summer time', () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 2, 20, 12) });
-
-    expect(daysUntil('2027-04-03')).toBe(14);
+    expect(endNotice({ credential_expires_on: '2027-01-03', key_ends_in_days: 5 })).toBe('The key ends in 5 days. Enter a new key or a new date.');
+    expect([{ credential_expires_on: '2026-12-29', key_ends_in_days: null }, { credential_expires_on: '2026-12-29' }].map(endNotice)).toEqual(['', '']);
   });
 
   it('is written as the same day wherever the administrator is', () => {
@@ -54,10 +49,9 @@ describe('the day a key ends', () => {
   });
 
   it('takes the Ukrainian form of its number', () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 1, 12) });
     setLanguage('uk');
 
-    expect(['2026-12-03', '2026-12-06', '2026-12-12'].map(day => endNotice(day).split('.')[0])).toEqual(['Ключ діє ще 2 дні', 'Ключ діє ще 5 днів', 'Ключ діє ще 11 днів']);
+    expect([2, 5, 11].map(days => endNotice({ key_ends_in_days: days }).split('.')[0])).toEqual(['Ключ діє ще 2 дні', 'Ключ діє ще 5 днів', 'Ключ діє ще 11 днів']);
   });
 });
 
@@ -97,9 +91,9 @@ describe('the name of a marketplace', () => {
   });
 
   it("goes with its own words for who writes there, else the common ones", () => {
-    expect(counterpartText('epicentr', 'platform_operator')).toMatch(/^An operator of Epicentr's call centre writes here, not the buyer\./);
-    expect(counterpartText('prom', 'buyer')).toBe('Buyers write here.');
-    expect(counterpartText('unknown', 'platform_support')).toBe("The marketplace's support writes here, not the buyer.");
+    expect(counterpartText({ key: 'epicentr', counterpart: 'platform_operator' })).toMatch(/^An operator of Epicentr's call centre writes here, not the buyer\./);
+    expect(counterpartText({ platform: 'prom', counterpart: 'buyer' })).toBe('Buyers write here.');
+    expect(counterpartText({ platform: 'unknown', counterpart: 'platform_support' })).toBe("The marketplace's support writes here, not the buyer.");
   });
 });
 

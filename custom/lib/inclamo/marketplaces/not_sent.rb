@@ -16,7 +16,8 @@ module Inclamo
     # sentence of ours. `because` is the NotSent of the part that failed, or of
     # what kept a reply from being looked for (:unknown); it is said first. Where
     # a part has arrived, or may have, a sentence that says that nothing was sent
-    # has another in its place: replies.rest.<code>.
+    # has another in its place: replies.rest.<code>. A platform the common
+    # sentence does not fit has its own: platforms.<its key>.replies.<code>.
     class NotSent < StandardError
       SCOPE = 'inclamo.marketplaces'
       # The most that is shown of a platform's words and of a file's name.
@@ -55,6 +56,7 @@ module Inclamo
           case error
           when Error::Unauthorized then :not_connected
           when Error::Forbidden then forbidden(error, adapter_class)
+          when Error::OverBudget then :over_budget
           when Error::EgressBlocked then [:address_blocked, { ends_at: error.retry_after&.seconds&.from_now }]
           when Error::Throttled then [:slow_down, { minutes: minutes(error.retry_after) }]
           when Error::ThreadClosed then :closed
@@ -100,11 +102,12 @@ module Inclamo
       end
 
       # `rest`: a part of the reply has arrived. `zone`: the clock a time is told
-      # by; without one the time says that it is of UTC.
-      def sentence(locale, rest: false, zone: nil)
+      # by; without one the time says that it is of UTC. `on`: the adapter's class,
+      # for the platform's own words and its name in the language.
+      def sentence(locale, rest: false, zone: nil, on: nil)
         keys = [key, :other].flat_map { |one| [("rest.#{one}" if rest), one] }.compact
-        own = keys.lazy.filter_map { |one| words(one, locale, zone) }.first
-        because = details[:because]&.sentence(locale, rest: true, zone: zone)
+        own = keys.lazy.filter_map { |one| words(one, locale, zone, on) }.first
+        because = details[:because]&.sentence(locale, rest: true, zone: zone, on: on)
         return own unless because
 
         "#{because}#{'.' unless because.match?(/[.!?…]\z/)} #{own}"
@@ -128,10 +131,13 @@ module Inclamo
       end
 
       # In English where the account's language has none of ours.
-      def words(key, locale, zone = nil)
-        [locale, :en].each do |language|
-          said = I18n.t("#{SCOPE}.replies.#{key}", locale: language, default: nil)
-          return I18n.interpolate(said, time: time(zone), platform: platform(said, language), **named(language)) if said.is_a?(String)
+      def words(key, locale, zone = nil, on = nil)
+        paths = [("#{SCOPE}.platforms.#{on.key}.replies.#{key}" if on), "#{SCOPE}.replies.#{key}"].compact
+        [locale, :en].product(paths).each do |language, path|
+          said = I18n.t(path, locale: language, default: nil)
+          next unless said.is_a?(String)
+
+          return I18n.interpolate(said, time: time(zone), platform: name_in(said, language, on), **named(language))
         end
         nil
       end
@@ -142,9 +148,12 @@ module Inclamo
           limit: details[:limit], minutes: details[:minutes], sent: details[:sent], total: details[:total] }
       end
 
-      def platform(sentence, locale)
-        title = details[:platform] || I18n.t("#{SCOPE}.replies.marketplace", locale: locale, default: 'the marketplace')
-        Marketplaces.name_for(sentence, locale, title)
+      # A dialog of one of the platform's sites is named by that site.
+      def name_in(sentence, locale, on)
+        given = details[:platform]
+        return on.title_for(sentence, locale) if on && (given.nil? || given == on.title)
+
+        given || I18n.t("#{SCOPE}.replies.marketplace", locale: locale, default: 'the marketplace')
       end
 
       def time(zone)

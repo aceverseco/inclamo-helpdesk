@@ -587,7 +587,7 @@ the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the 
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
 `"whatsapp"` for a conversation of a WhatsApp number (§5.7), the marketplace's
-name, such as `"prom"`, `"bigl"` or `"rozetka"`, for a conversation of a shop on a
+name, such as `"prom"`, `"bigl"` or `"monomarket"`, for a conversation of a shop on a
 marketplace (§5.8), and `null` for every other conversation. More values will come: treat a
 `channel` you do not know as an ordinary chat. A marketplace's conversation has
 three more fields, `counterpart`, `subject` and `channel_rules` (§5.8).
@@ -1049,9 +1049,13 @@ WhatsApp message does not hold for it: the conversation stays as it is.
 An account may connect its shops on marketplaces
 ([marketplaces.md](marketplaces.md)). Each shop has an API inbox of its own, and
 each dialog of the shop there is one conversation of that inbox. The helpdesk
-reads the platform, so a message arrives some seconds after it was written, on OLX
-up to two minutes and on Epicentr some minutes, with the platform's time in
-`created_at`. §5.1 answers for such a conversation:
+reads the platform, so a message arrives some time after it was written: within a
+minute on Prom.ua, up to two minutes on Bigl, OLX and Rozetka, some two or three on
+monomarket and some minutes on Epicentr, and later in a shop with many orders or
+requests ([marketplaces.md](marketplaces.md)). `created_at` is the platform's time.
+monomarket may not tell when a message was written: then `created_at` is the time the
+helpdesk read it at, or that of the message after it. §5.1 answers for such a
+conversation:
 
 ```json
 {
@@ -1064,11 +1068,17 @@ up to two minutes and on Epicentr some minutes, with the platform's time in
 
 | Field | Meaning |
 | --- | --- |
-| `channel` | the marketplace: `prom` (Prom.ua), `bigl` (Bigl), `olx` (OLX), `rozetka` (Rozetka) or `epicentr` (Epicentr); a shop on Prom has dialogs of two sites in one inbox, `prom` and `bigl`. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
-| `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one. On Epicentr it is always `platform_operator`: an operator of its call centre writes about an order, in the comments of that order, and passes on to the buyer what is needed of your answer. The buyer does not see it |
+| `channel` | the marketplace: `prom` (Prom.ua), `bigl` (Bigl), `olx` (OLX), `rozetka` (Rozetka), `epicentr` (Epicentr) or `monomarket` (monomarket's support); a shop on Prom has dialogs of two sites in one inbox, `prom` and `bigl`. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
+| `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one. On Epicentr it is always `platform_operator`: an operator of its call centre writes about an order, in the comments of that order, and passes on to the buyer what is needed of your answer. The buyer does not see it. On monomarket it is always `platform_support` |
 | `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. On Prom the address is the shop's own page of it: it is not for the buyer. On OLX it is the advert the buyer wrote about. On Epicentr it is the order, without an address. `null` when the platform names nothing |
 | `channel_rules` | what the platform takes in a reply: `text_limit` characters in one message; whether `links` (web addresses, domains) and `contacts` (phone numbers, email addresses) are allowed; `forbidden`, the signs it refuses, each of one character or more. `null` for a marketplace this version of the helpdesk no longer knows |
 
+- **On monomarket the platform's support writes**, not a buyer: `counterpart` is
+  `platform_support`, for every conversation of the channel. The support asks the shop about
+  an order or a buyer, and no buyer reads the answer. `subject` names the order or the
+  product with the title of the request, or the request itself (`ticket`). When the support
+  closes the request, the conversation gets a line that says so and stays open; a reply sent
+  after that is not taken (§5.4).
 - **What the past is.** The conversation of a dialog that is older than the
   connection begins with its last messages. They give no events: read them with
   §5.1 at your first turn.

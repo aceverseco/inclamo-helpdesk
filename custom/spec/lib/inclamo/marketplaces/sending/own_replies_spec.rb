@@ -74,6 +74,24 @@ RSpec.describe Inclamo::Marketplaces::Sending::OwnReplies do
       expect(conversation.reload).to be_pending
     end
 
+    # Tried, and not here: the answer says that it is ours.
+    it 'is so when a reading before its answer could not file it yet' do
+      sending.turns << lambda { |id|
+        market.mend(id, unreadable: true)
+        poll
+        market.mend(id)
+      }
+
+      leave(message)
+      expect(message).to have_attributes(status: 'sent', source_id: 'm2', external_error: nil)
+
+      travel(16.minutes)
+      poll
+      expect(after_the_question).to eq([['outgoing', 'Yes, it is']])
+      expect(conversation.reload).to be_pending
+      expect(thread.reload).not_to be_waiting
+    end
+
     it 'waits for its answer where the platform shows it in other words' do
       sending.shows = ->(text) { "#{text} :)" }
       sending.turns << ->(_id) { poll }
@@ -132,6 +150,22 @@ RSpec.describe Inclamo::Marketplaces::Sending::OwnReplies do
 
     expect(message.reload.source_id).to be_nil
     expect(keys_of(message)).to eq([[1, 'pending', 1]])
+  end
+
+  it 'that nobody answered for is known once it can be read, though a reading has tried to file it' do
+    sending.turns << lost
+    message = leave(reply)
+    market.mend('m2', unreadable: true)
+    poll
+    expect(thread.message_keys.tried.pluck(:external_id)).to eq(['m2'])
+
+    market.mend('m2')
+    travel(16.minutes)
+    poll
+
+    expect(after_the_question).to eq([['outgoing', 'Yes, it is']])
+    expect(message.reload).to have_attributes(status: 'sent', source_id: 'm2', external_error: nil)
+    expect(thread.reload).not_to be_waiting
   end
 
   # The platform had it when it answered: what comes later is somebody else's.
@@ -221,6 +255,18 @@ RSpec.describe Inclamo::Marketplaces::Sending::OwnReplies do
 
       expect(thread.reload).to be_waiting
     end
+  end
+
+  # Its time is then no more than when it was read.
+  it 'may be any message the platform does not date, while its fate is open' do
+    sending.turns << errors::Timeout.new
+    keys = Inclamo::MarketplaceMessageKey.parts_of(leave(reply).id)
+    dated = Inclamo::Marketplaces::Values::RemoteMessage.new(external_id: 'm9', author: :shop, text: 'In other words', label: nil, files: [],
+                                                             written_at: 1.hour.from_now, edited_at: nil, delivery: nil, reason: nil, subject: nil)
+    own = described_class.new(thread.reload, Inclamo::Marketplaces.adapter_class(shop.platform))
+
+    expect(own.hidden_among?([dated.with(undated: true)], keys)).to be(true)
+    expect(own.hidden_among?([dated], keys)).to be(false)
   end
 
   it 'does not hide what the buyer wrote before it' do

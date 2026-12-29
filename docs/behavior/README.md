@@ -52,6 +52,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [meta-human-agent](meta-human-agent/spec.md)
 - [meta-page-connection](meta-page-connection/spec.md)
 - [meta-post-bindings](meta-post-bindings/spec.md)
+- [monomarket-support](monomarket-support/spec.md)
 - [olx-chat](olx-chat/spec.md)
 - [olx-connection](olx-connection/spec.md)
 - [order-creation](order-creation/spec.md)

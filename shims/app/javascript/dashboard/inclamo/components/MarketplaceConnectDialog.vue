@@ -29,6 +29,8 @@ const idOf = name => `inclamo-marketplaces-field-${name}`;
 const DAY = 'credential_expires_on';
 // Which field a refusal is about; the others leave the focus on the button.
 const ABOUT_THE_KEY = ['key_refused', 'another_shop'];
+// The refusal of these names the field itself.
+const ABOUT_A_FIELD = ['field_missing', 'day_impossible'];
 
 const dialog = ref(null);
 const frame = ref(null);
@@ -68,6 +70,8 @@ const hintOf = part => {
 };
 const place = computed(() => hintOf('KEY_PLACE'));
 const also = computed(() => hintOf('KEY_ALSO'));
+// How the platform's cabinet calls the day the key ends.
+const dayNote = computed(() => hintOf('DAY_NOTE'));
 const title = computed(() =>
   shop.value ? t('MARKETPLACES.FORM.KEY_OF', { action: keyAction(shop.value, platform.value), shop: shop.value.name }) : t('MARKETPLACES.CONNECT')
 );
@@ -159,7 +163,7 @@ const submit = async () => {
     if (!has(`MARKETPLACES.ERRORS.${error}`)) emit('unsure');
     // Whoever has left the dialog is told where they are.
     if (asked !== opening) useAlert(explain(failure, about));
-    else if (error === 'field_missing') show(explain(failure, about), field === dayAsked.value?.name ? DAY : field);
+    else if (ABOUT_A_FIELD.includes(error)) show(explain(failure, about), field === dayAsked.value?.name ? DAY : field);
     else show(explain(failure, about), ABOUT_THE_KEY.includes(error) ? fields.value[0]?.name : '');
   } finally {
     if (asked === opening) saving.value = false;
@@ -190,7 +194,7 @@ defineExpose({ open });
               </select>
             </template>
             <p v-else class="mb-0 font-medium" data-testid="inclamo-marketplaces-platform-name">{{ platformName(platform) }}</p>
-            <p v-if="platform" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-form-counterpart">{{ counterpartText(platform.key, platform.counterpart) }}</p>
+            <p v-if="platform" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-form-counterpart">{{ counterpartText(platform) }}</p>
           </div>
           <div class="flex flex-col gap-1.5">
             <label :for="idOf('name')" class="!mb-0">{{ fieldLabel(platform, 'name') }}</label>
@@ -229,7 +233,10 @@ defineExpose({ open });
         </div>
 
         <div v-if="dayAsked" class="flex flex-col gap-1.5">
-          <label :for="idOf(DAY)" class="!mb-0">{{ label(dayAsked) }}</label>
+          <label :for="idOf(DAY)" class="!mb-0">
+            {{ label(dayAsked) }}
+            <span v-if="dayNote" class="font-normal text-n-slate-11">{{ dayNote }}</span>
+          </label>
           <Input
             :id="idOf(DAY)"
             v-model="day"

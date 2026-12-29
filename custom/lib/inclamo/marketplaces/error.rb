@@ -53,6 +53,11 @@ module Inclamo
       # has nothing against it. `retry_after` is the rest of the minute.
       class OverBudget < Throttled; end
 
+      # The same for one method of the platform (MethodBudget). `retry_after` is
+      # when the first of its calls is a minute old: no minute of the clock, and
+      # another time for each shop.
+      class MethodOverBudget < OverBudget; end
+
       # The platform did not answer within the time limit.
       class Timeout < Error
         def outcome_unknown?

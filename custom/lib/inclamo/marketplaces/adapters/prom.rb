@@ -70,6 +70,10 @@ module Inclamo
           :buyer
         end
 
+        def self.time_zone
+          'Europe/Kyiv'
+        end
+
         def self.credential_fields
           [Field.new(name: 'token', secret: true, required: true, kind: :text),
            Field.new(name: 'credential_expires_on', secret: false, required: false, kind: :date)]
@@ -192,14 +196,11 @@ module Inclamo
           raise Error::Refused.new(e.message, reason: :chat_off, http_status: e.http_status), cause: nil
         end
 
-        # Prom checks the type that is named with the file. It is read before the
-        # request begins, so whatever our storage has against it, it has not left.
+        # Prom checks the type that is named with the file.
         def form_with(room, file)
           fields = room.merge(attachments_type: file.content_type.match?(PICTURE) ? 'IMAGE' : 'FILE')
           form = fields.each_with_object(Multipart.new) { |(name, value), made| made.field(name, 'text/plain; charset=utf-8', value) }
           form.file('attachments', file)
-        rescue StandardError
-          raise Error::Refused.new('a file of the reply could not be read', reason: :file_missing), cause: nil
         end
 
         # The number of the message: the documents have it under `data` in one

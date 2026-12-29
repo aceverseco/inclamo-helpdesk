@@ -68,6 +68,61 @@ RSpec.describe 'Marketplace conversations', type: :request do
     end
   end
 
+  # The agents who answer there learn it too; only an administrator can act on it.
+  describe 'the key of the shop' do
+    def told(user: agent)
+      create(:inbox_member, inbox: shop.inbox, user: user) unless InboxMember.exists?(inbox: shop.inbox, user: user)
+      get "/api/v1/accounts/#{account.id}/inclamo/shopify/conversations/#{conversation.display_id}/panel", headers: user.create_new_auth_token
+      response.parsed_body['marketplace'].slice('key_ends_in_days', 'key_refused')
+    end
+
+    before { travel_to(Time.utc(2026, 12, 28, 10, 0)) }
+
+    it 'is named to an agent and to an administrator from fourteen days before its end' do
+      { 15 => {}, 14 => { 'key_ends_in_days' => 14 }, 1 => { 'key_ends_in_days' => 1 }, 0 => { 'key_ends_in_days' => 0 },
+        -2 => { 'key_ends_in_days' => -2 } }.each do |days, answer|
+        shop.update!(credential_expires_on: Date.new(2026, 12, 28) + days)
+
+        expect([told, told(user: admin)]).to eq([answer, answer]), days.to_s
+      end
+      shop.update!(credential_expires_on: nil)
+      expect(told).to eq({})
+    end
+
+    # At this moment it is the 29th in Kyiv and still the 28th in UTC.
+    it "goes by the platform's calendar" do
+      travel_to(Time.utc(2026, 12, 28, 23, 0))
+      shop.update!(credential_expires_on: Date.new(2027, 1, 12))
+      expect(told).to eq('key_ends_in_days' => 14)
+      shop.update_columns(platform: 'monomarket')
+      expect(told).to eq('key_ends_in_days' => 14)
+
+      allow(Inclamo::Marketplaces::Adapters::Monomarket).to receive(:time_zone).and_return('UTC')
+      expect(told).to eq({})
+    end
+
+    it 'is said to be refused, and no more of its end, until there is another one or none' do
+      shop.update!(credential_expires_on: Date.new(2026, 12, 30))
+      shop.refuse!
+      expect([told, told(user: admin)]).to all(eq('key_refused' => true))
+
+      shop.update_columns(problem: 'connected_elsewhere')
+      expect(told).to eq({})
+      shop.disconnect!
+      expect(told).to eq({})
+    end
+
+    it 'is no word for a shop that is connected by signing in' do
+      signed_in = create(:inclamo_marketplace_connection, :signed_in, :with_inbox, account: account)
+      other = create(:conversation, account: account, inbox: signed_in.inbox)
+      keys = -> { panel(other)['marketplace'].keys }
+
+      expect(keys.call).to eq(%w[platform title counterpart subject])
+      signed_in.refuse!
+      expect(keys.call).to eq(%w[platform title counterpart subject])
+    end
+  end
+
   describe 'what the AI agent reads' do
     let(:record) { connect_ai_agent(account, [shop.inbox, create(:inbox, account: account)]) }
 
@@ -139,6 +194,31 @@ RSpec.describe 'Marketplace conversations', type: :request do
       expect(response.parsed_body).to include('channel' => 'rozetka', 'counterpart' => 'buyer', 'subject' => product)
       expect(response.parsed_body['channel_rules'])
         .to eq('text_limit' => 4000, 'links' => false, 'contacts' => false, 'forbidden' => ['<->', '->', '<-', '=>', '>=', '<=', '=', '+', '<', '>'])
+    end
+  end
+
+  # Its support is on the other side, and has a title of its own for a request.
+  describe 'a conversation of a shop on monomarket' do
+    let(:shop) { create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, account: account, platform: 'monomarket') }
+    let(:request) { { 'type' => 'order', 'id' => '88120045', 'title' => 'The order has not come', 'url' => nil } }
+
+    before do
+      about = { subject_type: 'order', subject_id: '88120045', subject_title: 'The order has not come' }
+      create(:inclamo_marketplace_thread, connection: shop, conversation: conversation, kind: 'support', **about)
+    end
+
+    it 'names the support, the title and the order in the panel' do
+      expect(panel['marketplace'])
+        .to eq('platform' => 'monomarket', 'title' => 'monomarket', 'counterpart' => 'platform_support', 'subject' => request)
+    end
+
+    it 'tells the AI agent that the support is on the other side, and what a reply may hold' do
+      bot = AgentBot.find(connect_ai_agent(account, [shop.inbox]).agent_bot_id)
+      get "/api/v1/accounts/#{account.id}/inclamo/ai/conversations/#{conversation.display_id}/messages",
+          headers: { 'api_access_token' => bot.access_token.token }, as: :json
+
+      expect(response.parsed_body).to include('channel' => 'monomarket', 'counterpart' => 'platform_support', 'subject' => request)
+      expect(response.parsed_body['channel_rules']).to eq('text_limit' => 1000, 'links' => true, 'contacts' => true, 'forbidden' => [])
     end
   end
 

@@ -18,6 +18,9 @@
 # conversation: what is told of a delivery minutes later must not open one that a
 # person has closed (Inclamo::AiAgentListener).
 #
+# And where everybody who writes is one contact, muting one conversation ends
+# that one and does not block the contact, which would silence all the others.
+#
 # Included through Chatwoot's extension hook,
 # `Conversation.include_mod_with('Concerns::Conversation')` (app/models/conversation.rb:444).
 module Custom::Concerns::Conversation
@@ -35,6 +38,10 @@ module Custom::Concerns::Conversation
     after_commit :inclamo_announce_hand_over, on: [:create, :update]
     # Once Chatwoot has told everybody of the change.
     after_update_commit :inclamo_tell_who_waits, if: -> { saved_change_to_status == %w[pending open] }, prepend: true
+  end
+
+  def mute!
+    Inclamo::ExternalChannels.one_contact?(inbox) ? resolved! : super
   end
 
   private

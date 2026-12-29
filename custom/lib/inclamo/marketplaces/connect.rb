@@ -64,7 +64,7 @@ module Inclamo
       # No webhook: the helpdesk itself sends the replies to the platform.
       def make_inbox
         channel = Channel::Api.create!(account: @account, hmac_mandatory: true)
-        title = Marketplaces.name_in(@account.locale, Marketplaces.adapter_class(@platform).title)
+        title = Marketplaces.adapter_class(@platform).title_in(@account.locale)
         inbox = @account.inboxes.create!(name: format(INBOX_NAME, platform: title, shop: @name).first(NAME_LIMIT), channel: channel)
         # People conversations can be assigned to; whom else to add is the team's choice.
         inbox.add_members(@account.administrators.pluck(:id))

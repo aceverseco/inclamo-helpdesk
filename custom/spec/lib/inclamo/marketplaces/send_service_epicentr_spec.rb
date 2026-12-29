@@ -48,7 +48,7 @@ RSpec.describe Inclamo::Marketplaces::SendService do
     'en' => ['Epicentr takes only text here. Nothing was sent. Send the text without a file.',
              'This order is not found on Epicentr, so the reply was not sent.', 'Epicentr refused the reply: Not yet'],
     'uk' => ['Епіцентр приймає тут лише текст. Нічого не надіслано. Надішліть текст без файлу.',
-             'Це замовлення не знайдено на Epicentr, тому відповідь не надіслано.', 'Епіцентр відхилив відповідь: Not yet']
+             'Це замовлення не знайдено на Epicentr, тому відповідь не надіслано.', 'Епіцентр не приймає цю відповідь: Not yet']
   }.each do |locale, (file, gone, refused)|
     it "says why it did not leave (#{locale})" do
       account.update!(locale: locale)
