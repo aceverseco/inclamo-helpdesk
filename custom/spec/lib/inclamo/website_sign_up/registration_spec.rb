@@ -75,9 +75,11 @@ RSpec.describe Inclamo::WebsiteSignUp::Registration do
   it 'is forgotten a day after the person asked, however late its letter went' do
     name = described_class.ask(email, given)
     secret = nil
-    travel_to(59.minutes.from_now) { secret = described_class.waiting(name).link }
+    travel_to(59.minutes.from_now) do
+      secret = described_class.waiting(name).link
+      expect(Redis::Alfred.ttl(described_class.linked(secret))).to be_between(22.hours.to_i, 23.hours.to_i + 60)
+    end
 
-    expect(Redis::Alfred.ttl(described_class.linked(secret))).to be_between(22.hours.to_i, 23.hours.to_i + 60)
     travel_to(23.hours.from_now) { expect(described_class.of_link(secret)).to be_present }
     travel_to(24.hours.from_now + 1.second) do
       expect(described_class.of_link(secret)).to be_nil

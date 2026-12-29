@@ -121,7 +121,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
     it 'is nobody\'s here when the store app names it later: only the person the app named comes in' do
       sign_up_with_google(email: email)
-      expect(person).to be_nil
+      expect(User.from_email(email)).to be_nil
 
       provision(admin: { email: email, name: 'Shop Owner' })
       link = response.parsed_body

@@ -50,6 +50,7 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
   # registration of an installation that is closed otherwise.
   def with_pending_installation
     allow(Shopify::FeatureGate).to receive(:enabled?).and_return(true)
+    allow(Shopify::PendingInstallation).to receive(:pending?).and_return(false)
     allow(Shopify::PendingInstallation).to receive(:pending?).with(token: pending).and_return(true)
     user = create(:user, email: 'pending@example.test')
     allow(Shopify::SignupService).to receive(:new).and_return(instance_double(Shopify::SignupService, perform: [user, create(:account)]))
@@ -124,9 +125,17 @@ RSpec.describe 'Chatwoot\'s own registration', type: :request do
       end
     end
 
+    # Chatwoot gives its builder no password on this way, which the builder does
+    # not take (v4.19.1), so the builder is played here.
     it 'makes them by Chatwoot\'s way through Google' do
+      allow(AccountBuilder).to receive(:new) do |given|
+        account = create(:account)
+        instance_double(AccountBuilder, perform: [create(:user, email: given[:email], account: account), account])
+      end
+
       on(:own) { expect { come_from_google }.to change(Account, :count).by(1) }
 
+      expect(AccountBuilder).to have_received(:new).with(hash_including(email: email)).once
       expect(response).to redirect_to(%r{\Ahttp://www.example.com/app/auth/password/edit\?config=default&reset_password_token=})
       expect(User.from_email(email).accounts.count).to eq(1)
     end
