@@ -22,6 +22,11 @@ RSpec.describe 'The page of an invitation', type: :request do
     User.connection.select_one("SELECT * FROM users WHERE id = #{Integer(user.id)}")
   end
 
+  # Every invitation as the database has it.
+  def kept
+    Inclamo::Invitation.order(:id).map(&:attributes)
+  end
+
   def expect_in_the_account
     expect(response).to have_http_status(:found)
     expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
@@ -50,13 +55,13 @@ RSpec.describe 'The page of an invitation', type: :request do
 
     it 'changes nothing, however often and by whom it is opened' do
       address = URI.parse(link).path
-      before = [stored(sam), AccountUser.count, invitation_keys]
+      before = [stored(sam), AccountUser.count, kept]
 
       3.times { open_invitation(link) }
       head address
       expect(response).to have_http_status(:no_content)
 
-      expect([stored(sam), AccountUser.count, invitation_keys]).to eq(before)
+      expect([stored(sam), AccountUser.count, kept]).to eq(before)
       expect(dashboard_session).to be_nil
     end
 
@@ -89,7 +94,7 @@ RSpec.describe 'The page of an invitation', type: :request do
       expect_in_the_account
       expect(account.account_users.find_by(user: sam)).to have_attributes(role: 'administrator', availability: 'busy', auto_offline: false,
                                                                           inviter_id: admin.id)
-      expect(invitation_keys).to be_empty
+      expect(waiting(account, by: admin)).to be_empty
     end
 
     it 'gives no session, sets no password and leaves the second factor as it was' do
@@ -138,10 +143,10 @@ RSpec.describe 'The page of an invitation', type: :request do
   describe 'an invitation that is over' do
     it 'is one of seven days ago' do
       link
-      expect(Redis::Alfred.ttl(invitation_keys.sole)).to be_between(7.days.to_i - 60, 7.days.to_i)
+      travel 7.days - 1.minute
+      expect(open_invitation(link)).to have_http_status(:ok)
 
-      # What Redis does by then.
-      Redis::Alfred.delete(invitation_keys.sole)
+      travel 2.minutes
       open_invitation(link)
       expect_over
       say_yes(link)
@@ -201,18 +206,24 @@ RSpec.describe 'The page of an invitation', type: :request do
       expect_over
     end
 
-    it 'is one to an e-mail the person has no more' do
+    it 'is one to an e-mail the person has no more, for that person' do
       link
       sam.skip_reconfirmation!
       sam.update!(email: 'sam.smith@example.test')
 
+      # It asks whoever has the mailbox now, who is a new person.
       say_yes(link)
-      expect_over
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(member?(account, sam)).to be(false)
+      say_yes(link, name: 'Sam Other', password: 'OwnPassword1!')
+      expect(member?(account, sam)).to be(false)
+      expect(account.users.pluck(:email)).to contain_exactly(admin.email, 'sam@example.test')
     end
 
     it 'is one that this installation did not sign' do
       name, signature = link.split('/').last.split('--')
-      other = JSON.generate("#{account.id}:#{own.id}:#{'0' * 32}")
+      add_agent(own, 'other@example.test', by: member(own, 'admin@example.test', role: :administrator))
+      other = JSON.generate(Inclamo::Invitation.find_by!(account: own).nonce)
       [nil, '', 'x', name, "#{Base64.urlsafe_encode64(other, padding: false)}--#{signature}"].each do |secret|
         open_invitation("https://helpdesk.example.test#{InvitationRequests::PAGE}/#{secret}")
         expect_over
@@ -254,7 +265,7 @@ RSpec.describe 'The page of an invitation', type: :request do
 
     numbers = "account: #{account.id}, user: #{sam.id}"
     expect(log.scan(/\[inclamo invitation\] (.*)$/).flatten).to eq(["outcome: letter_sent, #{numbers}", "outcome: accepted, #{numbers}",
-                                                                    "outcome: gone, #{numbers}"])
+                                                                    'outcome: gone'])
     after_the_request_to_add = log.split('outcome: letter_sent').last
     [link.split('/').last, sam.email, admin.email, 'Northwind', 'Sam Smith'].each do |words|
       expect(after_the_request_to_add).not_to include(words)

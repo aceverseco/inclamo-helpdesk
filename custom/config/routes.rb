@@ -134,6 +134,10 @@ namespace :api, defaults: { format: 'json' } do
             post :complete
           end
           resources :order_roles, only: [:index, :create, :update, :destroy]
+          # Whom the account asked to join and who has not answered (capability account-invitation).
+          resources :invitations, only: [:index, :destroy] do
+            post :send_again, on: :member
+          end
           resources :ai_policies, only: [:index, :update]
           post 'article_previews/:id', to: 'article_previews#create'
           scope 'conversations/:conversation_id' do

@@ -29,6 +29,12 @@ module Inclamo
         lacking.push(:other_letters) unless password.match?(/\A[ -~]*\z/)
         lacking
       end
+
+      # For the page's notice, in the page's language.
+      def in_words(lacking)
+        length = Devise.password_length
+        lacking.to_a.map { |part| I18n.t("inclamo.website_sign_up.password_parts.#{part}", min: length.min, max: length.max) }.join(', ')
+      end
     end
   end
 end

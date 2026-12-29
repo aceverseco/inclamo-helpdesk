@@ -4,9 +4,10 @@ module Inclamo
   module Provisioning
     # The person and the account of a new account of a hosted helpdesk, made
     # the same way for a store (Provision) and for a website
-    # (WebsiteAccountForProvedEmail). Both know that the email is the person's,
-    # and call this inside a transaction of their own, so that a new account is
-    # there with everything it starts with or not at all.
+    # (WebsiteAccountForProvedEmail); and the person alone for one who joins an
+    # account by their own yes (Invitation::Answer). All know that the email is
+    # the person's, and call this inside a transaction of their own, so that a
+    # new account is there with everything it starts with or not at all.
     module NewAccount
       module_function
 
@@ -14,11 +15,12 @@ module Inclamo
       # signs them in yet, so they get a link to set one; and what Claim did.
       # A new user gets a password nobody knows, as one made safe does; no
       # confirmation or invitation letter is sent. Nothing of a known and
-      # confirmed user is touched.
-      def administrator(email:, name:)
+      # confirmed user is touched. `account` is one that is there already and
+      # that the caller lets them into (Claim).
+      def administrator(email:, name:, account: nil)
         user = Claim.user_of(email)
         if user
-          claimed = Claim.new(user, name: name).call
+          claimed = Claim.new(user, name: name, account: account).call
           return [user, claimed.present?, claimed]
         end
 
@@ -26,6 +28,23 @@ module Inclamo
         user.skip_confirmation!
         user.save!
         [user, true, nil]
+      end
+
+      # The password a person chose, in place of the one nobody knows. The caller
+      # has checked it against the helpdesk's rules. Not validated, as in Claim:
+      # an old user may not pass today's other rules.
+      def give_password(user, password)
+        user.password = password
+        user.save!(validate: false)
+      end
+
+      # A user with the email, refused by the unique index, or by the model when
+      # another request committed between our look and our insert. Whoever asks
+      # again then finds them.
+      def user_made_first?(error)
+        return true if error.is_a?(ActiveRecord::RecordNotUnique)
+
+        error.record.is_a?(User) && error.record.errors.of_kind?(:email, :taken)
       end
 
       # Chatwoot's own account building, so a new account gets everything

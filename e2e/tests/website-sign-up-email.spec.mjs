@@ -21,7 +21,7 @@ import { test, expect } from '@playwright/test';
 import { conversationWith } from '../lib/agent.mjs';
 import { storeApp, websiteAccounts, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { signedIn, turnedAway, roles } from '../lib/google.mjs';
-import { lettersTo } from '../lib/mail.mjs';
+import { invite, joinAccount, linkIn as invitationIn, nameProposed, waiting } from '../lib/invitation.mjs';
 import { operatorsChat } from '../lib/operator.mjs';
 import {
   ACCOUNT_READY, LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, createAccount, fillIn,
@@ -69,11 +69,7 @@ async function storeOf(name) {
   return { accountId: answer.body.account_id, merchant, api: await personApi(merchant.email, password(`${name}-store`)) };
 }
 
-async function inviteAsStranger({ email, name }) {
-  const invited = await made.stranger.api.post(`/api/v1/accounts/${made.stranger.accountId}/agents`, { name, email, role: 'agent' });
-  expect(invited.status).toBe(200);
-  return invited.body;
-}
+const strangers = () => made.stranger.api.within(made.stranger.accountId);
 
 // On the login page of the helpdesk that has sign-up open.
 async function signInOnThePage(page, email, secret) {
@@ -317,15 +313,15 @@ test.describe('Robots and floods are stopped', () => {
 test.describe('An invitation that was never opened does not stand in the way', () => {
   test('A stranger invited the address', async ({ page }) => {
     const invited = registered('mail');
-    const other = made.stranger.accountId;
-    expect((await inviteAsStranger({ email: invited.email, name: 'E2E Invited' })).confirmed).toBe(false);
+    await invite(strangers(), { email: invited.email });
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(200);
 
     const { accountId, profile, api } = await signUpByEmail(page, invited.email, { website: website('invited'), password: password('invited') });
 
-    expect(accountId).not.toBe(other);
+    expect(accountId).not.toBe(made.stranger.accountId);
     expect(await nameOf(api, accountId)).toBe(website('invited'));
-    expect(Object.fromEntries(roles(profile))).toEqual({ [other]: 'agent', [accountId]: 'administrator' });
+    expect(roles(profile)).toEqual([[accountId, 'administrator']]);
+    expect((await waiting(strangers())).map(({ email }) => email)).toEqual([invited.email]);
     // Nothing the stranger had works, and the password the person set does.
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(401);
     expect((await signInWith(invited.email, invited.password)).status).toBe(401);
@@ -339,13 +335,7 @@ test.describe('A user without an account of their own needs the button only', ()
   test('An invited colleague asks for an account of their own', async ({ page }) => {
     // They came in over the letter of the invitation, with a password of their own.
     const colleague = person('colleague');
-    await inviteAsStranger(colleague);
-    let invitation;
-    await expect.poll(async () => {
-      invitation = (await lettersTo(colleague.email)).map(({ text }) => text.match(/https?:\/\/[^\s)\]>"]*reset_password_token=[\w-]+/)?.[0]).find(Boolean);
-      return Boolean(invitation);
-    }, { timeout: 60_000 }).toBe(true);
-    expect(await setPassword(invitation, password('colleague'))).toBe(200);
+    await joinAccount(strangers(), { ...colleague, password: password('colleague') });
     expect(await accountsOf(colleague.email, password('colleague'))).toEqual([[made.stranger.accountId, 'agent']]);
 
     await askForLetter(page, colleague.email, website('colleague'));
@@ -418,8 +408,8 @@ test.describe('One mailbox has one website account', () => {
     expect(profile).toMatchObject({ id: first.profile.id, email });
     expect(roles(profile)).toEqual([[accountId, 'administrator']]);
     expect((await signInWith(email, password('first'))).status).toBe(200);
-    // No user has the other spelling: an invitation makes them, with the name it gives.
-    expect(await inviteAsStranger(googles)).toMatchObject({ confirmed: false, name: googles.name });
+    // No user has the other spelling: an invitation asks for the name of a new person.
+    expect(await nameProposed(invitationIn(await invite(strangers(), googles)))).toBe(googles.name);
   });
 });
 

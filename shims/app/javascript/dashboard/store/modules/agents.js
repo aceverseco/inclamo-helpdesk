@@ -13,7 +13,7 @@ import {
 export const actions = {
   ...chatwootActions,
 
-  // A person who is a user already is asked first: the answer holds no agent
+  // On a hosted installation a person is asked first: the answer holds no agent
   // but the words for the administrator. Nobody is added to the list, and the
   // words are thrown the way the dialog shows what it is told, with a mark for
   // AddAgent.vue, which closes it.

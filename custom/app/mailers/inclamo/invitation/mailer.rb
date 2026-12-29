@@ -13,7 +13,7 @@ class Inclamo::Invitation::Mailer < Inclamo::WebsiteSignUp::Mailer
   DOMAIN = { shape: /\A[a-z0-9]+(?:[.-][a-z0-9]+){1,3}\z/i, length: 40 }.freeze
 
   def invitation(invitation)
-    letter(:invitation, invitation.user.email, invitation.language, invitation.link, inviter: address_of(invitation.inviter))
+    letter(:invitation, invitation.email, invitation.language, invitation.link, inviter: address_of(invitation.inviter))
   end
 
   private

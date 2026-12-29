@@ -14,10 +14,10 @@ module Inclamo
     #      :password_page, from where they set it up;
     #   6. anybody else: :signed_in.
     # A user who never confirmed the email is made safe first (Provisioning::
-    # Claim), which can take accounts and a second factor from them, so 2 to 6
-    # are asked after it. A refusal undoes that: the user stays as they were,
-    # with their invitation. Nothing is created, and a confirmed user's
-    # password, accounts and roles stay.
+    # Claim), which takes accounts and a second factor from them, so 2 to 6
+    # are asked after it. A refusal undoes that: the user stays as they were.
+    # An invitation that waits for a person goes on waiting. Nothing is created,
+    # and a confirmed user's password, accounts and roles stay.
     class Admission
       # `claimed`: what Claim did, nil for a user who was confirmed or refused.
       Result = Struct.new(:outcome, :user, :claimed, keyword_init: true)

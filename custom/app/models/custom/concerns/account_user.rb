@@ -1,19 +1,25 @@
 # frozen_string_literal: true
 
-# A person who left an account, or was removed, comes back by a new invitation
-# only: one that still waits for them there goes with the membership
-# (Inclamo::Invitation). Included through Chatwoot's extension hook,
+# A person who came into an account has nothing to answer there any more: an
+# invitation that waits for them is theirs now, and its link leads to the
+# account (Inclamo::Invitation). One who left it, or was removed, comes back by a
+# new invitation only: theirs goes with the membership.
+#
+# Included through Chatwoot's extension hook,
 # `AccountUser.include_mod_with('Concerns::AccountUser')`.
 module Custom::Concerns::AccountUser
   extend ActiveSupport::Concern
 
   included do
-    after_destroy_commit :withdraw_inclamo_invitation
+    with_options if: -> { Inclamo::Provisioning.enabled? } do
+      after_create { inclamo_invitations.update_all(user_id: user_id) } # rubocop:disable Rails/SkipsModelValidations
+      after_destroy { inclamo_invitations.or(Inclamo::Invitation.where(account_id: account_id, user_id: user_id)).delete_all }
+    end
   end
 
   private
 
-  def withdraw_inclamo_invitation
-    Inclamo::Invitation.withdraw(account_id, user_id)
+  def inclamo_invitations
+    Inclamo::Invitation.where(account_id: account_id, email: user&.email)
   end
 end

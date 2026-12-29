@@ -18,12 +18,15 @@ RSpec.describe 'The letters of an account', type: :request do
 
   around do |example|
     previous = ActionMailer::Base.delivery_method
-    ActionMailer::Base.delivery_method = :test
-    with_modified_env(SMTP_ADDRESS: 'mail.example.test', INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '2', INCLAMO_ACCOUNT_DAILY_LETTERS: nil) do
+    # The mailer of the invitations has one of its own.
+    mailers = [ActionMailer::Base, Inclamo::WebsiteSignUp::Mailer]
+    mailers.each { |mailer| mailer.delivery_method = :test }
+    with_modified_env(SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: 'hello@example.test',
+                      INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '2', INCLAMO_ACCOUNT_DAILY_LETTERS: nil) do
       example.run
     end
   ensure
-    ActionMailer::Base.delivery_method = previous
+    mailers.each { |mailer| mailer.delivery_method = previous }
   end
 
   # Midday, so an example is within one day.
@@ -36,6 +39,7 @@ RSpec.describe 'The letters of an account', type: :request do
   after do
     Current.reset
     Account.ids.each { |id| forget(id) }
+    Redis::Alfred.scan_each(match: 'INCLAMO_INVITATION_LETTERS::*') { |key| Redis::Alfred.delete(key) }
   end
 
   def forget(id)
@@ -46,7 +50,7 @@ RSpec.describe 'The letters of an account', type: :request do
   # The mailers' and the alarms' jobs run afterwards; no other does.
   def with_letters
     yield
-    perform_enqueued_jobs(only: [ActionMailer::MailDeliveryJob, Inclamo::AccountLetters::AlarmJob])
+    perform_enqueued_jobs(only: [ActionMailer::MailDeliveryJob, Inclamo::AccountLetters::AlarmJob, Inclamo::Invitation::LetterJob])
   end
 
   def receivers
@@ -229,24 +233,25 @@ RSpec.describe 'The letters of an account', type: :request do
       call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: email, role: 'agent' })
     end
 
-    it 'counts once, and one that is refused answers with Chatwoot\'s words and makes nobody' do
-      expect([invite('a@one.example'), account.emails_sent_today]).to eq([200, 1])
-      expect([invite('b@two.example'), account.emails_sent_today]).to eq([200, 2])
+    it 'counts once, and one that is refused answers with Chatwoot\'s words and asks nobody' do
+      expect([invite('a@one.example'), account.emails_sent_today]).to eq([202, 1])
+      expect([invite('b@two.example'), account.emails_sent_today]).to eq([202, 2])
 
       expect(invite('c@three.example')).to eq(429)
       expect(response.parsed_body).to eq('error' => words)
-      expect(User.exists?(email: 'c@three.example')).to be(false)
+      expect(Inclamo::Invitation.exists?(email: 'c@three.example')).to be(false)
       expect(receivers).to eq(%w[a@one.example b@two.example])
     end
 
-    it 'counts each time it is asked for again, by whichever way, and is then sent no more' do
-      invite('a@one.example')
+    it 'of Chatwoot\'s, from before people were asked first, counts each time it is asked for again, by whichever way, and is then sent no more' do
+      expect(with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { invite('a@one.example') }).to eq(200)
       expect(call(:post, '/resend_confirmation', { email: 'a@one.example' }, person: nil)).to eq(200)
-      expect([receivers.size, account.emails_sent_today]).to eq([2, 2])
+      expect(call(:post, '/auth/password', { email: 'a@one.example' }, person: nil)).to eq(200)
+      expect([receivers.size, account.emails_sent_today]).to eq([3, 2])
 
       expect(call(:post, '/resend_confirmation', { email: 'a@one.example' }, person: nil)).to eq(200)
       expect(call(:post, '/auth/password', { email: 'a@one.example' }, person: nil)).to eq(200)
-      expect(receivers.size).to eq(2)
+      expect(receivers.size).to eq(3)
     end
 
     it 'keeps no letter for a new password from anybody who confirmed their address' do

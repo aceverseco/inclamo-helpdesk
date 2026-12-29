@@ -12,8 +12,9 @@ module Inclamo
   # account without it has no limit of its own.
   #
   # Every user of the account counts, administrators and agents alike; agent
-  # bots are not users and do not count. An account that already has more
-  # users than its limit keeps every one of them: only adding another is
+  # bots are not users and do not count. When a person is invited, those who were
+  # and have not answered count too (Invitation.ask). An account that already has
+  # more users than its limit keeps every one of them: only adding another is
   # refused, until users are removed or the limit is raised.
   module UserLimit
     KEY = 'agents'
@@ -50,8 +51,15 @@ module Inclamo
     # What a person who tried to add a user is told, in the account's
     # language: the plan's limit and the way to more users. An account that
     # belongs to a website has no Shopify admin to choose a plan in, so it is
-    # told in words of its own, and without them in those that name no plan.
+    # told in words of its own, and without them in those that name no plan. One
+    # that waits for people to answer is told that they count.
     def refusal_text(account)
+      return full(account) unless account && Invitation.waiting.exists?(account_id: account.id)
+
+      "#{full(account)} #{I18n.t('inclamo.user_limit.waiting_too')}"
+    end
+
+    def full(account)
       limit = of(account) if account
       return I18n.t('inclamo.user_limit.reached') unless limit
       return I18n.t('inclamo.user_limit.reached_plan', count: limit) unless WebsiteAccount.account?(account)

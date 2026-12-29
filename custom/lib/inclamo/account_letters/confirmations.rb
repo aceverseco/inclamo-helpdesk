@@ -3,11 +3,11 @@
 module Inclamo
   module AccountLetters
     # Prepended to User (custom/config/overlay.rb): the letters that ask somebody
-    # to confirm an address. The first one of an invitation is counted by
-    # Chatwoot (AgentBuilder); every other counts here, as does a new password's
-    # for somebody who never confirmed the address: the same invitation in other
-    # words. A person in several accounts has the letters of any of them, so
-    # nobody of a store's account without a number is refused one.
+    # to confirm an address. The first one to a person who is added at once is
+    # counted by Chatwoot (AgentBuilder); every other counts here, as does a new
+    # password's for somebody who never confirmed the address: the same
+    # invitation in other words. A person in several accounts has the letters of
+    # any of them, so nobody of a store's account without a number is refused one.
     module Confirmations
       extend ActiveSupport::Concern
 

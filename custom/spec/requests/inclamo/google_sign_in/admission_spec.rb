@@ -67,6 +67,15 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
       expect_login_page('google-no-account')
     end
 
+    it 'says the same of one whom an invitation waits for, and it waits on' do
+      Inclamo::Invitation.ask(account: account, inviter: account.administrators.sole, email: email)
+
+      expect { sign_in_with_google }.to not_change(User, :count).and not_change(AccountUser, :count)
+
+      expect_login_page('google-no-account')
+      expect(Inclamo::Invitation.waiting.pluck(:email)).to eq([email])
+    end
+
     it 'says the same of a user who belongs to no account, and changes nothing of them' do
       expect_left_as_they_were(create(:user, email: email)) { sign_in_with_google }
 
@@ -75,9 +84,18 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
   end
 
   describe 'a user who never confirmed the email' do
-    it 'comes in to the account they were invited to, with the role they were given and without a letter' do
+    it 'has no account when others alone added them, and stays as they were' do
       user = create(:user, email: email, name: 'Alex Invited', skip_confirmation: false)
       invite(user)
+
+      expect_left_as_they_were(user) { sign_in_with_google }
+
+      expect_login_page('google-no-account')
+    end
+
+    it 'comes in to the store\'s account the app gave them, with their role there and without a letter' do
+      user = create(:user, email: email, name: 'Alex Invited', skip_confirmation: false)
+      create(:account_user, user: user, account: account, role: :agent)
 
       expect { sign_in_with_google }.not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
 
@@ -91,7 +109,8 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
       own = user.accounts.sole
       user.enable_two_factor!
       user.update!(otp_required_for_login: true)
-      invite(user, role: :administrator)
+      invite(user, to: create(:account))
+      create(:account_user, user: user, account: account, role: :administrator)
 
       sign_in_with_google
 
@@ -114,7 +133,7 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
 
     it 'stays as they were when the login page would refuse them' do
       user = registered_by_a_stranger
-      invite(user)
+      create(:account_user, user: user, account: account, role: :agent)
       allow_any_instance_of(User).to receive(:active_for_authentication?).and_return(false) # rubocop:disable RSpec/AnyInstance
 
       expect_left_as_they_were(user) { sign_in_with_google }
@@ -125,7 +144,8 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
     it 'is not asked for the second factor of an account that was never theirs' do
       user = registered_by_a_stranger
       user.accounts.sole.update!(enforce_mfa: true)
-      invite(user)
+      invite(user, to: create(:account, enforce_mfa: true))
+      create(:account_user, user: user, account: account, role: :agent)
 
       sign_in_with_google
 

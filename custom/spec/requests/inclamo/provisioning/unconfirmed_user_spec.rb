@@ -284,14 +284,14 @@ RSpec.describe 'App provisioning: an email registered and never confirmed', type
       expect(claims).to be_empty
     end
 
-    it 'keeps an invitation to another account next to the store\'s' do
-      other = create(:account)
+    it 'takes them out of another account that added them, whom they never answered' do
+      other = create(:account, enforce_mfa: true)
       user = unconfirmed(account: other, role: :agent, inviter: create(:user, account: other, role: :administrator))
 
       provision
 
-      expect(user.reload.account_users.pluck(:account_id, :role))
-        .to contain_exactly([other.id, 'agent'], [provisioned.account_id, 'administrator'])
+      expect(user.reload.account_users.pluck(:account_id, :role)).to eq([[provisioned.account_id, 'administrator']])
+      expect(user).not_to be_mfa_enforced
     end
 
     it 'gives a second store of theirs no link: the first request confirmed them' do

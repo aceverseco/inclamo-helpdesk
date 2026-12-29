@@ -149,6 +149,8 @@ Rails.application.config.filter_parameters |= [/\Ahd\z/]
 # names. The secret of a letter's link and the password sent with it are hidden
 # by Chatwoot's own names (`secret`, `password`).
 Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', 'sign_up.name', /\A(?:h-captcha|g-recaptcha)-response\z/]
+# The page of an invitation asks a new person for the same.
+Rails.application.config.filter_parameters |= ['invitation.email', 'invitation.name']
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -230,8 +232,14 @@ Rails.application.config.to_prepare do
   Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
 end
 
-# A deleted user's mailbox is forgotten where their website account is recorded.
-Rails.application.config.to_prepare { User.include(Inclamo::WebsiteAccount::Owner) }
+# A deleted user's mailbox is forgotten where their website account is recorded,
+# and their address where somebody invites them. A user whom others added before
+# people were asked first says yes to none of them by confirming the e-mail.
+Rails.application.config.to_prepare do
+  User.include(Inclamo::WebsiteAccount::Owner)
+  User.include(Inclamo::Invitation::Addressee)
+  User.prepend(Inclamo::Invitation::ByAnOldLetter)
+end
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one

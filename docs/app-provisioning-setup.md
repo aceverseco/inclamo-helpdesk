@@ -64,9 +64,9 @@ once you give it a Google client of your own (behavior contract
 account without a store can be opened on top of it: see
 [Sign-up on the website](#sign-up-on-the-website).
 
-On such an installation an administrator who adds a person who is a user already
-does not make them a member: the person is asked by a letter first. See
-[Adding a person who is a user already](#adding-a-person-who-is-a-user-already).
+On such an installation an administrator who adds a person does not make them a
+member: the person is asked by a letter first. See
+[Adding a person to an account](#adding-a-person-to-an-account).
 
 ## Settings
 
@@ -100,7 +100,7 @@ changing one.
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-who-is-a-user-already), when an account used its [letters of the day](#letters-per-account) up, and when [Google](#signing-in-with-google) or hCaptcha does not take what you set for it: both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), for the letters of [invitations](#adding-a-person-to-an-account), when an account used its [letters of the day](#letters-per-account) up, and when [Google](#signing-in-with-google) or hCaptcha does not take what you set for it: both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -602,7 +602,7 @@ https://helpdesk.example.com/app/auth/password/edit?reset_password_token=...
 - **One person, one account of their own.** A person who has one, made by the
   store app, by a registration, on the sign-up page, in the super admin console or
   by this task, gets no other: the task says `Nothing was made` and that
-  account's number. An account somebody only invited them to does not count.
+  account's number. An account they joined by an invitation does not count.
 - Run it again for a person who never signed in, and it prints a new link; the
   earlier one stops working. A person who has signed in gets none.
 - A user who never confirmed the email is made safe first, as
@@ -799,10 +799,12 @@ created and on every later request that states it. A value outside the range
 is refused as `user_limit_invalid` and changes nothing.
 
 Every user of the account counts, administrators and agents alike; agent bots
-do not. While the account has as many users as its limit, an invitation
-(one at a time or several at once at onboarding) is refused with `402` and a
-text that names the limit and points to a paid plan in the app, in place of
-Chatwoot's "Account limit exceeded. Please purchase more licenses". Nobody is
+do not. While the account has as many users as its limit, together with the
+[people it invited](#adding-a-person-to-an-account) who have not answered, an
+invitation (one at a time or several at once at onboarding) is refused with
+`402` and a text that names the limit and points to a paid plan in the app, in
+place of Chatwoot's "Account limit exceeded. Please purchase more licenses". It
+adds that people who have not answered count too, when there are any. Nobody is
 removed when the limit is lower than the number of users the account already
 has; only new invitations are refused. An account that belongs to a website
 starts with a limit of 5, and its text points nobody to Shopify: it says that a
@@ -832,22 +834,44 @@ unchanged and which an app of either version takes. Deploy the helpdesk
 before the app: an app of version 2 is refused as `contract_unsupported` by a
 helpdesk that takes only version 1.
 
-## Adding a person who is a user already
+## Adding a person to an account
 
-When an administrator adds a person by email and a user here has confirmed that
-email, the person is asked first (behavior contract
-[account-invitation](behavior/account-invitation/spec.md)). They get a letter with
-a link, the link opens a page that names the account, the inviter's address and the
-role, and the press of its button makes them a member. The link works for one yes
-and for 7 days. The administrator is told that a letter was sent, and sees the
-person in the list after the yes. To send another letter, they add the person again:
-the earlier link stops working. There is no list of the invitations that wait, and
-no button that takes one back.
+Whoever an administrator adds by email, one by one or several at once, is asked first
+(behavior contract [account-invitation](behavior/account-invitation/spec.md)). They get
+a letter with a link, the link opens a page that names the account, the inviter's
+address and the role, and the press of its button makes them a member. A person who is
+new here, or never confirmed the email, gives a name and a password on that page, by the
+rules of the [sign-up page](#sign-up-on-the-website), and signs in with them afterwards;
+the name the administrator typed only stands in the field at first. Until the press
+there is neither a user nor a membership. The administrator is told the same of every
+address, and Chatwoot's own invitation is not sent.
 
-Everybody else is added at once, as before: a person new to the helpdesk, who gets
-Chatwoot's own invitation, one who never confirmed the email, and the person the store
-app names in its request, whose email Shopify verified. So are those you add in the
-super admin console or with the platform API. Members of today stay.
+The link works for one yes and for 7 days. Below the agents, the page of the agents
+lists the people who have not answered: the address, the role and the last day of the
+link, with a button that sends the letter again and one that withdraws the invitation.
+A letter that is sent again has a new link, and the earlier one stops working, as it
+does when the person is added again.
+
+People who have not answered count together with the members when somebody else is
+invited to an account with a [limit of users](#users-per-account). At the yes the members
+alone count. One mailbox gets at most 3 of these letters in an hour, from all accounts
+together. Over that number the administrator is told the same as ever: an invitation the
+account sent before stays as it is, and a first letter goes an hour later.
+
+The person the store app names in its request, whose email Shopify verified, is added at
+once, and so are those you add in the super admin console or with the platform API.
+Members of today stay.
+
+**Who was added before.** A person added before your helpdesk asked people first, or
+while it had no secret, is a member at once and has Chatwoot's own invitation. One who
+never confirmed the email can still open that letter and set a password. The letter
+confirms the email and does not say for certain which account it means, and the letter
+for a forgotten password confirms it too. So with the first of them the memberships
+others made for that person end, and each account whose administrator added them sends an
+invitation of the new kind: the person gets into it by the yes. An account that has no
+letter left that day has the invitation in its list, to be sent another day. When the
+store app names such a person, or they sign up, those memberships end as well
+([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
 
 A person who is in more than one account keeps the name they gave themselves: an
 administrator can change their role and availability, and is refused another name.
@@ -882,10 +906,15 @@ it: the log shows `GET /inclamo/invitation`.
 | `letter_sent` | The mail server took the letter |
 | `letter_refused` | The mail server refused it for good |
 | `letter_not_sent` | The mail server did not take it for an hour |
+| `letter_waits` | The mailbox had its 3 letters in this hour: this one goes an hour later |
 | `accepted` | The person is a member |
+| `welcome` | A new person is a user with the name and the password they gave, and a member: they were sent to the login page |
+| `name_missing` | A new person gave no name; the link still works |
+| `password_refused` | The helpdesk does not take the password; the page said what it lacks, and the link still works |
+| `too_many_attempts` | More than 20 presses from one network in 5 minutes: not looked at, and the link still works |
 | `member` | The person was a member already: no letter went, or the press led them to the account |
 | `no_room` | The account has as many users as its limit; the link still works |
-| `gone` | The invitation is over: used, older than 7 days, replaced by a newer one, or for another email than the person has now; or the account is not active, or whoever invited is not its administrator any more. Without numbers, the link is not one of this installation |
+| `gone` | The invitation is over: the account is not active, or whoever invited is not its administrator any more. Without numbers, it is not kept any more, since it is older than 7 days, was withdrawn, sent again, or used by a person who left the account since; or the link is not one of this installation |
 | `try_again` | The page's form was another visit's, so the page was shown again |
 
 ## Letters per account
@@ -913,9 +942,8 @@ bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.
 ```
 
 **What counts.** Transcripts and answers that go out by e-mail, one for each address
-they go to; invitations, those that
-[ask a user first](#adding-a-person-who-is-a-user-already) among them, and each time
-one is asked for again; the letter to a new address somebody enters in their profile;
+they go to; [invitations](#adding-a-person-to-an-account), and each time one is asked
+for again; the letter to a new address somebody enters in their profile;
 the instructions for a help center's domain; the letters of automation rules; and the
 notices the account's own people get by e-mail.
 
@@ -969,7 +997,7 @@ With `false` the answer is `200` with the outcome `existed`. It carries no
 A link they have still works for as long as it would have. Nobody is created,
 added to the account or sent a letter, no password, key or session changes, and
 a user who has not confirmed the email is not
-[made safe](#an-email-registered-and-never-confirmed): their invitation still
+[made safe](#an-email-registered-and-never-confirmed): a letter they have still
 opens.
 
 Such a request never makes or restores an account, since either is given to the
@@ -1010,9 +1038,9 @@ email of their helpdesk user. The helpdesk does not create users, add them to
 accounts or send invitations on this request. It refuses:
 
 - a person whose email is no user, or a user of another account only
-  (`not_a_user`; one answer for both). An administrator invites that email
-  ([a user of another account joins by their own yes](#adding-a-person-who-is-a-user-already)),
-  or the person signs in with their password;
+  (`not_a_user`; one answer for both), and so one who was invited and has not
+  answered. An administrator [invites that email](#adding-a-person-to-an-account),
+  and the person gets in after their yes;
 - a user with two-factor authentication on, or one who must turn it on because
   an account of theirs requires it (`two_factor`): this way in does not ask
   for the code, so they sign in on the login page. A second factor on a user
@@ -1021,11 +1049,12 @@ accounts or send invitations on this request. It refuses:
   without an account, or whose account is being erased or was erased
   (`no_account`).
 
-A user who never confirmed the email, such as one whose invitation is still
-pending, is made safe and confirmed by the request
+A user who never confirmed the email, such as one
+[added before people were asked first](#adding-a-person-to-an-account), is made safe
+and confirmed by the request
 ([An email registered and never confirmed](#an-email-registered-and-never-confirmed));
 they get no password and no letter. When the request is refused, the user is
-left as they were and their invitation still works.
+left as they were and a letter they have still works.
 
 **The session.** It is the session Chatwoot's sign-in makes: it lasts as long
 as any session (devise-token-auth's lifespan, two months in Chatwoot v4.19.1),
@@ -1151,9 +1180,9 @@ page says so in the same words whether or not a user has the address. Then:
 
 - an email no user has, or whose user belongs to no account, is told there is no
   account, and is sent to [the sign-up page](#sign-up-on-the-website) while that is
-  open;
-- a user who never confirmed the email, such as an invited colleague without the
-  letter, is made safe and confirmed first
+  open. So is a person who was invited and has not answered: the
+  [invitation](#adding-a-person-to-an-account) waits on;
+- a user who never confirmed the email is made safe and confirmed first
   ([An email registered and never confirmed](#an-email-registered-and-never-confirmed)).
   If they are not let in after all, they are left as they were;
 - a user with two-factor authentication is asked for the code on the login page,
@@ -1300,9 +1329,10 @@ the page says which ones it takes. Then:
 
 - a person with an account of their own, made by the store app, here or by the
   operator, is signed in to it, and nothing is made or changed;
-- a person who was only invited somewhere, or is in no account, gets one of their
-  own and keeps their places elsewhere. One who never confirmed the email is made
-  safe first ([below](#an-email-registered-and-never-confirmed));
+- a person who joined other accounts by an invitation, or is in none, gets one of
+  their own and keeps their places elsewhere. An invitation they have not answered
+  waits on. One who never confirmed the email is made safe first
+  ([below](#an-email-registered-and-never-confirmed));
 - a throw-away address, and one of a domain in `BLOCKED_EMAIL_DOMAINS`, gets none;
 - a user with a second factor, or who has to set one, is led there as from the
   login page, and is in their own account after it.
@@ -1317,9 +1347,8 @@ the letter says is for the owner of the mailbox alone:
 - a user who has confirmed the address and has none, such as an invited colleague or one
   whose account you deleted, gets a link that makes one, and the word that they sign in
   with the password they have;
-- anybody else gets such a link too. So does a person who was invited here and never
-  opened the invitation: whoever invited them does not keep them from an account of
-  their own.
+- anybody else gets such a link too. So does a person who was invited here and has not
+  answered: whoever invited them does not keep them from an account of their own.
 
 A link works for 24 hours, and once.
 
@@ -1340,7 +1369,7 @@ their name, password and second factor stay as they are. They are sent to the lo
 which says that the account is ready and that they sign in with the password they have;
 "Forgot your password?" stands there. So is a person who got an account of their own in
 the meantime, such as by the store app, for whom nothing is made, and one whom an account
-they were invited to asks for a second factor.
+they are in asks for a second factor.
 
 **What visitors see.** The name a person gives, or Google names, stands under their
 answers in the chat. It is never their e-mail: where there is no name, or the e-mail
@@ -1439,7 +1468,7 @@ signed up here, and keeps the address it asks about others out of the log.
 | `password_refused` | The helpdesk does not take the password; the page said what it lacks, and the link still works |
 | `asked_to_sign_in` | The account is made for a user who had none: they were sent to the login page to sign in with the password they have |
 | `known` | The person got an account of their own, or their mailbox a website account, after the letter: they were sent to the login page |
-| `second_factor` | The account is made, and an account the person was invited to requires a second factor: they were sent to the login page to set it up |
+| `second_factor` | The account is made, and an account the person is in requires a second factor: they were sent to the login page to set it up |
 | `link_used` | A link that was used, such as by a second press of the button: the person was sent to the login page |
 | `link_too_old` | A link older than 24 hours, or none of ours |
 | `other_mailbox` | Google does not run the mailbox |
@@ -1479,15 +1508,17 @@ exception and leaves the user as they are. Making the user safe means that:
   removed, and every confirmation or password letter sent before stops working;
 - the user is confirmed, without a letter, and gets the name the app gives, or the
   part of the email before the @ when it gives none (an entry changes no name);
-- the user leaves every account that is no store's and to which nobody invited
-  them, such as the one the registration made. The account stays, with whoever
-  else is in it. Accounts they were invited to keep them.
+- the user leaves every account that somebody added them to, and every account
+  that is no store's, such as the one the registration made: they never said yes
+  to any. The accounts stay, with whoever else is in them. A place in the account
+  the request is about stays too.
 
 The answer to the store's `PUT` then carries a password link, as for a person
-the helpdesk has just created. An invited agent who never opened the
-invitation is such a user too: the invitation letter stops working once they
-came in from the app or were named by it, other than in a request that sets up
-no password. A confirmed user is never touched.
+the helpdesk has just created. An agent
+[added before people were asked first](#adding-a-person-to-an-account) who never
+opened Chatwoot's letter is such a user too: the letter stops working once they came
+in from the app or were named by it, other than in a request that sets up no
+password. A confirmed user is never touched.
 
 Each time is a row `user_claimed` of `inclamo_provisioning_events`, with the
 user, the store's account and the request id, next to the row of the request
@@ -1602,11 +1633,14 @@ LIMIT 50;
   link that was used only that is left. The letters a mailbox got are counted for an
   hour under its digest (`INCLAMO_SIGN_UP_LETTERS::<digest>::<number>`), and those of
   a day under the day (`INCLAMO_SIGN_UP_DAY_LETTERS::<day>`).
-- For [an invitation](#adding-a-person-who-is-a-user-already) that waits, in Redis for
-  7 days at most: the role and the availability the person would have, the inviter's
-  number and a digest of the person's mailbox, under the numbers of the account and
-  the person (`INCLAMO_INVITATION::<account>::<user>`). It holds no email, no name
-  and nothing that makes the link, and is deleted at the yes.
+- `inclamo_invitations`: one row per account and person who was
+  [invited](#adding-a-person-to-an-account): the email, the name the administrator
+  typed, the role and the availability the person would have, the inviter, the time,
+  who said yes, and a random number that does not open the link by itself. It is
+  deleted within a day after its 7 days, when it is withdrawn, when the person leaves
+  the account, and with the account, the inviter or the user of the email. The letters
+  a mailbox got are counted for an hour under its digest, in Redis
+  (`INCLAMO_INVITATION_LETTERS::<digest>::<number>`).
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.
@@ -1644,7 +1678,7 @@ ordinary accounts, and their rows stay for the day it is turned on again.
 [Signing in with Google](#signing-in-with-google) and the
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
 settings say. So are the links of
-[invitations that wait](#adding-a-person-who-is-a-user-already): from then on an
+[invitations that wait](#adding-a-person-to-an-account): from then on an
 administrator who adds a user makes them a member at once. And no account has a limit
 of [letters](#letters-per-account) any more.
 

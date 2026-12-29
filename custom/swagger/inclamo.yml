@@ -65,6 +65,10 @@ tags:
     description: Previews of unpublished Help Center articles.
   - name: Staff permissions
     description: Which members may act on orders and give discounts. Administrators only.
+  - name: Invitations
+    description: >-
+      The people an account asked to join who have not answered. On an installation that works with the store app,
+      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`. Administrators only.
   - name: Shopify connection
     description: The account's connection to its Shopify store.
   - name: Order panel
@@ -1132,6 +1136,112 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '404':
           description: No member with this user id.
+
+  # ───────────────────────────── Invitations ─────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/invitations:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Invitations]
+      operationId: inclamoInvitationsIndex
+      summary: Who was invited and has not answered
+      description: Always empty on an installation that does not work with the store app.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The invitations that can still be answered, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, email, role, expires_at]
+                      properties:
+                        id:
+                          type: integer
+                        email:
+                          type: string
+                        role:
+                          type: string
+                          enum: [agent, administrator]
+                        expires_at:
+                          type: string
+                          format: date-time
+                          description: When the link stops working.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+
+  /api/v1/accounts/{account_id}/inclamo/invitations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/InvitationId'
+    delete:
+      tags: [Invitations]
+      operationId: inclamoInvitationsDestroy
+      summary: Withdraw an invitation
+      description: Its link no longer works.
+      x-required-role: administrator
+      responses:
+        '204':
+          description: Withdrawn.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/invitations/{id}/send_again:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: inclamoInvitationsSendAgain
+      summary: Send an invitation again
+      description: >-
+        A letter with a new link that works for 7 days, in place of the earlier one, which stops working. A mailbox that
+        had its letters of the hour keeps the earlier one; the answer is the same.
+      x-required-role: administrator
+      responses:
+        '202':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation, message]
+                properties:
+                  invitation:
+                    type: string
+                    enum: [sent]
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          description: The account has as many users as its limit, those who have not answered included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: The account sent its letters of the day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
 
   /api/v1/accounts/{account_id}/inclamo/discount_grants:
     parameters:
@@ -5436,6 +5546,13 @@ components:
       description: The file's id or `reference` as the request lists it.
       schema:
         type: string
+    InvitationId:
+      name: id
+      in: path
+      required: true
+      description: The invitation's id.
+      schema:
+        type: integer
     MemberUserId:
       name: id
       in: path

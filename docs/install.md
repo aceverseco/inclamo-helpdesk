@@ -385,7 +385,7 @@ Two things raise the alarm, and both are needed:
   - people made as many accounts in a day as you let them, asked for as many letters,
     or a letter to one of them could not be sent; or hCaptcha, or Google, does not take
     what you set for it ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website));
-  - a letter that [asks a user to join an account](app-provisioning-setup.md#adding-a-person-who-is-a-user-already)
+  - a letter that [asks a person to join an account](app-provisioning-setup.md#adding-a-person-to-an-account)
     could not be sent;
   - an account used its [letters of the day](app-provisioning-setup.md#letters-per-account) up.
 

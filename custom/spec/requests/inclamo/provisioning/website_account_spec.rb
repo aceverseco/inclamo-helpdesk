@@ -54,6 +54,12 @@ RSpec.describe 'An account that belongs to a website', type: :request do
     other
   end
 
+  # The same before the helpdesk asked people first: a member at once, whom
+  # nobody confirmed.
+  def added_by_a_stranger
+    with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { invited_by_a_stranger }.tap { expect(User.from_email(email)).to be_present }
+  end
+
   describe 'a new person' do
     it 'is the administrator of an account named after the website, with its one inbox, its limit and its record' do
       result = ask
@@ -275,8 +281,20 @@ RSpec.describe 'An account that belongs to a website', type: :request do
       expect(claims).to be_empty
     end
 
-    it 'is made safe first when a stranger invited the address and nobody opened the letter' do
+    it 'gets one while an invitation of a stranger\'s waits for them, which waits on' do
       other = invited_by_a_stranger
+      expect(User.from_email(email)).to be_nil
+
+      result = ask
+
+      expect(result).to have_attributes(outcome: 'made', no_password: true)
+      expect(memberships(person)).to eq([[result.account.id, 'administrator']])
+      expect(Inclamo::Invitation.waiting.pluck(:account_id, :email)).to eq([[other.id, email]])
+      expect(claims).to be_empty
+    end
+
+    it 'is made safe first when a stranger added the address and nobody opened the letter' do
+      other = added_by_a_stranger
       user = person
       expect(user).not_to be_confirmed
       user.update!(password: strangers_password)
@@ -288,7 +306,8 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
       expect(result).to have_attributes(outcome: 'made', user: user, no_password: true)
       expect(user.reload).to have_attributes(name: 'Alex Example', confirmed_at: be_present)
-      expect(memberships(user)).to contain_exactly([other.id, 'agent'], [result.account.id, 'administrator'])
+      expect(memberships(user)).to eq([[result.account.id, 'administrator']])
+      expect(other.reload.users.count).to eq(1)
       get '/api/v1/profile', headers: session
       expect(response).to have_http_status(:unauthorized)
       expect(sign_in_with(strangers_password)).to have_http_status(:unauthorized)
@@ -328,13 +347,13 @@ RSpec.describe 'An account that belongs to a website', type: :request do
     end
 
     it 'replaces a stranger\'s on a user nobody confirmed' do
-      other = invited_by_a_stranger
+      added_by_a_stranger
       person.update!(password: strangers_password)
 
       result = ask(password: chosen)
 
       expect(result).to have_attributes(outcome: 'made', user: person, no_password: false)
-      expect(memberships(person)).to contain_exactly([other.id, 'agent'], [result.account.id, 'administrator'])
+      expect(memberships(person)).to eq([[result.account.id, 'administrator']])
       expect(sign_in_with(strangers_password)).to have_http_status(:unauthorized)
       expect(sign_in_with(chosen)).to have_http_status(:ok)
       expect(claims.sole).to have_attributes(user_id: person.id, account_id: result.account.id)
@@ -366,7 +385,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
   describe 'the log' do
     it 'tells of each account by numbers, with nothing personal' do
-      invited_by_a_stranger
+      other = added_by_a_stranger
       made = nil
 
       text = logged do
@@ -376,7 +395,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
       expect(text).to include("[inclamo] website account made: account #{made.account.id}, user #{person.id}, by google",
                               "[inclamo] website account existed: account #{made.account.id}, user #{person.id}, by google",
-                              "unconfirmed user #{person.id} made safe for account #{made.account.id}, accounts left: none")
+                              "unconfirmed user #{person.id} made safe for account #{made.account.id}, accounts left: #{other.id}")
       [email, 'Alex Example', 'example.com'].each { |personal| expect(text).not_to include(personal) }
     end
   end

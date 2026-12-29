@@ -25,7 +25,8 @@
 // is shown by the backend specs: no address of the helpdesk shows either.
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
-import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles, setPasswordAndFactor } from '../lib/google.mjs';
+import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles } from '../lib/google.mjs';
+import { expectAsked, invite as askToJoin, joinAccount, linkIn, nameProposed, waiting } from '../lib/invitation.mjs';
 import { operatorsChat, setInConsole, signInStatus } from '../lib/operator.mjs';
 import {
   A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, forgetSession, goOn,
@@ -93,11 +94,9 @@ async function strangersAccount(name) {
   return { accountId, api };
 }
 
-async function invite(account, { email, name }) {
-  const invited = await account.api.post(`/api/v1/accounts/${account.accountId}/agents`, { name, email, role: 'agent' });
-  expect(invited.status).toBe(200);
-  return invited.body;
-}
+const within = ({ api, accountId }) => api.within(accountId);
+// The link of the letter a person gets whom the account's administrator adds.
+const invite = async (account, somebody) => linkIn(await askToJoin(within(account), somebody));
 
 const accountOf = async (api, accountId) => (await api.get(`/api/v1/accounts/${accountId}`)).body;
 
@@ -255,9 +254,8 @@ test.describe('An account is made only where Google runs the mailbox', () => {
     await onSignUpPage(page, PAGE_SAYS.otherMailbox);
     expect((await store.api.accounts()).map(account => account.id)).toEqual([store.accountId]);
 
-    // Nobody had the first one: an invitation makes the user, unconfirmed and
-    // with the name it gives.
-    expect(await invite(store, nobody)).toMatchObject({ confirmed: false, name: nobody.name });
+    // Nobody had the first one: an invitation asks for the name of a new person.
+    expect(await nameProposed(await invite(store, nobody))).toBe(nobody.name);
   });
 
   test('The store app names that address later', async ({ page }) => {
@@ -312,8 +310,9 @@ test.describe('One sign-up makes one account', () => {
     const inboxes = (await api.get(`/api/v1/accounts/${accountId}/inboxes`)).body.payload;
     expect(inboxes.map(inbox => [inbox.channel_type, inbox.website_url])).toEqual([['Channel::WebWidget', `https://${website('oak')}`]]);
     // Five users, the person included.
-    for (const name of ['one', 'two', 'three', 'four']) await invite({ accountId, api }, person(`oak-${name}`, 'example.test'));
-    const fifth = await api.post(`/api/v1/accounts/${accountId}/agents`, { ...person('oak-five', 'example.test'), role: 'agent' });
+    const add = name => api.within(accountId).post('/agents', { ...person(name, 'example.test'), role: 'agent' });
+    for (const name of ['oak-one', 'oak-two', 'oak-three', 'oak-four']) expectAsked(await add(name));
+    const fifth = await add('oak-five');
     expect(fifth.status).toBe(402);
     made.oak = { email, accountId, api };
   });
@@ -368,7 +367,7 @@ test.describe('An invitation does not keep anybody from signing up', () => {
   test('A stranger invited the address', async ({ page }) => {
     const invited = registered('signup');
     const other = await strangersAccount('stranger');
-    expect((await invite(other, { email: invited.email, name: 'E2E Invited' })).confirmed).toBe(false);
+    await invite(other, { email: invited.email });
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(200);
 
     await signUpWithGoogle(page, invited.email, { website: website('invited') });
@@ -376,7 +375,8 @@ test.describe('An invitation does not keep anybody from signing up', () => {
     const { accountId, profile, api } = await arrivedAt(page);
     expect(accountId).not.toBe(other.accountId);
     expect((await accountOf(api, accountId)).name).toBe(website('invited'));
-    expect(Object.fromEntries(roles(profile))).toEqual({ [other.accountId]: 'agent', [accountId]: 'administrator' });
+    expect(roles(profile)).toEqual([[accountId, 'administrator']]);
+    expect((await waiting(within(other))).map(({ email }) => email)).toEqual([invited.email]);
     for (const held of [invited.session, invited.key]) expect(await profileStatus(held)).toBe(401);
     expect((await signInWith(invited.email, invited.password)).status).toBe(401);
     made.stranger = other;
@@ -385,7 +385,7 @@ test.describe('An invitation does not keep anybody from signing up', () => {
   test('An invited colleague who works there', async ({ page, browser }) => {
     const store = await storeOf('colleagues');
     const colleague = person('colleague');
-    await invite(store, colleague);
+    await joinAccount(within(store), colleague);
     const atWork = await browser.newContext();
     try {
       const desk = await atWork.newPage();
@@ -411,12 +411,11 @@ test.describe('An invitation does not keep anybody from signing up', () => {
     expect((await other.api.patch(`/api/v1/accounts/${other.accountId}`, { enforce_mfa: true })).status).toBe(200);
 
     await signUpWithGoogle(page, newcomer.email, { website: website('newcomer') });
-    await setPasswordAndFactor(page, newcomer.email, password('newcomer'));
 
     const { accountId, profile, api } = await arrivedAt(page);
     expect(accountId).not.toBe(other.accountId);
     expect((await accountOf(api, accountId)).name).toBe(website('newcomer'));
-    expect(Object.fromEntries(roles(profile))).toEqual({ [other.accountId]: 'agent', [accountId]: 'administrator' });
+    expect(roles(profile)).toEqual([[accountId, 'administrator']]);
   });
 });
 
@@ -523,8 +522,8 @@ test.describe('Robots and floods are stopped', () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain(`${A_DAY} accounts`);
     expect(lines[0]).not.toMatch(/@|example/);
-    // No user was made: an invitation makes them, with the name it gives.
-    expect(await invite(made.stranger, late)).toMatchObject({ confirmed: false, name: late.name });
+    // No user was made: an invitation asks for the name of a new person.
+    expect(await nameProposed(await invite(made.stranger, late))).toBe(late.name);
 
     // People who have an account still come in, by both ways.
     const others = await browser.newContext();

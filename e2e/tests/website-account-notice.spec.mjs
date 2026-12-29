@@ -257,7 +257,7 @@ test.describe('Only a readable confirmation counts', () => {
 
     // Five users is what a website account has before the app is asked, so the
     // app says two here: the one who is there, one more, and no third.
-    expect((await invite(ash, 'ash-one')).status).toBe(200);
+    expect((await invite(ash, 'ash-one')).status).toBe(202);
     expect((await invite(ash, 'ash-two')).status).toBe(402);
   });
 
@@ -318,7 +318,7 @@ test.describe('Only a readable confirmation counts', () => {
     await pause(TWO_LOOKS);
     expect(await websiteAccounts.told(yew.accountId)).toHaveLength(requests.length);
     expect(await yew.api.opens(yew.accountId)).toBe(200);
-    expect((await invite(yew, 'yew-one')).status).toBe(200);
+    expect((await invite(yew, 'yew-one')).status).toBe(202);
 
     // The operator starts it again once the app holds it.
     await websiteAccounts.set([yew.accountId]);

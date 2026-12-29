@@ -93,14 +93,14 @@ The helpdesk SHALL act on an e-mail from Google only when the address is at gmai
 
 When the e-mail belongs to a user who never confirmed it, the helpdesk SHALL first make them safe as [app-provisioned-account](../app-provisioned-account/spec.md), "An unconfirmed user is made safe before it is given anything", says, and then treat them as any user. When they are not let in after all, they SHALL be left exactly as they were.
 
-#### Scenario: An invited colleague without the letter
+#### Scenario: An invited colleague who has not answered
 
-- **WHEN** an administrator invited a gmail address, no letter came, and that person presses "Sign in with Google"
-- **THEN** they are signed in to the account they were invited to, with the role they were given
+- **WHEN** an administrator invited a gmail address, and that person presses "Sign in with Google" before they answered, and again after their yes
+- **THEN** the login page first says that there is no account with that address and nothing is made, and the invitation still works; after the yes they are signed in to the account, with the role they were given
 
 #### Scenario: A password set by a stranger
 
-- **WHEN** a stranger registered somebody's gmail address with a password of their own and never confirmed it, and the owner, invited to an account, signs in with Google
+- **WHEN** a stranger registered somebody's gmail address with a password of their own and never confirmed it, and the owner says yes to an invitation and signs in with Google
 - **THEN** the owner is signed in, and the stranger's password is refused
 
 ### Requirement: The second factor is not skipped

@@ -77,6 +77,12 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     other
   end
 
+  # The same before the helpdesk asked people first: a member at once, whom
+  # nobody confirmed.
+  def added_by_a_stranger
+    with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { invited_by_a_stranger }.tap { expect(User.from_email(email)).to be_present }
+  end
+
   describe 'opened' do
     it 'shows a page that names the website and the e-mail and asks for a name and a password, and makes nothing however often' do
       link = link_for(website: 'Example.com/shop')
@@ -297,17 +303,27 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     end
   end
 
-  describe 'a person whose address somebody invited, and who opened no letter of theirs' do
-    # What the stranger could have set through the invitation they sent.
+  it 'makes the account of a person whom an invitation waits for, and it waits on' do
+    other = invited_by_a_stranger
+
+    expect { sign_up_by_email }.to change(Account, :count).by(1).and change(User, :count).by(1)
+
+    expect_signed_in_to_new(own_account)
+    expect(places).to eq([[own_account.id, 'administrator']])
+    expect(Inclamo::Invitation.waiting.pluck(:account_id, :email)).to eq([[other.id, email]])
+  end
+
+  describe 'a person whose address somebody added, and who opened no letter of theirs' do
+    # What the stranger could have set through the letter they had sent.
     def held_by_a_stranger
       person = User.from_email(email)
       person.update!(password: strangers_password)
       person.create_new_auth_token
     end
 
-    def expect_theirs_alone(other, session)
+    def expect_theirs_alone(session)
       expect_signed_in_to_new(own_account)
-      expect(places).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
+      expect(places).to eq([[own_account.id, 'administrator']])
       expect(User.from_email(email)).to be_confirmed
       expect(password_opens?(strangers_password)).to be(false)
       expect(password_opens?(password)).to be(true)
@@ -316,30 +332,39 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     end
 
     it 'gets their own account with the password they set, when it was before they asked' do
-      other = invited_by_a_stranger
+      added_by_a_stranger
       session = held_by_a_stranger
 
       expect { sign_up_by_email }.to change(Account, :count).by(1).and not_change(User, :count)
 
-      expect_theirs_alone(other, session)
+      expect_theirs_alone(session)
     end
 
     it 'gets the same when it was between the letter and the button' do
       link = link_for
-      other = invited_by_a_stranger
+      added_by_a_stranger
       session = held_by_a_stranger
 
       expect { choose_password(link) }.to change(Account, :count).by(1).and not_change(User, :count)
 
-      expect_theirs_alone(other, session)
+      expect_theirs_alone(session)
       expect(person.name).to eq('Alex Example')
     end
 
-    it 'has no session before a second factor is set up, when that account requires one' do
-      other = invited_by_a_stranger
-      other.update!(enforce_mfa: true)
+    it 'is asked for no second factor by what that account requires' do
+      added_by_a_stranger.update!(enforce_mfa: true)
 
-      expect { sign_up_by_email }.to change(Account, :count).by(1)
+      sign_up_by_email
+
+      expect_signed_in_to_new(own_account)
+    end
+
+    it 'has no session before a second factor is set up, when their own account of a store requires one' do
+      store = store_account
+      store.update!(enforce_mfa: true)
+      create(:user, email: email, account: store, skip_confirmation: false)
+
+      expect { sign_up_by_email }.not_to change(Account, :count)
 
       expect_sent_to_sign_in
       expect(person.tokens).to be_blank
@@ -349,7 +374,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       post '/auth/sign_in', params: { mfa_setup_token: setup, otp_code: person.reload.current_otp }, as: :json
       expect(response).to have_http_status(:ok)
       get '/api/v1/profile', headers: response.headers.slice('access-token', 'client', 'uid', 'expiry', 'token-type')
-      expect(response.parsed_body['account_id']).to eq(own_account.id)
+      expect(response.parsed_body['account_id']).to eq(store.id)
     end
   end
 
