@@ -78,9 +78,13 @@ async function nothingMade(api, shopName) {
 const formError = page => form(page).getByTestId('inclamo-marketplaces-error');
 const done = page => page.getByTestId('inclamo-marketplaces-done');
 
+const choice = page => form(page).getByTestId('inclamo-marketplaces-platform');
+
+// The form for a new shop on Prom, one of the marketplaces it offers.
 async function openNewShop(page) {
   await page.getByTestId('inclamo-marketplaces-connect').click();
   await expect(form(page)).toBeVisible();
+  await choice(page).selectOption('prom');
 }
 
 // A new shop through the page, from the button to its row in the list.
@@ -218,7 +222,7 @@ test.describe('A shop is connected with a key the platform accepted', () => {
 
     // The form says who is on the other side before the shop is connected.
     await openNewShop(page);
-    await expect(form(page).getByTestId('inclamo-marketplaces-platform-name')).toHaveText('Prom.ua');
+    await expect(choice(page).locator('option:checked')).toHaveText('Prom.ua');
     await expect(form(page).getByTestId('inclamo-marketplaces-form-counterpart')).toHaveText(SAYS.buyers);
     await pictures(page, info, 'form-en');
     await form(page).getByTestId('inclamo-marketplaces-cancel').click();

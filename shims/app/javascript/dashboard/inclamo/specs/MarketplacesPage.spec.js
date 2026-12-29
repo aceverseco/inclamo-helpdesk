@@ -282,6 +282,51 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
   });
 });
 
+// Rozetka has words of its own: its key dies within a day unless it is used, and
+// a right comes with the role a key is made for.
+const ROZETKA = {
+  en: {
+    key_refused:
+      'Rozetka no longer accepts the key. It switches off a key nobody has used for 24 hours; a key can also be deleted in the cabinet. New messages do not come in. Enter a new key.',
+    connected_elsewhere: 'This shop is already connected on this installation, so messages do not come in here.',
+    right: ['Messages with buyers', 'The key works, but its role may not read messages with buyers. Make a key with another role, for example "Administrator".'],
+    newKey: 'New key',
+  },
+  uk: {
+    key_refused:
+      'Rozetka більше не приймає ключ. Вона вимикає ключ, яким не користувалися 24 години; ключ також могли видалити в кабінеті. Нові повідомлення не надходять. Введіть новий ключ.',
+    connected_elsewhere: 'Цей магазин уже підключено в цій системі, тому повідомлення сюди не надходять.',
+    right: ['Листування з покупцями', 'Ключ працює, але його роль не має доступу до листування з покупцями. Створіть ключ з іншою роллю, наприклад «Адміністратор».'],
+    newKey: 'Новий ключ',
+  },
+};
+
+describe.each(Object.entries(ROZETKA))('a shop on Rozetka (%s)', (language, words) => {
+  const rozetka = prom({ key: 'rozetka', title: 'Rozetka', credential_fields: prom().credential_fields.slice(0, 1) });
+  const show = overrides => open([shop({ platform: 'rozetka', title: 'Rozetka', ...overrides })], { platforms: [prom(), rozetka] });
+
+  beforeEach(() => setLanguage(language));
+
+  it.each(['key_refused', 'connected_elsewhere'])('says why it stopped: %s', async problem => {
+    await show({ ...REFUSED, problem });
+
+    expect(text('problem')).toBe(words[problem]);
+  });
+
+  it('asks for a key of another role where the role is not enough, and offers to enter it', async () => {
+    const [right, explanation] = words.right;
+    await show({ problem: 'right_missing', problem_at: TROUBLE_AT, problem_right: right });
+
+    expect([text('problem'), text('key')]).toEqual([explanation, words.newKey]);
+  });
+
+  it('says the rest in the common words', async () => {
+    await show({ problem: 'no_answer', problem_at: TROUBLE_AT });
+
+    expect(text('problem')).toBe(WORDS[language].trouble.no_answer.replace('Prom.ua', 'Rozetka'));
+  });
+});
+
 it('names a trouble beside the end of the key, and stops when the shop is read again', async () => {
   await open([shop({ problem: 'no_answer', problem_at: TROUBLE_AT, credential_expires_on: '2026-12-29' })]);
   expect([seen('problem'), seen('ends')]).toEqual([true, true]);

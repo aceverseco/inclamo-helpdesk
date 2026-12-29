@@ -48,16 +48,17 @@ two workers never read one shop at the same time.
 | Prom.ua (`prom`) | every 30 seconds | 2 a minute | 600 calls a minute, 480 of them for reading | 240 |
 | OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
 | OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
+| Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
 
-- **The limits are ours.** Prom publishes none. OLX shuts an address out after 4,500
-  requests in five minutes; ours is three fifths of that. Four fifths of ours are for
-  reading; the rest is kept for replies and for connecting shops. On Prom one more
-  call each cost the first message of a dialog the helpdesk has not read yet, a message
-  tried again, a page after a full one of 100 messages, and a file. On OLX a changed
-  chat costs one call, a new one four, and a file one; when an account is connected,
-  each unread chat costs one, as fast as OLX answers. The table counts the lists and
-  the renewal of the access, every fifteen minutes. So plan for fewer shops than fit
-  where buyers write a lot.
+- **The limits are ours.** Neither Prom nor Rozetka publishes one. OLX shuts an address
+  out after 4,500 requests in five minutes; ours is three fifths of that. Four fifths of
+  ours are for reading; the rest is kept for replies and for connecting shops. On Prom
+  and Rozetka one more call each cost the first message of a dialog the helpdesk has not
+  read yet, a message tried again, a page after a full one of 100 messages (on Rozetka
+  of 20 chats), and a file. On OLX a changed chat costs one call, a new one four, and a
+  file one; when an account is connected, each unread chat costs one, as fast as OLX
+  answers. The table counts the lists and, for OLX, the renewal of the access, every
+  fifteen minutes. So plan for fewer shops than fit where buyers write a lot.
 - **Of OLX the server's address is shared** by all its accounts, and with every other
   program behind it. The helpdesk counts only its own calls, so give such a program
   another address ([marketplaces.md](marketplaces.md), section 11).
@@ -73,10 +74,12 @@ two workers never read one shop at the same time.
   call for each message it is split into and for each file, one more when it is the AI
   agent's, whose dialog is read again first, and up to three when the platform did not
   say whether it took it. On OLX the files go in one call with the text, and each look
-  into a chat costs two. A file holds its worker thread until it is sent, sixty
-  seconds at most. A reply is not put off: when the minute is used up, or the platform
-  asks to slow down, it fails with that reason and a person sends it again. So keep
-  well under the table where a team answers a lot.
+  into a chat costs two. On Rozetka a reply costs one more also to see whether its check
+  let it through, and up to nine within a day while the check has not decided. A file
+  holds its worker thread until it is sent, sixty seconds at most. A reply is not put
+  off: when the minute is used up, or the platform asks to slow down, it fails with that
+  reason and a person sends it again. So keep well under the table where a team answers
+  a lot.
 - **Another address.** The calls are counted in Redis by the platform and the name
   of the address, `INCLAMO_MARKETPLACE_EGRESS`, for the whole installation. Workers
   behind an outgoing address of their own get a name of their own there and with it

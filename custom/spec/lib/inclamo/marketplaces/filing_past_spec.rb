@@ -106,6 +106,45 @@ RSpec.describe Inclamo::Marketplaces::Filing do
     expect(calls(:file)).to be_empty
   end
 
+  # There every order has a dialog from its first minute.
+  context 'when only the buyer opens a conversation' do
+    let(:written_at) { 20.minutes.ago }
+
+    before do
+      test_market.buyer_opens = true
+      shop
+      market.write('101:7', 'Your order is packed.', author: :shop, at: written_at)
+    end
+
+    it 'has nothing while the shop alone writes' do
+      expect(events_of { poll }).to be_empty
+      market.write('101:7', 'It is on its way.', author: :shop)
+      expect(events_of { poll_again }).to be_empty
+
+      expect(Conversation.where(inbox: inbox)).to be_empty
+      expect(Contact.where(account: account)).to be_empty
+      expect(shop.reload.problem).to be_nil
+    end
+
+    it 'begins with what the shop wrote, at its own time and seen, once the buyer answers' do
+      connect_ai_agent(account, [inbox])
+      at = written_at
+      poll
+      market.write('101:7', 'Thank you! When?', at: 30.seconds.from_now)
+
+      told = events_of { poll_again }
+
+      expect(shown).to eq([['outgoing', 'Your order is packed.'], ['incoming', 'Thank you! When?']])
+      expect(lines.first).to have_attributes(created_at: at, status: 'delivered', sender: nil)
+      expect(lines.last.created_at).to eq(30.seconds.ago)
+      expect(told.tally).to include('conversation.created' => 1, 'message.created' => 1)
+      expect(conversation.unread_incoming_messages.map(&:content)).to eq(['Thank you! When?'])
+      # Somebody of the shop is in the dialog already.
+      expect(conversation).to be_open
+      expect(turns.call).to be_empty
+    end
+  end
+
   it 'brings in quietly what was written while the shop was disconnected, once the buyer goes on' do
     market.write('101:7', 'Before')
     poll

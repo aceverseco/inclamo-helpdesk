@@ -24,6 +24,8 @@ module Inclamo
       # And one with a conversation from a little before its last message: one
       # that was written earlier may be shown later.
       OVERLAP = 1.hour
+      # A key that dies without use is used when no list came for so long.
+      UNUSED = 6.hours
 
       # Nothing happens while another worker is at the shop. The lock only saves
       # work, and lasts longer than a reading can: the calls end TIME_LIMIT after
@@ -49,6 +51,7 @@ module Inclamo
         @due_at = due_at
         @ends_at = now + TIME_LIMIT
         @brought = {}
+        @shown = Set.new
         @answered = false
       end
 
@@ -57,7 +60,8 @@ module Inclamo
 
         ended = catch(:over) do
           lists.each { |row, feed| list(row, feed) }
-          throw :over unless ShopNumber.settle!(@connection)
+          keep_alive
+          throw :over unless ShopNumber.settle!(@connection, @shown)
           @connection.threads.waiting.due.order(:last_message_at, :id).pluck(:id).each { |id| read(id) }
           nil
         end
@@ -92,7 +96,7 @@ module Inclamo
         cursor = row.cursor
         loop do
           page = ask { |adapter| adapter.list(feed, cursor: cursor) }
-          Listing.new(@connection, row, page, @brought).write! || throw(:over)
+          Listing.new(@connection, row, page, @brought, @shown).write! || throw(:over)
           @answered = true
           row.update!(failures: 0, next_poll_at: Pace.poll_again_at(feed)) if row.failures.positive?
           break if page.complete
@@ -123,6 +127,19 @@ module Inclamo
         when Error then 'no_answer'
         else 'other'
         end
+      end
+
+      # For the hours in which no list comes: until one does, or this call does,
+      # the platform counts the key as not used. When it fails too, the next
+      # reading tries again; only the refusal of the key itself stops the shop.
+      def keep_alive
+        return unless Marketplaces.adapter_class(@connection.platform).key_dies_unused?
+        return if @connection.last_success_at&.after?(UNUSED.ago)
+
+        ask(&:keep_alive)
+        @connection.while_connected { @connection.update!(last_success_at: Time.current) }
+      rescue StandardError => e
+        report('an answer to a call that keeps the key', e)
       end
 
       # The marker is taken before the messages are: what the platform shows

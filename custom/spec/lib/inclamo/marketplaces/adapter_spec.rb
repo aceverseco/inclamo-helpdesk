@@ -22,6 +22,13 @@ RSpec.describe Inclamo::Marketplaces::Adapter do
     expect(adapter.keep_alive).to be_nil
   end
 
+  it 'knows by its `keep_alive` whether a key dies without use' do
+    keeps = Class.new(described_class) { def keep_alive = nil }
+
+    expect(described_class).to have_attributes(key_dies_unused?: false)
+    expect([keeps, Class.new(keeps)]).to all(have_attributes(key_dies_unused?: true))
+  end
+
   it 'knows by its `list` whether the dialogs of a platform are read' do
     reads = Class.new(described_class) { def list(_feed, cursor:) = cursor }
 

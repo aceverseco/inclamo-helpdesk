@@ -13,13 +13,15 @@ module Inclamo
     #   replacements     what the AI agent's text gets in their place, looked for
     #                    in the same order and once: { sign => words };
     #   file_types       content types, empty where no file can be sent;
+    #   no_files         what NotSent then says: that the platform takes none, or
+    #                    :files_not_built, that they do not leave from here yet;
     #   file_size        bytes of one file;
     #   files_per_reply  nil where the platform names no number;
     #   files_need_text  whether a file leaves only along with a text;
     #   automatic_texts  which of AUTOMATIC_TEXTS may leave.
-    Rules = Data.define(:text_limit, :split, :links, :contacts, :forbidden, :replacements, :file_types, :file_size, :files_per_reply,
+    Rules = Data.define(:text_limit, :split, :links, :contacts, :forbidden, :replacements, :file_types, :no_files, :file_size, :files_per_reply,
                         :files_need_text, :automatic_texts) do
-      def initialize(files_need_text: false, **) = super
+      def initialize(no_files: :files_not_taken, files_need_text: false, **) = super
 
       def allows_automatic?(text)
         automatic_texts.include?(text)

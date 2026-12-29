@@ -65,6 +65,7 @@ const FILES = {
   'olx-chat': ['olx-chat.spec.mjs'],
   'marketplace-inbound': ['marketplace-inbound.spec.mjs'],
   'marketplace-replies': ['marketplace-replies.spec.mjs'],
+  'rozetka-chat': ['rozetka-chat.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],

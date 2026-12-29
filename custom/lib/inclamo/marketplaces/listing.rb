@@ -21,17 +21,23 @@ module Inclamo
 
       # `brought` is filled with thread id => Brought, or nil for a dialog whose
       # messages have to be asked for: the page has only the latest, and earlier
-      # ones were not filed.
-      def initialize(connection, row, page, brought)
+      # ones were not filed. `shown` gets the ids of all the page's dialogs, also
+      # of those with nothing new.
+      def initialize(connection, row, page, brought, shown = Set.new)
         @connection = connection
+        @asked_with = connection.credential_digest
         @row = row
         @page = page
         @brought = brought
+        @shown = shown
       end
 
-      # Whether it was written: false when the shop was stopped meanwhile.
+      # Whether it was written: false when the shop was stopped meanwhile, or got
+      # another key, which may be another shop's.
       def write!
         written = @connection.while_connected do
+          next unless @connection.credential_digest == @asked_with
+
           @row.lock!
           @page.threads.each { |summary| write(summary) }
           @row.update!(cursor: @page.cursor, problem: @page.problem, baseline_at: @row.baseline_at || (Time.current if @page.complete))
@@ -55,6 +61,13 @@ module Inclamo
 
       def see(summary)
         thread = known[key(summary)] || build(summary)
+        thread.shown_at = Time.current unless thread.shown_at&.>=(@connection.key_entered_at)
+        write_news(thread, summary)
+        thread.save! if thread.changed?
+        @shown << thread.id
+      end
+
+      def write_news(thread, summary)
         return if nothing_new?(thread, summary)
 
         waited = thread.waiting?
@@ -114,7 +127,8 @@ module Inclamo
         @connection.threads.reset # Or the row would be saved with the shop's.
         name = name_of_ours(summary.external_id)
         Rails.logger.warn("[inclamo] a dialog of #{@connection.platform}, connection #{@connection.id}, was left out as #{name}: #{error.class.name}")
-        thread = @connection.threads.find_or_create_by!(site: summary.site.to_s, kind: summary.kind, external_id: name)
+        thread = @connection.threads.create_with(shown_at: Time.current)
+                            .find_or_create_by!(site: summary.site.to_s, kind: summary.kind, external_id: name)
         thread.message_keys.create_with(kind: 'skipped', reason: Inclamo::MarketplaceMessageKey::PASSED_OVER)
               .find_or_create_by!(external_id: name_of_ours(summary.marker))
       end

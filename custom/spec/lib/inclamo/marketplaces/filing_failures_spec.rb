@@ -304,8 +304,8 @@ RSpec.describe Inclamo::Marketplaces::Filing do
       expect(other.reload).to have_attributes(status: 'connected', external_account_id: '101')
     end
 
-    it 'is the one connected later, also when that one knew its number first' do
-      other.update!(connected_at: 1.hour.ago)
+    it 'is the one that got its key later, also when that one knew its number first' do
+      other.update!(key_entered_at: 1.hour.ago)
       3.times { |n| market.write("101:#{n}") }
 
       poll
@@ -313,6 +313,25 @@ RSpec.describe Inclamo::Marketplaces::Filing do
       expect(other.reload).to have_attributes(status: 'refused', problem: 'connected_elsewhere', external_account_id: nil)
       expect(shop.reload).to have_attributes(status: 'connected', external_account_id: '101')
       expect(Conversation.where(inbox: inbox).count).to eq(3)
+    end
+
+    it 'goes on once it has a key of another shop, whatever the names of its earlier dialogs say' do
+      other.update!(external_account_id: nil)
+      3.times { |n| market.write("101:#{n}") }
+      poll
+      poll(other)
+      expect(shop.reload).to have_attributes(status: 'refused', problem: 'connected_elsewhere', external_account_id: nil)
+
+      test_market.reset!
+      test_market.shops = { 'key-of-another-shop' => nil }
+      travel(1.minute)
+      Inclamo::Marketplaces::ReplaceCredentials.call(connection: shop, credentials: { 'token' => 'key-of-another-shop' }, expires_on: '2027-03-31')
+      test_market.dialogs.write('102:1', 'Is it in stock?')
+      poll
+
+      expect(shop.reload).to have_attributes(status: 'connected', problem: nil)
+      expect(shown('102:1')).to eq([['incoming', 'Is it in stock?']])
+      expect(other.reload).to have_attributes(status: 'connected', external_account_id: '101')
     end
 
     it 'is none where the other one was disconnected' do

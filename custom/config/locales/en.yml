@@ -274,6 +274,8 @@ en:
         other: Read chats
         prom:
           chat: "Chat: read and write"
+        rozetka:
+          messages: Messages with buyers
       # The fields of the form, as a refusal names them.
       fields:
         name: Shop name
@@ -314,6 +316,7 @@ en:
         marketplace: the marketplace
         not_connected: The shop is not connected, so the reply was not sent. An administrator can connect it in Settings, Marketplaces.
         no_right: "The key may not send messages. Open \"%{right}\" in the %{platform} cabinet."
+        role_without_right: "The role of the key may not send messages. An administrator can make a key for a role that has \"%{right}\" in the %{platform} cabinet and enter it in Settings, Marketplaces."
         no_right_unnamed: "%{platform} does not let this shop send messages. Check in the %{platform} cabinet what is allowed."
         application_refused: "%{platform} does not accept this helpdesk's application, so the reply was not sent. Tell the helpdesk's operator."
         not_allowed: "%{platform} does not allow \"%{fragment}\". Change the text and send it again."
@@ -326,6 +329,7 @@ en:
         file_too_large: "The file \"%{name}\" is too large: %{platform} takes %{types} up to %{size} MB. Nothing was sent."
         file_missing: A file of this reply could not be read. Nothing was sent. Attach it again.
         files_not_taken: "%{platform} takes no files here. Nothing was sent. Send the text without a file."
+        files_not_built: "Files cannot be sent to %{platform} from the helpdesk yet. Nothing was sent. Send the text without the file, or answer on %{platform}."
         text_only: "%{platform} takes only text here. Nothing was sent. Send the text without a file."
         text_required: "%{platform} takes a file only together with a text. Add a few words and send it again."
         file_without_text: "%{platform} takes a file only together with a text. Nothing was sent. Add a text and send it again."
@@ -345,6 +349,8 @@ en:
         cut_otherwise: "A part of this reply was sent before, and the rest no longer fits it. See on %{platform} what arrived, and write the rest as a new reply."
         blocked: "%{platform} blocked this reply: %{reason}. Write a new text."
         blocked_silently: "%{platform} blocked this reply. Write a new text."
+        blocked_automatically: "%{platform} blocked this reply: the automatic check did not let it through. Write a new text."
+        blocked_by_moderator: "%{platform} blocked this reply: a moderator did not let it through. Write a new text."
         closed: "The dialog is closed on %{platform}."
         no_dialog: "This dialog is not found on %{platform}, so the reply was not sent."
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
@@ -364,6 +370,7 @@ en:
           file_too_large: "The file \"%{name}\" is too large: %{platform} takes %{types} up to %{size} MB."
           file_missing: A file of this reply could not be read.
           files_not_taken: "%{platform} takes no files here."
+          files_not_built: "Files cannot be sent to %{platform} from the helpdesk yet."
           text_only: "%{platform} takes only text here."
           text_required: "%{platform} takes a file only together with a text."
           file_without_text: "%{platform} takes a file only together with a text."

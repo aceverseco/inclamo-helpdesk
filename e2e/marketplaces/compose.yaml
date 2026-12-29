@@ -67,9 +67,10 @@ x-environment: &environment
   # https://my.prom.ua/api/v1/chat/rooms is asked for as /prom/chat/rooms. For
   # OLX that is the whole site: https://www.olx.ua/api/partner/threads is
   # /olx/api/partner/threads.
-  INCLAMO_MARKETPLACES: olx,prom
+  INCLAMO_MARKETPLACES: olx,prom,rozetka
   INCLAMO_MARKETPLACE_OLX_URL: http://stand-in-marketplaces:8094/olx
   INCLAMO_MARKETPLACE_PROM_URL: http://stand-in-marketplaces:8094/prom
+  INCLAMO_MARKETPLACE_ROZETKA_URL: http://stand-in-marketplaces:8094/rozetka
 
 x-app: &app
   image: ${HELPDESK_IMAGE:?Set the image to test}

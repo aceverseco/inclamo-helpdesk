@@ -42,6 +42,8 @@ class Inclamo::MarketplaceMessageKey < ApplicationRecord
 
   scope :tried, -> { received.where(chatwoot_message_id: nil) }
   scope :passed_over, -> { skipped.where(reason: PASSED_OVER) }
+  # They say that something of the dialog was filed, or that it was erased.
+  scope :of_begun, -> { where.not(chatwoot_message_id: nil).or(where(reason: Inclamo::MarketplaceThread::ERASED)) }
 
   # Named by its part too, for the index that has both.
   scope :of_reply, ->(message_id) { where(chatwoot_message_id: message_id).where.not(part: nil) }

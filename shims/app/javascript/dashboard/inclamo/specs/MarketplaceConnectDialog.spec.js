@@ -407,3 +407,69 @@ it('is closed with the page, and forgets the key', async () => {
 
   expect(page.value('token')).toBe('');
 });
+
+// Rozetka has words of its own: its key dies within a day unless it is used, and
+// a right comes with the role a key is made for.
+const ROZETKA = {
+  en: {
+    place:
+      'In the Rozetka seller cabinet: Settings, API security, Generate API token. Choose a role that answers buyers, for example the one for processing orders. Paste the key the same day: Rozetka switches off a key nobody has used for 24 hours.',
+    right: 'Messages with buyers',
+    right_missing: 'The key works, but its role may not read messages with buyers. Make a key with another role, for example "Administrator".',
+    key_refused: 'Rozetka does not accept this key. It is wrong or out of date.',
+  },
+  uk: {
+    place:
+      'У кабінеті продавця Rozetka: «Налаштування», «Безпека API», «Генерувати API-токен». Виберіть роль, яка відповідає покупцям, наприклад «Менеджер з обробки замовлень». Вставте ключ того самого дня: ключ, яким не користувалися 24 години, Rozetka вимикає.',
+    right: 'Листування з покупцями',
+    right_missing: 'Ключ працює, але його роль не має доступу до листування з покупцями. Створіть ключ з іншою роллю, наприклад «Адміністратор».',
+    key_refused: 'Rozetka не приймає цей ключ. Він неправильний або застарів.',
+  },
+};
+
+describe.each(Object.entries(ROZETKA))('connecting a shop on Rozetka (%s)', (language, words) => {
+  const rozetka = prom({ key: 'rozetka', title: 'Rozetka', credential_fields: prom().credential_fields.slice(0, 1) });
+  const choose = async key => page.find('platform').setValue(key);
+
+  beforeEach(async () => {
+    setLanguage(language);
+    helpdesk.get.mockResolvedValue(answer([], { platforms: [prom(), rozetka] }));
+    page = await showPage();
+    await page.press('connect');
+    await choose('rozetka');
+  });
+
+  it('says where the key is made and for which role, and asks for no date', () => {
+    expect([text('key-place'), text('form-counterpart')]).toEqual([words.place, WORDS[language].side]);
+    expect([seen('field-token'), seen('field-credential_expires_on')]).toEqual([true, false]);
+  });
+
+  it('sends the key alone', async () => {
+    await page.fill('name', 'Example Lamps');
+    await page.fill('token', KEY);
+    helpdesk.post.mockResolvedValue({ data: shop({ platform: 'rozetka', title: 'Rozetka' }) });
+    await page.press('submit');
+
+    expect(helpdesk.writes()).toEqual([['post', 'marketplaces/connections', { platform: 'rozetka', name: 'Example Lamps', credentials: { token: KEY } }]]);
+  });
+
+  it.each(['right_missing', 'key_refused'])("says what to do in Rozetka's cabinet: %s", async error => {
+    await page.fill('name', 'Example Lamps');
+    await page.fill('token', KEY);
+    helpdesk.post.mockRejectedValue(refuse({ error, right: words.right }));
+    await page.press('submit');
+
+    expect(text('error')).toBe(words[error]);
+  });
+
+  it('leaves the words of the other marketplaces as they are', async () => {
+    await choose('prom');
+    expect(text('key-place')).toBe(WORDS[language].place);
+    await page.fill('name', 'Example Lamps');
+    await page.fill('token', KEY);
+    helpdesk.post.mockRejectedValue(refuse({ error: 'right_missing', right: WORDS[language].right }));
+    await page.press('submit');
+
+    expect(text('error')).toBe(WORDS[language].errors.right_missing);
+  });
+});

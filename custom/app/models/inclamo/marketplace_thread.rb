@@ -29,6 +29,14 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   scope :due, -> { where(read_after: nil).or(where(read_after: ..Time.current)) }
   # Those the platform does not give, or whose messages cannot be filed.
   scope :failing, -> { waiting.where(failures: 1..) }
+  # Those the platform has shown to the key their shop has now. The others say
+  # nothing of whose that key is.
+  scope :shown_to_key, -> { joins(:connection).where("#{table_name}.shown_at >= inclamo_marketplace_connections.key_entered_at") }
+  # Those with nothing here that would be missed or come back (#begun?).
+  scope :unbegun, lambda {
+    begun = Inclamo::MarketplaceMessageKey.of_begun.where("inclamo_marketplace_message_keys.thread_id = #{table_name}.id")
+    where(conversation_id: nil).where.not(begun.arel.exists)
+  }
 
   # The buyer of these dialogs is erased: nothing here names him any more, and
   # what was written until now never comes back from the platform, filed or not.
@@ -90,7 +98,7 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # Whether something of it was filed here, or erased: then it has no past to
   # show that is not known. One of which nothing could be filed yet has.
   def begun?
-    message_keys.where.not(chatwoot_message_id: nil).or(message_keys.where(reason: ERASED)).exists?
+    message_keys.of_begun.exists?
   end
 
   # The time of the last message that was filed, or nil.

@@ -104,6 +104,31 @@ RSpec.describe 'Marketplace conversations', type: :request do
     end
   end
 
+  # A platform with bans, whose dialogs are about products too.
+  describe 'a conversation of a shop on Rozetka' do
+    let(:shop) { create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, account: account, platform: 'rozetka') }
+    let(:product) { { 'type' => 'product', 'id' => '200001', 'title' => 'Desk lamp', 'url' => 'https://rozetka.com.ua/ua/200001/p200001/' } }
+
+    before do
+      about = { subject_type: 'product', subject_id: '200001', subject_title: 'Desk lamp', subject_url: product['url'] }
+      create(:inclamo_marketplace_thread, connection: shop, conversation: conversation, **about)
+    end
+
+    it 'names Rozetka and the product in the panel' do
+      expect(panel['marketplace']).to eq('platform' => 'rozetka', 'title' => 'Rozetka', 'counterpart' => 'buyer', 'subject' => product)
+    end
+
+    it 'tells the AI agent the channel, the product and what Rozetka forbids' do
+      bot = AgentBot.find(connect_ai_agent(account, [shop.inbox]).agent_bot_id)
+      get "/api/v1/accounts/#{account.id}/inclamo/ai/conversations/#{conversation.display_id}/messages",
+          headers: { 'api_access_token' => bot.access_token.token }, as: :json
+
+      expect(response.parsed_body).to include('channel' => 'rozetka', 'counterpart' => 'buyer', 'subject' => product)
+      expect(response.parsed_body['channel_rules'])
+        .to eq('text_limit' => 4000, 'links' => false, 'contacts' => false, 'forbidden' => ['<->', '->', '<-', '=>', '>=', '<=', '=', '+', '<', '>'])
+    end
+  end
+
   describe 'the settings page' do
     def shown
       shop.note_troubles!
@@ -126,6 +151,17 @@ RSpec.describe 'Marketplace conversations', type: :request do
 
       shop.feeds.first.update!(problem: 'no_answer')
       expect(shown).to include('problem' => 'no_answer', 'problem_dialog' => nil)
+    end
+
+    it 'names the right the role of a Rozetka key lacks' do
+      other = create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, account: account, platform: 'rozetka')
+      other.feeds.first.update!(problem: 'right_missing')
+      other.note_troubles!
+
+      get "/api/v1/accounts/#{account.id}/inclamo/marketplaces/connections", headers: admin.create_new_auth_token
+
+      expect(response.parsed_body['connections'].sole).to include('platform' => 'rozetka', 'problem' => 'right_missing',
+                                                                  'problem_right' => 'Messages with buyers')
     end
   end
 end

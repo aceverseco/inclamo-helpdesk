@@ -7846,7 +7846,7 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          examples: [tiktok_shop, whatsapp, prom, null]
+          examples: [tiktok_shop, whatsapp, prom, rozetka, null]
           description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
         counterpart:
           description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
@@ -8096,7 +8096,7 @@ components:
       type: object
       required: [key, title, offered, counterpart, oauth, credential_fields]
       properties:
-        key: {type: string, examples: [prom]}
+        key: {type: string, examples: [prom, rozetka]}
         title: {type: string, examples: [Prom.ua]}
         offered:
           type: boolean

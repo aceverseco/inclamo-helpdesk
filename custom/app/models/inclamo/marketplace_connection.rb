@@ -40,6 +40,7 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   }
 
   before_validation :digest_key, if: -> { will_save_change_to_credentials? || will_save_change_to_platform? }
+  before_validation(on: :create) { self.key_entered_at ||= connected_at || Time.current }
 
   validates :platform, presence: true
   # Only at the start: a shop stays manageable whatever this version knows.
@@ -93,17 +94,34 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # asked until there is another one, and reading then goes on where it stopped.
   # Meanwhile the team has the conversations of the AI agent. A shop somebody
   # disconnected, or gave another key, since this record was loaded is left as
-  # it is: the refusal was not about that.
+  # it is: the refusal was not about that. A block belongs to the refusal, and is
+  # left out along with it.
   def refuse!(problem = 'key_refused')
     refused_key = credential_digest
     with_lock do
       if connected? && credential_digest == refused_key
         update!(status: 'refused', problem: problem, problem_at: Time.current)
         Inclamo::Marketplaces::HandOver.all!(inbox_id)
+        yield if block_given?
       end
     end
     self
   end
+
+  # The key of this shop turned out to open another one's: what it has brought is
+  # undone. With the next key every list goes on from where it stood before this
+  # one, and what the platform shows from there on is seen anew. What was filed
+  # stays, and so does what somebody erased or deleted, so nothing comes twice.
+  # Under the shop's lock (#refuse!).
+  # rubocop:disable Rails/SkipsModelValidations
+  def undo_key!
+    feeds.where(cursor_at_key: nil).update_all(baseline_at: nil)
+    feeds.update_all('cursor = cursor_at_key')
+    shown = threads.where(id: threads.shown_to_key.pluck(:id))
+    shown.unbegun.delete_all
+    shown.update_all('seen_marker = read_marker, failures = 0, read_after = NULL')
+  end
+  # rubocop:enable Rails/SkipsModelValidations
 
   # For writing down what the platform said: the row is locked, before its
   # feeds and threads, and the block is left out when the shop was stopped

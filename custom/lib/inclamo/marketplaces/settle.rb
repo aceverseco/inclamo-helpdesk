@@ -87,7 +87,15 @@ module Inclamo
         if unsure.any? then wait_or(unsure, :unknown) { fail!(message_id, showed_all ? :not_arrived : :unknown) }
         elsif keys.any?(&:pending?) then fail!(message_id)
         end
-        (keys & asked).select(&:waiting?).each { |key| wait_or([key], :waiting) { key.update!(check_at: nil) } }
+        (keys & asked).select(&:waiting?).each { |key| wait_or([key], :waiting) { without_verdict!(key) } }
+      end
+
+      # The message stays "sent". Should the verdict come with a later reading,
+      # it still counts.
+      def without_verdict!(key)
+        key.update!(check_at: nil)
+        what = "message #{key.chatwoot_message_id} in dialog #{@thread.id}"
+        Rails.logger.info("[inclamo] #{@adapter.key} has not decided about #{what}: not asked again")
       end
 
       # Another look, or what the block does after the last.
