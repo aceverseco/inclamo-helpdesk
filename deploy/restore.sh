@@ -51,10 +51,27 @@ work=$WORK_DIR/restore
 err=$WORK_DIR/restore.err
 step='starting'
 made=0
+stays=0
+left=''
+closed=''
 
+# What is the operator's to do once the helpdesk stays on this machine. Said
+# however the restore ends then, also when its last step failed.
+tell_what_is_left() {
+  say 'take the restore key off this machine now'
+  [ -n "$left" ] || return 0
+  say "this helpdesk works with a store app. Before anybody signs up, run $left: \"After a restore\" in docs/app-provisioning-setup.md"
+  [ -n "$closed" ] || return 0
+  say "until then the sign-up page is closed. Afterwards set $closed to true in $ENV_FILE and run: docker compose -p $PROJECT --env-file $ENV_FILE -f $DEPLOY_DIR/docker-compose.yaml up -d"
+}
+
+# A step that fails sends its output to a file, and bash runs this with that
+# still so: what is said here goes where the script was started.
+exec 3>&1 4>&2
 finish() {
   local status=$?
   trap - EXIT
+  exec 1>&3 2>&4
   if [ "$status" -ne 0 ]; then
     warn "restore failed while $step: $(answer_of "$err")"
     if [ "$made" = 1 ]; then
@@ -64,6 +81,7 @@ finish() {
       rm -f "$ENV_FILE"
     fi
   fi
+  if [ "$stays" = 1 ]; then tell_what_is_left; fi
   rm -rf "$work" "$err"
   exit "$status"
 }
@@ -123,8 +141,6 @@ fi
 # since the backup have to be applied again too, and cannot be here: that takes
 # the newest copy of their journal, which no backup holds, and running workers.
 # What is left keeps the sign-up page closed and does not stop the restore.
-left=''
-closed=''
 if [ -n "$(env_value INCLAMO_APP_PROVISIONING_SECRET)" ]; then
   step='numbering new accounts past those the store app may hold'
   if ! compose run --rm -T --no-deps rails 'exec bundle exec rails inclamo:website_accounts:after_restore' >> "$err" 2>&1; then
@@ -146,11 +162,7 @@ rm -rf "$work"
 
 step='finishing the first start (first backup, restore test, health)'
 made=0
+stays=1
 finish_first_start
 
 say "backup $backup is restored and the helpdesk is healthy at https://$(env_value HELPDESK_DOMAIN)"
-say 'take the restore key off this machine now'
-if [ -n "$left" ]; then
-  say "this helpdesk works with a store app. Before anybody signs up, run $left: \"After a restore\" in docs/app-provisioning-setup.md"
-  [ -z "$closed" ] || say "until then the sign-up page is closed. Afterwards set $closed to true in $ENV_FILE and run: docker compose -p $PROJECT --env-file $ENV_FILE -f $DEPLOY_DIR/docker-compose.yaml up -d"
-fi

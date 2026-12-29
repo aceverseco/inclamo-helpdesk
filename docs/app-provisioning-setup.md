@@ -386,7 +386,8 @@ newest copy of the journal, which no backup holds. Where
 `INCLAMO_ERASURE_JOURNAL_PATH` is set, or when the first command failed, the restore
 closes the [sign-up page](#sign-up-on-the-website): it sets those of
 `INCLAMO_SIGNUP_GOOGLE` and `INCLAMO_SIGNUP_EMAIL` that were `true` to `false` in the
-environment file, and names them and the command that is left at its end. Run the
+environment file, and names them and the command that is left at its end, also when
+its last step (the first backup, the restore test or the health) failed. Run the
 command, set them to `true` again and create the containers anew. A database you
 restored in another way needs both commands from you, with sign-up closed until they
 are done.
