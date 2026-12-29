@@ -20,6 +20,9 @@ import { signIn, openCustomerPane, openOrders, manageTab, openManageSection, wit
 import { conversationWith, writtenOnWebsite } from '../lib/agent.mjs';
 import { newWebsiteAccount, agentJoins, agentLeaves } from '../lib/operator.mjs';
 import { helpdeskUrl, storeBrowser, waitForWidget, openEditor } from '../lib/website.mjs';
+import { register, disconnect } from '../lib/comments.mjs';
+import { meta, facebookPost } from '../lib/meta.mjs';
+import { card, editor, save } from '../lib/publications.mjs';
 import { tiktok, connectThroughCallback, tiktokId, tiktokOrder, tiktokTracking, tiktokProduct } from '../lib/tiktok.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -377,6 +380,34 @@ test.describe('Store-only surfaces are not shown', () => {
     // A page that is not in the menu still opens at its address.
     await page.goto(`/app/accounts/${english.accountId}/settings/order-actions`);
     await expect(page.getByTestId('inclamo-roles-page')).toBeVisible({ timeout: 45_000 });
+  });
+
+  test("A post of the account's Facebook Page", async ({ page }) => {
+    const shop = await meta.page('E2E Lanterns');
+    const post = facebookPost({ on: shop, caption: tag('Our lanterns') });
+    await meta.publish(post);
+    const inbox = await register(english.account, shop, shop.token);
+    try {
+      await signIn(page, english);
+      await page.goto(`/app/accounts/${english.accountId}/posts`);
+      const choice = card(page, post).getByTestId('publication-bind');
+      await expect(choice).toContainText('Link', { timeout: 60_000 });
+      await expect(choice).not.toContainText(/product/i);
+      await choice.click();
+
+      await expect(editor(page).getByTestId('publication-url')).toBeVisible();
+      await expect(editor(page).getByTestId('publication-kind-product')).toHaveCount(0);
+      await expect(editor(page).getByTestId('publication-catalogue-problem')).toHaveCount(0);
+      await expect(editor(page)).not.toContainText(/shopify|administrator/i);
+
+      await editor(page).getByTestId('publication-url').fill('https://shop.example.com/lanterns');
+      await save(page);
+      await expect(editor(page)).toBeHidden();
+      await expect(card(page, post)).toHaveAttribute('data-binding', 'link');
+      await expect(choice).toContainText('shop.example.com/lanterns');
+    } finally {
+      await disconnect(english.account, inbox);
+    }
   });
 
   test('Arranging widgets', async ({ browser, page }) => {

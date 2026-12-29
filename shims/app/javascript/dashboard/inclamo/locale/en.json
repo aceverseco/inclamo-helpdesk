@@ -1648,6 +1648,7 @@
     },
     "CARD": {
       "OPEN": "Choose a product or link for “{name}”",
+      "OPEN_LINK": "Choose a link for “{name}”",
       "ORIGINAL": "{where}: “{name}”",
       "BIND": "Product or link",
       "CHOICE_FOR": "for “{name}”",
@@ -1901,7 +1902,9 @@
     },
     "POST": "Publication",
     "BIND": "Add product or link",
+    "BIND_LINK": "Add link",
     "CHANGE_CHOICE": "change the product or link",
+    "CHANGE_LINK": "change the link",
     "COMMENTS": "Comments",
     "PUBLIC": "Public",
     "BY_AI": "AI agent",
@@ -2057,6 +2060,7 @@
     "PREPARE": {
       "OFFER": "The AI can prepare a draft for you to check.",
       "UNBOUND": "Until this post has a product or link, the AI cannot name a price or give the link.",
+      "NO_LINK": "Until this post has a link, the AI cannot give it.",
       "ASKED": "The AI is preparing a draft. It will appear here.",
       "MISSED": "The AI has not prepared a draft. Try again, or write the reply yourself.",
       "PREPARE": "Prepare a draft",

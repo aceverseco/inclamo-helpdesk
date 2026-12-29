@@ -31,7 +31,10 @@ A post has one choice, the same for everyone who opens it:
   store's app needs `read_products` (see [connect-shopify.md](connect-shopify.md)).
   The product must be active and not a gift card;
 - or a **link**, any `http` or `https` address without a user name or password.
-  It needs no store. The helpdesk keeps the address and never opens it.
+  It needs no store. The helpdesk keeps the address and never opens it. An
+  account made for a website that has no store
+  ([account-without-store](behavior/account-without-store/spec.md)) is offered
+  only this.
 
 Where the comments under posts come into the helpdesk ([Comments](meta-comments.md)),
 the same choice is shown and made beside them.

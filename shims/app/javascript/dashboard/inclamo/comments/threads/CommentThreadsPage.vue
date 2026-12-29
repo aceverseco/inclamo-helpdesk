@@ -12,10 +12,12 @@ import PublicationEditor from '../../publications/PublicationEditor.vue';
 import ThreadDetail from './ThreadDetail.vue';
 import ThreadList from './ThreadList.vue';
 import { useThreads } from './useThreads';
+import { useWithoutStore } from '../../withoutStore';
 import { META_COMMENTS_ROUTE } from '../../routes';
 import { t } from '../../i18n';
 
 const { accountId } = useAccount();
+const withoutStore = useWithoutStore(accountId);
 const role = useMapGetter('getCurrentRole');
 const administrator = computed(() => role.value === 'administrator');
 const viewerId = useMapGetter('getCurrentUserID');
@@ -131,6 +133,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
           :administrator="administrator"
           :viewer-id="viewerId"
           :account-id="accountId"
+          :without-store="withoutStore"
           :took="took"
           :reread="readThread"
           :refresh="refresh"
@@ -146,7 +149,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
           <p v-else class="mb-0">{{ t(openId ? 'COMMENT_THREADS.LOADING' : 'COMMENT_THREADS.CHOOSE') }}</p>
         </div>
       </div>
-      <PublicationEditor v-if="editing" ref="editor" :publication="editing" @changed="chose" />
+      <PublicationEditor v-if="editing" ref="editor" :publication="editing" :without-store="withoutStore" @changed="chose" />
     </template>
   </section>
 </template>

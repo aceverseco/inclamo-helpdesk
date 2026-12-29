@@ -549,7 +549,8 @@ The account can be tied to a store later with `inclamo:provisioning:link`
 While such an account has no store, it is not asked for one: setup gives the
 code of its chat in place of the store, and the orders in a conversation, the
 pages for order rights, rule presets and discount codes, and the AI's order
-rights are not shown (behavior contract
+rights are not shown. A post of its Facebook Page takes a link and no product
+(behavior contract
 [account-without-store](behavior/account-without-store/spec.md)). Linking it to a
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a

@@ -3,6 +3,7 @@ import { nextTick } from 'vue';
 import { emitter } from 'shared/helpers/mitt';
 import { setLanguage } from '../i18n';
 import PublicationsPage from '../publications/PublicationsPage.vue';
+import { noteWithoutStore } from '../withoutStore';
 import { flush, RouterLinkStub } from './helpers';
 import { allById, answer, byId, CHECKED_AT, choice, dialogStubs, FACEBOOK, INSTAGRAM, later, product, publication, refusal, sources, startHelpdesk, teachDialog } from './publicationHelpers';
 
@@ -584,5 +585,34 @@ describe('choices others make', () => {
     expect(vi.getTimerCount()).toBe(0);
     window.dispatchEvent(new Event('focus'));
     expect(helpdesk.bindings).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the gallery of an account without a store', () => {
+  const NO_CATALOGUE = { catalogue: { available: false, error: 'not_connected', missing_scopes: [] } };
+  beforeEach(() => {
+    account.id.value = 2;
+    helpdesk.publications.mockResolvedValue(answer([publication('1')], NO_CATALOGUE));
+    helpdesk.binding.mockResolvedValue({ data: { binding: choice() } });
+  });
+
+  it('offers a link for a post, and nobody is sent to connect a store', async () => {
+    noteWithoutStore(2, true);
+    await show();
+    expect(byId(wrapper, 'publication-bind').text()).toContain('Link');
+
+    await click('publication-bind');
+    expect(byId(wrapper, 'publication-url').exists()).toBe(true);
+    expect(byId(wrapper, 'publication-editor').text()).not.toMatch(/shopify|administrator/i);
+  });
+
+  it('is as every other once it has one', async () => {
+    noteWithoutStore(2, false);
+    await show();
+    expect(byId(wrapper, 'publication-bind').text()).toContain('Product or link');
+
+    await click('publication-bind');
+    expect(byId(wrapper, 'publication-kind-product').exists()).toBe(true);
+    expect(byId(wrapper, 'publication-catalogue-problem').text()).toContain('No Shopify store is connected');
   });
 });

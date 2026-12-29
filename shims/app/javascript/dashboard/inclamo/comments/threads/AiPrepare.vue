@@ -14,6 +14,8 @@ const props = defineProps({
   missed: { type: Boolean, default: false },
   // Whether the post may still get a product or a link.
   unbound: { type: Boolean, default: false },
+  // Then it may get a link only.
+  withoutStore: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
 });
 const emit = defineEmits(['prepare', 'bind']);
@@ -22,7 +24,8 @@ const status = ref(null);
 const words = computed(() => {
   if (props.asked) return t('COMMENT_THREADS.PREPARE.ASKED');
   if (props.missed) return t('COMMENT_THREADS.PREPARE.MISSED');
-  return t(props.unbound ? 'COMMENT_THREADS.PREPARE.UNBOUND' : 'COMMENT_THREADS.PREPARE.OFFER');
+  if (!props.unbound) return t('COMMENT_THREADS.PREPARE.OFFER');
+  return t(props.withoutStore ? 'COMMENT_THREADS.PREPARE.NO_LINK' : 'COMMENT_THREADS.PREPARE.UNBOUND');
 });
 const unread = useReadingTime(() => props.asked);
 const prepare = () => {
@@ -39,7 +42,7 @@ defineExpose({ focus: () => status.value?.focus({ preventScroll: true }) });
       {{ words }}
     </span>
     <div v-if="!asked" class="flex flex-wrap gap-1.5">
-      <Button v-if="unbound" type="button" variant="outline" size="xs" data-testid="comment-prepare-bind" @click="emit('bind')">{{ t('COMMENT_THREADS.BIND') }}</Button>
+      <Button v-if="unbound" type="button" variant="outline" size="xs" data-testid="comment-prepare-bind" @click="emit('bind')">{{ t(withoutStore ? 'COMMENT_THREADS.BIND_LINK' : 'COMMENT_THREADS.BIND') }}</Button>
       <!-- Not disabled while it works: a disabled button would drop the keyboard's focus. -->
       <Button type="button" :variant="unbound ? 'ghost' : 'outline'" size="xs" :class="{ 'opacity-60': busy }" :aria-disabled="busy || unread" data-testid="comment-prepare-draft" @click="prepare">
         {{ t(unbound ? 'COMMENT_THREADS.PREPARE.ANYWAY' : 'COMMENT_THREADS.PREPARE.PREPARE') }}

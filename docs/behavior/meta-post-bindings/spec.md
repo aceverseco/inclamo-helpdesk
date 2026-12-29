@@ -22,7 +22,7 @@ The gallery SHALL show only already published posts and Reels of the sources who
 
 ### Requirement: Staff choose one current product or link
 
-A member who can access the source's inbox SHALL be able to choose one product of the connected store, found by title or SKU, or enter one absolute HTTP or HTTPS link without a user name or password, and to replace or remove the choice. The editor SHALL show the source, picture and caption throughout. The server SHALL check a product with the store before saving it, SHALL refuse an invalid choice without changing the existing one, and SHALL save a link without a store and without opening the link. A Reel whose post id Meta has not given yet SHALL be shown without the possibility to choose.
+A member who can access the source's inbox SHALL be able to choose one product of the connected store, found by title or SKU, or enter one absolute HTTP or HTTPS link without a user name or password, and to replace or remove the choice. The editor SHALL show the source, picture and caption throughout. The server SHALL check a product with the store before saving it, SHALL refuse an invalid choice without changing the existing one, and SHALL save a link without a store and without opening the link. An account without a store (`account-without-store`) SHALL be offered the link only. A Reel whose post id Meta has not given yet SHALL be shown without the possibility to choose.
 
 #### Scenario: Choose a product before the first question
 
@@ -36,7 +36,7 @@ A member who can access the source's inbox SHALL be able to choose one product o
 
 #### Scenario: Catalogue unavailable
 
-- **WHEN** the helpdesk has no store whose catalogue it can read
+- **WHEN** an account that has a store, or may get one, has none whose catalogue the helpdesk can read
 - **THEN** the product option explains the problem and a valid link can still be saved
 
 ### Requirement: One binding applies to the entire publication

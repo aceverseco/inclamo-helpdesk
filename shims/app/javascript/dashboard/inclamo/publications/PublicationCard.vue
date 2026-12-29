@@ -10,6 +10,8 @@ import { date } from '../format';
 
 const props = defineProps({
   publication: { type: Object, required: true },
+  // An account without a store is offered a link only.
+  withoutStore: { type: Boolean, default: false },
 });
 const emit = defineEmits(['edit']);
 
@@ -30,7 +32,7 @@ const name = computed(() => nameOf(props.publication));
         v-if="publication.bindable"
         type="button"
         class="block size-full rounded-none p-0 focus-visible:!-outline-offset-2"
-        :aria-label="t('PUBLICATIONS.CARD.OPEN', { name })"
+        :aria-label="t(withoutStore ? 'PUBLICATIONS.CARD.OPEN_LINK' : 'PUBLICATIONS.CARD.OPEN', { name })"
         data-testid="publication-open"
         @click="emit('edit')"
       >
@@ -82,7 +84,7 @@ const name = computed(() => nameOf(props.publication));
       >
         <template v-if="choice === 'unbound'">
           <span class="i-lucide-plus size-4 shrink-0" aria-hidden="true" />
-          {{ t('PUBLICATIONS.CARD.BIND') }}
+          {{ t(withoutStore ? 'PUBLICATIONS.EDITOR.LINK' : 'PUBLICATIONS.CARD.BIND') }}
         </template>
         <template v-else-if="choice === 'product'">
           <img v-if="binding.product.image_url" :src="binding.product.image_url" alt="" class="size-7 shrink-0 rounded object-cover" />

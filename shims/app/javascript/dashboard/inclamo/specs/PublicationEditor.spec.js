@@ -417,3 +417,60 @@ describe('the editor of a publication', () => {
     expect(toasts).toEqual([words]);
   });
 });
+
+// It has no catalogue to choose from, and nothing here sends it to connect one.
+describe('the editor in an account without a store', () => {
+  const withoutStore = { withoutStore: true, catalogue: { available: false, error: 'not_connected', missing_scopes: [] } };
+
+  it('offers a link and nothing else, and speaks of no store', async () => {
+    const saved = choice({ revision: 1, url: 'https://shop.example.com/sale' });
+    helpdesk.axios.put.mockResolvedValue({ data: { binding: saved } });
+    await open(withoutStore);
+
+    expect(wrapper.findAll('[role="tab"], [role="tabpanel"]')).toEqual([]);
+    expect(['publication-kind-product', 'inclamo-product-query', 'publication-catalogue-problem'].filter(id => byId(wrapper, id).exists())).toEqual([]);
+    expect(byId(wrapper, 'publication-editor').text()).not.toMatch(/shopify|store|administrator/i);
+    expect(wrapper.find('label[for="inclamo-publication-url"]').text()).toBe('Link to a product or collection');
+
+    await byId(wrapper, 'publication-url').setValue(' https://shop.example.com/sale ');
+    await wrapper.find('form').trigger('submit');
+    await flush();
+    expect(helpdesk.writes()).toEqual([['put', 'meta/binding', { publication: 'ref-1', revision: 0, url: 'https://shop.example.com/sale' }]]);
+    expect(helpdesk.products).not.toHaveBeenCalled();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('explains what is wrong with the address, and asks for no product', async () => {
+    await open(withoutStore);
+    await click('publication-save');
+
+    expect(byId(wrapper, 'publication-error').text()).toBe('Enter the full address, starting with https:// or http://, without spaces.');
+    expect(byId(wrapper, 'publication-url').attributes('aria-invalid')).toBe('true');
+    expect(helpdesk.writes()).toEqual([]);
+    await byId(wrapper, 'publication-url').setValue('h');
+    expect(byId(wrapper, 'publication-error').exists()).toBe(false);
+  });
+
+  it('shows a product that was chosen while there was a store, to be replaced or removed', async () => {
+    helpdesk.binding.mockResolvedValue({ data: { binding: choice({ revision: 4, product: product({ state: 'unknown' }) }) } });
+    helpdesk.axios.put.mockResolvedValue({ data: { binding: choice({ revision: 5, url: 'https://shop.example.com/sale' }) } });
+    await open(withoutStore);
+    expect(byId(wrapper, 'publication-chosen').text()).toContain('Brass lamp');
+    expect(byId(wrapper, 'publication-remove').exists()).toBe(true);
+
+    await byId(wrapper, 'publication-url').setValue('https://shop.example.com/sale');
+    await click('publication-save');
+    expect(helpdesk.writes()).toEqual([['put', 'meta/binding', { publication: 'ref-1', revision: 4, url: 'https://shop.example.com/sale' }]]);
+  });
+
+  it('is what it turns to when the helpdesk says so while it is open', async () => {
+    await open({ catalogue: withoutStore.catalogue });
+    expect(byId(wrapper, 'publication-catalogue-problem').exists()).toBe(true);
+
+    await wrapper.setProps({ withoutStore: true });
+    expect(byId(wrapper, 'publication-catalogue-problem').exists()).toBe(false);
+    await byId(wrapper, 'publication-url').setValue('https://shop.example.com/sale');
+    await click('publication-save');
+    expect(helpdesk.writes()).toHaveLength(1);
+  });
+});
