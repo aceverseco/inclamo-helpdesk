@@ -68,8 +68,8 @@ account without a store can be opened on top of it: see
 
 All are environment variables of the helpdesk's web process, and the secret,
 the two store key settings, the shopper's waiting time, the erasure journal's
-place, the operator's chat and those of the sign-up page of its worker process
-too (in the development stack, `dev/.env`; see `dev/env.example`; in the
+place, the operator's chat, the letters per account and those of the sign-up page
+of its worker process too (in the development stack, `dev/.env`; see `dev/env.example`; in the
 installation of [install.md](install.md), `deploy/env.template`, whose values
 both processes get). They are read when the process starts: restart it after
 changing one.
@@ -91,10 +91,12 @@ changing one.
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
 | `INCLAMO_GOOGLE_CLIENT_ID`, `INCLAMO_GOOGLE_CLIENT_SECRET` | unset | The Google client of the login page's "Sign in with Google", for the web process. Without both there is no such button. See [Signing in with Google](#signing-in-with-google) |
 | `INCLAMO_SIGNUP_GOOGLE`, `INCLAMO_SIGNUP_EMAIL` and the others that begin with `INCLAMO_SIGNUP_` | unset | The page where people make an account without a store, for the web and the worker processes. Closed unless one of these two is `true` and all it needs is set. See [Sign-up on the website](#sign-up-on-the-website) |
+| `INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS` | `50` | Letters one account that belongs to a website may have sent in a day (UTC), for the web and the worker processes. See [Letters per account](#letters-per-account) |
+| `INCLAMO_ACCOUNT_DAILY_LETTERS` | unset | The same for every other account, stores' among them. Unset, they have no limit |
 | `FRONTEND_URL` | Chatwoot's own | The address people open. The answers give it to the app as `helpdesk_url` and, for the storefront chat, as `widget_base_url`; the password link starts with it |
 | `INCLAMO_APP_URL` | unset | The store app's address, HTTPS, with any path prefix the app chose (`https://app.example.com/helpdesk`). Asked for the keys of a store whose provisioning request named no address of its own, and told of [every website account](#what-the-store-app-is-told-of-website-accounts). Needed by the web and the worker processes |
 | `INCLAMO_APP_KEY_PAUSE` | `30` | Seconds a store's connection waits before it asks the app for a key again while the app gives none. A longer `Retry-After` of the app is kept |
-| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts) and for the limits and the letters of the [sign-up page](#sign-up-on-the-website): both the web and the worker processes need it. Without it the same lines are in the log only |
+| `ALERT_WEBHOOK_URL` | unset | An incoming webhook of the operator's chat, the one the machine's scripts post a failed backup to ([Health and alarm](install.md#health-and-alarm)). The helpdesk posts `{"text": "..."}` to it when the app [was not told of website accounts](#what-the-store-app-is-told-of-website-accounts), for the limits and the letters of the [sign-up page](#sign-up-on-the-website), and when an account used its [letters of the day](#letters-per-account) up: both the web and the worker processes need it. Without it the same lines are in the log only |
 
 ## The secret
 
@@ -791,6 +793,65 @@ unchanged and which an app of either version takes. Deploy the helpdesk
 before the app: an app of version 2 is refused as `contract_unsupported` by a
 helpdesk that takes only version 1.
 
+## Letters per account
+
+Anybody can make themselves an account on the [sign-up page](#sign-up-on-the-website),
+and an account can have its own words sent to any address by e-mail, with the sender
+of your helpdesk. Mail services judge that sender for all accounts together, so the
+helpdesk counts what each account sends in a day (UTC) and stops at a number:
+
+| Account | Letters a day |
+| --- | --- |
+| One that belongs to a website | `INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS`, 50 when unset |
+| Any other, such as a store's | No limit, unless you set `INCLAMO_ACCOUNT_DAILY_LETTERS` |
+| One with a number of its own | That number; `0` for no letters at all |
+
+A value that is not a whole number above 0 counts as unset. Restart the web and the
+worker processes after changing one. Chatwoot's own setting in the super admin
+console, `ACCOUNT_EMAILS_LIMIT`, does nothing here. To see or change one account's
+number and what it has sent today:
+
+```sh
+bundle exec rails runner 'a = Account.find(42); p a.limits, a.emails_sent_today'
+bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.merge("emails" => 200))'
+bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.except("emails"))'
+```
+
+**What counts.** Transcripts and answers that go out by e-mail, one for each address
+they go to; invitations, and each time one is asked for again; the letter to a new
+address somebody enters in their profile; the instructions for a help center's
+domain; the letters of automation rules; and the notices the account's own people get
+by e-mail.
+
+**What does not.** A letter for a new password, once the person confirmed their
+address; notices that an import or an export is ready or a channel has to be
+connected again; the letters of the sign-up page and of the in-product support, which
+have limits of their own. An inbox with a mail server of its own, or one connected to
+Google or Microsoft, does not use your sender, and nothing it sends counts.
+
+**What people see.** Over the number nothing is sent, and nothing is kept to be sent
+later. Whoever invites somebody, enters a new address or asks for the instructions is
+told "The daily email limit for this account has been reached", and an answer from an
+e-mail inbox is marked as failed with the same words. Whoever asks for a transcript in
+the dashboard is told "There was an error, please try again". An answer in a chat is
+there for the visitor in the chat, and only its copy by e-mail does not go; the
+notices to the account's people stay in the dashboard.
+
+**What you see.** One line in your chat, once a day for one account, with its number
+and nobody's name:
+
+```
+[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has used its 50 letters of today (UTC), and no more go out until tomorrow. If it writes to strangers, suspend it: https://helpdesk.example.com/super_admin/accounts/42 (posted)
+```
+
+Open the address in the line. An account that is busy and yours to keep gets a number
+of its own, as above. One that writes to strangers is suspended there: "Edit", the
+status "Suspended", a category such as spam and a reason, and save. From then on its
+people cannot open it, its widget answers nobody, and it has no letters, an invitation
+asked for again and a new address of its people among them; nothing of it is deleted,
+and "Active" at the same place gives it all back. The store app is
+[told](#what-the-store-app-is-told-of-website-accounts) of both.
+
 ## A request that sets up no password
 
 The store's request that makes the account is also the one that keeps its user
@@ -1442,7 +1503,7 @@ and the app's requests are answered `404`. Accounts created through it stay as
 ordinary accounts, and their rows stay for the day it is turned on again.
 [Signing in with Google](#signing-in-with-google) and the
 [sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
-settings say.
+settings say, and no account has a limit of [letters](#letters-per-account) any more.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key

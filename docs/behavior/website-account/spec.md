@@ -50,6 +50,22 @@ A website account SHALL start with a limit of 5 users, the administrator include
 - **WHEN** the administrator invites four people and then a fifth
 - **THEN** the four are added, and the fifth is refused with a text that does not name Shopify
 
+### Requirement: An account has so many letters a day
+
+On a hosted installation the helpdesk SHALL count, for each day (UTC), the letters one account has it send with the installation's sender: transcripts and answers by e-mail, for each address they go to; invitations, each time one is asked for; the letter to a new address of a person; the instructions for a help center's domain; and the notices to its users by e-mail. An account that belongs to a website SHALL have 50 a day, or the number the operator set for all of them; any other account SHALL have no limit unless the operator set one for those; and a number the operator gave one account SHALL hold for it before both. A letter over the number SHALL NOT be sent, that day or later. Whoever asked for an invitation, a new address or those instructions SHALL be told that the daily email limit for the account is reached, and an answer from an inbox of e-mail SHALL show it as the reason it failed.
+
+The operator SHALL be told, once a day for one account, which account used its letters up, and nothing of whose it is. A suspended account with such a limit SHALL have no letters. A letter for a new password to a person who confirmed their address SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
+
+#### Scenario: The letters of a day are used up
+
+- **WHEN** the administrator of a website account asks for transcripts by e-mail to more addresses than it has letters, and then invites somebody
+- **THEN** the letters within the number arrive and the next does not, the invitation is refused with the reason and adds nobody, and the operator is told once which account it is
+
+#### Scenario: A store's account asks for as many
+
+- **WHEN** the same number of transcripts and one more are asked for in an account that belongs to a store
+- **THEN** none is refused
+
 ### Requirement: The record goes with the account
 
 The helpdesk SHALL keep, for each website account, who it was made for, when, which way, in which language, and the version and time of the terms accepted, and SHALL keep no email, name or network address there. So that one mailbox gets one website account however it is spelled ([website-sign-up](../website-sign-up/spec.md)), it SHALL keep a digest of the mailbox, which tells nobody the email without the installation's secret and SHALL go when the person's user is deleted. The record SHALL be deleted together with the account, by an erasure as by the operator's console, and SHALL NOT stop either. A person whose website account was deleted SHALL be able to get another.

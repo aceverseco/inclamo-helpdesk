@@ -12,7 +12,9 @@
 // (e2e/fixtures/website_inbox_texts.json).
 //
 // Two scenarios are not here, each named with its reason in the checker: a
-// failure half-way and two attempts at the same moment. That no letter is sent
+// failure half-way and two attempts at the same moment. The other ways an
+// account has of sending letters are in
+// custom/spec/requests/inclamo/account_letters_spec.rb. That no letter is sent
 // and what the record holds is shown by the backend specs: no address of the
 // helpdesk shows either.
 import { readFileSync } from 'node:fs';
@@ -20,8 +22,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { storeApp, signInWith, setPassword, personApi, registered } from '../lib/app.mjs';
-import { eventually } from '../lib/helpdesk.mjs';
-import { makeWebsiteAccount, deleteInConsole } from '../lib/operator.mjs';
+import { eventually, users } from '../lib/helpdesk.mjs';
+import { lettersTo } from '../lib/mail.mjs';
+import { makeWebsiteAccount, deleteInConsole, operatorsChat } from '../lib/operator.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORDS = JSON.parse(readFileSync(join(here, '..', 'fixtures', 'website_inbox_texts.json'), 'utf8')).uk;
@@ -137,6 +140,52 @@ test.describe('A website account has at most 5 users', () => {
     const members = (await site.api.members(site.accountId)).map(member => member.email);
     expect(members).toHaveLength(5);
     expect(members).not.toContain(person('team-five').email);
+  });
+});
+
+test.describe('An account has so many letters a day', () => {
+  // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml.
+  const LETTERS = 10;
+  const receiver = (name, number) => person(`${name}-${number}`).email;
+
+  // The transcript of one conversation, asked for by one address after another:
+  // the statuses of the answers.
+  async function transcripts({ api, accountId, account }, name, count) {
+    const inbox = await api.fill(accountId, 1, `${name}-${run}`);
+    const [{ id }] = (await account.get(`/conversations?status=all&inbox_id=${inbox.id}`)).body.data.payload;
+    const statuses = [];
+    for (let number = 1; number <= count; number += 1) {
+      statuses.push((await account.post(`/conversations/${id}/transcript`, { email: receiver(name, number) })).status);
+    }
+    return statuses;
+  }
+
+  test('The letters of a day are used up', async () => {
+    const site = await newWebsiteAccount('letters');
+
+    expect(await transcripts(site, 'letters', LETTERS + 1)).toEqual([...Array(LETTERS).fill(200), 429]);
+
+    await expect.poll(async () => (await lettersTo(receiver('letters', LETTERS))).length, { timeout: 60_000 }).toBe(1);
+    expect(await lettersTo(receiver('letters', LETTERS + 1))).toEqual([]);
+
+    const invited = person('letters-invited').email;
+    const refused = await invite(site, invited);
+    expect([refused.status, refused.body.error]).toEqual([429, 'The daily email limit for this account has been reached']);
+    expect((await site.api.members(site.accountId)).map(member => member.email)).not.toContain(invited);
+
+    const about = async () => (await operatorsChat()).filter(line => line.includes(`Account ${site.accountId} on `));
+    await expect.poll(async () => (await about()).length, { timeout: 60_000 }).toBe(1);
+    const [line] = await about();
+    expect(line).toContain(`its ${LETTERS} letters`);
+    expect(line).not.toContain(site.email);
+    expect(line).not.toContain(website('letters'));
+  });
+
+  test("A store's account asks for as many", async () => {
+    const accountId = Number(process.env.E2E_ACCOUNT_ID || 1);
+    const api = await personApi(users.admin.email, users.admin.password);
+
+    expect(await transcripts({ api, accountId, account: api.within(accountId) }, 'store-letters', LETTERS + 1)).toEqual(Array(LETTERS + 1).fill(200));
   });
 });
 
