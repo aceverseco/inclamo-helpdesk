@@ -70,7 +70,7 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # has: what somebody else filed meanwhile is not among them.
   def read!(marker, closed: self.closed, messages: [])
     transaction do
-      update!(read_marker: marker, closed: closed, failures: 0, read_after: nil, read_at: Time.current)
+      update!(read_marker: marker, closed: closed, failures: 0, read_after: nil)
       # rubocop:disable Rails/SkipsModelValidations
       message_keys.where(external_id: messages.map(&:external_id), counted: false).update_all(counted: true)
       # rubocop:enable Rails/SkipsModelValidations
