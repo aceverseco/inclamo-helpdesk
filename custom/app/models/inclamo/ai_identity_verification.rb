@@ -3,7 +3,8 @@
 class Inclamo::AiIdentityVerification < ApplicationRecord
   belongs_to :account
   belongs_to :contact_inbox
-  belongs_to :user
+  # Who verified the shopper; the verification outlives them.
+  belongs_to :user, optional: true
   validates :contact_inbox_id, uniqueness: { scope: :account_id }
 
   def self.digest_for(conversation)

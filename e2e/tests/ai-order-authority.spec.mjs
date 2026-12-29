@@ -4,7 +4,7 @@ import { signIn, openOrders, apiAs, proxy, bench, runTag, users, shopperSees, ev
 import { standIn, websiteInbox } from '../lib/agent.mjs';
 import { openStore } from '../lib/store.mjs';
 const account = process.env.E2E_ACCOUNT_ID || '1';
-let admin, agent, store, inbox, customer, conversation, order, paidOrder, foreignOrder, refundOrder, sequence = 0;
+let admin, agent, store, inbox, customer, stranger, conversation, order, paidOrder, foreignOrder, refundOrder, sequence = 0;
 // A failed test starts a new worker, which loads this file again: its requests
 // must not carry the ids of the earlier ones.
 const loaded = Date.now().toString(36);
@@ -35,7 +35,7 @@ test.beforeAll(async ({ playwright }) => {
   expect(connection.status).toBe(201);
   store = await openStore(runTag('authority'));
   customer = await store.customer('Authority');
-  const stranger = await store.customer('OtherAuthority');
+  stranger = await store.customer('OtherAuthority');
   order = await store.draftOrder(customer); paidOrder = await store.order(customer); foreignOrder = await store.order(stranger);
   refundOrder = await store.order(customer, { quantity: 2 });
   conversation = await admin.conversation(inbox, { name: 'AI Authority Shopper', email: customer.email, message: 'Please help me update this order.' });
@@ -131,6 +131,21 @@ test('A conversation with a proposal is deleted', async () => {
   await eventually(async () => (await admin.get(`/conversations/${other.id}`)).status, status => status === 404, { timeout: 60_000 });
   expect(await proposals(conversation)).toContain(kept.id);
   // With an inbox, and with a verified shopper: custom/spec/jobs/delete_object_job_spec.rb.
+});
+test('A contact with a proposal is deleted', async () => {
+  const other = await admin.conversation(inbox, { name: 'AI Authority Other Shopper', email: stranger.email, message: 'Where does my order go?' });
+  await agentHas(other);
+  const kept = await propose();
+  await propose({ within: other, order_id: foreignOrder.id });
+  const contact = (await admin.get(`/conversations/${other.id}`)).body.meta.sender.id;
+
+  expect((await admin.delete(`/contacts/${contact}`)).status).toBe(200);
+
+  expect((await admin.get(`/contacts/${contact}`)).status).toBe(404);
+  // A background job deletes the contact's conversations.
+  await eventually(async () => (await admin.get(`/conversations/${other.id}`)).status, status => status === 404, { timeout: 60_000 });
+  const proposals = (await admin.get(`/inclamo/conversations/${conversation.id}/ai_proposals`)).body.proposals;
+  expect(proposals.map(proposal => proposal.id)).toContain(kept.id);
 });
 test('Refund above the configured amount', async () => {
   await policy('refund', 'autonomous', limits('1'));
