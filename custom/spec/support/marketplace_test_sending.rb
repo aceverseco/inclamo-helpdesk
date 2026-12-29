@@ -151,6 +151,33 @@ RSpec.shared_context 'with a dialog to answer' do
     allow(test_market).to receive(:rules).and_return(changed)
   end
 
+  # With Sidekiq's queue and sets as they are in use, and empty again after it.
+  def with_sidekiq(&)
+    take_from_sidekiq
+    Sidekiq::Testing.disable!(&)
+  ensure
+    take_from_sidekiq
+  end
+
+  # As Chatwoot does it with a reply that has files. A job that failed is in the
+  # other set, "retry", in the same words.
+  def put_off(message, set:, at: 2.seconds.from_now)
+    sidekiq.enqueue_at(SendReplyJob.new(message.id), at.to_f)
+    Sidekiq.redis { |redis| redis.call('RENAME', 'schedule', set) } unless set == 'schedule'
+  end
+
+  def put_in_queue(message)
+    sidekiq.enqueue(SendReplyJob.new(message.id))
+  end
+
+  def take_from_sidekiq
+    Sidekiq.redis { |redis| redis.call('DEL', 'schedule', 'retry', 'queue:high') }
+  end
+
+  def sidekiq
+    ActiveJob::QueueAdapters::SidekiqAdapter.new
+  end
+
   # The jobs of a class that wait, as [arguments, when].
   def queued(job)
     ActiveJob::Base.queue_adapter.enqueued_jobs.select { |one| one['job_class'] == job.name }

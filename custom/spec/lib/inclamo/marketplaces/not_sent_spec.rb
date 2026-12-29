@@ -47,7 +47,7 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       deny = /not sent|Nothing (?:was|is)|could not be sent/
       denying = english.select { |code, sentence| !code.start_with?('rest.') && sentence.match?(deny) }.keys
 
-      expect(english.keys.filter_map { |code| code[/\Arest\.(.+)/, 1] }).to include(*(denying - %w[unsupported automatic_text not_built]))
+      expect(english.keys.filter_map { |code| code[/\Arest\.(.+)/, 1] }).to include(*denying)
       expect(english.select { |code, _sentence| code.start_with?('rest.') }.values.grep(/Nothing|so the reply was not/)).to be_empty
     end
 
@@ -100,6 +100,21 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       .to eq('Файл цієї відповіді не вдалося прочитати. Надіслано 1 з 2 частин. Решту надішліть новою відповіддю.')
     expect(said.call(errors::Throttled.new(retry_after: 600), 'fr'))
       .to eq('Prom.ua asks us to slow down. Wait 10 min. 1 of 2 parts were sent. Sending again sends the rest.')
+  end
+
+  it 'names what kept a reply from being looked for, and does not say of it that it was not sent' do
+    said = lambda do |code, locale, **details|
+      described_class.new(:unknown, platform: 'Prom.ua', because: described_class.new(code, platform: 'Prom.ua', **details)).sentence(locale)
+    end
+    open = 'We could not check whether Prom.ua took the reply. Look there before sending again.'
+
+    expect(said.call(:closed, 'en')).to eq("The dialog is closed on Prom.ua. #{open}")
+    expect(said.call(:not_allowed, 'en', fragment: 'x')).to eq("Prom.ua does not allow \"x\". #{open}")
+    expect(said.call(:too_long, 'en', limit: 9)).to eq("Prom.ua takes only one message of up to 9 characters. #{open}")
+    expect(said.call(:slow_down, 'uk')).to start_with('Prom.ua просить сповільнитися. Зачекайте хвилину. Не вдалося перевірити')
+    %i[unsupported automatic_text not_built].each do |code|
+      expect("#{said.call(code, 'en')} #{said.call(code, 'uk')}").not_to match(/not sent|не надіслано/)
+    end
   end
 
   it 'has what somebody wrote in the sentence only, never in its message' do

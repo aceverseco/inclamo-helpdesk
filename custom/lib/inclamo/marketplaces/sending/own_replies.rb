@@ -84,7 +84,7 @@ module Inclamo
 
         # Answers the reply it is a part of when something new is known of it.
         def learn(key, message)
-          key.update!(checks: Inclamo::MarketplaceMessageKey::SHOWN) if key.checks.zero? && !key.waiting?
+          key.update!(known_by: Inclamo::MarketplaceMessageKey::SHOWN) if key.known_by.nil?
           said = message.delivery&.to_s
           return if said.nil? || said == key.delivery || (said == 'waiting' && key.delivery)
 
@@ -103,7 +103,7 @@ module Inclamo
             open.delete(key)
             said = key.waiting? && one.delivery.nil? ? {} : Parts.verdict(@adapter, one.delivery, one.reason)
             known = key.pending? ? Inclamo::MarketplaceMessageKey::GUESSED : Inclamo::MarketplaceMessageKey::SHOWN
-            key.update!(kind: 'sent', external_id: one.external_id, checks: known, **said)
+            key.update!(kind: 'sent', external_id: one.external_id, known_by: known, **said)
             key.chatwoot_message_id
           end
         end
@@ -112,7 +112,7 @@ module Inclamo
         # whose id was shown before is that message.
         def candidates(messages, shown)
           sent = own.sent.where(created_at: (messages.map(&:written_at).min - ANSWERED)..).order(:id)
-          sent.select { |key| key.external_id.nil? || (key.checks.zero? && shown.exclude?(key.external_id)) } + own.uncertain.order(:id).to_a
+          sent.select { |key| key.external_id.nil? || (key.known_by.nil? && shown.exclude?(key.external_id)) } + own.uncertain.order(:id).to_a
         end
 
         def window(key)

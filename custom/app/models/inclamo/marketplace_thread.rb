@@ -66,9 +66,15 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   end
 
   # Everything the platform had shown up to `marker` is filed. What it has
-  # shown since stays to be read.
-  def read!(marker, closed: self.closed)
-    update!(read_marker: marker, closed: closed, failures: 0, read_after: nil, read_at: Time.current)
+  # shown since stays to be read. `messages` are those of the reading the marker
+  # has: what somebody else filed meanwhile is not among them.
+  def read!(marker, closed: self.closed, messages: [])
+    transaction do
+      update!(read_marker: marker, closed: closed, failures: 0, read_after: nil, read_at: Time.current)
+      # rubocop:disable Rails/SkipsModelValidations
+      message_keys.where(external_id: messages.map(&:external_id), counted: false).update_all(counted: true)
+      # rubocop:enable Rails/SkipsModelValidations
+    end
   end
 
   # Not read, or not all of it filed: another try later, while the other
@@ -102,14 +108,16 @@ class Inclamo::MarketplaceThread < ApplicationRecord
     [from, erased_at].compact.max
   end
 
-  # How many of these messages the platform has got since the dialog was last
-  # read: those that have no key, and those that got theirs after it, a reply of
-  # ours or what was read before a reply of the AI agent left. All of them, where
-  # nobody knows when it was read.
+  # Those of these messages the platform has got since the marker the dialog was
+  # last read up to: beside what is not filed yet, a reply of ours, and what was
+  # read before a reply of the AI agent left. All of them, where it was never read.
+  def news(messages)
+    counted = message_keys.where(external_id: messages.map(&:external_id), counted: true).pluck(:external_id).to_set
+    messages.reject { |one| counted.include?(one.external_id) }
+  end
+
   def news_among(messages)
-    keys = message_keys.where(external_id: messages.map(&:external_id))
-    since = read_at ? keys.where.not(created_at: ..read_at).or(keys.sent.where.not(updated_at: ..read_at)) : keys
-    messages.size - keys.count + since.count
+    news(messages).size
   end
 
   # When the buyer was erased; nothing written before that is read again.

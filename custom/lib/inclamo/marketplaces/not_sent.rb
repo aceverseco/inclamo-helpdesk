@@ -13,9 +13,10 @@ module Inclamo
     #   NotSent.for(error, adapter_class)
     #
     # A `reason` that is a string is the platform's own words, a symbol a whole
-    # sentence of ours. `because` is the NotSent of the part that failed; it is
-    # said before how much was sent. Where a part has arrived, a sentence that says
-    # that nothing was sent has another in its place: replies.rest.<code>.
+    # sentence of ours. `because` is the NotSent of the part that failed, or of
+    # what kept a reply from being looked for (:unknown); it is said first. Where
+    # a part has arrived, or may have, a sentence that says that nothing was sent
+    # has another in its place: replies.rest.<code>.
     class NotSent < StandardError
       SCOPE = 'inclamo.marketplaces'
       # The most that is shown of a platform's words and of a file's name.
@@ -99,11 +100,16 @@ module Inclamo
         "#{because}#{'.' unless because.match?(/[.!?…]\z/)} #{own}"
       end
 
+      # Whether what is left has to be written anew.
+      def anew?
+        ANEW.include?(code) || details[:because]&.anew? || false
+      end
+
       private
 
       def key
         return :slow_down_longer if code == :slow_down && details[:minutes]
-        return :partly_anew if code == :partly && ANEW.include?(details[:because]&.code)
+        return :partly_anew if code == :partly && anew?
         return words(details[:reason], :en) ? details[:reason] : :blocked_silently if code == :blocked && details[:reason].is_a?(Symbol)
 
         key = code

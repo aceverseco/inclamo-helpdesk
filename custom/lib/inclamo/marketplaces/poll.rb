@@ -135,7 +135,10 @@ module Inclamo
         raise Error::InvalidResponse, 'more was written than is shown' if reading.short && hides_some?(thread, messages, reading.short)
 
         learn(thread, messages, reading.buyer)
-        file(thread, messages, reading.buyer) ? thread.read!(marker, closed: reading.closed) : put_off(id)
+        messages_of_marker = counted(thread, messages, reading.short)
+        return put_off(id) unless file(thread, messages, reading.buyer)
+
+        thread.read!(marker, closed: reading.closed, messages: messages_of_marker)
       rescue StandardError => e
         # While the platform answers nothing at all, that says nothing of a dialog.
         throw :over if e.is_a?(Error) && !@answered
@@ -152,6 +155,15 @@ module Inclamo
         return false if thread.message_keys.where(external_id: messages.map(&:external_id)).count < messages.size
 
         thread.news_among(messages) < (more == true ? 1 : more)
+      end
+
+      # Without the latest of them where the platform shows more new ones than it
+      # counted: they came after the marker did, and the next one counts them.
+      def counted(thread, messages, more)
+        return messages unless more.is_a?(Integer)
+
+        news = thread.news(messages)
+        messages - news.last([news.size - more, 0].max)
       end
 
       # The reading ends where copying the files took the time there was, or where

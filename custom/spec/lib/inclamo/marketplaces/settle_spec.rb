@@ -257,6 +257,24 @@ RSpec.describe Inclamo::Marketplaces::Settle do
       expect(second.reload).to have_attributes(status: 'sent', source_id: 'm2')
     end
 
+    # So on a platform that looks at each message before it shows it.
+    it 'gives it back also when the answer is only that somebody will decide' do
+      first = uncertain(arrived: false)
+      travel(5.seconds)
+      sending.turns << { state: :waiting }
+      allow(sending).to receive(:take).and_wrap_original do |take, *of|
+        take.call(*of).tap { poll }
+      end
+
+      second = leave(reply)
+
+      expect(second).to have_attributes(status: 'sent', source_id: 'm2')
+      expect(first.reload).to have_attributes(status: 'sent', source_id: nil)
+      market.mend('m2', delivery: :passed)
+      expect(settle(first)).to have_attributes(status: 'failed', external_error: start_with('The reply is not in the dialog'))
+      expect(second.reload).to have_attributes(status: 'delivered', source_id: 'm2')
+    end
+
     it 'leaves the message of an equal reply that got its answer to that one' do
       first = uncertain(arrived: false)
       travel(5.seconds)
@@ -531,7 +549,7 @@ RSpec.describe Inclamo::Marketplaces::Settle do
 
     it 'is not given up while the queue is so far behind that its job may be in it' do
       message = reply
-      queue = instance_double(Sidekiq::Queue, latency: 90)
+      queue = instance_double(Sidekiq::Queue, latency: 90, to_a: [])
       allow(Sidekiq::Queue).to receive(:new).with('high').and_return(queue)
 
       dispatch_after(6.minutes)
@@ -540,6 +558,25 @@ RSpec.describe Inclamo::Marketplaces::Settle do
       allow(queue).to receive(:latency).and_return(2)
       dispatch_after(30.seconds)
       expect(message.reload).to be_failed
+    end
+
+    # After a stop: the queue is short, and the job is put off, as that of a reply
+    # with a file is, until Sidekiq looks there.
+    it 'is not given up while Sidekiq has its job, wherever that is' do
+      with_sidekiq do
+        in_schedule, in_retry, in_queue, lost = Array.new(4) { |n| reply("Reply #{n}") }
+        put_off(in_retry, set: 'retry')
+        put_off(in_schedule, set: 'schedule')
+        travel(6.minutes)
+        put_in_queue(in_queue)
+
+        dispatch_after(1.second)
+
+        expect([in_schedule, in_retry, in_queue, lost].map { |one| one.reload.status }).to eq(%w[sent sent sent failed])
+        take_from_sidekiq
+        dispatch_after(30.seconds)
+        expect([in_schedule, in_retry, in_queue].map { |one| one.reload.status }).to eq(%w[failed failed failed])
+      end
     end
 
     it 'is not given up while its job comes again and again' do

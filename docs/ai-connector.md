@@ -637,7 +637,8 @@ team, once, with the same hand-over as `toggle_status open`. You get
 `content_attributes.external_error`, and `conversation_status_changed`: stop,
 and do not send the message again. An external channel may tell it minutes later:
 then a conversation you have resolved meanwhile is opened for the team too, unless
-the customer or a person has written in it since. In the inboxes of Chatwoot's
+the customer or a person has written in it since. One that a person has closed, or
+whose customer is blocked, stays closed. In the inboxes of Chatwoot's
 other channels (the website, email, Messenger and the like) the team sees the
 failed message and the conversation stays as it is.
 
@@ -1102,7 +1103,7 @@ Created at connection; an existing label of the same title is left alone.
 | the shop answers on the platform itself: in TikTok's Seller Center (§5.5) or a marketplace's cabinet (§5.8) | Open, the AI assignee cleared; a conversation of a marketplace that begins with such an answer starts Open | gets `conversation_status_changed`, stops |
 | a marketplace no longer takes the shop's key, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
-| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation and nobody has written since | gets `conversation_status_changed`, stops; does not send the message again |
+| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason; on an external channel also when the agent has resolved the conversation, nobody has written since and no person has closed it | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |

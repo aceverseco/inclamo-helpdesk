@@ -13,18 +13,18 @@
 # The parts of a reply are counted from its end (`part`): the last one is 1, so
 # the first tells how many there are. `created_at` of a part is the time it left,
 # as we count it, and `check_at` when somebody is to look what became of it;
-# `checks` counts the looks, and says of a part that is there how its id is known
-# (SHOWN, GUESSED).
+# `checks` counts the looks. `known_by` says how the id of a part is known: by
+# the platform's answer alone (nothing), SHOWN or GUESSED. `counted`: the dialog
+# was read up to a marker that has this message (Inclamo::MarketplaceThread#read!).
 # The table's unique indexes make a second filing of one message, and a second
 # key of one part of a reply, fail however many workers are at it.
 class Inclamo::MarketplaceMessageKey < ApplicationRecord
   KINDS = %w[received skipped promised pending sent].freeze
   DELIVERIES = %w[waiting passed blocked].freeze
-  # The dialog has shown the part's id; before that, an id is only what the
-  # platform answered.
-  SHOWN = 1
+  # The dialog has shown the part's id.
+  SHOWN = 'shown'
   # Nobody answered for the part, and a message that looks like it gave it its id.
-  GUESSED = -1
+  GUESSED = 'guessed'
   # Why a message is `skipped` that could not be filed. The other reasons are
   # nobody's trouble: 'past', 'gone', and the mark of an erasure.
   PASSED_OVER = 'passed_over'

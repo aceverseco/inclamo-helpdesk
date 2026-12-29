@@ -114,7 +114,8 @@ module Inclamo
             name = delivery.external_id.to_s.presence
             take_back(name) if name && key.external_id.nil?
             said = key.sent? && key.delivery ? {} : self.class.verdict(@adapter, delivery.state, delivery.reason)
-            key.update!(kind: 'sent', external_id: key.external_id || unused(name), **said)
+            known = name && key.external_id == name ? Inclamo::MarketplaceMessageKey::SHOWN : key.known_by
+            key.update!(kind: 'sent', external_id: key.external_id || unused(name), known_by: known, **said)
             outcome.known!
           end
         end
@@ -159,8 +160,8 @@ module Inclamo
         # same words that nobody had answered for. The platform knows better, and
         # that part is looked for again.
         def take_back(name)
-          other = @thread.message_keys.sent.find_by(external_id: name, checks: Inclamo::MarketplaceMessageKey::GUESSED) || return
-          other.update!(kind: 'pending', external_id: nil, delivery: nil, reason: nil, checks: 0, check_at: Time.current + first_wait)
+          other = @thread.message_keys.sent.find_by(external_id: name, known_by: Inclamo::MarketplaceMessageKey::GUESSED) || return
+          other.update!(kind: 'pending', external_id: nil, known_by: nil, delivery: nil, reason: nil, checks: 0, check_at: Time.current + first_wait)
           Outcome.new(@thread, other.chatwoot_message_id, @adapter).open_again!
         end
 

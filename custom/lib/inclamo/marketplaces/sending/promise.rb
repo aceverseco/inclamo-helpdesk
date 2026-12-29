@@ -15,7 +15,7 @@ module Inclamo
         # So long after its job last came a reply is given up.
         HELD = 5.minutes
         # A job that waits comes again every few seconds. One that has not come
-        # for so long holds up no other reply.
+        # for so long, and that Sidekiq does not have, holds up no other reply.
         COMING = 30.seconds
         # A queue so far behind may still have the job.
         BEHIND = 1.minute
@@ -26,6 +26,14 @@ module Inclamo
           def make!(message)
             thread = Inclamo::MarketplaceThread.find_by(conversation_id: message.conversation_id)
             renew!(thread, message.id) if thread
+          end
+
+          # Its job is here, however long it was on its way.
+          def came!(message_id)
+            now = Time.current
+            # rubocop:disable Rails/SkipsModelValidations
+            Inclamo::MarketplaceMessageKey.promised.of_reply(message_id).update_all(check_at: now + HELD, updated_at: now)
+            # rubocop:enable Rails/SkipsModelValidations
           end
 
           # Its job has come and will come again.
@@ -49,14 +57,47 @@ module Inclamo
             Inclamo::MarketplaceMessageKey.promised.of_reply(message_id).delete_all
           end
 
-          # Whether a reply before this one is still coming.
-          def before?(thread, message)
-            coming = thread.message_keys.promised.where(chatwoot_message_id: ...message.id, updated_at: COMING.ago..)
-            Message.unscoped.sent.where(id: coming.select(:chatwoot_message_id)).any? { |one| !one.deleted }
+          # Whether a reply before this one is still coming: its job was here a
+          # moment ago, or is still waiting for its turn. After a stop, or while the
+          # queue is behind, that may take longer than any time we could name. At the
+          # `first` coming of this reply's own job the other's may just have been
+          # taken out of the queue, and is seen a second later.
+          def before?(thread, message, first: false)
+            promised = thread.message_keys.promised.where(chatwoot_message_id: ...message.id)
+            replies = Message.unscoped.sent.where(id: promised.select(:chatwoot_message_id)).reject(&:deleted).map(&:id)
+            return false if replies.empty?
+
+            first || promised.exists?(chatwoot_message_id: replies, updated_at: COMING.ago..) || queued(replies).any?
+          end
+
+          # Those of these replies that must not be given up: their job is still to
+          # come. A queue that is far behind is not looked through.
+          def still_to_come(message_ids)
+            return [] if message_ids.empty?
+
+            queue_behind? ? message_ids : queued(message_ids)
           end
 
           def queue_behind?
             Sidekiq::Queue.new(SendReplyJob.queue_name).latency > BEHIND
+          end
+
+          private
+
+          # Those whose job Sidekiq has. One that is put off (a reply with files,
+          # one that comes again, one that failed) is in a set of its own until
+          # Sidekiq looks there, seconds after its time and after every start. The
+          # queue comes last, for a job goes from there to here meanwhile. One that
+          # is to come much later counts as lost.
+          def queued(message_ids)
+            put_off = [Sidekiq::RetrySet.new, Sidekiq::ScheduledSet.new].flat_map do |set|
+              set.scan(SendReplyJob.name).select { |job| job.at <= COMING.from_now }
+            end
+            message_ids & [*put_off, *Sidekiq::Queue.new(SendReplyJob.queue_name)].map { |job| reply_of(job) }
+          end
+
+          def reply_of(job)
+            job['args'].dig(0, 'arguments', 0) if job['wrapped'].to_s == SendReplyJob.name
           end
         end
       end

@@ -16,9 +16,12 @@ module Inclamo
       class Outcome
         # After these it is of no use to say that sending again sends the rest.
         FINAL = %i[blocked cut_otherwise answered_already].freeze
-        # These say nothing else of a part whose fate is open. After any other
-        # reason the reply would seem not to be there, and it may be.
-        TRUE_ANYWAY = %i[blocked cut_otherwise not_arrived].freeze
+        # These hold also where the fate of a part is open. After any other reason
+        # the reply would seem not to be there, and it may be: then it says that
+        # nobody could check, and names the reason beside it.
+        TRUE_ANYWAY = %i[blocked cut_otherwise not_arrived answered_already].freeze
+        # These name nothing somebody could put right.
+        NO_CAUSE = %i[unknown unexpected].freeze
 
         # A reading, an answer and a decision about one dialog do not cross. Only
         # the dialog is locked, and the message after it: whoever files into its
@@ -55,7 +58,7 @@ module Inclamo
         def failed!(reason = nil)
           self.class.locking(@thread) do
             all = keys
-            reason = NotSent.new(:unknown, platform: title) if all.any?(&:uncertain?) && TRUE_ANYWAY.exclude?(reason&.code)
+            reason = in_doubt(reason) if all.any?(&:uncertain?) && TRUE_ANYWAY.exclude?(reason&.code)
             pending = Inclamo::MarketplaceMessageKey.pending.of_reply(@message_id)
             pending.where(attempts: 0).delete_all
             pending.update_all(check_at: nil) # rubocop:disable Rails/SkipsModelValidations
@@ -131,6 +134,10 @@ module Inclamo
           elsif !(shown.read? && status == :delivered) then shown.status = status
           end
           shown.save!(validate: false) if shown.changed?
+        end
+
+        def in_doubt(reason)
+          NotSent.new(:unknown, platform: title, because: (reason if reason && NO_CAUSE.exclude?(reason.code)))
         end
 
         def words(reason, sent, total)

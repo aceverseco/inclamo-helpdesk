@@ -333,7 +333,7 @@ RSpec.describe Inclamo::Marketplaces::SendService do
   end
 
   # Of a reply whose fate is open nothing is said that would make it seem not to
-  # be there, whatever keeps it from being looked for.
+  # be there, whatever keeps it from being looked for. That is named beside it.
   describe 'a reply nobody answered for' do
     let(:message) do
       market.failures[[:read, '101:7']] = errors::Unavailable.new
@@ -341,19 +341,26 @@ RSpec.describe Inclamo::Marketplaces::SendService do
       settle(leave(reply)).tap { market.failures.clear }
     end
 
+    not_connected = 'The shop is not connected. An administrator can connect it in Settings, Marketplaces. '
     {
-      'the shop is disconnected' => -> { shop.disconnect! },
-      'the dialog is closed' => -> { thread.update!(closed: true) },
-      'the key is refused at the look' => -> { market.failures[[:read, '101:7']] = errors::Unauthorized.new },
-      'the platform asks to slow down' => -> { market.failures[[:read, '101:7']] = errors::Throttled.new },
-      'a rule has changed' => -> { rules_of_the_market(text_limit: 3) },
-      'nobody gives the dialog back' => -> { Redis::Alfred.set("inclamo:marketplace:again:turn:#{message.id}", 100) && turn_of_another }
-    }.each do |what, happens|
-      it "is still one we could not check when #{what}" do
+      'the shop is disconnected' => [-> { shop.disconnect! }, not_connected],
+      'the dialog is closed' => [-> { thread.update!(closed: true) }, 'The dialog is closed on Test Market. '],
+      'the key is refused at the look' => [-> { market.failures[[:read, '101:7']] = errors::Unauthorized.new }, not_connected],
+      'the platform asks to slow down' => [-> { market.failures[[:read, '101:7']] = errors::Throttled.new(retry_after: 600) },
+                                           'Test Market asks us to slow down. Wait 10 min. '],
+      'the platform does not answer' => [-> { market.failures[[:read, '101:7']] = errors::Unreachable.new },
+                                         'Test Market does not answer. Wait a few minutes. '],
+      'the platform answers nonsense' => [-> { market.failures[[:read, '101:7']] = errors::InvalidResponse.new }, ''],
+      'a rule has changed' => [-> { rules_of_the_market(text_limit: 3) },
+                               'Test Market takes only one message of up to 3 characters. '],
+      'nobody gives the dialog back' => [-> { Redis::Alfred.set("inclamo:marketplace:again:turn:#{message.id}", 100) && turn_of_another }, '']
+    }.each do |what, (happens, cause)|
+      it "is still one we could not check when #{what}, and the reason names it" do
         expect(message.external_error).to start_with('We could not check')
         instance_exec(&happens)
 
-        expect(retry!(message)).to have_attributes(status: 'failed', external_error: start_with('We could not check whether Test Market'))
+        expect(retry!(message)).to have_attributes(status: 'failed', external_error: "#{cause}We could not check whether Test Market took " \
+                                                                                     'the reply. Look there before sending again.')
         expect(arrived.size).to eq(1)
       end
     end
@@ -419,7 +426,8 @@ RSpec.describe Inclamo::Marketplaces::SendService do
       expect(arrived).to eq(['Second'])
 
       reply('Deleted').update!(content_attributes: { deleted: true })
-      leave(reply('Third'))
+      third = reply('Third')
+      2.times { leave(third) }
       expect(arrived).to eq(%w[Second Third])
     end
 
@@ -435,6 +443,78 @@ RSpec.describe Inclamo::Marketplaces::SendService do
       [third, second, third].each { |message| leave(message) }
 
       expect(arrived).to eq(%w[First Second Third])
+    end
+
+    # A stop, or many jobs before them. The first has a file, so it is put off
+    # for two seconds more, and may come after the second.
+    describe 'whose jobs come late' do
+      around { |example| with_sidekiq { example.run } }
+
+      let!(:first) { reply('First') }
+      let!(:second) { reply('Second') }
+
+      %w[schedule retry].each do |set|
+        it "keep it while the job of the first is in Sidekiq's #{set} set" do
+          put_off(first, set: set)
+          travel(40.seconds)
+          2.times { leave(second) }
+          expect(arrived).to be_empty
+
+          take_from_sidekiq
+          [first, second].each { |message| leave(message) }
+          expect(arrived).to eq(%w[First Second])
+        end
+      end
+
+      it 'keep it while the job of the first is in the queue' do
+        put_in_queue(first)
+        travel(40.seconds)
+        2.times { leave(second) }
+
+        expect(arrived).to be_empty
+      end
+
+      it 'keep it when the first one has come at last, and comes again' do
+        travel(40.seconds)
+        Inclamo::Marketplaces::Sending::Turn.take(thread.id) { leave(first) }
+        travel(20.seconds)
+        2.times { leave(second) }
+
+        expect(arrived).to be_empty
+      end
+
+      it 'keep it when the first one has just come at last, and has not taken its turn yet' do
+        turns = Inclamo::Marketplaces::Sending::Turn
+        travel(40.seconds)
+        allow(turns).to receive(:take).and_wrap_original do |take, *of, &block|
+          allow(turns).to receive(:take).and_call_original
+          2.times { leave(second) }
+          expect(arrived).to be_empty
+          take.call(*of, &block)
+        end
+        [first, second].each { |message| leave(message) }
+
+        expect(arrived).to eq(%w[First Second])
+      end
+
+      it 'do not wait for a job that is to run much later, nor for one of another reply' do
+        put_off(first, set: 'retry', at: 10.minutes.from_now)
+        put_off(second, set: 'schedule')
+        travel(40.seconds)
+        2.times { leave(second) }
+
+        expect(arrived).to eq(['Second'])
+      end
+
+      # It is in no set for a moment, and has not said yet that it is here.
+      it 'keep it when the job of the first was taken out of the queue a moment ago' do
+        travel(40.seconds)
+        leave(second)
+        expect(arrived).to be_empty
+
+        [first, second].each { |message| leave(message) }
+        expect(arrived).to eq(%w[First Second])
+      end
     end
 
     it 'keep it also behind one that waits for its files for long' do

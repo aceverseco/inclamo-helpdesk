@@ -281,8 +281,9 @@ otherwise than it was sent. So where the dialog holds a message of the shop from
 moment that the helpdesk does not know, it says that it could not check, and Retry does
 not send the reply either.
 
-**When the helpdesk itself was stopped** before a reply began to leave, the reply is
-marked failed some five minutes later. Press Retry.
+**When the helpdesk itself was stopped** before a reply began to leave, the reply
+leaves once it runs again. Where the reply was lost with the stop, it is marked failed
+some five minutes later. Press Retry.
 
 **Texts nobody types**: the greeting and the out-of-office text of the inbox and the
 account's text for conversations resolved by themselves go to buyers on Prom.ua, where
@@ -293,7 +294,8 @@ it is on for the inbox.
 plain, and loses what the platform does not allow. Before its reply leaves, the dialog
 is read once more: when the shop has answered on the platform meanwhile, the reply is
 not sent. A reply of the AI agent that did not arrive gives the conversation to the team,
-also when the AI agent has resolved it meanwhile and nobody has written since.
+also when the AI agent has resolved it meanwhile and nobody has written since. What a
+person has closed stays closed.
 
 ### Why a reply failed
 
@@ -316,7 +318,7 @@ in place of "was not sent" or "Nothing was sent".
 | … asks us to slow down, so the reply was not sent. | Press Retry after a minute, or after the time that is named. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
 | … does not answer, so the reply was not sent. | Nothing has left. Press Retry in a few minutes. |
 | The reply is not in the dialog. You can send it again. | The reply was lost on the way: the connection broke, or the helpdesk was stopped. Press Retry. |
-| We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. If the shop is read before that and the reply is found, the message turns to sent by itself. |
+| We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. Where another reason stands before it, such as "The shop is not connected.", that kept us from looking: put it right first. If the shop is read before that and the reply is found, the message turns to sent by itself. |
 | … of … parts were sent. Sending again sends the rest. | It stands after one of the other reasons, which is that of the part that failed. Put that right and press Retry; the buyer does not get the first parts twice. |
 | … of … parts were sent. Send the rest as a new reply. | The part that failed cannot leave as it is, for the reason before it: a file that could not be read, for one. Send what is missing in a new reply; Retry would fail in the same way. |
 | A part of this reply was sent before, and the rest no longer fits it. | The rules of the platform changed between two attempts. See in the cabinet what arrived, and write the rest as a new reply. |

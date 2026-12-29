@@ -175,6 +175,43 @@ RSpec.describe Inclamo::Marketplaces::Sending::OwnReplies do
       expect(shop.reload.problem).to eq('dialog_unreadable')
     end
 
+    # While the first reading copies a picture, the look before a reply of the AI
+    # agent files what the buyer has written since.
+    it 'and what is filed while a reading is still at it are what the next one finds new' do
+      bot = AgentBot.find(connect_ai_agent(account, [inbox]).agent_bot_id)
+      answer = reply('Yes, it is', sender: bot)
+      conversation.update!(status: :pending)
+      market.files['photo.png'] = Rails.root.join('spec/assets/avatar.png').binread
+      photo = Inclamo::Marketplaces::Values::RemoteFile.new(name: 'photo.png', content_type: 'image/png', size: nil, ref: 'photo.png')
+      market.write('101:7', 'A picture', at: 2.seconds.ago, files: [photo])
+      market.meanwhile[[:file, 'photo.png']] = lambda do
+        market.write('101:7', 'And in blue?', at: 1.second.ago)
+        leave(answer)
+        market.short = 2
+      end
+      poll
+      expect(answer.reload).to be_sent
+      expect(thread.reload).to have_attributes(waiting?: false, failures: 0)
+
+      poll_again
+
+      expect(thread.reload).to have_attributes(waiting?: false, failures: 0)
+      expect(shop.reload.problem).to be_nil
+      expect(after_the_question.map(&:last)).to contain_exactly('Yes, it is', 'A picture', 'And in blue?')
+    end
+
+    # They came after the list that named the marker, and the next list counts them.
+    it 'and what a reading shows beyond the number of the list are new again at the next one' do
+      market.write('101:7', 'In the list', at: 2.seconds.ago)
+      market.meanwhile[[:read, '101:7']] = -> { market.write('101:7', 'After it', at: 1.second.ago) }
+      poll
+      expect(after_the_question.map(&:last)).to eq(['In the list', 'After it'])
+
+      poll_again
+
+      expect(thread.reload).to have_attributes(waiting?: false, failures: 0)
+    end
+
     it 'does not stand for one that is written after the dialog was read' do
       leave(reply)
       poll_again

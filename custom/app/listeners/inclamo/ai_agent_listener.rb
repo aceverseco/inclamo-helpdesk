@@ -8,8 +8,9 @@
 # - a message of the agent that WhatsApp or an external channel
 #   (Inclamo::ExternalChannels) did not deliver opens its conversation the same
 #   way: the customer waits, and the agent may never learn of it. An external
-#   channel may find that out minutes later, when the agent has resolved the
-#   conversation: then it is opened again, unless somebody has written since;
+#   channel may find that out minutes later, when the conversation is resolved:
+#   then it is opened again, unless somebody has written since or a person has
+#   closed it;
 # - a reply of the connection's bot is the time the agent last answered.
 # A private note changes nothing. Runs in a job (Custom::AsyncDispatcher), so
 # the conversation is read again before it is changed.
@@ -80,10 +81,17 @@ class Inclamo::AiAgentListener < BaseListener
     return unless Inclamo::ExternalChannels.for(message.inbox)
 
     conversation = Conversation.resolved.lock.find_by(id: message.conversation_id)
-    return unless conversation && last_word?(conversation, message)
+    return unless conversation && !closed_by_a_person?(conversation) && last_word?(conversation, message)
 
     conversation.update!(status: :open, ai_assignee: nil, waiting_since: conversation.waiting_since || Time.current)
     conversation
+  end
+
+  # Blocking a customer closes the conversation too. One that a person had, and
+  # that nobody closed by hand, was the person's to the end.
+  def closed_by_a_person?(conversation)
+    by = conversation.additional_attributes.to_h[Custom::Concerns::Conversation::RESOLVED_BY]
+    conversation.muted? || by == 'User' || (by.nil? && conversation.assignee_id.present?)
   end
 
   # Neither the customer nor a person has written since; a rule's text and the

@@ -55,14 +55,18 @@ module Inclamo
           look = Look.new(@thread, @adapter)
           return look.before_reply_of_ai(@message, unsure) if from_ai
 
-          raise NotSent.new(:unknown, platform: @adapter.title) unless showed_all?(look, unsure) || @parts.uncertain.empty?
+          raise NotSent.new(:unknown, platform: @adapter.title) unless settled?(look, unsure)
         end
 
-        def showed_all?(look, keys)
-          look.for_parts(keys)
+        # Whoever read the dialog meanwhile may have found them. Where nobody did,
+        # what kept us from looking is the reason.
+        def settled?(look, keys)
+          look.for_parts(keys) || @parts.uncertain.empty?
         rescue NotSent, Error => e
+          raise if @parts.uncertain.any?
+
           report(e)
-          false
+          true
         end
 
         # Somebody may have deleted the reply, or the whole conversation, since

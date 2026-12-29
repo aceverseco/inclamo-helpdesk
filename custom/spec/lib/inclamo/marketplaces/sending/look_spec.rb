@@ -147,7 +147,8 @@ RSpec.describe Inclamo::Marketplaces::Sending::Look do
     it 'are none when a person wrote after the AI agent and was faster' do
       message = answer
       travel(31.seconds)
-      leave(reply('A person here'))
+      person = reply('A person here')
+      2.times { leave(person) }
       conversation.reload.update!(status: :pending)
 
       expect(leave(message)).to be_sent
@@ -198,10 +199,11 @@ RSpec.describe Inclamo::Marketplaces::Sending::Look do
 
     it 'is not said not to have been sent when the dialog cannot be read again' do
       message = uncertain
-      [errors::Unavailable, errors::Unauthorized, errors::Throttled].each do |error|
+      { errors::Unavailable => '', errors::Unauthorized => 'The shop is not connected.',
+        errors::Throttled => 'Test Market asks us to slow down. Wait a minute.' }.each do |error, cause|
         market.failures[[:read, '101:7']] = error.new
 
-        expect(retry!(message)).to have_attributes(status: 'failed', external_error: start_with('We could not check whether Test Market'))
+        expect(retry!(message)).to have_attributes(status: 'failed', external_error: start_with(cause).and(include('We could not check whether')))
         shop.reload.update!(status: 'connected')
       end
       expect(arrived.size).to eq(1)

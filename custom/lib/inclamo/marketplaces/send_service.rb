@@ -26,6 +26,7 @@ module Inclamo
       end
 
       def perform_reply
+        Sending::Promise.came!(message.id)
         waits_for = attempt unless over? || filed_from_there?
         waits_for ? come_again(waits_for) : Sending::Promise.kept!(message.id)
       rescue NotSent => e
@@ -72,7 +73,7 @@ module Inclamo
       def carry(turn, thread)
         message.reload
         return if over? || message.source_id.present?
-        return :earlier if Sending::Promise.before?(thread, message)
+        return :earlier if Sending::Promise.before?(thread, message, first: ::Redis::Alfred.get(again(:earlier)).nil?)
 
         Sending::Courier.new(message, thread.reload, adapter, turn).call
         nil

@@ -47,9 +47,10 @@ module Inclamo
 
         private
 
-        # While the queue is behind, a reply's job may still be in it.
+        # Not the replies whose job is still to come.
         def to_look_at(keys)
-          keys.promised.exists? && Sending::Promise.queue_behind? ? keys.where.not(kind: 'promised') : keys
+          coming = Sending::Promise.still_to_come(keys.promised.pluck(:chatwoot_message_id))
+          keys.where.not(kind: 'promised').or(keys.where.not(chatwoot_message_id: coming))
         end
       end
 

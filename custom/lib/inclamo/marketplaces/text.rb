@@ -17,7 +17,9 @@ module Inclamo
       HELD = 0x10F000
       HELD_SIGNS = /[\u{10F021}-\u{10F07E}]/
       ESCAPED = /\\([!-\/:-@\[-`{-~])/
-      LINE_BREAK = /\\(?=\r?\n)/
+      # The composer writes one only before another line: at the end of a paragraph
+      # a backslash is typed.
+      LINE_BREAK = /\\(?=\r?\n(?![ \t]*\r?(?:\n|\z)))/
       # Two more backslashes the composer writes: before a line of dashes under a
       # line break, which would be a heading's, and before "![".
       COMPOSERS_ESCAPE = /(?<=\\\n)\\(?=(?:-+|=+)[ \t]*\\?$)|\\(?=!\[)/
@@ -27,6 +29,8 @@ module Inclamo
       # are, as in "**https://example.com**".
       MARKED_ADDRESS = %r{(?<![[:alnum:]])(?:[a-z][a-z0-9+.-]{1,31}://|www\.|(?:[[:alnum:]-]{1,63}\.){1,8}[a-z]{2,24}/)[^\s<>]*}i
       ITS_END = /[*_~]+[.,;:!?)\]"'»”]*\z/
+      # Nor are the stars of a face ("*_*") and of a mask ("*.jpg", "*.*").
+      FACE_OR_MASK = /(?<![[:alnum:]*])(?:\*[_^.]+\*(?![[:alnum:]*])|\*(?=\.[[:alnum:]]++(?!\*)))/
       # A bullet and a line across the page are markdown's.
       BULLET = /\A[ \t]*\*(?=[ \t])/
       PAGE_LINE = /\A[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*\r?\n?\z/
@@ -82,13 +86,13 @@ module Inclamo
       # as it was typed: what else looks like markdown is theirs.
       def as_written(text)
         written = text.to_s.gsub(COMPOSERS_ESCAPE, '').gsub(LINE_BREAK, '').gsub(WRITTEN_STAR) { |star| held(star) }
-        release(Emphasis.remove(in_addresses(written), '*')).strip
+        release(Emphasis.remove(no_marks(written), '*')).strip
       end
 
       # Plain text without what the rules do not allow, for a text of the AI agent
       # or one nobody wrote for this buyer. Empty when nothing else was in it.
       def plain(text, rules)
-        words = in_addresses(hold(spelled_out(text.to_s, rules)).gsub(TAG_BREAK, "\n").gsub(TAG, ''))
+        words = no_marks(hold(spelled_out(text.to_s, rules)).gsub(TAG_BREAK, "\n").gsub(TAG, ''))
         words = Emphasis.remove(without_tables(words), '*_')
         bare = without_entities(release(TiktokShop::Text.strip_markdown(own_signs(words))))
         fit = within(bare, rules)
@@ -132,6 +136,10 @@ module Inclamo
 
       def release(text)
         text.gsub(HELD_SIGNS) { |sign| (sign.ord - HELD).chr(Encoding::UTF_8) }
+      end
+
+      def no_marks(text)
+        in_addresses(text).gsub(FACE_OR_MASK) { |signs| signs.gsub(/[*_]/) { |sign| held(sign) } }
       end
 
       def in_addresses(text)

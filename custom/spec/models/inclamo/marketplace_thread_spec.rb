@@ -117,35 +117,39 @@ RSpec.describe Inclamo::MarketplaceThread do
     let(:shown) { %w[1 2 3].map { |id| Struct.new(:external_id).new(id) } }
 
     before do
-      freeze_time
-      thread.read!(thread.seen_marker)
-      create(:inclamo_marketplace_message_key, thread: thread, external_id: '1', created_at: 1.minute.ago)
+      create(:inclamo_marketplace_message_key, thread: thread, external_id: '1')
+      thread.read!(thread.seen_marker, messages: shown.first(1))
     end
 
-    it 'is every message without a key, and every one that got its key later' do
-      expect(thread.news_among(shown)).to eq(2)
+    it 'is every message without a key, and every one the last reading had not' do
+      expect(thread.news(shown)).to eq(shown.drop(1))
 
-      travel 1.minute
+      # Filed by somebody else while that reading was still at it, or after it.
       create(:inclamo_marketplace_message_key, thread: thread, external_id: '2')
       expect(thread.news_among(shown)).to eq(2)
 
-      thread.read!(thread.seen_marker)
+      thread.read!(thread.seen_marker, messages: shown.first(2))
       expect(thread.news_among(shown)).to eq(1)
     end
 
-    it 'has a reply of ours that left before the reading and was known by its id only after it' do
-      key = create(:inclamo_marketplace_message_key, thread: thread, kind: 'pending', external_id: nil, part: 1, attempts: 1, chatwoot_message_id: 5,
-                                                     created_at: 1.minute.ago, updated_at: 1.minute.ago)
-      travel 1.minute
+    it 'has a reply of ours that is known by its id only after the reading' do
+      key = create(:inclamo_marketplace_message_key, thread: thread, kind: 'pending', external_id: nil, part: 1, attempts: 1, chatwoot_message_id: 5)
+      thread.read!(thread.seen_marker, messages: shown.first(2))
       key.update!(kind: 'sent', external_id: '2')
 
       expect(thread.news_among(shown.first(2))).to eq(1)
     end
 
-    it 'is all that is shown while the dialog was never read' do
-      thread.update!(read_at: nil)
+    it 'does not change with a reading that names no messages, nor with that of another dialog' do
+      create(:inclamo_marketplace_message_key, external_id: '1').thread.read!('9', messages: shown)
+      create(:inclamo_marketplace_message_key, thread: thread, external_id: '2')
+      thread.read!(thread.seen_marker)
 
-      expect(thread.news_among(shown)).to eq(3)
+      expect(thread.news_among(shown)).to eq(2)
+    end
+
+    it 'is all that is shown while the dialog was never read' do
+      expect(create(:inclamo_marketplace_thread).news_among(shown)).to eq(3)
     end
   end
 

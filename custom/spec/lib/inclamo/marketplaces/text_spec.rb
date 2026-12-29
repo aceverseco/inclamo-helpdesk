@@ -22,7 +22,9 @@ RSpec.describe Inclamo::Marketplaces::Text do
       '38 067 123 45 67', '8 067 123 45 67', '067.123.45.67', '067 1234567', '067 12 34 567', '067–123–45–67', "067\u00A0123\u00A045\u00A067",
       '044 123 45 67', '0 800 123 456', '0800123456', '+15005550123', '380 67 123 45 67', '380-67-123-45-67', '380 (67) 123-45-67',
       '00380671234567', '+380 (67) 123 45 67', '+38 067 - 123 - 45 - 67', '067 - 123 - 45 - 67', '067/123/45/67', '067_123_45_67',
-      "067\u2212123\u221245\u221267", '0 800 30 20 10', '0-800-30-20-10', '(0312) 61-23-45', '0312 61-23-45', '(03122) 2-34-56', '(500) 555-0123'
+      "067\u2212123\u221245\u221267", '0 800 30 20 10', '0-800-30-20-10', '(0312) 61-23-45', '0312 61-23-45', '(03122) 2-34-56', '(500) 555-0123',
+      '0(67)1234567', '0 (67) 123-45-67', '0 67 123 45 67', '0-67-123-45-67', '0(44)123-45-67', '0562-12-34-56', '067 1 234 567',
+      '0671 234 567', '0562 123456', '0048 501 234 567', '+48 501 234 567'
     ].each do |number|
       it "finds the number #{number} where contacts are not allowed, as it is written" do
         text = "Телефонуйте #{number}, чекаємо"
@@ -57,11 +59,17 @@ RSpec.describe Inclamo::Marketplaces::Text do
       '1 000 000 шт', 'від 050 до 100 см', '100x200x300', '10:00-19:00', '03150, м.Київ, вул.Хрещатик,1', 'і т.д. і т.п.',
       'ТТН 59 0012 3456 7890', 'ТТН 59 0672 3456 7890', 'IBAN UA21 3223 1300 0002 6007 2335 66001', 'IBAN UA213223130000026007233566001',
       'артикул 030 115 561 AN', 'артикул 036-109-119', 'артикул AB0671234567', 'розміри 080 086 092 098', 'розміри 092 098 104 110',
-      'manual-2.pdf', 'photo_1.JPG', 'price-2026.v2.xlsx', 'версія 1.2.3'
+      'manual-2.pdf', 'photo_1.JPG', 'price-2026.v2.xlsx', 'версія 1.2.3',
+      'розміри: 38 + 39 40 41 42 43', 'розміри 38 +39 40 41 42 43', 'суму 1 200 000 + 1 000 000 грн', 'зарплата +10 000-15 000', '+1 250 000 грн',
+      'розміри 0 50 56 62 68 74 80', 'позначки 0 55 100 20 30 40', 'ціни 0 50 100 150 200'
     ].each do |words|
       it "lets #{words} stay" do
         expect(described_class.fragment("Ось #{words}, дякуємо", strict)).to be_nil
       end
+    end
+
+    it 'leaves sizes and sums as they are in what an AI agent wrote' do
+      ['Є розміри: 38 + 39 40 41 42 43', 'Разом 1 200 000 + 1 000 000 грн'].each { |text| expect(described_class.plain(text, strict)).to eq(text) }
     end
 
     it 'does not take a missing space after a full stop for an address' do
@@ -90,7 +98,7 @@ RSpec.describe Inclamo::Marketplaces::Text do
     # A pattern without an end to its parts would take minutes.
     it 'is quick with the longest text a message can have' do
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      ['a.', 'a-', 'а.', '1.', 'a@', '067 ', '0 (', '| - ', '_а *', '&#'].each do |piece|
+      ['a.', 'a-', 'а.', '1.', 'a@', '067 ', '0 (', '0 ', '+39 40 ', '| - ', '_а *', '&#'].each do |piece|
         described_class.plain(piece * (150_000 / piece.size), strict)
       end
 
@@ -178,6 +186,39 @@ RSpec.describe Inclamo::Marketplaces::Text do
       expect(described_class.as_written('(**«Літо»**), **https://example.com/a_b**, *https://example.com/*')).to eq(
         '(«Літо»), https://example.com/a_b, https://example.com/'
       )
+    end
+
+    # An AI agent, and a person who marks a word up to its colon, set no blank
+    # where Markdown wants one.
+    {
+      '**Ціна:**1200 грн' => 'Ціна:1200 грн', '**Розміри:**S, M, L' => 'Розміри:S, M, L', '**Доставка:**безкоштовно' => 'Доставка:безкоштовно',
+      '100*грн*' => '100грн', '**"Літо"**є' => '"Літо"є', 'Доставка**(безкоштовна)**' => 'Доставка(безкоштовна)', '**-20%**на все' => '-20%на все',
+      '**Крок 2.**Оплатіть' => 'Крок 2.Оплатіть', '*Доставка:*2 дні' => 'Доставка:2 дні', '***Увага!***Тільки сьогодні' => 'Увага!Тільки сьогодні',
+      '**Ціна:**1200 та **колір:**синій' => 'Ціна:1200 та колір:синій'
+    }.each do |marked, words|
+      it "takes the marks out of #{marked}, a person's and an AI agent's" do
+        expect(described_class.as_written(marked)).to eq(words)
+        expect(described_class.plain(marked, open_rules)).to eq(words)
+      end
+    end
+
+    it "takes the underscores of an AI agent's italics out also before a word" do
+      expect(described_class.plain('_Доставка:_2 дні', open_rules)).to eq('Доставка:2 дні')
+    end
+
+    [
+      'Файли *.jpg/*.png', 'Файли *.jpg, *.png та *.*', '(*_*)', 'x**2 + y**2', '10*15*20', 'Ш*В*Г', '100**, або 200**', 'набери *100#'
+    ].each do |typed|
+      it "leaves the signs somebody typed in #{typed}" do
+        expect(described_class.as_written(typed)).to eq(typed)
+        expect(described_class.plain(typed, open_rules)).to eq(typed)
+      end
+    end
+
+    it 'takes a backslash for a line break only before the next line of a paragraph' do
+      expect(described_class.as_written("C:\\temp\\\n\nдалі")).to eq("C:\\temp\\\n\nдалі")
+      expect(described_class.as_written('C:\\temp\\')).to eq('C:\\temp\\')
+      expect(described_class.as_written("перший\\\nдругий")).to eq("перший\nдругий")
     end
 
     [
