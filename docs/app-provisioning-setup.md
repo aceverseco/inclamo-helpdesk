@@ -1439,6 +1439,9 @@ working. The helpdesk sends no letter when it creates an account this way.
 Unset `INCLAMO_APP_PROVISIONING_SECRET` and restart: the addresses are gone
 and the app's requests are answered `404`. Accounts created through it stay as
 ordinary accounts, and their rows stay for the day it is turned on again.
+[Signing in with Google](#signing-in-with-google) and the
+[sign-up page](#sign-up-on-the-website) are closed with it, whatever their own
+settings say.
 
 Without the secret, or without any address of the app, the store connections
 made through the app can no longer be renewed: each keeps working until its key
