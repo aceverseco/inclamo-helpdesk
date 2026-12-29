@@ -55,6 +55,7 @@ const FILES = {
   'interface-language': ['interface-language.spec.mjs'],
   'app-provisioned-account': ['app-provisioned-account.spec.mjs'],
   'app-admin-entry': ['app-admin-entry.spec.mjs'],
+  'google-sign-in': ['google-sign-in.spec.mjs'],
   'app-storefront-chat': ['app-storefront-chat.spec.mjs'],
   'default-website-widget': ['default-website-widget.spec.mjs'],
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
@@ -75,6 +76,7 @@ const FILES = {
   'website-account': ['website-account.spec.mjs'],
   'account-without-store': ['account-without-store.spec.mjs'],
   'website-account-notice': ['website-account-notice.spec.mjs'],
+  'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -116,6 +118,10 @@ const ELSEWHERE = {
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb',
   'app-admin-entry › Attempts are recorded without the email, and the address is recorded nowhere › A given address is not kept':
     'the record and the request log are seen by no address or page; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb ("holds no email, name, address or token in any record, and neither does the request log") and custom/spec/requests/inclamo/entry_opening_spec.rb ("never hold the token, the address or the email")',
+  "google-sign-in › Sign-in with Google is closed unless the operator sets it up › The client's secret is missing":
+    'needs an installation with half a client and the operator\'s command, which the tests cannot start; covered by custom/spec/lib/inclamo/google_sign_in_spec.rb (each missing setting closes it and is named by the command, without a value) and shims/app/javascript/dashboard/inclamo/specs/GoogleSignIn.spec.js (a closed page has no button)',
+  'google-sign-in › Attempts are limited and recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/google_sign_in/log_spec.rb',
   "app-store-access › The key is a secret › An installation without the app's address":
     "needs an installation with the shared secret and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/requests/inclamo/provisioning/store_access_spec.rb (no request for a key without the app's address, or without an HTTPS one)",
   'app-store-access › Requests for a key are recorded without the key › A refusal is recorded':
@@ -148,6 +154,22 @@ const ELSEWHERE = {
     'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("has the app told again of accounts it holds in another state than the backup says"), which brings back the rows a backup taken before the change holds and runs the command',
   'website-account-notice › Both sides agree again after a restore from a backup › A person signs up after a restore':
     'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("gives no new account a number the app may hold, and says from which number on they are")',
+  'website-sign-up › Website sign-up is closed unless the operator opens it › A captcha key is missing':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/page_spec.rb (both addresses are unknown without each of the settings, and nothing is made) and custom/spec/lib/inclamo/website_sign_up_spec.rb (each missing setting closes it and is named by the command, without a value)',
+  'website-sign-up › One sign-up makes one account › Something fails half-way':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/website_sign_up/account_spec.rb ("meets a failure half-way: nothing is left, and the next attempt makes all")',
+  'website-sign-up › Attempts are recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/log_spec.rb (one line for every outcome, and nothing personal or secret in any line)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Mail is not set':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers Google alone without a mail server or a sender, and a request sent straight there is one to an unknown address") and custom/spec/lib/inclamo/website_sign_up_spec.rb ("is closed without SMTP_ADDRESS, which the command names, and the one with Google stays open", and the same for the sender)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Only e-mail is open':
+    'the one process of the test installation with sign-up open has a Google client, as the other scenarios need; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers the e-mail alone without Google\'s client, and an account can be made")',
+  'website-sign-up › Nothing exists before the e-mail is proved › The link is too old':
+    'the link lives for 24 hours and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo/website_sign_up/confirmation_spec.rb ("leads back to the sign-up page when it is a day old, forged or cut off")',
+  'website-sign-up › Letters are limited and their failure is seen › The mail server is down':
+    'a letter is tried again for an hour before the operator is told, and the tests cannot move the installation\'s clock; covered by custom/spec/jobs/inclamo/website_sign_up/letter_job_spec.rb ("goes again for an hour, then alarms the operator and gives up", "alarms once in an hour, whichever way it failed and for whom")',
+  'website-sign-up › The link and the e-mail stay out of the logs › The link is opened':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/email_log_spec.rb ("follows a new person from the request to the account")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':

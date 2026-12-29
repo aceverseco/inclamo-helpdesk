@@ -46,7 +46,7 @@ module Inclamo
           "#{verdict.shop_domain}:#{person}" if person
         end
         Rack::Attack.throttle(OPENING, limit: ->(_) { limit(:opening) }, period: OPENING_PERIOD) do |request|
-          request.remote_ip if request.get? && request.path == InclamoEntryPath::PATH && Provisioning.enabled?
+          request.remote_ip if request.get? && request.path == InclamoSecretPath::ENTRY && Provisioning.enabled?
         end
 
         others = Rack::Attack.throttled_responder

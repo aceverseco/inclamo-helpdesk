@@ -1,7 +1,7 @@
 // What the operator of the stack does by hand: the commands about website
 // accounts, run in the helpdesk's own image (e2e/operator/server.mjs), and a
-// deletion or a suspension in Chatwoot's console. And what they read: the lines
-// the helpdesk posted to their chat.
+// deletion, a suspension or a setting in Chatwoot's console. And what they read:
+// the lines the helpdesk posted to their chat.
 import { expect } from '@playwright/test';
 import { personApi, setPassword } from './app.mjs';
 import { users } from './helpdesk.mjs';
@@ -125,5 +125,20 @@ export const setAccountStatusInConsole = (browser, accountId, status) =>
     }
     const saved = answered(office, path);
     await form.locator('[data-form-actions] [type="submit"]').click();
+    expect([302, 303]).toContain((await saved).status());
+  });
+
+// Gives a setting of the installation another value in the console, where the
+// stored one wins over the environment's.
+export const setInConsole = (browser, name, value) =>
+  inConsole(browser, async office => {
+    await office.goto(`/super_admin/installation_configs?search=${encodeURIComponent(name)}`);
+    const row = office.locator('tbody tr', { hasText: name });
+    await expect(row).toHaveCount(1);
+    const page = new URL(await row.locator('a[href$="/edit"]').getAttribute('href'), helpdeskUrl()).pathname;
+    await office.goto(page);
+    const saved = answered(office, page.replace(/\/edit$/, ''));
+    await office.locator('input[name="installation_config[value]"]').fill(value);
+    await office.locator('[data-form-actions] [type="submit"]').click();
     expect([302, 303]).toContain((await saved).status());
   });

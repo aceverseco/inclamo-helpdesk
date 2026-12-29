@@ -3,8 +3,9 @@
 module Inclamo
   module Provisioning
     # The link with which a person nobody has given a password sets their first
-    # one. It signs in whoever opens it, so it goes to the store app's answer
-    # or to the operator's screen, and never to a log.
+    # one. It signs in whoever opens it, so it goes to the store app's answer,
+    # to the operator's screen or to the browser of a person who came in with
+    # Google, and never to a log.
     module PasswordLink
       module_function
 

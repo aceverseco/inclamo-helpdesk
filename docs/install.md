@@ -225,6 +225,20 @@ hub. Two consequences: the super-admin console does not announce new Chatwoot
 versions, so follow this repository's releases; and Chatwoot's mobile app gets
 no push notifications from the instance.
 
+Nor does the login page load anything from Google, unless you set up sign-in with
+Google for a hosted helpdesk
+([Signing in with Google](app-provisioning-setup.md#signing-in-with-google)).
+Then Google learns the instance's address from the person who signs in, and
+nothing else about it. An instance installed by this page alone has no such
+button. A public Help Center loads what its administrator added to it, such as
+Google's analytics or a YouTube video.
+
+The page where people make an account without a store is closed too, unless you
+open it for a hosted helpdesk
+([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)). Then
+hCaptcha learns the instance's address from the person who opens that page, and
+nothing else about it.
+
 ## Backups
 
 `inclamo-helpdesk-backup.timer` runs `deploy/backup.sh` every night (02:30
@@ -355,8 +369,11 @@ Two things raise the alarm, and both are needed:
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
   test or an upgrade fails. The helpdesk posts there too, at most one line a day
-  for one reason, when a store app is
-  [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts).
+  for one reason: when a store app is
+  [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts),
+  and when people made as many accounts in a day as you let them, asked for as many
+  letters, or a letter to one of them could not be sent
+  ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)).
 
 ## Checklist for each new machine
 

@@ -2278,5 +2278,11 @@
         "unavailable": "Meta did not answer. Refresh the list to see whether the change was made before you try again."
       }
     }
+  },
+  "GOOGLE_SIGN_IN": {
+    "BUTTON": "Sign in with Google",
+    "NO_ACCOUNT": "There is no account with this e-mail.",
+    "OTHER_MAILBOX": "Google does not run the mailbox of this address. Please sign in with your password.",
+    "TRY_AGAIN": "That did not work. Please try again."
   }
 }

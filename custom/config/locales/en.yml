@@ -492,3 +492,58 @@ en:
         reminder_data_request: "Reminder: a shopper asked for a copy of their data on %{date}. Answer the shopper and mark the request answered."
       errors:
         forbidden: Only an administrator can act on a request about a shopper's data.
+    # The page on which a person makes an account without a Shopify store
+    # (custom/app/views/inclamo/website_sign_up). `notices` are what it says to
+    # a person who comes back to it or whose form stops there, and what the page
+    # for the password says; `password_parts` stand in `password_refused`.
+    # `letters` are the two of Inclamo::WebsiteSignUp::Mailer: the link stands
+    # under the text.
+    website_sign_up:
+      title: Create your Inclamo Helpdesk account
+      line: Free for up to 5 people. No card needed.
+      website: Your website
+      accept_html: "I accept %{terms} and %{privacy}"
+      accept_by_button_html: "By pressing “%{button}” you accept %{terms} and %{privacy}."
+      terms: the terms
+      privacy: the privacy policy
+      button: Continue with Google
+      email: Your e-mail
+      email_button: Continue with e-mail
+      password: Password
+      create: Create account
+      shopify: Have a Shopify store? Install the Inclamo app, and the account is made there.
+      languages:
+        en: English
+        uk: Українська
+      notices:
+        no_account: There is no account with this e-mail yet. Create one here.
+        other_mailbox: Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password.
+        throw_away: Please use a permanent e-mail address.
+        too_many_today: We cannot create more accounts today. Please come back tomorrow.
+        too_many_letters: We cannot send more letters today. Please come back tomorrow.
+        try_again: That did not work. Please try again.
+        website_unreadable: This does not look like the address of a website. Enter it like example.com.
+        terms_missing: To continue, please accept the terms and the privacy policy.
+        terms_changed: The terms have changed. Please read them and accept them again.
+        too_many_attempts:
+          one: Too many attempts from your network. Please try again in %{count} minute.
+          other: Too many attempts from your network. Please try again in %{count} minutes.
+        by_email_instead: You can continue with your e-mail instead.
+        email_unreadable: This does not look like an e-mail address. Enter it like name@example.com.
+        check_mail: "Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again."
+        link_too_old: This link no longer works. Please start again.
+        password_refused: "This password cannot be used. It has to have: %{parts}."
+      password_parts:
+        length: "%{min} to %{max} characters"
+        capital: a capital letter (A-Z)
+        small: a small letter (a-z)
+        digit: a digit
+        sign: a sign such as ! or -
+        other_letters: only Latin letters, digits and signs
+      letters:
+        new_person:
+          subject: Finish creating your Inclamo Helpdesk account
+          text: "Open this link and choose a password. If you did not ask for an account, ignore this letter: nothing was created."
+        known_person:
+          subject: You already have an Inclamo Helpdesk account
+          text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."

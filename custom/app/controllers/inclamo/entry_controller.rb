@@ -2,7 +2,7 @@
 
 # The one-time address the store app sends a staff member's browser to
 # (docs/app-admin-entry.md §2): GET /inclamo/entry/<token>. The token never
-# reaches the router or the request log: InclamoEntryPath takes it out of the
+# reaches the router or the request log: InclamoSecretPath takes it out of the
 # path before anything else sees the request and leaves it here.
 #
 # A usable address signs its user in with an ordinary helpdesk session
@@ -15,7 +15,7 @@ class Inclamo::EntryController < ActionController::Base
     # preview) neither uses it up nor signs anybody in.
     return head(:no_content) if request.head?
 
-    pass = Inclamo::Provisioning::EntryPass.take(request.env[InclamoEntryPath::TOKEN])
+    pass = Inclamo::Provisioning::EntryPass.take(request.env[InclamoSecretPath::ENTRY_TOKEN])
     user, account = admitted(pass)
     # Devise's sign-in for this request, as Chatwoot's one-time link does: it
     # updates the user's sign-in count and times, and refuses a user Devise

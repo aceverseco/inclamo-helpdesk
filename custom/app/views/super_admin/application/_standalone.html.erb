@@ -1,11 +1,11 @@
-<%# locals: (heading:) -%>
+<%# locals: (heading:, title: "SuperAdmin | Inclamo") -%>
 <!DOCTYPE html>
 <html lang="<%= I18n.locale %>" class="h-full">
   <head>
     <meta charset="utf-8">
     <meta name="robots" content="noindex">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SuperAdmin | Inclamo</title>
+    <title><%= title %></title>
     <%= render "super_admin/application/theme" %>
     <%= render "super_admin/application/font_preload", file: "Inter/InterVariable.woff2" %>
     <%= render "super_admin/application/font_preload", file: "InterDisplay/InterDisplay-SemiBold.woff2" %>

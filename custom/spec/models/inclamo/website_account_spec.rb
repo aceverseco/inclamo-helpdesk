@@ -24,9 +24,10 @@ RSpec.describe Inclamo::WebsiteAccount do
     expect(described_class.account?(create(:account))).to be(false)
   end
 
-  it 'keeps who, when, which way and the terms, and has no place for an email, a name or a network address' do
+  it 'keeps who, when, which way, the terms and a digest of the mailbox, and has no place for an email, a name or a network address' do
     expect(described_class.column_names)
-      .to contain_exactly('id', 'account_id', 'user_id', 'made_via', 'language', 'terms_version', 'terms_accepted_at', 'created_at')
+      .to contain_exactly('id', 'account_id', 'user_id', 'made_via', 'language', 'terms_version', 'terms_accepted_at', 'mailbox_digest',
+                          'created_at')
     expect(record.created_at).to be_within(1.minute).of(Time.current)
   end
 
@@ -66,12 +67,68 @@ RSpec.describe Inclamo::WebsiteAccount do
     expect { Account.where(id: account.id).delete_all }.to change(described_class, :count).by(-1)
   end
 
-  it 'stays without the user when they are deleted, and the account is still a website account' do
-    row = record
+  it 'stays without the user and their mailbox when they are deleted, and the account is still a website account' do
+    row = record(mailbox_digest: Inclamo::Provisioning::Mailbox.digest(user.email))
+    other = described_class.create!(account: create(:account), user: create(:user), made_via: 'google', language: 'uk', **accepted,
+                                    mailbox_digest: 'of-another')
 
     user.destroy!
 
-    expect(row.reload).to have_attributes(user_id: nil, account_id: account.id, made_via: 'google', terms_version: '2026-12')
+    expect(row.reload).to have_attributes(user_id: nil, account_id: account.id, made_via: 'google', terms_version: '2026-12', mailbox_digest: nil)
     expect(described_class.account?(account)).to be(true)
+    expect(other.reload.mailbox_digest).to eq('of-another')
+  end
+
+  describe 'the account a mailbox has' do
+    let(:user) { create(:user, email: 'na.me@gmail.com', account: account, role: :administrator) }
+
+    def record_of(user, account)
+      described_class.create!(account: account, user: user, made_via: 'google', language: 'en', **accepted,
+                              mailbox_digest: Inclamo::Provisioning::Mailbox.digest(user.email))
+    end
+
+    it 'is found by every spelling of the address and by no other address' do
+      row = record_of(user, account)
+
+      %w[na.me@gmail.com name@gmail.com n.a.m.e+shop@gmail.com].each { |spelling| expect(described_class.of_mailbox(spelling)).to eq(row) }
+      %w[names@gmail.com na.me@example.test].each { |other| expect(described_class.of_mailbox(other)).to be_nil }
+    end
+
+    it 'is none once the account was deleted' do
+      record_of(user, account)
+      # The job that takes the members out is still waiting.
+      DeleteObjectJob.perform_now(account)
+
+      expect(described_class.of_mailbox('name@gmail.com')).to be_nil
+    end
+
+    it 'is none once the user left the account, whoever is still in it' do
+      record_of(user, account)
+      create(:account_user, account: account, user: create(:user), role: :administrator)
+
+      AccountUser.find_by!(account: account, user: user).destroy!
+
+      expect(described_class.of_mailbox('name@gmail.com')).to be_nil
+    end
+
+    it 'is none once the user has an address of another mailbox' do
+      record_of(user, account)
+
+      user.update_columns(email: 'somebody@example.test', uid: 'somebody@example.test') # rubocop:disable Rails/SkipsModelValidations
+
+      expect(described_class.of_mailbox('name@gmail.com')).to be_nil
+    end
+
+    it 'is the oldest of several that are still theirs' do
+      record_of(user, account)
+      second = create(:account)
+      create(:account_user, account: second, user: user, role: :administrator)
+      record_of(user, second)
+      expect(described_class.of_mailbox('name@gmail.com').account_id).to eq(account.id)
+
+      AccountUser.find_by!(account: account, user: user).destroy!
+
+      expect(described_class.of_mailbox('name@gmail.com').account_id).to eq(second.id)
+    end
   end
 end

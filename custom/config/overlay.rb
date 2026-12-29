@@ -42,12 +42,13 @@ provisioning_header = overlay_lib.join('inclamo_provisioning_header.rb')
 loader.ignore(provisioning_header.to_s)
 require provisioning_header
 Rails.application.config.middleware.insert_before(0, InclamoProvisioningHeader)
-# The one-time entry address's token is taken out of the path before the
-# request log sees it (InclamoEntryPath).
-entry_path = overlay_lib.join('inclamo_entry_path.rb')
-loader.ignore(entry_path.to_s)
-require entry_path
-Rails.application.config.middleware.insert_before(0, InclamoEntryPath)
+# The token of a one-time entry address and the secret of a sign-up letter's
+# link are taken out of the path before the request log sees them
+# (InclamoSecretPath).
+secret_path = overlay_lib.join('inclamo_secret_path.rb')
+loader.ignore(secret_path.to_s)
+require secret_path
+Rails.application.config.middleware.insert_before(0, InclamoSecretPath)
 
 # Views: the overlay's templates are found before Chatwoot's, so a template of
 # the same path stands in for theirs (each one is recorded in CHATWOOT_FILES).
@@ -135,6 +136,14 @@ Rails.application.config.filter_parameters |= [/\Apage_origin\z/, /\Atime_zone\z
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
+# are hidden above, the person's Workspace here, as a whole name.
+Rails.application.config.filter_parameters |= [/\Ahd\z/]
+# The sign-up page (Inclamo::WebsiteSignUp): the website and the e-mail a person
+# names, and the captcha's answer, which its script sends under two names. The
+# secret of a letter's link and the password sent with it are hidden by
+# Chatwoot's own names (`secret`, `password`).
+Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', /\A(?:h-captcha|g-recaptcha)-response\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -151,6 +160,18 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.i
 # The website widget's requests for a voice session have one of their own
 # (Inclamo::WebsiteWidget::VoiceLimit).
 Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.install }
+# So do attempts to come in with Google (Inclamo::GoogleSignIn::Limits). A
+# Google client of which only one value is set is named in the log at start.
+Rails.application.config.after_initialize do
+  Inclamo::GoogleSignIn::Limits.install
+  Inclamo::GoogleSignIn.warn_of_half_a_client
+end
+# And attempts to make an account (Inclamo::WebsiteSignUp::Limits). A sign-up
+# the operator switched on while something it needs is missing is named too.
+Rails.application.config.after_initialize do
+  Inclamo::WebsiteSignUp::Limits.install
+  Inclamo::WebsiteSignUp.warn_when_it_stays_closed
+end
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
 # Chatwoot's webhook sender has no extension hook, so it is prepended here,
@@ -171,6 +192,41 @@ end
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
 end
+
+# The login page offers to sign in with Google where the operator set it up
+# (Inclamo::GoogleSignIn::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
+end
+
+# On a hosted installation Chatwoot's own registration is closed, whatever its
+# setting says (Inclamo::ClosedRegistration), and the login page links to our
+# sign-up page while that is open (Inclamo::WebsiteSignUp::LoginPageConfig).
+# None of these has an extension hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  GlobalConfigService.singleton_class.prepend(Inclamo::ClosedRegistration::Setting)
+  Api::V1::AccountsController.prepend(Inclamo::ClosedRegistration::Form)
+  DeviseOverrides::OmniauthCallbacksController.prepend(Inclamo::ClosedRegistration::Google)
+  DashboardController.prepend(Inclamo::WebsiteSignUp::LoginPageConfig)
+end
+
+# Chatwoot looks a new user's picture up in a job that is given their email and
+# a second one that is given a digest of it, and ActiveJob writes a job's
+# arguments to the log. Neither is there, and Gravatar is asked nothing about
+# people who signed up on the website (Inclamo::QuietGravatar). Queued for a user
+# whose making was undone after all (a sign-up on a day whose accounts are made),
+# the first would find nobody and write its arguments itself, so it is queued
+# once there is a user. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Avatar::AvatarFromGravatarJob.log_arguments = false
+  Avatar::AvatarFromGravatarJob.enqueue_after_transaction_commit = :always
+  Avatar::AvatarFromGravatarJob.prepend(Inclamo::QuietGravatar::Lookup)
+  Avatar::AvatarFromUrlJob.log_arguments = false
+  Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
+end
+
+# A deleted user's mailbox is forgotten where their website account is recorded.
+Rails.application.config.to_prepare { User.include(Inclamo::WebsiteAccount::Owner) }
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one

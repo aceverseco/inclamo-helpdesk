@@ -25,6 +25,11 @@ module Inclamo
       USER_LIMIT = 5
       ATTEMPTS = 3
 
+      # A password came with the email, and a user who confirmed that email
+      # before is there: they have a password of their own, or another way in.
+      # Nothing was made or changed.
+      class ConfirmedBefore < StandardError; end
+
       # `outcome`: `made`, or `existed` when the person had an account of their
       # own, which `account` then is. `no_password`: no password signs the user
       # in yet, so whoever asked can give them a link to set one (PasswordLink).
@@ -37,8 +42,11 @@ module Inclamo
       # `website_url` is the site's origin (WebsiteAddress), `language` a code
       # Chatwoot has. `terms` is the version and the time of the terms the
       # person accepted, `{ version:, accepted_at: }`; nil only for the
-      # operator's command (WebsiteAccount).
-      def initialize(email:, website_url:, language:, made_via:, name: nil, terms: nil) # rubocop:disable Metrics/ParameterLists
+      # operator's command (WebsiteAccount). `password` is the one the person
+      # chose along with proving the email, checked by the caller against the
+      # helpdesk's rules. It is given to a user made or made safe here, and to
+      # nobody else (ConfirmedBefore).
+      def initialize(email:, website_url:, language:, made_via:, name: nil, terms: nil, password: nil) # rubocop:disable Metrics/ParameterLists
         @email = email.strip.downcase
         # The email stands in for a name nobody gave.
         @name = name.presence || @email
@@ -46,6 +54,7 @@ module Inclamo
         @language = language
         @made_via = made_via
         @terms = terms || {}
+        @password = password
       end
 
       # Safe to repeat and safe to run twice at once. A block given is called in
@@ -73,12 +82,23 @@ module Inclamo
       # for the same person waits here and then finds the account of the first.
       def find_or_make
         user, no_password, claimed = NewAccount.administrator(email: @email, name: @name)
+        if @password
+          raise ConfirmedBefore unless no_password
+
+          no_password = !give_password(user)
+        end
         own = account_of_their_own(user)
         unless own
           yield if block_given?
           made = make(user)
         end
         [Result.new(outcome: made ? 'made' : 'existed', account: made || own, user: user, no_password: no_password), claimed]
+      end
+
+      # Not validated, as in Claim: an old user may not pass today's other rules.
+      def give_password(user)
+        user.password = @password
+        user.save!(validate: false)
       end
 
       # The oldest, when there are several. Joined, since a membership outlives
@@ -95,7 +115,7 @@ module Inclamo
         account.update!(custom_attributes: account.custom_attributes.except('onboarding_step'))
         UserLimit.write!(account, USER_LIMIT)
         WebsiteInbox.create!(account, website_url: @website_url, store: false)
-        WebsiteAccount.create!(account: account, user: user, made_via: @made_via, language: account.locale,
+        WebsiteAccount.create!(account: account, user: user, made_via: @made_via, language: account.locale, mailbox_digest: Mailbox.digest(@email),
                                terms_version: @terms[:version], terms_accepted_at: @terms[:accepted_at])
         account
       end

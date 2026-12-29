@@ -16,8 +16,8 @@
 // It is also the operator's chat: the helpdesk posts its alarms here
 // (ALERT_WEBHOOK_URL), and a test reads them.
 //
-//   POST /chat  { text }
-//   GET  /chat  → { lines }, oldest first
+//   POST /chat  { text }: a line for the chat, as a webhook takes it
+//   GET  /chat  → { lines }: the lines so far, oldest first
 //
 // For a test stack only: whoever reaches it can make accounts.
 import { createServer } from 'node:http';
