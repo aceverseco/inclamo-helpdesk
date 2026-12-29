@@ -18,14 +18,16 @@
 // two about settings that are missing, the link that is too old, the mail server
 // that is down, and what the log holds.
 import { test, expect } from '@playwright/test';
-import { storeApp, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
+import { conversationWith } from '../lib/agent.mjs';
+import { storeApp, websiteAccounts, setPassword, personApi, signInWith, registered } from '../lib/app.mjs';
 import { signedIn, turnedAway, roles } from '../lib/google.mjs';
 import { operatorsChat } from '../lib/operator.mjs';
 import {
-  LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, fillIn, goOnByEmail, linkIn,
-  newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendPassword, signUpByEmail, signUpHelpdeskUrl, signUpLetter, signUpLetters,
+  LETTER, LETTERS_A_DAY, PAGE_SAYS, SIGN_UP_LINK, arrivedAt, askForLetter, askForLetterQuickly, captcha, fillIn, forgetSession, goOnByEmail,
+  linkIn, newAddress, onSignUpPage, openLink, openSignUp, pathIn, sendPassword, signUpByEmail, signUpHelpdeskUrl, signUpLetter, signUpLetters,
   signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
+import { storeBrowser, waitForWidget } from '../lib/website.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 const person = (name, at = 'example.test') => ({ email: `e2e-${run}-mail-${name}@${at}`, name: `E2E By Mail ${name}` });
@@ -37,6 +39,8 @@ const hosted = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/
 // Somebody else's website account, made once.
 const made = {};
 
+// One test puts the chat on a page of a person's website.
+test.use(storeBrowser);
 test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 test.beforeAll(async () => {
@@ -120,7 +124,7 @@ test.describe('The link makes the account once a password is set', () => {
       expect(inboxes.map(inbox => [inbox.channel_type, inbox.website_url])).toEqual([['Channel::WebWidget', `https://${website('new')}`]]);
 
       // Later they come back over the login page.
-      await own.clearCookies();
+      await forgetSession(reader);
       await reader.goto(`${helpdesk}/app/login`);
       await reader.locator('input[name="email_address"]').fill(email);
       await reader.locator('input[name="password"]').fill(password('new'));
@@ -218,7 +222,7 @@ test.describe('The link makes the account once a password is set', () => {
     expect(accounts).toEqual([[expect.any(Number), 'administrator']]);
 
     // The link is used up: once more it leads to sign in.
-    await page.context().clearCookies();
+    await forgetSession(page);
     await page.goto(link);
     await turnedAway(page, null, helpdesk);
     expect(await accountsOf(email, password('twice'))).toEqual(accounts);
@@ -318,7 +322,7 @@ test.describe('One mailbox has one website account', () => {
     const { email } = person('box', 'gmail.com');
     const { accountId } = await signUpByEmail(page, email, { website: website('box'), password: password('box') });
 
-    await page.context().clearCookies();
+    await forgetSession(page);
     const other = person('b.ox+shop', 'gmail.com').email;
     await askForLetter(page, other, website('second-box'));
 
@@ -332,7 +336,7 @@ test.describe('One mailbox has one website account', () => {
     const { email } = person('fi.rst', 'gmail.com');
     const first = await signUpByEmail(page, email, { website: website('first'), password: password('first') });
 
-    await page.context().clearCookies();
+    await forgetSession(page);
     const googles = person('first', 'gmail.com');
     await signUpWithGoogle(page, googles.email, { website: website('second'), account: { name: googles.name } });
 
@@ -343,6 +347,61 @@ test.describe('One mailbox has one website account', () => {
     expect((await signInWith(email, password('first'))).status).toBe(200);
     // No user has the other spelling: an invitation makes them, with the name it gives.
     expect(await inviteAsStranger(googles)).toMatchObject({ confirmed: false, name: googles.name });
+  });
+});
+
+// --- A new account is ready for its first conversation ----------------------
+
+test.describe('A new account is ready for its first conversation', () => {
+  test('From the sign-up to the first answer', async ({ page, browser }) => {
+    const { email } = person('first-chat');
+    const site = website('first-chat');
+    const { accountId, api } = await signUpByEmail(page, email, { website: site, password: password('first-chat') });
+
+    // Their first page is the setup, with the code of the chat for their website.
+    await expect(page).toHaveURL(new RegExp(`/app/accounts/${accountId}/settings/setup$`));
+    await expect(page.getByTestId('setup-website-code')).toContainText(`https://${site}`, { timeout: 45_000 });
+    await expect(page.getByTestId('setup-connect')).toHaveCount(0);
+    const code = await page.getByTestId('chat-code').textContent();
+
+    // The store app is told of the account meanwhile: once, its website and
+    // nothing of the person.
+    await expect.poll(async () => (await websiteAccounts.told(accountId)).map(({ status, outcome }) => [status, outcome]), { timeout: 60_000 })
+      .toEqual([[201, 'created']]);
+    const [told] = await websiteAccounts.told(accountId);
+    expect(told).toMatchObject({ signed: true, state: 'active', site_url: `https://${site}` });
+    expect(told.fields).toEqual(['contract', 'created_at', 'helpdesk_url', 'site_url', 'state']);
+
+    // They paste the code into a page of their website, and somebody writes there.
+    const [question, answer] = [`Do you ship to Lviv? ${run}`, `Yes, every day. ${run}`];
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const shop = await context.newPage();
+      await shop.route(`${helpdesk}/e2e-own-site`, route =>
+        route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><head><title>Own site</title></head><body><h1>Own site</h1>${code}</body></html>` })
+      );
+      await shop.goto(`${helpdesk}/e2e-own-site`);
+      await waitForWidget(shop);
+      await shop.evaluate(() => window.$chatwoot.toggle('open'));
+      const chat = shop.frameLocator('#chatwoot_live_chat_widget');
+      await chat.getByRole('button', { name: /^Start Conversation/i }).click();
+      await chat.locator('#chat-input').fill(question);
+      await chat.locator('#chat-input').press('Enter');
+
+      // The person reads it in the dashboard and answers.
+      const { id } = await conversationWith(api.within(accountId), question);
+      await page.goto(`${helpdesk}/app/accounts/${accountId}/conversations/${id}`);
+      await expect(page.locator('.conversation-panel').getByText(question)).toBeVisible({ timeout: 45_000 });
+      const reply = page.locator('.reply-box');
+      await reply.locator('.ProseMirror').first().fill(answer);
+      await expect(reply.locator('.ProseMirror').first()).toContainText(answer);
+      await reply.getByRole('button', { name: /^Send/ }).click();
+
+      await expect(chat.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: answer })).toBeVisible({ timeout: 45_000 });
+    } finally {
+      await context.close();
+    }
+    expect(await websiteAccounts.told(accountId)).toHaveLength(1);
   });
 });
 

@@ -175,6 +175,14 @@ export async function signUpByEmail(page, email, { website, password }) {
   return arrivedAt(page);
 }
 
+// The browser without a session, as for the next visitor. The dashboard is left
+// first: while it is open it notices the loss by itself and goes to the login
+// page, across whatever the test opens next.
+export async function forgetSession(page) {
+  await page.goto('about:blank');
+  await page.context().clearCookies();
+}
+
 // The account the person came in to, whichever it is: its number, their profile
 // and the helpdesk's API as them.
 export async function arrivedAt(page) {

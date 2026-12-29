@@ -67,10 +67,12 @@ account without a store can be opened on top of it: see
 ## Settings
 
 All are environment variables of the helpdesk's web process, and the secret,
-the two store key settings, the shopper's waiting time and the erasure
-journal's place of its worker process too (in the development stack,
-`dev/.env`; see `dev/env.example`). They are read when the process starts:
-restart it after changing one.
+the two store key settings, the shopper's waiting time, the erasure journal's
+place, the operator's chat and those of the sign-up page of its worker process
+too (in the development stack, `dev/.env`; see `dev/env.example`; in the
+installation of [install.md](install.md), `deploy/env.template`, whose values
+both processes get). They are read when the process starts: restart it after
+changing one.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -1045,9 +1047,16 @@ accept your terms, pass a captcha and prove who they are in one of two ways:
 - **by e-mail**: they name their address, open the link in a letter sent there and
   choose a password.
 
-Then they are in [an account for that website](#an-account-for-a-website). The
-page is in English and Ukrainian, by the visitor's browser and by their choice,
-and that is the language of the letter and of the account too.
+Then they are in [an account for that website](#an-account-for-a-website), on its
+setup, which gives them the code that puts its chat on their site. Whoever comes in
+to an account they already had sees its dashboard. The page is in English and
+Ukrainian, by the visitor's browser and by their choice, and that is the language of
+the letter and of the account too.
+
+The store app is told of such an account within about a minute, as
+[of every account of a website](#what-the-store-app-is-told-of-website-accounts).
+Neither the person nor their visitors wait for that. While `INCLAMO_APP_URL` is not
+set the accounts are made all the same, and the app hears of them once it is.
 
 **It is closed until you open it.** Each way has a switch of its own, opens and
 closes without the other, and stays closed while one of its settings is missing.
@@ -1123,7 +1132,10 @@ the same, that a letter was sent, whether or not anybody here has the address; w
 the letter says is for the owner of the mailbox alone:
 
 - a user who has confirmed the address, whatever accounts they are in, gets the
-  address of the login page, and nothing that makes or changes anything;
+  address of the login page, and nothing that makes or changes anything. So does one
+  whose account you deleted in the super admin console, where the user stays: they get
+  another with Google, by [your command](#an-account-for-a-website), or by e-mail once
+  you delete the user as well;
 - anybody else gets a link that works for 24 hours, and once. So does a person who
   was invited here and never opened the invitation: whoever invited them does not
   keep them from an account of their own.

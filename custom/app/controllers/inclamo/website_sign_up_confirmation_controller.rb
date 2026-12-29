@@ -122,7 +122,7 @@ class Inclamo::WebsiteSignUpConfirmationController < ActionController::Base
     headers = session.start(user, request)
     cookies[session::SESSION_COOKIE] = session.cookie(headers, request)
     note :signed_in, result
-    head :found, location: "/app/accounts/#{user.active_account_user.account_id}/dashboard"
+    head :found, location: sign_up.first_page(user.active_account_user.account_id, made: result.made)
   end
 
   def note(outcome, result)

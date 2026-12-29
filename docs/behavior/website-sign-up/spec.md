@@ -85,7 +85,7 @@ Sign-up with Google SHALL use the way through Google of [google-sign-in](../goog
 
 ### Requirement: One sign-up makes one account
 
-When the email belongs to no user, one pass through Google SHALL make one website account as [website-account](../website-account/spec.md) describes it, for the address given on the page, in the page's language and with the name Google gives, and SHALL sign the person in and show the account. No letter SHALL be needed or sent. An address of a free mail service SHALL be accepted.
+When the email belongs to no user, one pass through Google SHALL make one website account as [website-account](../website-account/spec.md) describes it, for the address given on the page, in the page's language and with the name Google gives, and SHALL sign the person in and show the account, as said below for a new one. No letter SHALL be needed or sent. An address of a free mail service SHALL be accepted.
 
 #### Scenario: A new person
 
@@ -266,6 +266,15 @@ Two spellings of one mailbox SHALL count as one in website sign-up: a "+" tag at
 
 - **WHEN** a person signed up by e-mail as `na.me@gmail.com` and later presses "Continue with Google" on the sign-up page with the account `name@gmail.com`
 - **THEN** they are signed in to the account they have, their password still works, and no second user or account exists
+
+### Requirement: A new account is ready for its first conversation
+
+An account made on the page, with Google or by e-mail, SHALL open on its setup, which gives the code of the chat for the person's website as [account-without-store](../account-without-store/spec.md) says. A person who comes in to an account they already had SHALL see its dashboard, and one who is asked for a second factor first SHALL see what the login page shows after it. The store app SHALL be told of the account as [website-account-notice](../website-account-notice/spec.md) says, and neither the person nor their visitors SHALL wait for that. With the code on a page of the website, a visitor's message SHALL reach the person and the person's answer the visitor, with nothing else set up: no store, no AI and no colleague.
+
+#### Scenario: From the sign-up to the first answer
+
+- **WHEN** a person signs up by e-mail for `example.com`, puts the code their setup gives on a page of their website, and a visitor writes there
+- **THEN** the store app has been told of the account once, with its website and nothing of the person, the message is in the person's dashboard, and the visitor reads the person's answer
 
 ### Requirement: Letters are limited and their failure is seen
 

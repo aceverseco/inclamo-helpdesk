@@ -25,14 +25,18 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     response.successful?
   end
 
-  def expect_signed_in_to(account)
-    expect(response).to have_http_status(:found)
-    expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
+  def expect_signed_in_to(account, page: 'dashboard')
+    expect(response).to have_attributes(status: 302, location: "/app/accounts/#{account.id}/#{page}")
     session = dashboard_session
     expect(session).to be_present
     get '/api/v1/profile', headers: session
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body).to include('email' => email, 'account_id' => account.id)
+  end
+
+  # An account made just now opens on its setup, not on its dashboard.
+  def expect_signed_in_to_new(account)
+    expect_signed_in_to(account, page: 'settings/setup')
   end
 
   # The page for the password again, with a line, nobody signed in and nothing
@@ -123,7 +127,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(response).to have_http_status(:no_content)
       choose_password(link)
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
     end
 
     it 'leads back to the sign-up page when it is a day old, forged or cut off' do
@@ -157,7 +161,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect { sign_up_by_email(website: 'Example.com/shop', lang: 'uk') }.to change(User, :count).by(1)
 
       expect_not_kept_by_the_browser
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(person).to have_attributes(name: email, sign_in_count: 1, confirmed_at: be_present)
       expect(places).to eq([[own_account.id, 'administrator']])
       expect(own_account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
@@ -194,7 +198,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
         choose_password(link, version: '2027-01')
       end
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
     end
 
     it 'is told what a refused password lacks, and the next one on the same page works' do
@@ -216,7 +220,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       end
 
       choose_password(link)
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
     end
 
     it 'costs the helpdesk no hash with a password that is too weak by its form' do
@@ -256,7 +260,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_call_original
       choose_password(link)
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
     end
 
     it 'sends the page\'s form, which a browser marks as from nowhere, with the token of their visit' do
@@ -270,7 +274,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       token = document.at_css("[name='authenticity_token']")['value']
       post SignUpByEmailRequests::CONFIRM, params: { authenticity_token: token, sign_up: form }, headers: { 'HTTP_ORIGIN' => 'null' }
 
-      expect(response.location).to eq("/app/accounts/#{own_account.id}/dashboard")
+      expect(response.location).to eq("/app/accounts/#{own_account.id}/settings/setup")
     ensure
       ActionController::Base.allow_forgery_protection, ActionController::Base.forgery_protection_origin_check = previous
     end
@@ -285,7 +289,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     end
 
     def expect_theirs_alone(other, session)
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(places).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
       expect(User.from_email(email)).to be_confirmed
       expect(password_opens?(strangers_password)).to be(false)

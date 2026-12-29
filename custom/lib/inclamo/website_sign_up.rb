@@ -156,6 +156,14 @@ module Inclamo
         query.empty? ? PAGE : "#{PAGE}?#{query.to_query}"
       end
 
+      # Where a person comes in once they are signed in. An account made for them
+      # just now opens on its setup, which gives the chat's code for their
+      # website and says what else is left (capability account-without-store);
+      # any other opens on its dashboard.
+      def first_page(account_id, made:)
+        "/app/accounts/#{account_id}/#{made ? 'settings/setup' : 'dashboard'}"
+      end
+
       # One line for each attempt that was refused, came back from Google or
       # asked for a letter, and for what became of the letter and of its link:
       # the outcome and, when there is a user, their number and their account's.

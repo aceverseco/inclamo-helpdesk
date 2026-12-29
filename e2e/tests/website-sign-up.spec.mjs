@@ -28,8 +28,8 @@ import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith, registe
 import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles, setPasswordAndFactor } from '../lib/google.mjs';
 import { operatorsChat, setInConsole } from '../lib/operator.mjs';
 import {
-  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, goOn, goOnByEmail,
-  isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
+  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, forgetSession, goOn,
+  goOnByEmail, isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -507,7 +507,7 @@ test.describe('Robots and floods are stopped', () => {
       await visitFrom(theirs);
       await signUpWithGoogle(theirs, made.oak.email, { website: website('oak') });
       expect((await arrivedAt(theirs)).accountId).toBe(made.oak.accountId);
-      await others.clearCookies();
+      await forgetSession(theirs);
       await comeWithGoogle(theirs, made.oak.email, {}, helpdesk);
       await signedIn(theirs, made.oak.accountId, helpdesk);
     } finally {

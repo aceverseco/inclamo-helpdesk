@@ -32,10 +32,15 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
     response.parsed_body
   end
 
-  def expect_signed_in_to(account)
+  def expect_signed_in_to(account, page: 'dashboard')
     expect(response).to have_http_status(:found)
-    expect(response.location).to eq("/app/accounts/#{account.id}/dashboard")
+    expect(response.location).to eq("/app/accounts/#{account.id}/#{page}")
     expect(profile).to include('email' => email, 'account_id' => account.id)
+  end
+
+  # An account made just now opens on its setup, not on its dashboard.
+  def expect_signed_in_to_new(account)
+    expect_signed_in_to(account, page: 'settings/setup')
   end
 
   def expect_nothing_made
@@ -58,7 +63,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       expect { sign_up_with_google(page: { website: 'Example.com/shop', lang: 'uk' }, name: '  Alex Example ') }
         .not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(person).to have_attributes(name: 'Alex Example', sign_in_count: 1, confirmed_at: be_present)
       expect(places(person)).to eq([[own_account.id, 'administrator']])
       expect(own_account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
@@ -197,7 +202,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       expect { sign_up_with_google }.to change(Account, :count).by(1).and not_change(User, :count)
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(places(person)).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
       expect(person.reload).to be_confirmed
       expect(password_opens?(strangers_password)).to be(false)
@@ -212,7 +217,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       expect { sign_up_with_google }.to change(Account, :count).by(1).and not_change(User, :count)
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(places(user)).to contain_exactly([store.id, 'agent'], [own_account.id, 'administrator'])
       expect(password_opens?('Password1!')).to be(true)
     end
@@ -223,7 +228,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       sign_up_with_google
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(places(user)).to eq([[own_account.id, 'administrator']])
       expect(Account.exists?(theirs.id)).to be(true)
       expect(password_opens?(strangers_password)).to be(false)
@@ -234,7 +239,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       expect { sign_up_with_google }.not_to change(User, :count)
 
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
       expect(user.reload.name).to eq('Their Own Name')
     end
 
@@ -355,7 +360,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
 
       allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_call_original
       sign_up_with_google
-      expect_signed_in_to(own_account)
+      expect_signed_in_to_new(own_account)
     end
   end
 
@@ -470,7 +475,7 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
         response.location
       end
 
-      expect(landed).to all(eq("/app/accounts/#{own_account.id}/dashboard"))
+      expect(landed).to eq(%w[settings/setup dashboard].map { |page| "/app/accounts/#{own_account.id}/#{page}" })
       expect(User.where(email: email).count).to eq(1)
     end
   end

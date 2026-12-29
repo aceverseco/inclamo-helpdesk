@@ -99,7 +99,7 @@ class Inclamo::GoogleSignInController < ActionController::Base
     headers = session.start(user, request)
     cookies[session::SESSION_COOKIE] = session.cookie(headers, request)
     note :signed_in, result
-    go_to "/app/accounts/#{user.active_account_user.account_id}/dashboard"
+    go_to Inclamo::WebsiteSignUp.first_page(user.active_account_user.account_id, made: signing_up? && result.made)
   end
 
   # The login page with Chatwoot's own token for a second factor that is still
