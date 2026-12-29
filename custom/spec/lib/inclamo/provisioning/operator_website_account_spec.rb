@@ -152,7 +152,8 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
       expect_refused(/The command failed: ActiveRecord::StatementInvalid: gone\. Run it again/, 'team@example.test', 'example.com', 'uk')
     end
     expect(log).to include('[inclamo] website account command failed: ActiveRecord::StatementInvalid')
-    expect(log).not_to include('team@example.test')
+    # Chatwoot itself names the address of each new user, as it enqueues the search for their picture.
+    expect(log.lines.grep_v(/Enqueued Avatar::AvatarFromGravatarJob/).join).not_to include('team@example.test')
 
     allow(Inclamo::Provisioning::WebsiteInbox).to receive(:create!).and_call_original
     expect(printed).to include('is made for https://example.com')
