@@ -39,14 +39,18 @@ RSpec.describe Inclamo::WebsiteSignUp do
     allow(Inclamo::Health).to receive(:passes?).with(:restore_test).and_return(false)
   end
 
-  # Runs the command: after the lines of signing in with Google it names each
-  # setting, those in `missing` as the ones that are not there, and never a
-  # value.
-  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s), domain: 'missing, so answers in the chat are not sent by e-mail')
+  # The lines after those of signing in with Google. They name each setting,
+  # those in `missing` as the ones that are not there.
+  def status_lines(state, by_email, missing, domain)
     line = ->(name) { "#{name}: #{missing.include?(name.to_s) ? 'missing' : 'set'}" }
-    lines = names.map(&line) + ["Website sign-up with Google is #{state}."] +
-            of_email.keys.map(&line) + ["Website sign-up by e-mail is #{by_email}."] +
-            ['Health check backup: good', 'Health check restore_test: failing', "MAILER_INBOUND_EMAIL_DOMAIN: #{domain}"]
+    names.map(&line) + ["Website sign-up with Google is #{state}."] +
+      of_email.keys.map(&line) + ["Website sign-up by e-mail is #{by_email}."] +
+      ['Health check backup: good', 'Health check restore_test: failing', "MAILER_INBOUND_EMAIL_DOMAIN: #{domain}"]
+  end
+
+  # Runs the command, which never says a value.
+  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s), domain: 'missing, so answers in the chat are not sent by e-mail')
+    lines = status_lines(state, by_email, missing, domain)
     task.reenable
 
     expect { task.invoke }.to output("#{(Inclamo::GoogleSignIn.status + lines).join("\n")}\n").to_stdout

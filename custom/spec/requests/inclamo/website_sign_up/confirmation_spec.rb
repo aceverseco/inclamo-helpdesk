@@ -321,14 +321,18 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       person.create_new_auth_token
     end
 
+    def expect_ended(session)
+      get '/api/v1/profile', headers: session
+      expect(response).to have_http_status(:unauthorized)
+    end
+
     def expect_theirs_alone(other, session)
       expect_signed_in_to_new(own_account)
       expect(places).to contain_exactly([other.id, 'agent'], [own_account.id, 'administrator'])
       expect(User.from_email(email)).to be_confirmed
       expect(password_opens?(strangers_password)).to be(false)
       expect(password_opens?(password)).to be(true)
-      get '/api/v1/profile', headers: session
-      expect(response).to have_http_status(:unauthorized)
+      expect_ended(session)
     end
 
     it 'gets their own account with the password they set, when it was before they asked' do
