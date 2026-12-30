@@ -82,7 +82,7 @@ When the date has passed and the account is still suspended, the helpdesk SHALL 
 
 ### Requirement: The people of an erased account
 
-A user who belonged only to the erased account SHALL be deleted. A user who also belongs to another account SHALL keep that account, their password and their role there, and SHALL lose only the membership of the erased account.
+A user who belonged only to the erased account SHALL be deleted. A user who also belongs to another account SHALL keep that account, their password and their role there, and SHALL lose only the membership of the erased account. An invitation by which another account asks a deleted user to join is that account's own and SHALL stay (`account-invitation`).
 
 #### Scenario: A user of one account
 

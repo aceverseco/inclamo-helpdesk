@@ -110,13 +110,15 @@ module Inclamo
 
       # Step 5. A user who joined another account since being chosen (the store
       # installed the app again while its old account was being destroyed) is
-      # kept, and no longer counted among the erased.
+      # kept, and no longer counted among the erased. Other accounts that asked
+      # one to join them still do (Inclamo::Invitation::Addressee).
       def destroy_users
         ids = Array(@record.user_ids)
         kept = AccountUser.where(user_id: ids).distinct.pluck(:user_id)
         @record.update!(user_ids: ids - kept) if kept.any?
         User.where(id: @record.user_ids).find_each do |user|
           Inclamo::AiIdentityVerification.where(user_id: user.id).delete_all
+          user.asked_still = true
           user.destroy!
         end
       end
