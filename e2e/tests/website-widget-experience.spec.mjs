@@ -829,28 +829,66 @@ async function visitorWrites(browser, target, text) {
   return { shopper, id: (await (await sent).json()).conversation_id };
 }
 
+// With the request for an email, as an inbox has it from the start.
+const UNAVAILABLE_AND_EMAIL = { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: true };
+const statusOf = async id => (await admin.get(`/conversations/${id}`)).body.status;
+const unavailableMessages = async id => (await messagesOf(admin, id)).filter(message => message.content === UNAVAILABLE_MESSAGE).length;
+
+// The conversation of a visitor whom the stand-in agent has answered.
+async function answeredVisitor(browser) {
+  const written = await visitorWrites(browser, voice.inbox, 'Do you ship to Canada?');
+  await expect(written.shopper.widget.getByText('Hello, I am the AI agent. How can I help?', { exact: true })).toBeVisible();
+  await expect(written.shopper.widget.getByPlaceholder(/email/i)).toBeVisible();
+  expect([await statusOf(written.id), await unavailableMessages(written.id)]).toEqual(['pending', 0]);
+  return written;
+}
+
 test('The unavailable message waits for the hand-over', async ({ browser }) => {
   await voiceReady();
-  const open = await closed(voice.inbox, { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: false });
+  const open = await closed(voice.inbox, UNAVAILABLE_AND_EMAIL);
   try {
-    const { shopper, id } = await visitorWrites(browser, voice.inbox, 'I would like a person to look at my order.');
+    const { shopper, id } = await answeredVisitor(browser);
 
     // The stand-in agent hands it over with a note for the team and no reply.
-    await eventually(async () => (await admin.get(`/conversations/${id}`)).body.status, status => status === 'open');
-    expect((await messagesOf(admin, id)).map(message => message.content)).not.toContain(UNAVAILABLE_MESSAGE);
+    await write(shopper, 'I would like a person to look at my order.');
+    await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
+    expect(await statusOf(id)).toBe('open');
 
     await write(shopper, 'Is anybody there?');
-    await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
+    expect(await unavailableMessages(id)).toBe(1);
     await shopper.close();
   } finally {
     await open();
   }
 });
 
+test("The service goes down after the agent's answer", async ({ browser }) => {
+  await voiceReady();
+  const open = await closed(voice.inbox, UNAVAILABLE_AND_EMAIL);
+  try {
+    const { shopper, id } = await answeredVisitor(browser);
+    // The AI service is told of its answer, and that the visitor has read it,
+    // before it goes down.
+    let told = -1;
+    await expect.poll(async () => told === (told = (await standIn.deliveries(id)).length), { intervals: [3000] }).toBe(true);
+    await standIn.failWith(503);
+
+    await write(shopper, 'And how long does it take?');
+    await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
+    expect(await statusOf(id)).toBe('open');
+
+    await write(shopper, 'Is anybody there?');
+    expect(await unavailableMessages(id)).toBe(1);
+    await shopper.close();
+  } finally {
+    await standIn.failWith(null);
+    await open();
+  }
+});
+
 test('The AI service is down outside business hours', async ({ browser }) => {
   await voiceReady();
-  // With the request for an email, as an inbox has it from the start.
-  const open = await closed(voice.inbox, { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: true });
+  const open = await closed(voice.inbox, UNAVAILABLE_AND_EMAIL);
   const saysOnOpening = async words => {
     const other = await visitor(browser, voice.inbox);
     await other.open();
@@ -864,7 +902,7 @@ test('The AI service is down outside business hours', async ({ browser }) => {
     const { shopper, id } = await visitorWrites(browser, voice.inbox, 'Hello?');
 
     await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
-    expect((await admin.get(`/conversations/${id}`)).body.status).toBe('open');
+    expect(await statusOf(id)).toBe('open');
     await connectionIs('failing');
     await saysOnOpening('We are away at the moment');
 
@@ -873,7 +911,7 @@ test('The AI service is down outside business hours', async ({ browser }) => {
     await write(shopper, 'Is anybody there?');
     await connectionIs('connected');
     await saysOnOpening('We are online');
-    expect((await messagesOf(admin, id)).filter(message => message.content === UNAVAILABLE_MESSAGE)).toHaveLength(1);
+    expect(await unavailableMessages(id)).toBe(1);
     await shopper.close();
   } finally {
     await standIn.failWith(null);

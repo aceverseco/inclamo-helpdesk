@@ -24,7 +24,8 @@ module Inclamo
 
           bot = record.agent_bot
           token = bot&.access_token&.token
-          hand_over(record)
+          # The inboxes the agent answers in now (AiConnection#answering_inbox_ids).
+          Ai.hand_over(@account, record.answering_inbox_ids)
           Ai.remove_bot(bot)
           record.update!(state: 'disconnected', disconnected_at: Time.current, removal_error: nil)
           # What it has not sent under posts yet (capability meta-comment-drafts).
@@ -35,13 +36,6 @@ module Inclamo
       end
 
       private
-
-      # Chatwoot's own handover: the AI assignee is cleared and the
-      # conversation opens, as when the agent hands over itself. The inboxes
-      # are those the agent answers in now (AiConnection#answering_inbox_ids).
-      def hand_over(record)
-        Conversation.where(account_id: @account.id, inbox_id: record.answering_inbox_ids, status: :pending).find_each(&:bot_handoff!)
-      end
 
       def tell_service(record, token)
         return record.update!(removal_error: 'no_connection_id') if record.connection_id.blank? || token.blank?

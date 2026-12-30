@@ -202,6 +202,12 @@ Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
 end
 
+# The unavailable message is known by a mark, for it is sent once a day in a
+# website chat the AI agent had (Inclamo::WebsiteWidget::UnavailableMessage).
+Rails.application.config.to_prepare do
+  MessageTemplates::Template::OutOfOffice.prepend(Inclamo::WebsiteWidget::UnavailableMessage::Marked)
+end
+
 # A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
 # sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
 # no extension hook, so it is prepended here, again after every code reload.

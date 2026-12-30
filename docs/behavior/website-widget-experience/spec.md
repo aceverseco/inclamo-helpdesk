@@ -135,7 +135,7 @@ The widget SHALL retain native message delivery, uploads, session continuity and
 
 ### Requirement: Online while the AI agent answers
 
-In an inbox the account's AI agent answers in, the widget SHALL look at any hour as it does while the team is there: "We are online" (or the site's own words for it) with the inbox's reply time, also while nobody of the team is online. While the agent holds a conversation, the inbox's unavailable message SHALL NOT be sent in it; after the conversation is handed over to the team, the native rule SHALL decide. All of this SHALL hold only while the AI service takes what it is sent: while the connection is failing (`ai-agent-connection`), the widget SHALL show the team's presence and hours, and the native rule SHALL decide on the unavailable message. When a conversation goes to the team because the AI service did not take what the visitor wrote, an unavailable message that was held back for the agent SHALL be sent then, once, unless somebody answered meanwhile. In the other channels the agent answers in, the native rule alone SHALL decide on the unavailable message. Business hours SHALL stay the team's hours: a campaign limited to them SHALL wait for them, and SLA timers SHALL count by them, whether or not the agent answers. In an inbox the agent does not answer in, the widget SHALL show the team's presence and hours as the native widget does.
+In an inbox the account's AI agent answers in, the widget SHALL look at any hour as it does while the team is there: "We are online" (or the site's own words for it) with the inbox's reply time, also while nobody of the team is online. While the agent holds a conversation, the inbox's unavailable message SHALL NOT be sent in it. All of this SHALL hold only while the AI service takes what it is sent: while the connection is failing (`ai-agent-connection`), the widget SHALL show the team's presence and hours, and the native rule SHALL decide on the unavailable message. When a conversation goes from the agent to the team outside business hours, because the agent hands it over, the AI service did not take what the visitor wrote, a rule gives it to somebody or the agent answers in the inbox no more, the visitor SHALL get the unavailable message at that moment, at any point of the chat and whatever other automatic messages it had: once a day in a conversation, and not when their latest message has a public answer after it or is more than a day old, nor when a person of the team takes the conversation. In a conversation the team holds, the native rule SHALL decide. In the other channels the agent answers in, the native rule alone SHALL decide on the unavailable message. Business hours SHALL stay the team's hours: a campaign limited to them SHALL wait for them, and SLA timers SHALL count by them, whether or not the agent answers. In an inbox the agent does not answer in, the widget SHALL show the team's presence and hours as the native widget does.
 
 #### Scenario: Closed, and the AI agent answers
 
@@ -149,8 +149,13 @@ In an inbox the account's AI agent answers in, the widget SHALL look at any hour
 
 #### Scenario: The unavailable message waits for the hand-over
 
-- **WHEN** a visitor writes outside business hours in an inbox the AI agent answers in, whose team set an unavailable message and which sends no other automatic message, and the agent hands the conversation over to the team without a reply
-- **THEN** the message is not sent while the agent holds the conversation, and is sent when the visitor writes to the team
+- **WHEN** a visitor writes outside business hours in an inbox the AI agent answers in, whose team set an unavailable message and which asks for an email, the agent answers, and the visitor then asks for a person
+- **THEN** the message is not sent while the agent holds the conversation, and is sent once when the agent hands it over, also when the visitor writes again
+
+#### Scenario: The service goes down after the agent's answer
+
+- **WHEN** the agent has answered a visitor of such an inbox outside business hours, and the AI service does not take the visitor's next message
+- **THEN** the conversation goes to the team and the visitor gets the message once, also when they write again
 
 #### Scenario: The AI service is down outside business hours
 
