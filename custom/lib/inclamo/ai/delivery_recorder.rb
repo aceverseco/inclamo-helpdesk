@@ -7,6 +7,10 @@ module Inclamo
     # address of an account's AI connection it records success or the kind of
     # failure (design D8). The kind is an HTTP status or an error class, never
     # a body or a message. Recording never changes what the delivery does.
+    #
+    # Chatwoot opens a Pending conversation whose delivery failed. In a website
+    # chat the visitor then gets the unavailable message that was held back for
+    # the agent (Custom::MessageTemplates::HookExecutionService).
     module DeliveryRecorder
       def self.record(webhook_type, url, payload, error)
         return unless webhook_type.to_s == 'agent_bot_webhook'
@@ -53,6 +57,17 @@ module Inclamo
       rescue StandardError => e
         DeliveryRecorder.record(@webhook_type, @url, @payload, e)
         raise
+      end
+
+      def update_conversation_status(message)
+        conversation = message.conversation
+        return super unless conversation&.inbox&.web_widget?
+
+        conversation.with_lock do
+          waited = conversation.pending?
+          super
+          Custom::MessageTemplates::HookExecutionService.send_held(conversation) if waited && conversation.open?
+        end
       end
     end
   end

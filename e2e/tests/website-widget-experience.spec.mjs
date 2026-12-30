@@ -812,22 +812,28 @@ test('Closed, and no AI agent answers', async ({ browser }) => {
   }
 });
 
+async function write(shopper, text) {
+  await shopper.widget.locator('#chat-input').fill(text);
+  await shopper.widget.locator('#chat-input').press('Enter');
+  await expect(shopper.widget.getByText(text, { exact: true })).toBeVisible();
+}
+
+// A visitor begins a conversation: them and its id.
+async function visitorWrites(browser, target, text) {
+  const shopper = await visitor(browser, target);
+  await shopper.open();
+  await toHome(shopper);
+  await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
+  const sent = messageSent(shopper.page);
+  await write(shopper, text);
+  return { shopper, id: (await (await sent).json()).conversation_id };
+}
+
 test('The unavailable message waits for the hand-over', async ({ browser }) => {
   await voiceReady();
   const open = await closed(voice.inbox, { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: false });
-  const write = async (shopper, text) => {
-    await shopper.widget.locator('#chat-input').fill(text);
-    await shopper.widget.locator('#chat-input').press('Enter');
-    await expect(shopper.widget.getByText(text, { exact: true })).toBeVisible();
-  };
   try {
-    const shopper = await visitor(browser, voice.inbox);
-    await shopper.open();
-    await toHome(shopper);
-    await shopper.widget.getByRole('button', { name: /^Start Conversation/i }).first().click();
-    const sent = messageSent(shopper.page);
-    await write(shopper, 'I would like a person to look at my order.');
-    const { conversation_id: id } = await (await sent).json();
+    const { shopper, id } = await visitorWrites(browser, voice.inbox, 'I would like a person to look at my order.');
 
     // The stand-in agent hands it over with a note for the team and no reply.
     await eventually(async () => (await admin.get(`/conversations/${id}`)).body.status, status => status === 'open');
@@ -837,6 +843,40 @@ test('The unavailable message waits for the hand-over', async ({ browser }) => {
     await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
     await shopper.close();
   } finally {
+    await open();
+  }
+});
+
+test('The AI service is down outside business hours', async ({ browser }) => {
+  await voiceReady();
+  // With the request for an email, as an inbox has it from the start.
+  const open = await closed(voice.inbox, { out_of_office_message: UNAVAILABLE_MESSAGE, enable_email_collect: true });
+  const saysOnOpening = async words => {
+    const other = await visitor(browser, voice.inbox);
+    await other.open();
+    await toHome(other);
+    await expect(other.widget.getByText(words, { exact: true })).toBeVisible();
+    await other.close();
+  };
+  const connectionIs = state => eventually(async () => (await admin.get('/inclamo/ai/connection')).body.connection?.state, now => now === state);
+  await standIn.failWith(503);
+  try {
+    const { shopper, id } = await visitorWrites(browser, voice.inbox, 'Hello?');
+
+    await expect(shopper.widget.getByText(UNAVAILABLE_MESSAGE, { exact: true })).toBeVisible();
+    expect((await admin.get(`/conversations/${id}`)).body.status).toBe('open');
+    await connectionIs('failing');
+    await saysOnOpening('We are away at the moment');
+
+    // Every message is sent to the AI service, a conversation of the team's too.
+    await standIn.failWith(null);
+    await write(shopper, 'Is anybody there?');
+    await connectionIs('connected');
+    await saysOnOpening('We are online');
+    expect((await messagesOf(admin, id)).filter(message => message.content === UNAVAILABLE_MESSAGE)).toHaveLength(1);
+    await shopper.close();
+  } finally {
+    await standIn.failWith(null);
     await open();
   }
 });

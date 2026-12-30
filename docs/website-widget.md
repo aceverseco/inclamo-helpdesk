@@ -21,6 +21,10 @@ Save publishes native and extension values in one transaction. A failing save re
 
 In an inbox the account's AI agent answers in, the widget says "We are online" with the expected reply time at any hour and with nobody of the team online. The inbox's unavailable message is not sent while the agent holds the conversation; after a hand-over Chatwoot's own rule decides again: outside business hours, on the visitor's next message, not within five minutes after a reply (the agent's included), and only on a day no other automatic message (the greeting, the request for an email) was sent in the conversation. The business hours stay the team's: campaigns limited to them and SLA timers go by them as before. An inbox without the agent shows the team's presence and hours as Chatwoot does.
 
+The agent counts as here only while the AI service takes what the helpdesk sends it. While the **AI agent** page shows the connection as failing, a widget that is opened shows the team's presence and hours, and the unavailable message goes by Chatwoot's own rule from the visitor's first message on. The visitor whose message was the first the service did not take gets it together with the hand-over: once, beside a greeting or a request for an email that came before, and not when somebody has answered meanwhile. That there is one to send is kept in Redis for a day (`INCLAMO_UNAVAILABLE_MESSAGE_HELD::<conversation>`).
+
+This is the website chat's alone. In WhatsApp, Messenger, Instagram and every other channel the agent answers in, the unavailable message goes by Chatwoot's own rule, whether or not the agent holds the conversation.
+
 ## Supported settings
 
 - Three enabled starters and six enabled help links, at most 30 stored entries of each kind; stable ids survive reordering. Settings saved earlier with more enabled starters are not rewritten: the website gets the first three in the saved order, and the editor asks to switch the rest off before the next save. Labels: 60 characters; starter messages: 500. Welcome heading: 120; tagline: 255.

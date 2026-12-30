@@ -42,8 +42,10 @@ RSpec.describe 'Website widget configuration', type: :request do
     connection = connect_ai_agent(account, [inbox])
     expect(page.call).to include('aiAgentAnswers: true,')
 
-    connection.update!(state: 'disconnected')
-    expect(page.call).to include('aiAgentAnswers: false,')
+    %w[failing disconnected].each do |state|
+      connection.update!(state: state)
+      expect(page.call).to include('aiAgentAnswers: false,'), state
+    end
   end
 
   it 'publishes shared native and launcher settings, and rejects stale saves' do

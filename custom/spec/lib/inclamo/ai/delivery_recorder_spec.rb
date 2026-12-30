@@ -23,12 +23,13 @@ RSpec.describe Inclamo::Ai::DeliveryRecorder do
     Webhooks::Trigger.execute(to, body, type, secret: 'secret', delivery_id: SecureRandom.uuid)
   end
 
-  it 'wraps a method that Chatwoot webhook sender still has' do
-    method = Webhooks::Trigger.instance_method(:perform_request)
-
+  it 'wraps methods that Chatwoot webhook sender still has' do
     expect(Webhooks::Trigger.ancestors.first).to eq(described_class)
-    expect(method.owner).to eq(described_class)
-    expect(method.super_method&.owner).to eq(Webhooks::Trigger)
+    %i[perform_request update_conversation_status].each do |name|
+      method = Webhooks::Trigger.instance_method(name)
+
+      expect([method.owner, method.super_method&.owner]).to eq([described_class, Webhooks::Trigger]), name.to_s
+    end
   end
 
   it 'records a delivery the AI service took' do
