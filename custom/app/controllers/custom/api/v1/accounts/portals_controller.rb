@@ -7,7 +7,7 @@
 # controller.
 module Custom::Api::V1::Accounts::PortalsController
   def send_instructions
-    raise CustomExceptions::Account::EmailLimitExceeded.new({}) unless Current.account.within_email_rate_limit?
+    raise CustomExceptions::Account::EmailLimitExceeded.new({}) unless Current.account.inclamo_letter_left?
 
     super
   end

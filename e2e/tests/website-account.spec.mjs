@@ -182,7 +182,7 @@ test.describe('An account has so many letters a day', () => {
   const NOTE =
     'This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const NOTE_OF_A_NETWORK =
-    'This answer was not sent by email: visitors from this network have had their letters of the day. Until tomorrow (UTC) the visitor sees answers only in the chat.';
+    'This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const receiver = (name, number) => person(`${name}-${number}`).email;
 
   // The transcript of one conversation, asked for by one address after another:
@@ -284,7 +284,7 @@ test.describe('An account has so many letters a day', () => {
   });
 
   test('One visitor leaves many chats', async () => {
-    test.setTimeout(400_000);
+    test.setTimeout(600_000);
     const site = await newWebsiteAccount('answers');
     made.answers = site;
     await answersGoByEmail(site);
@@ -299,12 +299,19 @@ test.describe('An account has so many letters a day', () => {
     await expect.poll(async () => (await without('chat', 3)).length, { timeout: 60_000 }).toBe(1);
     expect(await without('chat', 3)).not.toContain(3);
     expect(await notesIn(site, another.id)).toEqual([]);
+
+    // The address that had a letter gets the next one too.
+    const [refused] = await without('chat', 3);
+    const written = 3 - refused;
+    await answer(site, chats[written - 1].id);
+    await expect.poll(async () => (await lettersTo(receiver('chat', written))).length, { timeout: 240_000, intervals: [2000] }).toBe(2);
+    expect(await notes()).toEqual([NOTE_OF_A_NETWORK]);
   });
 
   test('Answers leave room for an invitation', async () => {
     test.setTimeout(400_000);
-    // Two of its answers went in the test before this one.
-    await expectOneRefused(made.answers, 'answered', await answeredVisitors(made.answers, 'answered', PART - 2 + 1));
+    // Three of its answers went in the test before this one.
+    await expectOneRefused(made.answers, 'answered', await answeredVisitors(made.answers, 'answered', PART - 3 + 1));
 
     expectAsked(await invite(made.answers, person('answers-invited').email));
   });
@@ -359,21 +366,33 @@ test.describe('The team is told when answers cannot go by e-mail', () => {
 });
 
 test.describe('Notices go to people who confirmed their address', () => {
+  const notices = async email => (await lettersTo(email)).filter(({ subject }) => subject === 'Contact Import Completed').length;
+
+  // The site's administrator imports a contact and gets the notice that it is done.
+  async function importContacts(site, name) {
+    const { headers } = await signInWith(site.email, password(name));
+    const form = new FormData();
+    form.append('import_file', new Blob([`name,email\nE2E Shopper,${person(`${name}-shopper`).email}\n`], { type: 'text/csv' }), 'contacts.csv');
+    const answer = await fetch(`${helpdesk}/api/v1/accounts/${site.accountId}/contacts/import`, { method: 'POST', headers, body: form });
+    expect(answer.status).toBe(200);
+    // An import begins a minute after it is asked for.
+    await expect.poll(() => notices(site.email), { timeout: 150_000 }).toBe(1);
+  }
+
   test('An administrator who never confirmed', async () => {
     const site = await newWebsiteAccount('import');
     const added = person('import-added').email;
     await addAtOnce({ email: site.email, password: password('import') }, site.accountId, { email: added, role: 'administrator' });
 
-    const { headers } = await signInWith(site.email, password('import'));
-    const form = new FormData();
-    form.append('import_file', new Blob([`name,email\nE2E Shopper,${person('import-shopper').email}\n`], { type: 'text/csv' }), 'contacts.csv');
-    const answer = await fetch(`${helpdesk}/api/v1/accounts/${site.accountId}/contacts/import`, { method: 'POST', headers, body: form });
-    expect(answer.status).toBe(200);
-
-    const notices = async email => (await lettersTo(email)).filter(({ subject }) => subject === 'Contact Import Completed').length;
-    // An import begins a minute after it is asked for.
-    await expect.poll(() => notices(site.email), { timeout: 150_000 }).toBe(1);
+    await importContacts(site, 'import');
     expect(await notices(added)).toBe(0);
+  });
+
+  test('The letters are used up', async () => {
+    // By the tests of the letters of a day.
+    expect((await invite(made.letters, person('letters-invited').email)).status).toBe(429);
+
+    await importContacts(made.letters, 'letters');
   });
 });
 

@@ -41,7 +41,7 @@ RSpec.describe 'The letters of an account', type: :request do
     Current.reset
     Account.ids.each { |id| forget(id) }
     %w[INCLAMO_INVITATION_LETTERS INCLAMO_NEW_ADDRESS_LETTERS INCLAMO_VISITOR_TRANSCRIPT INCLAMO_VISITOR_NETWORK
-       INCLAMO_NETWORK_LETTERS].each do |name|
+       INCLAMO_NETWORK_ADDRESSES].each do |name|
       Redis::Alfred.scan_each(match: "#{name}::*") { |key| Redis::Alfred.delete(key) }
     end
   end
@@ -100,7 +100,7 @@ RSpec.describe 'The letters of an account', type: :request do
 
       expect(receivers).to eq(%w[a@one.example b@two.example])
       expect(account.emails_sent_today).to eq(2)
-      travel_to(1.day.from_now) { expect(Account.find(account.id).within_email_rate_limit?).to be(true) }
+      travel_to(1.day.from_now) { expect(Account.find(account.id).inclamo_letter_left?).to be(true) }
     end
 
     it 'is 50 when the operator set no number, or none that can be read' do
@@ -182,7 +182,7 @@ RSpec.describe 'The letters of an account', type: :request do
         # The key of the day before is Redis's to forget, by its own clock.
         forget(account.id)
         use_up(account = Account.find(self.account.id))
-        with_letters { account.within_email_rate_limit? }
+        with_letters { account.inclamo_letter_left? }
         expect(lines.size).to eq(2)
         forget(account.id)
       end
@@ -194,16 +194,18 @@ RSpec.describe 'The letters of an account', type: :request do
         ask_as(visitor)
         transcript('a@one.example, b@two.example, c@three.example')
         call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })
-        account.reserve_email_send_capacity(3, kind: 'notices')
+        portal = create(:portal, account: account, custom_domain: 'help.site.example')
+        call(:post, "/api/v1/accounts/#{account.id}/portals/#{portal.slug}/send_instructions", { email: 'it@one.example' })
+        account.reserve_email_send_capacity(2)
         # The mail server took this one at the second attempt.
-        account.give_back_email_send_capacity(1, kind: 'notices')
-        account.reserve_email_send_capacity(1, kind: 'notices')
+        account.give_back_email_send_capacity(1, kind: 'invitations')
+        account.reserve_email_send_capacity(1)
         account.reserve_email_send_capacity(1, kind: 'answers')
         transcript('d@four.example')
       end
 
       expect(lines.sole).to include('Sent today: 4 transcripts (1 asked for by visitors), 1 answers to visitors, ' \
-                                    '1 invitations and letters that confirm an address, 3 notices.')
+                                    '4 invitations and letters to new addresses. Look at what it sent')
     end
 
     it 'is told of a refused invitation, whose transaction is undone' do
@@ -274,6 +276,12 @@ RSpec.describe 'The letters of an account', type: :request do
       expect(transcript('a@one.example')).to eq(200)
       expect(call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })).to eq(202)
       expect(lines).to be_empty
+    end
+
+    it 'is refused when the account has no letter left' do
+      account.reserve_email_send_capacity(40)
+
+      expect([ask_as(visitor), receivers, lines.size]).to eq([429, [], 1])
     end
 
     it 'counts for nobody who left no address' do
@@ -457,7 +465,7 @@ RSpec.describe 'The letters of an account', type: :request do
       end
     end
 
-    it 'cannot take the last fifth, which is for invitations, new addresses and notices' do
+    it 'cannot take the last fifth, which is for invitations and new addresses' do
       with_modified_env(INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS: '10') do
         visitors = Array.new(9) { visitor }
         visitors.each { |one| answer(one) }
@@ -467,13 +475,13 @@ RSpec.describe 'The letters of an account', type: :request do
         expect(call(:put, '/api/v1/profile', { profile: { email: 'a@one.example' } })).to eq(200)
         expect([account.emails_sent_today, transcript('b@two.example')]).to eq([10, 429])
         expect(lines.sole).to include('It has 10 a day: 8 at most for answers to visitors, and 8 at most for all others.',
-                                      '8 answers to visitors, 0 invitations', 'many answers to new addresses can be one visitor\'s doing')
+                                      '8 answers to visitors, 0 invitations', 'many answers can be one visitor\'s doing')
       end
     end
 
     describe 'to visitors of one network' do
       let(:words_of_one_network) do
-        'This answer was not sent by email: visitors from this network have had their letters of the day. ' \
+        'This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. ' \
           'Until tomorrow (UTC) the visitor sees answers only in the chat.'
       end
 
@@ -493,7 +501,7 @@ RSpec.describe 'The letters of an account', type: :request do
         expect(response).to have_http_status(:ok)
       end
 
-      it 'are a tenth of the day\'s at most, however many chats and addresses the visitor uses, and the others go on' do
+      it 'go to a tenth of the day\'s number of addresses at most, however many the visitor enters, and the others go on' do
         chats = Array.new(8) { |number| chat_from("2001:db8:1:1::#{number + 1}") }
         chats.each { |chat| answer(chat) }
 
@@ -504,13 +512,27 @@ RSpec.describe 'The letters of an account', type: :request do
         expect([receivers.last, account.emails_sent_today, lines]).to eq([other.contact.email, 6, []])
       end
 
+      it 'go to one customer as often as they are answered, also when the network has had all its addresses' do
+        customer = chat_from('198.51.100.7', 'Pat@one.example')
+        8.times { answer(customer) }
+        expect([receivers, account.emails_sent_today, notes(customer)]).to eq([['pat@one.example'] * 8, 8, []])
+
+        chats = Array.new(5) { chat_from('198.51.100.7') }
+        chats.each { |chat| answer(chat) }
+        expect(notes(chats.last)).to eq([words_of_one_network])
+        again = chat_from('198.51.100.7', 'pat@one.example')
+        [customer, again].each { |chat| answer(chat) }
+        expect([receivers.last(2), notes(again)]).to eq([['pat@one.example'] * 2, []])
+      end
+
       it 'are counted with the transcripts the visitor asks for' do
         chats = Array.new(6) { chat_from('198.51.100.7') }
         expect(chats.first(2).map { |chat| ask_as(chat, address: '198.51.100.7') }).to eq([200, 200])
         chats.last(4).each { |chat| answer(chat) }
 
         expect([receivers.size, notes(chats.last)]).to eq([5, [words_of_one_network]])
-        expect(ask_as(chats[2], address: '198.51.100.7')).to eq(429)
+        expect(ask_as(chats.last, address: '198.51.100.7')).to eq(429)
+        expect(ask_as(chats[2], address: '198.51.100.7')).to eq(200)
         expect(ask_as(chats[3], address: '203.0.113.9')).to eq(200)
       end
 
@@ -539,14 +561,16 @@ RSpec.describe 'The letters of an account', type: :request do
         expect([receivers, account.emails_sent_today]).to eq([[chat.contact.email], 1])
       end
 
-      it 'are known by a digest alone, for a week' do
+      it 'are known by digests alone, of the network for a week and of the addresses for a day' do
         chat = chat_from('198.51.100.7')
         answer(chat)
 
-        kept = Redis::Alfred.scan_each(match: 'INCLAMO_*NETWORK*').index_with { |key| Redis::Alfred.get(key) }
-        expect(kept.size).to eq(2)
-        expect(kept.to_s).not_to include('198.51.100')
-        expect(Redis::Alfred.ttl("INCLAMO_VISITOR_NETWORK::#{chat.id}")).to be_between(1, 1.week.to_i)
+        network = "INCLAMO_VISITOR_NETWORK::#{chat.id}"
+        digest = Redis::Alfred.get(network)
+        addresses = "INCLAMO_NETWORK_ADDRESSES::#{account.id}::#{digest}::#{Time.zone.today}"
+        expect(Redis::Alfred.scan_each(match: 'INCLAMO_*NETWORK*')).to contain_exactly(network, addresses)
+        expect([digest, *Redis::Alfred.with { |redis| redis.smembers(addresses) }]).to match([/\A\h{64}\z/, /\A\h{64}\z/])
+        expect([network, addresses].map { |key| Redis::Alfred.ttl(key) }).to match([be_between(2.days, 1.week), be_between(1, 1.day)])
       end
 
       it 'are not counted where the account has no number' do
@@ -737,48 +761,52 @@ RSpec.describe 'The letters of an account', type: :request do
     # The letter that asks the stranger to confirm the address.
     before { clear_enqueued_jobs }
 
-    it 'count each, that of a finished import too, and go to those only who confirmed their address' do
-      import
-      expect([receivers, account.emails_sent_today]).to eq([[admin.email], 1])
-
-      notice('IntegrationsNotification', :slack_disconnect)
-      notice('ChannelNotifications', :facebook_disconnect, conversation.inbox)
-      import
-      expect(receivers).to eq([admin.email] * 2)
-      expect(lines.size).to eq(1)
+    # What Chatwoot does for a conversation that is assigned, once the push had its time.
+    def assignment(person)
+      notified = create(:notification, account: account, user: person, primary_actor: conversation, notification_type: 'conversation_assignment')
+      with_letters { Notification::EmailNotificationService.new(notification: notified).perform }
     end
 
-    it 'count where a rule was turned off, for that one carries the name somebody gave the rule' do
-      rule = create(:automation_rule, account: account)
+    # One of each kind.
+    def every_notice
+      import
+      notice('IntegrationsNotification', :slack_disconnect)
+      notice('ChannelNotifications', :facebook_disconnect, conversation.inbox)
+      notice('AccountNotification', :automation_rule_disabled, create(:automation_rule, account: account))
+      letter_of_a_rule([stranger, admin])
+      [stranger, admin].each { |person| assignment(person) }
+    end
 
-      3.times { notice('AccountNotification', :automation_rule_disabled, rule) }
-      expect(receivers).to eq([admin.email] * 2)
+    it 'are none of its letters of the day, and go to those only who confirmed their address' do
+      every_notice
+      expect([receivers, account.emails_sent_today]).to eq([[admin.email] * 6, 0])
+
+      use_up(account)
+      every_notice
+      expect([receivers, account.emails_sent_today, lines]).to eq([[admin.email] * 12, 2, []])
+    end
+
+    it 'leave room for an invitation and an answer, however many conversations a visitor has handed over' do
+      50.times { assignment(admin) }
+
+      expect(call(:post, "/api/v1/accounts/#{account.id}/agents", { name: 'Sam', email: 'sam@one.example', role: 'agent' })).to eq(202)
+      expect([receivers.size, account.reserve_email_send_capacity(1, kind: 'answers'), lines]).to eq([51, true, []])
     end
 
     it 'go to nobody while nobody confirmed' do
       admin.update!(confirmed_at: nil)
-      import
+      every_notice
 
-      expect([receivers, account.emails_sent_today]).to eq([[], 0])
+      expect(receivers).to be_empty
     end
 
-    it 'count for each member of the team a rule writes to, those left out who confirmed no address' do
-      agents = create_list(:user, 2, account: account, role: :agent)
-      letter_of_a_rule([stranger, *agents])
-      expect(receivers).to match_array(agents.map(&:email))
-      expect(account.emails_sent_today).to eq(2)
+    it 'go to nobody of a suspended account that has a number, but the file of an export does to whoever asked for it' do
+      account.update!(status: :suspended)
+      every_notice
+      expect(receivers).to be_empty
 
-      forget(account.id)
-      ActionMailer::Base.deliveries.clear
-      letter_of_a_rule([admin, *agents])
-      expect([receivers, account.emails_sent_today]).to eq([[], 0])
-    end
-
-    it 'count no file of an export, which goes to whoever asked for it' do
-      use_up(account)
       notice('AccountNotification', :contact_export_complete, 'https://helpdesk.example.test/file', admin.email)
-
-      expect([receivers, account.emails_sent_today]).to eq([[admin.email], 2])
+      expect([receivers, account.emails_sent_today]).to eq([[admin.email], 0])
     end
 
     it 'are Chatwoot\'s own where no store app works with the helpdesk' do

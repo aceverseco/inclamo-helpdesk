@@ -965,7 +965,8 @@ It needs no setting beyond the secret.
 Anybody can make themselves an account on the [sign-up page](#sign-up-on-the-website),
 and an account can have its own words sent to any address by e-mail, with the sender
 of your helpdesk. Mail services judge that sender for all accounts together, so the
-helpdesk counts what each account sends in a day (UTC) and stops at a number:
+helpdesk counts what each account sends to people outside it in a day (UTC) and stops
+at a number:
 
 | Account | Letters a day |
 | --- | --- |
@@ -986,8 +987,8 @@ bundle exec rails runner 'a = Account.find(42); a.update!(limits: a.limits.to_h.
 
 Answers to visitors get four fifths of the number at most, and so do all other letters
 together: of 50 letters 40 can be answers and 40 can be others, and 50 is the end for
-both. So however many answers went, there is room for an invitation, a new address or a
-notice, and however many of those went, for an answer.
+both. So however many answers went, there is room for an invitation or a new address,
+and however many of those went, for an answer.
 
 A visitor can ask in the chat for its transcript, to the address they entered there.
 In an account that has a number, one conversation gives one such letter in an hour, and
@@ -998,15 +999,16 @@ helpdesk that works with a store app counts a visitor by their network, as on th
 [sign-up page](#sign-up-on-the-website). Transcripts the account's people ask for have
 no number but the account's.
 
-**What one visitor can cause.** In an account that has a number, the visitors of one
-network, counted as on the sign-up page, get a tenth of the day's letters, 5 of 50 and
-one at least: the answers that go to them by e-mail and the transcripts they ask for,
-together, whatever addresses they entered. Over it the answer stays in the chat, and a
-private note in the conversation says so to the team, once a day: "This answer was not
-sent by email: visitors from this network have had their letters of the day. Until
-tomorrow (UTC) the visitor sees answers only in the chat." People who share a network,
-an office's or a mobile operator's, share these letters; a larger number for the account
-gives them more.
+**What one visitor can cause.** In an account that has a number, the answers that go by
+e-mail to the visitors of one network, counted as on the sign-up page, and the
+transcripts they ask for go to so many different addresses in a day as a tenth of the
+number is, 5 of 50 and one at least. How many letters go to one of these is not counted,
+so a customer who goes on by e-mail is answered however long they write. An answer to one
+more address stays in the chat, and a private note in the conversation says so to the
+team, once a day: "This answer was not sent by email: visitors from this network have had
+letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees
+answers only in the chat." People who share a network, an office's or a mobile operator's,
+share these addresses; a larger number for the account gives them more.
 
 **From which address.** The letters of an account that belongs to a website leave from
 your `MAILER_SENDER_EMAIL`, under the names the account shows. When the account has a
@@ -1024,25 +1026,27 @@ answer was not sent by email: this helpdesk has no email set up for answers from
 chat. The visitor sees answers only in the chat."
 
 **What counts.** Each letter when it goes to the mail server, once for each address it
-goes to: transcripts and answers that go out by e-mail; the instructions for a help
-center's domain; the letters of automation rules; the notices the account's own people
-get by e-mail, and those to its administrators that an import is done, that a channel
-or an integration has to be connected again or that a rule was turned off. An answer in
-a chat goes by e-mail two minutes later, when the visitor left an address and has not
-seen it by then; one they have seen is no letter and costs nothing. An
-[invitation](#adding-a-person-to-an-account) and a letter that asks somebody to confirm
-an address, such as a new one they enter in their profile, count when they are asked
-for, each time, also when an earlier invitation stands and no other letter goes.
+goes to: transcripts and answers that go out by e-mail, and the instructions for a help
+center's domain. An answer in a chat goes by e-mail two minutes later, when the visitor
+left an address and has not seen it by then; one they have seen is no letter and costs
+nothing. An [invitation](#adding-a-person-to-an-account) and a letter that asks somebody
+to confirm an address, such as a new one they enter in their profile, count when they
+are asked for, each time, also when an earlier invitation stands and no other letter
+goes.
 
-**What does not.** A letter for a new password, once the person confirmed their
-address, and the file of an export: each goes to whoever asked for it. The letters of
-the sign-up page and of the [in-product support](workspace-widgets-and-support.md#delivery-replies-and-email)
-have limits of their own. An inbox with a mail server of its own, or one connected to
+**What does not.** The notices to the account's own people, however many there are: of a
+conversation that is assigned to them, a new message or a mention; to the administrators,
+that an import is done, that a channel or an integration has to be connected again or
+that a rule was turned off; and the letter a rule sends to a team. The people of an
+account said yes to it, and they are few. A letter for a new password, once the person
+confirmed their address, and the file of an export: each goes to whoever asked for it.
+The letters of the sign-up page and of the
+[in-product support](workspace-widgets-and-support.md#delivery-replies-and-email) have
+limits of their own. An inbox with a mail server of its own, or one connected to
 Google or Microsoft, does not use your sender, and nothing it sends counts.
 
-**Who gets notices.** Those to administrators and the letter a rule sends to a team go
-to the people who confirmed their address, as a notice to one agent does. This holds
-for every account of a helpdesk that works with a store app, with or without a number.
+**Who gets notices.** They go to the people who confirmed their address, in every account
+of a helpdesk that works with a store app, with or without a number.
 
 **What people see.** Over the number nothing is sent, and nothing is kept to be sent
 later. Whoever invites somebody, enters a new address or asks for the instructions is
@@ -1052,31 +1056,30 @@ the dashboard is told "There was an error, please try again". An answer in a cha
 there for the visitor in the chat; when its letter does not go, a private note in the
 conversation says so to the team, once a day: "This answer was not sent by email: the
 daily email limit for this account has been reached. Until tomorrow (UTC) the visitor
-sees answers only in the chat." The notices to the account's people stay in the
-dashboard.
+sees answers only in the chat."
 
 **What you see.** One line in your chat, once a day for one account, when the first
 letter is refused, with its number, what the letters were and nobody's name:
 
 ```
-[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has reached its limit of letters for today (UTC). It has 50 a day: 40 at most for answers to visitors, and 40 at most for all others. Sent today: 34 transcripts (5 asked for by visitors), 2 answers to visitors, 4 invitations and letters that confirm an address, 2 notices. Look at what it sent before you suspend it or give it more, for many answers to new addresses can be one visitor's doing: https://helpdesk.example.com/super_admin/accounts/42 (posted)
+[inclamo alarm] account_letters:42: Account 42 on helpdesk.example.com has reached its limit of letters for today (UTC). It has 50 a day: 40 at most for answers to visitors, and 40 at most for all others. Sent today: 36 transcripts (5 asked for by visitors), 2 answers to visitors, 4 invitations and letters to new addresses. Look at what it sent before you suspend it or give it more, for many answers can be one visitor's doing: https://helpdesk.example.com/super_admin/accounts/42 (posted)
 ```
 
-Look first. What visitors asked for is no doing of the account's people. Notices are what
-a busy account sends, and so are answers; but many answers to new addresses can be one
-visitor's doing. The account's latest conversations show it, and then it needs neither a
-suspension nor a larger number: its own letters have their part still, and the next day
-begins anew. Many transcripts that its own people asked for, or many invitations, may be
-letters to strangers: the worker's log has a line for each transcript, "Email sent from
-... to ...", and your mail service lists whom each letter went to.
+Look first. What visitors asked for is no doing of the account's people. Answers are what
+a busy account sends; but many can be one visitor's doing. The account's latest
+conversations show it, and then it needs neither a suspension nor a larger number: its
+own letters have their part still, and the next day begins anew. Many transcripts that
+its own people asked for, or many invitations, may be letters to strangers: the worker's
+log has a line for each transcript, "Email sent from ... to ...", and your mail service
+lists whom each letter went to.
 
 Then open the address in the line. An account that is busy and yours to keep gets a number
 of its own, as above. One that writes to strangers is suspended there: "Edit", the
 status "Suspended", a category such as spam and a reason, and save. From then on its
 people cannot open it, its widget answers nobody, the links of its invitations no longer
-work, and it has no letters, one to a new address of its people among them; nothing of it
-is deleted, and "Active" at the same place gives it all back. The store app is
-[told](#what-the-store-app-is-told-of-website-accounts) of both.
+work, it has no letters, one to a new address of its people among them, and they get no
+notices; nothing of it is deleted, and "Active" at the same place gives it all back. The
+store app is [told](#what-the-store-app-is-told-of-website-accounts) of both.
 
 ## An address that another account's inbox has
 
@@ -1785,9 +1788,10 @@ LIMIT 50;
   until the day ends, that a note in a conversation said that an answer was not sent
   (`INCLAMO_ACCOUNT_LETTERS_TOLD::<conversation>`). For a week after a visitor of its
   website chat last wrote, a digest of the network they wrote from
-  (`INCLAMO_VISITOR_NETWORK::<conversation>`), and for a day how many letters went to
-  visitors of that network (`INCLAMO_NETWORK_LETTERS::<account>::<digest>::<day>`); the
-  key of the digest is derived from `SECRET_KEY_BASE`.
+  (`INCLAMO_VISITOR_NETWORK::<conversation>`), and for a day digests of the addresses
+  that letters to visitors of that network went to
+  (`INCLAMO_NETWORK_ADDRESSES::<account>::<digest>::<day>`); the key of the digests is
+  derived from `SECRET_KEY_BASE`.
 - Request ids and their answers for ten minutes, in Redis. This is the only
   place a password link is held, and only for those ten minutes: a stored
   answer is never written to a log or to the record above.

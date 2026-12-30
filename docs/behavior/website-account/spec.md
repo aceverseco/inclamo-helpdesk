@@ -52,13 +52,13 @@ A website account SHALL start with a limit of 5 users, the administrator include
 
 ### Requirement: An account has so many letters a day
 
-On a hosted installation the helpdesk SHALL count, for each day (UTC), the letters one account has it send with the installation's sender, each when it goes and once for each address it goes to: transcripts and answers by e-mail; the instructions for a help center's domain; and the letters and notices to its own people, those about an import, a channel, an integration or a rule among them. An invitation ([account-invitation](../account-invitation/spec.md)) and the letter to a new address of a person SHALL count each time one is asked for. An answer the visitor has read in the chat is no letter and SHALL cost nothing. An account that belongs to a website SHALL have 50 letters a day, or the number the operator set for all of them; any other account SHALL have no limit unless the operator set one for those; and a number the operator gave one account SHALL hold for it before both. Answers to visitors SHALL NOT take the last fifth of the number, and neither SHALL all other letters together, so that each has room when the other used up its part.
+On a hosted installation the helpdesk SHALL count, for each day (UTC), the letters one account has it send to people outside it with the installation's sender, each when it goes and once for each address it goes to: transcripts and answers by e-mail, and the instructions for a help center's domain. A notice to the account's own people, whatever it is about, SHALL NOT count and SHALL go also when the letters are used up. An invitation ([account-invitation](../account-invitation/spec.md)) and the letter to a new address of a person SHALL count each time one is asked for. An answer the visitor has read in the chat is no letter and SHALL cost nothing. An account that belongs to a website SHALL have 50 letters a day, or the number the operator set for all of them; any other account SHALL have no limit unless the operator set one for those; and a number the operator gave one account SHALL hold for it before both. Answers to visitors SHALL NOT take the last fifth of the number, and neither SHALL all other letters together, so that each has room when the other used up its part.
 
 A letter over the number SHALL NOT be sent, that day or later. Whoever asked for an invitation, a new address or those instructions SHALL be told that the daily email limit for the account is reached; an answer from an inbox of e-mail SHALL show it as the reason it failed; and when the letter with an answer from a chat does not go, a private note in the conversation SHALL say so to the team, once a day.
 
-A transcript that a visitor asks for in the chat SHALL be sent, in an account with such a limit, once in an hour for one conversation and, for all visitors together, up to a tenth of the number; over it the chat SHALL say that it did not work. In such an account the answers by e-mail and the transcripts of one visitor, whatever addresses they entered and however many chats they opened, SHALL be up to a tenth of the number in a day, one at least; an answer over it SHALL stay in the chat, and a private note in the conversation SHALL say so to the team, once a day. Of the network a digest alone SHALL be kept for that, for a week. On a hosted installation the visitors of one network SHALL count as one where the requests of one visitor are limited.
+A transcript that a visitor asks for in the chat SHALL be sent, in an account with such a limit, once in an hour for one conversation and, for all visitors together, up to a tenth of the number; over it the chat SHALL say that it did not work. In such an account the answers by e-mail and the transcripts of one visitor, however many chats they opened, SHALL go to so many different addresses in a day as a tenth of the number is, one at least, and to each of them as often as there is an answer; an answer to one more address SHALL stay in the chat, and a private note in the conversation SHALL say so to the team, once a day. Digests alone SHALL be kept for that: of the network for a week, of the addresses for a day. On a hosted installation the visitors of one network SHALL count as one where the requests of one visitor are limited.
 
-The operator SHALL be told, once a day for one account, which account was refused a letter, how many of each kind it sent, and nothing of whose it is, with the advice to look at what was sent first, for many answers can be one visitor's doing. A suspended account with such a limit SHALL have no letters. A letter for a new password to a person who confirmed their address and the file of an export SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
+The operator SHALL be told, once a day for one account, which account was refused a letter, how many of each kind it sent, and nothing of whose it is, with the advice to look at what was sent first, for many answers can be one visitor's doing. A suspended account with such a limit SHALL have no letters, and its people no notices. A letter for a new password to a person who confirmed their address and the file of an export SHALL go in any case, and so SHALL whatever an inbox sends through a mail server of its own. An installation that does not work with a store app SHALL count and refuse nothing.
 
 #### Scenario: The letters of a day are used up
 
@@ -77,8 +77,8 @@ The operator SHALL be told, once a day for one account, which account was refuse
 
 #### Scenario: One visitor leaves many chats
 
-- **WHEN** a visitor opens several chats on the website of an account, each with another address, and leaves, and the team answers each
-- **THEN** a tenth of the account's letters go to those addresses, the conversations of the others say in a private note that their answer did not go, and a visitor from another network gets theirs by e-mail
+- **WHEN** a visitor opens several chats on the website of an account, each with another address, and leaves, and the team answers each, and then once more where the answer went by e-mail
+- **THEN** letters go to so many of those addresses as a tenth of the account's letters is, the next answer to them too, the conversations of the others say in a private note that their answer did not go, and a visitor from another network gets theirs by e-mail
 
 #### Scenario: Answers leave room for an invitation
 
@@ -115,7 +115,12 @@ Chatwoot sends an answer from a chat by e-mail only where the installation, or t
 
 ### Requirement: Notices go to people who confirmed their address
 
-On a hosted installation a notice to the administrators of an account and the letter an automation rule sends to a team SHALL go to those of them who confirmed their address, and to nobody while none has.
+On a hosted installation a notice to the people of an account, its administrators, a team or one agent, SHALL go to those of them who confirmed their address, and to nobody while none has.
+
+#### Scenario: The letters are used up
+
+- **WHEN** an import of contacts is done in an account that has no letter left that day
+- **THEN** the notice of it goes to the administrator
 
 #### Scenario: An administrator who never confirmed
 

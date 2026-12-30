@@ -6,7 +6,7 @@ module Inclamo
     # anybody who opens a chat can have its transcript sent to the address they
     # enter. Where the account has a number of letters, a visitor is given one
     # transcript of a conversation in an hour, and all visitors together a tenth
-    # of the day's letters; and it is one of those their network has (OneNetwork).
+    # of the day's letters; and it goes to an address their network has (OneNetwork).
     # Over it Chatwoot's answer of too many is given, which the widget has words
     # for.
     module VisitorTranscripts
@@ -36,15 +36,15 @@ module Inclamo
       def inclamo_transcript?
         limit = AccountLetters.limit(conversation.account) if conversation&.contact&.email.present?
         return true unless limit
-
         return false unless ::Redis::Alfred.set(format(ASKED, conversation_id: conversation.id), 1, nx: true, ex: 1.hour.to_i)
 
-        inclamo_visitors_part?(conversation.account, limit / PARTS)
+        conversation.account.inclamo_letter_left? && inclamo_visitors_part?(limit / PARTS)
       end
 
-      def inclamo_visitors_part?(account, number)
-        Kinds.today(account.id)['for_visitors'] < number && OneNetwork.take(account, OneNetwork.digest(request)) &&
-          Kinds.count(account.id, 'for_visitors', 1) <= number
+      def inclamo_visitors_part?(number)
+        account_id = conversation.account_id
+        Kinds.today(account_id)['for_visitors'] < number && OneNetwork.take(conversation, OneNetwork.of(request)) &&
+          Kinds.count(account_id, 'for_visitors', 1) <= number
       end
     end
   end

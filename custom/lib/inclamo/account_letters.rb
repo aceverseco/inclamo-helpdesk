@@ -7,28 +7,26 @@ module Inclamo
   # their own words sent to anybody, and lose the sender the good name with mail
   # services that every account's letters need.
   #
-  # Chatwoot counts these letters itself (AccountEmailRateLimitable), most of them
-  # when they are queued, and stops them on its own cloud only; Custom::Account
-  # makes its limit hold here. The modules beside this one count the rest:
+  # Counted are letters to people outside the account. Chatwoot counts letters
+  # itself (AccountEmailRateLimitable), most of them when they are queued, and stops
+  # them on its own cloud only; Custom::Account makes its limit hold here. The
+  # modules beside this one count the rest:
   #
-  #   Receivers        every letter of the account's mailers, for each address it
-  #                    goes to, at the moment it goes;
-  #   Answers          leaves it to Receivers whether an answer from a chat may go;
+  #   Receivers        answers, transcripts and the instructions for a help center's
+  #                    domain, for each address one goes to, at the moment it goes;
   #   Confirmations    the letters that ask somebody to confirm an address.
   #
   # Kinds counts them by their kind; VisitorTranscripts gives the transcripts
-  # that visitors ask for a small number of their own, and OneNetwork whatever one
-  # visitor causes; and Sender says whose
-  # address the letters of a website's account carry. An invitation is counted
-  # where it is asked for (AgentBuilder, Inclamo::Invitation). ConfirmedPeople
-  # keeps the notices to an account's own people from those who never confirmed
-  # their address.
+  # that visitors ask for a small number of their own, and OneNetwork the addresses
+  # one visitor can have written to; and Sender says whose address the letters of a
+  # website's account carry. An invitation is counted where it is asked for
+  # (AgentBuilder, Inclamo::Invitation).
   #
-  # Not counted: a new password for somebody who confirmed their address and the
-  # file of an export, each of which goes to whoever asked for it; the letters of
-  # the sign-up (WebsiteSignUp::DailyLetters) and of the in-product support
-  # (Support::Recipients), each with limits of its own; and whatever an inbox
-  # sends by a mail server of its own.
+  # Not counted: the notices to an account's own people, which go only to those who
+  # confirmed their address (ConfirmedPeople); a new password for somebody who
+  # confirmed theirs; the letters of the sign-up (WebsiteSignUp::DailyLetters) and of
+  # the in-product support (Support::Recipients), each with limits of its own; and
+  # whatever an inbox sends by a mail server of its own.
   module AccountLetters
     # The account's own number in its `limits`, as Chatwoot names it.
     KEY = 'emails'
@@ -40,8 +38,8 @@ module Inclamo
     # it from the start, with a number nobody chose.
     VARIABLE = 'INCLAMO_ACCOUNT_DAILY_LETTERS'
     # Answers to visitors cannot take the last fifth of the day's letters, which
-    # invitations, new addresses and notices need, and all other letters together
-    # cannot take it either, for the answers need it as well.
+    # invitations and new addresses need, and all other letters together cannot take
+    # it either, for the answers need it as well.
     PARTS = 5
 
     module_function

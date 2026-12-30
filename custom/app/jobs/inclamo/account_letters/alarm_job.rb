@@ -17,10 +17,9 @@ class Inclamo::AccountLetters::AlarmJob < ApplicationJob
                                       "Account #{account_id} on #{URI.parse(url).host} has reached its limit of letters for today (UTC). It has " \
                                       "#{limit} a day: #{part} at most for answers to visitors, and #{part} at most for all others. Sent today: " \
                                       "#{sent['transcripts']} transcripts (#{sent['for_visitors']} asked for by visitors), " \
-                                      "#{sent['answers']} answers to visitors, #{sent['invitations']} invitations and letters that " \
-                                      "confirm an address, #{sent['notices']} notices. Look at what it sent before you suspend it or give it " \
-                                      "more, for many answers to new addresses can be one visitor's doing: " \
-                                      "#{url}/super_admin/accounts/#{account_id}",
+                                      "#{sent['answers']} answers to visitors, #{sent['invitations']} invitations and letters to new " \
+                                      "addresses. Look at what it sent before you suspend it or give it more, for many answers can be " \
+                                      "one visitor's doing: #{url}/super_admin/accounts/#{account_id}",
                                       every: Inclamo::OperatorAlarm.rest_of_the_day)
   end
 end

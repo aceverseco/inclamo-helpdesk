@@ -26,13 +26,18 @@ RSpec.describe Account do
   # A block names the kind by the thread's number.
   def ask_at_once(count = 1, kind: 'invitations')
     accounts = Array.new(threads) { described_class.find(account.id) }
-    ready = Queue.new
-    asking = accounts.map.with_index do |one, number|
+    at_once(accounts.map.with_index do |one, number|
       of_kind = block_given? ? yield(number) : kind
-      Thread.new { ready.pop && Array.new(5) { one.reserve_email_send_capacity(count, kind: of_kind) } }
-    end
+      -> { Array.new(5) { one.reserve_email_send_capacity(count, kind: of_kind) } }
+    end).flatten.count(true)
+  end
+
+  # What each of these answers, in its order.
+  def at_once(blocks)
+    ready = Queue.new
+    asking = blocks.map { |block| Thread.new { ready.pop && block.call } }
     threads.times { ready << :go }
-    asking.flat_map(&:value).count(true)
+    asking.map(&:value)
   end
 
   it 'keeps the last fifth of the day for answers, whatever else asks at the same moment' do
@@ -44,7 +49,7 @@ RSpec.describe Account do
   it 'keeps the last fifth of the day from answers, however many go at the same moment' do
     expect([ask_at_once(1, kind: 'answers'), account.emails_sent_today]).to eq([40, 40])
 
-    expect([ask_at_once(1, kind: 'notices'), account.emails_sent_today]).to eq([10, 50])
+    expect([ask_at_once(1, kind: 'transcripts'), account.emails_sent_today]).to eq([10, 50])
   end
 
   it 'gives neither more than its part and both together the whole number when they ask at the same moment' do
@@ -53,5 +58,15 @@ RSpec.describe Account do
 
     expect([let_go, account.emails_sent_today, sent.values.sum]).to eq([50, 50, 50])
     expect(sent.values.max).to be <= 40
+  end
+
+  it 'lets the letters one network causes go to its five addresses, however many go at the same moment, and as many as there are to each' do
+    # Two letters to each address but the last.
+    emails = Array.new(threads) { |number| "v#{number / 2}@one.example" }
+    chats = emails.map { |email| Conversation.new(account: account, contact: Contact.new(email: email)) }
+
+    let_go = at_once(chats.map { |chat| -> { Inclamo::AccountLetters::OneNetwork.take(chat, 'a-network') } })
+
+    expect(emails.zip(let_go).uniq.map(&:last).tally).to eq(true => 5, false => 8)
   end
 end

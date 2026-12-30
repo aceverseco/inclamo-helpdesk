@@ -28,7 +28,7 @@ module Inclamo
       # Another address is saved only when the letter to it can go. A skipped
       # confirmation sends none.
       def inclamo_letter_to_a_new_address
-        return if @bypass_confirmation_postpone || !will_save_change_to_email? || inclamo_letters?(:within_email_rate_limit?)
+        return if @bypass_confirmation_postpone || !will_save_change_to_email? || inclamo_letters?(:inclamo_letter_left?)
 
         errors.add(:base, I18n.t('errors.account.email_limit_exceeded'))
       end

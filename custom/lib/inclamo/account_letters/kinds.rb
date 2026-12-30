@@ -3,12 +3,12 @@
 module Inclamo
   module AccountLetters
     # What the letters of an account were today (UTC): `answers`, `transcripts`,
-    # `invitations` with the letters that ask to confirm an address, and
-    # `notices`, which are all the others. They are counted together with the
-    # number of all (Custom::Account), which has a part that answers cannot take
-    # and one for answers only, and the line that tells the operator that it is
-    # reached names them (AlarmJob). `for_visitors` counts the transcripts that
-    # visitors asked for (VisitorTranscripts).
+    # and `invitations` with the other letters to an address somebody entered: those
+    # that ask to confirm it and the instructions for a help center's domain. They
+    # are counted together with the number of all (Custom::Account), which has a part
+    # that answers cannot take and one for answers only, and the line that tells the
+    # operator that it is reached names them (AlarmJob). `for_visitors` counts the
+    # transcripts that visitors asked for (VisitorTranscripts).
     module Kinds
       KEY = 'INCLAMO_ACCOUNT_LETTERS::%<account_id>d::%<day>s'
 

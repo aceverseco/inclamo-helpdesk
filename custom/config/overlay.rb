@@ -77,21 +77,19 @@ Rails.application.config.to_prepare do
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
   CustomExceptions::Account::EmailLimitExceeded.prepend(Inclamo::AccountLetters::RefusalText)
-  # The letters of an account count when they go, and the notices to its own
-  # people go to those who confirmed their address (Inclamo::AccountLetters). The
-  # notice of a deleted account is the operator's and has neither.
-  notices = [AdministratorNotifications::AccountNotificationMailer, AdministratorNotifications::ChannelNotificationsMailer,
-             AdministratorNotifications::IntegrationsNotificationMailer, TeamNotifications::AutomationNotificationMailer]
-  notices.each { |mailer| mailer.prepend(Inclamo::AccountLetters::ConfirmedPeople) }
-  [ConversationReplyMailer, PortalInstructionsMailer, AgentNotifications::ConversationNotificationsMailer, *notices].each do |mailer|
-    mailer.prepend(Inclamo::AccountLetters::Receivers)
-  end
+  # The letters of an account to people outside it count when they go, and the
+  # notices to its own go to those who confirmed their address
+  # (Inclamo::AccountLetters). The notice of a deleted account is the operator's
+  # and is neither.
+  [ConversationReplyMailer, PortalInstructionsMailer].each { |mailer| mailer.prepend(Inclamo::AccountLetters::Receivers) }
+  [AdministratorNotifications::AccountNotificationMailer, AdministratorNotifications::ChannelNotificationsMailer,
+   AdministratorNotifications::IntegrationsNotificationMailer, TeamNotifications::AutomationNotificationMailer,
+   AgentNotifications::ConversationNotificationsMailer].each { |mailer| mailer.prepend(Inclamo::AccountLetters::ConfirmedPeople) }
   ConversationReplyMailer.prepend(Inclamo::AccountLetters::Sender)
   Api::V1::Widget::ConversationsController.prepend(Inclamo::AccountLetters::VisitorTranscripts)
   [Api::V1::Widget::ConversationsController, Api::V1::Widget::MessagesController].each do |controller|
     controller.prepend(Inclamo::AccountLetters::OneNetwork::Writes)
   end
-  Messages::SendEmailNotificationService.prepend(Inclamo::AccountLetters::Answers)
   User.prepend(Inclamo::AccountLetters::Confirmations)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
   # teams and conversations is queued once the leaving is committed. Queued

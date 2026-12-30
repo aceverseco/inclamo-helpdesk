@@ -12,7 +12,7 @@ en:
     # installation has no domain for such letters, one for the conversation.
     account_letters:
       answer_not_sent: "This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat."
-      answer_not_sent_to_network: "This answer was not sent by email: visitors from this network have had their letters of the day. Until tomorrow (UTC) the visitor sees answers only in the chat."
+      answer_not_sent_to_network: "This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees answers only in the chat."
       no_email_for_answers: "This answer was not sent by email: this helpdesk has no email set up for answers from the chat. The visitor sees answers only in the chat."
     # A new user over the account's limit (Inclamo::UserLimit), in place of
     # Chatwoot's "Account limit exceeded. Please purchase more licenses".

@@ -2,18 +2,20 @@
 
 module Inclamo
   module AccountLetters
-    # The letters one visitor can cause in a day (UTC) in an account that has a
-    # number of them: answers from the chat that go by e-mail and transcripts,
-    # whatever addresses they entered. They count for the visitor's network
-    # (VisitorNetwork), which has a tenth of the account's number, one at least,
-    # and leaves the rest to other visitors.
+    # The addresses that the letters one visitor causes go to in a day (UTC), in an
+    # account that has a number of letters: answers from the chat that go by e-mail
+    # and transcripts. Somebody who writes to strangers in our name needs many
+    # addresses, and a customer who goes on by e-mail has one, however long they
+    # write. So a visitor's network (VisitorNetwork) has as many as a tenth of the
+    # account's number, one at least, and leaves the rest to other visitors.
     #
     # An answer goes after the visitor's request is over, so a digest of the
-    # network that wrote last in a conversation is kept for a week, in Redis.
+    # network that wrote last in a conversation is kept for a week, in Redis, and
+    # digests of the addresses for a day.
     module OneNetwork
       PARTS = 10
       WROTE = 'INCLAMO_VISITOR_NETWORK::%<conversation_id>d'
-      COUNTED = 'INCLAMO_NETWORK_LETTERS::%<account_id>d::%<network>s::%<day>s'
+      ADDRESSES = 'INCLAMO_NETWORK_ADDRESSES::%<account_id>d::%<network>s::%<day>s'
 
       # Prepended to the widget's controllers of conversations and of messages
       # (custom/config/overlay.rb).
@@ -22,40 +24,55 @@ module Inclamo
           super
           return unless AccountLetters.limit(conversation.account)
 
-          ::Redis::Alfred.set(format(WROTE, conversation_id: conversation.id), OneNetwork.digest(request), ex: 1.week.to_i)
+          ::Redis::Alfred.set(format(WROTE, conversation_id: conversation.id), OneNetwork.of(request), ex: 1.week.to_i)
         end
       end
 
       module_function
 
-      def of(conversation)
+      def of(request)
+        digest(VisitorNetwork.of(request))
+      end
+
+      def wrote_last_in(conversation)
         ::Redis::Alfred.get(format(WROTE, conversation_id: conversation.id))
       end
 
-      def digest(request)
+      # Whether a letter to the visitor of the conversation may go, whose address is
+      # one of the network's then. One of no known network may.
+      def take(conversation, network = wrote_last_in(conversation))
+        return true unless network
+
+        account = conversation.account
+        key = format(ADDRESSES, account_id: account.id, network: network, day: Time.zone.today)
+        address = digest(conversation.contact.email.to_s.downcase)
+        # Nothing is answered when another address was counted at the same moment.
+        taken = add(key, address, [AccountLetters.limit(account) / PARTS, 1].max) while taken.nil?
+        Rails.logger.info("[inclamo] a letter of account #{account.id} is not sent: one network's visitors have had theirs for today") unless taken
+        taken
+      end
+
+      def add(key, address, most)
+        ::Redis::Alfred.with do |redis|
+          redis.watch(key) do
+            unless redis.sismember(key, address) || redis.scard(key) < most
+              redis.unwatch
+              next false
+            end
+
+            redis.multi do |transaction|
+              transaction.sadd(key, address)
+              transaction.expire(key, 1.day.to_i)
+            end && true
+          end
+        end
+      end
+
+      def digest(text)
         key = Rails.application.key_generator.generate_key('inclamo/account-letters/network', 32)
-        OpenSSL::HMAC.hexdigest('SHA256', key, VisitorNetwork.of(request))
+        OpenSSL::HMAC.hexdigest('SHA256', key, text)
       end
-
-      # Whether one more letter of the network may go, which counts then. One of
-      # no known network may.
-      def take(account, network)
-        return true if network.nil? || count(account, network, 1) <= [AccountLetters.limit(account) / PARTS, 1].max
-
-        give_back(account, network)
-        Rails.logger.info("[inclamo] a letter of account #{account.id} is not sent: one network's visitors have had their number for today")
-        false
-      end
-
-      def give_back(account, network)
-        count(account, network, -1) if network
-      end
-
-      def count(account, network, number)
-        key = format(COUNTED, account_id: account.id, network: network, day: Time.zone.today)
-        ::Redis::Alfred.with { |redis| redis.incrby(key, number).tap { redis.expire(key, 1.day.to_i) } }
-      end
-      private_class_method :count
+      private_class_method :add, :digest
     end
   end
 end

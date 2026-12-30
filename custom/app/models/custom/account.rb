@@ -8,7 +8,10 @@
 #
 # And the account's letters of a day, when it has a number of them
 # (Inclamo::AccountLetters): Chatwoot counts them for every account and refuses
-# what is over the limit on its own cloud only (AccountEmailRateLimitable).
+# what is over the limit on its own cloud only (AccountEmailRateLimitable). Its
+# question whether there is one more, within_email_rate_limit?, is left as it is,
+# for it is asked before a notice to the account's own people as well, and none of
+# those is a letter of the day.
 #
 # Prepended through Chatwoot's extension hook,
 # `Account.prepend_mod_with('Account')` (app/models/account.rb:247).
@@ -23,8 +26,8 @@ module Custom::Account
   end
 
   # Whether one more letter may go that is no answer to a visitor.
-  def within_email_rate_limit?
-    return super unless Inclamo::AccountLetters.limit(self)
+  def inclamo_letter_left?
+    return true unless Inclamo::AccountLetters.limit(self)
     return true if Redis::Alfred.with { |redis| inclamo_room?(redis, 1, 'invitations') }
 
     log_email_limit_reached
