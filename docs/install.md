@@ -369,12 +369,47 @@ polled for up to five minutes; a restore test.
 - The schedule of the background jobs is kept in Redis, which neither the dump nor
   the image brings back. The script takes this product's jobs out of it while the
   helpdesk is stopped, before an upgrade and before a rollback, and the worker that
-  starts writes those of its own release. So a job of the newer release does not stay
-  behind for an older one.
+  starts writes those of its own release. So after an upgrade that failed, no job of
+  the newer release stays behind.
 
 The helpdesk does not take messages for the length of the upgrade (minutes).
 A rollback returns to the database of that moment; migrations are not run
 backwards.
+
+### Going back to an older release later
+
+An older release's own `deploy/upgrade.sh` may not take the jobs of the newer one out
+of the schedule, and its workers would then be asked, every minute at worst, for jobs
+they do not have. So go back with the script of the newer release, **before** you
+check the older one out:
+
+```sh
+cd /opt/inclamo-helpdesk
+sudo deploy/upgrade.sh <older version>-cw<Chatwoot version>
+sudo git checkout v<older version>
+```
+
+If the older release was checked out first and its script has run, take the jobs out by
+hand. The worker writes those of its own release when it starts again, and gives up
+what it could not run after a few retries:
+
+```sh
+cd /opt/inclamo-helpdesk
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml stop sidekiq
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec -T redis sh -c '
+    export REDISCLI_AUTH="$REDIS_PASSWORD"
+    redis-cli smembers cron_jobs:default | grep "^cron_job:default:inclamo_" | while read -r job; do
+      redis-cli srem cron_jobs:default "$job"
+      redis-cli del "$job" "$job:enqueued" "$job:jid_history"
+    done' < /dev/null
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml up -d sidekiq
+```
+
+Either way this is an upgrade to another tag: the database stays as the newer release
+left it, with everything written since.
 
 ## Health and alarm
 
