@@ -23,10 +23,14 @@ RSpec.describe Account do
   end
 
   # Each thread as a job of its own, with the account as it read it.
-  def ask_at_once(...)
+  # A block names the kind by the thread's number.
+  def ask_at_once(count = 1, kind: 'invitations')
     accounts = Array.new(threads) { described_class.find(account.id) }
     ready = Queue.new
-    asking = accounts.map { |one| Thread.new { ready.pop && Array.new(3) { one.reserve_email_send_capacity(...) } } }
+    asking = accounts.map.with_index do |one, number|
+      of_kind = block_given? ? yield(number) : kind
+      Thread.new { ready.pop && Array.new(5) { one.reserve_email_send_capacity(count, kind: of_kind) } }
+    end
     threads.times { ready << :go }
     asking.flat_map(&:value).count(true)
   end
@@ -35,5 +39,19 @@ RSpec.describe Account do
     expect([ask_at_once, account.emails_sent_today]).to eq([40, 40])
 
     expect([ask_at_once(1, kind: 'answers'), account.emails_sent_today]).to eq([10, 50])
+  end
+
+  it 'keeps the last fifth of the day from answers, however many go at the same moment' do
+    expect([ask_at_once(1, kind: 'answers'), account.emails_sent_today]).to eq([40, 40])
+
+    expect([ask_at_once(1, kind: 'notices'), account.emails_sent_today]).to eq([10, 50])
+  end
+
+  it 'gives neither more than its part and both together the whole number when they ask at the same moment' do
+    let_go = ask_at_once { |number| number.even? ? 'answers' : 'invitations' }
+    sent = Inclamo::AccountLetters::Kinds.today(account.id)
+
+    expect([let_go, account.emails_sent_today, sent.values.sum]).to eq([50, 50, 50])
+    expect(sent.values.max).to be <= 40
   end
 end

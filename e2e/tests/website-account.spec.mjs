@@ -26,6 +26,7 @@ import { eventually, users } from '../lib/helpdesk.mjs';
 import { addAtOnce, expectAsked, invitationsTo, joinAccount, linkIn, sayYes, waiting } from '../lib/invitation.mjs';
 import { lettersTo } from '../lib/mail.mjs';
 import { makeWebsiteAccount, deleteInConsole, operatorsChat } from '../lib/operator.mjs';
+import { newAddress } from '../lib/signUp.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WORDS = JSON.parse(readFileSync(join(here, '..', 'fixtures', 'website_inbox_texts.json'), 'utf8')).uk;
@@ -157,12 +158,14 @@ const chatOf = async ({ account }) => (await account.get('/inboxes')).body.paylo
 const notesIn = async ({ account }, id) =>
   (await account.get(`/conversations/${id}/messages`)).body.payload.filter(message => message.private).map(message => message.content);
 
-// A visitor writes in the account's chat with an address of their own, and asks
-// for the transcript: { id, transcript }, the latter answering with a status.
-async function visitorWrites(site, email) {
+// A visitor writes in the account's chat with an address of their own, from the
+// network given, and asks for the transcript: { id, transcript }, the latter
+// answering with a status.
+async function visitorWrites(site, email, network = newAddress()) {
   const { website_token: token } = await chatOf(site);
-  const page = await (await fetch(`${helpdesk}/widget?website_token=${token}`, { headers: { 'User-Agent': BROWSER } })).text();
-  const headers = { 'Content-Type': 'application/json', 'X-Auth-Token': page.match(/window\.authToken = '([^']+)'/)[1] };
+  const from = { 'X-Forwarded-For': network };
+  const page = await (await fetch(`${helpdesk}/widget?website_token=${token}`, { headers: { 'User-Agent': BROWSER, ...from } })).text();
+  const headers = { 'Content-Type': 'application/json', 'X-Auth-Token': page.match(/window\.authToken = '([^']+)'/)[1], ...from };
   const send = (path, body) =>
     fetch(`${helpdesk}/api/v1/widget/conversations${path}?website_token=${token}`, { method: 'POST', headers, body: JSON.stringify(body) });
   const written = await send('', { contact: { name: 'E2E Visitor', email }, message: { content: 'Do you have it in blue?', referer_url: '', timestamp: '' } });
@@ -171,13 +174,15 @@ async function visitorWrites(site, email) {
 }
 
 test.describe('An account has so many letters a day', () => {
-  // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml, and
-  // how many of them are for answers to visitors only.
+  // INCLAMO_WEBSITE_ACCOUNT_DAILY_LETTERS of dev/docker-compose.e2e.yaml, how
+  // many of them answers to visitors may take, and all others.
   const LETTERS = 12;
-  const FOR_ANSWERS = 2;
-  const OTHERS = LETTERS - FOR_ANSWERS;
+  const PART = 10;
+  const REST = LETTERS - PART;
   const NOTE =
     'This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat.';
+  const NOTE_OF_A_NETWORK =
+    'This answer was not sent by email: visitors from this network have had their letters of the day. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const receiver = (name, number) => person(`${name}-${number}`).email;
 
   // The transcript of one conversation, asked for by one address after another:
@@ -199,13 +204,45 @@ test.describe('An account has so many letters a day', () => {
     return numbers.filter((_, index) => got[index] === 0);
   }
 
+  // The stack has no domain for the letters with answers, so the account gets
+  // its own; it was made in Ukrainian, and so would the note be.
+  const answersGoByEmail = async ({ account }) => expect((await account.patch('', { domain: 'example.test', locale: 'en' })).status).toBe(200);
+  const answer = async ({ account }, id) => expect((await account.post(`/conversations/${id}/messages`, { content: 'Tomorrow at ten' })).status).toBe(200);
+
+  // So many visitors who left the chat, each of whom the team answers: their
+  // conversations.
+  async function answeredVisitors(site, name, count) {
+    const inbox = await chatOf(site);
+    const conversations = [];
+    for (let number = 1; number <= count; number += 1) {
+      const { contact, contact_inbox: visit } = (
+        await site.account.post('/contacts', { inbox_id: inbox.id, name: `E2E Visitor ${number}`, email: receiver(name, number) })
+      ).body.payload;
+      const { id } = (await site.account.post('/conversations', { source_id: visit.source_id, inbox_id: inbox.id, contact_id: contact.id })).body;
+      await answer(site, id);
+      conversations.push(id);
+    }
+    return conversations;
+  }
+
+  // The letter with an answer goes two minutes after it. One of these alone
+  // does not go: the note is in its conversation.
+  async function expectOneRefused(site, name, conversations) {
+    const allNotes = async () => (await Promise.all(conversations.map(id => notesIn(site, id)))).flat();
+    await expect.poll(allNotes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE]);
+    await expect.poll(async () => (await without(name, conversations.length)).length, { timeout: 60_000 }).toBe(1);
+
+    const [refused] = await without(name, conversations.length);
+    expect(await notesIn(site, conversations[refused - 1])).toEqual([NOTE]);
+  }
+
   test('The letters of a day are used up', async () => {
     const site = await newWebsiteAccount('letters');
     made.letters = site;
 
-    expect(await transcripts(site, 'letters', OTHERS)).toEqual(Array(OTHERS).fill(200));
+    expect(await transcripts(site, 'letters', PART)).toEqual(Array(PART).fill(200));
     // A letter counts when it goes.
-    await expect.poll(() => without('letters', OTHERS), { timeout: 60_000 }).toEqual([]);
+    await expect.poll(() => without('letters', PART), { timeout: 60_000 }).toEqual([]);
     expect(await transcripts(site, 'letters-late', 1)).toEqual([429]);
 
     const invited = person('letters-invited').email;
@@ -241,29 +278,35 @@ test.describe('An account has so many letters a day', () => {
   });
 
   test('Visitors left while the letters run out', async () => {
-    // The letter with an answer goes two minutes after it.
     test.setTimeout(400_000);
-    const { account } = made.letters;
-    // The stack has no domain for these letters, so the account gets its own;
-    // it was made in Ukrainian, and so would the note be.
-    expect((await account.patch('', { domain: 'example.test', locale: 'en' })).status).toBe(200);
-    const inbox = await chatOf(made.letters);
-    const conversations = [];
-    for (let number = 1; number <= FOR_ANSWERS + 1; number += 1) {
-      const { contact, contact_inbox: visit } = (
-        await account.post('/contacts', { inbox_id: inbox.id, name: `E2E Visitor ${number}`, email: receiver('visitor', number) })
-      ).body.payload;
-      const { id } = (await account.post('/conversations', { source_id: visit.source_id, inbox_id: inbox.id, contact_id: contact.id })).body;
-      expect((await account.post(`/conversations/${id}/messages`, { content: `Tomorrow at ten, visitor ${number}` })).status).toBe(200);
-      conversations.push(id);
-    }
+    await answersGoByEmail(made.letters);
+    await expectOneRefused(made.letters, 'visitor', await answeredVisitors(made.letters, 'visitor', REST + 1));
+  });
 
-    const allNotes = async () => (await Promise.all(conversations.map(id => notesIn(made.letters, id)))).flat();
-    await expect.poll(allNotes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE]);
-    await expect.poll(async () => (await without('visitor', FOR_ANSWERS + 1)).length, { timeout: 60_000 }).toBe(1);
+  test('One visitor leaves many chats', async () => {
+    test.setTimeout(400_000);
+    const site = await newWebsiteAccount('answers');
+    made.answers = site;
+    await answersGoByEmail(site);
+    // A tenth of 12 letters is one.
+    const network = newAddress();
+    const chats = [await visitorWrites(site, receiver('chat', 1), network), await visitorWrites(site, receiver('chat', 2), network)];
+    const another = await visitorWrites(site, receiver('chat', 3));
+    for (const { id } of [...chats, another]) await answer(site, id);
 
-    const [refused] = await without('visitor', FOR_ANSWERS + 1);
-    expect(await notesIn(made.letters, conversations[refused - 1])).toEqual([NOTE]);
+    const notes = async () => (await Promise.all(chats.map(({ id }) => notesIn(site, id)))).flat();
+    await expect.poll(notes, { timeout: 240_000, intervals: [2000] }).toEqual([NOTE_OF_A_NETWORK]);
+    await expect.poll(async () => (await without('chat', 3)).length, { timeout: 60_000 }).toBe(1);
+    expect(await without('chat', 3)).not.toContain(3);
+    expect(await notesIn(site, another.id)).toEqual([]);
+  });
+
+  test('Answers leave room for an invitation', async () => {
+    test.setTimeout(400_000);
+    // Two of its answers went in the test before this one.
+    await expectOneRefused(made.answers, 'answered', await answeredVisitors(made.answers, 'answered', PART - 2 + 1));
+
+    expectAsked(await invite(made.answers, person('answers-invited').email));
   });
 
   test("A store's account asks for as many", async () => {

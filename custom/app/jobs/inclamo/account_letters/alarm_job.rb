@@ -12,12 +12,14 @@ class Inclamo::AccountLetters::AlarmJob < ApplicationJob
   def perform(account_id, limit)
     url = Inclamo::Provisioning.helpdesk_url
     sent = Inclamo::AccountLetters::Kinds.today(account_id)
+    part = Inclamo::AccountLetters.part(limit)
     Inclamo::OperatorAlarm.raise_once("account_letters:#{account_id}",
                                       "Account #{account_id} on #{URI.parse(url).host} has reached its limit of letters for today (UTC). It has " \
-                                      "#{limit} a day, the last fifth of them for answers to visitors only. Sent today: " \
+                                      "#{limit} a day: #{part} at most for answers to visitors, and #{part} at most for all others. Sent today: " \
                                       "#{sent['transcripts']} transcripts (#{sent['for_visitors']} asked for by visitors), " \
                                       "#{sent['answers']} answers to visitors, #{sent['invitations']} invitations and letters that " \
-                                      "confirm an address, #{sent['notices']} notices. Look at what it sent before you suspend it: " \
+                                      "confirm an address, #{sent['notices']} notices. Look at what it sent before you suspend it or give it " \
+                                      "more, for many answers to new addresses can be one visitor's doing: " \
                                       "#{url}/super_admin/accounts/#{account_id}",
                                       every: Inclamo::OperatorAlarm.rest_of_the_day)
   end

@@ -2,21 +2,26 @@
 
 module Inclamo
   module AccountLetters
-    # What the letters of an account were today (UTC), for the line that tells the
-    # operator that its number is reached (AlarmJob): `answers`, `transcripts`,
+    # What the letters of an account were today (UTC): `answers`, `transcripts`,
     # `invitations` with the letters that ask to confirm an address, and
-    # `notices`, which are all the others. `for_visitors` counts the transcripts
-    # that visitors asked for (VisitorTranscripts).
+    # `notices`, which are all the others. They are counted together with the
+    # number of all (Custom::Account), which has a part that answers cannot take
+    # and one for answers only, and the line that tells the operator that it is
+    # reached names them (AlarmJob). `for_visitors` counts the transcripts that
+    # visitors asked for (VisitorTranscripts).
     module Kinds
       KEY = 'INCLAMO_ACCOUNT_LETTERS::%<account_id>d::%<day>s'
 
       module_function
 
-      # How many of the kind there are with these.
-      def count(account_id, kind, number)
-        ::Redis::Alfred.with do |redis|
-          redis.hincrby(key(account_id), kind, number).tap { redis.expire(key(account_id), 1.day.to_i) }
-        end
+      # How many of the kind there are with these. Within a transaction of
+      # Redis's that is known once it is made.
+      def count(account_id, kind, number, redis = nil)
+        return ::Redis::Alfred.with { |one| count(account_id, kind, number, one) } unless redis
+
+        counted = redis.hincrby(key(account_id), kind, number)
+        redis.expire(key(account_id), 1.day.to_i)
+        counted
       end
 
       def today(account_id)

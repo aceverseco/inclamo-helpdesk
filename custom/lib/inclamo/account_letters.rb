@@ -16,8 +16,9 @@ module Inclamo
   #   Answers          leaves it to Receivers whether an answer from a chat may go;
   #   Confirmations    the letters that ask somebody to confirm an address.
   #
-  # Kinds counts them by their kind, for the operator; VisitorTranscripts gives
-  # those a visitor asks for a small number of their own; and Sender says whose
+  # Kinds counts them by their kind; VisitorTranscripts gives the transcripts
+  # that visitors ask for a small number of their own, and OneNetwork whatever one
+  # visitor causes; and Sender says whose
   # address the letters of a website's account carry. An invitation is counted
   # where it is asked for (AgentBuilder, Inclamo::Invitation). ConfirmedPeople
   # keeps the notices to an account's own people from those who never confirmed
@@ -38,8 +39,9 @@ module Inclamo
     # Chatwoot's ACCOUNT_EMAILS_LIMIT is no such setting: every installation has
     # it from the start, with a number nobody chose.
     VARIABLE = 'INCLAMO_ACCOUNT_DAILY_LETTERS'
-    # The last fifth of the day's letters is kept for answers to visitors: every
-    # other letter stops before it.
+    # Answers to visitors cannot take the last fifth of the day's letters, which
+    # invitations, new addresses and notices need, and all other letters together
+    # cannot take it either, for the answers need it as well.
     PARTS = 5
 
     module_function
@@ -53,9 +55,9 @@ module Inclamo
       number && account.suspended? ? 0 : number
     end
 
-    # The same for every letter but an answer to a visitor.
-    def limit_beside_answers(account)
-      number = limit(account)
+    # What answers to visitors may take of the day's number, and as many all
+    # other letters.
+    def part(number)
       number - (number / PARTS)
     end
 

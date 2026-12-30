@@ -18,17 +18,14 @@ module Custom::Account
     limit ? super.merge(agents: limit) : super
   end
 
-  # The day's number, and for a letter that is no answer to a visitor, while its
-  # place is taken, the part of it that such a letter may use.
   def email_rate_limit
-    number = @inclamo_beside_answers ? Inclamo::AccountLetters.limit_beside_answers(self) : Inclamo::AccountLetters.limit(self)
-    number || super
+    Inclamo::AccountLetters.limit(self) || super
   end
 
   # Whether one more letter may go that is no answer to a visitor.
   def within_email_rate_limit?
     return super unless Inclamo::AccountLetters.limit(self)
-    return true if emails_sent_today < Inclamo::AccountLetters.limit_beside_answers(self)
+    return true if Redis::Alfred.with { |redis| inclamo_room?(redis, 1, 'invitations') }
 
     log_email_limit_reached
     false
@@ -44,29 +41,56 @@ module Custom::Account
   def reserve_email_send_capacity(count = 1, kind: 'invitations')
     return super(count) unless Inclamo::AccountLetters.limit(self)
 
-    @inclamo_beside_answers = kind != 'answers'
     # Nothing is answered when another letter was counted at the same moment.
-    reservation = attempt_email_capacity_reservation(count) until reservation.present?
-    if reservation == :limit_exceeded
-      log_email_limit_reached
-      return false
-    end
+    reserved = inclamo_reserve(count, kind) until reserved.present?
+    return true unless reserved == :limit_exceeded
 
-    Inclamo::AccountLetters::Kinds.count(id, kind, count)
-    true
-  ensure
-    @inclamo_beside_answers = false
+    log_email_limit_reached
+    false
   end
 
   # The letters were reserved, and the mail server did not take them.
   def give_back_email_send_capacity(count, kind:)
     return unless Inclamo::AccountLetters.limit(self)
 
-    Redis::Alfred.with { |redis| redis.decrby(email_count_cache_key, count) }
-    Inclamo::AccountLetters::Kinds.count(id, kind, -count)
+    Redis::Alfred.with do |redis|
+      redis.multi do |transaction|
+        transaction.decrby(email_count_cache_key, count)
+        Inclamo::AccountLetters::Kinds.count(id, kind, -count, transaction)
+      end
+    end
   end
 
   private
+
+  # Chatwoot's own attempt (attempt_email_capacity_reservation), with the kinds
+  # asked for and counted in the same step.
+  def inclamo_reserve(count, kind)
+    Redis::Alfred.with do |redis|
+      redis.watch(email_count_cache_key, Inclamo::AccountLetters::Kinds.key(id)) do
+        unless inclamo_room?(redis, count, kind)
+          redis.unwatch
+          next :limit_exceeded
+        end
+
+        redis.multi do |transaction|
+          transaction.incrby(email_count_cache_key, count)
+          transaction.expire(email_count_cache_key, AccountEmailRateLimitable::OUTBOUND_EMAIL_TTL)
+          Inclamo::AccountLetters::Kinds.count(id, kind, count, transaction)
+        end
+      end
+    end
+  end
+
+  # In the day's number, and in what answers to visitors, or all other letters,
+  # may take of it.
+  def inclamo_room?(redis, count, kind)
+    number = email_rate_limit
+    sent = redis.get(email_count_cache_key).to_i
+    answers = redis.hget(Inclamo::AccountLetters::Kinds.key(id), 'answers').to_i
+    of_its_sort = kind == 'answers' ? answers : sent - answers
+    sent + count <= number && of_its_sort + count <= Inclamo::AccountLetters.part(number)
+  end
 
   def log_email_limit_reached
     super

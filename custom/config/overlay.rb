@@ -88,6 +88,9 @@ Rails.application.config.to_prepare do
   end
   ConversationReplyMailer.prepend(Inclamo::AccountLetters::Sender)
   Api::V1::Widget::ConversationsController.prepend(Inclamo::AccountLetters::VisitorTranscripts)
+  [Api::V1::Widget::ConversationsController, Api::V1::Widget::MessagesController].each do |controller|
+    controller.prepend(Inclamo::AccountLetters::OneNetwork::Writes)
+  end
   Messages::SendEmailNotificationService.prepend(Inclamo::AccountLetters::Answers)
   User.prepend(Inclamo::AccountLetters::Confirmations)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
