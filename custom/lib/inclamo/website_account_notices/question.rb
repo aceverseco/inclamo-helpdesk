@@ -64,11 +64,20 @@ module Inclamo
         begin
           reading = read(notice, more)
         ensure
-          notice.write(held_until: nil)
+          let_go(notice, reading)
         end
         said = reading.told? ? { agent: reading.agent, allowance: reading.allowance } : {}
         ::Redis::Alfred.setex(key('answer'), said.to_json, KEPT_FOR)
         said
+      end
+
+      # The notice is as it was: nothing was told. But an app that answers is back,
+      # so what waits for it goes out with the job's next run, unless the app named
+      # a time itself.
+      def let_go(notice, reading)
+        changes = { held_until: nil, updated_at: notice.updated_at }
+        changes[:next_attempt_at] = [notice.next_attempt_at, Time.current].min if reading&.told? && notice.asked_to_wait_at.nil?
+        notice.write(**changes)
       end
 
       def read(notice, more)

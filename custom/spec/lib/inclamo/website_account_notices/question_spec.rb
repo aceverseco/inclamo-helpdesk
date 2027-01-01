@@ -91,13 +91,34 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Question do
     confirmed
     create(:article, account: account, portal: create(:portal, account: account))
     Inclamo::WebsiteAccountNotice.mark_waiting
-    before = notice_of(account).attributes.except('updated_at')
+    before = notice_of(account).attributes
     expect(before['waiting_since']).to be_present
-    stub_app { Timeout::Error.new }
 
+    # When it was written to last is when something was met (Alarms, Status).
+    travel(1.day)
+    question.answer
+    expect(notice_of(account).attributes).to eq(before)
+    travel_for_redis
+    stub_app { Timeout::Error.new }
     question.answer
 
-    expect(notice_of(account).attributes.except('updated_at')).to eq(before)
+    expect(notice_of(account).attributes).to eq(before)
+  end
+
+  it 'ends the wait for an app that was away, once that answers, and no wait the app named' do
+    confirmed
+    later = { sending_state: 'active', request_id: SecureRandom.uuid, attempts: 21, next_attempt_at: 1.hour.from_now }
+    next_after = lambda do |asked_to_wait_at|
+      notice_of(account).update!(**later, asked_to_wait_at: asked_to_wait_at)
+      question.answer
+      travel_for_redis
+      notice_of(account).next_attempt_at
+    end
+
+    expect(next_after.call(start)).to eq(start + 1.hour)
+    expect(next_after.call(nil)).to eq(start)
+    stub_app { Timeout::Error.new }
+    expect(next_after.call(nil)).to eq(start + 1.hour)
   end
 
   it 'holds the notice meanwhile, so that nothing else is said of the account at the same time' do
