@@ -182,6 +182,14 @@ namespace :api, defaults: { format: 'json' } do
               post 'cards', to: '/api/v1/accounts/inclamo/tiktok_shop_cards#create'
             end
           end
+          # The account's shops on marketplaces, connected with a key of the
+          # platform (administrators only).
+          namespace :marketplaces do
+            get 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#index'
+            post 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#create'
+            put 'connections/:id/credentials', to: '/api/v1/accounts/inclamo/marketplace_connections#replace_credentials'
+            delete 'connections/:id', to: '/api/v1/accounts/inclamo/marketplace_connections#destroy'
+          end
           # Published posts and Reels of the account's Facebook Pages and Instagram
           # accounts, the product or link bound to each, and their comments: what
           # Meta allows, what an administrator set up, and the comments themselves.

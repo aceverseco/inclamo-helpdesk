@@ -3,7 +3,8 @@
 require 'rails_helper'
 
 # Which inbox belongs to an external channel, shown on TikTok Shop, the
-# registry's first entry. Every id and name is made up.
+# registry's first entry; the marketplaces' is in marketplaces/external_channel_spec.rb.
+# Every id and name is made up.
 RSpec.describe Inclamo::ExternalChannels do
   let(:account) { create(:account) }
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
@@ -24,6 +25,12 @@ RSpec.describe Inclamo::ExternalChannels do
       expect(entry).to have_attributes(platform: 'tiktok_shop', send_service: Inclamo::TiktokShop::SendService,
                                        store_refusal: 'tiktok_shop_conversation', panel_state: 'tiktok_shop')
       expect(entry.channel(create(:conversation, account: account, inbox: connection.inbox))).to eq('tiktok_shop')
+    end
+
+    it 'holds nothing back in a TikTok Shop inbox' do
+      asked = %i[greeting out_of_office auto_resolve survey start_conversation]
+
+      expect(asked.map { |what| described_class.for(connection.inbox).allows?(what) }).to all(be(true))
     end
 
     it 'still knows the inbox once the shop is disconnected' do
@@ -85,7 +92,7 @@ RSpec.describe Inclamo::ExternalChannels do
     it 'answer every question of the registry' do
       described_class.providers.each do |provider|
         expect(provider).to respond_to(:for_inbox, :buyer?)
-        answers = %i[platform channel send_service store_refusal panel_state inbox_deleted!]
+        answers = %i[platform channel send_service store_refusal panel_state allows? inbox_deleted!]
         expect(provider.public_instance_methods).to include(*answers), provider.name
       end
     end

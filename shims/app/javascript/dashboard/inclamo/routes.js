@@ -7,6 +7,7 @@ export const AI_AGENT_ROUTE = 'inclamo_ai_agent';
 export const SETUP_ROUTE = 'inclamo_setup';
 export const TEAM_QUEUES_ROUTE = 'inclamo_team_queues';
 export const TIKTOK_SHOP_ROUTE = 'inclamo_tiktok_shop';
+export const MARKETPLACES_ROUTE = 'inclamo_marketplaces';
 export const PUBLICATIONS_ROUTE = 'inclamo_publications';
 export const META_COMMENTS_ROUTE = 'inclamo_meta_comments';
 export const COMMENT_THREADS_ROUTE = 'inclamo_comments';

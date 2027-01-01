@@ -1,0 +1,10 @@
+# The browser and the tests in one image: the network they run on is internal,
+# so nothing could be installed there.
+FROM mcr.microsoft.com/playwright:v1.56.0-noble
+WORKDIR /work/e2e
+COPY e2e/package.json ./
+RUN npm install --no-audit --no-fund
+COPY e2e/playwright.marketplaces.config.mjs ./
+COPY e2e/lib ./lib
+COPY e2e/fixtures ./fixtures
+COPY e2e/tests/marketplace-*.spec.mjs ./tests/

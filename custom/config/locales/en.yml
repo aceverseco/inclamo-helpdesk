@@ -265,6 +265,34 @@ en:
         invalid_decision: A decision needs a known category and disposition, urgent as true or false, comments of this turn and, for a reply, its text.
         unsafe_text: This text cannot stand under a post. The reason says why.
         no_product_facts: The text says something of a price or a stock that the product of this turn does not.
+    # Shops on marketplaces (capability marketplace-connection). uk.yml has all
+    # of these too.
+    marketplaces:
+      # A right a key may lack, named as the platform's cabinet names it;
+      # `other` where the platform's adapter does not say which one.
+      rights:
+        other: Read chats
+        prom:
+          chat: "Chat: read and write"
+      # The fields of the form, as a refusal names them.
+      fields:
+        name: Shop name
+        token: Key
+        credential_expires_on: Key is valid until
+      errors:
+        forbidden: Only an administrator can see and change the connected marketplace shops.
+        platform_not_offered: This marketplace cannot be connected on this helpdesk.
+        key_refused: "%{platform} does not accept this key. It is wrong or out of date."
+        right_missing: "The key works but may not read chats. Open \"%{right}\" for it in the cabinet."
+        no_answer: "%{platform} does not answer. Try again in a few minutes."
+        connected_elsewhere: This shop is already connected on this installation.
+        another_shop: "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\"."
+        encryption_missing: Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.
+        field_missing: "Fill in \"%{field}\"."
+      # Why a reply did not leave (Inclamo::Marketplaces::SendService): stored on
+      # the message as its error, in the account's language.
+      send_errors:
+        not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
     # TikTok Shop (docs/tiktok-shop-channel.md). buyer_name is stored as a
     # contact's name, so it is written in the account's language;
     # custom/config/locales/uk.yml has it too.

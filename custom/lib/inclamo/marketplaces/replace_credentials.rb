@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+module Inclamo
+  module Marketplaces
+    # Gives a shop another key (capability marketplace-connection). The key is
+    # checked as at the connection; the inbox, its conversations and its
+    # settings stay. A key that is not taken leaves the shop as it was.
+    #
+    # - A connected shop, or one whose key the platform stopped taking: reading
+    #   goes on where it stopped.
+    # - A shop an administrator disconnected: it comes back to its inbox, and
+    #   reading starts anew; what was written meanwhile is the shop's past.
+    # - Without a key, a connected shop only gets the day its key ends, and the
+    #   platform is not asked.
+    #
+    # Answers the connection, or raises Refusal. A shop somebody disconnected
+    # while the platform was asked stays disconnected, and the key is not kept:
+    # the disconnection is the later word. A connection that was deleted with its
+    # inbox meanwhile raises ActiveRecord::RecordNotFound.
+    class ReplaceCredentials
+      def self.call(...)
+        new(...).call
+      end
+
+      # day_given: whether the request named the day at all; a day named as
+      # empty is taken off.
+      def initialize(connection:, credentials:, expires_on: nil, day_given: expires_on.present?)
+        @connection = connection
+        @credentials = credentials
+        @expires_on = expires_on
+        @day_given = day_given
+        # As the request found the shop: the platform may take seconds to answer.
+        @disconnected_at = connection.disconnected_at
+      end
+
+      def call
+        # A platform this version does not know, after a return to an earlier one.
+        raise Refusal, :platform_not_offered unless Marketplaces.adapter_class(@connection.platform)
+
+        key = EnteredKey.new(platform: @connection.platform, credentials: @credentials, expires_on: @expires_on)
+        return change_day(key) if key.empty? && key.dated? && @day_given && @connection.connected?
+
+        save(key, key.check!)
+      end
+
+      private
+
+      # Somebody may have disconnected the shop meanwhile: then there is no key
+      # the day could belong to.
+      def change_day(key)
+        day = key.expires_on
+        @connection.with_lock { @connection.update!(credential_expires_on: day) if @connection.connected? }
+        @connection
+      end
+
+      def save(key, identity)
+        now = Time.current
+        Refusal.when_taken do
+          @connection.with_lock do
+            next if disconnected_meanwhile?
+
+            refuse_another_shop(identity)
+            start_anew(now) if @connection.disconnected?
+            @connection.update!(status: 'connected', problem: nil, problem_at: nil, disconnected_at: nil, last_success_at: now,
+                                external_account_id: identity.external_account_id || @connection.external_account_id,
+                                **key.attributes(identity))
+            @connection.make_feeds_due!
+          end
+        end
+        @connection
+      end
+
+      def disconnected_meanwhile?
+        @connection.disconnected? && @connection.disconnected_at != @disconnected_at
+      end
+
+      # Only where both numbers are known: a platform need not tell whose a key is.
+      def refuse_another_shop(identity)
+        ours = @connection.external_account_id
+        raise Refusal, :another_shop if ours && identity.external_account_id && identity.external_account_id != ours
+      end
+
+      # The places the lists were read to are forgotten, so the first reading
+      # takes the dialogs as they are now.
+      def start_anew(now)
+        @connection.feeds.delete_all
+        @connection.assign_attributes(started_at: now - Connect::CLOCK_DIFFERENCE, connected_at: now)
+      end
+    end
+  end
+end

@@ -38,6 +38,11 @@ module Inclamo
         CHANNEL
       end
 
+      # Nothing is held back in a TikTok Shop inbox.
+      def allows?(_what)
+        true
+      end
+
       # The shop's tokens are erased before its inbox goes, so nothing is
       # received or sent for it afterwards. The inbox's conversations are
       # deleted with it, so none is handed over.

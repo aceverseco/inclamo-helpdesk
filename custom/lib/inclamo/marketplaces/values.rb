@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+module Inclamo
+  module Marketplaces
+    # What passes between the engine and an adapter: a platform's dialogs and
+    # messages in one form. The engine sees nothing else of a platform.
+    #
+    # A field without a default is always named by the adapter, as nil where the
+    # platform does not tell it. Times are in UTC. Adapter includes this
+    # module, so an adapter writes Identity.new(...); elsewhere it is
+    # Values::Identity.
+    module Values
+      FIELD_KINDS = %i[text date].freeze
+      THREAD_KINDS = %w[chat order_comments support question review].freeze
+      SUBJECT_TYPES = %w[order product advert ticket].freeze
+      # :shop is the shop's side, a person or not; :automatic is known to be no
+      # person's; :platform is the marketplace's staff; :system a line of its machine.
+      AUTHORS = %i[buyer shop automatic platform system].freeze
+      UNIT_KINDS = %i[text files text_with_files].freeze
+      DELIVERY_STATES = %i[accepted waiting blocked].freeze
+
+      # A field of the form for a key. The one field of the kind :date is the
+      # day the key ends, named credential_expires_on and kept outside the key.
+      Field = Data.define(:name, :secret, :required, :kind)
+
+      # A list to read: every `seconds`. An optional one may not exist for a
+      # shop; a public one holds texts everybody can read.
+      Feed = Data.define(:key, :seconds, :optional, :public) do
+        def initialize(key:, seconds:, optional: false, public: false) = super
+      end
+
+      # Whose key it is, as far as the platform tells.
+      Identity = Data.define(:external_account_id, :name, :expires_at)
+
+      # What a sign-in or a renewal gave.
+      Tokens = Data.define(:credentials, :expires_at, :renewal_expires_at)
+
+      # One reading of a feed. Not `complete`: ask again with the new cursor.
+      Page = Data.define(:threads, :cursor, :complete)
+
+      # A dialog in a feed. `marker` changes when the dialog does; `messages`
+      # may come along or be nil; `account_id` is the shop's number only where
+      # the platform itself states it.
+      ThreadSummary = Data.define(:site, :kind, :external_id, :marker, :last_message_at, :buyer, :subject, :account_id, :messages)
+
+      # `key` is the buyer's within the connection.
+      Buyer = Data.define(:key, :name, :phone, :attributes)
+
+      # What a dialog is about.
+      Subject = Data.define(:type, :id, :title, :url)
+
+      # A dialog's messages, oldest first. `buyer` where the feed does not name one.
+      Reading = Data.define(:messages, :closed, :buyer) do
+        def initialize(messages:, closed:, buyer: nil) = super
+      end
+
+      # `label` is a locale key for a message with no plain text of its own.
+      # The author's id and name are for a side that is not the buyer.
+      RemoteMessage = Data.define(:external_id, :author, :author_id, :author_name, :text, :label, :files, :written_at, :edited_at,
+                                  :delivery, :reason, :subject) do
+        def initialize(author_id: nil, author_name: nil, **) = super
+      end
+
+      # A file at the platform; `ref` is what the adapter opens it by.
+      RemoteFile = Data.define(:name, :content_type, :size, :ref)
+
+      # What leaves for the platform in one call.
+      Unit = Data.define(:kind, :text, :files)
+
+      # `external_id` is nil where the platform names none.
+      Delivery = Data.define(:external_id, :state, :reason)
+    end
+  end
+end
