@@ -28,6 +28,10 @@ module Inclamo
           say(UNKNOWN)
         end
 
+        def notice(text)
+          say("#{SCOPE}.messages.notice", text: text)
+        end
+
         def passed_over
           say("#{SCOPE}.messages.passed_over")
         end

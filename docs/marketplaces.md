@@ -4,7 +4,8 @@ An administrator connects a shop on a marketplace to the helpdesk, and the shop'
 dialogs come to an inbox of their own beside the other channels. This version
 knows three platforms, and on all of them buyers write to the seller:
 
-- Prom.ua (`prom`), where a shop is connected with a key made in its cabinet;
+- Prom.ua (`prom`), where a shop is connected with a key made in its cabinet. The
+  same key brings the shop's dialogs on Bigl, a site of the same owner;
 - Rozetka (`rozetka`), where it is a key too, made for one of the shop's roles
   (section 14);
 - OLX in Ukraine (`olx`), where there is no such key: the seller signs in at OLX
@@ -15,6 +16,7 @@ The behavior is described in
 [behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
 [behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md),
 [behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md),
+[behavior/prom-bigl-chat/spec.md](behavior/prom-bigl-chat/spec.md),
 [behavior/rozetka-chat/spec.md](behavior/rozetka-chat/spec.md),
 [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md) and
 [behavior/olx-chat/spec.md](behavior/olx-chat/spec.md).
@@ -48,11 +50,16 @@ against a live shop, and that documentation leaves things open. So name `prom` o
 installation for trying first, or where nobody will connect a shop meanwhile. Connect
 one shop whose owner knows of the trial, let somebody of yours write to it as a buyer,
 and answer. Send a text, a picture, a PDF, and a text with a link and a phone number;
-then switch the chat off in the Prom cabinet and send one more, which has to fail
-with Prom's reason. Each reply has to be in the dialog on Prom once, unchanged, and in
-the helpdesk once, also some minutes later. If something is not so, take `prom` off
-the setting again and disconnect the shop. For `rozetka` the same holds, with a trial
-of its own (section 14).
+then switch the chat off in the Prom cabinet and send one more, which has to fail and
+say that chat is switched off. Each reply has to be in the dialog on Prom once,
+unchanged, and in the helpdesk once, also some minutes later. Do the same on Bigl if the
+shop sells there, and look that each answer is on the site the buyer wrote from. Dialogs
+of Bigl have to come in also after several buyers have written on Prom.ua: from then on
+the helpdesk knows the shop's number, and leaves out dialogs with another one in their
+name. Have the buyer correct a message, and look at what the helpdesk shows of the
+messages Prom itself puts into a dialog. If something is not so, take `prom` off the
+setting again and disconnect the shop. For `rozetka` the same holds, with a trial of its
+own (section 14).
 
 **The same holds for `olx`**, and there the trial begins with a question OLX's
 documents leave open: whether they give the chats about adverts that were placed by
@@ -139,6 +146,8 @@ the key in the Prom cabinet: **Налаштування → Управління
 3. Choose how long it lives, from a day to a year, and note the last day.
 4. Copy the token.
 
+The token opens Bigl as well: there is no other one to make for it.
+
 A token of its own for the helpdesk is best: it can then be changed or closed
 without touching your other programs.
 
@@ -155,7 +164,8 @@ differently by the time you read this.
    only when Prom gave them does it make anything.
 
 The shop is then listed as Connected, with a line that says who writes there:
-on Prom.ua, the buyers. The account has a new inbox, "Prom.ua · *shop's name*",
+on Prom.ua, the buyers. Another line has Prom.ua and Bigl, each with how it is read.
+The account has a new inbox, "Prom.ua · *shop's name*",
 with the account's administrators as its members. Add the rest of the team under
 Settings, Inboxes. People answer there: an AI agent the account may have does not
 get the new inbox by itself, and an administrator can tick it under Settings, AI
@@ -179,16 +189,21 @@ Two things the check cannot see on Prom.ua:
   inside its dialogs, and the helpdesk is sure of it once at least two buyers
   have written. Until then it recognises the same key, but not another key of a
   shop that is already connected, nor a key of a different shop entered as the
-  new key of this one. Check the shop yourself in those cases.
+  new key of this one. Check the shop yourself in those cases. A second key of a
+  connected shop is found later, by its dialogs (section 7).
 
 ## 6. What comes in
 
 Once the shop is connected, the helpdesk asks the platform for new messages by
 itself: Prom.ua every 30 seconds, so a message is usually in the inbox within a
-minute, and OLX every minute, so there it may take two. One dialog on the platform is
-one conversation, and each message has the time it was written. What is special on OLX
-is in section 12.
+minute, and Bigl, Rozetka and OLX every minute, so there it may take two. One dialog on
+the platform is one conversation, and each message has the time it was written. What is
+special on OLX is in section 12.
 
+- **Dialogs of Bigl** come to the same inbox. The section beside the conversation names
+  the site, and an answer goes back to that site. Prom does not say whether a buyer has
+  one number on both sites, so somebody who writes on both has two conversations and two
+  contacts.
 - **Dialogs from before the connection** are not brought in. When a buyer writes
   in one again, its conversation begins with up to 20 of the dialog's messages of
   the last 30 days, shown as past ones: nobody is notified of them, and their
@@ -204,6 +219,16 @@ is in section 12.
   says to see it on the platform. Messages with many files may come in over
   several readings, in their order.
 - **A message of a kind the helpdesk does not know** is a line that says the same.
+- **Notices of Prom itself** are lines that begin with the name of the site. They are
+  nobody's words: they open no conversation and do not change who has it. A dialog in
+  which only Prom wrote has no conversation; once the buyer writes, it begins with those
+  lines.
+- **A dialog your own people began in another shop** on Prom does not come in: whoever
+  is there is not your customer. The name of a dialog has the number of the shop it was
+  written to, and the helpdesk is sure which number is yours once at least two buyers
+  have written to you, and more than to any other shop. Until then everything comes in,
+  and so it does again while as many of your people have written to one other shop as
+  buyers to you: a dialog too many is better than a buyer left out.
 - **The order, product or advert** the dialog is about is named beside the
   conversation, in the place of the store's orders. An order is a link to its page in
   the Prom cabinet (Prom's documents do not name that address, so it may change); for a
@@ -213,8 +238,16 @@ is in section 12.
   that contact as "Phone on the marketplace" and is not used to find or join
   other contacts.
 
-The helpdesk does not tell the platform that a message was read here. A message
-that was corrected on the platform after it came in keeps its first text here.
+The helpdesk does not tell the platform that a message was read here.
+
+**A message that is corrected on Prom.ua or Bigl** within a day after it was sent gets its
+new text here too, a quarter of an hour later at most, and says "Edited on Prom.ua" with
+the time. It stays where it was, a resolved conversation stays resolved, and nobody is
+notified: an answer that was given before may not fit any more. A correction after more
+than a day is not seen here. In a shop with many hundreds of messages a day it may take
+longer than that quarter of an hour. A reply sent from here and corrected in the cabinet
+gets its new text too; one that left as several messages keeps its text, and only says
+that it was edited: look at it on the platform.
 
 ## 7. When something is wrong
 
@@ -226,7 +259,9 @@ While the shop is **Connected**, the helpdesk goes on by itself:
 | The row says | What it means | What to do |
 | --- | --- | --- |
 | Prom.ua has not answered since … | The platform is down, or the installation does not reach it. It is asked again after longer and longer waits, 15 minutes at most. What buyers write meanwhile comes in afterwards. | Nothing at first. If it goes on while the Prom cabinet works, ask the operator whether the installation reaches `my.prom.ua`. |
-| The key lacks the right "Chat: read and write" on Prom.ua … | The key is good, and the right to read chats was taken from it. It is tried again every 15 minutes. | Open "Chat: read and write" for the key in the cabinet. The key stays the same. |
+| Bigl has not answered since … | Prom gives no dialogs of Bigl, and did before; it may also refuse the key for Bigl alone. Those of Prom.ua go on. What buyers write on Bigl meanwhile comes in afterwards. | Answer urgent dialogs of Bigl in the Prom cabinet. |
+| Prom gives no Bigl dialogs for this shop. | They have never come. It is no fault of the shop or its key, and it is tried again, after 15 minutes at the latest. | Nothing, if the shop does not sell on Bigl. If it begins to, its dialogs come in by themselves, from the connection of the shop on. |
+| The key may no longer read chats. | The key is good, and the right to read chats was taken from it. It is tried again every 15 minutes. | Open "Чат: читання та запис" (Chat: read and write) for the key in the Prom cabinet. The key stays the same. |
 | Since … one conversation on Prom.ua cannot be read. | The platform does not give one dialog, or one of its messages cannot be filed yet. It is tried again after 1, 5 and then every 15 minutes; no message is given up because the platform does not give the dialog. | Read that dialog in the cabinet meanwhile. |
 | OLX takes no requests from this server until … | OLX counts the requests of a server and shuts out one that asks too much, for half an hour. It concerns every OLX account of the installation, whoever caused it. No account is stopped, and what buyers write meanwhile comes in afterwards. | Answer urgent chats in the OLX app. A reply from here fails with the same time. If it comes again, tell the operator: [scaling.md](scaling.md) has the limits. |
 | OLX does not accept the application of this installation. | It is not about your account, and signing in again does not help: OLX has switched off the application, or its secret was replaced. It is tried again every 15 minutes. | Tell the operator (section 11). It goes on by itself once the application is in order. |
@@ -244,7 +279,7 @@ conversations an AI agent had in its inbox are with the team:
 | --- | --- |
 | Prom.ua no longer accepts the key. | Its last day has passed, or it was deleted in the cabinet. Make a key (section 4), press **New key** and enter it. Reading goes on where it stopped: what buyers wrote meanwhile comes in. |
 | OLX no longer lets us in: the access ran out or was taken back. | The application was removed in the settings of the OLX account, its password was changed, or nothing was asked with the access for thirty days. Press **Sign in again** (section 12). Reading goes on where it stopped. |
-| This shop is already connected on this installation. | Two keys turned out to be of one shop, which Prom tells only once two buyers have written. The shop whose key was entered later was stopped. If that was a key of another shop, entered here by mistake, press **New key** and enter the right one: reading goes on where it stood before the mistake. Otherwise disconnect it, and use the inbox of the first. |
+| This shop is already connected on this installation. | Two keys turned out to be of one shop: they open the same dialogs, which on Prom shows only once at least three buyers have written. The shop whose key was entered later was stopped. If that was a key of another shop, entered here by mistake, press **New key** and enter the right one: reading goes on where it stood before the mistake. Otherwise disconnect it, and use the inbox of the first. |
 
 ## 8. When the key ends
 
@@ -283,7 +318,8 @@ offered when somebody starts a new conversation from a contact.
 Answer in the conversation, as in any other inbox. The reply goes to the same dialog
 on the platform: its text first, then each file as a message of its own. On OLX the
 files go in one message with the text. Private notes stay in the helpdesk. The answers
-you still give in the platform's cabinet come in as section 6 says.
+you still give in the platform's cabinet come in as section 6 says. All that is said here
+of Prom.ua holds for Bigl; a reason why a reply failed names the site.
 
 **What Prom.ua takes.** Messages of up to 2,000 characters, and files in JPG, PNG or
 PDF of up to 10 MB each. A longer text leaves as several messages, split between
@@ -352,7 +388,8 @@ in place of "was not sent" or "Nothing was sent".
 | A file of this reply could not be read. | Attach the file again in a new reply. If it happens again, tell the operator: the installation's storage does not give the file. |
 | … cannot show a message of this kind. | A form, a card or a set of buttons, which a program or an automation sent. Write it as text. |
 | Nothing is left to send. | The text had only signs or addresses that do not go to the platform. It is said of texts of an AI agent or an automation. Write to the buyer yourself. |
-| … refused the reply: … Or: … refused the reply and did not say why. | The words after the colon are the platform's. On Prom.ua "Chat is disabled" means that the chat is switched off in the shop's settings there. Put right what they name, then press Retry. Where the platform did not say why, look at the dialog in the cabinet. |
+| … refused the reply: … Or: … refused the reply and did not say why. | The words after the colon are the platform's. Put right what they name, then press Retry. Where the platform did not say why, look at the dialog in the cabinet. |
+| Chat is switched off in this shop's settings on Prom, so the reply was not sent. | Switch the chat on in the settings of the shop in the Prom cabinet, then press Retry. |
 | … asks us to slow down, so the reply was not sent. | Press Retry after a minute, or after the time that is named. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
 | OLX takes no requests from this server until … The reply was not sent. | OLX has shut out the server the helpdesk runs on (section 7). Press Retry after the time that is named, or answer in the OLX app. The time is by the clock of the inbox's business hours, or of the account where those have none; where neither is set it is followed by "UTC". |
 | … takes a file only together with a text. | OLX does. Add a few words to the file, in a new reply. |
@@ -560,8 +597,8 @@ Sections 6, 7 and 10 hold for OLX too, and this is special there:
 
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
 `e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
-`e2e/tests/olx-connection.spec.mjs`, `e2e/tests/olx-chat.spec.mjs` and
-`e2e/tests/rozetka-chat.spec.mjs`, one test per
+`e2e/tests/prom-bigl-chat.spec.mjs`, `e2e/tests/olx-connection.spec.mjs`,
+`e2e/tests/olx-chat.spec.mjs` and `e2e/tests/rozetka-chat.spec.mjs`, one test per
 scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'

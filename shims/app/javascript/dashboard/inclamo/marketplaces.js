@@ -99,6 +99,7 @@ export const explain = (failure, platform) => {
 // own words where it has them; the same code can ask for something else of the
 // administrator while the shop is connected. An account that signed in stops for
 // one reason: its access has ended; and it has no key whose rights could be opened.
+// A trouble of one site of the marketplace is told by the site's name.
 export const explainProblem = (connection, platform) => {
   if (platform?.oauth && connection.status === 'refused') return t('MARKETPLACES.SIGN_IN.ENDED', { platform: platform.title });
   if (platform?.oauth && connection.problem === 'right_missing') return t('MARKETPLACES.SIGN_IN.NOT_ALLOWED', { platform: platform.title });
@@ -106,7 +107,26 @@ export const explainProblem = (connection, platform) => {
   const { problem, problem_right: right } = connection;
   const common = [right && `${problem}_named`, problem, 'other'].filter(Boolean).map(name => `MARKETPLACES.${group}.${name}`);
   const key = [`MARKETPLACES.PLATFORMS.${connection.platform}.${group}.${problem}`, ...common].find(has);
-  return t(key, { platform: connection.title, right, time: dateTime(connection.problem_until || connection.problem_at) });
+  const sites = connection.sites || [];
+  const site = sites.find(one => one.key === connection.problem_site);
+  // Where all sites have the trouble, it is the shop's since the last one got it.
+  const since = sites.filter(one => one.since && one.state === problem).map(one => one.since);
+  const time = connection.problem_until || site?.since || since.sort().pop() || connection.problem_at;
+  return t(key, { platform: site?.title || connection.title, right, time: dateTime(time) });
+};
+
+// What to say of a site the marketplace has never given anything of; '' where
+// there is none.
+export const notGiven = connection => {
+  const key = `MARKETPLACES.PLATFORMS.${connection.platform}.NOT_GIVEN`;
+  return connection.sites?.some(({ state }) => state === 'not_given') && has(key) ? t(key) : '';
+};
+
+// How one site is read, in a word. A state this version does not know is some
+// trouble, as an unknown problem is.
+export const siteState = ({ state }) => {
+  const key = `MARKETPLACES.SITE_STATES.${state}`;
+  return t(has(key) ? key : 'MARKETPLACES.SITE_STATES.other');
 };
 
 // The address a sign-in comes back to holds its result and nothing else. What
@@ -174,3 +194,10 @@ export const writtenOn = attributes =>
 // colleague answers there under a name of his own: each message has the name the
 // marketplace gave it.
 export const authorOf = attributes => attributes?.inclamoAuthor?.name || '';
+
+// A message that was corrected on the marketplace after it came in says so, for
+// an answer given before may not fit it any more.
+export const editedOn = attributes =>
+  attributes?.inclamoEditedOn && attributes.inclamoEditedAt
+    ? t('MARKETPLACES.EDITED_ON', { platform: attributes.inclamoEditedOn, time: dateTime(attributes.inclamoEditedAt) })
+    : '';

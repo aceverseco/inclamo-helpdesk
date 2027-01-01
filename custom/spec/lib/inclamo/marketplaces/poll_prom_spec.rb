@@ -8,37 +8,7 @@ require Rails.root.join('custom/spec/support/prom_history')
 # the list, the reading and the filing have to stand together. Every number,
 # name and key is made up.
 RSpec.describe Inclamo::Marketplaces::Poll do
-  include_context 'with no marketplace calls counted'
-  include PromHistory
-
-  let(:shop) { create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, started_at: 1.day.ago, connected_at: 1.day.ago) }
-
-  before do
-    travel_to(Time.utc(2026, 12, 28, 10, 0, 0))
-    stub_prom_history
-    shop
-  end
-
-  def poll
-    described_class.call(shop.id, shop.feeds.ids, Time.current)
-  end
-
-  def poll_again
-    travel(30.seconds)
-    poll
-  end
-
-  def dialog(id = '11_500_buyer')
-    shop.threads.find_by(external_id: id)
-  end
-
-  def texts(id = '11_500_buyer')
-    Message.unscoped.where(conversation_id: dialog(id)&.conversation_id).order(:created_at, :id).pluck(:content)
-  end
-
-  def calls
-    prom_asked.count { |query| query.key?('room_ident') }
-  end
+  include_context 'with a shop on Prom'
 
   describe 'a message Prom shows later than the one after it' do
     before do
@@ -97,7 +67,7 @@ RSpec.describe Inclamo::Marketplaces::Poll do
 
     prom_messages << prom_message(2, 1.second.ago)
     poll_again
-    expect(texts).to eq(['Text 1', 'Text 2'])
+    expect(texts).to eq(['Prom.ua: Text 1', 'Text 2'])
   end
 
   describe 'what does not fit into our tables' do

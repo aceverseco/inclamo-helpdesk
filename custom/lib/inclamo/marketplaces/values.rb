@@ -31,8 +31,12 @@ module Inclamo
         def initialize(key:, seconds:, optional: false, public: false, right: nil) = super
       end
 
-      # Whose key it is, as far as the platform tells.
-      Identity = Data.define(:external_account_id, :name, :expires_at)
+      # Whose key it is, as far as the platform tells. `dialogs` are the latest
+      # ones it opens, [ThreadSummary] without a marker, where only their names
+      # tell whose shop that is (ShopNumber).
+      Identity = Data.define(:external_account_id, :name, :expires_at, :dialogs) do
+        def initialize(external_account_id:, name:, expires_at:, dialogs: []) = super
+      end
 
       # A country a platform with a sign-in is offered for: "ua", "OLX.ua".
       Country = Data.define(:code, :title)

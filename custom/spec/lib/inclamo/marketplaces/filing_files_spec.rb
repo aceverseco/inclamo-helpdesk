@@ -44,7 +44,7 @@ RSpec.describe Inclamo::Marketplaces::Filing do
     expect(lines.map(&:content)).to eq(['This one', nil])
     expect(files_of(lines.first)).to eq([['red.png', 'image', 'image/png'], ['order.pdf', 'file', 'application/pdf']])
     expect(files_of(lines.last)).to eq([['red.png', 'image', 'image/png']])
-    expect(lines.first.attachments.map { |one| one.file.blob.open(&:read) }).to eq([picture, document])
+    expect(lines.first.attachments.sort_by(&:id).map { |one| one.file.blob.open(&:read) }).to eq([picture, document])
   end
 
   it "of the shop's own answer come too, and leave for nobody" do

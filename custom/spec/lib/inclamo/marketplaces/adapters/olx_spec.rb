@@ -256,7 +256,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Olx do
       [nil, '', "  \n"].each do |name|
         stub_account(user: person.merge(name: name))
 
-        expect(adapter.check.to_h).to eq(external_account_id: 'ua:4501', name: '4501', expires_at: nil)
+        expect(adapter.check.to_h).to eq(external_account_id: 'ua:4501', name: '4501', expires_at: nil, dialogs: [])
       end
     end
 

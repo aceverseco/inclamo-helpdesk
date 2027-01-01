@@ -86,7 +86,7 @@ RSpec.describe 'Marketplace connections', type: :request do
       expect(shown.first).to eq(
         'id' => stopped.id, 'platform' => 'prom', 'country' => nil, 'title' => 'Prom.ua', 'name' => 'Stopped Shop',
         'status' => 'refused', 'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json,
-        'problem_until' => nil, 'problem_right' => nil, 'problem_dialog' => nil, 'counterpart' => 'buyer',
+        'problem_until' => nil, 'problem_right' => nil, 'problem_dialog' => nil, 'problem_site' => nil, 'sites' => [], 'counterpart' => 'buyer',
         'inbox_id' => stopped.inbox_id, 'inbox_name' => stopped.inbox.name, 'credential_expires_on' => '2027-01-31',
         'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil
       )
@@ -126,6 +126,30 @@ RSpec.describe 'Marketplace connections', type: :request do
       travel_to(Time.utc(2026, 12, 28, 10, 20, 20))
       expect(troubles.call.values_at(0, 2))
         .to eq([['connected', nil, nil, nil], ['connected', 'no_answer', '2026-12-28T10:00:20.000Z', nil]])
+    end
+
+    it 'says how each site of a connected shop is read, and which one is in trouble' do
+      shop = create(:inclamo_marketplace_connection, :with_inbox, account: account)
+      since = Time.zone.local(2026, 12, 28, 10)
+      shown = lambda do
+        shop.note_troubles!
+        ask(:get)['connections'].sole.slice('problem', 'problem_site', 'sites')
+      end
+      site = ->(key, title, state, at = nil) { { 'key' => key, 'title' => title, 'state' => state, 'since' => at.as_json } }
+
+      # As before the first reading of this version, which has a list for each.
+      expect(shown.call).to eq('problem' => nil, 'problem_site' => nil,
+                               'sites' => [site.call('prom', 'Prom.ua', 'not_read'), site.call('bigl', 'Bigl', 'not_read')])
+
+      prom, bigl = %w[prom bigl].map { |key| create(:inclamo_marketplace_feed, connection: shop, key: key) }
+      prom.update!(cursor: '2026-12-28T10:00:00 #1')
+      bigl.update!(problem: 'not_given', problem_at: since)
+      expect(shown.call).to eq('problem' => nil, 'problem_site' => nil,
+                               'sites' => [site.call('prom', 'Prom.ua', 'working'), site.call('bigl', 'Bigl', 'not_given', since)])
+
+      bigl.update!(problem: 'no_answer', cursor: '2026-12-28T10:00:00 #1')
+      expect(shown.call).to eq('problem' => 'no_answer', 'problem_site' => 'bigl',
+                               'sites' => [site.call('prom', 'Prom.ua', 'working'), site.call('bigl', 'Bigl', 'no_answer', since)])
     end
 
     it 'keeps the form of a platform taken off the list for the shops that use it' do

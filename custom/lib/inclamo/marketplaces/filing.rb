@@ -15,7 +15,9 @@ module Inclamo
     # deletion each wait their turn, and find the keys.
     #
     # What was written before the shop was connected, or while it was
-    # disconnected, is past: it goes in quietly (Past), and opens nothing.
+    # disconnected, is past: it goes in quietly (Past), and opens nothing. What is
+    # here already and was corrected on the platform gets its new text
+    # (Corrections).
     class Filing
       # How much of a dialog's past its conversation begins with.
       PAST_SHOWN = 20
@@ -31,8 +33,8 @@ module Inclamo
       # buyer     Buyer, or nil where the platform did not name one this time.
       #
       # Answers
-      #   true   nothing of `messages` is left to be filed: each has its key, or
-      #          needs none;
+      #   true   nothing of `messages` is left to be filed: each has its key and
+      #          its latest text, or needs none;
       #   false  one of them could not be filed and is to be tried again;
       #   :more  copying the files took the time there was, another worker is at
       #          this dialog, or a reply of ours is on its way and may be one of
@@ -62,7 +64,7 @@ module Inclamo
         return :more if own.on_its_way?(@messages)
 
         entries = self.entries
-        entries.all?(&:settled?) ? nothing_new : copy_and_file(entries)
+        entries.all? { |entry| entry.settled? && !entry.corrected? } ? nothing_new : copy_and_file(entries)
       end
 
       private
@@ -115,7 +117,8 @@ module Inclamo
       # In the transaction, with the shop's row locked.
       def file
         standing = locked_conversation
-        entries = still_to_file
+        corrected, entries = still_to_file.partition(&:corrected?)
+        Corrections.new(@thread, form, @keys, @adapter).write(corrected)
         # Also by a message that is left for the next reading: the AI agent is not
         # to answer in between.
         @answered = entries.any? { |entry| !entry.settled? && new_here?(entry) && entry.from_shop? }
@@ -136,7 +139,7 @@ module Inclamo
       # Read anew behind the locks. The buyer may have been erased since the
       # platform was asked; nothing from before that comes back.
       def still_to_file
-        entries(unerased).select { |entry| !entry.settled? || entry.unsaid? }
+        entries(unerased).select { |entry| !entry.settled? || entry.unsaid? || entry.corrected? }
       end
 
       def up_to_the_left(entries)

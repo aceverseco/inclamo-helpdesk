@@ -54,6 +54,7 @@ const WORDS = {
     title: 'Connect a shop',
     labels: ['Shop name', 'Key', 'Key is valid until (optional)'],
     place: 'In the Prom cabinet: Settings, API tokens. Open "Chat: read and write".',
+    also: 'The same key brings dialogs from Bigl, if the shop sells there.',
     side: 'Buyers write here.',
     submit: 'Connect',
     checking: 'Checking the key…',
@@ -78,6 +79,7 @@ const WORDS = {
     title: 'Підключити магазин',
     labels: ['Назва магазину', 'Ключ', 'Ключ діє до (необов’язково)'],
     place: 'У кабінеті Prom: Налаштування, Управління API-токенами. Відкрийте «Чат: читання та запис».',
+    also: 'Цей самий ключ приносить розмови з Bigl, якщо магазин там продає.',
     side: 'Тут пишуть покупці.',
     submit: 'Підключити',
     checking: 'Перевіряємо ключ…',
@@ -111,12 +113,15 @@ describe.each(Object.entries(WORDS))('connecting a shop (%s)', (language, words)
     await open([]);
   });
 
-  it('asks for what Prom needs, and says where the key is made and who will write', async () => {
+  it('asks for what Prom needs, and says where the key is made, what else it brings and who will write', async () => {
     await page.press('connect');
 
     expect(nameOf({ attributes: name => page.find('dialog').element.closest('dialog').getAttribute(name) })).toBe(words.title);
     expect(['name', 'token', 'credential_expires_on'].map(label)).toEqual(words.labels);
     expect([text('platform-name'), text('key-place'), text('form-counterpart'), text('submit')]).toEqual(['Prom.ua', words.place, words.side, words.submit]);
+    expect(text('key-also')).toBe(words.also);
+    // A screen reader says both with the field.
+    expect(field('token').attributes('aria-describedby').split(' ')).toEqual(['key-place', 'key-also'].map(id => page.find(id).element.id));
     expect(field('token').attributes()).toMatchObject({ type: 'password', autocomplete: 'off' });
     expect(field('credential_expires_on').attributes('type')).toBe('date');
     expect([seen('platform'), focused()]).toEqual([false, 'field-name']);
@@ -344,7 +349,7 @@ describe("another marketplace's form", () => {
     expect(allById(page.wrapper, 'inclamo-marketplaces-platform')[0].findAll('option').map(one => one.text())).toEqual(['Example Market', 'Prom.ua']);
     expect(labels()).toEqual(['Marketplace', 'Shop name', 'login', 'Key', 'Key is valid until']);
     expect([field('login').attributes('type'), field('token').attributes('type')]).toEqual(['text', 'password']);
-    expect([text('form-counterpart'), seen('key-place')]).toEqual(["The marketplace's operator writes here, not the buyer.", false]);
+    expect([text('form-counterpart'), seen('key-place'), seen('key-also')]).toEqual(["The marketplace's operator writes here, not the buyer.", false, false]);
 
     await page.fill('name', 'Example Lamps');
     await page.fill('login', 'example-seller');

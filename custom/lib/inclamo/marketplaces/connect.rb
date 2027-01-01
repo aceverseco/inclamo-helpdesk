@@ -52,6 +52,7 @@ module Inclamo
               started_at: now - CLOCK_DIFFERENCE, connected_at: now, last_success_at: now, **key.attributes(identity)
             )
             connection.update!(inbox: make_inbox)
+            connection.remember_dialogs!(identity.dialogs)
             connection.make_feeds_due!
             connection
           end

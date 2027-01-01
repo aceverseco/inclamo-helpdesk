@@ -8,7 +8,7 @@ const output = process.env.E2E_OUTPUT || '../build/marketplaces';
 // to answer, so the tests run one at a time.
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['marketplace-connection.spec.mjs', 'marketplace-inbound.spec.mjs', 'marketplace-replies.spec.mjs', 'olx-chat.spec.mjs', 'olx-connection.spec.mjs', 'rozetka-chat.spec.mjs'],
+  testMatch: ['marketplace-connection.spec.mjs', 'marketplace-inbound.spec.mjs', 'marketplace-replies.spec.mjs', 'olx-chat.spec.mjs', 'olx-connection.spec.mjs', 'prom-bigl-chat.spec.mjs', 'rozetka-chat.spec.mjs'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

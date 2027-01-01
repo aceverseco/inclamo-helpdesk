@@ -51,6 +51,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [order-creation](order-creation/spec.md)
 - [order-item-editing](order-item-editing/spec.md)
 - [order-tags-and-notes](order-tags-and-notes/spec.md)
+- [prom-bigl-chat](prom-bigl-chat/spec.md)
 - [ready-replies](ready-replies/spec.md)
 - [reply-inserts](reply-inserts/spec.md)
 - [reply-order-variables](reply-order-variables/spec.md)

@@ -21,6 +21,18 @@ RSpec.describe Inclamo::Marketplaces::Poll do
     feed.reload.next_poll_at - Time.current
   end
 
+  # As the database does that stops a statement: the record keeps what it was to take.
+  def refuse_once(record)
+    refused = false
+    allow(record).to receive(:update!).and_wrap_original do |update, **given|
+      next update.call(**given) if refused
+
+      refused = true
+      record.assign_attributes(given)
+      raise ActiveRecord::QueryCanceled, 'statement timeout'
+    end
+  end
+
   describe 'a list that fails' do
     it 'waits longer each time, and the other one keeps its time' do
       market.failures[[:list, 'orders']] = errors::Unavailable.new('test answered 500')
@@ -65,11 +77,14 @@ RSpec.describe Inclamo::Marketplaces::Poll do
       expect(orders.reload).to have_attributes(failures: 0, problem: 'other', next_poll_at: Time.current)
       expect(shop.reload).to have_attributes(status: 'connected', problem: 'other', problem_at: Time.current)
       allow(Process).to receive(:clock_gettime).and_call_original
-      trouble = nil
       travel(1.minute)
       poll
       expect(filed(shop)).to eq(['Hello'])
-      expect([orders.reload.problem, shop.reload.problem]).to eq([nil, nil])
+      expect(orders.reload).to have_attributes(problem: 'other', problem_at: 1.minute.ago)
+      trouble = nil
+      travel(2.minutes)
+      poll
+      expect([orders.reload.problem, orders.problem_at, shop.reload.problem]).to eq([nil, nil, nil])
     end
 
     it 'keeps the place it was read to' do
@@ -89,6 +104,27 @@ RSpec.describe Inclamo::Marketplaces::Poll do
       travel(1.minute)
       poll
       expect(filed(shop)).to contain_exactly('Text 0', 'Text 1', 'Text 2')
+    end
+
+    %i[row shop].each do |record|
+      it "has its page again where the database did not take it, the #{record} last" do
+        market.write('101:1', 'Is it in stock?')
+        place = orders.cursor
+        allow(Inclamo::Marketplaces::Listing).to receive(:new).and_wrap_original do |new, connection, row, *more|
+          refuse_once(record == :row ? row : connection) if row.key == 'orders'
+          new.call(connection, row, *more)
+        end
+
+        poll
+        expect(orders.reload).to have_attributes(cursor: place, failures: 1, problem: 'other')
+        expect(shop.threads.where(external_id: '101:1')).to be_empty
+
+        allow(Inclamo::Marketplaces::Listing).to receive(:new).and_call_original
+        travel(3.minutes)
+        poll
+        expect(filed(shop)).to eq(['Is it in stock?'])
+        expect(orders.reload).to have_attributes(failures: 0, problem: nil)
+      end
     end
 
     it 'is asked for every quarter of an hour where a right is missing, from the first time on, and the key stays good' do

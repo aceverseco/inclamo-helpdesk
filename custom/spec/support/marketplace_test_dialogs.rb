@@ -51,6 +51,14 @@ class Inclamo::Marketplaces::TestDialogs
     end
   end
 
+  # Somebody corrects a message there: its dialog changed with it.
+  def correct(message_id, text, at: Time.current)
+    dialog = @dialogs.each_value.find { |one| one.messages.any? { |_change, message| message.external_id == message_id } }
+    entry = dialog.messages.find { |_change, message| message.external_id == message_id }
+    dialog.changed = entry[0] = @changes += 1
+    entry[1] = entry[1].with(text: text, edited_at: at)
+  end
+
   def close(id)
     @dialogs.fetch(id).tap { |dialog| dialog.closed = true }.changed = @changes += 1
   end

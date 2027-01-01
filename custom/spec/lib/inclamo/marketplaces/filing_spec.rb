@@ -213,14 +213,14 @@ RSpec.describe Inclamo::Marketplaces::Filing do
       expect(turns.call.size).to eq(1)
     end
 
-    it "is the platform: a line between the messages in a buyer's dialog, and no turn of the AI agent" do
+    it "is the platform: a line under its name between the messages in a buyer's dialog, and no turn of the AI agent" do
       market.write('101:7', 'Mind our rules.', author: :platform, at: 20.seconds.ago)
       market.write('101:7', 'The order was paid.', author: :system, at: 15.seconds.ago)
       market.write('101:7', nil, author: :system, label: 'inclamo.marketplaces.messages.unknown', at: 10.seconds.ago)
 
       poll
 
-      expect(shown).to eq([['incoming', 'Is it in stock?'], ['activity', 'Mind our rules.'], ['activity', 'The order was paid.'],
+      expect(shown).to eq([['incoming', 'Is it in stock?'], ['activity', 'Test Market: Mind our rules.'], ['activity', 'The order was paid.'],
                            ['activity', '[A message the helpdesk cannot show. See it on Test Market.]']])
       expect(turns.call.size).to eq(1)
     end

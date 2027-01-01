@@ -49,8 +49,9 @@ const queryOf = wanted => new URLSearchParams(Object.entries(wanted).filter(([, 
 
 // One platform of the stand-in. The fields each call takes are described in
 // e2e/stand-in-marketplaces/platforms/<key>.mjs, the rules of `next` in server.mjs.
-// `listing` tells a call that asks what is new in the whole shop, and `lists` is
-// the rule for those calls: { call }, and what else narrows it to them.
+// `listing` tells a call that asks what is new in the whole shop, on the `site`
+// a test means where a shop has several, and `lists` is the rule for those calls:
+// { call }, and what else narrows it to them.
 export const marketplace = (key, { listing, lists } = {}) => {
   const platform = {
     // A key nobody has yet, invented.
@@ -94,14 +95,16 @@ export const marketplace = (key, { listing, lists } = {}) => {
     sent: async (wanted = {}) => (await control('GET', `${key}/sent?${queryOf(wanted)}`)).sent,
     requests: async (wanted = {}) => (await control('GET', `${key}/requests?${queryOf(wanted)}`)).requests,
     // The readings of a shop, each by its first call: { at, status, behaviour,
-    // outcome }. The further pages of a long answer are of the same reading.
-    readings: async shopId => (await platform.requests({ shop: shopId })).filter(listing).filter((call, index, calls) => !calls[index - 1]?.more),
+    // outcome }. The further pages of a long answer are of the same reading. On
+    // Prom those of prom.ua, or of the `site` that is named.
+    readings: async (shopId, site) =>
+      (await platform.requests({ shop: shopId })).filter(call => listing(call, site)).filter((call, index, calls) => !calls[index - 1]?.more),
     // Returns when the helpdesk has read the shop `times` times from now on, and
     // answers those readings. One is over when the next begins: what it brought
     // is filed then, and what it did not bring will not come.
-    read: async (shopId, { times = 1, timeout = 45_000 } = {}) => {
-      const { length } = await platform.readings(shopId);
-      return (await eventually(() => platform.readings(shopId), list => list.length > length + times, { timeout, every: 250 })).slice(length);
+    read: async (shopId, { times = 1, timeout = 45_000, site } = {}) => {
+      const { length } = await platform.readings(shopId, site);
+      return (await eventually(() => platform.readings(shopId, site), list => list.length > length + times, { timeout, every: 250 })).slice(length);
     },
     // From now until the next `next`, the helpdesk learns nothing new of the shop
     // by itself, and a call for one dialog is answered as ever: what is written
@@ -120,9 +123,13 @@ export const marketplace = (key, { listing, lists } = {}) => {
   return platform;
 };
 
-// A reading of Prom asks for the history of all dialogs since a time, page by page.
+// A reading of Prom asks for the history of all dialogs of a site since a time,
+// page by page. One key opens two sites, each with readings of its own. With
+// every tenth of them goes a call for the day before, which begins no other.
+export const BIGL = 'biglua';
+const aDayBack = ({ at, query }) => Date.parse(`${query.date_from}Z`) < Date.parse(at) - 24 * 3_600_000;
 export const prom = marketplace('prom', {
-  listing: ({ call, thread }) => call === 'messages_history' && !thread,
+  listing: ({ call, thread, site, ...rest }, wanted = 'promua') => call === 'messages_history' && !thread && site === wanted && !aDayBack(rest),
   lists: { call: 'messages_history', thread: null },
 });
 
@@ -255,8 +262,9 @@ export const CONNECTIONS = '/inclamo/marketplaces/connections';
 export const inboxName = (shopName, title = 'Prom.ua') => `${title} · ${shopName}`;
 export const listOf = async api => (await api.get(CONNECTIONS)).body;
 export const connectionOf = async (api, id) => (await listOf(api)).connections.find(connection => connection.id === id);
-// A connection without what each reading changes by itself.
-export const apartFromReading = ({ last_success_at: _, ...connection }) => connection;
+// A connection without what each reading changes by itself: the time of the last
+// one, and how each site is read.
+export const apartFromReading = ({ last_success_at: _, sites, ...connection }) => ({ ...connection, sites: sites.map(({ key, title }) => ({ key, title })) });
 
 // Asks the API to connect a shop of the stand-in: { status, body }.
 export const ask = (api, { name, key }, path = CONNECTIONS, platform = 'prom') => api.post(path, { platform, name, credentials: { token: key } });

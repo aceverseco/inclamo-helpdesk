@@ -1,5 +1,5 @@
 import { setLanguage } from '../i18n';
-import { dayText, daysUntil, endNotice, fieldLabel, marketplacesApi, writtenOn } from '../marketplaces';
+import { dayText, daysUntil, editedOn, endNotice, fieldLabel, marketplacesApi, writtenOn } from '../marketplaces';
 import en from '../locale/en.json';
 import uk from '../locale/uk.json';
 import { other, prom, startHelpdesk } from './marketplaceHelpers';
@@ -85,6 +85,22 @@ describe('a reply written in the cabinet of a marketplace', () => {
 
   it('is the only one that does', () => {
     [{ externalEcho: true }, { inclamoWrittenOn: 'Prom.ua' }, {}, null, undefined].forEach(attributes => expect(writtenOn(attributes)).toBe(''));
+  });
+});
+
+describe('a message that was corrected on a marketplace', () => {
+  const at = new Date(2026, 11, 28, 9, 5).toISOString();
+
+  it('says where and when, in both languages', () => {
+    const attributes = { inclamoEditedOn: 'Bigl', inclamoEditedAt: at };
+
+    expect(editedOn(attributes).replace(/\s/g, ' ')).toBe('Edited on Bigl, Dec 28, 2026, 09:05 AM');
+    setLanguage('uk');
+    expect(editedOn(attributes).replace(/\s/g, ' ')).toBe('Змінено на Bigl, 28 груд. 2026 р., 09:05');
+  });
+
+  it('is the only one that does', () => {
+    [{ inclamoEditedOn: 'Bigl' }, { inclamoEditedAt: at }, {}, null, undefined].forEach(attributes => expect(editedOn(attributes)).toBe(''));
   });
 });
 

@@ -43,6 +43,12 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # Where one key opens several sites: their names (`site` of a dialog), each
+      # with a feed of the same key. The settings page then tells of each.
+      def self.several_sites
+        []
+      end
+
       # Whether the platform's dialogs are not read from here yet: so it is
       # while the adapter has no `list`. Its lists then wait for a version that
       # reads them.
@@ -63,12 +69,14 @@ module Inclamo
       end
 
       # The shop's own number read out of the names of its dialogs, or nil
-      # while it is not certain.
-      def self.own_account(_thread_ids)
+      # while it is not certain. `known` is the one that was certain before: what
+      # it left out is lost to nobody only while another one has to lead clearly.
+      def self.own_account(_thread_ids, _known = nil)
         nil
       end
 
-      # Whether the dialog is another shop's.
+      # Whether the dialog is another shop's, which our people began there; nil
+      # where its name does not tell.
       def self.foreign?(_thread_id, _own_account)
         false
       end

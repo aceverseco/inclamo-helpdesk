@@ -57,6 +57,16 @@ RSpec.describe Inclamo::Marketplaces::Poll do
     expect(shop.reload.status).to eq('connected')
   end
 
+  it 'leaves the shop alone for as long as the platform asks to slow down instead' do
+    market.failures[:keep_alive] = errors::Throttled.new('test answered 429', retry_after: 3600)
+    travel(6.hours)
+
+    poll
+
+    expect(shop.feeds.pluck(:next_poll_at)).to all(be >= 1.hour.from_now)
+    expect(shop.reload).to have_attributes(status: 'connected', last_success_at: 6.hours.ago)
+  end
+
   it 'stops the shop when the platform refuses the key itself' do
     market.failures[:keep_alive] = errors::Unauthorized.new('test answered 401')
     travel(6.hours)

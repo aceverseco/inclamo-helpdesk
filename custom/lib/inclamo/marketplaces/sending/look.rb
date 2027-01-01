@@ -60,7 +60,7 @@ module Inclamo
         end
 
         def read(from)
-          Shop.new(@thread.connection_id, @adapter).ask { |adapter| adapter.read(@thread, since: from) }
+          Shop.new(@thread.connection_id, @adapter, @thread.site).ask { |adapter| adapter.read(@thread, since: from) }
         end
 
         def since(keys)

@@ -51,6 +51,8 @@ export const shop = (overrides = {}) => ({
   problem_until: null,
   problem_right: null,
   problem_dialog: null,
+  problem_site: null,
+  sites: [],
   counterpart: 'buyer',
   inbox_id: 9,
   inbox_name: 'Prom.ua · Example Lamps',
@@ -61,6 +63,11 @@ export const shop = (overrides = {}) => ({
   country: null,
   ...overrides,
 });
+// The two sites one key of a Prom shop opens, with the state of each.
+export const sites = (prom, bigl, since = null) => [
+  { key: 'prom', title: 'Prom.ua', state: prom, since: null },
+  { key: 'bigl', title: 'Bigl', state: bigl, since },
+];
 export const olxAccount = (overrides = {}) =>
   shop({ id: 7, platform: 'olx', title: 'OLX', name: 'Example Workshop', inbox_id: 11, inbox_name: 'OLX · Example Workshop', country: 'ua', ...overrides });
 export const answer = (connections = [shop()], overrides = {}) => ({ data: { encryption_configured: true, platforms: [prom()], connections, ...overrides } });

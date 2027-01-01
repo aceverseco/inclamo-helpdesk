@@ -68,7 +68,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
     end
 
     # The first dialog that names a shop decides: '101:7' is dialog 7 of shop 101.
-    def own_account(thread_ids)
+    def own_account(thread_ids, _known = nil)
       thread_ids.filter_map { |id| id.to_s[/\A(\d+):\d+\z/, 1] }.first
     end
 

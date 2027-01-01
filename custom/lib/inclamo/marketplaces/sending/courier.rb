@@ -83,7 +83,7 @@ module Inclamo
           @turn.go_on!
           return false unless @parts.begin!(key)
 
-          delivery = Shop.new(@thread.connection_id, @adapter).ask { |adapter| adapter.deliver(@thread, unit) }
+          delivery = Shop.new(@thread.connection_id, @adapter, @thread.site).ask { |adapter| adapter.deliver(@thread, unit) }
           @parts.arrived!(key, delivery)
           # The answer may have put an earlier part in doubt again.
           !@parts.looked_for?

@@ -41,23 +41,45 @@ module Inclamo
           { message_type: :activity, content: @words.passed_over, source_id: entry.external_id }
         end
 
+        # The content of a message that is here once it was corrected on the
+        # platform, or nil where the new text is empty: then the first one stays.
+        # What `content` says of files that are not here is said still.
+        def corrected(entry, content)
+          return if entry.message.text.blank?
+
+          about_files = entry.files.to_a.flat_map { |file| [line(file, true), line(file, false)] }
+          with_lines(said(entry), content.to_s.split("\n") & about_files)
+        end
+
+        def corrected_marks(entry)
+          { 'inclamo_edited_on' => @words.platform, 'inclamo_edited_at' => entry.message.edited_at.utc.iso8601 }
+        end
+
         private
 
         def empty?(entry)
-          entry.unreadable || (entry.files.blank? && said(entry.message).nil?)
+          entry.unreadable || (entry.files.blank? && said(entry).nil?)
         end
 
         def content(entry, files, past)
           return @words.passed_over if entry.unreadable
           return @words.unknown if empty?(entry)
 
-          lines = files.filter_map { |file, copy| line(file, past) unless copy }.join("\n")
-          [said(entry.message)&.first(MAX - lines.size - 1), lines.presence].compact.join("\n").presence
+          with_lines(said(entry), files.filter_map { |file, copy| line(file, past) unless copy })
         end
 
-        # The database takes no NUL in a text.
-        def said(message)
-          message.text.to_s.scrub.delete("\u0000").presence || (@words.label(message.label) if message.label)
+        def with_lines(text, lines)
+          lines = lines.join("\n")
+          [text&.first(MAX - lines.size - 1), lines.presence].compact.join("\n").presence
+        end
+
+        # The database takes no NUL in a text. Beside a buyer, the platform's own
+        # words are a line that says whose they are.
+        def said(entry)
+          text = entry.message.text.to_s.scrub.delete("\u0000").presence
+          return (@words.label(entry.message.label) if entry.message.label) unless text
+
+          entry.author == :platform && @counterpart == :buyer ? @words.notice(text) : text
         end
 
         def line(file, past)

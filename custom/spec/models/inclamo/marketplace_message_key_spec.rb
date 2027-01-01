@@ -84,6 +84,31 @@ RSpec.describe Inclamo::MarketplaceMessageKey do
     expect([waiting.waiting?, waiting.blocked?, laid_out.waiting?]).to eq([true, false, false])
   end
 
+  describe '#behind?' do
+    let(:key) { create(:inclamo_marketplace_message_key, thread: thread, chatwoot_message_id: 5) }
+
+    def shown(edited_at, unreadable: false)
+      Inclamo::Marketplaces::Values::RemoteMessage.new(external_id: '71', author: :buyer, text: 'Size 43?', label: nil, files: [],
+                                                       written_at: 1.hour.ago, edited_at: edited_at, delivery: nil, reason: nil, subject: nil,
+                                                       unreadable: unreadable)
+    end
+
+    it 'is so for one that was corrected since its text was taken, or that was never known to be' do
+      expect(key).to be_behind(shown(1.minute.ago))
+      key.update!(edited_at: 1.minute.ago)
+      expect(key).not_to be_behind(shown(key.edited_at))
+      expect(key).to be_behind(shown(key.edited_at + 1))
+    end
+
+    it 'is not so for one that nobody corrected, that cannot be read, or that has no line here' do
+      expect(key).not_to be_behind(shown(nil))
+      expect(key).not_to be_behind(shown(1.minute.ago, unreadable: true))
+      expect(build(:inclamo_marketplace_message_key, attempts: 1)).not_to be_behind(shown(1.minute.ago))
+      passed_over = build(:inclamo_marketplace_message_key, kind: 'skipped', reason: 'passed_over', chatwoot_message_id: 5)
+      expect(passed_over).not_to be_behind(shown(1.minute.ago))
+    end
+  end
+
   it 'lets several messages of the platform be shown as one, which has no parts' do
     keys = create_list(:inclamo_marketplace_message_key, 2, thread: thread, chatwoot_message_id: 5)
 

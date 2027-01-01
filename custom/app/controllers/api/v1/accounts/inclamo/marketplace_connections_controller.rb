@@ -85,7 +85,7 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
     adapter = ::Inclamo::Marketplaces.adapter_class(record.platform)
     {
       id: record.id, platform: record.platform, title: adapter&.title || record.platform, name: record.name,
-      country: record.country, status: record.status, **trouble(record), counterpart: adapter&.counterpart,
+      country: record.country, status: record.status, **trouble(record), sites: sites(record, adapter), counterpart: adapter&.counterpart,
       inbox_id: record.inbox_id, inbox_name: record.inbox&.name, credential_expires_on: entered_day(record, adapter),
       connected_at: record.connected_at, disconnected_at: record.disconnected_at, last_success_at: record.last_success_at
     }
@@ -94,10 +94,24 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
   # While the platform takes no request at all, nothing else can be known.
   def trouble(record)
     ends_at = record.shut_out_until
-    return { problem: 'address_blocked', problem_at: nil, problem_until: ends_at, problem_right: nil, problem_dialog: nil } if ends_at
+    if ends_at
+      return { problem: 'address_blocked', problem_at: nil, problem_until: ends_at, problem_right: nil, problem_dialog: nil, problem_site: nil }
+    end
 
     { problem: record.problem, problem_at: record.problem_at, problem_until: nil, problem_right: missing_right(record),
-      problem_dialog: record.problem_conversation&.display_id }
+      problem_dialog: record.problem_conversation&.display_id, problem_site: record.problem_site }
+  end
+
+  # How each site is read that the key of a connected shop opens, for a platform
+  # with more than one.
+  def sites(record, adapter)
+    return [] unless adapter && record.connected?
+
+    feeds = record.feeds.index_by(&:key)
+    adapter.several_sites.map do |site|
+      feed = feeds[site]
+      { key: site, title: adapter.title(site), state: feed&.state || 'not_read', since: feed&.problem_at }
+    end
   end
 
   # The end of a token a platform renews by itself is no concern of the

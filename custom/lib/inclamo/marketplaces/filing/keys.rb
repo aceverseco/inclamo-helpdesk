@@ -23,7 +23,13 @@ module Inclamo
 
         # `untold`: Chatwoot tells of the message once it is saved (Untold).
         def filed!(entry, message_id, untold: false)
-          key(entry).update!(kind: 'received', chatwoot_message_id: message_id, reason: nil, untold: untold)
+          key(entry).update!(kind: 'received', chatwoot_message_id: message_id, reason: nil, untold: untold, edited_at: entry.message.edited_at)
+        end
+
+        # The text the platform shows now is here. `print`: of a reply of ours,
+        # how it is known from now on.
+        def corrected!(entry, print: entry.key.fingerprint)
+          entry.key.update!(edited_at: entry.message.edited_at, fingerprint: print)
         end
 
         # Passed over: the line about it, where there is a conversation, is

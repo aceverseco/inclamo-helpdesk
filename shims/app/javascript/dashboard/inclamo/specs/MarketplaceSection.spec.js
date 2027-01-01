@@ -89,6 +89,14 @@ describe.each(Object.entries(WORDS))('the section of a marketplace conversation 
     expect([deleted.section.text(), deleted.section.find('a').exists()]).toEqual([words.advertNumber, false]);
   });
 
+  it('names the site of a marketplace that has several, with a subject and without one', async () => {
+    const about = await show(ORDER, { title: 'Bigl' });
+    expect([about.section.attributes('data-platform'), about.section.text()]).toEqual(['prom', words.order.replace('Prom.ua', 'Bigl')]);
+
+    clearCommerce();
+    expect((await show(null, { title: 'Bigl' })).section.text()).toBe('Bigl');
+  });
+
   it.each(['platform_operator', 'platform_support'])('says that the buyer is not on the other side: %s', async counterpart => {
     expect((await show(ORDER, { counterpart })).counterpart.text()).toBe(words[counterpart]);
   });

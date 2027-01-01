@@ -58,6 +58,7 @@ module Inclamo
         def failed!(reason = nil)
           self.class.locking(@thread) do
             all = keys
+            reason = reason&.on(title)
             reason = in_doubt(reason) if all.any?(&:uncertain?) && TRUE_ANYWAY.exclude?(reason&.code)
             pending = Inclamo::MarketplaceMessageKey.pending.of_reply(@message_id)
             pending.where(attempts: 0).delete_all
@@ -161,7 +162,7 @@ module Inclamo
         end
 
         def title
-          @adapter&.title
+          @adapter&.title(@thread&.site)
         end
 
         def locale

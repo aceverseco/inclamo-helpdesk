@@ -67,6 +67,14 @@ class Inclamo::MarketplaceMessageKey < ApplicationRecord
     pending? && attempts.positive?
   end
 
+  # Whether the message was corrected on the platform since its text was taken
+  # here. `message` is what the platform shows of it now.
+  def behind?(message)
+    return false if chatwoot_message_id.nil? || skipped? || message.unreadable || message.edited_at.nil?
+
+    edited_at.nil? || edited_at < message.edited_at
+  end
+
   # The platform took the reply and has not decided yet whether to show it.
   def waiting?
     delivery == 'waiting'

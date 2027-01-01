@@ -93,6 +93,12 @@ module Inclamo
         super(@code.to_s)
       end
 
+      # The same reason in a dialog of one of the platform's sites, by the name of
+      # that site. A right is opened in the cabinet, which the sites share.
+      def on(site)
+        code == :no_right ? self : self.class.new(code, **details, platform: site)
+      end
+
       # `rest`: a part of the reply has arrived. `zone`: the clock a time is told
       # by; without one the time says that it is of UTC.
       def sentence(locale, rest: false, zone: nil)

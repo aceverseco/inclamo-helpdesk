@@ -7,7 +7,7 @@ import { setLanguage } from '../i18n';
 import { RouterLinkStub } from './helpers';
 import { nameOf } from './commentHelpers';
 import { later, refusal } from './publicationHelpers';
-import { answer, other, prom, shop, showPage, startHelpdesk } from './marketplaceHelpers';
+import { answer, other, prom, shop, showPage, sites, startHelpdesk } from './marketplaceHelpers';
 
 const { dispatch } = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ dispatch }), useMapGetter: () => ({ value: false }) }));
@@ -80,12 +80,26 @@ const WORDS = {
     },
     trouble: {
       no_answer: 'Prom.ua has not answered since Dec 28, 2026, 09:05 AM. We keep trying.',
-      right_missing: "The key lacks a right on Prom.ua, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      right_missing: 'The key may no longer read chats. Open "Чат: читання та запис" for it in the Prom cabinet. A new key is not needed.',
       dialog_unreadable: 'Since Dec 28, 2026, 09:05 AM one conversation on Prom.ua cannot be read. We keep trying. The other conversations are not affected.',
       message_passed_over: 'One message could not be read, so it was left out (Dec 28, 2026, 09:05 AM). See it on Prom.ua.',
       something_new: 'Some messages may not have come in. Look for them on Prom.ua.',
     },
-    right: ['Chat: read and write', 'The key lacks the right "Chat: read and write" on Prom.ua, so the messages that need it do not come in. Open that right in the marketplace\'s cabinet. You do not need a new key.'],
+    right: {
+      null: "The key lacks a right on Example Market, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      'Chat: read and write': 'The key lacks the right "Chat: read and write" on Example Market, so the messages that need it do not come in. Open that right in the marketplace\'s cabinet. You do not need a new key.',
+    },
+    sites: {
+      working: 'Messages come in',
+      not_read: 'Not read yet',
+      not_given: 'No dialogs',
+      no_answer: 'Does not answer',
+      right_missing: 'The key may not read chats',
+      other: 'Messages may be missing',
+      something_new: 'Messages may be missing',
+    },
+    notGiven: 'Prom gives no Bigl dialogs for this shop. If it does not sell on Bigl, nothing needs to be done.',
+    bigl: 'Bigl has not answered since Dec 28, 2026, 09:05 AM. We keep trying.',
     conversation: 'Open conversation #42',
     stopped: 'Messages do not come in. Connect the shop again, and they come to the same inbox.',
     left: 'Messages do not come in. The conversations stay in the inbox.',
@@ -123,12 +137,26 @@ const WORDS = {
     },
     trouble: {
       no_answer: 'Prom.ua не відповідає з 28 груд. 2026 р., 09:05. Пробуємо далі.',
-      right_missing: 'Ключу бракує одного з доступів на Prom.ua, тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.',
+      right_missing: 'Ключ більше не має доступу до чатів. Відкрийте йому «Чат: читання та запис» у кабінеті Prom. Новий ключ не потрібен.',
       dialog_unreadable: 'З 28 груд. 2026 р., 09:05 не вдається прочитати одну розмову на Prom.ua. Пробуємо далі. Інших розмов це не стосується.',
       message_passed_over: 'Одне повідомлення не вдалося прочитати, тому його пропущено (28 груд. 2026 р., 09:05). Його видно на Prom.ua.',
       something_new: 'Деякі повідомлення могли не надійти. Перевірте їх на Prom.ua.',
     },
-    right: ['Чат: читання та запис', 'Ключу на Prom.ua бракує доступу «Чат: читання та запис», тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.'],
+    right: {
+      null: 'Ключу бракує одного з доступів на Example Market, тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.',
+      'Чат: читання та запис': 'Ключу на Example Market бракує доступу «Чат: читання та запис», тому повідомлення, для яких він потрібен, не надходять. Відкрийте цей доступ у кабінеті маркетплейсу. Новий ключ не потрібен.',
+    },
+    sites: {
+      working: 'Повідомлення надходять',
+      not_read: 'Ще не прочитано',
+      not_given: 'Розмов немає',
+      no_answer: 'Не відповідає',
+      right_missing: 'Ключ не має доступу до чатів',
+      other: 'Повідомлення могли не надійти',
+      something_new: 'Повідомлення могли не надійти',
+    },
+    notGiven: 'Prom не віддає розмов Bigl для цього магазину. Якщо він не продає на Bigl, нічого робити не треба.',
+    bigl: 'Bigl не відповідає з 28 груд. 2026 р., 09:05. Пробуємо далі.',
     conversation: 'Відкрити розмову #42',
     stopped: 'Повідомлення не надходять. Підключіть магазин знову, і вони приходитимуть у ту саму вхідну скриньку.',
     left: 'Повідомлення не надходять. Розмови залишаються у вхідних.',
@@ -179,10 +207,38 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
   });
 
   it('names the right a key lacks where the helpdesk knows it', async () => {
-    const [right, explanation] = words.right;
-    await open([shop({ problem: 'right_missing', problem_at: TROUBLE_AT, problem_right: right })]);
+    const lacking = Object.keys(words.right).map((right, id) =>
+      shop({ id, platform: 'example', title: 'Example Market', problem: 'right_missing', problem_at: TROUBLE_AT, problem_right: right === 'null' ? null : right })
+    );
+    await open(lacking, { platforms: [prom(), other()] });
 
-    expect([text('problem'), text('key')]).toEqual([explanation, words.key.connected]);
+    expect(page.wrapper.findAll('[data-testid="inclamo-marketplaces-problem"]').map(one => one.text())).toEqual(Object.values(words.right));
+    expect(text('key')).toBe(words.key.connected);
+  });
+
+  it.each(Object.keys(WORDS.en.sites))('says how each site is read that the key of a shop opens: %s', async state => {
+    await open([shop({ sites: sites('working', state) })]);
+
+    const shown = page.wrapper.findAll('[data-testid="inclamo-marketplaces-site"]');
+    expect(shown.map(site => site.text())).toEqual([`Prom.ua: ${words.sites.working}`, `Bigl: ${words.sites[state]}`]);
+    expect(shown.map(site => [site.attributes('data-site'), site.attributes('data-state')])).toEqual([['prom', 'working'], ['bigl', state]]);
+    expect([text('status'), seen('problem')]).toEqual([words.status.connected, false]);
+    expect(seen('not-given') && text('not-given')).toBe(state === 'not_given' && words.notGiven);
+  });
+
+  it('names the site a trouble is on, and since when that one is in trouble', async () => {
+    const since = new Date(2026, 11, 28, 9, 5).toISOString();
+    await open([shop({ problem: 'no_answer', problem_at: '2026-12-27T10:00:00Z', problem_site: 'bigl', sites: sites('working', 'no_answer', since) })]);
+
+    expect(text('problem').replace(/\s/g, ' ')).toBe(words.bigl);
+  });
+
+  it('says of a trouble all sites have since when none is left without it', async () => {
+    const since = new Date(2026, 11, 28, 9, 5).toISOString();
+    const both = sites('no_answer', 'no_answer', '2026-12-26T10:00:00Z').map(site => ({ ...site, since: site.since || since }));
+    await open([shop({ problem: 'no_answer', problem_at: '2026-12-26T10:00:00Z', sites: both })]);
+
+    expect(text('problem').replace(/\s/g, ' ')).toBe(words.trouble.no_answer);
   });
 
   it('leads to the conversation a trouble is about', async () => {
@@ -325,6 +381,19 @@ describe.each(Object.entries(ROZETKA))('a shop on Rozetka (%s)', (language, word
 
     expect(text('problem')).toBe(WORDS[language].trouble.no_answer.replace('Prom.ua', 'Rozetka'));
   });
+});
+
+it('says nothing of sites where a marketplace has one, or the shop is not read', async () => {
+  await open([shop({ platform: 'example', title: 'Example Market' }), shop({ id: 6, ...REFUSED }), shop({ id: 7, ...DISCONNECTED })], { platforms: [prom(), other()] });
+
+  expect([seen('sites'), seen('not-given')]).toEqual([false, false]);
+});
+
+// Between two versions of the helpdesk the page may be older than its answers, or newer.
+it('needs no word of sites from the helpdesk', async () => {
+  await open([shop({ sites: undefined, problem_site: undefined, problem: 'no_answer', problem_at: TROUBLE_AT })]);
+
+  expect([seen('sites'), text('problem')]).toEqual([false, expect.stringMatching(/^Prom\.ua has not answered since/)]);
 });
 
 it('names a trouble beside the end of the key, and stops when the shop is read again', async () => {

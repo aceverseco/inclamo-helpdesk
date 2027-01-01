@@ -381,6 +381,15 @@ test('a corrected message has the new text and the time it was corrected', async
   assert.deepEqual([message.body, message.date_sent, message.date_edited], ['Size 39', '2026-12-20T10:30:00', '2026-12-20T10:32:00']);
 });
 
+test('a corrected message keeps its place: only a history from before it was sent has it', async () => {
+  const shop = await newShop();
+  const { messages } = await made('threads', { shop: shop.id, site: 'biglua', messages: [{ text: 'Size 38', written_at: '2026-12-20T10:30:00Z' }, { text: 'Hello?', written_at: '2026-12-20T13:30:00Z' }] });
+  await control('PATCH', 'prom/messages', { id: messages[0], text: 'Size 39' });
+  const since = async date_from => (await historyOf(shop.key, { project: 'biglua', date_from })).map(message => message.body);
+  assert.deepEqual(await since('2026-12-20T13:00:00'), ['Hello?']);
+  assert.deepEqual(await since('2026-12-20T10:00:00'), ['Size 39', 'Hello?']);
+});
+
 test('a message is marked as read by its number and the uuid of its room', async () => {
   const shop = await newShop();
   const room = await made('threads', { shop: shop.id, messages: ['First', 'Second'] });
@@ -430,6 +439,25 @@ test('what Prom does not take is refused under HTTP 200 and reaches no dialog', 
   assert.equal((await sent()).filter(entry => entry.outcome === 'refused').length, 7);
   const form = await fetch(`${url}/prom/chat/send_message`, { method: 'POST', headers: { Authorization: `Bearer ${shop.key}` }, body: new URLSearchParams({ room_ident: thread }) });
   assert.equal(form.status, 400);
+});
+
+test('a chat that is switched off takes nothing on either site, and its dialogs are given all the same', async () => {
+  const shop = await newShop();
+  const buyer = { id: 611 };
+  const { thread } = await made('threads', { shop: shop.id, buyer, messages: ['On Prom'] });
+  await made('threads', { shop: shop.id, buyer, site: 'biglua', messages: ['On Bigl'] });
+  const picture = [{ name: 'a.png', type: 'image/png', bytes: 'picture' }];
+  const answers = async project => [
+    (await post(shop.key, '/chat/send_message', { room_ident: thread, body: 'Hi', project })).body,
+    (await upload(shop.key, { room_ident: thread, project, attachments_type: 'IMAGE' }, picture)).body,
+  ];
+  await made('shops', { id: shop.id, chat: false });
+  for (const project of ['promua', 'biglua']) assert.deepEqual(await answers(project), Array(2).fill({ status: 'error', message: 'Chat is disabled' }));
+  assert.deepEqual((await historyOf(shop.key)).map(message => message.body), ['On Prom', 'On Bigl']);
+  await made('shops', { id: shop.id, chat: true });
+  assert.deepEqual((await answers('biglua')).map(({ status }) => status), ['ok', 'ok']);
+  assert.equal((await historyOf(shop.key, { project: 'biglua' })).length, 3);
+  assert.equal((await historyOf(shop.key, { project: 'promua' })).length, 1);
 });
 
 test('files go in one message of one kind, and their type and size are checked', async () => {
@@ -605,6 +633,19 @@ test('a rule can be for one shop, one dialog or one site, and last until it is t
   assert.equal(await status(shop.key, '/chat/rooms', { project: 'biglua' }), 500);
   await next();
   assert.equal(await status(shop.key, '/chat/messages_history', { room_ident: thread }), 200);
+});
+
+test('one site of a shop can be out, or never given, while the other is read and answered', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['On Prom'] });
+  await made('threads', { shop: shop.id, site: 'biglua', messages: ['On Bigl'] });
+  await next({ call: 'messages_history', site: 'biglua', answer: 'refuse', status: 400, message: 'No such project', times: 'always' });
+  const read = project => get(shop.key, '/chat/messages_history', { project });
+  for (let attempt = 0; attempt < 3; attempt += 1) assert.deepEqual([(await read('promua')).status, (await read('biglua')).status], [200, 400]);
+  assert.equal((await post(shop.key, '/chat/send_message', { room_ident: thread, body: 'Hi', project: 'promua' })).body.status, 'ok');
+  assert.deepEqual((await requests(`?shop=${shop.id}&call=messages_history`)).map(({ site, status }) => [site, status]).slice(0, 2), [['promua', 200], ['biglua', 400]]);
+  await next();
+  assert.deepEqual((await read('biglua')).body.data.messages.map(message => message.body), ['On Bigl']);
 });
 
 test('one dialog can stay unread while its shop and the other dialogs are given', async () => {
