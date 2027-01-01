@@ -17,6 +17,7 @@ import HomeEditor from './HomeEditor.vue';
 import Behavior from './Behavior.vue';
 import Preview from './Preview.vue';
 import ChatCode from './ChatCode.vue';
+import ChatLink from './ChatLink.vue';
 import { useWithoutStore } from '../withoutStore';
 
 const route = useRoute();
@@ -283,6 +284,10 @@ const customLauncher =
             <ChatCode
               :website-token="saved.website_token"
               :say-refused="withoutStore"
+            />
+            <ChatLink
+              v-if="withoutStore"
+              :website-token="saved.website_token"
             />
             <h3>{{ t('WEBSITE_WIDGET.ALREADY_INSTALLED') }}</h3>
             <p>

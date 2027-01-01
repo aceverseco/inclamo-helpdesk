@@ -2,6 +2,7 @@
 import { computed, markRaw, ref, shallowRef } from 'vue';
 import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
+import { IFrameHelper } from 'widget/helpers/utils';
 import { PERSONA_ATTRIBUTE, personaOf, selectStarter } from './starters';
 import { useWidgetWords } from './i18n';
 import { orbColorOf } from './orbColor';
@@ -34,8 +35,12 @@ const links = computed(() =>
 );
 // The helpdesk sets `voice` only while someone can answer the call
 // (Inclamo::WebsiteWidget::Voice). The panel, the media client and the orb
-// are a chunk of their own, fetched on the first press and not before.
-const voice = computed(() => config.value.voice === true);
+// are a chunk of their own, fetched on the first press and not before. A chat
+// opened by its link has no site around it, and the helpdesk gives a voice
+// session to the site's page alone.
+const voice = computed(
+  () => config.value.voice === true && IFrameHelper.isIFrame()
+);
 // The colour of the voice button's mic: the orb's colour, so the button and
 // the call it opens look like one thing.
 const voiceColor = computed(() =>

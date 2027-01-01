@@ -1454,6 +1454,7 @@
     "COPIED": "Copied",
     "COPY_INSTALLATION_CODE": "Copy installation code",
     "CODE_NOT_COPIED": "The code was not copied. It is selected, so you can copy it yourself.",
+    "CHAT_LINK": "This link opens the chat on a page of its own:",
     "LIVE_PREVIEW": "Live preview"
   },
   "SLA_OVERVIEW": {

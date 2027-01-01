@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils';
 import SetupPage from '../components/SetupPage.vue';
 import WebsiteWidgetPage from '../website-widget/WebsiteWidgetPage.vue';
 import ChatCode from '../website-widget/ChatCode.vue';
-import { chatCode } from '../website-widget/chatCode';
+import { chatCode, chatLink } from '../website-widget/chatCode';
 import { setLanguage } from '../i18n';
 import en from '../locale/en.json';
 import uk from '../locale/uk.json';
@@ -151,6 +151,32 @@ describe('the code of the website chat', () => {
 
     expect(button().text()).toBe('Copy installation code');
     expect(code()).toBe(chatCode('website-token-2'));
+  });
+});
+
+// A chat with no site around it, for a place that takes a link and no code.
+describe('the link of the website chat', () => {
+  const link = () => wrapper.find('[data-testid="chat-link"]');
+
+  it('stands beside the code of an account without a store, in setup and on the settings page', async () => {
+    await open('widget');
+    expect(link().attributes('href')).toBe(`${window.location.origin}/widget?website_token=${TOKEN}`);
+    expect(link().text()).toBe(link().attributes('href'));
+    wrapper.unmount();
+
+    await open('setup');
+    expect(link().attributes('href')).toBe(chatLink(TOKEN));
+  });
+
+  it('is not shown to an account with a store', async () => {
+    await open('widget', { account: '3', withoutStore: false });
+
+    expect(button().exists()).toBe(true);
+    expect(link().exists()).toBe(false);
+  });
+
+  it('holds any token as one value of its address', () => {
+    expect(new URL(chatLink('a&b=c#d')).searchParams.get('website_token')).toBe('a&b=c#d');
   });
 });
 

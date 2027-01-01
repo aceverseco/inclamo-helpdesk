@@ -587,10 +587,11 @@ paths:
         Called when the visitor presses "Talk to us" on the widget's home
         screen. Before the AI service is asked, in this order: the inbox's
         `voice` setting is on, the installation names the account in
-        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, the connected AI agent answers in
-        the inbox and has not said that voice is off (else `voice_off`); the page the widget is framed in has the
-        host of the inbox's website address (with or without `www.`) or of
-        one of its allowed domains, or, for a storefront inbox that carries
+        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, a website account has named a site of
+        its own, the connected AI agent answers in the inbox and has not said
+        that voice is off (else `voice_off`); the page the widget is framed in
+        has the host of the inbox's website address (with or without `www.`) or
+        of one of its allowed domains, or, for a storefront inbox that carries
         the address last named for its store, of the store's Shopify address
         (else `foreign_site`). Then the helpdesk
         asks the AI service for the session with the agent bot's token, the
@@ -6727,7 +6728,8 @@ components:
             inbox_id:
               type: integer
             address:
-              type: string
+              type: [string, 'null']
+              description: Null when the inbox names no site of the account's own, such as in an account made without a website.
             website_token:
               type: string
         managed_by_app:
@@ -7036,7 +7038,7 @@ components:
           properties:
             rollout:
               type: boolean
-              description: The installation offers voice to this account; only then does the editor show the switch.
+              description: The installation offers voice to this account, and a website account has named a site of its own; only then does the editor show the switch.
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
