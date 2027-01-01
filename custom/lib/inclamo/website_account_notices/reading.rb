@@ -14,6 +14,8 @@ module Inclamo
       STOPS = ['account_has_merchant', 'account_mismatch', WebsiteAccountNotice::ERASED_THERE].freeze
       # What the app may say of each field it read.
       WORDS = { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.freeze
+      AGENT_STATES = %w[off paused starting answers].freeze
+      ALLOWANCES = %i[tickets voice_minutes].freeze
 
       # Why it does not count as told; nil when it does. The app's own code, or
       # one of ours: no_answer, http_404 and the like for an answer without a
@@ -112,7 +114,36 @@ module Inclamo
         user_limit.nil? || (user_limit.is_a?(Integer) && UserLimit::RANGE.cover?(user_limit))
       end
 
+      # How the app's side of the AI agent is doing, and until when it is paused;
+      # nil when the app says nothing of it that reads.
+      def agent
+        said = part('agent')
+        { state: said['state'], until: moment(said['until']) } if said && AGENT_STATES.include?(said['state'])
+      end
+
+      # What is used of the month, and of how much; nil as above.
+      def allowance
+        said = part('allowance')
+        read = ALLOWANCES.index_with { |what| numbers(said && said[what.to_s]) }
+        read if read.values.all?
+      end
+
       private
+
+      def part(name)
+        fields[name] if told? && fields[name].is_a?(Hash)
+      end
+
+      def numbers(said)
+        read = { used: said['used'], of: said['of'] } if said.is_a?(Hash)
+        read if read&.values&.all? { |number| number.is_a?(Integer) && !number.negative? }
+      end
+
+      def moment(text)
+        Time.iso8601(text).utc if text.is_a?(String)
+      rescue ArgumentError
+        nil
+      end
 
       def read
         return 'no_answer' if @answer.nil?

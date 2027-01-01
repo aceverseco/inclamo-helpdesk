@@ -165,4 +165,34 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
       expect(reading(refused, state: 'suspended').refused?(:site_url)).to be(false)
     end
   end
+
+  describe 'the AI agent and the month' do
+    let(:month) { { tickets: { used: 12, of: 50 }, voice_minutes: { used: 7, of: 30 } } }
+
+    def said(**fields)
+      reading(success(state: 'active', **fields.deep_stringify_keys.symbolize_keys))
+    end
+
+    it 'are read as the app says them, each by itself' do
+      until_then = Time.utc(2027, 2, 1)
+      of = said(agent: { state: 'paused', until: '2027-02-01T02:00:00+02:00' }, allowance: { **month, until: '2027-02-01T00:00:00Z' })
+      expect([of.agent, of.allowance]).to eq([{ state: 'paused', until: until_then }, month])
+
+      %w[off starting answers].each do |state|
+        expect(said(agent: { state: state, until: nil }).agent).to eq(state: state, until: nil)
+      end
+      expect(said(agent: { state: 'answers' }).allowance).to be_nil
+      expect(said(allowance: month).agent).to be_nil
+    end
+
+    it 'are none where the app does not say them, or not in words of the contract' do
+      [{}, { agent: nil, allowance: nil }, { agent: 'answers', allowance: 12 }, { agent: { state: 'on' }, allowance: { tickets: month[:tickets] } },
+       { agent: {}, allowance: { **month, voice_minutes: { used: '7', of: 30 } } }].each do |fields|
+        expect([said(**fields).agent, said(**fields).allowance]).to eq([nil, nil]), fields.inspect
+      end
+      expect(said(agent: { state: 'paused', until: 'soon' }).agent).to eq(state: 'paused', until: nil)
+      refused = reading(answer(503, agent: { 'state' => 'answers' }))
+      expect(refused.agent).to be_nil
+    end
+  end
 end

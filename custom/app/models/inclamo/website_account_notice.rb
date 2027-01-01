@@ -123,6 +123,16 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
       find(id) if taken == 1
     end
 
+    # Takes the notice of an account for a question to the app about it
+    # (WebsiteAccountNotices::Question), which makes or restores what the app does
+    # not hold as active: only while that is what it confirmed last, and nothing
+    # else is being said. Nil otherwise.
+    def hold_to_ask(account_id, now = Time.current)
+      taken = free(now).where(account_id: account_id, confirmed_state: 'active', sending_state: nil, stopped_at: nil)
+                       .update_all(held_until: now + HOLD) # rubocop:disable Rails/SkipsModelValidations
+      find_by(account_id: account_id) if taken == 1
+    end
+
     # Forgets what the app confirmed and refused, so that it is told of every
     # account again. Answers how many there are.
     def tell_all_again(now = Time.current)
