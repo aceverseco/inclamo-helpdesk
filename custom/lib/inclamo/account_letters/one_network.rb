@@ -55,7 +55,8 @@ module Inclamo
       def add(key, address, most)
         ::Redis::Alfred.with do |redis|
           redis.watch(key) do
-            unless redis.sismember(key, address) || redis.scard(key) < most
+            # In this order: an address that took the last place since the first answer is found by the second.
+            unless redis.scard(key) < most || redis.sismember(key, address)
               redis.unwatch
               next false
             end
