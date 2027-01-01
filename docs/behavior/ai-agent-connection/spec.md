@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 ### Requirement: The AI agent page is the door to the agent
 
-Account settings SHALL have an "AI agent" page, shown to administrators only. Without a connection it SHALL say what the agent does and how to get it, and SHALL offer a field for a connection code and a choice of inboxes. While an account is not connected, no agent bot of ours SHALL exist in it, and no conversation SHALL be held for the agent.
+Account settings SHALL have an "AI agent" page, shown to administrators only. Without a connection it SHALL say what the agent does and how to get it, and SHALL offer a field for a connection code and a choice of inboxes. An account made for a website SHALL see instead what `website-account-agent-connection` says: the store app connects its agent, and it is asked for no code. While an account is not connected, no agent bot of ours SHALL exist in it, and no conversation SHALL be held for the agent.
 
 #### Scenario: Administrator opens the page without a connection
 

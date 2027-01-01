@@ -657,9 +657,12 @@ numbers:
 The help center is closed: the team has its articles in the dashboard, and every
 public address of it answers `404`, by its slug, on a domain of its own and in the
 chat it is attached to. A preview link of one article works for its five minutes.
-Once the account opens it, everybody can read it, as long as the account is active:
-suspending the account in the super admin console closes the help center together
-with the chat. The help centers of all other accounts are as Chatwoot serves them.
+An administrator of the account opens it to everybody, and closes it, with a switch in
+Settings → AI agent; each turn leaves a line in the web process's log, `the help center
+of account 42 was opened by user 7`. What is open is read only as long as the account is
+active: suspending the account in the super admin console closes the help center
+together with the chat. The help centers of all other accounts are as Chatwoot serves
+them.
 
 ### The AI agent of an account for a website
 
@@ -810,6 +813,23 @@ the account's number:
 
 ```
 [inclamo website accounts] account 42, active: notice_active (status 201, 212 ms)
+```
+
+#### What the page of the AI agent asks the app
+
+When an administrator of a website account opens Settings → AI agent, the web process
+asks the app, at the same address, how its side of the account's agent is doing and
+what is used of the month. The person waits for it for five seconds at most, and the
+answer is kept for a minute. The app is asked only about an account it has confirmed as
+active and is to be told no other state of. Without an answer the page shows all the
+helpdesk knows by itself and leaves out the allowance. An administrator who disconnected
+the agent has it connected again there; the app is asked to, and the page says that the
+agent is being connected until it is, for ten minutes at most. The web processes need
+the same two settings for it. Each request leaves a line in their log:
+
+```
+[inclamo website accounts] account 42, a question: answered (status 200, 96 ms)
+[inclamo website accounts] account 42, connect the agent again: no_answer (status none, 5003 ms)
 ```
 
 #### Have the app told of every account again
