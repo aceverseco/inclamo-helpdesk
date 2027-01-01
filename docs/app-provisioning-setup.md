@@ -92,6 +92,7 @@ changing one.
 | `INCLAMO_APP_PROVISIONING_ENTRY_OPEN_LIMIT` | `30` | One-time entry addresses opened from one network address in five minutes |
 | `INCLAMO_APP_PROVISIONING_ERASURE_LIMIT` | `60` | Erasure requests (a store's erasure and the two requests about one shopper, together) accepted in an hour, for the installation |
 | `INCLAMO_APP_PROVISIONING_ERASURE_STORE_LIMIT` | `20` | The same requests accepted in an hour for one store |
+| `INCLAMO_APP_PROVISIONING_ACCOUNT_LIMIT` | `30` | Requests accepted in an hour about one account of a website (`.../accounts/{account_id}/...`), apart from those about stores |
 | `INCLAMO_ERASURE_WAIT_DAYS` | `7` | Days between the app's first request to erase a store and the destruction of its account, a whole number from 0 to 21; any other value falls back to 7. Read by the web process (the date the app is answered) |
 | `INCLAMO_SHOPPER_ERASURE_WAIT_DAYS` | `14` | Days between a ticket to erase one shopper and the automatic deletion of the shopper's data when no administrator deleted or held it, a whole number from 1 to 25; any other value falls back to 14. Read by the web process (the date the ticket and the app are given). See [Requests about one shopper](#requests-about-one-shopper) |
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
@@ -298,6 +299,9 @@ whole number falls back to the default.
   signed requests count, a repetition from the stored answer does not, a
   request refused for its body does. The status call about a store's shopper
   requests (`.../shoppers/requests`) counts with the other status calls.
+- The requests about an account of a website have one count for each account,
+  whatever the method, and join none of the stores' counts. They follow the same
+  rules.
 - The limits are Rack::Attack rules and follow Chatwoot's settings for it:
   with `ENABLE_RACK_ATTACK=false` there are no limits at all, and requests
   from an address on the allow-list (`127.0.0.1`, `::1` and those of
@@ -589,8 +593,8 @@ All of this is made together or not at all: the person's user, confirmed and
 without a letter; the account, named after the host, with 5 users at most and
 the person as its administrator; its website inbox, as
 [every new hosted account starts with](website-widget.md#what-a-new-hosted-account-starts-with);
-and the record. Its business hours are off, since nobody gave a time zone. The
-task answers:
+its [help center](#the-help-center-of-an-account-for-a-website), closed; and the
+record. Its business hours are off, since nobody gave a time zone. The task answers:
 
 ```
 Account 42 is made for https://example.com.
@@ -633,6 +637,29 @@ rights are not shown. A post of its Facebook Page takes a link and no product
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a
 conversation.
+
+### The help center of an account for a website
+
+Every account of a website has a help center of its own from the start (behavior
+contract
+[website-account-agent-connection](behavior/website-account-agent-connection/spec.md)).
+The store app reads the account's site when the helpdesk asks it to, and hands the
+pages over (`.../accounts/{account_id}/site-pages`, contract in
+[app-website-account.md](app-website-account.md#part-2-the-pages-of-the-site-app-to-helpdesk));
+they become published articles there. An article that a person changed, unpublished
+or deleted is never written to. Each answer leaves a line in the web process's log, by
+numbers:
+
+```
+[inclamo website accounts] account 42, site pages: 7 made, 2 left out
+```
+
+The help center is closed: the team has its articles in the dashboard, and every
+public address of it answers `404`, by its slug, on a domain of its own and in the
+chat it is attached to. A preview link of one article works for its five minutes.
+Once the account opens it, everybody can read it, as long as the account is active:
+suspending the account in the super admin console closes the help center together
+with the chat. The help centers of all other accounts are as Chatwoot serves them.
 
 ### Deleting an account on request
 
@@ -1741,7 +1768,11 @@ LIMIT 50;
   with the account while it exists: `notice_active`, `notice_suspended` or
   `notice_erased` when the app confirmed it, `notice_refused:<the app's code>`,
   `notice_no_answer`, and `notice_invalid:<why>` for a success that confirms
-  nothing (`unreadable`, `other_account`, `other_state`, `redirect`). It never
+  nothing (`unreadable`, `other_account`, `other_state`, `redirect`). The app's
+  answers with [the pages of a site](#the-help-center-of-an-account-for-a-website)
+  are `site_pages_taken`, `site_pages_unreadable` (the app could not read the site),
+  `site_pages_existed` (answered before) and `site_pages_refused`, with the account
+  too. It never
   holds an email, a name, a signature, a password link, a website
   token or a key. Rows older than 90
   days are removed once a day by `Inclamo::ProvisioningEventsCleanupJob`, on
@@ -1755,6 +1786,13 @@ LIMIT 50;
   (`mailbox_digest`), by which another spelling of it is known; the key is derived
   from `SECRET_KEY_BASE`. It is deleted with its account, whichever way that goes;
   when the user is deleted it stays without them and without the digest.
+- `inclamo_site_moves`: one row per website account, with its own help center, when
+  and by whom its site was last asked to be moved into articles, and what came of it:
+  the site's host, how many pages became what, and the paths and titles of up to 100
+  pages that were left out. `inclamo_site_articles`: one row per page of a site that
+  was made an article, with the host, the path, the article and a digest of what was
+  written; when the article is deleted the row stays without it. Both are deleted
+  with the account. The texts themselves are in Chatwoot's `articles` alone.
 - `inclamo_website_account_notices`: one row per website account, with what the
   store app confirmed of it: the account's id and creation time, the state, a
   digest of the site's address, the request under way, and when to try again. It

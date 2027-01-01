@@ -9,7 +9,9 @@ module Inclamo
     #   get        the status calls of the installation, every address's together;
     #   erasure, erasure/store
     #              the erasure requests (docs/app-store-erasure.md), for the
-    #              installation and for one store, apart from the `PUT`s.
+    #              installation and for one store, apart from the `PUT`s;
+    #   account    every request about one account of a website, apart from those
+    #              about stores (docs/app-website-account.md).
     # The removal notice joins none of them.
     #
     # Only requests that pass the gate and will be acted on are counted: a
@@ -47,6 +49,10 @@ module Inclamo
           verdict = Limits.counted(request)
           verdict.shop_domain if verdict&.count == :erasure
         end
+        Rack::Attack.throttle("#{PREFIX}account", limit: ->(_) { Provisioning.limit(:account) }, period: PERIOD) do |request|
+          verdict = Limits.counted(request)
+          verdict.account_id if verdict&.count == :account
+        end
 
         default = Rack::Attack.throttled_responder
         Rack::Attack.throttled_responder = lambda do |request|
@@ -67,7 +73,7 @@ module Inclamo
       def refuse(request)
         verdict = Gate.check(request.env)
         outcome = verdict.count == :entry ? 'entry_limited' : 'limited'
-        ProvisioningEvent.record(outcome: outcome, shop_domain: verdict.shop_domain, request_id: verdict.request_id)
+        ProvisioningEvent.record(outcome: outcome, **verdict.record)
         match = request.env['rack.attack.match_data']
         retry_after = match[:period] - (match[:epoch_time] % match[:period])
         [429, { 'content-type' => 'application/json; charset=utf-8', 'retry-after' => retry_after.to_s },

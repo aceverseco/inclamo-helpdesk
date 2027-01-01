@@ -165,6 +165,9 @@ Rails.application.config.filter_parameters |= ['invitation.email', 'invitation.n
 # whole name hides everything under it. A sign-in's `code` and `state` are
 # hidden above; the last name is the cookie its state is bound to.
 Rails.application.config.filter_parameters |= [/\Acredentials\z/, /\Ainclamo_marketplaces_sign_in\z/]
+# The pages of a website the store app hands over (docs/app-website-account.md):
+# their texts, those it left out, and which site it is. Whole names only.
+Rails.application.config.filter_parameters |= [/\Apages\z/, /\Aleft_out\z/, /\Asite_url\z/, /\Aleads_to\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 

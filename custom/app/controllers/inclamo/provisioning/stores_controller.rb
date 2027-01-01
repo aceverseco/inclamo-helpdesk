@@ -107,7 +107,7 @@ class Inclamo::Provisioning::StoresController < ActionController::API
 
   def record(outcome)
     @outcome = outcome
-    Inclamo::ProvisioningEvent.record(outcome: outcome, shop_domain: @verdict.shop_domain, request_id: @verdict.request_id)
+    Inclamo::ProvisioningEvent.record(outcome: outcome, **@verdict.record)
   end
 
   # The request met a user who never confirmed the email and made them safe:

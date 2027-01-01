@@ -8,7 +8,9 @@
 # Those that begin with `key_` are the helpdesk's own requests for a store key
 # (docs/app-store-access.md), which also name the account; so do those that
 # begin with `notice_`, its requests about a website account
-# (docs/app-website-account.md), while the account is there.
+# (docs/app-website-account.md), while the account is there, and those that begin
+# with `site_pages_`, the app's answers with the pages of its site: taken,
+# unreadable (the app could not read the site), answered before, or refused.
 # `user_claimed` stands beside the outcome of a request that met a user who
 # never confirmed the email (Inclamo::Provisioning::Claim), and names the user
 # and the store's account. It stands alone, without a store and a request id,
@@ -20,7 +22,8 @@
 class Inclamo::ProvisioningEvent < ApplicationRecord
   OUTCOMES = %w[created existed restored suspended none refused limited user_claimed
                 chat_created chat_existed chat_address_changed chat_refused
-                agent_connected agent_existed agent_refused agent_not_answered agent_disconnected agent_status].freeze
+                agent_connected agent_existed agent_refused agent_not_answered agent_disconnected agent_status
+                site_pages_taken site_pages_unreadable site_pages_existed site_pages_refused].freeze
   ERASURE_OUTCOMES = %w[erasure_scheduled erasure_cancelled erasing erased shopper_ticket_made shopper_deleted shopper_held
                         shopper_hold_lifted data_request_made data_request_answered
                         shopper_ticket_found shopper_none data_request_found data_request_none].freeze

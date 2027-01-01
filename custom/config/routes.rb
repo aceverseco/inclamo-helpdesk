@@ -43,6 +43,11 @@ if Inclamo::Provisioning.enabled?
       get 'requests', action: :counts
     end
   end
+  # The same app about an account of a website (docs/app-website-account.md):
+  # the pages of its site, to become articles.
+  scope '/inclamo/provisioning/accounts/:account_id' do
+    put 'site-pages', controller: 'inclamo/provisioning/site_pages', action: :update, format: false
+  end
 end
 
 # The page of an invitation's link, and the person's yes (Inclamo::Invitation);
