@@ -62,6 +62,22 @@ RSpec.describe 'A help center attached to the website chat', type: :request do
     expect_named(page_and_config, own, article)
   end
 
+  it 'is one of the account itself' do
+    other = account_with_site(website_url: 'https://other.example').portals.sole
+    person = account.administrators.first
+    attached = lambda do |id|
+      patch "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}", params: { portal_id: id }, headers: person.create_new_auth_token, as: :json
+      [response.status, response.parsed_body['help_center'], inbox.reload.portal_id]
+    end
+
+    answers = [other.id, other.id + 1000].map { |id| attached.call(id) && [response.status, response.body] }
+
+    expect(answers.uniq.sole).to match([422, a_string_including('Portal is invalid')])
+    expect(inbox.reload.portal).to eq(own)
+    expect(attached.call(nil)).to eq([200, nil, nil])
+    expect(attached.call(own.id)).to eq([200, { 'name' => own.name, 'slug' => own.slug }, own.id])
+  end
+
   it 'keeps the chat of an inbox without one, and the answer for an unknown chat' do
     inbox.update!(portal: nil)
     page_and_config

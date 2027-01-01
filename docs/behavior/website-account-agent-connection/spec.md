@@ -42,7 +42,7 @@ Titles and texts SHALL be 40,000 characters together at most, of 500 articles at
 
 ### Requirement: Every website account has a help center that is closed to strangers
 
-A website account SHALL have one help center from the start, closed. While it is closed, no public address SHALL show any of it: not by its slug, by a domain, in a list, in a search, or through the chat. Our preview link of one article SHALL keep working for its time. Help centers of all other accounts SHALL work as before.
+A website account SHALL have one help center from the start, closed. While it is closed, no public address SHALL show any of it: not by its slug, by a domain, in a list, in a search, or through the chat. Our preview link of one article SHALL keep working for its time, and SHALL open that article's page alone. An inbox of any account SHALL take a help center of its own account alone. Help centers of all other accounts SHALL work as before.
 
 #### Scenario: A stranger looks for the articles
 

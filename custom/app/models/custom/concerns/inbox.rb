@@ -9,12 +9,15 @@
 #   stands in is deleted: the agent is looked after (Inclamo::WebsiteChatAgentJob),
 #   so that a chat made anew has it without anybody pressing anything.
 #
+# An inbox takes a help center of its own account alone.
+#
 # Included through Chatwoot's extension hook,
 # `Inbox.include_mod_with('Concerns::Inbox')` (app/models/inbox.rb:283).
 module Custom::Concerns::Inbox
   extend ActiveSupport::Concern
 
   included do
+    validate :inclamo_help_center_of_the_account, if: :portal_id_changed?
     before_destroy :inclamo_disconnect_external_channel, prepend: true
     # Before Chatwoot takes the bot off the inbox.
     before_destroy :inclamo_see_whether_the_agent_stands_here, prepend: true
@@ -25,6 +28,11 @@ module Custom::Concerns::Inbox
   private
 
   attr_reader :inclamo_agent_stood_here
+
+  # The same for one of another account and for one that does not exist.
+  def inclamo_help_center_of_the_account
+    errors.add(:portal, :invalid) if portal_id && portal&.account_id != account_id
+  end
 
   def inclamo_disconnect_external_channel
     Inclamo::ExternalChannels.for(self)&.inbox_deleted!
