@@ -686,9 +686,11 @@ chat it is attached to. A preview link of one article works for its five minutes
 An administrator of the account opens it to everybody, and closes it, with a switch in
 Settings → AI agent; each turn leaves a line in the web process's log, `the help center
 of account 42 was opened by user 7`. What is open is read only as long as the account is
-active (see [a complaint](#a-complaint-about-an-account)). The analytics an administrator
-adds to it, such as Google's, load on a domain of its own alone, and not at the helpdesk's
-address. The help centers of all other accounts are as Chatwoot serves them.
+active (see [a complaint](#a-complaint-about-an-account)). The help centers of all other
+accounts are as Chatwoot serves them, with one exception on an installation whose accounts
+the app makes: the analytics an administrator adds to any help center, such as Google's,
+load on a domain of its own alone, and not at the helpdesk's address, which all accounts
+share.
 
 The site is moved when the account is made, and after that only when an administrator
 presses the button on that page, three times in 24 hours at most. The page says what

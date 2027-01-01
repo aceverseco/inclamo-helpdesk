@@ -183,9 +183,20 @@ RSpec.describe 'The door of a help center', type: :request do
     expect(own.reload.analytics).to eq(analytics['analytics'])
 
     others = create(:portal, config: analytics)
-    expect(opened.call(others, add_article(others))).to eq([[200, true]])
+    of_others = add_article(others)
+    expect(opened.call(others, of_others)).to eq([[200, false]])
+    # An installation of one company, without the store app.
+    with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: nil) { expect(opened.call(others, of_others)).to eq([[200, true]]) }
     host! domain
     expect(opened.call(own, article)).to eq([[200, true]])
+  end
+
+  it 'links to the site by an address alone' do
+    saved = ->(link) { create(:portal).tap { |portal| portal.update(homepage_link: link) }.errors[:homepage_link] }
+
+    expect(['https://own.example', 'own.example:8080', 'www.own.example/data:1', '/shop', '', nil].map(&saved)).to all(be_empty)
+    scripts = ['javascript:x()', ' JavaScript:x()', "java\nscript:x()", "\u0001javascript\t:x()", 'data:text/html,x', 'vbscript:x']
+    expect(scripts.map(&saved)).to all(eq(['is invalid']))
   end
 
   describe 'a link to look at one article' do

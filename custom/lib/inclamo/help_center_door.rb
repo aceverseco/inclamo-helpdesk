@@ -9,11 +9,12 @@ module Inclamo
   # while the account is active. It is asked here for every page, whichever way a
   # help center is found.
   #
-  # The analytics an administrator added to it are on the pages of its own domain
-  # alone, and not at the helpdesk's address.
-  #
   # Every other account's help centers are as Chatwoot serves them, but one whose
   # account is gone: until Chatwoot's job has removed it, nothing says whose it was.
+  #
+  # Where the accounts are made by the store app, all share the helpdesk's address:
+  # the analytics an administrator added to a help center, of any account, are on
+  # the pages of its own domain alone.
   module HelpCenterDoor
     module_function
 
@@ -63,7 +64,7 @@ module Inclamo
         return unless DomainHelper.chatwoot_domain?(request.host)
 
         portal = @portal || Portal.find_by(slug: params[:slug])
-        return unless portal && HelpCenterDoor.of_a_website?(portal.account)
+        return unless portal && (Provisioning.enabled? || HelpCenterDoor.of_a_website?(portal.account))
 
         # What is loaded for this request, not what the help center has.
         portal.config = portal.config.to_h.except('analytics')

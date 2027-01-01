@@ -5,14 +5,26 @@
 # meanwhile: Chatwoot looks which articles it has before it deletes it, and those
 # made after the look would stay, in no help center.
 #
+# The link to the site at the top of its pages is an address, and no script.
+#
 # Included through Chatwoot's extension hook,
 # `Portal.include_mod_with('Concerns::Portal')` (at the end of app/models/portal.rb).
 module Custom::Concerns::Portal
   extend ActiveSupport::Concern
 
-  included { before_destroy :inclamo_wait_for_the_move_of_the_site, prepend: true }
+  NO_ADDRESS = /\A(javascript|data|vbscript):/i
+
+  included do
+    before_destroy :inclamo_wait_for_the_move_of_the_site, prepend: true
+    validate :inclamo_homepage_is_an_address, if: :homepage_link_changed?
+  end
 
   private
+
+  # A browser leaves out the signs that are not seen.
+  def inclamo_homepage_is_an_address
+    errors.add(:homepage_link, :invalid) if homepage_link.to_s.gsub(/[[:space:][:cntrl:]]/, '').match?(NO_ADDRESS)
+  end
 
   # The move has its row locked as long as it writes.
   def inclamo_wait_for_the_move_of_the_site
