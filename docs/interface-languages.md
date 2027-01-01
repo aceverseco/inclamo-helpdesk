@@ -163,6 +163,7 @@ Where Chatwoot's Ukrainian translation uses several words for one thing, the mos
 | attachment | вкладення | |
 | reload / try again | перезавантажити / спробувати ще раз | |
 | account | обліковий запис | |
+| account of a seller at a marketplace (OLX) | акаунт | the marketplace's own word; keeps it apart from the account of the helpdesk |
 | team member / member | учасник команди / учасник | «персонал» for staff as a whole |
 | total (in a sentence) | сума | the standalone label is «Разом» |
 | SKU | артикул | |

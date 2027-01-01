@@ -220,10 +220,17 @@ first: switching comments on at Meta has an order.
 
 `INCLAMO_MARKETPLACES` in the same file names the marketplaces whose shops the
 accounts of the installation may connect, by short names separated by commas.
-This version knows one, `prom` (Prom.ua). Empty, the default, offers none, and
-there is no word for all. Unlike the variables above it does not name accounts:
+This version knows `prom` (Prom.ua) and `olx` (OLX in Ukraine). Empty, the default,
+offers none, and there is no word for all. Unlike the variables above it does not name accounts:
 it is the same for everybody. Create the containers anew after changing it, as
 above.
+
+OLX also needs `OLX_UA_CLIENT_ID` and `OLX_UA_CLIENT_SECRET`, an application OLX
+approved for you with the return address
+`https://<address of the helpdesk>/inclamo/olx/callback`. Its terms forbid passing
+the secret on, so every installation files one of its own
+([marketplaces.md](marketplaces.md), section 9). Without both variables OLX is not
+offered.
 
 Taking a marketplace out stops new connections only; the shops connected before
 stay. Read [marketplaces.md](marketplaces.md) first: this version connects shops

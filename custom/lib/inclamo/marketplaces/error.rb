@@ -22,13 +22,17 @@ module Inclamo
       class Unauthorized < Error; end
 
       # The key is good, and a right is missing. `right` names it where the
-      # adapter knows which one: a symbol, worded in the locale files.
+      # adapter knows which one: a symbol, worded in the locale files. `problem`
+      # is what the connection keeps of it: :right_missing, or
+      # :application_refused where the platform does not take the installation's
+      # application; that is its operator's to repair, and no shop is to blame.
       class Forbidden < Error
-        attr_reader :right
+        attr_reader :right, :problem
 
-        def initialize(message = nil, right: nil, **)
+        def initialize(message = nil, right: nil, problem: :right_missing, **)
           super(message, **)
           @right = right
+          @problem = problem
         end
       end
 

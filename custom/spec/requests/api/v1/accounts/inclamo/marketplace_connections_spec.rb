@@ -84,7 +84,8 @@ RSpec.describe 'Marketplace connections', type: :request do
 
       expect(shown.pluck('id')).to eq([stopped.id, gone.id])
       expect(shown.first).to eq(
-        'id' => stopped.id, 'platform' => 'prom', 'title' => 'Prom.ua', 'name' => 'Stopped Shop', 'status' => 'refused',
+        'id' => stopped.id, 'platform' => 'prom', 'country' => nil, 'title' => 'Prom.ua', 'name' => 'Stopped Shop',
+        'status' => 'refused',
         'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json, 'counterpart' => 'buyer',
         'inbox_id' => stopped.inbox_id, 'inbox_name' => stopped.inbox.name, 'credential_expires_on' => '2027-01-31',
         'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil

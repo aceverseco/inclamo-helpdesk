@@ -98,7 +98,7 @@ tags:
   - name: Shopper requests
     description: Shopify's requests about one shopper (erasure, data request). Administrators only.
   - name: Marketplace connection
-    description: The account's shops on marketplaces, connected with a key of the platform. Administrators only.
+    description: The account's shops on marketplaces, connected with a key of the platform or by signing in there. Administrators only.
   - name: TikTok Shop connection
     description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
   - name: TikTok Shop panel
@@ -3830,7 +3830,8 @@ paths:
         The inbox is the team's: it is not given to the AI agent. A shop is
         connected once on the installation: the same key is refused, and so is
         another key of the shop where the platform tells which shop a key
-        belongs to.
+        belongs to. A platform with a sign-in (`oauth`) has no key: see
+        `authorizations`.
       x-required-role: administrator
       requestBody:
         required: true
@@ -3865,7 +3866,8 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '422':
           description: |
-            Nothing was made. `platform_not_offered`; `encryption_missing`: the
+            Nothing was made. `platform_not_offered`; `authorization_needed`:
+            the platform has a sign-in in place of a key; `encryption_missing`: the
             installation cannot keep a key encrypted; `field_missing`: a field
             of the form is empty or is not a day (`field`); `key_refused`: the
             platform does not take the key; `right_missing`: it takes the key
@@ -3878,6 +3880,81 @@ paths:
                 $ref: '#/components/schemas/MarketplaceRefusal'
         '502':
           $ref: '#/components/responses/MarketplaceNoAnswer'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/authorizations:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceAuthorize
+      summary: Start connecting a shop by signing in at its platform
+      description: |
+        For a platform with a sign-in (`oauth`), such as OLX. Answers the address
+        of the platform's own page, where the seller signs in and allows the
+        access. The address carries a `state` signed for this account and
+        administrator that can be used once within 30 minutes, and the answer
+        sets an HttpOnly cookie for the return path: only the browser that
+        started can finish, while it is signed in to the helpdesk as that
+        administrator. The platform sends the browser back to the installation,
+        which reads the account, makes the connection with its inbox and returns
+        to the Marketplaces page with the result (`result`).
+
+        An account that was connected here before comes back to its earlier
+        inbox. With `connection_id` only the account of that connection is
+        taken; a platform that is no longer offered is no obstacle then.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform]
+              properties:
+                platform:
+                  type: string
+                  description: The `key` of an offered platform with a sign-in.
+                  examples: [olx]
+                country:
+                  type: ['string', 'null']
+                  description: The `code` of one of the platform's `countries`. May be left out when there is one, and with `connection_id`, whose own country counts.
+                  examples: [ua]
+                connection_id:
+                  type: ['integer', 'null']
+                  description: The connection that signs in again, whatever its status.
+      responses:
+        '200':
+          description: The address of the platform's page.
+          headers:
+            Set-Cookie:
+              description: The cookie of the return (`inclamo_marketplaces_sign_in`, HttpOnly, SameSite=Lax, path `/inclamo/{platform}/callback`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            `platform_not_offered`, also for a platform with a key;
+            `country_not_offered`: the installation has no application of the
+            platform for this country, or there are several and none was named;
+            `encryption_missing`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
 
   /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}/credentials:
     parameters:
@@ -3926,7 +4003,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           description: |
-            Nothing was changed. The codes of connecting a shop, and
+            Nothing was changed. The codes of connecting a shop
+            (`authorization_needed` for one that signs in again instead), and
             `another_shop`: the platform tells that the key belongs to another
             shop.
           content:
@@ -8007,6 +8085,15 @@ components:
         oauth:
           type: boolean
           description: Whether a shop is connected by signing in at the platform instead of a key.
+        countries:
+          type: array
+          description: Only for a platform with a sign-in, the countries it can be connected for, those whose application the installation has.
+          items:
+            type: object
+            required: [code, title]
+            properties:
+              code: {type: string, examples: [ua]}
+              title: {type: string, examples: [OLX.ua]}
         credential_fields:
           type: array
           description: The form for a key.
@@ -8038,7 +8125,7 @@ components:
       description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, status, problem, problem_at, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8048,7 +8135,11 @@ components:
           examples: [Prom.ua]
         name:
           type: string
-          description: The shop's name, as the administrator gave it.
+          description: The shop's name, as the administrator gave it, or the platform where the seller signed in.
+        country:
+          type: ['string', 'null']
+          description: The country's site the shop is on, for a platform with one in each country; null elsewhere.
+          examples: [ua]
         status:
           type: string
           enum: [connected, refused, disconnected]
@@ -8075,7 +8166,7 @@ components:
       properties:
         error:
           type: string
-          enum: [platform_not_offered, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing]
+          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing]
         message:
           type: string
           description: A sentence for the administrator, in the account's language or the one the member chose instead.

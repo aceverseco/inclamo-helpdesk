@@ -19,10 +19,12 @@ describe('marketplace calls', () => {
     marketplacesApi.connect({ platform: 'prom', name: 'Example Lamps', ...key });
     marketplacesApi.replaceKey(5, key);
     marketplacesApi.disconnect(5);
+    marketplacesApi.authorize({ platform: 'olx', country: 'ua' });
 
     expect(helpdesk.get.mock.calls[0][0]).toMatch(/\/inclamo\/marketplaces\/connections$/);
     expect(helpdesk.writes()).toEqual([
       ['post', 'marketplaces/connections', { platform: 'prom', name: 'Example Lamps', ...key }],
+      ['post', 'marketplaces/authorizations', { platform: 'olx', country: 'ua' }],
       ['put', 'marketplaces/connections/5/credentials', key],
       ['delete', 'marketplaces/connections/5'],
     ]);

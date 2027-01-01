@@ -2,9 +2,12 @@
 
 # The account's shops on marketplaces (capability marketplace-connection):
 # administrators list them, connect one with a key of its platform, give it
-# another key and disconnect it. No answer carries a key or a part of one.
+# another key and disconnect it. A shop of a platform with a sign-in is
+# connected through MarketplaceAuthorizationsController. No answer carries a key
+# or a part of one.
 class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Accounts::BaseController
   include ::Inclamo::RequireAdministrator
+  include Api::V1::Accounts::Inclamo::MarketplaceAnswers
 
   require_administrator 'inclamo.marketplaces.errors.forbidden'
 
@@ -50,10 +53,6 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
 
   private
 
-  def connections
-    ::Inclamo::MarketplaceConnection.where(account_id: Current.account.id)
-  end
-
   def connection
     connections.find(params[:id])
   end
@@ -72,8 +71,13 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
     (::Inclamo::Marketplaces.keys & (offered + records.map(&:platform))).map do |key|
       adapter = ::Inclamo::Marketplaces.adapter_class(key)
       { key: key, title: adapter.title, offered: offered.include?(key), counterpart: adapter.counterpart, oauth: adapter.oauth?,
-        credential_fields: adapter.credential_fields.map { |field| field.to_h.slice(:name, :kind, :secret, :required) } }
+        credential_fields: adapter.credential_fields.map { |field| field.to_h.slice(:name, :kind, :secret, :required) } }.merge(countries(adapter))
     end
+  end
+
+  # Where a seller can sign in, for a platform with a sign-in.
+  def countries(adapter)
+    adapter.oauth? ? { countries: adapter.countries.map(&:to_h) } : {}
   end
 
   # `adapter` is nil for a platform this version does not know.
@@ -81,7 +85,7 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
     adapter = ::Inclamo::Marketplaces.adapter_class(record.platform)
     {
       id: record.id, platform: record.platform, title: adapter&.title || record.platform, name: record.name,
-      status: record.status, problem: record.problem, problem_at: record.problem_at, counterpart: adapter&.counterpart,
+      country: record.country, status: record.status, problem: record.problem, problem_at: record.problem_at, counterpart: adapter&.counterpart,
       inbox_id: record.inbox_id, inbox_name: record.inbox&.name, credential_expires_on: entered_day(record, adapter),
       connected_at: record.connected_at, disconnected_at: record.disconnected_at, last_success_at: record.last_success_at
     }
@@ -91,20 +95,5 @@ class Api::V1::Accounts::Inclamo::MarketplaceConnectionsController < Api::V1::Ac
   # administrator's: only a day he can enter is shown.
   def entered_day(record, adapter)
     record.credential_expires_on if adapter&.credential_fields&.any? { |field| field.kind == :date }
-  end
-
-  # Called inside the action, where the account's language is still set.
-  def refuse(refusal, platform)
-    words = { platform: ::Inclamo::Marketplaces.adapter_class(platform)&.title }
-    words[:right] = right_name(platform, refusal.right) if refusal.code == :right_missing
-    words[:field] = I18n.t("inclamo.marketplaces.fields.#{refusal.field}", default: refusal.field) if refusal.field
-    render json: { error: refusal.code, message: I18n.t("inclamo.marketplaces.errors.#{refusal.code}", **words),
-                   right: words[:right], field: refusal.field }.compact,
-           status: refusal.code == :no_answer ? :bad_gateway : :unprocessable_entity
-  end
-
-  # The right as the platform's cabinet calls it.
-  def right_name(platform, right)
-    I18n.t("inclamo.marketplaces.rights.#{platform}.#{right || 'other'}", default: :'inclamo.marketplaces.rights.other')
   end
 end

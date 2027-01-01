@@ -98,11 +98,14 @@ export default [
   },
   {
     name: MARKETPLACES_ROUTE,
+    // A marketplace's own sign-in comes back to this address, through the helpdesk.
     path: 'marketplaces',
     label: () => t('MARKETPLACES.TITLE'),
     icon: 'i-lucide-store',
     component: () => import('./components/MarketplacesPage.vue'),
     permissions: ['administrator'],
+    // As TikTok Shop's page, this one takes the result of a sign-in out of its address.
+    meta: { reuseOnQueryChange: true },
     // Offered where the operator has named a marketplace, or a shop is still
     // connected to one named before.
     visible: () => window.globalConfig?.INCLAMO_MARKETPLACES === true,

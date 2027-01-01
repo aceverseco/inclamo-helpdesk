@@ -32,8 +32,18 @@ module Inclamo
       # Whose key it is, as far as the platform tells.
       Identity = Data.define(:external_account_id, :name, :expires_at)
 
-      # What a sign-in or a renewal gave.
-      Tokens = Data.define(:credentials, :expires_at, :renewal_expires_at)
+      # A country a platform with a sign-in is offered for: "ua", "OLX.ua".
+      Country = Data.define(:code, :title)
+
+      # What a sign-in or a renewal gave. `expires_at` is nil where the platform
+      # did not say when the token ends.
+      Tokens = Data.define(:credentials, :expires_at, :renewal_expires_at) do
+        # Never prints a token.
+        def inspect
+          "#<#{self.class.name} expires_at=#{expires_at.inspect} renewal_expires_at=#{renewal_expires_at.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
 
       # One reading of a feed. Not `complete`: ask again with the new cursor.
       Page = Data.define(:threads, :cursor, :complete)

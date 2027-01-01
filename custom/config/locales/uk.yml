@@ -23,6 +23,8 @@ uk:
       errors:
         forbidden: Лише адміністратор може бачити й змінювати підключені магазини на маркетплейсах.
         platform_not_offered: Цей маркетплейс не можна підключити в цьому хелпдеску.
+        country_not_offered: "%{platform} цієї країни тут недоступний."
+        authorization_needed: "%{platform} підключають через вхід на самому сайті, а не ключем."
         key_refused: "%{platform} не приймає цей ключ. Він неправильний або застарів."
         right_missing: Ключ працює, але не має доступу до чатів. Відкрийте йому «%{right}» у кабінеті.
         no_answer: "%{platform} не відповідає. Спробуйте за кілька хвилин."
@@ -32,6 +34,10 @@ uk:
         field_missing: Заповніть «%{field}».
       send_errors:
         not_built: "Звідси відповіді на %{platform} ще не надсилаються, тому цю відповідь не надіслано. Відповідайте в кабінеті самого маркетплейсу."
+      callback:
+        title: Маркетплейси
+        unknown_state: Цей вхід почали не з хелпдеску, або адресу змінили. Відкрийте в хелпдеску «Налаштування», потім «Маркетплейси» й почніть звідти.
+        open_helpdesk: Відкрити хелпдеск
     # The name of a TikTok Shop buyer's contact when TikTok names none
     # (Inclamo::TiktokShop::Mapping), as custom/config/locales/en.yml has it.
     tiktok_shop:

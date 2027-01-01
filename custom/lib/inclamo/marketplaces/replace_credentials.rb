@@ -13,6 +13,9 @@ module Inclamo
     # - Without a key, a connected shop only gets the day its key ends, and the
     #   platform is not asked.
     #
+    # `save` alone does the same for an account that signed in at its platform
+    # again (SignIn), which was asked there.
+    #
     # Answers the connection, or raises Refusal. A shop somebody disconnected
     # while the platform was asked stays disconnected, and the key is not kept:
     # the disconnection is the later word. A connection that was deleted with its
@@ -36,6 +39,7 @@ module Inclamo
       def call
         # A platform this version does not know, after a return to an earlier one.
         raise Refusal, :platform_not_offered unless Marketplaces.adapter_class(@connection.platform)
+        raise Refusal, :authorization_needed if Marketplaces.adapter_class(@connection.platform).oauth?
 
         key = EnteredKey.new(platform: @connection.platform, credentials: @credentials, expires_on: @expires_on)
         return change_day(key) if key.empty? && key.dated? && @day_given && @connection.connected?
@@ -43,16 +47,7 @@ module Inclamo
         save(key, key.check!)
       end
 
-      private
-
-      # Somebody may have disconnected the shop meanwhile: then there is no key
-      # the day could belong to.
-      def change_day(key)
-        day = key.expires_on
-        @connection.with_lock { @connection.update!(credential_expires_on: day) if @connection.connected? }
-        @connection
-      end
-
+      # `key`: an EnteredKey or a GrantedAccess the platform took.
       def save(key, identity)
         now = Time.current
         Refusal.when_taken do
@@ -67,6 +62,16 @@ module Inclamo
             @connection.make_feeds_due!
           end
         end
+        @connection
+      end
+
+      private
+
+      # Somebody may have disconnected the shop meanwhile: then there is no key
+      # the day could belong to.
+      def change_day(key)
+        day = key.expires_on
+        @connection.with_lock { @connection.update!(credential_expires_on: day) if @connection.connected? }
         @connection
       end
 

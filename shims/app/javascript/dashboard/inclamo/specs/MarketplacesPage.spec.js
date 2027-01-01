@@ -1,5 +1,6 @@
 // Settings → Marketplaces: what each shop of the list says and offers, in both
-// languages. Connecting and changing a key: MarketplaceConnectDialog.spec.js.
+// languages. Connecting and changing a key: MarketplaceConnectDialog.spec.js; a
+// marketplace with a sign-in of its own: MarketplaceSignIn.spec.js.
 import { emitter } from 'shared/helpers/mitt';
 import settingsPages from '../settingsPages';
 import { setLanguage } from '../i18n';

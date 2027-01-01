@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'open3'
 require Rails.root.join('custom/spec/support/marketplace_test_adapter')
 
 RSpec.describe Inclamo::Marketplaces do
@@ -30,6 +31,30 @@ RSpec.describe Inclamo::Marketplaces do
       3.times { expect(offered('prom,market-of-this-example')).to eq(['prom']) }
 
       expect(Rails.logger).to have_received(:warn).with(/INCLAMO_MARKETPLACES names "market-of-this-example"/).once
+    end
+
+    it 'leaves out a platform whose application is not set, or only half of it, and logs it once' do
+      described_class.instance_variable_get(:@reported).delete('olx')
+      allow(Rails.logger).to receive(:warn)
+
+      [{}, { OLX_UA_CLIENT_ID: '200001' }, { OLX_UA_CLIENT_SECRET: 'olx-secret-for-specs' }].each do |half|
+        with_modified_env(OLX_UA_CLIENT_ID: nil, OLX_UA_CLIENT_SECRET: nil, **half) { expect(offered('olx,prom')).to eq(['prom']) }
+      end
+      with_modified_env(OLX_UA_CLIENT_ID: '200001', OLX_UA_CLIENT_SECRET: 'olx-secret-for-specs') { expect(offered('prom,olx')).to eq(%w[olx prom]) }
+
+      expect(Rails.logger).to have_received(:warn).with(/INCLAMO_MARKETPLACES names "olx", whose application is not set/).once
+      expect(Rails.logger).not_to have_received(:warn).with(/olx-secret/)
+    end
+
+    # In a process of its own, because this one has started already.
+    it 'is gone through once at the start, so that the log names what is left out before anybody opens a page' do
+      start = 'require "./config/application"; Rails.application.config.logger = Logger.new($stdout); Rails.application.initialize!'
+      half = { 'RAILS_ENV' => 'test', 'INCLAMO_MARKETPLACES' => 'olx,prom', 'OLX_UA_CLIENT_ID' => '200001', 'OLX_UA_CLIENT_SECRET' => nil }
+
+      written, status = Open3.capture2e(half, RbConfig.ruby, '-e', start, chdir: Rails.root.to_s)
+
+      expect(status).to be_success, written
+      expect(written.scan(/INCLAMO_MARKETPLACES names .*/)).to match([/\AINCLAMO_MARKETPLACES names "olx", whose application is not set/])
     end
   end
 
@@ -76,6 +101,24 @@ RSpec.describe Inclamo::Marketplaces do
       expect([digest(nil), digest({}), digest({ 'token' => ' ' }), digest({ 'other' => '1' })]).to all(be_nil)
       expect(digest({ 'token' => 'key-for-specs' }, platform: 'no-such-market')).to be_nil
     end
+  end
+
+  it 'knows an account by its number at the platform, without showing it' do
+    one = described_class.account_digest('olx', 'ua:4501')
+
+    expect(one).to match(/\A\h{64}\z/).and eq(described_class.account_digest('olx', 'ua:4501'))
+    expect([one, described_class.account_digest('olx', 'ua:4502'), described_class.account_digest('prom', 'ua:4501')].uniq.size).to eq(3)
+    expect(described_class.credential_digest('olx', { 'access_token' => 'x' })).to be_nil
+  end
+
+  it 'is come back to at an address of the installation' do
+    ['https://helpdesk.example.com', ' https://helpdesk.example.com/ '].each do |address|
+      with_modified_env(FRONTEND_URL: address) do
+        expect(described_class.return_url('olx')).to eq('https://helpdesk.example.com/inclamo/olx/callback')
+      end
+    end
+    expect(Rails.application.routes.recognize_path('/inclamo/olx/callback'))
+      .to eq(controller: 'inclamo/marketplaces/callbacks', action: 'show', platform: 'olx')
   end
 
   it 'has no address of a stand-in outside the end-to-end environment' do

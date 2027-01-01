@@ -1,9 +1,10 @@
 // The marketplaces' side of the end-to-end tests: the stand-in of
 // e2e/stand-in-marketplaces/server.mjs, which answers the helpdesk's calls with
 // the shops and dialogs a test gives it, meets them otherwise when it is told
-// to, and tells what the helpdesk asked and sent. And the parts of the stack of
-// e2e/marketplaces that only its tests know: its second account and the
-// helpdesk process that offers no platform.
+// to, and tells what the helpdesk asked and sent; and OLX's sign-in page, which
+// the browser is sent to and which is answered here, never opened. And the
+// parts of the stack of e2e/marketplaces that only its tests know: its second
+// account and the helpdesk process that offers no platform.
 import { randomBytes } from 'node:crypto';
 import { signIn } from './helpdesk.mjs';
 
@@ -59,6 +60,62 @@ export const marketplace = key => {
 };
 
 export const prom = marketplace('prom');
+
+// OLX, where a shop is a seller's OLX account: nobody has a key, the seller
+// signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
+// a rule of `next` may name OLX's own refusal as its `error`.
+export const olx = {
+  ...marketplace('olx'),
+  // An OLX account: { id, name }. OLX tells its email and phone too, made up
+  // unless { email, phone } are given.
+  shop: (options = {}) => control('POST', 'olx/shops', options),
+  // The seller opened `url`, the address the helpdesk sent him to, signed in as
+  // `shopId` and allowed the access: { location }, the address OLX sends the
+  // browser back to. Options: `scope` for less than was asked, `code` 'used' or
+  // 'ended' for one OLX takes no more, `decline: true` for a seller who did not
+  // allow it and needs no `shopId`. An address OLX would not accept throws.
+  authorize: (url, shopId, options = {}) => control('POST', 'olx/authorize', { url, shop: shopId, ...options }),
+  // Changes the access the seller has given: { expires_in: 0 } ends its token
+  // now, { refresh: 'new' } brings a new refresh token at the next renewal,
+  // { refresh: 'ended' } leaves nothing to renew with, { scope: 'v2 read' }
+  // narrows it, { removed: true } is the application removed at OLX.
+  access: (shopId, fields) => control('POST', 'olx/access', { shop: shopId, ...fields }),
+  // What the helpdesk may show nobody: { application, codes, tokens }, its
+  // application's secret and every code and token given to the account.
+  secrets: shopId => control('POST', 'olx/secrets', { shop: shopId }),
+  // The helpdesk's application at OLX: 'active', 'inactive' or 'new_secret'.
+  application: state => control('POST', 'olx/application', { state }),
+  // The seller opened the chat in the OLX app: all of it is read.
+  open: thread => control('POST', 'olx/open', { thread }),
+  // No rules, the usual settings, and the application in order.
+  reset: async () => {
+    await olx.next();
+    return control('POST', 'olx/reset', {});
+  },
+};
+
+// OLX's sign-in page, at OLX or at the stand-in that stands for its site.
+export const OLX_SIGN_IN = /^(?:https:\/\/www\.olx\.ua|https?:\/\/[^/]+\/olx)\/oauth\/authorize\/?\?/;
+
+// The next visit of `page` to OLX's sign-in page is the seller `shopId` signing
+// in there and allowing the access (or not, with `decline`): the browser is
+// sent on to the address OLX returns to, once. Nothing reaches OLX. Options are
+// those of `olx.authorize`.
+export async function sellerSignsIn(page, shopId, options = {}) {
+  await page.route(
+    OLX_SIGN_IN,
+    async route => {
+      const { location } = await olx.authorize(route.request().url(), shopId, options);
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: `<!DOCTYPE html><title>OLX</title><script>location.replace(${JSON.stringify(location)});</script>`,
+      });
+    },
+    { times: 1 }
+  );
+}
+export const sellerDeclines = page => sellerSignsIn(page, undefined, { decline: true });
 
 // A shop with dialogs of `buyers` different buyers, which is what tells whose
 // key it is on Prom: { id, name, key, threads }.

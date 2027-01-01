@@ -1,31 +1,40 @@
 <script setup>
 // Settings → Marketplaces: the account's shops on the marketplaces this helpdesk
 // offers (capability marketplace-connection). A shop is connected with a key
-// made in the marketplace's cabinet, and gets an inbox of its own. A shop of a
-// marketplace that is offered no longer stays here and can be managed. Who
-// answers in the inbox is not this page's matter.
+// made in the marketplace's cabinet, or by signing in at the marketplace, and
+// gets an inbox of its own. A sign-in leaves this page and comes back to it with
+// its result in the address. A shop of a marketplace that is offered no longer
+// stays here and can be managed. Who answers in the inbox is not this page's
+// matter.
 import { computed, nextTick, onActivated, onDeactivated, onMounted, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { useAlert } from 'dashboard/composables';
 import { useStore } from 'dashboard/composables/store';
 import MarketplaceConnectDialog from './MarketplaceConnectDialog.vue';
+import MarketplaceSignInDialog from './MarketplaceSignInDialog.vue';
 import { Button } from '../ui/button';
-import { dayText, endNotice, explain, explainProblem, keyAction, marketplacesApi } from '../marketplaces';
-import { t } from '../i18n';
+import { dayText, endNotice, explain, explainProblem, keyAction, marketplacesApi, signInResult, takeSignIn } from '../marketplaces';
+import { has, t } from '../i18n';
 
 const CONFIRM_TITLE_ID = 'inclamo-marketplaces-confirm-title';
 const DOTS = { connected: 'bg-n-teal-9', refused: 'bg-n-ruby-9', disconnected: 'bg-n-slate-8' };
 
 const store = useStore();
+const route = useRoute();
+const router = useRouter();
 const page = ref(null);
 const loading = ref(true);
 const failed = ref(false);
-// What the last action came to.
+// What the last action came to; `undone` is a sign-in that connected nothing.
 const done = ref('');
+const undone = ref('');
+const notice = ref(null);
 const root = ref(null);
 const keyDialog = ref(null);
+const signInDialog = ref(null);
 const confirmDialog = ref(null);
 const confirmFrame = ref(null);
 const leaving = ref(null);
@@ -36,12 +45,28 @@ let reads = 0;
 const connections = computed(() => page.value?.connections || []);
 const platforms = computed(() => page.value?.platforms || []);
 const encrypted = computed(() => Boolean(page.value?.encryption_configured));
-const offers = computed(() => platforms.value.some(platform => platform.offered));
+const offered = computed(() => platforms.value.filter(platform => platform.offered));
+const withKey = computed(() => platforms.value.filter(platform => !platform.oauth));
+const withSignIn = computed(() => offered.value.filter(platform => platform.oauth));
 const platformOf = connection => platforms.value.find(({ key }) => key === connection.platform);
 // Whether its marketplace is still offered or not. A key cannot be kept without
-// encryption, nor asked for without the fields of a marketplace this version knows.
-const takesKey = connection => encrypted.value && Boolean(platformOf(connection));
+// encryption, nor asked for without the fields of a marketplace this version
+// knows; a sign-in needs the marketplace's site of that country.
+const canReturn = connection => {
+  const platform = platformOf(connection);
+  if (!encrypted.value || !platform) return false;
+  return !platform.oauth || platform.countries.some(({ code }) => code === connection.country);
+};
 const idOf = (connection, part) => `inclamo-marketplaces-${connection.id}-${part}`;
+const stopped = connection => {
+  if (!canReturn(connection)) return t('MARKETPLACES.STOPPED.PLAIN');
+  return t(platformOf(connection).oauth ? 'MARKETPLACES.SIGN_IN.STOPPED' : 'MARKETPLACES.STOPPED.RETURN');
+};
+// How to end the access on the platform's side, where disconnecting here does not.
+const platformSide = computed(() => {
+  const key = `MARKETPLACES.PLATFORMS.${leaving.value?.platform}.DISCONNECTING`;
+  return has(key) ? t(key) : '';
+});
 
 // Of two readings under way only the later one counts.
 const load = async () => {
@@ -68,13 +93,47 @@ const connected = async (connection, outcome) => {
   await load();
 };
 
-const askForKey = connection => {
+const forgetNotices = () => {
   done.value = '';
+  undone.value = '';
+};
+
+const askForKey = connection => {
+  forgetNotices();
   keyDialog.value.open(connection);
+};
+const askToSignIn = (platform, connection) => {
+  forgetNotices();
+  signInDialog.value.open(platform, connection);
+};
+const renew = connection => {
+  const platform = platformOf(connection);
+  if (platform.oauth) askToSignIn(platform, connection);
+  else askForKey(connection);
+};
+
+// The browser is back from a marketplace's sign-in. The page has been loaded
+// anew, so nothing has the focus: it goes to the notice, above the buttons that
+// start again. The notice comes after the list, into a place that is there
+// already, or a screen reader would miss it.
+const showSignInResult = async () => {
+  // Gone, too, when the administrator has left for another page meanwhile.
+  const code = route.query.result;
+  if (!code) return;
+  const signIn = takeSignIn();
+  const shop = connections.value.find(({ id }) => id === signIn.connection_id);
+  const result = signInResult(code, { platform: signIn.title || platforms.value.find(({ oauth }) => oauth)?.title, shop: shop?.name });
+  await nextTick();
+  if (result?.ok) done.value = result.text;
+  else undone.value = result?.text || '';
+  await nextTick();
+  notice.value?.focus();
+  // Shown once: a reload does not repeat it.
+  router.replace({ query: {} });
 };
 
 const askToDisconnect = async connection => {
-  done.value = '';
+  forgetNotices();
   disconnectError.value = '';
   leaving.value = connection;
   confirmDialog.value.open();
@@ -97,7 +156,7 @@ const disconnect = async () => {
     await load();
     await nextTick();
     // The button that was pressed is gone.
-    if (waited) (document.getElementById(idOf(connection, 'key')) || root.value)?.focus();
+    if (waited) (document.getElementById(idOf(connection, 'renew')) || root.value)?.focus();
   } catch (error) {
     const reason = explain(error, platformOf(connection));
     if (leaving.value === connection) disconnectError.value = reason;
@@ -108,12 +167,15 @@ const disconnect = async () => {
   }
 };
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  showSignInResult();
+});
 // The settings frame keeps the page while another one is open: an inbox deleted
 // there takes its shop along.
 onActivated(() => loading.value || load());
 onDeactivated(() => {
-  done.value = '';
+  forgetNotices();
   confirmDialog.value?.close();
 });
 </script>
@@ -131,13 +193,21 @@ onDeactivated(() => {
         </div>
         <!-- Always there, so that a screen reader hears what appears in it. -->
         <div role="status" :class="{ 'mb-4': done }">
-          <p v-if="done" class="mb-0 break-words rounded-lg bg-n-teal-3 px-3 py-2.5 leading-5 text-n-teal-11" data-testid="inclamo-marketplaces-done">{{ done }}</p>
+          <p v-if="done" ref="notice" tabindex="-1" class="mb-0 break-words rounded-lg bg-n-teal-3 px-3 py-2.5 leading-5 text-n-teal-11 outline-none" data-testid="inclamo-marketplaces-done">{{ done }}</p>
+        </div>
+        <div role="alert" :class="{ 'mb-4': undone }">
+          <p v-if="undone" ref="notice" tabindex="-1" class="mb-0 break-words rounded-lg bg-n-ruby-3 px-3 py-2.5 leading-5 text-n-ruby-11 outline-none" data-testid="inclamo-marketplaces-undone">{{ undone }}</p>
         </div>
 
         <div v-if="page" class="flex flex-col gap-4" data-testid="inclamo-marketplaces-page">
           <p v-if="!encrypted" class="mb-0 rounded-lg bg-n-ruby-3 px-3 py-2.5 leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-no-encryption">{{ t('MARKETPLACES.ERRORS.encryption_missing') }}</p>
-          <p v-else-if="!offers" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-not-offered">{{ t('MARKETPLACES.NOT_OFFERED') }}</p>
-          <Button v-else type="button" class="self-start" data-testid="inclamo-marketplaces-connect" @click="askForKey()">{{ t('MARKETPLACES.CONNECT') }}</Button>
+          <p v-else-if="!offered.length" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-not-offered">{{ t('MARKETPLACES.NOT_OFFERED') }}</p>
+          <div v-else class="flex flex-wrap gap-2">
+            <Button v-if="withKey.some(platform => platform.offered)" type="button" data-testid="inclamo-marketplaces-connect" @click="askForKey()">{{ t('MARKETPLACES.CONNECT') }}</Button>
+            <Button v-for="platform in withSignIn" :key="platform.key" type="button" :data-testid="`inclamo-marketplaces-connect-${platform.key}`" @click="askToSignIn(platform)">
+              {{ t(`MARKETPLACES.PLATFORMS.${platform.key}.CONNECT`) }}
+            </Button>
+          </div>
 
           <p v-if="!connections.length" class="mb-0 text-n-slate-11" data-testid="inclamo-marketplaces-none">{{ t('MARKETPLACES.NONE') }}</p>
           <ul v-else class="reset-base m-0 list-none divide-y divide-n-weak rounded-lg p-0 outline outline-1 outline-n-weak">
@@ -159,8 +229,8 @@ onDeactivated(() => {
                     {{ t(`MARKETPLACES.STATUS.${connection.status}`) }}
                   </span>
                 </div>
-                <p v-if="connection.status === 'refused'" class="mb-0 max-w-2xl break-words leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection) }}</p>
-                <p v-else-if="connection.status === 'disconnected'" class="mb-0 max-w-2xl leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-stopped">{{ t(takesKey(connection) ? 'MARKETPLACES.STOPPED.RETURN' : 'MARKETPLACES.STOPPED.PLAIN') }}</p>
+                <p v-if="connection.status === 'refused'" class="mb-0 max-w-2xl break-words leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-problem">{{ explainProblem(connection, platformOf(connection)) }}</p>
+                <p v-else-if="connection.status === 'disconnected'" class="mb-0 max-w-2xl leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-stopped">{{ stopped(connection) }}</p>
                 <template v-else>
                   <p v-if="endNotice(connection.credential_expires_on)" class="mb-0 max-w-2xl rounded-lg bg-n-amber-3 px-3 py-2 leading-5" data-testid="inclamo-marketplaces-ends">{{ endNotice(connection.credential_expires_on) }}</p>
                   <p v-if="connection.credential_expires_on" class="mb-0 leading-5 text-n-slate-11" data-testid="inclamo-marketplaces-valid-until">
@@ -179,15 +249,15 @@ onDeactivated(() => {
               </div>
               <div class="flex shrink-0 flex-wrap gap-2">
                 <Button
-                  v-if="takesKey(connection)"
-                  :id="idOf(connection, 'key')"
+                  v-if="canReturn(connection)"
+                  :id="idOf(connection, 'renew')"
                   type="button"
                   size="sm"
                   :variant="connection.status === 'refused' ? 'default' : 'outline'"
                   class="border-solid"
-                  :aria-labelledby="`${idOf(connection, 'key')} ${idOf(connection, 'name')}`"
-                  data-testid="inclamo-marketplaces-key"
-                  @click="askForKey(connection)"
+                  :aria-labelledby="`${idOf(connection, 'renew')} ${idOf(connection, 'name')}`"
+                  :data-testid="`inclamo-marketplaces-${platformOf(connection).oauth ? 'sign-in-again' : 'key'}`"
+                  @click="renew(connection)"
                 >
                   {{ keyAction(connection, platformOf(connection)) }}
                 </Button>
@@ -210,11 +280,13 @@ onDeactivated(() => {
         </div>
       </div>
 
-      <MarketplaceConnectDialog ref="keyDialog" :platforms="platforms" @done="connected" @unsure="load" />
+      <MarketplaceConnectDialog ref="keyDialog" :platforms="withKey" @done="connected" @unsure="load" />
+      <MarketplaceSignInDialog ref="signInDialog" @refused="load" />
       <Dialog ref="confirmDialog" width="md" :show-cancel-button="false" :show-confirm-button="false" @confirm="disconnect" @close="leaving = null">
         <div v-if="leaving" ref="confirmFrame" class="flex flex-col gap-3 text-sm text-n-slate-12" data-testid="inclamo-marketplaces-confirm">
           <h3 :id="CONFIRM_TITLE_ID" class="m-0 break-words text-base font-semibold">{{ t('MARKETPLACES.CONFIRM.TITLE', { shop: leaving.name }) }}</h3>
           <p class="mb-0 leading-5">{{ t('MARKETPLACES.CONFIRM.TEXT') }}</p>
+          <p v-if="platformSide" class="mb-0 leading-5" data-testid="inclamo-marketplaces-confirm-platform">{{ platformSide }}</p>
           <p v-if="disconnectError" role="alert" class="mb-0 break-words rounded-lg bg-n-ruby-3 px-3 py-2.5 leading-5 text-n-ruby-11" data-testid="inclamo-marketplaces-confirm-error">{{ disconnectError }}</p>
           <div class="flex flex-wrap justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" data-testid="inclamo-marketplaces-confirm-no" @click="confirmDialog.close()">{{ t('MARKETPLACES.CONFIRM.NO') }}</Button>

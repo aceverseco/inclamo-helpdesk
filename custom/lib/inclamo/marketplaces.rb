@@ -5,7 +5,8 @@ module Inclamo
   # marketplace-connection): each has a connection with its key
   # (Inclamo::MarketplaceConnection) and an API inbox of its own. What differs
   # between the platforms is in their adapters; everything else here names no
-  # platform.
+  # platform. A platform with a sign-in in place of a key (Adapter.oauth?) is
+  # connected by SignIn, and its access is renewed by with_fresh_token.
   #
   # The operator names the platforms offered for connection in
   # INCLAMO_MARKETPLACES. Shops connected before go on without it.
@@ -13,10 +14,15 @@ module Inclamo
     # The platforms this version knows, in alphabetical order. By name, so that
     # a code reload leaves no stale class here.
     ADAPTERS = {
+      'olx' => 'Inclamo::Marketplaces::Adapters::Olx',
       'prom' => 'Inclamo::Marketplaces::Adapters::Prom'
     }.freeze
 
     DIGEST_PURPOSE = 'inclamo-marketplace-credential'
+
+    # Where a platform sends the browser back after a sign-in. The address is
+    # also entered in the application at the platform; config/routes.rb draws it.
+    RETURN_PATH = '/inclamo/%<platform>s/callback'
 
     @reported = Concurrent::Set.new
 
@@ -27,11 +33,14 @@ module Inclamo
 
       # The keys of the platforms offered for connection. There is no word for
       # "all": each platform is switched on knowingly. A key this version does
-      # not know is ignored, and logged once.
+      # not know is ignored, and so is a platform that lacks its application
+      # here; each is logged once.
       def offered
         listed = ENV.fetch('INCLAMO_MARKETPLACES', '').split(',').map { |key| key.strip.downcase }.compact_blank
-        (listed - keys).each { |key| report_unknown(key) }
-        keys & listed
+        (listed - keys).each { |key| report(key, 'which is not a marketplace of this version') }
+        ready, unready = (keys & listed).partition { |key| adapter_class(key).configured? }
+        unready.each { |key| report(key, 'whose application is not set, so it is not offered (docs/marketplaces.md)') }
+        ready
       end
 
       def offered?(key)
@@ -50,6 +59,14 @@ module Inclamo
         ADAPTERS.fetch(connection.platform.to_s).constantize.new(connection, purpose: purpose)
       end
 
+      # One call to the platform of a saved connection: yields its adapter. For
+      # a platform with a sign-in the access is renewed before the call when it
+      # has ended, and once more when the platform refuses it (FreshToken); the
+      # block is then run a second time, so it holds one call and nothing else.
+      def with_fresh_token(connection, purpose:, &)
+        FreshToken.new(connection, purpose: purpose).call(&)
+      end
+
       # A key as it is kept: names as strings, no space around a value that was
       # pasted, nothing empty; nil when nothing is left.
       def tidy_credentials(value)
@@ -62,10 +79,18 @@ module Inclamo
       def credential_digest(platform, credentials)
         fields = adapter_class(platform)&.credential_fields.to_a.map(&:name)
         key = tidy_credentials(credentials).to_h.slice(*fields)
-        return if key.empty?
+        digest([platform.to_s, key.sort]) if key.any?
+      end
 
-        secret = Rails.application.key_generator.generate_key(DIGEST_PURPOSE, 32)
-        OpenSSL::HMAC.hexdigest('SHA256', secret, [platform.to_s, key.sort].to_json)
+      # The same for an account that signed in: its tokens change, its number
+      # at the platform does not.
+      def account_digest(platform, external_account_id)
+        digest([platform.to_s, external_account_id.to_s])
+      end
+
+      # The whole address of RETURN_PATH on this installation.
+      def return_url(key)
+        "#{ENV.fetch('FRONTEND_URL', '').strip.chomp('/')}#{format(RETURN_PATH, platform: key)}"
       end
 
       # The address of a stand-in the end-to-end tests control, or nil. Both
@@ -76,10 +101,13 @@ module Inclamo
 
       private
 
-      def report_unknown(key)
-        return unless @reported.add?(key)
+      def digest(value)
+        secret = Rails.application.key_generator.generate_key(DIGEST_PURPOSE, 32)
+        OpenSSL::HMAC.hexdigest('SHA256', secret, value.to_json)
+      end
 
-        Rails.logger.warn("[inclamo] INCLAMO_MARKETPLACES names #{key.first(40).inspect}, which is not a marketplace of this version")
+      def report(key, trouble)
+        Rails.logger.warn("[inclamo] INCLAMO_MARKETPLACES names #{key.first(40).inspect}, #{trouble}") if @reported.add?(key)
       end
     end
   end

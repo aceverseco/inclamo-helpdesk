@@ -434,15 +434,17 @@ test('a control call that asks for something that cannot be says so', async () =
     ['threads', { shop: '1' }], ['threads', { shop: shop.id, site: 'satu' }],
     ['messages', { thread: 'nobody', text: 'Hi' }], ['messages', { thread, txt: 'Hi' }], ['messages', { thread }], ['messages', { thread, text: 'Hi', written_at: 'yesterday' }],
     ['behaviour', {}], ['behaviour', { next: [{ call: 'orders', answer: 'refuse' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'explode' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', time: 2 }] }],
+    ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', error: 'invalid_token' }] }],
     ['settings', { message_id: 'nowhere' }],
   ]) {
     const { status, body } = await control('POST', `prom/${path}`, data);
     assert.equal(status, 400, `${path} ${JSON.stringify(data)}`);
     assert.equal(typeof body.message, 'string');
   }
-  assert.deepEqual((await control('GET', 'status')).body, { platforms: ['prom'] });
-  assert.equal((await control('GET', 'olx/sent')).status, 404);
-  assert.equal((await fetch(`${url}/olx/threads`)).status, 404);
+  assert.deepEqual((await control('GET', 'status')).body, { platforms: ['olx', 'prom'] });
+  assert.equal((await control('GET', 'nowhere/sent')).status, 404);
+  assert.equal((await control('POST', 'prom/authorize', {})).status, 404);
+  assert.equal((await fetch(`${url}/nowhere/threads`)).status, 404);
 });
 
 test('the lists name a key only by its shop, and are forgotten on request', async () => {

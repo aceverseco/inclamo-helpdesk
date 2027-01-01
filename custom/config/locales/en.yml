@@ -282,6 +282,8 @@ en:
       errors:
         forbidden: Only an administrator can see and change the connected marketplace shops.
         platform_not_offered: This marketplace cannot be connected on this helpdesk.
+        country_not_offered: "%{platform} of this country is not offered here."
+        authorization_needed: "%{platform} is connected by signing in there, not with a key."
         key_refused: "%{platform} does not accept this key. It is wrong or out of date."
         right_missing: "The key works but may not read chats. Open \"%{right}\" for it in the cabinet."
         no_answer: "%{platform} does not answer. Try again in a few minutes."
@@ -293,6 +295,12 @@ en:
       # the message as its error, in the account's language.
       send_errors:
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
+      # The page of a return from a platform's sign-in that names no account, in
+      # the browser's language (Inclamo::Marketplaces::CallbacksController).
+      callback:
+        title: Marketplaces
+        unknown_state: This sign-in did not start from the helpdesk, or the address was changed. In the helpdesk, open Settings, then Marketplaces, and start there.
+        open_helpdesk: Open the helpdesk
     # TikTok Shop (docs/tiktok-shop-channel.md). buyer_name is stored as a
     # contact's name, so it is written in the account's language;
     # custom/config/locales/uk.yml has it too.

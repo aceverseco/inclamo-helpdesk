@@ -4,11 +4,16 @@
 # asks no network: `shops` says which key belongs to which shop number (nil
 # where the platform does not tell it), `failure` is raised in place of an
 # answer, `calls` holds what was asked for. Every key and number is made up.
+#
+# With `signs_in` it has a sign-in in place of a key: `sites` are the countries
+# it is offered for, `grants` says what a code brings and `renewals` what the
+# next renewals do, in turn, each Tokens (test_tokens below) or an Error to
+# raise; `shops` then goes by the access token.
 class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
   KEY = 'test'
 
   class << self
-    attr_accessor :shops, :failure, :other_side, :signs_in
+    attr_accessor :shops, :failure, :other_side, :signs_in, :sites, :grants, :renewals
     attr_reader :calls
 
     def reset!
@@ -16,6 +21,9 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
       @failure = nil
       @other_side = :buyer
       @signs_in = false
+      @sites = { 'ua' => 'Test Market UA' }
+      @grants = {}
+      @renewals = []
       @calls = []
     end
 
@@ -62,15 +70,42 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
     def oauth?
       signs_in
     end
+
+    def countries
+      return [] unless oauth?
+
+      sites.map { |code, title| Inclamo::Marketplaces::Values::Country.new(code: code, title: title) }
+    end
   end
   reset!
 
   def check
-    self.class.calls << [:check, purpose, credential('token')]
+    key = credential(self.class.oauth? ? 'access_token' : 'token')
+    self.class.calls << [:check, purpose, key]
     raise self.class.failure if self.class.failure
 
-    number = self.class.shops.fetch(credential('token')) { raise Inclamo::Marketplaces::Error::Unauthorized, 'test answered 401' }
+    number = self.class.shops.fetch(key) { raise Inclamo::Marketplaces::Error::Unauthorized, 'test answered 401' }
     Identity.new(external_account_id: number, name: nil, expires_at: nil)
+  end
+
+  def authorize_url(state)
+    "https://#{connection.country}.test-market.example/sign-in?#{{ state: state }.to_query}"
+  end
+
+  def exchange(code)
+    self.class.calls << [:exchange, connection.country, code]
+    given(self.class.grants.fetch(code) { Inclamo::Marketplaces::Error::Unauthorized.new('test answered 401') })
+  end
+
+  def renew
+    self.class.calls << [:renew, credential('refresh_token')]
+    given(self.class.renewals.shift || raise('no renewal is left'))
+  end
+
+  private
+
+  def given(result)
+    result.is_a?(StandardError) ? raise(result) : result
   end
 end
 
@@ -84,5 +119,11 @@ RSpec.shared_context 'with the test marketplace' do
     stub_const('Inclamo::Marketplaces::ADAPTERS',
                Inclamo::Marketplaces::ADAPTERS.merge('test' => 'Inclamo::Marketplaces::TestAdapter'))
     test_market.reset!
+  end
+
+  # What a sign-in or a renewal of the test marketplace gives.
+  def test_tokens(access, refresh = 'refresh-1', ends: 15.minutes.from_now, renewal_ends: 30.days.from_now)
+    Inclamo::Marketplaces::Values::Tokens.new(credentials: { 'access_token' => access, 'refresh_token' => refresh }, expires_at: ends,
+                                              renewal_expires_at: renewal_ends)
   end
 end

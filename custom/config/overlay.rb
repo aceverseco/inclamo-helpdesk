@@ -133,8 +133,9 @@ Rails.application.config.filter_parameters |= ['staff.email']
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
 # Marketplaces: the key of a shop, whatever fields the platform's form has. The
-# whole name hides everything under it.
-Rails.application.config.filter_parameters |= [/\Acredentials\z/]
+# whole name hides everything under it. A sign-in's `code` and `state` are
+# hidden above; the last name is the cookie its state is bound to.
+Rails.application.config.filter_parameters |= [/\Acredentials\z/, /\Ainclamo_marketplaces_sign_in\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -182,6 +183,9 @@ end
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::Marketplaces::DashboardConfig)
 end
+# Read once at the start, so that a platform named in INCLAMO_MARKETPLACES that
+# cannot be offered is in the log before anybody looks for it.
+Rails.application.config.after_initialize { Inclamo::Marketplaces.offered }
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one
