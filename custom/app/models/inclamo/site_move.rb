@@ -55,7 +55,7 @@ class Inclamo::SiteMove < ApplicationRecord
   end
 
   def of_moment?(moment)
-    asked_at.to_i == moment.to_i
+    asked_at.present? && asked_at.to_i == moment.to_i
   end
 
   private

@@ -136,9 +136,10 @@ RSpec.describe 'The pages of a website from the store app', type: :request do
       body = answer(account, [page('/a')])
       Inclamo::SiteMove.delete_all
 
-      hand_over(account, body)
-
-      expect_answer(:conflict, error: 'move_superseded')
+      [body, body.merge(move_site: '1970-01-01T00:00:00Z')].each do |late|
+        hand_over(account, late)
+        expect_answer(:conflict, error: 'move_superseded')
+      end
       expect(titles).to eq([])
     end
 
