@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require Rails.root.join('custom/spec/support/marketplace_calls')
+require Rails.root.join('custom/spec/support/olx_chats')
 
 # Signing in at OLX as a browser goes through it: the helpdesk's own session,
 # the press of the button, and the way back from OLX, whose answers are stubbed.
@@ -29,6 +30,7 @@ RSpec.shared_context 'with OLX to sign in at' do
   end
 
   def olx_gives_tokens(answer = nil)
+    OlxChats.forget_calls
     answer ||= olx_answer({ access_token: olx_access, refresh_token: olx_refresh, expires_in: 900, token_type: 'bearer', scope: 'v2 read write' })
     stub_request(:post, 'https://www.olx.ua/api/open/oauth/token').to_return(answer)
   end

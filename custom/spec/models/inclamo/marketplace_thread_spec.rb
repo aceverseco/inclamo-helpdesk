@@ -114,7 +114,8 @@ RSpec.describe Inclamo::MarketplaceThread do
   end
 
   describe 'what the platform has got since the last reading' do
-    let(:shown) { %w[1 2 3].map { |id| Struct.new(:external_id).new(id) } }
+    let(:message) { Struct.new(:external_id, :written_at) }
+    let(:shown) { %w[1 2 3].map { |id| message.new(id, Time.current) } }
 
     before do
       create(:inclamo_marketplace_message_key, thread: thread, external_id: '1')
@@ -148,8 +149,11 @@ RSpec.describe Inclamo::MarketplaceThread do
       expect(thread.news_among(shown)).to eq(2)
     end
 
-    it 'is all that is shown while the dialog was never read' do
-      expect(create(:inclamo_marketplace_thread).news_among(shown)).to eq(3)
+    it 'is all that is shown while the dialog was never read, but for what is older than the connection' do
+      never_read = create(:inclamo_marketplace_thread)
+
+      expect(never_read.news_among(shown)).to eq(3)
+      expect(never_read.news_among([*shown, message.new('0', never_read.connection.started_at - 1)])).to eq(3)
     end
   end
 

@@ -15,6 +15,8 @@ vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ getters: {} }
 
 const ORDER = { type: 'order', id: '1047', title: null, url: 'https://my.prom.ua/cms/order/edit/1047' };
 const PRODUCT = { type: 'product', id: '88', title: 'Example Lamp', url: null };
+const ADVERT = { type: 'advert', id: '6101', title: 'Example Lamp', url: 'https://www.olx.ua/d/uk/obyavlenie/example-lamp-ID6101.html' };
+const ON_OLX = { platform: 'olx', title: 'OLX' };
 
 const show = async (subject, marketplace = {}) => {
   InclamoAPI.getPanel.mockResolvedValue({
@@ -42,6 +44,8 @@ const WORDS = {
     order: 'Prom.ua: order 1047',
     product: 'Prom.ua: product Example Lamp',
     productNumber: 'Prom.ua: product 88',
+    advert: 'OLX: advert "Example Lamp"',
+    advertNumber: 'OLX: advert 6101',
     platform_operator: "The marketplace's operator writes here, not the buyer.",
     platform_support: "The marketplace's support writes here, not the buyer.",
   },
@@ -49,6 +53,8 @@ const WORDS = {
     order: 'Prom.ua: замовлення 1047',
     product: 'Prom.ua: товар Example Lamp',
     productNumber: 'Prom.ua: товар 88',
+    advert: 'OLX: оголошення «Example Lamp»',
+    advertNumber: 'OLX: оголошення 6101',
     platform_operator: 'Тут пише оператор маркетплейсу, а не покупець.',
     platform_support: 'Тут пише підтримка маркетплейсу, а не покупець.',
   },
@@ -72,6 +78,15 @@ describe.each(Object.entries(WORDS))('the section of a marketplace conversation 
 
     clearCommerce();
     expect((await show({ ...PRODUCT, title: null })).section.text()).toBe(words.productNumber);
+  });
+
+  it('names an advert by its title and opens it, else by its number', async () => {
+    const titled = await show(ADVERT, ON_OLX);
+    expect([titled.section.text(), titled.subject.attributes('href')]).toEqual([words.advert, ADVERT.url]);
+
+    clearCommerce();
+    const deleted = await show({ ...ADVERT, title: null, url: null }, ON_OLX);
+    expect([deleted.section.text(), deleted.section.find('a').exists()]).toEqual([words.advertNumber, false]);
   });
 
   it.each(['platform_operator', 'platform_support'])('says that the buyer is not on the other side: %s', async counterpart => {

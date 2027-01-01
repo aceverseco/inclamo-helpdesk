@@ -76,6 +76,15 @@ const WORDS = {
     going: 'Opening OLX…',
     again: 'Sign in again',
     ended: 'OLX no longer lets us in: the access ran out or was taken back. New messages do not come in.',
+    troubles: {
+      address_blocked:
+        'OLX takes no requests from this server until Dec 28, 2026, 09:05 AM. The accounts stay connected, and the messages will come in afterwards.',
+      application_refused:
+        'OLX does not accept the application of this installation. Its operator has to check it. You do not need to sign in again.',
+      right_missing:
+        'OLX does not let us read the chats of this account, so messages do not come in. We keep trying. If it does not pass, sign in again.',
+      no_answer: 'OLX has not answered since Dec 28, 2026, 08:05 AM. We keep trying.',
+    },
     stopped: 'Messages do not come in. Sign in again, and they come to the same inbox.',
     left: 'Messages do not come in. The conversations stay in the inbox.',
     platformSide: 'To end the access on the OLX side too, remove this application in the settings of your OLX account.',
@@ -108,6 +117,13 @@ const WORDS = {
     going: 'Відкриваємо OLX…',
     again: 'Увійти ще раз',
     ended: 'OLX більше не дає нам доступу: він закінчився або його скасували. Нові повідомлення не надходять.',
+    troubles: {
+      address_blocked: 'До 28 груд. 2026 р., 09:05 OLX не приймає запити з цього сервера. Акаунти залишаються підключеними, повідомлення надійдуть пізніше.',
+      application_refused: 'OLX не приймає застосунок цієї системи. Його має перевірити той, хто її обслуговує. Входити на OLX ще раз не потрібно.',
+      right_missing:
+        'OLX не дозволяє нам читати чати цього акаунта, тому повідомлення не надходять. Пробуємо далі. Якщо це не мине, увійдіть ще раз.',
+      no_answer: 'OLX не відповідає з 28 груд. 2026 р., 08:05. Пробуємо далі.',
+    },
     stopped: 'Повідомлення не надходять. Увійдіть ще раз, і вони приходитимуть у ту саму вхідну скриньку.',
     left: 'Повідомлення не надходять. Розмови залишаються у вхідних.',
     platformSide: 'Щоб скасувати доступ і на боці OLX, видаліть цей застосунок у налаштуваннях акаунта OLX.',
@@ -216,6 +232,15 @@ describe.each(Object.entries(WORDS))('signing in at a marketplace (%s)', (langua
     expect([page.find('sign-in').find('h3').text(), text('sign-in-before')]).toEqual([`${words.again}: Example Workshop`, words.before]);
     // The account stays on the site of its country.
     expect([seen('country'), signIns()]).toEqual([false, [{ platform: 'olx', country: 'ua', connection_id: 7 }]]);
+  });
+
+  // By the administrator's clock, which is where the tests run.
+  it.each(Object.keys(WORDS.en.troubles))('says what is wrong with an account that stays connected, and speaks of no key: %s', async problem => {
+    const blocked = problem === 'address_blocked';
+    const times = { problem_at: blocked ? null : new Date(2026, 11, 28, 8, 5).toISOString(), problem_until: blocked ? new Date(2026, 11, 28, 9, 5).toISOString() : null };
+    await open([olxAccount({ problem, ...times })]);
+
+    expect([text('problem').replace(/\s/g, ' '), text('sign-in-again'), seen('key')]).toEqual([words.troubles[problem], words.again, false]);
   });
 
   it('offers the same to an account that is connected or was disconnected', async () => {

@@ -123,6 +123,20 @@ RSpec.describe Inclamo::Marketplaces::Budget do
 
       expect(spend).to eq([errors::EgressBlocked, 1800])
     end
+
+    # 10:00:20 and 1200 seconds: at 10:20 on a clock it is not over yet.
+    it 'is known to whoever asks for the platform, behind any address, by the minute it is over' do
+      expect(described_class.shut_out_until('test')).to be_nil
+
+      with_modified_env(INCLAMO_MARKETPLACE_EGRESS: 'second-address') { heed(blocked(1200)) }
+      heed(throttled(3600))
+      heed(blocked(600))
+
+      expect(described_class.shut_out_until('test')).to eq(Time.utc(2026, 12, 28, 10, 21))
+      expect(described_class.shut_out_until('prom')).to be_nil
+      travel_to(Time.utc(2026, 12, 28, 10, 20, 20))
+      expect(described_class.shut_out_until('test')).to be_nil
+    end
   end
 
   it 'shortens in the tests what we chose, never what the platform named' do

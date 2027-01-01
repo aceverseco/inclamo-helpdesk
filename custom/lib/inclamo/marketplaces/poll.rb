@@ -94,7 +94,7 @@ module Inclamo
           page = ask { |adapter| adapter.list(feed, cursor: cursor) }
           Listing.new(@connection, row, page, @brought).write! || throw(:over)
           @answered = true
-          row.update!(failures: 0, problem: nil, next_poll_at: Pace.poll_again_at(feed)) if row.failures.positive?
+          row.update!(failures: 0, next_poll_at: Pace.poll_again_at(feed)) if row.failures.positive?
           break if page.complete
 
           cursor = page.cursor
@@ -132,11 +132,12 @@ module Inclamo
         marker = thread.seen_marker
         reading = reading_of(thread)
         messages = unerased(thread, reading.messages)
-        raise Error::InvalidResponse, 'more was written than is shown' if reading.short && hides_some?(thread, messages, reading.short)
-
+        hides_some = reading.short && hides_some?(thread, messages, reading.short)
         learn(thread, messages, reading.buyer)
         messages_of_marker = counted(thread, messages, reading.short)
-        return put_off(id) unless file(thread, messages, reading.buyer)
+        filed = file(thread, messages, reading.buyer)
+        raise Error::InvalidResponse, 'more was written than is shown' if hides_some
+        return put_off(id) unless filed
 
         thread.read!(marker, closed: reading.closed, messages: messages_of_marker)
       rescue StandardError => e
@@ -147,13 +148,11 @@ module Inclamo
         put_off(id)
       end
 
-      # The platform wrote of something new and does not show it: the dialog goes
-      # on waiting, and the settings page names the trouble. A reply of ours is
+      # The platform wrote of something new and does not show all of it: the dialog
+      # goes on waiting, and the settings page names the trouble. A reply of ours is
       # nothing new, but it is one `more` that the platform counts.
       def hides_some?(thread, messages, more)
         Sending::OwnReplies.new(thread, Marketplaces.adapter_class(@connection.platform)).read_back!(messages)
-        return false if thread.message_keys.where(external_id: messages.map(&:external_id)).count < messages.size
-
         thread.news_among(messages) < (more == true ? 1 : more)
       end
 
@@ -259,7 +258,7 @@ module Inclamo
       # More was there than the time allowed: the next dispatcher takes the shop
       # again. A list that failed keeps its wait.
       def go_on_at_once
-        @connection.feeds.where(id: @feed_ids, problem: nil).update_all(next_poll_at: Time.current, updated_at: Time.current)
+        @connection.feeds.where(id: @feed_ids, failures: 0).update_all(next_poll_at: Time.current, updated_at: Time.current)
       end
       # rubocop:enable Rails/SkipsModelValidations
 

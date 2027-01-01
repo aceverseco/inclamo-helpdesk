@@ -50,6 +50,28 @@ RSpec.describe Inclamo::Marketplaces::Poll do
       expect(shop.reload).to have_attributes(problem: nil, problem_at: nil)
     end
 
+    # Page#problem: the platform gives the list, and a part of it not for long.
+    it 'may go on and have a trouble all the same: nothing waits for that, and it goes with the next whole page' do
+      trouble = 'other'
+      allow(market).to receive(:page).and_wrap_original do |original, feed, cursor|
+        original.call(feed, cursor).with(problem: (trouble if feed == 'orders'))
+      end
+      market.write('101:7', 'Hello')
+      # The reading has no time left when it comes to the dialog.
+      market.meanwhile[[:list, 'reviews']] = -> { allow(Process).to receive(:clock_gettime).and_return(Float::MAX) }
+
+      poll
+
+      expect(orders.reload).to have_attributes(failures: 0, problem: 'other', next_poll_at: Time.current)
+      expect(shop.reload).to have_attributes(status: 'connected', problem: 'other', problem_at: Time.current)
+      allow(Process).to receive(:clock_gettime).and_call_original
+      trouble = nil
+      travel(1.minute)
+      poll
+      expect(filed(shop)).to eq(['Hello'])
+      expect([orders.reload.problem, shop.reload.problem]).to eq([nil, nil])
+    end
+
     it 'keeps the place it was read to' do
       market.page_size = 1
       2.times { |n| market.write("101:#{n}", "Text #{n}") }
@@ -291,6 +313,28 @@ RSpec.describe Inclamo::Marketplaces::Poll do
 
       expect(dialog('101:8')).to have_attributes(waiting?: true, failures: 1)
       expect(shop.reload.problem).to eq('dialog_unreadable')
+    end
+
+    it 'is one that does not show as many new messages as there are, and has filed what it shows' do
+      poll
+      market.short = 2
+      travel(1.minute)
+      market.write('101:7', 'Shown')
+      2.times do
+        poll
+        expect(filed(shop)).to contain_exactly('101:7', '101:8', 'Shown')
+        expect(dialog('101:7')).to be_waiting
+        travel(5.minutes)
+      end
+      expect(shop.reload.problem).to eq('dialog_unreadable')
+
+      market.write('101:7', 'Shown later', at: 5.minutes.ago)
+      market.short = false
+      poll
+
+      expect(filed(shop)).to contain_exactly('101:7', '101:8', 'Shown', 'Shown later')
+      expect(dialog('101:7')).to have_attributes(waiting?: false, failures: 0)
+      expect(shop.reload.problem).to be_nil
     end
 
     it 'waits a minute, then five, then fifteen, and the others go on' do

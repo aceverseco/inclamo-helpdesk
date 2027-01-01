@@ -48,6 +48,7 @@ export const shop = (overrides = {}) => ({
   status: 'connected',
   problem: null,
   problem_at: null,
+  problem_until: null,
   problem_right: null,
   problem_dialog: null,
   counterpart: 'buyer',

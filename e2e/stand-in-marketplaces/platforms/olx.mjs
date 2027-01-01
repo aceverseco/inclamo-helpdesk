@@ -27,7 +27,8 @@
 //     for an application that is switched off and 400 for a wrong secret;
 //     invalid_token and insufficient_scope 401;
 //   - every call of the Partner API needs `Version: 2.0`, and a GET with
-//     `Content-Type: application/json` is answered 400;
+//     `Content-Type: application/json` is answered 400. A form of answer the
+//     caller does not accept is 406, and a body that is no JSON is 400;
 //   - GET /users/me, /users/{id} and /adverts/{id}, the last for the account's
 //     own adverts only;
 //   - GET /threads (advert_id, interlocutor_id, offset, limit), /threads/{id},
@@ -122,8 +123,16 @@ const SETTINGS = {
   page: 50,
   // Whether reading the messages of a chat marks them as read.
   reading: ['marks_nothing', 'marks_read'],
+  // What becomes of `offset` and `limit` for the messages of a chat, which OLX does not name.
+  message_paging: ['taken', 'ignored', 'refused'],
+  // What total_count counts: every message, or those of the other person.
+  total_count: ['all', 'received'],
+  // The status of an advert that is somebody else's or was deleted.
+  hidden_advert: [404, 403],
   // Whether the answer to a message sent holds that message.
   sent_answer: ['message', 'empty'],
+  // What becomes of the phones and links in a message sent.
+  contacts: ['kept', 'removed'],
   // The clock of created_at, which names no zone.
   zone: ['Europe/Kyiv', 'UTC'],
 };
@@ -205,6 +214,10 @@ class BadParameter extends Error {}
 const newSecret = () => randomBytes(20).toString('hex');
 const isJson = headers => /^application\/json\b/i.test(headers['content-type'] ?? '');
 const words = text => String(text).split(/\s+/).filter(Boolean);
+// Whether an `Accept` allows an answer of this type; without one everything goes.
+const accepts = (accept, type) =>
+  !accept || accept.split(',').some(one => ['*/*', `${type.split('/')[0]}/*`, type].includes(one.split(';')[0].trim().toLowerCase()));
+const withoutContacts = text => text.replace(/https?:\/\/\S+|\+?\d[\d ()-]{7,}\d/g, '***');
 
 function create({ publicUrl, now, env = {} }) {
   // One row of numbers for accounts, buyers, adverts, chats and messages: they
@@ -344,7 +357,7 @@ function create({ publicUrl, now, env = {} }) {
     uuid: thread.uuid,
     advert_id: thread.advert.id,
     interlocutor_id: thread.buyer.id,
-    total_count: thread.messages.length,
+    total_count: thread.messages.filter(({ type }) => settings.total_count === 'all' || type === 'received').length,
     unread_count: thread.messages.filter(message => !message.read).length,
     created_at: written(thread.created ?? inOrder(thread.messages)[0].at),
     is_favourite: thread.favourite,
@@ -406,9 +419,12 @@ function create({ publicUrl, now, env = {} }) {
   }
 
   function messageList(thread, query) {
+    const paged = ['offset', 'limit'].find(name => query.has(name));
+    if (paged && settings.message_paging === 'refused') throw new BadParameter(paged);
     const messages = inOrder(thread.messages);
     if (settings.message_order === 'newest') messages.reverse();
-    const answer = wrapped(page(messages, query).map(message => messageAnswer(thread, message)));
+    const asked = settings.message_paging === 'taken' ? query : new URLSearchParams();
+    const answer = wrapped(page(messages, asked).map(message => messageAnswer(thread, message)));
     if (settings.reading === 'marks_read') readAll(thread);
     return answer;
   }
@@ -438,7 +454,8 @@ function create({ publicUrl, now, env = {} }) {
     // The list `sent` tells what OLX got from each address.
     files.forEach((file, index) => file && Object.assign(sending.files[index], { name: file.name, content_type: file.content_type, size: file.bytes.length }));
     if (files.some(file => !file || !PICTURES.includes(file.content_type))) return invalid('attachments', 'This file could not be used.');
-    const message = addMessage(thread, { author: 'shop', text: body.text, files });
+    const text = settings.contacts === 'kept' ? body.text : withoutContacts(body.text);
+    const message = addMessage(thread, { author: 'shop', text, files });
     const answer = settings.sent_answer === 'message' ? wrapped(messageAnswer(thread, message, { byUuid })) : { status: 200 };
     return { ...answer, message_id: message.uuid };
   }
@@ -488,14 +505,15 @@ function create({ publicUrl, now, env = {} }) {
   }
 
   // Why the Partner API lets a call no further, or null.
-  function stopped({ method, headers }, { access, lives, body }) {
+  function stopped({ method, headers }, { call, access, lives, body }) {
     if (!headers.version) return { ...failed(400), body: { data: failed(400, 'Missing required header').body } };
     if (headers.version !== '2.0') return failed(400, 'Unknown version');
     if (method === 'GET' && isJson(headers)) return failed(400);
+    if (!accepts(headers.accept, call === 'attachment' ? 'application/octet-stream' : 'application/json')) return failed(406);
     if (!lives) return badToken();
     if (!['v2', method === 'GET' ? 'read' : 'write'].every(scope => access.scopes.includes(scope))) return REFUSALS.insufficient_scope();
     if (method === 'POST' && !isJson(headers)) return failed(415);
-    return method === 'POST' && !body ? failed(400) : null;
+    return method === 'POST' && !body ? { ...failed(400), body: { data: failed(400, 'Error while decoding JSON data: Syntax error').body } } : null;
   }
 
   const found = (value, answer) => (value ? answer(value) : failed(404));
@@ -507,7 +525,8 @@ function create({ publicUrl, now, env = {} }) {
     if (call === 'advert') {
       const advert = adverts.get(names[0]);
       // Its reference and its guide agree on `data` here.
-      return found(advert?.shop === access.shop && advert.own && !advert.deleted, () => ({ status: 200, body: { data: advertAnswer(advert) } }));
+      if (advert?.shop !== access.shop || !advert.own || advert.deleted) return failed(settings.hidden_advert);
+      return { status: 200, body: { data: advertAnswer(advert) } };
     }
     if (call === 'threads') return threadList(access.shop, asked.query);
     if (call === 'thread') return wrapped(threadAnswer(room));

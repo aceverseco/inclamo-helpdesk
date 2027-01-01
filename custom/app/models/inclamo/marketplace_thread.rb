@@ -110,10 +110,11 @@ class Inclamo::MarketplaceThread < ApplicationRecord
 
   # Those of these messages the platform has got since the marker the dialog was
   # last read up to: beside what is not filed yet, a reply of ours, and what was
-  # read before a reply of the AI agent left. All of them, where it was never read.
+  # read before a reply of the AI agent left. All of them, where it was never
+  # read. None is what was written before the shop was connected.
   def news(messages)
     counted = message_keys.where(external_id: messages.map(&:external_id), counted: true).pluck(:external_id).to_set
-    messages.reject { |one| counted.include?(one.external_id) }
+    messages.reject { |one| counted.include?(one.external_id) || (one.written_at && one.written_at < connection.started_at) }
   end
 
   def news_among(messages)

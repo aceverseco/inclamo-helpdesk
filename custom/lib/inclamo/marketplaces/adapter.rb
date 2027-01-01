@@ -160,9 +160,13 @@ module Inclamo
       end
 
       # Reading: everything written in the dialog at or after `since`. `thread`
-      # is the engine's row of the dialog, of which only `site`, `kind` and
-      # `external_id` are the adapter's concern. A platform that does not show
-      # all it has says so (`short`): what is not found there may still be there.
+      # is the engine's row of the dialog. Of it only `site`, `kind` and
+      # `external_id` are the adapter's concern, and where one call would not
+      # tell enough, how far it was read: `seen_marker`, `read_marker`,
+      # `conversation_id`, nil while the dialog has no conversation here,
+      # `erased_at`, nil unless its buyer was erased, and `failures`, how many
+      # tries in a row did not read it whole. A platform that does not show all
+      # it has says so (`short`): what is not found there may still be there.
       def read(_thread, since:)
         raise NotImplementedError
       end

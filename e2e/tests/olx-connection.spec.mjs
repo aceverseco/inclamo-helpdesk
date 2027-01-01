@@ -14,15 +14,13 @@
 import { test, expect } from '@playwright/test';
 import { apiAs, signIn, users, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { standIn } from '../lib/agent.mjs';
-import { OLX_SIGN_IN, accounts, forgetCalls, olx, prom, sellerDeclines, sellerSignsIn } from '../lib/marketplaces.mjs';
+import { OLX_SIGN_IN, accounts, apartFromReading, connectedAtOlx, forgetCalls, olx, prom, sellerDeclines, sellerSignsIn } from '../lib/marketplaces.mjs';
 
 const helpdeskUrl = process.env.HELPDESK_URL || 'http://helpdesk:3000';
 const profileUrl = `${helpdeskUrl}/api/v1/profile`;
 const CONNECTIONS = '/inclamo/marketplaces/connections';
 const AUTHORIZATIONS = '/inclamo/marketplaces/authorizations';
 const CALLBACK = '/inclamo/olx/callback';
-// Tells the return which browser started; only the return gets it.
-const STARTED = 'inclamo_marketplaces_sign_in';
 const MENU_ENTRY = 'a[href$="/settings/marketplaces"]';
 const WAIT = { timeout: 45_000 };
 
@@ -116,22 +114,7 @@ async function nothingMadeSince(before, api) {
 // Where the helpdesk sends the browser back to: the result and nothing else.
 const settingsWith = (result, account = accounts.first) => `${helpdeskUrl}/app/accounts/${account}/settings/marketplaces?result=${result}`;
 
-// An OLX account connected before the test's own steps begin, by a sign-in
-// without a page.
-async function connected(api, seller) {
-  const { status, body } = await api.post(AUTHORIZATIONS, { platform: 'olx', country: 'ua' });
-  expect(status, JSON.stringify(body)).toBe(200);
-  const { location } = await olx.authorize(body.authorize_url, seller.id);
-  // A browser brings the cookie of the first answer and its session in the helpdesk.
-  const { cookies } = await context.storageState();
-  const started = cookies.find(cookie => cookie.name === STARTED);
-  const session = encodeURIComponent(JSON.stringify(api.headers));
-  const back = await context.get(location, { maxRedirects: 0, headers: { Cookie: `${started.name}=${started.value}; cw_d_session_info=${session}` } });
-  expect([back.status(), back.headers().location]).toEqual([302, settingsWith('connected', api.accountId)]);
-  const [connection, ...others] = await connectionsNamed(api, seller.name);
-  expect([connection.status, others]).toEqual(['connected', []]);
-  return connection;
-}
+const connected = (api, seller) => connectedAtOlx(context, api, seller);
 
 const part = (page, name) => page.getByTestId(`inclamo-marketplaces-${name}`);
 const dialog = page => part(page, 'sign-in');
@@ -271,8 +254,11 @@ test.describe('An account is connected by signing in at OLX', () => {
       await expect(inRow(row, 'counterpart')).toHaveText(SAYS.buyers);
       await expect(inRow(row, 'inbox')).toHaveText(`Inbox: ${inboxName(seller.name)}`);
       expect((await inboxesNamed(first, seller.name)).map(inbox => [inbox.id, inbox.channel_type])).toEqual([[connection.inbox_id, 'Channel::Api']]);
-      // The code was used once, and the account and its chats were read with what it gave.
-      expect(await askedOfOlx({ shop: seller.id })).toEqual([['exchange', 200], ['me', 200], ['threads', 200]]);
+      // The code was used once, and the account and its chats were read with what
+      // it gave, before anything was saved. From then on its chats are read.
+      const asked = await askedOfOlx({ shop: seller.id });
+      expect(asked.slice(0, 3)).toEqual([['exchange', 200], ['me', 200], ['threads', 200]]);
+      expect(asked.slice(3).filter(([call, status]) => call !== 'threads' || status !== 200)).toEqual([]);
       await pictures(page, info, 'connected-en');
 
       // The result is told once.
@@ -380,7 +366,8 @@ test.describe('An account is connected by signing in at OLX', () => {
         await reader.close();
       }
     }
-    expect(await olx.requests()).toEqual([]);
+    // The account that was connected here is read meanwhile.
+    expect((await askedOfOlx()).filter(([call]) => call !== 'threads')).toEqual([]);
   });
 
   test('OLX does not accept the code', async ({ page }) => {
@@ -445,7 +432,7 @@ test.describe('One OLX account has one inbox', () => {
     expect(firstAccount).toBeTruthy();
     expect(await page.locator('body').innerText()).not.toContain(firstAccount);
     await nothingMadeSince(before, second);
-    expect(await connectionOf(first, connection.id)).toEqual(connection);
+    expect(apartFromReading(await connectionOf(first, connection.id))).toEqual(apartFromReading(connection));
   });
 
   test('An account disconnected earlier is connected again', async ({ page }) => {
@@ -498,7 +485,7 @@ test.describe('One OLX account has one inbox', () => {
 
     await saysWhy(page, SAYS.anotherAccount(seller.name));
     await expect(row).toHaveAttribute('data-status', 'connected');
-    expect(await connectionOf(first, connection.id)).toEqual(connection);
+    expect(apartFromReading(await connectionOf(first, connection.id))).toEqual(apartFromReading(connection));
     await nothingMadeSince(before, first);
     expect(await connectionsNamed(first, other.name)).toEqual([]);
     // It was the other account that was looked at, and no more than that.

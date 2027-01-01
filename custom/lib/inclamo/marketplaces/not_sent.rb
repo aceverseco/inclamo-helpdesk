@@ -27,6 +27,7 @@ module Inclamo
         no_right: [:right, :no_right_unnamed],
         refused: [:reason, :refused_silently],
         blocked: [:reason, :blocked_silently],
+        address_blocked: [:ends_at, :slow_down],
         too_many_files: [:limit, :other],
         file_type: [:name, :file],
         file_too_large: [:name, :file],
@@ -53,6 +54,7 @@ module Inclamo
           case error
           when Error::Unauthorized then :not_connected
           when Error::Forbidden then forbidden(error, adapter_class)
+          when Error::EgressBlocked then [:address_blocked, { ends_at: error.retry_after&.seconds&.from_now }]
           when Error::Throttled then [:slow_down, { minutes: minutes(error.retry_after) }]
           when Error::ThreadClosed then :closed
           when Error::NotFound then :no_dialog
@@ -90,11 +92,12 @@ module Inclamo
         super(@code.to_s)
       end
 
-      # `rest`: a part of the reply has arrived.
-      def sentence(locale, rest: false)
+      # `rest`: a part of the reply has arrived. `zone`: the clock a time is told
+      # by; without one the time says that it is of UTC.
+      def sentence(locale, rest: false, zone: nil)
         keys = [key, :other].flat_map { |one| [("rest.#{one}" if rest), one] }.compact
-        own = keys.lazy.filter_map { |one| words(one, locale) }.first
-        because = details[:because]&.sentence(locale, rest: true)
+        own = keys.lazy.filter_map { |one| words(one, locale, zone) }.first
+        because = details[:because]&.sentence(locale, rest: true, zone: zone)
         return own unless because
 
         "#{because}#{'.' unless because.match?(/[.!?…]\z/)} #{own}"
@@ -118,9 +121,9 @@ module Inclamo
       end
 
       # In English where the account's language has none of ours.
-      def words(key, locale)
+      def words(key, locale, zone = nil)
         [locale, :en].each do |language|
-          said = I18n.t("#{SCOPE}.replies.#{key}", locale: language, default: nil, **named(language))
+          said = I18n.t("#{SCOPE}.replies.#{key}", locale: language, default: nil, time: time(zone), **named(language))
           return said if said.is_a?(String)
         end
         nil
@@ -131,6 +134,11 @@ module Inclamo
           right: right(locale), reason: details[:reason].to_s.squish.truncate(WORDS, omission: '…').delete_suffix('.'),
           fragment: details[:fragment], name: details[:name].to_s.truncate(NAME, omission: '…'), types: types, size: megabytes,
           limit: details[:limit], minutes: details[:minutes], sent: details[:sent], total: details[:total] }
+      end
+
+      def time(zone)
+        ends_at = details[:ends_at] || return
+        Budget.whole_minute(ends_at).in_time_zone(zone || 'UTC').strftime(zone ? '%H:%M' : '%H:%M UTC')
       end
 
       # As the platform's cabinet names it.

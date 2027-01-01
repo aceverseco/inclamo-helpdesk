@@ -142,10 +142,10 @@ module Inclamo
 
         def words(reason, sent, total)
           partly = sent.positive? && sent < total
-          return (reason || NotSent.new(:not_arrived, platform: title)).sentence(locale) unless partly
-          return reason.sentence(locale, rest: true) if FINAL.include?(reason&.code)
+          return (reason || NotSent.new(:not_arrived, platform: title)).sentence(locale, zone: zone) unless partly
+          return reason.sentence(locale, rest: true, zone: zone) if FINAL.include?(reason&.code)
 
-          NotSent.new(:partly, platform: title, sent: sent, total: total, because: reason).sentence(locale)
+          NotSent.new(:partly, platform: title, sent: sent, total: total, because: reason).sentence(locale, zone: zone)
         end
 
         def title
@@ -153,7 +153,19 @@ module Inclamo
         end
 
         def locale
-          Account.where(id: Message.where(id: @message_id).select(:account_id)).pick(:locale) || I18n.default_locale
+          account&.locale || I18n.default_locale
+        end
+
+        # The team's clock: the inbox's for its hours, else the account's. An inbox
+        # nobody chose one for says "UTC", so that is no clock of theirs.
+        def zone
+          of_inbox = Inbox.where(id: Message.where(id: @message_id).select(:inbox_id)).where.not(timezone: 'UTC').pick(:timezone)
+          names = [of_inbox, account&.reporting_timezone, account&.custom_attributes.to_h['timezone']]
+          names.filter_map { |name| ActiveSupport::TimeZone[name.to_s] if name.present? }.first
+        end
+
+        def account
+          @account ||= Account.find_by(id: Message.where(id: @message_id).select(:account_id))
         end
       end
     end

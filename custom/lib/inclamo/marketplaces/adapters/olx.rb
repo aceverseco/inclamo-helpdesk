@@ -8,11 +8,18 @@ module Inclamo
       # site of its own, with its own accounts and its own application, which
       # OLX approves for the installation's operator: OLX_<CODE>_CLIENT_ID and
       # OLX_<CODE>_CLIENT_SECRET. The country of a connection is in its options.
+      # Here are the sign-in and what OLX's refusals mean; the rest is in Chats
+      # and Replies.
       class Olx < Adapter
+        include Chats
+        include Replies
+
         COUNTRIES = {
           'ua' => { site: 'https://www.olx.ua', title: 'OLX.ua', time_zone: 'Europe/Kyiv' }
         }.freeze
 
+        # Where the calls for an account are, beside those for its access.
+        PARTNER = '/api/partner'
         # Every call needs it.
         VERSION = '2.0'
         # OLX has no right for the chats alone.
@@ -20,8 +27,10 @@ module Inclamo
         NEEDED = %w[read write].freeze
         # A refresh token lives so long. Its answer does not say it.
         RENEWAL_LIFE = 30.days
-        # After too many requests OLX shuts an address out for so long.
+        # After too many requests OLX shuts an address out for so long, and its
+        # page then has a number that OLX asks for when the block does not end.
         BLOCK = 30.minutes
+        BLOCK_NUMBER = %r{Request ID:\s*([\w+/=-]{1,100})}
 
         # What the calls for tokens are told by: they are about the application
         # as much as about the seller.
@@ -59,7 +68,7 @@ module Inclamo
         # OLX names none of these numbers; integrators report them.
         def self.rules
           Rules.new(text_limit: 4000, split: true, links: true, contacts: true, forbidden: [], replacements: {},
-                    file_types: %w[image/jpeg image/png], file_size: 10.megabytes, files_per_reply: 9,
+                    file_types: %w[image/jpeg image/png], file_size: 10.megabytes, files_per_reply: 9, files_need_text: true,
                     automatic_texts: Rules::AUTOMATIC_TEXTS)
         end
 
@@ -156,7 +165,7 @@ module Inclamo
         # What an answer holds: OLX's reference shows it bare, its guide inside
         # `data`.
         def data(path, **)
-          payload = request(:get, "/api/partner#{path}", headers: headers, **).json
+          payload = request(:get, "#{PARTNER}#{path}", headers: headers, **).json
           payload.is_a?(Hash) && payload.key?('data') ? payload['data'] : payload
         end
 
@@ -211,7 +220,7 @@ module Inclamo
           code = said['error'] if said.is_a?(Hash)
           details = { http_status: answer.status }
           if answer.status == 403 && said.nil?
-            Error::EgressBlocked.new('olx shut this address out', retry_after: answer.retry_after || BLOCK.to_i, **details)
+            Error::EgressBlocked.new(blocked_words(answer), retry_after: answer.retry_after || block_seconds, **details)
           elsif SELLER_REFUSED.include?(code)
             Error::Unauthorized.new("olx answered #{answer.status} #{code}", **details)
           elsif application_refused?(code, answer.status, right)
@@ -219,7 +228,8 @@ module Inclamo
           elsif code == NARROWER
             Error::Forbidden.new("olx answered #{answer.status} #{code}", **details)
           else
-            super(answer, nil)
+            error = super(answer, nil)
+            error.instance_of?(Error::Refused) ? Error::Refused.new(error.message, reason: reason_in(said), **details) : error
           end
         end
 
@@ -234,6 +244,37 @@ module Inclamo
           answer.json
         rescue Error::InvalidResponse
           nil
+        end
+
+        # A refusal of a call for an account: OLX has it in `error`, or in
+        # `error` inside `data`.
+        def error_in(said)
+          return unless said.is_a?(Hash)
+
+          [said, said['data']].grep(Hash).filter_map { |part| part['error'] }.first
+        end
+
+        # Why OLX did not take something, in its own words, for whoever wrote it.
+        # Without addresses: one of our files' opens without a sign-in.
+        def reason_in(said)
+          error = error_in(said)
+          return unless error.is_a?(Hash)
+
+          faults = error['validation'].is_a?(Array) ? error['validation'].grep(Hash) : []
+          words = faults.filter_map { |fault| fault['detail'].presence || fault['title'].presence }.uniq.join(' ')
+          (words.presence || error['detail'].presence || error['title']).to_s.gsub(%r{https?://\S+}, '').squish.first(200).presence
+        end
+
+        def blocked_words(answer)
+          number = answer.body.to_s.scrub('')[BLOCK_NUMBER, 1]
+          "olx shut this address out#{", Request ID #{number}" if number}"
+        end
+
+        # Shorter only in the end-to-end environment, whose tests cannot wait.
+        def block_seconds
+          named = ENV.fetch('INCLAMO_MARKETPLACE_OLX_PAUSE_SECONDS', '') if ENV['INCLAMO_E2E'] == '1'
+          shorter = Integer(named.to_s, 10, exception: false)
+          shorter&.positive? ? shorter : BLOCK.to_i
         end
       end
     end

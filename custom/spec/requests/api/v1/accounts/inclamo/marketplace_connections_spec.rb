@@ -86,7 +86,7 @@ RSpec.describe 'Marketplace connections', type: :request do
       expect(shown.first).to eq(
         'id' => stopped.id, 'platform' => 'prom', 'country' => nil, 'title' => 'Prom.ua', 'name' => 'Stopped Shop',
         'status' => 'refused', 'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json,
-        'problem_right' => nil, 'problem_dialog' => nil, 'counterpart' => 'buyer',
+        'problem_until' => nil, 'problem_right' => nil, 'problem_dialog' => nil, 'counterpart' => 'buyer',
         'inbox_id' => stopped.inbox_id, 'inbox_name' => stopped.inbox.name, 'credential_expires_on' => '2027-01-31',
         'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil
       )
@@ -106,6 +106,26 @@ RSpec.describe 'Marketplace connections', type: :request do
       feed = Inclamo::Marketplaces::Values::Feed.new(key: 'prom', seconds: 30)
       allow(Inclamo::Marketplaces::Adapters::Prom).to receive(:feeds).and_return([feed])
       expect(right.call).to eq(['right_missing', nil])
+    end
+
+    # Whatever else was wrong with a shop, nobody can know it now.
+    it 'says of every connected shop until when its platform takes no requests, and of no other' do
+      travel_to(Time.utc(2026, 12, 28, 10, 0, 20))
+      %i[with_feeds refused disconnected].each { |trait| create(:inclamo_marketplace_connection, :with_inbox, trait, account: account) }
+      other = create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, account: account)
+      other.feeds.update_all(problem: 'no_answer')
+      other.note_troubles!
+      troubles = -> { ask(:get)['connections'].map { |shop| shop.values_at('status', 'problem', 'problem_at', 'problem_until') } }
+
+      blocked = Inclamo::Marketplaces::Error::EgressBlocked.new(retry_after: 1200)
+      Inclamo::Marketplaces::Budget.new(Inclamo::Marketplaces::Adapters::Prom, other, :reply).heed(blocked)
+
+      shut_out = ['connected', 'address_blocked', nil, '2026-12-28T10:21:00.000Z']
+      expect(troubles.call)
+        .to eq([shut_out, ['refused', 'key_refused', Time.current.as_json, nil], shut_out, ['disconnected', nil, nil, nil]])
+      travel_to(Time.utc(2026, 12, 28, 10, 20, 20))
+      expect(troubles.call.values_at(0, 2))
+        .to eq([['connected', nil, nil, nil], ['connected', 'no_answer', '2026-12-28T10:00:20.000Z', nil]])
     end
 
     it 'keeps the form of a platform taken off the list for the shops that use it' do
