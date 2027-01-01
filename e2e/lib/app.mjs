@@ -69,7 +69,7 @@ export const storeKeys = {
 // How the stand-in app answers from now on when the helpdesk tells it of
 // website accounts (docs/app-website-account.md; the settings are those of
 // e2e/stand-in-app/server.mjs: answer, retry_after, user_limit, site_url,
-// articles, move_site), what it was told, and the accounts it holds. `accounts`
+// articles, move_site, agent, allowance), what it was told, and the accounts it holds. `accounts`
 // is a list of ids, or '*' for every account without a setting of its own.
 export const websiteAccounts = {
   set: async (accounts, setting = {}) => {
@@ -84,6 +84,9 @@ export const websiteAccounts = {
   },
   // { [account id]: 'active' | 'suspended' | 'erased' }
   held: async () => (await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json()).held,
+  // What the app read of the account's site, for the last wish it was told of:
+  // { pages, left_out } or { reason, leads_to }, and the switches.
+  sitePages: (accountId, options = {}) => control('site-pages', { account_id: accountId, ...options }),
   // The account's AI agent, with the options of `storeApp.agent`.
   agent: (accountId, options = {}) => control('agent', { account_id: accountId, ...options }),
   agentStatus: (accountId, switches = {}) => control('agent-status', { account_id: accountId, ...switches }),

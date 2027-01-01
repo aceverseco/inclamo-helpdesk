@@ -39,6 +39,14 @@
 //                             domain, for the agent of an account of a website:
 //                             accounts/{account_id}/agent (docs/app-website-account.md,
 //                             section 10, part 3).
+//   POST   /__e2e/site-pages  { account_id, pages?, left_out?, reason?, leads_to?, site_url?,
+//                             move_site?, body?, ...switches }
+//                             PUT accounts/{account_id}/site-pages (section 10,
+//                             part 2): what the app read of the account's site,
+//                             `pages`, or why it could not, `reason`. It
+//                             answers the wish and the address the helpdesk
+//                             named last unless the test names others. `body`
+//                             replaces the whole body.
 //   POST   /__e2e/entry       { domain, staff?, body?, ...switches }
 //                             POST stores/{domain}/entry: a staff member wants
 //                             into the store's account (docs/app-admin-entry.md).
@@ -108,7 +116,7 @@
 //                             holds, unless the test set another answer for the
 //                             account.
 //   POST   /__e2e/website-account  { accounts, answer?, retry_after?, user_limit?, site_url?,
-//                               articles?, move_site? }
+//                               articles?, move_site?, agent?, allowance? }
 //                             How the app answers about `accounts`, a list of
 //                             ids or "*" for every account without an answer of
 //                             its own, from now on. `answer`: contract (the
@@ -125,7 +133,10 @@
 //                             does not read it: `site_url` and `move_site`
 //                             (default taken, or none), and `articles` (default
 //                             taken, or refused when they are not as the
-//                             contract has them).
+//                             contract has them). `agent` and `allowance`, its
+//                             side of the AI agent and what is used of the
+//                             month, it says of an active account when the
+//                             test set them.
 //   GET    /__e2e/website-accounts  { held, requests }: the state of each
 //                             account the app holds, by its id, and the
 //                             requests received since the last DELETE, each
@@ -200,6 +211,17 @@ export function sign(secret, { timestamp, requestId, method, path, body = '' }) 
 export const storePath = (domain, suffix = '') => `/inclamo/provisioning/stores/${domain}${suffix}`;
 // The agent's address, of an account of a website or of a store.
 const agentPath = ({ domain, account_id: accountId }) => (accountId ? `/inclamo/provisioning/accounts/${accountId}/agent` : storePath(domain, '/agent'));
+
+// The body of "what was read of the account's site" (docs/app-website-account.md,
+// section 10, part 2), for the wish and the address it answers.
+export const sitePagesBody = ({ move_site, site_url, pages, left_out = [], reason, leads_to }) => ({
+  contract: 2,
+  move_site,
+  site_url,
+  ...(pages
+    ? { outcome: 'read', pages, left_out, left_out_count: left_out.length }
+    : { outcome: 'unreadable', reason, ...(leads_to === undefined ? {} : { leads_to }) }),
+});
 
 // A body the helpdesk accepts, with `shop` and `admin` laid over it.
 export function provisionBody(domain, { shop = {}, admin = {}, store_access_url } = {}) {
@@ -340,6 +362,12 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     },
     'agent-status': ({ domain, account_id, ...switches }) => call('GET', agentPath({ domain, account_id }), '', switches),
     'agent-disconnect': ({ domain, account_id, ...switches }) => call('DELETE', agentPath({ domain, account_id }), '', switches),
+    'site-pages': ({ account_id, pages, left_out, reason, leads_to, site_url, move_site, body, ...switches }) => {
+      const wished = state.accountLog.findLast(entry => entry.account_id === account_id && entry.move_site);
+      const about = { move_site: move_site ?? wished?.move_site ?? null, site_url: site_url === undefined ? wished?.site_url : site_url };
+      const read = body === undefined ? sitePagesBody({ ...about, pages, left_out, reason, leads_to }) : body;
+      return call('PUT', `/inclamo/provisioning/accounts/${account_id}/site-pages`, JSON.stringify(read), switches);
+    },
     entry: ({ domain, staff, body, ...switches }) => call('POST', storePath(domain, '/entry'), JSON.stringify(body === undefined ? entryBody(staff) : body), switches),
     erasure: ({ domain, body, ...switches }) => call('POST', storePath(domain, '/erasure'), JSON.stringify(body === undefined ? { contract: 1 } : body), switches),
     'shopper-erasure': ({ domain, shopper, order_ids: orderIds, body, ...switches }) =>
@@ -508,10 +536,11 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     });
   }
 
-  // What the app says of each field that came; the articles and the wish are
-  // read with an active account only.
+  // What the app says of each field that came, and of its side of the agent; the
+  // articles and the wish are read, and the agent told of, with an active account only.
   function words(told, setting) {
     const said = { site_url: told.site_url ? 'taken' : 'none' };
+    if (told.state === 'active') Object.assign(said, { agent: null, allowance: null });
     if (told.state === 'active' && 'articles' in told) said.articles = readable(told.articles) ? 'taken' : 'refused';
     if (told.state === 'active' && 'move_site' in told) said.move_site = told.move_site ? 'taken' : 'none';
     return Object.fromEntries(Object.entries(said).map(([name, word]) => [name, setting[name] === undefined ? word : setting[name]]).filter(([, word]) => word !== null));
@@ -552,7 +581,7 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     }
     if (request.method === 'POST' && calls[name]) {
       const asked = parse(raw);
-      if (!asked?.domain && !(asked?.account_id && name.startsWith('agent'))) return send(response, 400, { error: 'domain_missing' });
+      if (!asked?.domain && !(asked?.account_id && (name.startsWith('agent') || name === 'site-pages'))) return send(response, 400, { error: 'domain_missing' });
       return send(response, 200, await calls[name](asked));
     }
     return send(response, 404, { error: 'not_found' });

@@ -723,6 +723,41 @@ test('has a word for the articles and the wish of an active account, and none fo
   assert.deepEqual(await said({ move_site: null, articles: [] }), ['taken', 'refused', undefined]);
 });
 
+test('says how its side of the agent is doing and what is used of the month, of an active account and when told to', async () => {
+  const agent = { state: 'paused', until: '2027-02-01T00:00:00Z' };
+  const allowance = { tickets: { used: 50, of: 50 }, voice_minutes: { used: 7, of: 30 }, until: '2027-02-01T00:00:00Z' };
+  const said = async state => {
+    const { body } = await tell(508, state);
+    return [body.agent, body.allowance];
+  };
+
+  assert.deepEqual(await said('active'), [undefined, undefined]);
+  await control('website-account', { accounts: [508], agent, allowance });
+  assert.deepEqual(await said('active'), [agent, allowance]);
+  assert.deepEqual(await said('suspended'), [undefined, undefined]);
+});
+
+test('answers the last wish of an account with what it read of its site, or why it could not', async () => {
+  const pages = [{ ref: '/delivery', title: 'Delivery', content: 'We deliver on weekdays.' }];
+  const leftOut = [{ ref: '/terms', title: 'Terms', reason: 'too_long' }];
+  await tell(509, 'active', { body: { move_site: '2027-01-15T10:00:00Z' } });
+  await tell(509, 'active', { body: { move_site: '2027-01-16T10:00:00Z', site_url: 'https://shop.example' } });
+  await tell(509);
+
+  const answers = [
+    await control('site-pages', { account_id: 509, pages, left_out: leftOut }),
+    await control('site-pages', { account_id: 509, reason: 'moved', leads_to: 'www.shop.example', move_site: '2027-01-15T10:00:00Z', site_url: 'https://site.example' }),
+    await control('site-pages', { account_id: 509, body: { contract: 1 }, wrong_signature: true }),
+  ];
+
+  assert.deepEqual(answers.map(answer => answer.body.status), [201, 201, 401]);
+  assert.deepEqual(received.map(({ method, path, raw }) => [method, path, JSON.parse(raw)]), [
+    { contract: 2, move_site: '2027-01-16T10:00:00Z', site_url: 'https://shop.example', outcome: 'read', pages, left_out: leftOut, left_out_count: 1 },
+    { contract: 2, move_site: '2027-01-15T10:00:00Z', site_url: 'https://site.example', outcome: 'unreadable', reason: 'moved', leads_to: 'www.shop.example' },
+    { contract: 1 },
+  ].map(body => ['PUT', '/inclamo/provisioning/accounts/509/site-pages', body]));
+});
+
 test('keeps what it was told of website accounts, and no signature', async () => {
   await control('website-accounts', undefined, 'DELETE');
   const requestId = crypto.randomUUID();
