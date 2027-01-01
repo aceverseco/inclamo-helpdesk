@@ -28,6 +28,8 @@ module Inclamo
         'inclamo_discount_presets' => { 'account_id' => :cascade },
         # The erasures' own record: it outlives what it names (KEPT).
         'inclamo_erasure_requests' => { 'account_id' => :none, 'conversation_id' => :none, 'order_ids' => :none },
+        # Whom the account invited, by their address: it goes with the account.
+        'inclamo_invitations' => { 'account_id' => :cascade },
         # A shop on a marketplace with its key; what is read of it goes with it
         # (connection_id, ON DELETE CASCADE).
         'inclamo_marketplace_connections' => { 'account_id' => :cascade },
@@ -62,12 +64,19 @@ module Inclamo
         # (connection_id, ON DELETE CASCADE), and its message keys hold TikTok's
         # ids only.
         'inclamo_tiktok_shop_connections' => { 'account_id' => :cascade },
+        # What the store app was told of a website's account: it outlives the
+        # account, to tell the app that it is gone (KEPT).
+        'inclamo_website_account_notices' => { 'account_id' => :none },
+        # How a website's account was made: it goes with the account.
+        'inclamo_website_accounts' => { 'account_id' => :cascade },
         'inclamo_website_widgets' => { 'account_id' => :cascade },
         'inclamo_workspace_defaults' => { 'account_id' => :cascade }
       }.freeze
 
-      # Tables that keep naming what was erased, by design.
-      KEPT = %w[inclamo_erasure_requests].freeze
+      # Tables that keep naming what was erased, by design: the erasures' own
+      # record, and what the store app is still to be told, which goes when the
+      # app confirmed the erasure (docs/app-website-account.md).
+      KEPT = %w[inclamo_erasure_requests inclamo_website_account_notices].freeze
 
       # Tables of Chatwoot with an account's rows that nothing of Chatwoot's
       # removes with the account: its reports' daily totals, written for an
@@ -111,11 +120,50 @@ module Inclamo
         end
       end
 
-      # The overlay's tables whose rows hold an account back: an erasure
-      # deletes their rows of the account before the account itself.
-      def holding_account
-        LIST.select { |table, columns| columns['account_id'] == :restrict && KEPT.exclude?(table) }.keys
+      # The overlay's tables whose rows hold back what `column` names, and so are
+      # deleted before it: an account's by Erasure::Store, and by
+      # Custom::DeleteObjectJob for every other way; one conversation's or one
+      # inbox's by that job, one contact's by Custom::Concerns::Contact.
+      def holding(column)
+        LIST.select { |table, columns| columns[column] == :restrict && KEPT.exclude?(table) }.keys
       end
+
+      def holding_account
+        holding('account_id')
+      end
+
+      # Deletes the account's rows of these tables: of the ones that hold it
+      # back, unless others are named.
+      def delete_rows(account_id, tables = holding_account)
+        tables.each { |table| delete_named(table, 'account_id', connection.quote(Integer(account_id))) }
+      end
+
+      # Deletes the rows that hold back `record`, or what Chatwoot destroys with
+      # it: an account, an inbox, a contact or a conversation. Nothing holds back
+      # anything else.
+      def delete_rows_holding(record)
+        case record
+        when ::Account
+          delete_rows(record.id)
+        when ::Inbox, ::Contact
+          delete_rows_of('conversation_id', record.conversations)
+          delete_rows_of('contact_inbox_id', record.contact_inboxes)
+        when ::Conversation
+          delete_rows_of('conversation_id', ::Conversation.where(id: record.id))
+        end
+      end
+
+      # Deletes the rows that hold back any of `records`, a relation of what
+      # `column` names.
+      def delete_rows_of(column, records)
+        holding(column).each { |table| delete_named(table, column, records.select(:id).to_sql) }
+      end
+
+      # `ids` is SQL: a number, or a query of them.
+      def delete_named(table, column, ids)
+        connection.exec_delete("DELETE FROM #{connection.quote_table_name(table)} WHERE #{connection.quote_column_name(column)} IN (#{ids})")
+      end
+      private_class_method :delete_named
 
       def connection
         ActiveRecord::Base.connection

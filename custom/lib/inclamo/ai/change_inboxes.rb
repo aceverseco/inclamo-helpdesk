@@ -100,7 +100,7 @@ module Inclamo
       def apply(record, bot, current, wanted)
         removed = current - wanted.map(&:id)
         added = wanted.reject { |inbox| current.include?(inbox.id) }
-        hand_over(removed)
+        Ai.hand_over(@account, removed)
         ActiveRecord::Base.transaction do
           AgentBotInbox.where(agent_bot_id: bot.id, inbox_id: removed).destroy_all
           added.each { |inbox| attach(bot, inbox) }
@@ -110,14 +110,6 @@ module Inclamo
       rescue StandardError => e
         take_back(record, bot, current, e)
         raise Error::NotApplied, 'the change of the inboxes was not applied'
-      end
-
-      # Chatwoot's own handover, as on a disconnection: the AI assignee is
-      # cleared and the conversation opens for the team.
-      def hand_over(inbox_ids)
-        return if inbox_ids.empty?
-
-        Conversation.where(account_id: @account.id, inbox_id: inbox_ids, status: :pending).find_each(&:bot_handoff!)
       end
 
       # Another bot may have been attached since the inboxes were checked. An

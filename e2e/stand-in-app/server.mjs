@@ -4,7 +4,8 @@
 // the calls with the secret it shares with the helpdesk and sends them, and it
 // serves a storefront page that shows the chat widget as the app's theme embed
 // would, so every scenario runs without the store app. It also answers the
-// helpdesk's signed requests for a store key (docs/app-store-access.md).
+// helpdesk's signed requests for a store key (docs/app-store-access.md) and
+// about the accounts that belong to a website (docs/app-website-account.md).
 //
 // A test drives it through a control API; each call answers what the helpdesk
 // answered, as { status, body, retry_after, provisioning, request_id }, where
@@ -92,6 +93,39 @@
 //                             each { at, domain, path, account_id, scopes, signed, status }
 //   DELETE /__e2e/store-keys
 //
+// The accounts that belong to a website (docs/app-website-account.md), told of
+// by the helpdesk:
+//
+//   PUT    <any prefix>/accounts/{account id}
+//                             The signature, its time and the body are checked,
+//                             and the account is held as the contract says, in
+//                             memory: a request that fails is answered with the
+//                             contract's refusal, any other with what the app
+//                             holds, unless the test set another answer for the
+//                             account.
+//   POST   /__e2e/website-account  { accounts, answer?, retry_after?, user_limit?, site_url? }
+//                             How the app answers about `accounts`, a list of
+//                             ids or "*" for every account without an answer of
+//                             its own, from now on. `answer`: contract (the
+//                             default), a refusal of the contract by its code
+//                             (unauthorized, installation_mismatch,
+//                             website_accounts_off, account_has_merchant,
+//                             account_mismatch, account_active, account_erased,
+//                             rate_limited, unavailable), server_error, or
+//                             unreadable (a page with a success); with any but
+//                             the first nothing is held anew. `retry_after`
+//                             goes with 503 and 429, `user_limit` (default 5)
+//                             and `site_url` (default taken, or none without an
+//                             address; null for an app that does not read
+//                             addresses) with an account that is held.
+//   GET    /__e2e/website-accounts  { held, requests }: the state of each
+//                             account the app holds, by its id, and the
+//                             requests received since the last DELETE, each
+//                             { at, account_id, path, request_id, timestamp,
+//                             fields, state, created_at, site_url, signed,
+//                             status, outcome }
+//   DELETE /__e2e/website-accounts  forgets the requests, not the accounts
+//
 // The storefront page, for a browser:
 //
 //   GET    /storefront/{domain}   a page of the store's site. It loads the
@@ -119,6 +153,25 @@ const WINDOW_SECONDS = 300;
 // How long a silent app keeps the helpdesk waiting: past its 10 seconds.
 export const SILENT_MS = 15_000;
 const KEY_PATH = /^(.*)\/stores\/([^/]+)\/store-key$/;
+const ACCOUNT_PATH = /^(.*)\/accounts\/([^/]+)$/;
+// The refusals of docs/app-website-account.md, as the app sends them, and an
+// error of something in front of it.
+export const ACCOUNT_REFUSALS = {
+  unauthorized: [401, { error: 'unauthorized', message: 'The request is not signed for this app.' }],
+  contract_unsupported: [422, { error: 'contract_unsupported', message: 'This address takes contract 2.' }],
+  invalid_request: [422, { error: 'invalid_request', message: 'The request does not read.' }],
+  not_found: [404, { error: 'not_found', message: 'No such account.' }],
+  installation_mismatch: [403, { error: 'installation_mismatch', message: 'helpdesk_url is not the address of the installation.' }],
+  website_accounts_off: [403, { error: 'website_accounts_off', message: 'This app takes no website accounts.' }],
+  request_id_reused: [409, { error: 'request_id_reused', message: 'This request was taken already.' }],
+  account_has_merchant: [409, { error: 'account_has_merchant', message: 'Another merchant holds this account.' }],
+  account_mismatch: [409, { error: 'account_mismatch', message: 'The account is known with another creation time.' }],
+  account_active: [409, { error: 'account_active', message: 'The app holds the account as active.' }],
+  account_erased: [409, { error: 'account_erased', message: 'The account was erased.' }],
+  rate_limited: [429, { error: 'rate_limited', message: 'Too many new accounts within the hour.' }],
+  unavailable: [503, { error: 'unavailable', message: 'A base of the app does not answer now.' }],
+  server_error: [502, '<html>Bad gateway</html>'],
+};
 // The refusals of docs/app-store-access.md §3.4, as the app sends them.
 export const KEY_REFUSALS = {
   store_not_installed: [404, { error: 'store_not_installed', message: 'The store does not have the app.' }],
@@ -210,7 +263,12 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
   // `chats` is what the app would keep where its theme extension reads it:
   // per store, the two widget values of the helpdesk's last answer. `keys` is
   // how the app answers each store's key requests; `keyLog` what it was asked.
-  const state = { log: [], chats: new Map(), keys: new Map(), keyLog: [], seenKeyRequests: new Set() };
+  // `accounts` are the website accounts the app holds, `accountAnswers` how it
+  // answers about each, and `accountLog` what it was told.
+  const state = {
+    log: [], chats: new Map(), keys: new Map(), keyLog: [], seenKeyRequests: new Set(),
+    accounts: new Map(), accountAnswers: new Map(), accountLog: [], seenAccountRequests: new Set(),
+  };
   const say = (...args) => quiet || console.log('stand-in app:', ...args);
 
   // Signs one call and sends it. The body is signed as the bytes that are sent.
@@ -310,16 +368,23 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     return response.end(storefrontPage(domain, state.chats.get(domain)));
   }
 
-  // The helpdesk asks for a key to a store (docs/app-store-access.md §2–§3).
-  function storeKey(request, path, raw, response) {
-    const [, , rawDomain] = path.match(KEY_PATH);
-    const domain = decodeURIComponent(rawDomain).toLowerCase();
+  // What a request of the helpdesk's is signed with: its time and id, and
+  // whether the shared secret signed it within the window.
+  function signatureOf(request, path, raw) {
     const timestamp = String(request.headers['x-inclamo-timestamp'] || '');
     const requestId = String(request.headers['x-inclamo-request-id'] || '');
     const given = Buffer.from(String(request.headers['x-inclamo-signature'] || ''));
     const wanted = Buffer.from(secret ? sign(secret, { timestamp, requestId, method: request.method, path, body: raw }) : '');
     const fresh = /^\d{1,12}$/.test(timestamp) && Math.abs(now() / 1000 - Number(timestamp)) <= WINDOW_SECONDS;
-    const signed = Boolean(secret) && given.length === wanted.length && timingSafeEqual(given, wanted) && fresh && !state.seenKeyRequests.has(requestId);
+    return { timestamp, requestId, valid: Boolean(secret) && given.length === wanted.length && timingSafeEqual(given, wanted) && fresh };
+  }
+
+  // The helpdesk asks for a key to a store (docs/app-store-access.md §2–§3).
+  function storeKey(request, path, raw, response) {
+    const [, , rawDomain] = path.match(KEY_PATH);
+    const domain = decodeURIComponent(rawDomain).toLowerCase();
+    const { requestId, valid } = signatureOf(request, path, raw);
+    const signed = valid && !state.seenKeyRequests.has(requestId);
     if (signed) state.seenKeyRequests.add(requestId);
     const asked = parse(raw) || {};
     const entry = { at: new Date(now()).toISOString(), domain, path, account_id: asked.account_id ?? null, scopes: Array.isArray(asked.scopes) ? asked.scopes : null, signed, status: null };
@@ -371,6 +436,78 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     return send(response, 204);
   }
 
+  // The helpdesk tells of an account that belongs to a website
+  // (docs/app-website-account.md).
+  function websiteAccount(request, path, raw, response) {
+    const segment = path.match(ACCOUNT_PATH)[2];
+    const id = /^[1-9]\d{0,9}$/.test(segment) ? Number(segment) : null;
+    const { timestamp, requestId, valid } = signatureOf(request, path, raw);
+    const told = parse(raw) || {};
+    const entry = {
+      at: new Date(now()).toISOString(), account_id: id, path, request_id: requestId, timestamp: Number(timestamp) || null, fields: Object.keys(told).sort(),
+      state: told.state ?? null, created_at: told.created_at ?? null, site_url: told.site_url ?? null, signed: valid, status: null, outcome: null,
+    };
+    state.accountLog.push(entry);
+    if (state.accountLog.length > 2000) state.accountLog.shift();
+    const answer = (status, body, headers = {}) => {
+      Object.assign(entry, { status, outcome: body.outcome ?? body.error ?? null });
+      say(`account ${segment} answered ${status}`);
+      response.writeHead(status, { 'Content-Type': typeof body === 'string' ? 'text/html' : 'application/json', 'Cache-Control': 'no-store', ...headers });
+      response.end(typeof body === 'string' ? body : JSON.stringify(body));
+    };
+    const refuse = (code, headers) => answer(...ACCOUNT_REFUSALS[code], headers);
+    if (request.method !== 'PUT') return answer(405, { error: 'method_not_allowed' });
+    if (id === null) return refuse('not_found');
+    if (!valid) return refuse('unauthorized');
+    if (told.contract !== 2) return refuse('contract_unsupported');
+    if (!['active', 'suspended', 'erased'].includes(told.state) || Number.isNaN(Date.parse(told.created_at))) return refuse('invalid_request');
+    if (told.helpdesk_url !== String(helpdeskUrl || '').replace(/\/$/, '')) return refuse('installation_mismatch');
+
+    const setting = state.accountAnswers.get(id) || state.accountAnswers.get('*') || {};
+    const kind = setting.answer || 'contract';
+    if (kind === 'unreadable') return answer(200, '<html>not the app</html>');
+    if (kind !== 'contract') {
+      const waits = setting.retry_after !== undefined && [429, 503].includes(ACCOUNT_REFUSALS[kind][0]);
+      return refuse(kind, waits ? { 'Retry-After': String(setting.retry_after) } : {});
+    }
+    // An exact copy only: a retry keeps its id and has a new time.
+    const copy = `${requestId}.${timestamp}`;
+    if (state.seenAccountRequests.has(copy)) return refuse('request_id_reused');
+    state.seenAccountRequests.add(copy);
+    return hold(id, told, setting, { answer, refuse });
+  }
+
+  // The contract's table: what the app holds, and what it is told.
+  function hold(id, told, setting, { answer, refuse }) {
+    const held = state.accounts.get(id);
+    const nothing = outcome => answer(200, { contract: 2, account_id: id, outcome });
+    if (held?.state === 'erased') return told.state === 'erased' ? nothing('erased') : refuse('account_erased');
+    if (!held && told.state !== 'active') return nothing('none');
+    if (held && Math.floor(Date.parse(held.created_at) / 1000) !== Math.floor(Date.parse(told.created_at) / 1000)) return refuse('account_mismatch');
+    if (told.state === 'erased') {
+      if (held.state === 'active') return refuse('account_active');
+      state.accounts.set(id, { ...held, state: 'erased' });
+      return nothing('erased');
+    }
+    const outcome = told.state === 'suspended' ? 'suspended' : { active: 'existed', suspended: 'restored' }[held?.state] || 'created';
+    state.accounts.set(id, { created_at: told.created_at, state: told.state });
+    const site = setting.site_url === undefined ? (told.site_url ? 'taken' : 'none') : setting.site_url;
+    return answer(outcome === 'created' ? 201 : 200, {
+      contract: 2, account_id: id, outcome, state: told.state, plan: 'free', userLimit: setting.user_limit ?? 5, ...(site === null ? {} : { site_url: site }),
+    });
+  }
+
+  // How the app answers about website accounts from now on (see the top).
+  function setAccountAnswer(raw, response) {
+    const { accounts, ...setting } = parse(raw) || {};
+    const named = accounts === '*' ? ['*'] : accounts;
+    if (!Array.isArray(named) || !named.length) return send(response, 400, { error: 'accounts_missing' });
+    const kind = setting.answer || 'contract';
+    if (kind !== 'contract' && kind !== 'unreadable' && !ACCOUNT_REFUSALS[kind]) return send(response, 400, { error: 'answer_unknown' });
+    named.forEach(id => state.accountAnswers.set(id, setting));
+    return send(response, 204);
+  }
+
   async function control(request, path, raw, response) {
     const name = path.slice('/__e2e/'.length);
     if (name === 'log' && request.method === 'GET') return send(response, 200, { log: state.log });
@@ -382,6 +519,15 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
     if (name === 'store-keys' && request.method === 'GET') return send(response, 200, { requests: state.keyLog });
     if (name === 'store-keys' && request.method === 'DELETE') {
       state.keyLog = [];
+      return send(response, 204);
+    }
+    if (name === 'website-account' && request.method === 'POST') return setAccountAnswer(raw, response);
+    if (name === 'website-accounts' && request.method === 'GET') {
+      const held = Object.fromEntries([...state.accounts].map(([id, account]) => [id, account.state]));
+      return send(response, 200, { held, requests: state.accountLog });
+    }
+    if (name === 'website-accounts' && request.method === 'DELETE') {
+      state.accountLog = [];
       return send(response, 204);
     }
     if (request.method === 'POST' && calls[name]) {
@@ -402,6 +548,7 @@ export function createStandInApp({ helpdeskUrl, secret, agentUrl, fetchImpl = fe
         .then(() => {
           if (path.startsWith('/__e2e/')) return control(request, path, raw, response);
           if (KEY_PATH.test(path)) return storeKey(request, path, raw, response);
+          if (ACCOUNT_PATH.test(path)) return websiteAccount(request, path, raw, response);
           if (path.startsWith('/storefront/')) return storefront(request, path, response);
           return send(response, 404, { error: 'not_found' });
         })

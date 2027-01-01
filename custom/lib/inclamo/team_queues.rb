@@ -29,6 +29,10 @@ module Inclamo
       'return' => { labels: %w[return inclamo_intent_return inclamo_intent_exchange] }
     }.freeze
 
+    # The queues about orders. In a website account they are made hidden: they
+    # are there for a site that sells, and an administrator shows them.
+    ABOUT_ORDERS = %w[delivery cancellation damage missing_parts return].freeze
+
     module_function
 
     def ready?(key)

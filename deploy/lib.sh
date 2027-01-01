@@ -46,7 +46,7 @@ readonly RCLONE_IMAGE=rclone/rclone:1.76.0@sha256:7cbeec24a44f206067597c0368be4d
 readonly RETENTION_DAILY=14
 readonly RETENTION_WEEKLY=8
 # Values that must never reach the output, a log or the alarm.
-readonly SECRET_NAMES='SECRET_KEY_BASE ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT POSTGRES_PASSWORD REDIS_PASSWORD SMTP_PASSWORD STORAGE_SECRET_ACCESS_KEY BACKUP_S3_SECRET_ACCESS_KEY ALERT_WEBHOOK_URL'
+readonly SECRET_NAMES='SECRET_KEY_BASE ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT POSTGRES_PASSWORD REDIS_PASSWORD SMTP_PASSWORD STORAGE_SECRET_ACCESS_KEY BACKUP_S3_SECRET_ACCESS_KEY ALERT_WEBHOOK_URL INCLAMO_APP_PROVISIONING_SECRET INCLAMO_APP_PROVISIONING_SECRET_PREVIOUS INCLAMO_GOOGLE_CLIENT_SECRET INCLAMO_SIGNUP_CAPTCHA_SECRET'
 
 need_root() {
   [ "$(id -u)" = 0 ] || die "run this as root (sudo): it reads $ENV_FILE and drives Docker"
@@ -66,13 +66,17 @@ need_env_file() {
 
 # The value of NAME in the environment file, or nothing. The file holds
 # NAME=value lines; a value with characters a shell or Compose would read
-# specially is kept between single quotes.
+# specially is kept between single quotes. Double quotes and a comment after the
+# value are never written here, but whoever edits the file may use both: Compose
+# takes them off, and so does this.
 env_value() {
   local line=''
   line=$(grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -n 1) || true
   line=${line#*=}
   case $line in
-    \'*\') line=${line#\'}; line=${line%\'} ;;
+    \'*) line=${line#\'}; line=${line%%\'*} ;;
+    \"*) line=${line#\"}; line=${line%%\"*} ;;
+    *) line=${line%%[[:space:]]#*}; line=${line%"${line##*[![:space:]]}"} ;;
   esac
   printf '%s' "$line"
 }
@@ -91,7 +95,8 @@ env_line() {
 }
 
 # Replaces the line of NAME in the environment file, keeping the file root
-# only. Used for HELPDESK_IMAGE alone, by the upgrade.
+# only. Used for HELPDESK_IMAGE, by the upgrade, and to close the sign-up page,
+# by the restore.
 set_env_value() {
   local name=$1 value=$2 next
   next=$(mktemp "$ENV_FILE.XXXXXX")

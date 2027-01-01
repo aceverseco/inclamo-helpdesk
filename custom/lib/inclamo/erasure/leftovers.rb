@@ -6,8 +6,8 @@ module Inclamo
     # the database (Chatwoot's and the overlay's) that still hold a row naming
     # them. The tables are read from the schema at each look, not from a list
     # kept by hand, so a table added later is looked at too: every table with
-    # a whole-number account_id (or user_id) column. Only the erasures' own
-    # record (References::KEPT) may keep naming them.
+    # a whole-number account_id (or user_id) column. Only the tables of
+    # References::KEPT may keep naming them.
     module Leftovers
       module_function
 

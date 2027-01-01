@@ -6,10 +6,15 @@
 # those of the storefront chat's request (docs/app-storefront-chat.md), and those
 # that begin with `agent_` the AI agent's three calls (docs/app-agent-connection.md).
 # Those that begin with `key_` are the helpdesk's own requests for a store key
-# (docs/app-store-access.md), which also name the account.
+# (docs/app-store-access.md), which also name the account; so do those that
+# begin with `notice_`, its requests about a website account
+# (docs/app-website-account.md), while the account is there.
 # `user_claimed` stands beside the outcome of a request that met a user who
 # never confirmed the email (Inclamo::Provisioning::Claim), and names the user
-# and the store's account.
+# and the store's account. It stands alone, without a store and a request id,
+# when a website account was made for such a user (WebsiteAccountForProvedEmail),
+# and when one came in with Google: then it names the account they came in to
+# (Inclamo::GoogleSignInController).
 # ERASURE_OUTCOMES are those of the erasure requests (docs/app-store-erasure.md);
 # `erasure_cancelled` and the completion `erased` are recorded without a request id.
 class Inclamo::ProvisioningEvent < ApplicationRecord
@@ -28,8 +33,11 @@ class Inclamo::ProvisioningEvent < ApplicationRecord
   DOMAIN = /\A[a-z0-9][a-z0-9.-]{0,254}\z/
   UUID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
   KEY_OUTCOME = /\Akey_(?:granted|no_answer|refused:[a-z0-9_]{1,40}|invalid:[a-z_]{1,40})\z/
+  # The state the app confirmed, or why it did not.
+  NOTICE_OUTCOME = /\Anotice_(?:active|suspended|erased|no_answer|refused:[a-z0-9_]{1,40}|invalid:[a-z_]{1,40})\z/
 
-  validates :outcome, inclusion: { in: OUTCOMES + ERASURE_OUTCOMES + ENTRY_OUTCOMES }, unless: -> { KEY_OUTCOME.match?(outcome.to_s) }
+  validates :outcome, inclusion: { in: OUTCOMES + ERASURE_OUTCOMES + ENTRY_OUTCOMES },
+                      unless: -> { KEY_OUTCOME.match?(outcome.to_s) || NOTICE_OUTCOME.match?(outcome.to_s) }
 
   scope :expired, ->(now = Time.current) { where(created_at: ...(now - KEEP)) }
 

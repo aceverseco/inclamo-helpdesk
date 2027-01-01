@@ -6,7 +6,8 @@
 # The routes under /inclamo/ belong to the installation and take no sign-in:
 # the instance's health, signed widget images, the signed support intake,
 # TikTok Shop's signed webhook and authorization callback, the return from a
-# marketplace's sign-in.
+# marketplace's sign-in, the two addresses of signing in with Google and the two
+# of signing up on the website.
 
 # Health of the instance for a monitor outside the machine: 200, or 503 with
 # the names of the failing checks (Inclamo::Health).
@@ -18,7 +19,7 @@ get '/inclamo/health', to: 'inclamo/health#show', defaults: { format: 'json' }
 # address.
 if Inclamo::Provisioning.enabled?
   # The one-time address a staff member's entry gives (docs/app-admin-entry.md);
-  # InclamoEntryPath has taken the token out of the path.
+  # InclamoSecretPath has taken the token out of the path.
   get '/inclamo/entry', to: 'inclamo/entry#show', format: false
   scope '/inclamo/provisioning/stores/:shop_domain', controller: 'inclamo/provisioning/stores',
                                                      constraints: { shop_domain: %r{[^/]+} } do
@@ -42,6 +43,46 @@ if Inclamo::Provisioning.enabled?
       get 'requests', action: :counts
     end
   end
+end
+
+# The page of an invitation's link, and the person's yes (Inclamo::Invitation);
+# InclamoSecretPath has taken the secret out of the path. Asked at each request:
+# without the store app's secret nobody is invited this way.
+constraints(->(_request) { Inclamo::Provisioning.enabled? }) do
+  get '/inclamo/invitation', to: 'inclamo/invitation#show', format: false
+  post '/inclamo/invitation', to: 'inclamo/invitation#create', format: false
+end
+
+# The letter to a person's new e-mail address links to a page of the dashboard,
+# which finishes the change as it opens. Where that person is not signed in it
+# would finish nothing, and this page says what to do (Inclamo::ChangedAddress).
+constraints(->(request) { Inclamo::ChangedAddress.elsewhere?(request) }) do
+  get '/app/auth/confirmation', to: 'inclamo/changed_address#show', format: false
+end
+
+# Signing in with Google (Inclamo::GoogleSignIn): where the login page's button
+# leads, and where Google sends the person's browser back to. Whether they are
+# open is asked at each request; closed, they are unknown addresses.
+constraints(->(_request) { Inclamo::GoogleSignIn.open? }) do
+  get '/inclamo/sign-in/google', to: 'inclamo/google_sign_in#start', format: false
+  get '/inclamo/google/callback', to: 'inclamo/google_sign_in#callback', format: false
+end
+
+# Making an account without a Shopify store (Inclamo::WebsiteSignUp): the page,
+# and where its form leads. Asked at each request too, and closed unless the
+# operator opened it. Google sends the browser back to the address above.
+constraints(->(_request) { Inclamo::WebsiteSignUp.open? }) do
+  get '/inclamo/sign-up', to: 'inclamo/website_sign_up#show', format: false
+end
+constraints(->(_request) { Inclamo::WebsiteSignUp.google_open? }) do
+  post '/inclamo/sign-up/google', to: 'inclamo/website_sign_up#google', format: false
+end
+# By e-mail: the request for a letter, the page its link opens, whose secret
+# InclamoSecretPath has taken out of the path, and the password sent from there.
+constraints(->(_request) { Inclamo::WebsiteSignUp.email_open? }) do
+  post '/inclamo/sign-up/email', to: 'inclamo/website_sign_up#email', format: false
+  get '/inclamo/sign-up/confirm', to: 'inclamo/website_sign_up_confirmation#show', format: false
+  post '/inclamo/sign-up/confirm', to: 'inclamo/website_sign_up_confirmation#create', format: false
 end
 
 # Signed delivery of validated website-widget images.
@@ -106,6 +147,10 @@ namespace :api, defaults: { format: 'json' } do
             post :complete
           end
           resources :order_roles, only: [:index, :create, :update, :destroy]
+          # Whom the account asked to join and who has not answered (capability account-invitation).
+          resources :invitations, only: [:index, :destroy] do
+            post :send_again, on: :member
+          end
           resources :ai_policies, only: [:index, :update]
           post 'article_previews/:id', to: 'article_previews#create'
           scope 'conversations/:conversation_id' do
@@ -158,6 +203,8 @@ namespace :api, defaults: { format: 'json' } do
             # The merchant's personas, read and switched through the AI service (docs/ai-connector.md §1.6).
             get 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#show'
             put 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#update'
+            # The AI service says that it can take no voice calls, or can again (docs/ai-connector.md §5.9).
+            put 'voice', to: '/api/v1/accounts/inclamo/ai_voice#update'
             scope 'conversations/:conversation_id', controller: '/api/v1/accounts/inclamo/ai_conversations' do
               get 'messages', action: :messages
               post 'reply', action: :reply

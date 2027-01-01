@@ -38,6 +38,15 @@ routes:
   - verb: GET
     path: /inclamo/entry
     reason: One-time sign-in address the store app sends a staff member's browser to; the token is cut from the path before routing — a browser redirect, not an API.
+  - verb: GET
+    path: /inclamo/invitation
+    reason: The page an invitation's link opens; the link's secret is cut from the path before routing — a browser page, not an API.
+  - verb: POST
+    path: /inclamo/invitation
+    reason: The button of that page, by which a person joins the account that invites them — a browser form, not an API.
+  - verb: GET
+    path: /app/auth/confirmation
+    reason: The page behind the letter to a person's new e-mail address, in a browser where they are not signed in — a browser page, not an API.
   - verb: PUT
     path: /inclamo/provisioning/stores/{shop_domain}
     reason: Store app — create, find or restore the store's account (signed provisioning call).
@@ -86,6 +95,33 @@ routes:
   - verb: GET
     path: /inclamo/tiktok-shop/callback
     reason: Where TikTok sends the seller's browser back after authorizing the app for a shop; a browser redirect, not an API.
+
+  # Signing in with Google (docs/behavior/google-sign-in), open only where the
+  # operator set it up.
+  - verb: GET
+    path: /inclamo/sign-in/google
+    reason: Where the login page's "Sign in with Google" leads, on to Google's own page; a browser redirect, not an API.
+  - verb: GET
+    path: /inclamo/google/callback
+    reason: Where Google sends the person's browser back after they chose an account; a browser redirect, not an API.
+
+  # Sign-up on the website (docs/behavior/website-sign-up), open only where the
+  # operator opened it.
+  - verb: GET
+    path: /inclamo/sign-up
+    reason: The page where a person makes an account without a Shopify store; a page for a browser, not an API.
+  - verb: POST
+    path: /inclamo/sign-up/google
+    reason: Where that page's form leads, on to Google's own page; a browser redirect behind a captcha, not an API.
+  - verb: POST
+    path: /inclamo/sign-up/email
+    reason: The same form sent to ask for a letter instead; it answers with the page, behind the same captcha, not an API.
+  - verb: GET
+    path: /inclamo/sign-up/confirm
+    reason: The page the link in that letter opens, where the person chooses a password; a page for a browser, not an API.
+  - verb: POST
+    path: /inclamo/sign-up/confirm
+    reason: Where that page's form leads, on to the dashboard; a page for a browser, not an API.
 
   # Marketplaces (docs/marketplaces.md): a platform's redirect to the
   # installation, not an API for merchants or integrators.

@@ -136,6 +136,22 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       expect(store_record.user_ids).to match_array(ids)
     end
 
+    it 'leaves with another account its invitation of a user who belonged to this one only, and takes this one\'s own' do
+      agent = create(:user, account: account, role: :agent, email: 'agent-only@example.test')
+      ask_erasure
+      travel 6.days
+      asked = Inclamo::Invitation.ask(account: other, inviter: other.administrators.first, email: agent.email)
+      Inclamo::Invitation.ask(account: account, inviter: administrator, email: 'somebody@example.test')
+
+      travel 1.day + 1.minute
+      run_erasures
+
+      expect([store_record.state, User.exists?(agent.id)]).to eq(['erased', false])
+      expect(Inclamo::Invitation.all).to eq([asked])
+      # It works, as that of a new person.
+      expect([asked.reload.obstacle, asked.known?]).to eq([nil, false])
+    end
+
     it 'keeps a user of two accounts with the other account, the password and the role, without this one' do
       wren = create(:user, email: 'wren-two@example.test', password: 'KnownPassword1!')
       create(:account_user, account: account, user: wren, role: :administrator)

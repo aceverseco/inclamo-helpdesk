@@ -18,12 +18,11 @@
 // the last revokes it. A test that finds no connected shop connects one
 // itself, through the same callback, so each can also run alone.
 import { test, expect } from '@playwright/test';
-import { storeApp, setPassword, personApi, signInWith } from '../lib/app.mjs';
+import { storeApp, setPassword, personApi } from '../lib/app.mjs';
 import { signIn, eventually, openCustomerPane, withWorkspaceTools } from '../lib/helpdesk.mjs';
 import { standIn, messagesOf, fromAgent } from '../lib/agent.mjs';
-import { tiktok, sellerAuthorizes, tiktokId, tiktokOrder, tiktokTracking, tiktokProduct } from '../lib/tiktok.mjs';
+import { tiktok, sellerAuthorizes, connectThroughCallback, tiktokId, tiktokOrder, tiktokTracking, tiktokProduct } from '../lib/tiktok.mjs';
 
-const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Unique per worker as well: a worker started again after a failure makes stores of its own.
 const once = Date.now().toString(36);
@@ -114,29 +113,11 @@ async function settled(shop) {
   return shop;
 }
 
-// Connect and TikTok's page as the browser goes through them, without the
-// browser: the callback's cookie is the one Connect set.
-async function connectedThroughCallback(shop, shopIds) {
-  const session = await signInWith(shop.admin.email, password(shop.name));
-  expect(session.headers).toBeTruthy();
-  const started = await fetch(`${helpdeskUrl()}/api/v1/accounts/${shop.accountId}/inclamo/tiktok_shop/connections/connect`, {
-    method: 'POST',
-    headers: { ...session.headers, 'Content-Type': 'application/json' },
-  });
-  expect(started.status).toBe(200);
-  const cookie = started.headers.getSetCookie().map(line => line.split(';')[0]).join('; ');
-  const asked = new URL((await started.json()).authorize_url);
-  const { location } = await tiktok.authorize({ service_id: asked.searchParams.get('service_id'), state: asked.searchParams.get('state'), shop_ids: shopIds });
-  const back = await fetch(location, { headers: { cookie }, redirect: 'manual' });
-  expect(back.status).toBe(302);
-  return new URL(back.headers.get('location'), helpdeskUrl()).searchParams.get('result');
-}
-
 // The connected shop of the first test, or one connected now.
 async function mainShop() {
   if (made.main) return made.main;
   const shop = await preparedStore();
-  expect(await connectedThroughCallback(shop, [shop.shopId])).toBe('connected');
+  expect(await connectThroughCallback({ email: shop.admin.email, password: password(shop.name) }, shop.accountId, [shop.shopId])).toBe('connected');
   return settled(shop);
 }
 

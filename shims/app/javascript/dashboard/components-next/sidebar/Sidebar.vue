@@ -26,6 +26,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import extensionSettingsPages from 'dashboard/inclamo/settingsPages';
 import extensionAccountPages from 'dashboard/inclamo/accountPages';
 import { useCommentsOffered } from 'dashboard/inclamo/comments/useCommentsOffered';
+import { useWithoutStore } from 'dashboard/inclamo/withoutStore';
 import { offersWhatsappCampaigns } from 'dashboard/inclamo/whatsapp/campaigns';
 import { useWindowSize, useEventListener } from '@vueuse/core';
 
@@ -235,6 +236,7 @@ useEventListener(document, 'touchend', onResizeEnd);
 
 const inboxes = useMapGetter('inboxes/getInboxes');
 const commentsOffered = useCommentsOffered({ accountId, inboxes });
+const withoutStore = useWithoutStore(accountId);
 const labels = useMapGetter('labels/getLabelsOnSidebar');
 const allUnreadCount = useMapGetter(
   'conversationUnreadCounts/getAllUnreadCount'
@@ -995,7 +997,11 @@ const menuItems = computed(() => {
         ...extensionSettingsPages
           .filter(
             page =>
-              !page.visible || page.visible({ comments: commentsOffered.value })
+              !page.visible ||
+              page.visible({
+                comments: commentsOffered.value,
+                withoutStore: withoutStore.value,
+              })
           )
           .map(page => ({
             name: `Settings ${page.name}`,

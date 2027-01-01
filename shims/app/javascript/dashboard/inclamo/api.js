@@ -10,6 +10,12 @@ class InclamoAPI extends ApiClient {
     return `${this.url}/shopify/conversations/${id}`;
   }
 
+  // What the helpdesk says of an account. It is asked while the address may
+  // still be another account's, so the account is named.
+  getStatus(accountId) {
+    return axios.get(`${this.apiVersion}/accounts/${accountId}/inclamo/status`);
+  }
+
   getConnection() {
     return axios.get(`${this.url}/shopify/connection`);
   }
@@ -29,6 +35,19 @@ class InclamoAPI extends ApiClient {
 
   disconnect() {
     return axios.delete(`${this.url}/shopify/connection`);
+  }
+
+  // The people the account invited who have not answered yet.
+  getInvitations() {
+    return axios.get(`${this.url}/invitations`);
+  }
+
+  sendInvitationAgain(id) {
+    return axios.post(`${this.url}/invitations/${id}/send_again`);
+  }
+
+  withdrawInvitation(id) {
+    return axios.delete(`${this.url}/invitations/${id}`);
   }
 
   getAiPolicies() {

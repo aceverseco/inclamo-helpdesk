@@ -82,7 +82,7 @@ When the date has passed and the account is still suspended, the helpdesk SHALL 
 
 ### Requirement: The people of an erased account
 
-A user who belonged only to the erased account SHALL be deleted. A user who also belongs to another account SHALL keep that account, their password and their role there, and SHALL lose only the membership of the erased account.
+A user who belonged only to the erased account SHALL be deleted. A user who also belongs to another account SHALL keep that account, their password and their role there, and SHALL lose only the membership of the erased account. An invitation by which another account asks a deleted user to join is that account's own and SHALL stay (`account-invitation`).
 
 #### Scenario: A user of one account
 
@@ -96,7 +96,7 @@ A user who belonged only to the erased account SHALL be deleted. A user who also
 
 ### Requirement: What is kept after a store's erasure
 
-After a store's erasure the helpdesk SHALL keep only the store's domain, that it was erased and when. A later request to provision the same store SHALL create a new, empty account with a new account id, and SHALL NOT bring back anything of the erased one.
+After a store's erasure the helpdesk SHALL keep only the store's domain, that it was erased and when. A later request to provision the same store, other than one that sets up no password, SHALL create a new, empty account with a new account id, and SHALL NOT bring back anything of the erased one.
 
 #### Scenario: Installing again after erasure
 

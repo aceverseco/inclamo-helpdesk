@@ -105,6 +105,7 @@ jobs:
           spec/requests/api/v1/profile/mfa_controller_spec.rb spec/services/mfa
           spec/controllers/public/api/v1/inbox spec/services/csat_survey_service_spec.rb
           spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
+          spec/jobs/delete_object_job_spec.rb
           spec/services/contacts/contactable_inboxes_service_spec.rb
           spec/listeners/reporting_event_listener_spec.rb spec/finders/message_finder_spec.rb
           spec/services/message_templates/hook_execution_service_spec.rb spec/jobs/conversations/resolution_job_spec.rb
@@ -144,6 +145,8 @@ jobs:
         run: npx --yes @redocly/cli@2.82.0 lint --config custom/swagger/redocly.yaml custom/swagger/inclamo.yml
       - name: Every variable deploy/ reads is in its template, every image is pinned
         run: node scripts/check-deploy-env.mjs
+      - name: A restore says what it closed and what is left, however it ends
+        run: node --test scripts/restore-script.test.mjs
       - name: The stand-in AI agent refuses what the AI service refuses
         run: node --test e2e/stand-in-agent/server.test.mjs
       - name: The stand-in store app signs as the provisioning contract says
@@ -152,6 +155,10 @@ jobs:
         run: node --test e2e/stand-in-tiktok/server.test.mjs
       - name: The stand-in Meta pages and refuses as Meta's pages say
         run: node --test e2e/stand-in-meta/server.test.mjs e2e/stand-in-meta/whatsapp.test.mjs
+      - name: The stand-in for Google signs and refuses as Google's pages say
+        run: node --test e2e/stand-in-google/server.test.mjs
+      - name: The stand-in for hCaptcha answers and refuses as hCaptcha's guide says
+        run: node --test e2e/stand-in-captcha/server.test.mjs
       - name: The stand-in marketplaces answer and refuse as the platforms' pages say
         run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
 
@@ -208,5 +215,6 @@ jobs:
           app/javascript/dashboard/helper/specs/validations.spec.js app/javascript/dashboard/routes/dashboard/settings/macros
           app/javascript/dashboard/routes/dashboard/settings/automation app/javascript/dashboard/routes/dashboard/commands/specs/commandbar.spec.js
           app/javascript/dashboard/helper/specs/editorHelper.spec.js app/javascript/dashboard/components/widgets/conversation/specs/ReplyBox.spec.js app/javascript/dashboard/helper/specs/automationHelper.spec.js
-          app/javascript/dashboard/routes/dashboard/settings/inbox app/javascript/dashboard/routes/dashboard/settings/templates
+          app/javascript/dashboard/routes/dashboard/settings/inbox app/javascript/dashboard/routes/dashboard/settings/templates app/javascript/v3/views/login
+          app/javascript/dashboard/store/modules/specs/agents
 

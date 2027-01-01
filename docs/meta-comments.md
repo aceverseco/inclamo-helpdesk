@@ -177,12 +177,13 @@ refuses, the comment stays and the reason stands beside it.
 ### The product or link of the post
 
 A thread shows what the post is about: the product or link chosen in
-[Posts & Reels](posts-and-reels.md), or **Add product or link**. It is one choice
-for the post, seen in every thread under it. Saving it sends nothing. It is also
-what the AI agent knows of the post: it may name the price, the stock and the page
-of that product, or that link, and no other. A reply it was preparing with the
-earlier choice is not sent; it is asked anew, and what it answers is a draft even
-where its replies go by themselves.
+[Posts & Reels](posts-and-reels.md), or **Add product or link** (**Add link** in
+an account made for a website that has no store). It is one choice for the post,
+seen in every thread under it. Saving it sends nothing. It is also what the AI
+agent knows of the post: it may name the price, the stock and the page of that
+product, or that link, and no other. A reply it was preparing with the earlier
+choice is not sent; it is asked anew, and what it answers is a draft even where
+its replies go by themselves.
 
 ## For administrators
 

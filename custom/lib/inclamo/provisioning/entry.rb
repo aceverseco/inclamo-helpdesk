@@ -18,10 +18,10 @@ module Inclamo
     #      account they belong to, else two_factor: this way in does not ask
     #      for the code;
     #   5. Chatwoot would let the user sign in, else not_a_user.
-    # A user who never confirmed the email (their invitation is pending, or
-    # somebody registered it) is made safe and confirmed (Claim) before 4 and 5
-    # are asked: a second factor on such a user is not known to be theirs. A
-    # refusal undoes that, so their invitation still works.
+    # A user who never confirmed the email (somebody added them before people
+    # were asked first, or registered it) is made safe and confirmed (Claim)
+    # before 4 and 5 are asked: a second factor on such a user is not known to
+    # be theirs. A refusal undoes that, so a letter they have still works.
     # Nothing is created: no user, no membership, no account.
     class Entry
       # `claimed`: what Claim did, nil for a user who was confirmed.

@@ -12,6 +12,10 @@ module Inclamo
     # limit (Inclamo::UserLimit) is the one the request states, when it states
     # one, in each case. A named person whose user never confirmed the email is
     # made safe first (Claim), in the transaction that gives them the account.
+    #
+    # A request that sets up no password (`password_setup` false) states what
+    # it states of an account the store uses, and does nothing to the named
+    # person: they are not made safe, and a password link they have still works.
     class Provision
       # `admin_is_member`: whether the named person is a user of the account
       # once the request is done. `erasure_cancelled`: a scheduled erasure of
@@ -58,6 +62,7 @@ module Inclamo
       # there is never a new account without it; an account that existed or is
       # restored gets none here (docs/app-storefront-chat.md §2.1).
       def create
+        ensure_account_in_use!(nil)
         ActiveRecord::Base.transaction(requires_new: true) do
           row = ProvisionedAccount.create!(shop_domain: @payload.shop_domain, state: 'active', store_access_url: @payload.store_access_url)
           user, no_password, claimed = administrator
@@ -72,23 +77,38 @@ module Inclamo
 
       def existing(row)
         row.with_lock do
+          ensure_account_in_use!(row)
           row.update!(store_access_url: @payload.store_access_url) if @payload.store_access_url
           next recreate(row) unless row.account
           row.active? ? existed(row, row.account) : restore(row, row.account)
         end
       end
 
+      # An account that is made or restored is given to the named person, and a
+      # request that sets up no password gives nobody anything. So it is refused
+      # for a store without an account and for one whose account was suspended
+      # when the app was removed, and changes nothing there: an erasure stays
+      # scheduled. The store's next request that says nothing of a password
+      # makes the account, or restores it.
+      def ensure_account_in_use!(row)
+        return if @payload.password_setup?
+        raise Refused.new('no_account', 'the store has no account, and a request that sets up no password makes none') unless row&.account
+        raise Refused.new('account_suspended', 'the account is suspended, and a request that sets up no password restores none') unless row.active?
+      end
+
       # Nothing is created and nobody is added. A user of the account who has
       # never signed in gets a new link, since the answer that carried the
       # first one may have been lost; the new one replaces it. So does one who
-      # is made safe now; a user who is not of the account is not touched.
+      # is made safe now; a user who is not of the account is not touched, and
+      # neither is anybody by a request that sets up no password.
       def existed(row, account)
         keep_user_limit(account)
         user = Claim.user_of(@payload.admin_email)
         member = user.present? && AccountUser.exists?(account_id: account.id, user_id: user.id)
-        claimed = claim(user) if member
+        set_up = member && @payload.password_setup?
+        claimed = Claim.new(user, name: @payload.admin_name).call if set_up
         Result.new(row: row, account: account, outcome: 'existed', admin_is_member: member, claimed: claimed,
-                   password_setup_url: (password_link(user) if member && (claimed || never_signed_in?(user))))
+                   password_setup_url: (password_link(user) if set_up && (claimed || never_signed_in?(user))))
       end
 
       # The people of the earlier install may be gone, so the person named now
@@ -140,58 +160,23 @@ module Inclamo
         raise Refused.new('user_limit_reached', 'the account has as many users as its limit allows and the named person is not one of them')
       end
 
-      # No session was ever given to them: the login page counts its sign-ins
-      # (Devise's sign_in_count), and every session, the password page's
-      # included, is a token of the user.
       def never_signed_in?(user)
-        user.sign_in_count.to_i.zero? && user.tokens.blank?
+        PasswordLink.never_signed_in?(user)
       end
 
-      # The user with that email, or a new confirmed one; whether no password
-      # signs them in yet, so they get a link to set one; and what Claim did.
-      # A new user gets a password nobody knows, as one made safe does; no
-      # confirmation or invitation letter is sent. Nothing of a known and
-      # confirmed user is touched.
-      def administrator
-        user = Claim.user_of(@payload.admin_email)
-        if user
-          claimed = claim(user)
-          return [user, claimed.present?, claimed]
-        end
-
-        user = User.new(name: @payload.admin_name, email: @payload.admin_email, password: Claim.unusable_password)
-        user.skip_confirmation!
-        user.save!
-        [user, true, nil]
-      end
-
-      def claim(user)
-        Claim.new(user, name: @payload.admin_name).call
-      end
-
-      # Chatwoot's own account building, so a new account gets everything
-      # Chatwoot and the overlay set up for one. The store's name, language and
-      # time zone are used here and never afterwards.
-      def build_account(user)
-        current = Current.account
-        _user, account = AccountBuilder.new(account_name: @payload.shop_name, email: user.email, user: user).perform
-        account.locale = @payload.locale if Account.locales.key?(@payload.locale)
-        account.custom_attributes = account.custom_attributes.merge('timezone' => @payload.timezone) if known_timezone?
-        account.save! if account.changed?
-        account
-      ensure
-        Current.account = current
-      end
-
-      def known_timezone?
-        @payload.timezone.present? && TZInfo::Timezone.all_identifiers.include?(@payload.timezone)
-      end
-
-      # The helpdesk's own password page with a Devise reset token made now:
-      # single use, and valid for the installation's `reset_password_within`.
       def password_link(user)
-        token = user.send(:set_reset_password_token)
-        "#{Provisioning.helpdesk_url}/app/auth/password/edit?#{{ reset_password_token: token }.to_query}"
+        PasswordLink.make(user)
+      end
+
+      # The user with that email, or a new confirmed one (NewAccount).
+      def administrator
+        NewAccount.administrator(email: @payload.admin_email, name: @payload.admin_name)
+      end
+
+      # The store's name, language and time zone are used here and never
+      # afterwards.
+      def build_account(user)
+        NewAccount.build(user, name: @payload.shop_name, locale: @payload.locale, timezone: @payload.timezone)
       end
     end
   end

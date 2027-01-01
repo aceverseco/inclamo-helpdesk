@@ -199,24 +199,45 @@ whose widget offers voice, and only from a page that
 [website-widget.md](website-widget.md#voice) names; otherwise it refuses the
 visitor itself and does not call.
 
+The page is the `page_origin` the widget sends, so the check of the website
+keeps the widget from offering voice when it is embedded on another site. It
+is not a protection against abuse: a direct request can name the inbox's own
+website. What bounds direct requests on the helpdesk's side is its limit per
+address and website (`docs/website-widget.md`, Voice): 6 requests from one
+address for one website token in 10 minutes by default, answered `429` before
+the AI service is called. That number is a first guess, to be checked against
+real traffic.
+
 Like the calls of §1.2 to §1.4, it goes through Chatwoot's SSRF filter and
 does not follow a redirect.
 
 | Answer | Meaning |
 | --- | --- |
-| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is taken as not answered |
+| `201 { "server_url": "wss://…", "participant_token": "…", "room": "…" }` | the session: the widget joins `server_url` with `participant_token` and then turns the visitor's microphone on. `server_url` is a `wss://` address; `participant_token` is at most 8192 characters and `room` at most 200. An answer without them is malformed (`malformed` in the helpdesk's log): voice is not available |
 | `404`, `405` or `501` | the AI service has no voice: the widget says voice is not available |
 | `401` | not the connection's bot: voice is not available |
+| `400 { "error": "invalid_request" \| "unsupported_contract", "message": "…" }` or `413 { "error": "invalid_request", "message": "…" }` | the AI service could not take the request (not JSON, a field it cannot read, another contract, a body over its size limit): voice is not available. The helpdesk logs the `error`, or `refused_400` or `refused_413` without one |
 | `403 { "error": "inbox_not_connected" }` | the inbox is not in the connection's list: voice is not available |
-| `409 { "error": "not_served" \| "no_agent", "message": "…" }` | not now: voice is not available |
+| `409 { "error": "allowance_used" \| "not_served" \| "no_agent", "message": "…", "available_at": "2027-02-01T00:00:00Z" }` | not now, for any visitor of the account: voice is not available, and the button is hidden (below). `available_at` is optional, a time with its zone |
 | `429 { "error": "…", "retry_after": 120 }` | a cap was reached: the widget says when to try again. `retry_after` is in seconds; without it the `Retry-After` header is read, then 60 s is assumed. It is kept between 1 s and one hour |
-| anything else, or nothing within 15 s | not answered: voice is not available |
+| anything else, or nothing within 13 s | not answered: voice is not available |
+
+A `409` is about every press, not about this one. So that the next visitor
+does not meet a button nobody can answer, no page of the account that is loaded
+after it shows the button until `available_at`, and for at most an hour. Without
+`available_at`, or with one that does not read, it is an hour; with one that has
+passed, nothing is hidden. A state that the call of §5.9 changed while the press
+was under way stays as that call left it. No other answer hides the button,
+neither a `429` nor none at all.
 
 What the AI service has to do:
 
-- Answer within 15 s. The widget's visitor is waiting on the press.
-- Keep any limit on sessions per merchant or per address itself and answer it
-  `429`. The helpdesk counts nothing.
+- Answer within 13 s. The widget's visitor is waiting on the press.
+- Say it beforehand with the call of §5.9 when it knows that it can take no
+  calls, and for how long. The `409` alone hides the button for an hour at a
+  time, and one visitor an hour is refused.
+- Keep any limit on sessions per merchant, and any overall one, itself and
+  answer it `429`. The helpdesk counts only requests per address and website.
 - Keep the visitor's address and zone out of its logs. The helpdesk's own
   lines about a session name the inbox, the account and the outcome only.
 
@@ -528,7 +549,7 @@ The API is throttled per IP, 3000 requests a minute by default
 ## 5. Our calls with the bot's token
 
 Under `/api/v1/accounts/{account_id}/inclamo/ai/conversations/{conversation_id}`
-(but for §5.6), the same token. Any other token, a person's session, or the token of a
+(but for §5.6 and §5.9), the same token. Any other token, a person's session, or the token of a
 disconnected account is `401`; a conversation outside the connected inboxes,
 or one that does not exist, is `403` with nothing about it in the answer.
 
@@ -1092,6 +1113,48 @@ conversation:
   send it again. Until then the message reads as sent; when it is not there, the same
   follows: it is marked as failed, and the team gets the conversation.
 
+### 5.9 Whether voice is available
+
+An addition to contract 1 (§9). The AI service says that it can take no voice
+calls from the account's websites (§1.5), and that it can again:
+
+```
+PUT /api/v1/accounts/{account_id}/inclamo/ai/voice
+```
+
+```json
+{ "contract": 1, "available": false, "until": "2027-02-01T00:00:00Z", "reason": "allowance_used" }
+{ "contract": 1, "available": true }
+```
+
+`until` is the moment voice is back, a time with its zone. Absent or `null`, it
+means until the AI service says otherwise; a moment that has passed means that
+voice is available. `reason` is a short code of lower case letters, digits and
+`_`, at most 50 characters; any other text, or none, is kept as `other`.
+
+While voice is off, no page of the account's websites shows the "Talk to us"
+button, and a press on a page opened before is refused without asking the AI
+service. The chat goes on. At the moment named the button comes back by itself,
+on the next load of a page. A call that is running is not touched. The state
+belongs to the connection: it holds for all of its inboxes, and a new connection
+(§1.2) starts with voice available. The last message counts, and the same one
+again changes nothing.
+
+`allowance_used` with a moment says that the month's voice minutes are used up,
+and the editor of the website widget may name the day (`docs/website-widget.md`,
+Voice). Every other code, `paused` among them, says no more there than that voice
+is not available now.
+
+| Answer | Meaning |
+| --- | --- |
+| `200 { "available": true }` or `200 { "available": false, "until": "2027-02-01T00:00:00Z" \| null, "reason": "allowance_used" }` | kept; the state as the helpdesk keeps it |
+| `401` | not the token of the connection's bot |
+| `409 { "error": "not_connected", "message": "…" }` | the AI agent is not connected in this account |
+| `422 { "error": "invalid_voice_state", "message": "…" }` | the message does not read: not JSON, another contract, `available` neither true nor false, or an `until` that is no time with a zone. Nothing was changed |
+
+The helpdesk writes a line to its log for every change of the state and for every
+message it refused, with the account, the moment and the reason's code.
+
 ## 6. Labels
 
 Created at connection; an existing label of the same title is left alone.
@@ -1154,9 +1217,16 @@ connection and switches their personas as an AI service would: the handoff
 persona and the last persona on besides it stay on, and the voice agent's
 cannot be switched. It logs the `inclamo_persona` a delivery carries, and can
 be switched to refuse a change or to answer `404` as a service without the
-calls. The scenarios are in `e2e/tests/agent-personas.spec.mjs` and, for the
+calls. The scenarios are in `e2e/tests/ai-agent-personas.spec.mjs` and, for the
 starters, `e2e/tests/website-widget-experience.spec.mjs`; against the AI
 service both skip what only the stand-in's personas can show.
+
+For §1.5 and §5.9 the stand-in answers a request for a session, a cap or a `409`
+with `available_at`, or nothing in time, and makes the call of §5.9 with a
+connection's token when a test asks for it, also while a request for a session
+waits for its answer. The scenarios are in
+`e2e/tests/website-widget-experience.spec.mjs` and
+`e2e/tests/widget-voice-availability.spec.mjs`; they need the stand-in.
 
 For comments (§1.7, §5.6) the stand-in checks that every turn is one of this
 contract, answers `202`, counts a turn that comes twice as one, and keeps it until
@@ -1249,7 +1319,10 @@ delivered (§5.4, §7) is a seventh: an AI service sees it as any other take-ove
 the value ignores it, and answers as in any other conversation. Conversations of
 a marketplace (§5.8), with its name as the `channel` and the fields `counterpart`,
 `subject` and `channel_rules`, are a ninth: an AI service that does not know them
-ignores all four and answers as in any other conversation.
+ignores all four and answers as in any other conversation. That voice is not
+available for a time is a tenth, in two parts: `available_at` in the `409` of
+§1.5, and the call of §5.9. An AI service that sends neither keeps working: its
+`409` hides the button for an hour.
 
 ## 10. Event examples
 
@@ -1338,7 +1411,7 @@ Staff rights are scoped per operation, independently from AI policy. Existing co
 
 All operations default to `propose`. Staff review, refresh, approve or reject proposals in the conversation. The exact request and server-calculated summary are bound to a review digest; proposals expire after 15 minutes. Addresses and notes in proposal storage are encrypted. A changed customer, order or connection requires refreshed review. A bot cannot supply a staff identity or grant itself permissions.
 
-Autonomy requires explicit per-operation policy, current connected service/bot/inbox, a pending conversation without a human assignee and verified customer identity. A signed widget identifier must equal the matched Shopify customer GID or that customer's email read from Shopify; a signed contact email cannot authenticate another customer found by phone. Alternatively an administrator can explicitly verify the customer's identity from a proposal. That verification is bound to the channel, matched customer and contact identifiers; changes invalidate it. Merely approving one proposal does not establish ongoing identity trust.
+Autonomy requires explicit per-operation policy, current connected service/bot/inbox, a pending conversation without a human assignee and verified customer identity. A signed widget identifier must equal the matched Shopify customer GID or that customer's email read from Shopify; a signed contact email cannot authenticate another customer found by phone. Alternatively an administrator can explicitly verify the customer's identity from a proposal. That verification is bound to the channel, matched customer and contact identifiers; changes invalidate it. It is not bound to the administrator: it holds on after their user is deleted, and goes with the contact or the inbox. Merely approving one proposal does not establish ongoing identity trust.
 
 For order operations, allowed fulfillment states and the maximum current order total are required. Refund amounts, calculated edited totals and calculated new-order totals must also fit their applicable limit. Amounts use the connected shop currency. Discount policies set maximum fixed amount and maximum percentage. These limits apply per operation, not cumulatively across a day. Cancellation with a refund requires both cancellation and refund authority; a discounted new order requires both new-order and discount authority. A policy set to `forbidden` also prevents human approval of an AI proposal; staff can still perform independently authorized manual actions.
 

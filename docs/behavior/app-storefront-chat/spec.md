@@ -48,6 +48,20 @@ On a valid request from the store app for a store that has an active provisioned
 - **WHEN** the app sends a request whose storefront address is present and is not an HTTPS address
 - **THEN** the request is refused with a reason and the account has no new inbox
 
+### Requirement: A storefront inbox starts with settings a new store can keep
+
+A storefront inbox the helpdesk makes SHALL start with the reply time "in a day", with business hours on, Monday to Friday from 9:00 to 17:00 in the account's time zone, and without the shopper's button that ends the conversation. While the account's time zone is not known, business hours SHALL stay off. Its look, greeting, starter buttons and voice SHALL be those of `default-website-widget`, and every other setting SHALL be what a website inbox made in the dashboard starts with. All of them SHALL be the team's to change, and the page of an inbox's business hours SHALL offer the inbox's own time zone whatever it is, so that saving something else there keeps it. The operator SHALL be able to give these settings once to the storefront inboxes made before a time the operator names; that SHALL change only what their team left as it was made, SHALL turn business hours on only where the account's AI agent answers in the inbox, and SHALL go on after an inbox it could not change and tell of it.
+
+#### Scenario: The chat window of a new store
+
+- **WHEN** the app's request creates an account for a store in the time zone America/New_York, and a shopper writes in its storefront chat
+- **THEN** the inbox has the reply time "in a day" and business hours on in that time zone, and the shopper's window has no button that ends the conversation
+
+#### Scenario: A time zone the page of business hours did not list
+
+- **WHEN** an administrator of a store in the time zone America/Toronto saves another change on the page of the inbox's business hours
+- **THEN** the page shows America/Toronto, and the inbox keeps that time zone
+
 ### Requirement: An account has one storefront inbox
 
 The helpdesk SHALL keep at most one inbox per account as the storefront inbox made this way. A request for an account that has its storefront inbox SHALL answer with the same inbox and the same token, SHALL say it already existed, and SHALL NOT create an inbox or change its name or any of its settings, except its website address as "The storefront inbox carries the store's real address" allows. Two requests arriving together SHALL end with one inbox. Website inboxes the team made themselves SHALL NOT be counted, changed or reported.

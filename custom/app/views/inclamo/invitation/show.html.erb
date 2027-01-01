@@ -1,0 +1,40 @@
+<%# The page an invitation's link opens (docs/behavior/account-invitation): the account, who invites and the role, what follows from a yes, and the button that is the yes. A person who is new here is asked for a name and a password too, as on the page of website sign-up; the name the inviter typed is only proposed. The account's name is somebody else's words: plain text, shortened, and kept from turning the line around it. The address is whole, so its end is never hidden. It loads nothing from outside. %>
+<%
+  texts = "inclamo.invitation"
+  notice_name = "invitation-notice"
+  of_a_field = %i[name_missing password_refused].include?(notice)
+  reason = notice && render("super_admin/application/alert", id: notice_name, role: "alert", extra: of_a_field ? "mt-2" : "mb-4") do
+    t("#{texts}.notices.#{notice}", default: :"inclamo.website_sign_up.notices.#{notice}",
+                                    parts: Inclamo::WebsiteSignUp::PasswordRules.in_words(lacking), **{ count: minutes }.compact)
+  end
+%>
+<%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
+  <%= reason unless of_a_field %>
+  <% if invitation %>
+    <dl class="space-y-4">
+      <% { account: invitation.account.name.squish.truncate(60), invited_by: invitation.inviter.email,
+           role: t("#{texts}.roles.#{invitation.role}") }.each do |what, value| %>
+        <div>
+          <dt class="text-label"><%= t("#{texts}.#{what}") %></dt>
+          <dd class="mt-1 break-words text-sm font-medium"><bdi><%= value %></bdi></dd>
+        </div>
+      <% end %>
+    </dl>
+    <p class="mt-4 text-sm"><%= t("#{texts}.what_follows") %></p>
+    <%= form_with url: Inclamo::Invitation::PATH, scope: :invitation, class: "mt-6 space-y-4" do |fields| %>
+      <%= fields.hidden_field :secret, value: secret, id: nil, autocomplete: "off" %>
+      <% unless invitation.known? %>
+        <p class="text-sm"><%= t("#{texts}.new_here") %></p>
+        <div>
+          <%= fields.label :email, t("inclamo.website_sign_up.email"), class: "text-label" %>
+          <%= fields.email_field :email, value: invitation.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>
+        </div>
+        <%= render "inclamo/website_sign_up/new_person", fields: fields, name: name, notice: notice, notice_name: notice_name, reason: reason %>
+      <% end %>
+      <%= render "super_admin/application/button", label: t("#{texts}.accept"), type: "submit", extra: "h-10 w-full" %>
+    <% end %>
+    <p class="mt-4 text-sm text-n-slate-11"><%= t("#{texts}.decline") %></p>
+  <% else %>
+    <%= link_to t("#{texts}.to_login"), Inclamo::GoogleSignIn.login_page(language: language), class: "text-sm text-n-blue-11 underline" %>
+  <% end %>
+<% end %>

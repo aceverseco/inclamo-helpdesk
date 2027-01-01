@@ -10,7 +10,7 @@ are described in `docs/app-provisioning.md`.
 
 ### Requirement: The app's request creates an account for a store
 
-On a valid request from the store app naming a Shopify store and a person, the helpdesk SHALL create an account named after the store and make that person its administrator, and SHALL answer with the account's identifier and the helpdesk's address. The account SHALL be usable at once: no operator action and no email SHALL be needed for it to exist. A request that lacks the store's domain, the person's email or the statement that Shopify verified that email SHALL be refused and SHALL create nothing.
+On a valid request from the store app naming a Shopify store and a person, other than one that sets up no password, the helpdesk SHALL create an account named after the store and make that person its administrator, and SHALL answer with the account's identifier and the helpdesk's address. The account SHALL be usable at once: no operator action and no email SHALL be needed for it to exist. A request that lacks the store's domain, the person's email or the statement that Shopify verified that email SHALL be refused and SHALL create nothing.
 
 #### Scenario: A store without an account
 
@@ -48,7 +48,7 @@ The helpdesk SHALL keep at most one account per Shopify store, recognised by the
 
 ### Requirement: The first administrator is the person the app names
 
-The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, the email SHALL serve as the name. When the installation already has a confirmed user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their sessions, their other accounts and their roles in them. When the installation has a user with that email who never confirmed it, the helpdesk SHALL first make that user safe as "An unconfirmed user is made safe before it is given anything" says, and then make them administrator. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
+The administrator SHALL be created with the name and the email the app gives, as a confirmed user whom no password signs in until they set one; when the app gives no name, or the email for one, the part of the email before the @ SHALL serve as the name, since visitors of the store read it. When the installation already has a confirmed user with that email, that user SHALL be made administrator of the new account and SHALL keep their password, their sessions, their other accounts and their roles in them. When the installation has a user with that email who never confirmed it, the helpdesk SHALL first make that user safe as "An unconfirmed user is made safe before it is given anything" says, and then make them administrator. The helpdesk SHALL NOT send a confirmation or an invitation letter for an account created this way.
 
 #### Scenario: A person new to the installation
 
@@ -63,7 +63,7 @@ The administrator SHALL be created with the name and the email the app gives, as
 #### Scenario: The app gives no name
 
 - **WHEN** an account is created for a staff member new to the installation and the app gives no name, or an empty one
-- **THEN** that person is created with their email as their name and is administrator of the new account
+- **THEN** that person is created with the part of their email before the @ as their name and is administrator of the new account
 
 #### Scenario: The email was registered by somebody else
 
@@ -72,7 +72,7 @@ The administrator SHALL be created with the name and the email the app gives, as
 
 ### Requirement: A new administrator can set a password of their own
 
-When a request creates a user, or makes an unconfirmed one safe, the answer SHALL carry a one-time link on which that person sets a password for the helpdesk, so they can sign in on the login page as well as from the Shopify admin. The link SHALL work once and only for a limited time, and SHALL set a password for that user only. Because the answer that carried a link may be lost, a request that finds or restores the account SHALL carry a new link when the person it names is a user of the account who has never signed in, and the earlier link SHALL then stop working. No link SHALL be given for a person who has signed in, for a person who is not a user of the account, for a confirmed user the installation already had when the account is created, or in a repeated answer after the link's time has passed. A link SHALL NOT be written to any record or log, the stored answers included.
+When a request creates a user, or makes an unconfirmed one safe, the answer SHALL carry a one-time link on which that person sets a password for the helpdesk, so they can sign in on the login page as well as from the Shopify admin. The link SHALL work once and only for a limited time, and SHALL set a password for that user only. Because the answer that carried a link may be lost, a request that finds or restores the account SHALL carry a new link when the person it names is a user of the account who has never signed in, and the earlier link SHALL then stop working, except on a request that sets up no password (see "A request can leave the person's way in alone"). No link SHALL be given for a person who has signed in, for a person who is not a user of the account, for a confirmed user the installation already had when the account is created, or in a repeated answer after the link's time has passed. A link SHALL NOT be written to any record or log, the stored answers included.
 
 #### Scenario: The new administrator sets a password
 
@@ -161,16 +161,16 @@ When a valid request of the store app gives something to a user who never confir
 
 ### Requirement: Accounts of an unconfirmed user that nobody gave them are left
 
-When an unconfirmed user is made safe, the helpdesk SHALL end their membership of every account that is not a store's account and to which nobody invited them, and SHALL keep every other membership with its role. It SHALL NOT delete an account or its content.
+When an unconfirmed user is made safe, the helpdesk SHALL end their membership of every account that is not a store's account and to which nobody added them, and SHALL keep every other membership with its role. It SHALL NOT delete an account or its content.
 
 #### Scenario: The account made at the registration
 
 - **WHEN** the stranger's registration made an account of its own, and the app then sends a valid request naming that email
 - **THEN** the merchant sees the store's account and not the stranger's one, and the stranger's account still exists
 
-#### Scenario: An invitation the person had
+#### Scenario: An account that added the person
 
-- **WHEN** the unconfirmed user was invited as an agent to another account, and the app sends a valid request naming their email
+- **WHEN** another account added the unconfirmed user as an agent before people were asked first ([account-invitation](../account-invitation/spec.md)), and the app sends a valid request naming their email
 - **THEN** they are still an agent of that account and administrator of the store's
 
 ### Requirement: Making a user safe is recorded without personal data
@@ -236,7 +236,7 @@ On the app's signed notice that a store removed the app, the helpdesk SHALL susp
 
 ### Requirement: Installing again restores the same account
 
-A valid provisioning request for a store whose account is suspended SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before. A person who is not a user of the account SHALL take a place under the account's user limit: when the account has as many users as that limit allows, the request SHALL be refused with a reason that says so, the account SHALL stay suspended, an erasure already scheduled for it SHALL stay scheduled, and nobody SHALL be added to it or removed from it.
+A valid provisioning request for a store whose account is suspended, other than one that sets up no password, SHALL make that account active again with everything it held, SHALL answer with the same account identifier, and SHALL say the account was restored. The person named in the request SHALL be its administrator afterwards, whether or not they were a user of it before. A person who is not a user of the account SHALL take a place under the account's user limit: when the account has as many users as that limit allows, the request SHALL be refused with a reason that says so, the account SHALL stay suspended, an erasure already scheduled for it SHALL stay scheduled, and nobody SHALL be added to it or removed from it.
 
 #### Scenario: The store installs the app again
 
@@ -255,17 +255,17 @@ A valid provisioning request for a store whose account is suspended SHALL make t
 
 ### Requirement: The app sets how many users an account may have
 
-The app MAY state in its request how many users the store's account may have, a whole number from 1 to 1000, or that it may have any number. The helpdesk SHALL keep the limit each request states, from the account's creation on, SHALL keep the limit the account has when a request states none, and SHALL refuse a request whose limit is anything else, changing nothing. Every user of the account SHALL count towards its limit, administrators and agents alike; agent bots SHALL NOT count. While the account has as many users as its limit allows, an invitation of another person SHALL be refused with a text that names the limit and the way to more users, and nobody SHALL be added. The helpdesk SHALL NOT remove a user to bring an account under its limit.
+The app MAY state in its request how many users the store's account may have, a whole number from 1 to 1000, or that it may have any number. The helpdesk SHALL keep the limit each request states, from the account's creation on, SHALL keep the limit the account has when a request states none, and SHALL refuse a request whose limit is anything else, changing nothing. Every user of the account SHALL count towards its limit, administrators and agents alike; agent bots SHALL NOT count. While the account has as many users as its limit allows, those who were invited and have not answered included ([account-invitation](../account-invitation/spec.md)), an invitation of another person SHALL be refused with a text that names the limit and the way to more users, and nobody SHALL be invited. The helpdesk SHALL NOT remove a user to bring an account under its limit.
 
 #### Scenario: A store on a plan of five users
 
 - **WHEN** the app's request for a new store states a limit of five users, and the account's administrator invites four people and then a fifth
-- **THEN** the four become users of the account, the fifth invitation is refused with a text that names the plan's five users and a paid plan, and the account has five users
+- **THEN** the four are invited, the fifth invitation is refused with a text that names the plan's five users and a paid plan, and once the four said yes the account has five users
 
 #### Scenario: The store moves to a plan without a limit
 
 - **WHEN** the app sends the request again for that store, stating that the account may have any number of users, and the administrator invites another person
-- **THEN** that person becomes a user of the account
+- **THEN** that person becomes a user of the account by their yes
 
 #### Scenario: An account has more users than its new limit
 
@@ -276,6 +276,40 @@ The app MAY state in its request how many users the store's account may have, a 
 
 - **WHEN** the app's request states a limit of zero users for a store whose account has a limit of five
 - **THEN** the request is refused with a reason, and the account's limit is still five
+
+### Requirement: A request can leave the person's way in alone
+
+The app MAY state in its request that the request sets up no password. For a store that has an account and has not removed the app the helpdesk SHALL then keep what the request states of the account, its user limit among it, as on any other request, SHALL say whether the person it names is a user of the account, and SHALL do nothing to that person: the answer SHALL carry no link, a link they have SHALL go on working, their password, sessions and keys SHALL NOT change, an unconfirmed user SHALL NOT be confirmed or made safe, and no letter SHALL be sent. Because an account that is made or restored is given to the person named, such a request SHALL be refused, with a reason that says which, for a store that has no account, whose account is being erased or was erased, or whose account is suspended because the app was removed; nothing SHALL be created, restored or changed then, and an erasure already scheduled SHALL stay scheduled. A request whose statement is neither yes nor no SHALL be refused, changing nothing. A request without the statement, or one that says it does set up a password, SHALL be answered as the other requirements say.
+
+#### Scenario: The person has a link they have not opened
+
+- **WHEN** an account was created for a person who has not opened the link of the answer yet, and the app states another user limit in a request that sets up no password
+- **THEN** the answer says that the account existed and that the person is a user of it and carries no link, the account has the new limit, and the link of the first answer sets a password
+
+#### Scenario: The person has not confirmed the email
+
+- **WHEN** a request that sets up no password names a user of the account who has not confirmed the email
+- **THEN** the answer says that they are a user of the account and carries no link, and they are still unconfirmed, with a letter that still works
+
+#### Scenario: The person is no user of the account
+
+- **WHEN** a request that sets up no password names a staff member who is not a user of the store's account
+- **THEN** the answer says so and carries no link, the account has the limit the request states, and nobody was created or added to it
+
+#### Scenario: The store has no account
+
+- **WHEN** the app sends a request that sets up no password for a store without an account
+- **THEN** it is refused with a reason that says the store has none, and no account and no user exist for that store or email
+
+#### Scenario: The app was removed from the store
+
+- **WHEN** the app sends a request that sets up no password for a store whose account is suspended
+- **THEN** it is refused with a reason that says so, and the account stays suspended until a request without that statement restores it
+
+#### Scenario: A statement that does not read
+
+- **WHEN** a request for a store with an account says neither yes nor no about setting up a password, and states another user limit
+- **THEN** it is refused with a reason, and the account's limit and the person's link are as they were
 
 ### Requirement: The app can ask what a store has
 

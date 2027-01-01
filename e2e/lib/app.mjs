@@ -4,9 +4,9 @@
 // docs/app-storefront-chat.md, the agent's calls of
 // docs/app-agent-connection.md and the erasure calls of
 // docs/app-store-erasure.md and serves the storefront page with the chat,
-// and answers the helpdesk's key requests of docs/app-store-access.md; and a
-// person of a provisioned account, who has no place among the users
-// e2e/setup.rb prepares.
+// answers the helpdesk's key requests of docs/app-store-access.md and is told
+// of website accounts by docs/app-website-account.md; and a person of a
+// provisioned account, who has no place among the users e2e/setup.rb prepares.
 const appUrl = () => process.env.E2E_APP_URL || 'http://stand-in-app:8091';
 const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://localhost:3000';
 
@@ -66,6 +66,25 @@ export const storeKeys = {
   clear: () => fetch(`${appUrl()}/__e2e/store-keys`, { method: 'DELETE' }),
 };
 
+// How the stand-in app answers from now on when the helpdesk tells it of
+// website accounts (docs/app-website-account.md; the settings are those of
+// e2e/stand-in-app/server.mjs: answer, retry_after, user_limit, site_url),
+// what it was told, and the accounts it holds. `accounts` is a list of ids, or
+// '*' for every account without a setting of its own.
+export const websiteAccounts = {
+  set: async (accounts, setting = {}) => {
+    const response = await fetch(`${appUrl()}/__e2e/website-account`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accounts, ...setting }) });
+    if (response.status !== 204) throw new Error(`the stand-in app refused a setting of website accounts: HTTP ${response.status}`);
+  },
+  // [{ at, account_id, path, request_id, timestamp, fields, state, created_at, site_url, signed, status, outcome }]
+  told: async accountId => {
+    const { requests } = await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json();
+    return requests.filter(entry => entry.account_id === accountId);
+  },
+  // { [account id]: 'active' | 'suspended' | 'erased' }
+  held: async () => (await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json()).held,
+};
+
 // The store's storefront page of the stand-in app: it loads the widget with
 // the two values the helpdesk last answered for the store.
 export const storefrontUrl = domain => `${appUrl()}/storefront/${domain}`;
@@ -103,10 +122,10 @@ export async function setPassword(link, password) {
 // An email a stranger registered and never confirmed, and what the stranger
 // has of it (e2e/setup.rb makes these users under the same names): the
 // password, the headers of a session and of the API key, and the token of the
-// confirmation letter.
+// confirmation letter. `google` and `signup` are the ones at gmail.com.
 export const registered = name => {
   const password = process.env.STAND_REGISTERED_PASSWORD;
-  const email = `e2e-registered-${name}@example.test`;
+  const email = `e2e-registered-${name}@${['google', 'signup'].includes(name) ? 'gmail.com' : 'example.test'}`;
   return {
     email,
     password,
@@ -130,10 +149,15 @@ export async function openLetter(token) {
 export async function personApi(email, password) {
   const session = await signInWith(email, password);
   if (!session.headers) throw new Error(`could not sign in as ${email}: HTTP ${session.status}`);
+  return sessionApi(session.headers);
+}
+
+// The same for a person whose session a test has already, by its headers.
+export function sessionApi(headers) {
   const call = async (method, path, data) => {
     const response = await fetch(`${helpdeskUrl()}${path}`, {
       method,
-      headers: { ...session.headers, 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json' },
       body: data === undefined ? undefined : JSON.stringify(data),
     });
     return { status: response.status, body: await json(response) };

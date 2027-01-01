@@ -42,12 +42,13 @@ provisioning_header = overlay_lib.join('inclamo_provisioning_header.rb')
 loader.ignore(provisioning_header.to_s)
 require provisioning_header
 Rails.application.config.middleware.insert_before(0, InclamoProvisioningHeader)
-# The one-time entry address's token is taken out of the path before the
-# request log sees it (InclamoEntryPath).
-entry_path = overlay_lib.join('inclamo_entry_path.rb')
-loader.ignore(entry_path.to_s)
-require entry_path
-Rails.application.config.middleware.insert_before(0, InclamoEntryPath)
+# The token of a one-time entry address and the secret of the link in a sign-up
+# letter or an invitation are taken out of the path before the request log sees
+# them (InclamoSecretPath).
+secret_path = overlay_lib.join('inclamo_secret_path.rb')
+loader.ignore(secret_path.to_s)
+require secret_path
+Rails.application.config.middleware.insert_before(0, InclamoSecretPath)
 
 # Views: the overlay's templates are found before Chatwoot's, so a template of
 # the same path stands in for theirs (each one is recorded in CHATWOOT_FILES).
@@ -75,6 +76,21 @@ Rails.application.config.to_prepare do
   # A new user over the account's limit is refused with the plan's text in
   # place of Chatwoot's (Inclamo::UserLimit::RefusalText).
   AgentBuilder::LimitExceededError.prepend(Inclamo::UserLimit::RefusalText)
+  CustomExceptions::Account::EmailLimitExceeded.prepend(Inclamo::AccountLetters::RefusalText)
+  # The letters of an account to people outside it count when they go, and the
+  # notices to its own go to those who confirmed their address
+  # (Inclamo::AccountLetters). The notice of a deleted account is the operator's
+  # and is neither.
+  [ConversationReplyMailer, PortalInstructionsMailer].each { |mailer| mailer.prepend(Inclamo::AccountLetters::Receivers) }
+  [AdministratorNotifications::AccountNotificationMailer, AdministratorNotifications::ChannelNotificationsMailer,
+   AdministratorNotifications::IntegrationsNotificationMailer, TeamNotifications::AutomationNotificationMailer,
+   AgentNotifications::ConversationNotificationsMailer].each { |mailer| mailer.prepend(Inclamo::AccountLetters::ConfirmedPeople) }
+  ConversationReplyMailer.prepend(Inclamo::AccountLetters::Sender)
+  Api::V1::Widget::ConversationsController.prepend(Inclamo::AccountLetters::VisitorTranscripts)
+  [Api::V1::Widget::ConversationsController, Api::V1::Widget::MessagesController].each do |controller|
+    controller.prepend(Inclamo::AccountLetters::OneNetwork::Writes)
+  end
+  User.prepend(Inclamo::AccountLetters::Confirmations)
   # Chatwoot's job that takes a person who left an account out of its inboxes,
   # teams and conversations is queued once the leaving is committed. Queued
   # inside a transaction that is then undone (Inclamo::Provisioning::Claim), it
@@ -128,10 +144,23 @@ Rails.application.config.filter_parameters |= [:password_setup_url, 'admin.email
 Rails.application.config.filter_parameters |= ['shopper.email', 'shopper.phone']
 # A staff member's entry: the email the app names.
 Rails.application.config.filter_parameters |= ['staff.email']
+# A website visitor's request for a voice session: the page and the time zone
+# (Api::V1::Widget::Inclamo::VoiceSessionsController). Whole names only.
+Rails.application.config.filter_parameters |= [/\Apage_origin\z/, /\Atime_zone\z/]
 # TikTok Shop: the seller's tokens and authorization code (the callback's
 # `code` is hidden above, its single-use `state` here, as a whole name), the
 # app's secret, and the content of a buyer's message in TikTok's webhook.
 Rails.application.config.filter_parameters |= [:refresh_token, :auth_code, :app_secret, 'data.content', /\Astate\z/]
+# Google's answer to a sign-in (Inclamo::GoogleSignIn): its `code` and `state`
+# are hidden above, the person's Workspace here, as a whole name.
+Rails.application.config.filter_parameters |= [/\Ahd\z/]
+# The sign-up page (Inclamo::WebsiteSignUp): the website, the e-mail and the name
+# a person gives, and the captcha's answer, which its script sends under two
+# names. The secret of a letter's link and the password sent with it are hidden
+# by Chatwoot's own names (`secret`, `password`).
+Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', 'sign_up.name', /\A(?:h-captcha|g-recaptcha)-response\z/]
+# The page of an invitation asks a new person for the same.
+Rails.application.config.filter_parameters |= ['invitation.email', 'invitation.name']
 # Marketplaces: the key of a shop, whatever fields the platform's form has. The
 # whole name hides everything under it. A sign-in's `code` and `state` are
 # hidden above; the last name is the cookie its state is bound to.
@@ -156,12 +185,36 @@ Rails.application.config.after_initialize { Inclamo::Provisioning::Limits.instal
 # A staff member's entry has limits of its own, after those
 # (Inclamo::Provisioning::EntryLimits).
 Rails.application.config.after_initialize { Inclamo::Provisioning::EntryLimits.install }
+# The website widget's requests for a voice session have one of their own
+# (Inclamo::WebsiteWidget::VoiceLimit).
+Rails.application.config.after_initialize { Inclamo::WebsiteWidget::VoiceLimit.install }
+# Chatwoot's own for the transcripts visitors ask for counts a visitor's network
+# (Inclamo::AccountLetters::VisitorTranscripts).
+Rails.application.config.after_initialize { Inclamo::AccountLetters::VisitorTranscripts.install }
+# So do attempts to come in with Google (Inclamo::GoogleSignIn::Limits). A
+# Google client of which only one value is set is named in the log at start.
+Rails.application.config.after_initialize do
+  Inclamo::GoogleSignIn::Limits.install
+  Inclamo::GoogleSignIn.warn_of_half_a_client
+end
+# And attempts to make an account (Inclamo::WebsiteSignUp::Limits). A sign-up
+# the operator switched on while something it needs is missing is named too.
+Rails.application.config.after_initialize do
+  Inclamo::WebsiteSignUp::Limits.install
+  Inclamo::WebsiteSignUp.warn_when_it_stays_closed
+end
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
 # Chatwoot's webhook sender has no extension hook, so it is prepended here,
 # again after every code reload.
 Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
+end
+
+# The unavailable message is known by a mark, for it is sent once a day in a
+# website chat the AI agent had (Inclamo::WebsiteWidget::UnavailableMessage).
+Rails.application.config.to_prepare do
+  MessageTemplates::Template::OutOfOffice.prepend(Inclamo::WebsiteWidget::UnavailableMessage::Marked)
 end
 
 # A reply in an external channel's inbox goes to its platform (TikTok Shop, a
@@ -193,6 +246,58 @@ end
 # (Inclamo::TiktokShop::DashboardConfig). Prepended again after every reload.
 Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::TiktokShop::DashboardConfig)
+end
+
+# The login page offers to sign in with Google where the operator set it up
+# (Inclamo::GoogleSignIn::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
+end
+
+# On a hosted installation a person's new e-mail address is theirs once they open
+# its letter where they are signed in (Inclamo::ChangedAddress). None of these
+# has an extension hook that can replace a method; prepended again after every
+# reload.
+Rails.application.config.to_prepare do
+  User.prepend(Inclamo::ChangedAddress::Holder)
+  Api::V1::ProfilesController.prepend(Inclamo::ChangedAddress::Profile)
+  DeviseOverrides::ConfirmationsController.prepend(Inclamo::ChangedAddress::Link)
+  Devise::Mailer.prepend(Inclamo::ChangedAddress::Letter)
+  SuperAdmin::UsersController.prepend(Inclamo::ChangedAddress::ByOperator)
+end
+
+# On a hosted installation Chatwoot's own registration is closed, whatever its
+# setting says (Inclamo::ClosedRegistration), and the login page links to our
+# sign-up page while that is open (Inclamo::WebsiteSignUp::LoginPageConfig).
+# None of these has an extension hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  GlobalConfigService.singleton_class.prepend(Inclamo::ClosedRegistration::Setting)
+  Api::V1::AccountsController.prepend(Inclamo::ClosedRegistration::Form)
+  DeviseOverrides::OmniauthCallbacksController.prepend(Inclamo::ClosedRegistration::Google)
+  DeviseTokenAuth::RegistrationsController.prepend(Inclamo::ClosedRegistration::Library)
+  DashboardController.prepend(Inclamo::WebsiteSignUp::LoginPageConfig)
+end
+
+# Chatwoot looks a new user's picture up in a job that is given their email and
+# a second one that is given a digest of it, and ActiveJob writes a job's
+# arguments to the log. Neither is there, and Gravatar is asked nothing about
+# people who signed up on the website (Inclamo::QuietGravatar). Queued for a user
+# whose making was undone after all (a sign-up on a day whose accounts are made),
+# the first would find nobody and write its arguments itself, so it is queued
+# once there is a user. Prepended again after every reload.
+Rails.application.config.to_prepare do
+  Avatar::AvatarFromGravatarJob.log_arguments = false
+  Avatar::AvatarFromGravatarJob.enqueue_after_transaction_commit = :always
+  Avatar::AvatarFromGravatarJob.prepend(Inclamo::QuietGravatar::Lookup)
+  Avatar::AvatarFromUrlJob.log_arguments = false
+  Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
+end
+
+# A deleted user's mailbox is forgotten where their website account is recorded,
+# and their address where somebody invites them.
+Rails.application.config.to_prepare do
+  User.include(Inclamo::WebsiteAccount::Owner)
+  User.include(Inclamo::Invitation::Addressee)
 end
 
 # The dashboard's page says whether the settings menu has the marketplaces
@@ -303,8 +408,9 @@ Rails.application.config.to_prepare do
   end
 end
 
-# Locales of the overlay's backend messages.
-I18n.load_path += Dir[overlay_root.join('config/locales/**/*.yml').to_s]
+# Locales of the overlay's backend messages, after Chatwoot's own: a text we give
+# under a name of theirs is the one people read.
+Rails.application.config.i18n.load_path += Dir[overlay_root.join('config/locales/**/*.yml').to_s]
 
 # The overlay's tables are created by its own migrations (see
 # Inclamo::Overlay::Migrations), so they stay out of Chatwoot's schema dump.
@@ -332,6 +438,10 @@ if defined?(Sidekiq::Cron::Job)
     # Records of provisioning attempts older than 90 days are removed once a day.
     Sidekiq::Cron::Job.create(name: 'inclamo_provisioning_events_cleanup_job', cron: '40 3 * * *',
                               class: 'Inclamo::ProvisioningEventsCleanupJob', queue: 'scheduled_jobs')
+    # The store app is told of the website accounts it does not know as they
+    # are (docs/app-website-account.md), every minute.
+    Sidekiq::Cron::Job.create(name: 'inclamo_website_account_notices_job', cron: Inclamo::WebsiteAccountNotices.check_cron,
+                              class: 'Inclamo::WebsiteAccountNoticesJob', queue: 'scheduled_jobs')
     # Stores' erasures that have come due are carried out once a day (Inclamo::ErasureCheckJob).
     Sidekiq::Cron::Job.create(name: 'inclamo_erasure_check_job', cron: Inclamo::Erasure.check_cron,
                               class: 'Inclamo::ErasureCheckJob', queue: 'scheduled_jobs')

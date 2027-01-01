@@ -10,6 +10,12 @@ const loaders = {
   notifications: () => import('./NotificationsWidget.vue'),
 };
 
+// A widget about the store has no place in an account without one. The order
+// list has in a conversation of an external channel (TikTok Shop, a marketplace):
+// there it shows that platform's section.
+const hasPlace = (widget, { withoutStore, platform }) =>
+  !widget.store_only || !withoutStore || (widget.id === 'orders' && Boolean(platform));
+
 // Both hosts use descriptors; adding a built-in requires no host changes.
 export function createRegistry(definition, components) {
   const registry = new Map();
@@ -19,7 +25,7 @@ export function createRegistry(definition, components) {
     if (!components[descriptor.id]) throw new Error('missing_component');
     registry.set(descriptor.id, {
       ...descriptor,
-      available: context => descriptor.placement === 'workspace-header' || Boolean(context.conversationId),
+      available: context => descriptor.placement === 'workspace-header' || (Boolean(context.conversationId) && hasPlace(descriptor, context)),
       component: markRaw(defineAsyncComponent(components[descriptor.id])),
     });
   }

@@ -1,0 +1,23 @@
+<%# What a new person gives with their yes: a name and a password. Used by the pages that a letter's link opens (docs/behavior/website-sign-up, docs/behavior/account-invitation), each with its own `fields`. The field a notice is about names it. A page that begins with more to read gives the notice as `reason`: it stands beside that field, and at first no field has the focus, which would scroll the beginning away. %>
+<%
+  texts = "inclamo.website_sign_up"
+  reason = local_assigns[:reason]
+  begins_here = !local_assigns.key?(:reason)
+%>
+<div>
+  <%= fields.label :name, t("#{texts}.name"), class: "text-label" %>
+  <%= fields.text_field :name, value: name, required: true, size: nil, maxlength: Inclamo::Provisioning::PersonName::MAX,
+                               autocomplete: "name", autofocus: notice == :name_missing || (begins_here && notice != :password_refused),
+                               aria: { invalid: (true if notice == :name_missing),
+                                       describedby: [(notice_name if notice == :name_missing), "sign-up-name-hint"] },
+                               class: ui(:input, "mt-1 min-h-10") %>
+  <p id="sign-up-name-hint" class="mt-1 text-sm text-n-slate-11"><%= t("#{texts}.name_hint") %></p>
+  <%= reason if notice == :name_missing %>
+</div>
+<div>
+  <%= fields.label :password, t("#{texts}.password"), class: "text-label" %>
+  <%= fields.password_field :password, required: true, size: nil, autocomplete: "new-password", autofocus: notice == :password_refused,
+                                       aria: ({ invalid: true, describedby: notice_name } if notice == :password_refused),
+                                       class: ui(:input, "mt-1 min-h-10") %>
+  <%= reason if notice == :password_refused %>
+</div>

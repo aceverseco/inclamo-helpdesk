@@ -32,6 +32,8 @@ const props = defineProps({
   // The person who looks at it.
   viewerId: { type: Number, default: null },
   accountId: { type: Number, required: true },
+  // An account without a store is offered a link for the post, and no product.
+  withoutStore: { type: Boolean, default: false },
   // Not events: their end is waited for, also after the page was left.
   // took(thread): what an action has made of the thread; reread(): asks the
   // helpdesk for it again; refresh(source): asks Meta for its comments, and
@@ -450,12 +452,12 @@ defineExpose({ mayLeave, hasText: () => Boolean(text.value.trim() || draftWords(
             <Button v-else type="button" variant="link" size="xs" class="h-auto max-w-full gap-1.5 px-0 py-0.5 text-xs text-n-blue-11" data-testid="comment-bind" :data-binding="choice" @click="emit('edit', publication)">
               <template v-if="choice === 'unbound'">
                 <span class="i-lucide-plus size-3.5 shrink-0" aria-hidden="true" />
-                {{ t('COMMENT_THREADS.BIND') }}
+                {{ t(withoutStore ? 'COMMENT_THREADS.BIND_LINK' : 'COMMENT_THREADS.BIND') }}
               </template>
               <template v-else>
                 <span :class="choice === 'product' ? 'i-lucide-shopping-bag' : 'i-lucide-link'" class="size-3.5 shrink-0" aria-hidden="true" />
                 <span class="min-w-0 truncate">{{ choice === 'product' ? productName(publication.binding.product) : readableLink(publication.binding.url) }}</span>
-                <span class="sr-only">{{ t('COMMENT_THREADS.CHANGE_CHOICE') }}</span>
+                <span class="sr-only">{{ t(withoutStore ? 'COMMENT_THREADS.CHANGE_LINK' : 'COMMENT_THREADS.CHANGE_CHOICE') }}</span>
               </template>
             </Button>
             <span v-if="choice === 'product' && publication.binding.product.state !== 'active'" class="text-xs text-n-amber-11">{{ t(`PUBLICATIONS.PRODUCT.${publication.binding.product.state}`) }}</span>
@@ -532,6 +534,7 @@ defineExpose({ mayLeave, hasText: () => Boolean(text.value.trim() || draftWords(
             :asked="ai.asked.value"
             :missed="ai.missed.value"
             :unbound="choice === 'unbound' && publication.bindable"
+            :without-store="withoutStore"
             :busy="Boolean(doing)"
             @prepare="prepareDraft"
             @bind="emit('edit', publication)"

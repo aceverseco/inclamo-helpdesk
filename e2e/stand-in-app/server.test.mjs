@@ -4,14 +4,15 @@
 // its agent calls must carry a fresh pairing token as
 // docs/app-agent-connection.md §3.1 says, its erasure calls must send the
 // bodies of docs/app-store-erasure.md, and it must check the helpdesk's key
-// requests and answer them as docs/app-store-access.md says, or the end-to-end
-// tests prove nothing.
+// requests and answer them as docs/app-store-access.md says, and what it is
+// told of website accounts as docs/app-website-account.md says, or the
+// end-to-end tests prove nothing.
 //   node --test e2e/stand-in-app/server.test.mjs
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createHmac } from 'node:crypto';
-import { createStandInApp, sign, storefrontPage, STALE_SECONDS, KEY_REFUSALS } from './server.mjs';
+import { createStandInApp, sign, storefrontPage, STALE_SECONDS, KEY_REFUSALS, ACCOUNT_REFUSALS } from './server.mjs';
 
 const secret = 'secret-of-the-stand-in-app-test-0123456789abcdef';
 const link = 'https://helpdesk.example.test/app/auth/password/edit?reset_password_token=one-time-token';
@@ -596,4 +597,114 @@ test('its log holds no shopper\'s email or phone', async () => {
   const log = JSON.stringify((await fetch(`${appUrl}/__e2e/log`).then(response => response.json())).log);
   assert.equal(log.includes('pat@example.com'), false);
   assert.equal(log.includes('5556251199'), false);
+});
+
+// The helpdesk's side of docs/app-website-account.md: a signed request about
+// one account. `body` is laid over a valid one.
+const created = '2026-12-29T10:00:00Z';
+const tell = async (id, state = 'active', { body = {}, key = secret, requestId = crypto.randomUUID(), timestamp = Math.floor(Date.now() / 1000), method = 'PUT', prefix = '/helpdesk' } = {}) => {
+  const path = `${prefix}/accounts/${id}`;
+  const raw = JSON.stringify({ contract: 2, helpdesk_url: helpdeskUrl, state, created_at: created, site_url: 'https://site.example', ...body });
+  const response = await fetch(`${appUrl}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Inclamo-Timestamp': String(timestamp), 'X-Inclamo-Request-Id': requestId, 'X-Inclamo-Signature': sign(key, { timestamp, requestId, method, path, body: raw }) },
+    body: raw,
+  });
+  const text = await response.text();
+  return { status: response.status, body: text.startsWith('{') ? JSON.parse(text) : text, retryAfter: response.headers.get('retry-after'), cache: response.headers.get('cache-control') };
+};
+const accounts = async () => (await control('website-accounts', undefined, 'GET')).body;
+
+test('reproduces the worked example of the website account contract', () => {
+  const signature = sign('test-secret-not-for-production-0123456789abcdef', {
+    timestamp: 1800007260, requestId: 'c2a7f0b4-3d5e-4f61-8a92-7b1c0d9e6f53', method: 'PUT', path: '/helpdesk/accounts/42',
+    body: '{"contract":2,"helpdesk_url":"https://helpdesk.example.com","state":"active","created_at":"2027-01-15T10:00:00Z"}',
+  });
+  assert.equal(signature, 'sha256=aa6f76eba93a132e7934f915d2d6b05e8d7c5e283a8ce5f8843cd9fcb53d47b7');
+});
+
+test('holds a website account as the contract\'s table says', async () => {
+  const facts = { contract: 2, account_id: 501, plan: 'free', userLimit: 5, site_url: 'taken' };
+  const steps = [
+    ['suspended', 200, { contract: 2, account_id: 501, outcome: 'none' }],
+    ['erased', 200, { contract: 2, account_id: 501, outcome: 'none' }],
+    ['active', 201, { ...facts, outcome: 'created', state: 'active' }],
+    ['active', 200, { ...facts, outcome: 'existed', state: 'active' }],
+    ['erased', 409, ACCOUNT_REFUSALS.account_active[1]],
+    ['suspended', 200, { ...facts, outcome: 'suspended', state: 'suspended' }],
+    ['active', 200, { ...facts, outcome: 'restored', state: 'active' }],
+    ['suspended', 200, { ...facts, outcome: 'suspended', state: 'suspended' }],
+    ['erased', 200, { contract: 2, account_id: 501, outcome: 'erased' }],
+    ['erased', 200, { contract: 2, account_id: 501, outcome: 'erased' }],
+    ['active', 409, ACCOUNT_REFUSALS.account_erased[1]],
+    ['suspended', 409, ACCOUNT_REFUSALS.account_erased[1]],
+  ];
+  for (const [state, status, body] of steps) {
+    const answer = await tell(501, state);
+    assert.deepEqual([answer.status, answer.body, answer.cache], [status, body, 'no-store'], state);
+  }
+  assert.equal((await accounts()).held[501], 'erased');
+});
+
+test('refuses what the contract refuses about a website account', async () => {
+  const requestId = crypto.randomUUID();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const refused = [
+    [await tell(502, 'active', { key: 'another-secret-0123456789abcdef-0123456789' }), 'unauthorized'],
+    [await tell(502, 'active', { timestamp: timestamp - STALE_SECONDS }), 'unauthorized'],
+    [await tell('0502'), 'not_found'],
+    [await tell(502, 'active', { body: { contract: 1 } }), 'contract_unsupported'],
+    [await tell(502, 'gone'), 'invalid_request'],
+    [await tell(502, 'active', { body: { created_at: 'soon' } }), 'invalid_request'],
+    [await tell(502, 'active', { body: { helpdesk_url: 'https://other.example.test' } }), 'installation_mismatch'],
+  ];
+  for (const [answer, code] of refused) assert.deepEqual([answer.status, answer.body], ACCOUNT_REFUSALS[code], code);
+  assert.equal((await tell(502, 'active', { method: 'POST' })).status, 405);
+  assert.equal((await accounts()).held[502], undefined);
+
+  // The very copy is refused; a repeat with a new time is not.
+  assert.equal((await tell(502, 'active', { requestId, timestamp })).status, 201);
+  assert.deepEqual((await tell(502, 'active', { requestId, timestamp })).body, ACCOUNT_REFUSALS.request_id_reused[1]);
+  assert.equal((await tell(502, 'active', { requestId, timestamp: timestamp - 1 })).body.outcome, 'existed');
+  assert.deepEqual((await tell(502, 'active', { body: { created_at: '2026-12-29T10:00:01Z' } })).body, ACCOUNT_REFUSALS.account_mismatch[1]);
+});
+
+test('answers about a website account as the test set it, for one, for several and for all others', async () => {
+  const set = setting => control('website-account', setting);
+  assert.equal((await set({ accounts: [503, 504], answer: 'unavailable', retry_after: 7 })).status, 204);
+  assert.deepEqual([await tell(503), await tell(504)].map(answer => [answer.status, answer.body.error, answer.retryAfter]), [[503, 'unavailable', '7'], [503, 'unavailable', '7']]);
+  await set({ accounts: [503], answer: 'account_erased', retry_after: 7 });
+  assert.deepEqual([await tell(503), await tell(504)].map(answer => [answer.status, answer.retryAfter]), [[409, null], [503, '7']]);
+  await set({ accounts: [504], answer: 'unreadable' });
+  assert.deepEqual([(await tell(504)).status, typeof (await tell(504)).body], [200, 'string']);
+  assert.equal((await accounts()).held[504], undefined);
+
+  await set({ accounts: '*', answer: 'server_error' });
+  assert.equal((await tell(505)).status, 502);
+  await set({ accounts: '*', user_limit: 2, site_url: null });
+  assert.deepEqual((await tell(505)).body, { contract: 2, account_id: 505, outcome: 'created', state: 'active', plan: 'free', userLimit: 2 });
+  await set({ accounts: '*' });
+  assert.equal((await tell(505, 'active', { body: { site_url: null } })).body.site_url, 'none');
+
+  assert.deepEqual((await set({ accounts: [505], answer: 'whatever' })).body, { error: 'answer_unknown' });
+  assert.deepEqual((await set({ answer: 'contract' })).body, { error: 'accounts_missing' });
+});
+
+test('keeps what it was told of website accounts, and no signature', async () => {
+  await control('website-accounts', undefined, 'DELETE');
+  const requestId = crypto.randomUUID();
+  await tell(506, 'active', { requestId });
+  await tell(506, 'suspended', { key: 'another-secret-0123456789abcdef-0123456789' });
+
+  const { requests, held } = await accounts();
+  assert.deepEqual(requests.map(({ at, timestamp, request_id, ...entry }) => entry), [
+    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['contract', 'created_at', 'helpdesk_url', 'site_url', 'state'], state: 'active', created_at: created, site_url: 'https://site.example', signed: true, status: 201, outcome: 'created' },
+    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['contract', 'created_at', 'helpdesk_url', 'site_url', 'state'], state: 'suspended', created_at: created, site_url: 'https://site.example', signed: false, status: 401, outcome: 'unauthorized' },
+  ]);
+  assert.equal(requests[0].request_id, requestId);
+  assert.equal(JSON.stringify(requests).includes('sha256='), false);
+  assert.equal(held[506], 'active');
+
+  await control('website-accounts', undefined, 'DELETE');
+  assert.deepEqual([(await accounts()).requests, (await accounts()).held[506]], [[], 'active']);
 });

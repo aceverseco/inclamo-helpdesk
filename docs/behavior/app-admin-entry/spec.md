@@ -81,18 +81,22 @@ A request for a store whose account is suspended SHALL be refused with the reaso
 - **THEN** the request is refused as "account suspended" and no address is given
 
 ### Requirement: Two-factor users use their password and code
-A request for a user who has two-factor authentication turned on in the helpdesk, or who must turn it on because an account they belong to requires it, SHALL be refused with a reason that says so, and SHALL give no address. That user's password sign-in with the code SHALL work as before. A second factor of a user who never confirmed their email SHALL NOT count as theirs: it is removed when the user is made safe ("A user with a pending invitation gets in").
+A request for a user who has two-factor authentication turned on in the helpdesk, or who must turn it on because an account they belong to requires it, SHALL be refused with a reason that says so, and SHALL give no address. That user's password sign-in with the code SHALL work as before. A second factor of a user who never confirmed their email SHALL NOT count as theirs: it is removed when the user is made safe ("A user who never confirmed the email gets in").
 
 #### Scenario: A user with two-factor authentication
 - **WHEN** the app sends a valid request naming the email of a user who turned on two-factor authentication
 - **THEN** the request is refused as "sign in with your password and code", and the same user signs in on the login page with password and code
 
-### Requirement: A user with a pending invitation gets in
-A request for a user of the store's account who has not yet confirmed their email SHALL be answered with an address, and opening it SHALL sign them in and leave them confirmed. Before the address is given the helpdesk SHALL make that user safe as `app-provisioned-account`, "An unconfirmed user is made safe before it is given anything", says, so that a password, a session or a key set before by anyone no longer works. No password the person could use SHALL be set for them by this. When the request is refused, for two-factor authentication an account of theirs requires or for any other reason, the user SHALL be left exactly as they were.
+### Requirement: A user who never confirmed the email gets in
+A request for a user of the store's account who has not yet confirmed their email SHALL be answered with an address, and opening it SHALL sign them in and leave them confirmed. Before the address is given the helpdesk SHALL make that user safe as `app-provisioned-account`, "An unconfirmed user is made safe before it is given anything", says, so that a password, a session or a key set before by anyone no longer works. No password the person could use SHALL be set for them by this. A person who was invited to the account and has not said yes ([account-invitation](../account-invitation/spec.md)) is no user of it and SHALL be refused as one. When the request is refused, for two-factor authentication an account of theirs requires or for any other reason, the user SHALL be left exactly as they were.
 
-#### Scenario: An invited agent who never opened the invitation
-- **WHEN** the app sends a valid request naming the verified email of a user invited to the store's account who has not confirmed, and the browser opens the address
+#### Scenario: An agent who never confirmed the email
+- **WHEN** the app sends a valid request naming the verified email of a user of the store's account who was added before people were asked first and has not confirmed, and the browser opens the address
 - **THEN** the browser is signed in as that user and the user is confirmed
+
+#### Scenario: An invited person who has not answered
+- **WHEN** the app sends a valid request naming the verified email of a person who was invited to the store's account and has not said yes, and once more after the yes
+- **THEN** the first is refused as naming no user of the account, and the second is answered with an address that signs them in
 
 #### Scenario: A password set before the email was proved
 - **WHEN** a user of the store's account whose email was never confirmed has a password somebody set at registration, and comes in from Shopify
@@ -100,7 +104,7 @@ A request for a user of the store's account who has not yet confirmed their emai
 
 #### Scenario: The account requires two-factor authentication
 - **WHEN** the store's account requires two-factor authentication and the app sends a valid request for a user of it who has not confirmed
-- **THEN** the request is refused as "sign in with your password and code", and the invitation the user has still works
+- **THEN** the request is refused as "sign in with your password and code", and the letter the user has still works
 
 ### Requirement: A signed request is used once
 An entry request SHALL be signed as every provisioning request is, and SHALL carry a request key the helpdesk has not seen. The helpdesk SHALL refuse a request whose signature does not match or whose time is more than five minutes from its own, without saying which of them failed. It SHALL refuse a correctly signed request whose key it has seen in the last ten minutes, even with the same body, as a reused key. It SHALL give no address for a refused request.
@@ -114,7 +118,7 @@ An entry request SHALL be signed as every provisioning request is, and SHALL car
 - **THEN** it is refused as not authorised and no address is given
 
 ### Requirement: Attempts are limited
-The helpdesk SHALL limit how many entry requests it accepts in a period for one store and for one person, and SHALL answer a request over the limit by saying when to try again, without giving an address. It SHALL also limit how many addresses are opened from one network address in a period; an opening over that limit signs nobody in and leads to the login page.
+The helpdesk SHALL limit how many entry requests it accepts in a period for one store and for one person, and SHALL answer a request over the limit by saying when to try again, without giving an address. It SHALL also limit how many addresses are opened from one network address in a period; an opening over that limit signs nobody in and leads to the login page. An IPv6 address SHALL count by its network (/64), which one visitor has to themselves.
 
 #### Scenario: One person asks too often
 - **WHEN** valid requests naming the same person arrive faster than the limit for one person

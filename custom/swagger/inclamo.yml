@@ -65,6 +65,10 @@ tags:
     description: Previews of unpublished Help Center articles.
   - name: Staff permissions
     description: Which members may act on orders and give discounts. Administrators only.
+  - name: Invitations
+    description: >-
+      The people an account asked to join who have not answered. On an installation that works with the store app,
+      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`. Administrators only.
   - name: Shopify connection
     description: The account's connection to its Shopify store.
   - name: Order panel
@@ -220,7 +224,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, without_store]
                 properties:
                   overlay_version:
                     type: string
@@ -233,6 +237,9 @@ paths:
                   meta_comments:
                     type: boolean
                     description: Whether the installation offers this account the comments of its Facebook Pages and Instagram accounts.
+                  without_store:
+                    type: boolean
+                    description: Whether the account was made for a website and has no store. The dashboard shows it nothing of a store.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -577,15 +584,18 @@ paths:
         Called when the visitor presses "Talk to us" on the widget's home
         screen. Before the AI service is asked, in this order: the inbox's
         `voice` setting is on, the installation names the account in
-        `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers in
-        the inbox (else `voice_off`); the page the widget is framed in has the
+        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, the connected AI agent answers in
+        the inbox and has not said that voice is off (else `voice_off`); the page the widget is framed in has the
         host of the inbox's website address (with or without `www.`) or of
         one of its allowed domains, or, for a storefront inbox that carries
         the address last named for its store, of the store's Shopify address
         (else `foreign_site`). Then the helpdesk
         asks the AI service for the session with the agent bot's token, the
-        inbox, the visitor's address and time zone, and waits at most 15
-        seconds (docs/ai-connector.md §1.5).
+        inbox, the visitor's address and time zone, and waits at most 13
+        seconds (docs/ai-connector.md §1.5). Before all of that, a request
+        over the helpdesk's own limit per address and website token
+        (`INCLAMO_WIDGET_VOICE_SESSION_LIMIT`, 6 in 10 minutes by default) is
+        answered 429 `rate_limited`.
       security:
         - widgetVisitorToken: []
       parameters:
@@ -620,7 +630,7 @@ paths:
         '404':
           description: No inbox with this website token, or no visitor of it with this token.
         '429':
-          description: The AI service's cap; `retry_after` is the seconds to wait.
+          description: The helpdesk's limit per address and website token, or the AI service's cap; `retry_after` is the seconds to wait.
           headers:
             Retry-After:
               description: The same seconds as `retry_after`.
@@ -1130,6 +1140,115 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '404':
           description: No member with this user id.
+
+  # ───────────────────────────── Invitations ─────────────────────────────
+  /api/v1/accounts/{account_id}/inclamo/invitations:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Invitations]
+      operationId: inclamoInvitationsIndex
+      summary: Who was invited and has not answered
+      description: Always empty on an installation that does not work with the store app.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The invitations that can still be answered, the oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, email, role, letter_waits, expires_at]
+                      properties:
+                        id:
+                          type: integer
+                        email:
+                          type: string
+                        role:
+                          type: string
+                          enum: [agent, administrator]
+                        letter_waits:
+                          type: boolean
+                          description: Whether the letter has not gone yet, since the mailbox had its letters of the hour.
+                        expires_at:
+                          type: string
+                          format: date-time
+                          description: When the link stops working.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+
+  /api/v1/accounts/{account_id}/inclamo/invitations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/InvitationId'
+    delete:
+      tags: [Invitations]
+      operationId: inclamoInvitationsDestroy
+      summary: Withdraw an invitation
+      description: Its link no longer works.
+      x-required-role: administrator
+      responses:
+        '204':
+          description: Withdrawn.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/invitations/{id}/send_again:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/InvitationId'
+    post:
+      tags: [Invitations]
+      operationId: inclamoInvitationsSendAgain
+      summary: Send an invitation again
+      description: >-
+        A letter with a new link that works for 7 days, in place of the earlier one, which stops working. A mailbox that
+        had a letter of the account's, or three of any, within the hour keeps the earlier one; the answer is the same.
+      x-required-role: administrator
+      responses:
+        '202':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitation, message]
+                properties:
+                  invitation:
+                    type: string
+                    enum: [sent]
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          description: The account has as many users as its limit, those who have not answered included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          description: The account sent its letters of the day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
 
   /api/v1/accounts/{account_id}/inclamo/discount_grants:
     parameters:
@@ -3490,6 +3609,80 @@ paths:
         '502':
           $ref: '#/components/responses/StoreUnavailable'
 
+  /api/v1/accounts/{account_id}/inclamo/ai/voice:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    put:
+      tags: [AI agent connector]
+      operationId: inclamoAiVoiceUpdate
+      summary: Say whether voice calls can be taken now
+      description: |
+        The AI service can take no voice calls from the account's websites, until
+        a moment or until it says otherwise, or it can again
+        (docs/ai-connector.md §5.9). While voice is off no website widget of the
+        account shows its voice button. The state belongs to the connection. The
+        same message again changes nothing.
+      security:
+        - agentBotApiKey: []
+        - agentBotBearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contract, available]
+              properties:
+                contract:
+                  type: integer
+                  const: 1
+                available:
+                  type: boolean
+                until:
+                  type: [string, 'null']
+                  format: date-time
+                  description: The moment voice is back, with its zone. Absent or null, until the AI service says otherwise; one that has passed means available.
+                reason:
+                  type: string
+                  description: A short code of lower case letters, digits and `_`, at most 50 characters. Any other text, or none, is kept as `other`.
+            examples:
+              off:
+                value: { contract: 1, available: false, until: '2027-02-01T00:00:00Z', reason: allowance_used }
+              on:
+                value: { contract: 1, available: true }
+      responses:
+        '200':
+          description: The state as the helpdesk keeps it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available:
+                    type: boolean
+                  until:
+                    type: [string, 'null']
+                    format: date-time
+                    description: Only while voice is off.
+                  reason:
+                    type: string
+                    description: Only while voice is off.
+        '401':
+          $ref: '#/components/responses/AiAgentUnauthorized'
+        '409':
+          description: '`not_connected`: the AI agent is not connected in this account.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '422':
+          description: '`invalid_voice_state`: the message does not read. Nothing was changed.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
   /api/v1/accounts/{account_id}/inclamo/calls:
     parameters:
       - $ref: '#/components/parameters/AccountId'
@@ -5602,6 +5795,13 @@ components:
       description: The file's id or `reference` as the request lists it.
       schema:
         type: string
+    InvitationId:
+      name: id
+      in: path
+      required: true
+      description: The invitation's id.
+      schema:
+        type: integer
     MemberUserId:
       name: id
       in: path
@@ -6351,6 +6551,7 @@ components:
       properties:
         checks:
           type: object
+          description: What setup needs. In an account without a store (`without_store`) only `channels` is there.
           properties:
             store: {type: boolean}
             channels: {type: boolean}
@@ -6396,6 +6597,19 @@ components:
           type: boolean
         ai_state:
           type: [string, 'null']
+        without_store:
+          type: boolean
+          description: Whether the account was made for a website and has no store.
+        website:
+          type: [object, 'null']
+          description: The oldest website inbox of an account without a store. Null when it has none, and for every other account.
+          properties:
+            inbox_id:
+              type: integer
+            address:
+              type: string
+            website_token:
+              type: string
         managed_by_app:
           type: boolean
         through_app:
@@ -6591,10 +6805,11 @@ components:
           type: boolean
           description: |
             The "Talk to us" button on the widget's home screen. Off by
-            default. The widget shows it only while the installation names
-            the account in `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected
-            AI agent answers in the inbox; the website's public configuration
-            carries `voice: true` only then.
+            default, on in the inbox a new hosted account starts with. The
+            widget shows it only while the installation names the account in
+            `INCLAMO_WIDGET_VOICE_ACCOUNTS` and the connected AI agent answers
+            in the inbox; the website's public configuration carries
+            `voice: true` only then.
     WidgetNative:
       type: object
       description: Chatwoot's own inbox and channel fields the editor also changes.
@@ -6705,6 +6920,18 @@ components:
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
+            off:
+              type: object
+              description: Only while the AI service can take no calls; the widget shows no voice button until then.
+              required: [until, reason]
+              properties:
+                until:
+                  type: [string, 'null']
+                  format: date-time
+                  description: The moment the button is back, or null when none was named.
+                reason:
+                  type: string
+                  description: The AI service's code (docs/ai-connector.md §5.9), or `refused` after it refused a visitor's press.
         agent:
           type: object
           description: For the starters' persona choice.
@@ -6718,7 +6945,9 @@ components:
       properties:
         page_origin:
           type: string
-          description: The origin of the page the widget is framed in, as the browser reports it.
+          description: >-
+            The origin of the page the widget is framed in, as the browser reports it. It keeps the widget off other
+            sites' pages; a client can send any value, so it does not authenticate a request.
           examples: ['https://shop.example.com']
         time_zone:
           type: [string, 'null']

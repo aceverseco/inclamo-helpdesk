@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/code_loaded_anew')
 
 # The overlay adds its periodic jobs to Chatwoot's schedule from
 # custom/config/overlay.rb, in a block that runs only inside Sidekiq's own
 # process. This runs that block as Sidekiq's process would and reads what it
 # asks sidekiq-cron for.
 RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
+  include CodeLoadedAnew
+
   # Chatwoot loads its own schedule in the same way; none of it is written to
   # Redis here.
   before do
@@ -18,7 +21,7 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
     asked
   end
 
@@ -67,11 +70,38 @@ RSpec.describe 'The overlay schedule' do # rubocop:disable RSpec/DescribeClass
     expect(reading[:class].constantize.new.queue_name).to eq(reading[:queue])
   end
 
+  it 'holds the notices about website accounts, every minute, and every few seconds only in the end-to-end stack' do
+    notices = entries.find { |entry| entry[:name] == 'inclamo_website_account_notices_job' }
+    hour = Time.utc(2026, 1, 1)...Time.utc(2026, 1, 1, 1)
+
+    expect(notices).to eq(name: 'inclamo_website_account_notices_job', cron: '* * * * *',
+                          class: 'Inclamo::WebsiteAccountNoticesJob', queue: 'scheduled_jobs')
+    expect(Sidekiq::Cron::Job.new(notices)).to be_valid
+    expect(Fugit.parse_cron(notices[:cron]).within(hour).count).to be_between(59, 60)
+    expect(notices[:class].constantize.new.queue_name).to eq(notices[:queue])
+    { ['5', nil] => '* * * * *', %w[5 1] => '*/5 * * * * *', %w[often 1] => '* * * * *', [nil, '1'] => '* * * * *' }.each do |(seconds, e2e), cron|
+      with_modified_env(INCLAMO_WEBSITE_ACCOUNT_NOTICE_SECONDS: seconds, INCLAMO_E2E: e2e) do
+        expect(Inclamo::WebsiteAccountNotices.check_cron).to eq(cron)
+      end
+    end
+  end
+
+  # deploy/upgrade.sh takes the overlay's jobs out of Redis by their names, with
+  # Redis's own client, before another release starts.
+  it 'holds jobs an upgrade finds in Redis by the name of the overlay' do
+    expect(entries.pluck(:name)).to all(start_with('inclamo_'))
+    expect(entries.pluck(:name).uniq.size).to eq(entries.size)
+
+    keys = [:redis_key, :job_enqueued_key, :jid_history_key].map { |key| Sidekiq::Cron::Job.public_send(key, 'inclamo_x') }
+    expect([Sidekiq::Cron::Job.jobs_key, *keys])
+      .to eq(%w[cron_jobs:default cron_job:default:inclamo_x cron_job:default:inclamo_x:enqueued cron_job:default:inclamo_x:jid_history])
+  end
+
   it 'asks for nothing outside Sidekiq\'s own process' do
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(false)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
 
     expect(asked).to be_empty
   end

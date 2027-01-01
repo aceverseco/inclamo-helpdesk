@@ -10,8 +10,13 @@
 //   - answers a request for a voice session (§1.5) with a session on a media
 //     address of its own (`ws://…/media`, which serves no media), for an
 //     inbox of the connection's list; a switch under /__e2e/voice makes it
-//     answer a cap (429), as an AI service without voice (404), or with no
-//     agent (409);
+//     answer a cap (429), as an AI service without voice (404), with no
+//     agent (409), with "not now" and the moment voice is back (409), also
+//     after it has told the helpdesk something of its voice, or not at all
+//     until the helpdesk has given up;
+//   - tells the helpdesk that it can take no voice calls, or can again (§5.9),
+//     when a test asks for it under /__e2e/voice-state, with the token of the
+//     account's connection or of another account's;
 //   - lists the personas of a connection's two agents and switches them on
 //     and off (§1.6) by the AI service's rules, and logs the conversation
 //     attribute inclamo_persona a delivery carries; a switch under
@@ -110,7 +115,9 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // connections are switched.
     inboxSwitch: null,
     // How a request for a voice session is answered: null (a session), or
-    // { mode: 'capped' | 'unknown' | 'no_agent', retry_after }.
+    // { mode: 'capped' | 'unknown' | 'no_agent' | 'not_now' | 'silent',
+    // retry_after, error, available_at, meanwhile, delay_ms }; `meanwhile` is a
+    // message of §5.9 the helpdesk is told before it gets its "not now".
     voiceSwitch: null,
     // The accounts whose agent takes its turns and does nothing in them.
     quietAccounts: new Set(),
@@ -430,10 +437,29 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       record({ ...entry, outcome: 'no_agent' });
       return send(response, 409, { error: 'no_agent', message: 'No call agent answers for this merchant.' });
     }
+    if (setting.mode === 'not_now') {
+      record({ ...entry, outcome: 'not_now' });
+      const refusal = { error: setting.error || 'allowance_used', message: 'No call can be taken now.', available_at: setting.available_at };
+      const refuse = () => send(response, 409, refusal);
+      return setting.meanwhile ? tellVoice(connection, setting.meanwhile).then(refuse) : refuse();
+    }
+    // Silent: no answer before the helpdesk gives up (it waits 13 s).
+    if (setting.mode === 'silent') {
+      record({ ...entry, outcome: 'silent' });
+      return void setTimeout(() => !response.destroyed && !response.writableEnded && send(response, 503, { error: 'too_late' }), Number(setting.delay_ms ?? 16_000));
+    }
     state.sequence += 1;
     const room = `e2e-voice-${state.sequence}`;
     record({ ...entry, outcome: 'session', room });
     return send(response, 201, { server_url: `${publicUrl.replace(/^http/, 'ws')}/media`, participant_token: `e2e-participant-${randomBytes(6).toString('hex')}`, room });
+  }
+
+  // PUT …/inclamo/ai/voice (§5.9) about the connection's account, with its own
+  // token or with that of another connection.
+  async function tellVoice(connection, message, credential = connection) {
+    const result = await helpdesk({ ...connection, bot: credential.bot }, 'PUT', '/inclamo/ai/voice', { contract: 1, ...message });
+    record({ kind: 'voice_state', connection_id: credential.id, account_id: connection.account_id, available: message.available ?? null, status: result.status });
+    return result;
   }
 
   // An agent as the AI service lists it (§1.6): the first persona on besides
@@ -653,6 +679,16 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     if (request.method === 'POST' && path === '/__e2e/voice') {
       state.voiceSwitch = data.mode ? data : null;
       return send(response, 200, { voice: state.voiceSwitch });
+    }
+    // Tells the helpdesk now whether voice calls can be taken in an account
+    // (§5.9), with the token of its latest connection or, with
+    // `as_account_id`, of that account's; answers what the helpdesk said.
+    if (request.method === 'POST' && path === '/__e2e/voice-state') {
+      const connection = latest(data.account_id);
+      const credential = data.as_account_id === undefined ? connection : latest(data.as_account_id);
+      if (!connection || !credential) return send(response, 404, {});
+      const result = await tellVoice(connection, data.message || {}, credential);
+      return send(response, 200, { status: result.status, body: result.body });
     }
     // How the persona calls are answered from now on; an empty body answers by
     // the rules again. With `reset`, every persona of every connection is on.

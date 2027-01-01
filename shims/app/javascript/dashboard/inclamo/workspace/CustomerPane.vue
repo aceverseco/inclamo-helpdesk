@@ -5,7 +5,10 @@ import WidgetHost from '../widgets/WidgetHost.vue';
 import PersonalLayout from '../widgets/PersonalLayout.vue';
 import { useCommerce } from '../widgets/commerce';
 import { useWorkspaceLayout } from '../widgets/layoutState';
-import { entriesFor } from '../widgets/registry';
+import { entriesFor, registry } from '../widgets/registry';
+import { useStore } from 'dashboard/composables/store';
+import { sectionFor } from '../externalChannels';
+import { useWithoutStore } from '../withoutStore';
 import { useI18n } from 'vue-i18n';
 import { X, SlidersHorizontal } from 'lucide-vue-next';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
@@ -16,9 +19,18 @@ const props = defineProps({
   contactId: { type: [String, Number], default: undefined },
 });
 const route = useRoute();
-const context = computed(() => ({ ...props, accountId: route.params.accountId }));
+const store = useStore();
+const withoutStore = useWithoutStore();
+const conversation = computed(() => ({ ...props, accountId: route.params.accountId }));
 // Keep reply-order context fresh even if every optional commerce card is hidden.
-useCommerce(() => context.value);
+const { panel } = useCommerce(() => conversation.value);
+// What decides whether the widgets about the store have a place here (registry).
+// A conversation of an external channel is known as in OrdersSection.
+const context = computed(() => ({
+  ...conversation.value,
+  withoutStore: withoutStore.value,
+  platform: !!sectionFor(panel.value?.state, store?.getters?.getConversationById?.(props.conversationId)),
+}));
 const { state } = useWorkspaceLayout();
 const enabled = id => entriesFor(state.value.layout, 'conversation-sidebar').some(entry => entry.id === id);
 const emit = defineEmits(['close']);
@@ -58,7 +70,7 @@ const tab = ref('details');
       </TabsContent>
       <TabsContent value="manage" class="reference-customer-manage">
         <slot v-if="!enabled('customer-profile')" name="profile" />
-        <slot v-if="!enabled('orders')" name="commerce" />
+        <slot v-if="!enabled('orders') && registry.get('orders').available(context)" name="commerce" />
         <slot name="manage" />
       </TabsContent>
     </Tabs>

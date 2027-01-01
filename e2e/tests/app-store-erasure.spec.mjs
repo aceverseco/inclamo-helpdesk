@@ -21,6 +21,7 @@
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, signInWith, setPassword, personApi } from '../lib/app.mjs';
 import { eventually, signIn, manageTab } from '../lib/helpdesk.mjs';
+import { joinAccount } from '../lib/invitation.mjs';
 import { storeBrowser, pngBytes } from '../lib/website.mjs';
 
 test.use(storeBrowser);
@@ -463,12 +464,11 @@ test.describe('A request to erase one shopper becomes a ticket', () => {
 test.describe("Data-request tickets and erasure tickets are the administrators'", () => {
   test('An agent of the team', async () => {
     const { maple } = made;
-    // Kai has a password and a store of their own; Maple's administrator adds
-    // Kai as an agent, with the inbox the shopper wrote to.
+    // Kai has a password and a store of their own, and joins Maple's account as
+    // an agent, with the inbox the shopper wrote to.
     const kaiStore = await newStore('kai-own', 'kai');
-    const added = await maple.account.post('/agents', { email: kaiStore.admin.email, name: kaiStore.admin.name, role: 'agent' });
-    expect(added.status, JSON.stringify(added.body)).toBe(200);
-    expect((await maple.account.post('/inbox_members', { inbox_id: maple.chatInbox.id, user_ids: [added.body.id] })).status).toBe(200);
+    const { id } = await joinAccount(maple.account, kaiStore.admin);
+    expect((await maple.account.post('/inbox_members', { inbox_id: maple.chatInbox.id, user_ids: [id] })).status).toBe(200);
     const kaiApi = await personApi(kaiStore.admin.email, password('kai'));
     const kai = kaiApi.within(maple.accountId);
     made.kai = kaiApi;

@@ -34,19 +34,21 @@ super_admin.save!
 # is under test. Each has the password, a session, the API key and the letter
 # that e2e/lib/app.mjs (`registered`) knows. One has a second factor too, one
 # asked for the user to be moved to another email, and one still has the
-# account its registration made, with a colleague in it, who is confirmed.
+# account its registration made, with a colleague in it, who is confirmed. Two
+# are at gmail.com, for coming in with Google, and can be nobody's: Google gives
+# out no address with a hyphen. The last one signs up by e-mail.
 registered_password = ENV.fetch('STAND_REGISTERED_PASSWORD')
-registered = lambda do |name, **attributes|
-  email = "e2e-registered-#{name}@example.test"
+registered = lambda do |name, at: 'example.test', **attributes|
+  email = "e2e-registered-#{name}@#{at}"
   user = User.find_by(email: email) || User.new(email: email)
   user.skip_confirmation_notification!
   user.assign_attributes(name: 'E2E Somebody Else', password: registered_password, confirmed_at: nil, confirmation_token: "letter-#{name}", **attributes)
   user.save!
   user
 end
-%w[home link keys factor moved outsider twins account entry enforced].each do |name|
+%w[home link keys factor moved outsider twins account entry enforced website google signup mail].each do |name|
   session = { 'token' => DeviseTokenAuth::TokenFactory.token_hash(registered_password), 'expiry' => 1.day.from_now.to_i }
-  user = registered.call(name, tokens: { 'e2e-registered' => session })
+  user = registered.call(name, at: %w[google signup].include?(name) ? 'gmail.com' : 'example.test', tokens: { 'e2e-registered' => session })
   AccessToken.find_by!(owner: user).update!(token: "#{name}-#{registered_password}")
   AccountUser.where(user: user).delete_all
 end
@@ -169,10 +171,31 @@ end
 earlier.messages.update_all(created_at: 2.days.ago)
 earlier.update_columns(created_at: 2.days.ago, last_activity_at: 2.days.ago)
 
+# A store whose account and storefront chat were there before a new chat got a
+# start of its own, as an upgrade finds them: a chat with Chatwoot's defaults.
+# Then the operator's one run for older chats (docs/app-provisioning-setup.md),
+# which the tests cannot start (e2e/tests/default-website-widget.spec.mjs).
+older_domain = 'e2e-older-store.myshopify.com'
+older_account = Account.find_or_create_by!(name: 'E2E Older Store')
+AccountUser.find_or_create_by!(account: older_account, user: admin) { |member| member.role = :administrator }
+older_store = Inclamo::ProvisionedAccount.for_store(older_domain) || Inclamo::Provisioning.link!(older_domain, older_account.id)
+unless older_store.storefront_inbox
+  channel = Channel::WebWidget.create!(account: older_account, website_url: "https://#{older_domain}")
+  older_store.update!(storefront_inbox: older_account.inboxes.create!(name: older_account.name, channel: channel, created_at: 2.days.ago))
+end
+Inclamo::Provisioning::StorefrontSettingsReport.new(1.day.ago.utc.iso8601).each_line { |line| warn "e2e: #{line}" }
+
 # The installation's own Meta app for connecting a number in Meta's window: set
 # up, and offered to nobody in this helpdesk (docs/whatsapp.md).
 { 'WHATSAPP_APP_ID' => '118000000000991', 'WHATSAPP_CONFIGURATION_ID' => '118000000000992' }.each do |name, value|
   InstallationConfig.find_or_initialize_by(name: name).update!(value: value)
+end
+
+# An account whose AI agent takes no voice calls for a time, and one with a
+# connection of its own beside it. Their websites and connections are made by the
+# tests (e2e/tests/widget-voice-availability.spec.mjs).
+['E2E Voice', 'E2E Voice Neighbour'].each do |name|
+  AccountUser.find_or_create_by!(account: Account.find_or_create_by!(name: name), user: admin) { |member| member.role = :administrator }
 end
 
 # Until this flag is gone, Chatwoot serves a page on which anyone who reaches

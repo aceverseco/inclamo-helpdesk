@@ -10,6 +10,8 @@ import { useAlert } from 'dashboard/composables';
 import { Button } from '../ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../ui/tabs';
 import ProductSearch from '../components/ProductSearch.vue';
+import ChosenProduct from './ChosenProduct.vue';
+import LinkField from './LinkField.vue';
 import NetworkMark from './NetworkMark.vue';
 import PublicationPreview from './PublicationPreview.vue';
 import { publicationsApi } from './publications';
@@ -24,6 +26,8 @@ const props = defineProps({
   // Whether the store's catalogue can be searched: { available, error, missing_scopes }.
   // Where that is not known, the search itself says why it cannot be.
   catalogue: { type: Object, default: () => ({ available: true }) },
+  // An account without a store has no product to choose, and is offered the link only.
+  withoutStore: { type: Boolean, default: false },
 });
 // changed: (publication, binding), each time the helpdesk tells the choice.
 const emit = defineEmits(['changed', 'close']);
@@ -39,6 +43,7 @@ const frame = ref(null);
 // The choice the helpdesk holds, as this person has seen it; null until read.
 const saved = ref(null);
 const kind = ref('product');
+const offered = computed(() => (props.withoutStore ? 'link' : kind.value));
 const product = ref(null);
 const url = ref('');
 const reading = ref(false);
@@ -169,14 +174,14 @@ const save = () => {
   // Nothing to judge yet: the choice is still being read, or could not be.
   if (!saved.value) return;
   const link = url.value.trim();
-  const problem = kind.value === 'link' ? linkProblem(link) : !product.value && 'one_choice_required';
+  const problem = offered.value === 'link' ? linkProblem(link) : !product.value && 'one_choice_required';
   if (problem) {
     error.value = t(`PUBLICATIONS.ERRORS.${problem}`);
     return;
   }
   // The address as the browser understood and judged it, not as it was typed:
   // pasted text may hold characters nobody sees.
-  const choice = kind.value === 'link' ? { url: new URL(link).href } : { product_id: product.value.id };
+  const choice = offered.value === 'link' ? { url: new URL(link).href } : { product_id: product.value.id };
   write('save', (ref, revision) => publicationsApi.choose(ref, revision, choice));
 };
 const remove = () => write('remove', (ref, revision) => publicationsApi.clear(ref, revision));
@@ -227,51 +232,30 @@ defineExpose({ open });
           </div>
         </section>
 
-        <section class="flex min-w-0 flex-col gap-4 p-4 md:min-h-[24rem] md:overflow-y-auto md:p-5" :aria-label="t('PUBLICATIONS.EDITOR.CHOICE')">
+        <section class="flex min-w-0 flex-col gap-4 p-4 md:min-h-[24rem] md:overflow-y-auto md:p-5" :aria-label="t(withoutStore ? 'PUBLICATIONS.EDITOR.LINK' : 'PUBLICATIONS.EDITOR.CHOICE')">
           <p v-if="reading" role="status" class="mb-0 text-n-slate-11">{{ t('PUBLICATIONS.EDITOR.READING') }}</p>
 
-          <Tabs v-if="saved" v-model="kind" class="flex flex-col gap-4">
+          <template v-if="saved && withoutStore">
+            <!-- Chosen while there was a store. -->
+            <ChosenProduct v-if="product" :product="product" />
+            <LinkField v-model="url" :readonly="Boolean(writing)" :failed="Boolean(error)" @update:model-value="error = ''" />
+          </template>
+          <Tabs v-else-if="saved" v-model="kind" class="flex flex-col gap-4">
             <TabsList class="grid h-10 w-full grid-cols-2 bg-n-slate-3" :aria-label="t('PUBLICATIONS.EDITOR.KIND')">
               <TabsTrigger value="product" class="h-8" :disabled="Boolean(writing)" data-testid="publication-kind-product">{{ t('PUBLICATIONS.EDITOR.PRODUCT') }}</TabsTrigger>
               <TabsTrigger value="link" class="h-8" :disabled="Boolean(writing)" data-testid="publication-kind-link">{{ t('PUBLICATIONS.EDITOR.LINK') }}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="product" class="mt-0 flex-col gap-3 data-[state=active]:flex">
-              <div v-if="product" class="flex items-center gap-3 rounded-lg border border-n-strong bg-n-blue-2 px-3 py-2.5" data-testid="publication-chosen">
-                <img v-if="product.image_url" :src="product.image_url" alt="" class="size-10 shrink-0 rounded-md object-cover" />
-                <span v-else class="i-lucide-shopping-bag size-5 shrink-0 text-n-slate-11" aria-hidden="true" />
-                <span class="flex min-w-0 flex-col">
-                  <span class="text-xs text-n-slate-11">{{ t('PUBLICATIONS.EDITOR.CHOSEN') }}</span>
-                  <span class="break-words font-medium">{{ productName(product) }}</span>
-                  <span v-if="product.state !== 'active'" class="text-xs text-n-amber-11">{{ t(`PUBLICATIONS.PRODUCT.${product.state}`) }}</span>
-                </span>
-              </div>
+              <ChosenProduct v-if="product" :product="product" />
               <ProductSearch v-if="catalogue.available" :lookup="lookup" whole-product show-storefront :chosen-id="product?.id" :disabled="Boolean(writing)" @select="choose" />
               <p v-else class="mb-0 rounded-lg bg-n-amber-3 px-3 py-2.5" data-testid="publication-catalogue-problem">
                 {{ explainCatalogue(catalogue) }} {{ t('PUBLICATIONS.EDITOR.LINK_STILL_WORKS') }}
               </p>
             </TabsContent>
 
-            <TabsContent value="link" class="mt-0 flex-col gap-1.5 data-[state=active]:flex">
-              <label for="inclamo-publication-url" class="!leading-5">{{ t('PUBLICATIONS.EDITOR.URL_LABEL') }}</label>
-              <!-- Not type="url": the browser's own check would speak its own words, in its own language. -->
-              <input
-                id="inclamo-publication-url"
-                v-model="url"
-                type="text"
-                inputmode="url"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-                class="!mb-0"
-                :readonly="Boolean(writing)"
-                :placeholder="t('PUBLICATIONS.EDITOR.URL_PLACEHOLDER')"
-                :aria-invalid="Boolean(error && linkProblem(url.trim()))"
-                aria-describedby="inclamo-publication-error inclamo-publication-url-hint"
-                data-testid="publication-url"
-                @input="error = ''"
-              />
-              <p id="inclamo-publication-url-hint" class="mb-0 text-xs leading-5 text-n-slate-11">{{ t('PUBLICATIONS.EDITOR.URL_HINT') }}</p>
+            <TabsContent value="link" class="mt-0">
+              <LinkField v-model="url" :readonly="Boolean(writing)" :failed="Boolean(error)" @update:model-value="error = ''" />
             </TabsContent>
           </Tabs>
 

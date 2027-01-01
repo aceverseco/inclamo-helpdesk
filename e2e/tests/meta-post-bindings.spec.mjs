@@ -19,6 +19,7 @@ import { accountNamed, helpdeskUrl, within } from '../lib/website.mjs';
 import { openStore } from '../lib/store.mjs';
 import { card, editor, pickProduct, save, writeLink } from '../lib/publications.mjs';
 import { meta, facebookPost, reel, instagramPost, facebook, instagram, LAMPS, OUTLET } from '../lib/meta.mjs';
+import { byTheClock } from '../lib/whatsapp.mjs';
 
 const run = runTag('mpb');
 // Marks the captions and links of this file, also when it runs twice on one stack.
@@ -63,7 +64,7 @@ test.beforeAll(async ({ playwright }) => {
 test.afterEach(async () => {
   const { requests, methods } = await meta.requests();
   expect(Object.keys(methods), 'the helpdesk only ever read from Meta').toEqual(['GET']);
-  expect(requests.filter(request => ['unknown', 'token_in_url'].includes(request.outcome))).toEqual([]);
+  expect(requests.filter(request => ['unknown', 'token_in_url'].includes(request.outcome) && !byTheClock(request))).toEqual([]);
   expect((await admin.get('/conversations/meta?status=all')).body.meta.all_count, 'no conversation appeared').toBe(0);
   expect((await admin.get('/contacts')).body.meta.count, 'no contact appeared').toBe(0);
 });

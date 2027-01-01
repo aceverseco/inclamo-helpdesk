@@ -10,11 +10,12 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('vuex', () => ({ useStore: () => ({ dispatch: vi.fn() }) }));
 vi.mock('dashboard/composables/store', async () => {
   const { ref } = await import('vue');
-  const values = { getCurrentAccountId: 1, getCurrentUserID: 1, getCurrentRole: 'administrator', 'accounts/isRTL': false, 'globalConfig/isACustomBrandedInstance': true };
+  const values = { getCurrentUserID: 1, getCurrentRole: 'administrator', 'accounts/isRTL': false, 'globalConfig/isACustomBrandedInstance': true };
   const lists = ['labels/getLabelsOnSidebar', 'teams/getMyTeams', 'customViews/getContactCustomViews', 'customViews/getConversationCustomViews'];
   return {
     useMapGetter: name => {
       if (name in values) return ref(values[name]);
+      if (name === 'getCurrentAccountId') return ref(store.accountId || 1);
       if (name === 'inboxes/getInboxes') {
         store.inboxes = ref([]);
         return store.inboxes;
@@ -52,6 +53,7 @@ describe('the settings menu', () => {
   const globalConfig = window.globalConfig;
   afterEach(() => {
     window.globalConfig = globalConfig;
+    store.accountId = undefined;
     vi.unstubAllGlobals();
   });
 
@@ -79,6 +81,40 @@ describe('the settings menu', () => {
     vi.stubGlobal('axios', { get: vi.fn().mockResolvedValue({ data: { meta_comments: true } }) });
 
     expect(await menu([{ id: 3, channel_type: 'Channel::FacebookPage' }])).toEqual([...always, 'inclamo_meta_comments']);
+  });
+
+  // Each account is asked about once, so every example has its own.
+  describe('about the orders of a store', () => {
+    const orders = ['inclamo_order_roles', 'inclamo_rule_presets', 'inclamo_discount_codes'];
+    const opened = async (accountId, status) => {
+      const get = vi.fn().mockImplementation(status);
+      vi.stubGlobal('axios', { get });
+      store.accountId = accountId;
+      const lines = await menu();
+      expect(get.mock.calls).toEqual([[`/api/v1/accounts/${accountId}/inclamo/status`]]);
+      return lines;
+    };
+
+    it('is not offered to an account without a store, which has every other page', async () => {
+      const lines = await opened(21, async () => ({ data: { without_store: true } }));
+
+      expect(lines).toEqual(always.filter(name => !orders.includes(name)));
+      expect(always).toEqual(expect.arrayContaining(orders));
+    });
+
+    it.each([
+      ['with a store', 22, async () => ({ data: { without_store: false } })],
+      ['being asked about', 23, () => new Promise(() => {})],
+      ['nothing is known of', 24, async () => { throw new Error('offline'); }],
+    ])('is offered to an account %s', async (_, accountId, status) => {
+      expect(await opened(accountId, status)).toEqual(always);
+    });
+
+    it('keeps its addresses either way', () => {
+      const names = settingsRoutes.routes.flatMap(route => (route.children || []).map(child => child.name));
+
+      expect(names).toEqual(expect.arrayContaining(orders));
+    });
   });
 
   // Opened there, the page itself says TikTok Shop is not set up (TikTokShopPage.spec.js).

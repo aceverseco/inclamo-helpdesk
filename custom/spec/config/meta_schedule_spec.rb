@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require Rails.root.join('custom/spec/support/code_loaded_anew')
 
 # What the overlay's schedule (custom/config/overlay.rb) does for the comments
 # of Pages, read as Sidekiq's own process asks for it.
 RSpec.describe 'The schedule of the comments of Pages' do # rubocop:disable RSpec/DescribeClass
+  include CodeLoadedAnew
+
   before do
     allow(Sidekiq::Cron).to receive(:configure)
     allow(Sidekiq::Cron::Job).to receive_messages(load_from_hash!: nil, load_from_hash: nil, destroy: nil)
@@ -14,7 +17,7 @@ RSpec.describe 'The schedule of the comments of Pages' do # rubocop:disable RSpe
     asked = []
     allow(Sidekiq).to receive(:server?).and_return(true)
     allow(Sidekiq::Cron::Job).to receive(:create) { |entry| asked << entry }
-    Rails.application.reloader.prepare!
+    load_code_anew
 
     entries = asked.select { |one| one[:name].start_with?('inclamo_meta_') }
     expect(entries).to contain_exactly(

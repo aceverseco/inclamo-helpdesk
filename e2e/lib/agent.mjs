@@ -80,9 +80,15 @@ export const standIn = {
   // The changes of the inboxes the stand-in was asked for, of one account.
   inboxChanges: async accountId => (await standIn.log()).filter(entry => entry.kind === 'inbox_change' && entry.account_id === accountId),
   // How a request for a voice session is answered from now on
-  // (docs/ai-connector.md §1.5): { mode: 'capped' | 'unknown' | 'no_agent',
-  // retry_after }; null gives sessions again.
+  // (docs/ai-connector.md §1.5): { mode: 'capped' | 'unknown' | 'no_agent' |
+  // 'not_now' | 'silent', retry_after, error, available_at, meanwhile };
+  // `meanwhile` is a message of §5.9 the helpdesk is told before it is refused
+  // with "not now". Null gives sessions again.
   voiceSwitch: setting => control('POST', 'voice', setting || {}),
+  // Tells the helpdesk whether voice calls can be taken in the account (§5.9),
+  // with the token of its latest connection or, with `as`, of that account's;
+  // answers the helpdesk's { status, body }.
+  voiceState: (accountId, message, { as } = {}) => control('POST', 'voice-state', { account_id: accountId, as_account_id: as, message }),
   // The requests for a voice session the stand-in received, of one inbox.
   voiceSessions: async inboxId => (await standIn.log()).filter(entry => entry.kind === 'voice_session' && entry.inbox_id === inboxId),
   // How the persona calls are answered from now on (docs/ai-connector.md
@@ -182,6 +188,17 @@ export async function shopperOn(browser, inbox) {
     own,
     close: () => context.close(),
   };
+}
+
+// A shopper's conversation in the website chat of `inbox`, begun with `text`: its id.
+export async function writtenOnWebsite(browser, api, inbox, text) {
+  const shopper = await shopperOn(browser, inbox);
+  try {
+    await shopper.write(text);
+    return (await conversationWith(api, text)).id;
+  } finally {
+    await shopper.close();
+  }
 }
 
 // Keeps the whole deliveries of a conversation in the run's output, as samples

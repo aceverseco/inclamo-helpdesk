@@ -15,11 +15,12 @@ RSpec.describe 'App provisioning: an email registered and never confirmed', type
   before { GlobalConfig.clear_cache }
   after { GlobalConfig.clear_cache }
 
-  # A registration on Chatwoot's own sign-up page, open for the call. With
-  # `api_only` the installation has no pages, and the answer is a session and
-  # an API key.
+  # A registration on Chatwoot's own sign-up page, open for the call, from the
+  # time before the installation had the store app's secret: with it that page
+  # is closed. With `api_only` the installation has no pages, and the answer is
+  # a session and an API key.
   def register(api_only: false)
-    with_modified_env ENABLE_ACCOUNT_SIGNUP: 'true', CW_API_ONLY_SERVER: api_only.to_s do
+    with_modified_env INCLAMO_APP_PROVISIONING_SECRET: nil, ENABLE_ACCOUNT_SIGNUP: 'true', CW_API_ONLY_SERVER: api_only.to_s do
       post '/api/v1/accounts', as: :json, params: { account_name: 'Not the store', user_full_name: 'Somebody Else', email: email,
                                                     password: strangers_password }
     end
@@ -283,7 +284,7 @@ RSpec.describe 'App provisioning: an email registered and never confirmed', type
       expect(claims).to be_empty
     end
 
-    it 'keeps an invitation to another account next to the store\'s' do
+    it 'keeps a place somebody gave them in another account next to the store\'s' do
       other = create(:account)
       user = unconfirmed(account: other, role: :agent, inviter: create(:user, account: other, role: :administrator))
 

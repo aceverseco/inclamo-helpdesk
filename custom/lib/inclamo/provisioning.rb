@@ -13,7 +13,8 @@ module Inclamo
     # `userLimit` to the store's `PUT` (Inclamo::UserLimit). A request of
     # version 1 is still taken, so an app that has not moved to version 2 keeps
     # working; it leaves an account's user limit as it is. Any other version is
-    # `contract_unsupported`.
+    # `contract_unsupported`. `password_setup` of the same `PUT` is read in
+    # both versions; a helpdesk from before it ignores it.
     CONTRACT = 2
     CONTRACTS = [1, 2].freeze
     # The version this installation states in its own request to the app, the
@@ -92,6 +93,15 @@ module Inclamo
       def store_domain(text)
         domain = text.to_s.strip.downcase
         domain if SHOP_DOMAIN.match?(domain)
+      end
+
+      # A Chatwoot locale code (`pt_BR`) or a BCP 47 tag (`pt-BR`), as
+      # Chatwoot's code; nil for a value Chatwoot does not have.
+      def language(value)
+        return unless value.is_a?(String)
+
+        wanted = value.strip.tr('-', '_').downcase
+        Account.locales.keys.find { |code| code.downcase == wanted }
       end
 
       # Ties an account made by hand to its store, so the store's later request

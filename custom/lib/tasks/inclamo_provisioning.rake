@@ -19,5 +19,15 @@ namespace :inclamo do
       report.each_line { |line| puts line }
       puts report.total
     end
+
+    desc 'Once after the upgrade: give the storefront chats made before it the settings a new one starts with, where their team changed nothing: ' \
+         'inclamo:provisioning:storefront_chat_settings[time], the time of the upgrade with its zone, as 2026-01-31T09:30:00Z'
+    task :storefront_chat_settings, [:made_before] => :environment do |_task, args|
+      report = Inclamo::Provisioning::StorefrontSettingsReport.new(args[:made_before])
+      abort 'Name the time of the upgrade, a past one with its zone: storefront_chat_settings[2026-01-31T09:30:00Z]' unless report.made_before
+
+      report.each_line { |line| puts line }
+      puts report.total
+    end
   end
 end

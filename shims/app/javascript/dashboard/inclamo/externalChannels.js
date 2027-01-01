@@ -31,3 +31,7 @@ export const earlySection = conversation => {
   const channel = channelOf(conversation);
   return channel === 'marketplace' ? null : externalSection(channel);
 };
+
+// The section that stands in for the store's orders: by the panel's answer, and
+// by the conversation until that is there. Null where the store's own belong.
+export const sectionFor = (state, conversation) => (state ? externalSection(state) : earlySection(conversation));

@@ -4,7 +4,7 @@ Behavior contract for this source revision.
 
 ### Requirement: The panel is a section of the conversation sidebar
 
-For an account with a working store connection, the conversation sidebar SHALL contain an "Orders" section that behaves like the other sections of that sidebar: it can be collapsed, expanded and reordered, and it remembers its state per user. Without a connection the section SHALL show a "not connected" state, with a connect action for administrators and an explanation for agents.
+For an account with a working store connection, the conversation sidebar SHALL contain an "Orders" section that behaves like the other sections of that sidebar: it can be collapsed, expanded and reordered, and it remembers its state per user. Without a connection the section SHALL show a "not connected" state, with a connect action for administrators and an explanation for agents, except in an account without a store (`account-without-store`), where the section SHALL be shown only for a TikTok Shop conversation, with that shop's orders.
 
 #### Scenario: Connected account
 
@@ -13,8 +13,13 @@ For an account with a working store connection, the conversation sidebar SHALL c
 
 #### Scenario: Not connected, agent
 
-- **WHEN** an agent opens a conversation in an account without a connection
+- **WHEN** an agent opens a conversation in an account of a store without a connection
 - **THEN** the section says the store is not connected and that an administrator can connect it, with no connect action
+
+#### Scenario: No store at all
+
+- **WHEN** an administrator opens a conversation from the website chat in an account without a store
+- **THEN** the sidebar has no "Orders" section and offers no way to connect a store
 
 ### Requirement: The customer is matched by email, then phone, never by guess
 

@@ -13,10 +13,13 @@ export const money = (amount, currency) => {
   }
 };
 
-export const date = value => {
+// `options` are Intl's, for a day that is not the reader's own, for example.
+export const date = (value, options = {}) => {
   if (!value) return '';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleDateString(formatLanguage(), { year: 'numeric', month: 'short', day: 'numeric' });
+  return Number.isNaN(parsed.getTime())
+    ? ''
+    : parsed.toLocaleDateString(formatLanguage(), { year: 'numeric', month: 'short', day: 'numeric', ...options });
 };
 
 export const dateTime = value => {

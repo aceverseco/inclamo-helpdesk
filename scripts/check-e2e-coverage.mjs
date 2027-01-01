@@ -20,15 +20,16 @@ for (const directory of specsDirs) {
 // Which test file carries which capability; a file may be flat (tests named
 // after scenarios) or grouped by requirement (describe blocks).
 const FILES = {
-  'workspace-widgets': ['workspace-widgets.spec.mjs'],
+  'workspace-widgets': ['workspace-widgets.spec.mjs', 'workspace-widgets-without-store.spec.mjs'],
   'in-product-support': ['in-product-support.spec.mjs'],
   'inclamo-product-design': ['inclamo-product-design.spec.mjs'],
   'helpdesk-visual-theme': ['dashboard-theme.spec.mjs'],
   'website-widget-experience': ['website-widget-experience.spec.mjs'],
   'website-widget-settings': ['website-widget-settings.spec.mjs'],
+  'widget-voice-availability': ['widget-voice-availability.spec.mjs'],
   'workspace-brand-logo': ['workspace-brand-logo.spec.mjs'],
   'shopify-connection': ['shopify-connection.spec.mjs'],
-  'conversation-order-panel': ['order-panel-reading.spec.mjs', 'order-panel-actions.spec.mjs'],
+  'conversation-order-panel': ['order-panel-reading.spec.mjs', 'order-panel-actions.spec.mjs', 'order-panel-without-store.spec.mjs'],
   'reply-order-variables': ['reply-order-variables.spec.mjs'],
   'store-data-rules': ['store-data-rules.spec.mjs'],
   'order-tags-and-notes': ['order-tags-and-notes.spec.mjs'],
@@ -41,7 +42,7 @@ const FILES = {
   'sla-urgency-widget': ['sla-urgency-widget.spec.mjs'],
   'ai-agent-connection': ['ai-agent-connection.spec.mjs'],
   'agent-inbox-selection': ['agent-inbox-selection.spec.mjs'],
-  'agent-personas': ['agent-personas.spec.mjs'],
+  'agent-personas': ['ai-agent-personas.spec.mjs'],
   'call-conversations': ['call-conversations.spec.mjs'],
   'ai-order-authority': ['ai-order-authority.spec.mjs'],
   'ai-reply-ownership': ['ai-reply-ownership.spec.mjs'],
@@ -54,7 +55,9 @@ const FILES = {
   'interface-language': ['interface-language.spec.mjs'],
   'app-provisioned-account': ['app-provisioned-account.spec.mjs'],
   'app-admin-entry': ['app-admin-entry.spec.mjs'],
+  'google-sign-in': ['google-sign-in.spec.mjs'],
   'app-storefront-chat': ['app-storefront-chat.spec.mjs'],
+  'default-website-widget': ['default-website-widget.spec.mjs'],
   'app-agent-auto-connection': ['app-agent-auto-connection.spec.mjs'],
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
@@ -78,6 +81,12 @@ const FILES = {
   'meta-comment-handoff': ['meta-comment-handoff.spec.mjs'],
   'meta-human-agent': ['meta-human-agent.spec.mjs'],
   'whatsapp-cloud-support': ['whatsapp-cloud-support.spec.mjs'],
+  'website-account': ['website-account.spec.mjs'],
+  'account-without-store': ['account-without-store.spec.mjs'],
+  'website-account-notice': ['website-account-notice.spec.mjs'],
+  'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
+  'account-invitation': ['account-invitation.spec.mjs'],
+  'changed-address': ['changed-address.spec.mjs'],
 };
 
 // Scenarios that cannot run against the installation the tests drive, each
@@ -85,8 +94,14 @@ const FILES = {
 const ELSEWHERE = {
   'website-widget-experience › Voice from the home screen › Visitor blocks the microphone':
     'the browser asks for the microphone only after the widget joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("asks its helpdesk for a session, joins it, and only then turns the microphone on" and "says the microphone is blocked when the browser refuses it, and leaves the call")',
+  'website-widget-experience › Voice from the home screen › The agent does not join':
+    'the widget waits for the agent only after it joined a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says it listens only once the agent is in the room" and "leaves and says voice is not available when the agent does not join")',
+  'website-widget-experience › Voice from the home screen › The browser holds the sound back':
+    'needs the voice of an agent on a media server, and the stand-in AI service answers with an address that serves no media; covered by shims/app/javascript/widget/inclamo/specs/VoicePanel.spec.js on a fake room ("says when the browser holds the sound back, and turns it on with a press")',
   'website-widget-experience › Voice from the home screen › Account is not in the rollout':
     'the test installation names every account in INCLAMO_WIDGET_VOICE_ACCOUNTS, as the other voice scenarios need; covered by custom/spec/requests/api/v1/accounts/inclamo/website_widgets_spec.rb ("offers the voice button only with the switch on, the account in the rollout and the AI agent answering in the inbox"), custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb (voice_off for an account the installation does not name) and shims/app/javascript/dashboard/inclamo/specs/WebsiteWidgetVoice.spec.js ("is not shown for an account outside the rollout")',
+  'widget-voice-availability › The operator can follow the state › A merchant asks where the button went':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/api/v1/accounts/inclamo/ai_voice_spec.rb ("has a line for each change of the state, and none for a message said again", "has a line for each refused message, also when one of Chatwoot\'s own checks refused it", "has other in the place of a reason that is no short code, and never its text") and custom/spec/requests/api/v1/widget/inclamo/voice_sessions_spec.rb ("leaves a line with the AI service\'s code and the moment voice is back, and nothing about the visitor")',
   'agent-inbox-selection › A change is never left half done › The helpdesk fails after the AI service accepted':
     'needs the helpdesk to fail inside its own transaction after the AI service accepted, which nothing the tests drive can cause; covered by custom/spec/lib/inclamo/ai/change_inboxes_spec.rb ("keeps the earlier inboxes, asks the AI service to take the earlier list back and says the change was not completed") and custom/spec/requests/api/v1/accounts/inclamo/ai_connection_inboxes_spec.rb ("answers 500 when the change was not completed, and the next read says so")',
   "app-provisioned-account › A new administrator can set a password of their own › The link's time has passed":
@@ -113,6 +128,10 @@ const ELSEWHERE = {
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb',
   'app-admin-entry › Attempts are recorded without the email, and the address is recorded nowhere › A given address is not kept':
     'the record and the request log are seen by no address or page; covered by custom/spec/requests/inclamo/provisioning/entry_events_spec.rb ("holds no email, name, address or token in any record, and neither does the request log") and custom/spec/requests/inclamo/entry_opening_spec.rb ("never hold the token, the address or the email")',
+  "google-sign-in › Sign-in with Google is closed unless the operator sets it up › The client's secret is missing":
+    'needs an installation with half a client and the operator\'s command, which the tests cannot start; covered by custom/spec/lib/inclamo/google_sign_in_spec.rb (each missing setting closes it and is named by the command, without a value) and shims/app/javascript/dashboard/inclamo/specs/GoogleSignIn.spec.js (a closed page has no button)',
+  'google-sign-in › Attempts are limited and recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/google_sign_in/log_spec.rb',
   "app-store-access › The key is a secret › An installation without the app's address":
     "needs an installation with the shared secret and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/requests/inclamo/provisioning/store_access_spec.rb (no request for a key without the app's address, or without an HTTPS one)",
   'app-store-access › Requests for a key are recorded without the key › A refusal is recorded':
@@ -127,6 +146,46 @@ const ELSEWHERE = {
     'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb (each way a store is not read, with its reason) and custom/spec/lib/inclamo/provisioning/storefront_report_spec.rb (the other stores are read)',
   "app-storefront-chat › The helpdesk finds the store's address by itself › The answer is about another store":
     'the reading runs once a day or by the operator\'s command, and the tests can start neither; covered by custom/spec/lib/inclamo/provisioning/storefront_reading_spec.rb ("when the answer is about another store")',
+  "default-website-widget › A new hosted account's website inbox starts ready › The settings cannot be saved":
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/storefront_chat_account_spec.rb ("leaves nothing behind when the widget\'s settings cannot be saved, and the app\'s retry makes all of it")',
+  'website-account › A website account is made whole › Something fails half-way':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/provisioning/website_account_spec.rb ("leaves nothing without the inbox, and the next attempt makes all", and the same for every other part)',
+  'website-account › A person has one account of their own › Two attempts at once':
+    'needs the second attempt to arrive while the first is not committed, which two runs of the command cannot be timed to do; covered by custom/spec/lib/inclamo/provisioning/website_account_for_proved_email_concurrency_spec.rb (for a new person and for a known one)',
+  'website-account › An account has so many letters a day › The visitor has read the answer in the chat':
+    'no letter goes, and no page or address shows how many the account has left; covered by custom/spec/requests/inclamo/account_letters_spec.rb ("costs nothing when the visitor has read it there")',
+  'in-product-support › Letters that verify an address are limited › One mailbox is asked for again and again':
+    'the mailbox would get no code for the other tests until the hour is over, and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo_support_intake_spec.rb ("are three an hour for one mailbox, whoever asks for it and however it is spelled")',
+  'in-product-support › Letters that verify an address are limited › A new installation sends its people':
+    'needs a hundred people of one installation and the next day of its clock; covered by custom/spec/requests/inclamo_support_intake_spec.rb ("reach each of a hundred people an installation sends on its first day, and then no more of its own")',
+  'website-account-notice › Every website account is told to the store app › The app is down during sign-up':
+    'needs two hours of the installation\'s clock, which the tests cannot move; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is made while the app is down, works, and is told without anybody\'s help when the app answers again")',
+  'website-account-notice › Every website account is told to the store app › Accounts made before the app was told of any':
+    'every account of the test installation is made after this behaviour was installed; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is told of whenever it was made, also long before there were notices")',
+  "website-account-notice › The app is told the site's address, and when it changes › The app does not read the address yet":
+    'the address is sent again after a day, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/website_account_notices/run_spec.rb ("is told once a day to an app that does not read it, until it does; the state counts as told")',
+  "website-account-notice › The operator sees what the app was not told › The app's address is not set":
+    "needs an installation with website accounts and no address of the store app, and the test installation has both for the other scenarios; covered by custom/spec/lib/inclamo/website_account_notices/alarms_spec.rb (\"says once a day that the address or the secret is missing, by the name of the setting, while there are website accounts\") and custom/spec/lib/inclamo/website_account_notices/status_spec.rb (\"names the settings that are missing, and never what they hold\")",
+  'website-account-notice › Both sides agree again after a restore from a backup › The app holds an account in another state than the backup':
+    'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("has the app told again of accounts it holds in another state than the backup says"), which brings back the rows a backup taken before the change holds and runs the command',
+  'website-account-notice › Both sides agree again after a restore from a backup › A person signs up after a restore':
+    'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("gives no new account a number the app may hold, and says from which number on they are")',
+  'website-sign-up › Website sign-up is closed unless the operator opens it › A captcha key is missing':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/page_spec.rb (both addresses are unknown without each of the settings, and nothing is made) and custom/spec/lib/inclamo/website_sign_up_spec.rb (each missing setting closes it and is named by the command, without a value)',
+  'website-sign-up › One sign-up makes one account › Something fails half-way':
+    'needs the helpdesk to fail inside its own transaction, which nothing the tests drive can cause; covered by custom/spec/requests/inclamo/website_sign_up/account_spec.rb ("meets a failure half-way: nothing is left, and the next attempt makes all")',
+  'website-sign-up › Attempts are recorded without personal data › An outcome is looked up':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/log_spec.rb (one line for every outcome, and nothing personal or secret in any line)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Mail is not set':
+    'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers Google alone without a mail server or a sender, and a request sent straight there is one to an unknown address") and custom/spec/lib/inclamo/website_sign_up_spec.rb ("is closed without SMTP_ADDRESS, which the command names, and the one with Google stays open", and the same for the sender)',
+  'website-sign-up › Sign-up by e-mail opens apart from Google › Only e-mail is open':
+    'the one process of the test installation with sign-up open has a Google client, as the other scenarios need; covered by custom/spec/requests/inclamo/website_sign_up/email_spec.rb ("offers the e-mail alone without Google\'s client, and an account can be made")',
+  'website-sign-up › Nothing exists before the e-mail is proved › The link is too old':
+    'the link lives for 24 hours and the tests cannot move the installation\'s clock; covered by custom/spec/requests/inclamo/website_sign_up/confirmation_spec.rb ("leads back to the sign-up page when it is a day old, forged or cut off")',
+  'website-sign-up › Letters are limited and their failure is seen › The mail server is down':
+    'a letter is tried again for an hour before the operator is told, and the tests cannot move the installation\'s clock; covered by custom/spec/jobs/inclamo/website_sign_up/letter_job_spec.rb ("goes again for an hour, then alarms the operator and gives up", "alarms once in an hour, whichever way it failed and for whom")',
+  'website-sign-up › The link and the e-mail stay out of the logs › The link is opened':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/website_sign_up/email_log_spec.rb ("follows a new person from the request to the account")',
   'app-agent-auto-connection › Every attempt is recorded without secrets › A refused connection is recorded':
     'the record is a table no address or page shows; covered by custom/spec/requests/inclamo/provisioning/agent_events_spec.rb',
   'team-queues › Ready queues exist for every account › A new account has the ready queues':
@@ -179,6 +238,18 @@ const ELSEWHERE = {
     "needs an order of the store with a known total; covered by shims/app/javascript/dashboard/inclamo/specs/language.spec.js, where the interface is Ukrainian and the environment's own language is English",
   'interface-language › One word for one thing › Conversation has one name':
     'a property of the dictionary, not of a screen; covered by scripts/check-ui-strings.mjs, which refuses the words locale/uk.rules.json rules out',
+  'account-invitation › An invitation works once, for a while, and only while it stands › Seven days have passed':
+    'needs seven days of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/inclamo/invitation_spec.rb ("is one of seven days ago")',
+  'account-invitation › An invitation works once, for a while, and only while it stands › The same person is invited again':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/inclamo/invitation_spec.rb ("is one that a newer took the place of, which works")',
+  'account-invitation › One mailbox gets few invitations › The turn comes':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/jobs/inclamo/invitation/letter_job_spec.rb ("keep their turn, whatever other accounts ask meanwhile")',
+  'account-invitation › The administrator sees who has not answered › An administrator sends an invitation again':
+    'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/api/v1/accounts/inclamo/invitations_spec.rb ("sends one again, with a new link, for another week and by whoever sent it") and shims/app/javascript/dashboard/inclamo/specs/WaitingInvitations.spec.js',
+  'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The mail server takes no letters':
+    'needs an hour without the mail server the other tests read their letters from; covered by custom/spec/jobs/inclamo/invitation/letter_job_spec.rb ("goes again with the same link, and tells the operator after an hour")',
+  'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The link is opened and accepted':
+    'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/invitation_spec.rb ("leaves a line for each press, with numbers and nothing personal or secret")',
   'shopify-connection › The credentials are a secret › Installation without encryption keys':
     'needs an installation without encryption keys; covered by the request spec and the component test',
   'app-store-erasure › Erasures hold after a restore from backup › A restore brings an erased store back':

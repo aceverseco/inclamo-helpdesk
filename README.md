@@ -52,6 +52,8 @@ and [workspace widgets and support](docs/workspace-widgets-and-support.md) for c
 Administrators start at **Settings → Helpdesk setup**. Store/channel checks,
 staff permissions and AI policy share the same settings used by the regular
 account pages. Human-operated accounts can complete setup without connecting AI.
+An account that belongs to a website and has no store sets up its chat, channels
+and team instead, and is not shown what is about a store.
 
 **Order actions** assigns each staff operation separately. **AI agent** configures
 each AI operation as forbidden, proposed for staff approval (the default), or

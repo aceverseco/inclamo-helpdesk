@@ -10,6 +10,8 @@ import { test, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isGoogles } from '../lib/google.mjs';
+import { SIGN_UP_PAGE, SIGN_UP_START, isCaptchas } from '../lib/signUp.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -103,6 +105,12 @@ function expectRuns(pinned) {
   for (const container of containers) expect(container.Image, `${container.Name} runs ${pinned}`).toBe(id);
 }
 const serviceOf = container => container.Config.Labels['com.docker.compose.service'];
+// The jobs the workers have scheduled, by name.
+const scheduled = () =>
+  run(`${call} compose exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli smembers cron_jobs:default'`)
+    .split('\n')
+    .map(key => key.replace('cron_job:default:', ''))
+    .sort();
 const psql = sql => run(`${call} compose exec -T postgres psql --no-align --tuples-only --username=postgres --dbname=chatwoot_production --command ${quote(sql)}`);
 
 // Nothing of an instance is on the machine: no environment file, no container
@@ -197,6 +205,22 @@ async function admin() {
     post: (path, data) => send('post', path, { data }),
     upload: (path, multipart) => send('post', path, { multipart }),
   };
+}
+
+// Where the login page's button leads, and where `count` presses of it from the
+// machine of `service` are sent on to: that machine visits the web server over
+// the stack's network, with an address of its own.
+const googleStart = '/inclamo/sign-in/google';
+function startsFrom(service, count, headers = {}) {
+  const visit = `
+    require 'net/http'
+    web = Net::HTTP.new('${domain}', 443)
+    web.ipaddr = IPSocket.getaddress('caddy')
+    web.use_ssl = true
+    web.verify_mode = OpenSSL::SSL::VERIFY_NONE
+    web.start { ${count}.times { puts web.get('${googleStart}', ${JSON.stringify(headers).replace(/":/g, '" => ')})['location'] } }
+  `;
+  return run(`${call} compose exec -T ${service} ruby -`, { input: visit, record: false }).split('\n');
 }
 
 // Follows a link of the helpdesk to its bytes, the way a browser on this
@@ -537,6 +561,76 @@ test('Daily jobs and onboarding send nothing to the hub', async () => {
   await http.delete(`${receiver}/hub`);
 });
 
+test('Google was not set up', async ({ page }) => {
+  test.setTimeout(minutes(15));
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.goto(`${origin}/app/login`);
+  await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter(isGoogles)).toEqual([]);
+  await expect(page.getByTestId('inclamo-google-sign-in')).toHaveCount(0);
+  expect((await http.get(`${origin}${googleStart}`, { failOnStatusCode: false })).status()).toBe(404);
+  const settings = () => run(`${call} compose exec -T rails bundle exec rake inclamo:sign_in:status`);
+  expect(settings()).toContain('Sign-in with Google is closed.');
+
+  // Where it is set up, attempts are limited by the visitor's address, and
+  // every visitor reaches the helpdesk through the web server (google-sign-in,
+  // "Too many attempts"). So the operator sets it up for a moment, and two
+  // machines of the stack's network visit the web server as visitors do.
+  // Nothing reaches Google: where a visitor would be sent is only read.
+  const { envFile } = places();
+  const kept = `${envFile}.before-google`;
+  run(`cp --preserve ${quote(envFile)} ${quote(kept)}`);
+  try {
+    // A shared secret under 32 bytes counts as none.
+    for (const name of ['INCLAMO_APP_PROVISIONING_SECRET', 'INCLAMO_GOOGLE_CLIENT_ID', 'INCLAMO_GOOGLE_CLIENT_SECRET']) {
+      run(`${call} set_env_value ${name} of-the-install-test-0123456789abcdef`);
+    }
+    run(`${call} compose up --detach --no-deps rails`);
+    await expectHealthy();
+    expect(settings()).toContain('Sign-in with Google is open.');
+
+    // The attempts are counted by the clock's five minutes: all in the same ones.
+    const left = 300 - (Math.floor(Date.now() / 1000) % 300);
+    if (left < 90) await sleep((left + 1) * 1000);
+    const first = startsFrom('rails', 31);
+    expect(first).toHaveLength(31);
+    for (const address of first.slice(0, 30)) {
+      const google = new URL(address);
+      expect(`${google.origin}${google.pathname}`).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+      expect(google.searchParams.get('redirect_uri')).toBe(`https://${domain}/inclamo/google/callback`);
+    }
+    expect(first[30]).toBe('/app/login?error=google-failed');
+    // Another visitor is not held to account for the first, who gains nothing
+    // by naming another address.
+    expect(startsFrom('sidekiq', 1)[0]).toContain('https://accounts.google.com/');
+    const named = { 'X-Forwarded-For': '203.0.113.9', Forwarded: 'for=203.0.113.9' };
+    expect(startsFrom('rails', 1, named)).toEqual(['/app/login?error=google-failed']);
+  } finally {
+    run(`mv --force ${quote(kept)} ${quote(envFile)}`);
+    run(`${call} compose up --detach --no-deps rails`);
+  }
+  await expectHealthy();
+  expect((await http.get(`${origin}${googleStart}`, { failOnStatusCode: false })).status()).toBe(404);
+});
+
+test('Sign-up was not opened', async ({ page }) => {
+  test.setTimeout(minutes(5));
+  const asked = [];
+  page.on('request', request => asked.push(request.url()));
+  await page.goto(`${origin}/app/login`);
+  await expect(page.locator('input[name="password"]')).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter(isCaptchas)).toEqual([]);
+  await expect(page.getByTestId('inclamo-website-sign-up')).toHaveCount(0);
+  expect((await http.get(`${origin}${SIGN_UP_PAGE}`, { failOnStatusCode: false })).status()).toBe(404);
+  expect((await http.post(`${origin}${SIGN_UP_START}`, { failOnStatusCode: false })).status()).toBe(404);
+  const settings = run(`${call} compose exec -T rails bundle exec rake inclamo:sign_in:status`);
+  expect(settings).toContain('INCLAMO_SIGNUP_GOOGLE: missing');
+  expect(settings).toContain('Website sign-up with Google is closed.');
+});
+
 test('An invitation reaches the agent', async ({ page }) => {
   const address = `agent-${Date.now()}@install.test`;
   const invited = await (await admin()).post('/agents', { name: 'Install Agent', email: address, role: 'agent' });
@@ -733,8 +827,10 @@ test('Failed upgrade is rolled back', async () => {
   test.setTimeout(minutes(40));
   await forgetAlarms();
   const pinned = envValue('HELPDESK_IMAGE');
+  const jobs = scheduled();
+  expect(jobs).toContain('inclamo_sla_check_job');
   // The broken release runs its migrations (one more table) and then never
-  // answers its health page.
+  // answers its health page. Its workers start, with one more scheduled job.
   const attempt = script(`${deploy('upgrade.sh')} ${env.INSTALL_BROKEN_TAG}`);
   expect(attempt.status).not.toBe(0);
   expect(attempt.output).toContain('the helpdesk did not become healthy');
@@ -747,6 +843,8 @@ test('Failed upgrade is rolled back', async () => {
   expect(psql("SELECT to_regclass('public.install_test_markers') IS NULL")).toBe('t');
   await expectPhotoOpens();
   await expectStoreReads();
+  // The schedule is the release's own again.
+  await expect.poll(scheduled, { timeout: minutes(2), intervals: [3_000] }).toEqual(jobs);
   const texts = await alarms();
   const alarm = texts.find(text => text.includes('Upgrade to'));
   expect(alarm, texts.join(' | ')).toBeTruthy();
@@ -793,8 +891,23 @@ test('Upgrade to a newer tag', async ({ page }) => {
 // Restore
 // =============================================================================
 
+// What an instance that works with a store app has set, invented: its sign-up
+// page is open, and it keeps a journal of erasures.
+const withStoreApp = {
+  INCLAMO_APP_PROVISIONING_SECRET: 'install-test-secret-0123456789abcdef0123456789abcdef',
+  INCLAMO_SIGNUP_EMAIL: 'true',
+  INCLAMO_ERASURE_JOURNAL_PATH: '/app/storage/erasures.jsonl',
+};
+const setEnv = values => {
+  for (const [name, value] of Object.entries(values)) run(`${call} set_env_value ${name} ${quote(value)}`);
+};
+
 test('Restore into an empty installation', async ({ page }) => {
   test.setTimeout(minutes(40));
+  // What the restore does with these is looked at by the next test.
+  setEnv(withStoreApp);
+  // The switch as an operator may write it by hand: the stack reads it as true.
+  run(`sed -i 's/^INCLAMO_SIGNUP_EMAIL=.*/INCLAMO_SIGNUP_EMAIL="true"/' ${quote(places().envFile)}`);
   const backup = script(deploy('backup.sh'));
   expect(backup.status).toBe(0);
   const pinned = envValue('HELPDESK_IMAGE');
@@ -810,6 +923,7 @@ test('Restore into an empty installation', async ({ page }) => {
   const restore = script(`${deploy('restore.sh')} --identity ${quote(env.INSTALL_IDENTITY)}`, { env: target });
   expect(restore.status).toBe(0);
   expect(restore.output).toContain(`backup ${latest} is restored`);
+  remember({ restored: restore.output });
   expect(envValue('HELPDESK_IMAGE')).toBe(pinned);
   expect(run(`stat --format '%a %U' ${quote(places().envFile)}`)).toBe('600 root');
   await expectHealthy();
@@ -824,6 +938,20 @@ test('Restore into an empty installation', async ({ page }) => {
   await expectStoreReads();
   await page.goto(`${origin}/installation/onboarding`);
   await expect(page).toHaveURL(/\/app\/login/);
+});
+
+test('Restore of an instance that works with a store app', async () => {
+  test.setTimeout(minutes(10));
+  const { restored } = state();
+  expect(Number(psql('SELECT last_value FROM accounts_id_seq'))).toBeGreaterThan(1_000_000);
+  expect(envValue('INCLAMO_SIGNUP_EMAIL')).toBe('false');
+  expect(restored).toContain('Before anybody signs up, run inclamo:erasure:reapply:');
+  expect(restored).toContain('Afterwards set INCLAMO_SIGNUP_EMAIL to true');
+
+  // The tests that follow know an instance without a store app.
+  setEnv(Object.fromEntries(Object.keys(withStoreApp).map(name => [name, ''])));
+  run(`${call} compose up --detach`);
+  await expectHealthy();
 });
 
 // =============================================================================

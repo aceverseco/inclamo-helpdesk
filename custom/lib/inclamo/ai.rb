@@ -61,6 +61,18 @@ module Inclamo
       end
     end
 
+    # Gives the team every conversation the agent has in these inboxes, once it
+    # answers there no more: Chatwoot's own handover, as when the agent hands over
+    # itself, so the AI assignee is cleared and the conversation opens. Whoever
+    # ended the agent's work has taken none of the conversations, so a visitor who
+    # waits is told as after any hand-over.
+    def self.hand_over(account, inbox_ids)
+      Conversation.where(account_id: account.id, inbox_id: inbox_ids, status: :pending).find_each do |conversation|
+        conversation.bot_handoff!
+        Inclamo::WebsiteWidget::UnavailableMessage.send_to_who_waits(conversation)
+      end
+    end
+
     # Removes an agent bot so that its token is refused at once: Chatwoot
     # destroys a bot's token and inbox links asynchronously
     # (app/models/concerns/access_tokenable.rb:4-5, app/models/agent_bot.rb),

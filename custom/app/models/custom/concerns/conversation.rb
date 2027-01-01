@@ -10,6 +10,10 @@
 # conversation created with a person assigned, and assignments made outside
 # that service, with or without validation.
 #
+# And a visitor of a website chat who waits for an answer when the agent's
+# conversation goes to the team is told outside the business hours that nobody is
+# here (Inclamo::WebsiteWidget::UnavailableMessage).
+#
 # In the inbox of an external channel it is also written down who resolves a
 # conversation: what is told of a delivery minutes later must not open one that a
 # person has closed (Inclamo::AiAgentListener).
@@ -29,6 +33,8 @@ module Custom::Concerns::Conversation
     before_create :inclamo_open_on_person_assignment
     before_save :inclamo_note_who_resolves, unless: :new_record?
     after_commit :inclamo_announce_hand_over, on: [:create, :update]
+    # Once Chatwoot has told everybody of the change.
+    after_update_commit :inclamo_tell_who_waits, if: -> { saved_change_to_status == %w[pending open] }, prepend: true
   end
 
   private
@@ -65,5 +71,10 @@ module Custom::Concerns::Conversation
 
     @inclamo_handed_over = false
     dispatch_bot_handoff_event
+  end
+
+  # Not when a person of the team takes the conversation, for then somebody is.
+  def inclamo_tell_who_waits
+    Inclamo::WebsiteWidget::UnavailableMessage.send_to_who_waits(self) unless Current.user.is_a?(User)
   end
 end

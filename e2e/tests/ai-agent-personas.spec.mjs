@@ -8,7 +8,11 @@
 // invented chat agent (Order status, Returns, Handoff) and voice agent (Parts
 // finder, Order status, Handoff, which cannot be switched), and a switch
 // makes it refuse or answer 404 as a service without the calls. The account is
-// connected for this file if it was not, and given back as it was found.
+// connected for this file if it was not, and disconnected again after it.
+// Disconnected is not never connected: the file's name sorts it after
+// ai-agent-connection.spec.mjs, whose first scenario needs an account that
+// was never connected (the files run one at a time, in the order of their
+// names).
 import { test, expect } from '@playwright/test';
 import { signIn, apiAs, users } from '../lib/helpdesk.mjs';
 import { standIn, againstAiService, websiteInbox } from '../lib/agent.mjs';

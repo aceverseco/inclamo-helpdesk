@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Rebuilds the instance on an empty installation from a backup and the restore
 # key: the environment file, the database, the attachments when they were kept
-# on the machine. Then it starts the stack, installs the timers, writes a
-# first backup from the new machine and runs a restore test.
+# on the machine. Where a store app works with the helpdesk, it numbers new
+# accounts past those the app may hold. Then it starts the stack, installs the
+# timers, writes a first backup from the new machine and runs a restore test.
 #
 #   sudo BACKUP_S3_ENDPOINT=... BACKUP_S3_REGION=... BACKUP_S3_BUCKET=... \
 #        BACKUP_S3_ACCESS_KEY_ID=... BACKUP_S3_SECRET_ACCESS_KEY=... [BACKUP_S3_PREFIX=helpdesk] \
@@ -50,10 +51,27 @@ work=$WORK_DIR/restore
 err=$WORK_DIR/restore.err
 step='starting'
 made=0
+stays=0
+left=''
+closed=''
 
+# What is the operator's to do once the helpdesk stays on this machine. Said
+# however the restore ends then, also when its last step failed.
+tell_what_is_left() {
+  say 'take the restore key off this machine now'
+  [ -n "$left" ] || return 0
+  say "this helpdesk works with a store app. Before anybody signs up, run $left: \"After a restore\" in docs/app-provisioning-setup.md"
+  [ -n "$closed" ] || return 0
+  say "until then the sign-up page is closed. Afterwards set $closed to true in $ENV_FILE and run: docker compose -p $PROJECT --env-file $ENV_FILE -f $DEPLOY_DIR/docker-compose.yaml up -d"
+}
+
+# A step that fails sends its output to a file, and bash runs this with that
+# still so: what is said here goes where the script was started.
+exec 3>&1 4>&2
 finish() {
   local status=$?
   trap - EXIT
+  exec 1>&3 2>&4
   if [ "$status" -ne 0 ]; then
     warn "restore failed while $step: $(answer_of "$err")"
     if [ "$made" = 1 ]; then
@@ -63,6 +81,7 @@ finish() {
       rm -f "$ENV_FILE"
     fi
   fi
+  if [ "$stays" = 1 ]; then tell_what_is_left; fi
   rm -rf "$work" "$err"
   exit "$status"
 }
@@ -116,13 +135,34 @@ if [ -f "$work/storage.tar.age" ]; then
     compose run --rm -T --no-deps rails 'exec tar -C /app/storage -xf -' >> "$err" 2>&1
 fi
 
+# A helpdesk that works with a store app forgot what the app was told since the
+# backup, and would give its next accounts numbers the app holds already. That is
+# put right before the web server starts, while nobody can sign up. The erasures
+# since the backup have to be applied again too, and cannot be here: that takes
+# the newest copy of their journal, which no backup holds, and running workers.
+# What is left keeps the sign-up page closed and does not stop the restore.
+if [ -n "$(env_value INCLAMO_APP_PROVISIONING_SECRET)" ]; then
+  step='numbering new accounts past those the store app may hold'
+  if ! compose run --rm -T --no-deps rails 'exec bundle exec rails inclamo:website_accounts:after_restore' >> "$err" 2>&1; then
+    warn "$step failed: $(answer_of "$err")"
+    left='inclamo:website_accounts:after_restore'
+  fi
+  [ -z "$(env_value INCLAMO_ERASURE_JOURNAL_PATH)" ] || left="$left${left:+ and }inclamo:erasure:reapply"
+  for name in INCLAMO_SIGNUP_GOOGLE INCLAMO_SIGNUP_EMAIL; do
+    if [ -n "$left" ] && [ "$(env_value "$name")" = true ]; then
+      set_env_value "$name" false
+      closed="$closed${closed:+ and }$name"
+    fi
+  done
+fi
+
 step='starting the stack'
 compose up -d >> "$err" 2>&1
 rm -rf "$work"
 
 step='finishing the first start (first backup, restore test, health)'
 made=0
+stays=1
 finish_first_start
 
 say "backup $backup is restored and the helpdesk is healthy at https://$(env_value HELPDESK_DOMAIN)"
-say 'take the restore key off this machine now'

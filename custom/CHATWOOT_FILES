@@ -70,6 +70,8 @@ b9c0f01dafc52665b8bf1faf090aaa1ca7f84529 app/javascript/dashboard/routes/dashboa
 d58617f302eb29986da809d8fdb8ca257964dba9 app/javascript/dashboard/routes/dashboard/conversation/conversation.routes.js
 84624fcd33970e0d6ca890bb9a69fe59c354bfb8 app/javascript/dashboard/routes/dashboard/campaigns/campaigns.routes.js
 dc844201c7c178779497c2f4ff50351f3e4e1819 app/javascript/dashboard/components-next/sidebar/provider.js
+cbe02a98adef4df5ed4ebcd0c2eb51e0e9ea90be app/javascript/widget/composables/useAvailability.js
+26ad05e65f8d961acb147e1fe5cbc501d4bca263 app/javascript/dashboard/store/modules/agents.js
 
 # Entry points of the workspace theme: ours renders or imports Chatwoot's and
 # adds the theme around it.
@@ -102,6 +104,14 @@ f5fd2b7fbe564949dd114d67c949251a097a5dfd app/javascript/dashboard/routes/dashboa
 89b01cb8d85c1866e08eaefd3359dd63171c2a6d app/javascript/dashboard/components/widgets/conversation/ConversationSidebar.vue
 c2bb7dc9de5aec85c7d0a93ac610a2a1ed368b57 app/javascript/dashboard/components/widgets/conversation/contextMenu/menuItem.vue
 
+# The dialog that adds a person to the account: ours renders Chatwoot's and
+# closes it when the person was sent an invitation (store/modules/agents.js).
+45cac1849ddf3bf52094b1a4221ee1888ebdb7a4 app/javascript/dashboard/routes/dashboard/settings/agents/AddAgent.vue
+
+# The page of the agents: ours renders Chatwoot's, and below it the people who
+# were invited and have not answered (dashboard/inclamo/components).
+0055873287f32d9696432c633f92702208cecfb1 app/javascript/dashboard/routes/dashboard/settings/agents/Index.vue
+
 # Setup and settings of a WhatsApp number (dashboard/inclamo/whatsapp): ours
 # mounts its own screen or notice and renders Chatwoot's component for the rest.
 # Chatwoot's specs of them go on running against Chatwoot's component.
@@ -112,6 +122,14 @@ f4712c1543fa10289233907a504f33f14df94454 app/javascript/dashboard/routes/dashboa
 e998e5d380d68fdee097092d6a4a4d14dcab5df0 app/javascript/dashboard/routes/dashboard/settings/inbox/channels/Whatsapp.vue
 329b634f488e993d22a1a778aedbbc853925bacf app/javascript/dashboard/routes/dashboard/settings/inbox/FinishSetup.vue
 246dd3f4ad52f234d71312f39f4c43d570698861 app/javascript/dashboard/routes/dashboard/settings/inbox/specs/FinishSetup.spec.js
+
+# The Business hours page of an inbox: ours is Chatwoot's component, extended,
+# with the inbox's own time zone in its list.
+62c420048d73e551f80bf88a0db0f5f768781f01 app/javascript/dashboard/routes/dashboard/settings/inbox/components/WeeklyAvailability.vue
+
+# The profile page: ours is Chatwoot's component, extended, and signs nobody out
+# who asks for another e-mail address on a hosted installation.
+c794ac7a006379f0055e532d897f7410ad90a2ba app/javascript/dashboard/routes/dashboard/settings/profile/Index.vue
 
 # Screens the workspace redraws, carried whole: each is Chatwoot's component
 # with the workspace's drawing in it (docs/inclamo-product-design.md).

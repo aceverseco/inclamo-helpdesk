@@ -33,6 +33,11 @@ const seeded = (name, digits) => ({
 export const BOOTS = seeded('E2E Boots', '901');
 export const SOCKS = seeded('E2E Socks', '902');
 
+// Chatwoot looks at connected numbers by itself, at their health every hour and
+// at their templates every few hours. These two are there for a whole run, so it
+// may ask Meta about them in the middle of any test; that is no call of the test.
+export const byTheClock = call => call.method === 'GET' && [BOOTS, SOCKS].some(({ id, business }) => [id, business].some(one => call.path.includes(`/${one}`)));
+
 // Meta's ids are long numbers; these are made up, and so are the phone numbers.
 // All are new in every run.
 const stamp = String(Date.now());
@@ -84,7 +89,7 @@ export const whatsapp = {
     await control('POST', 'media', { id, mime_type, base64: bytes?.toString('base64') });
     return { id, mime_type };
   },
-  requests: async () => (await control('GET', 'requests')).requests,
+  requests: async () => (await control('GET', 'requests')).requests.filter(call => !byTheClock(call)),
   // The messages the helpdesk asked to send from the number.
   sent: async shop => (await whatsapp.requests()).filter(call => call.method === 'POST' && call.path.endsWith(`/${shop.id}/messages`)),
   forget: () => control('DELETE', 'log'),

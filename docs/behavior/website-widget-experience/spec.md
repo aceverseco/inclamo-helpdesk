@@ -133,9 +133,38 @@ The widget SHALL retain native message delivery, uploads, session continuity and
 - **WHEN** an identified or anonymous visitor reloads the website after a conversation
 - **THEN** native history and identity handling continue working with the configured home screen
 
+### Requirement: Online while the AI agent answers
+
+In an inbox the account's AI agent answers in, the widget SHALL look at any hour as it does while the team is there: "We are online" (or the site's own words for it) with the inbox's reply time, also while nobody of the team is online. While the agent holds a conversation, the inbox's unavailable message SHALL NOT be sent in it. All of this SHALL hold only while the AI service takes what it is sent: while the connection is failing (`ai-agent-connection`), the widget SHALL show the team's presence and hours, and the native rule SHALL decide on the unavailable message. When a conversation goes from the agent to the team outside business hours, because the agent hands it over, the AI service did not take what the visitor wrote, a rule gives it to somebody or the agent answers in the inbox no more, the visitor SHALL get the unavailable message at that moment, at any point of the chat and whatever other automatic messages it had: once a day in a conversation, and not when their latest message has a public answer after it or is more than a day old, nor when a person of the team takes the conversation. In a conversation the team holds, the native rule SHALL decide. In the other channels the agent answers in, the native rule alone SHALL decide on the unavailable message. Business hours SHALL stay the team's hours: a campaign limited to them SHALL wait for them, and SLA timers SHALL count by them, whether or not the agent answers. In an inbox the agent does not answer in, the widget SHALL show the team's presence and hours as the native widget does.
+
+#### Scenario: Closed, and the AI agent answers
+
+- **WHEN** a visitor opens the widget outside the business hours of an inbox the AI agent answers in
+- **THEN** it says "We are online" and the inbox's reply time, and not when the team is back
+
+#### Scenario: Closed, and no AI agent answers
+
+- **WHEN** a visitor opens the widget outside the business hours of an inbox the AI agent does not answer in
+- **THEN** it says "We are away at the moment"
+
+#### Scenario: The unavailable message waits for the hand-over
+
+- **WHEN** a visitor writes outside business hours in an inbox the AI agent answers in, whose team set an unavailable message and which asks for an email, the agent answers, and the visitor then asks for a person
+- **THEN** the message is not sent while the agent holds the conversation, and is sent once when the agent hands it over, also when the visitor writes again
+
+#### Scenario: The service goes down after the agent's answer
+
+- **WHEN** the agent has answered a visitor of such an inbox outside business hours, and the AI service does not take the visitor's next message
+- **THEN** the conversation goes to the team and the visitor gets the message once, also when they write again
+
+#### Scenario: The AI service is down outside business hours
+
+- **WHEN** the AI service takes nothing it is sent, and a visitor writes outside business hours in an inbox the AI agent answers in, whose team set an unavailable message
+- **THEN** the conversation goes to the team and the visitor gets the message once, also when they write again; and the widget says "We are away at the moment" to whoever opens it, until the AI service takes a message again
+
 ### Requirement: Voice from the home screen
 
-The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default, only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents, marked as a voice call (a microphone, the words “Voice call with our AI agent” under its title and a moving sound wave), only when the switch is on, the account is listed and the account's live AI agent connection answers in the inbox. The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. During the call the panel SHALL show an animated orb in the widget's colour (the Inclamo blue when that colour is grey or dark) that moves with the agent's voice; the orb SHALL be the call's button: pressing it ends the call, and pressing it after the call starts a new one. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
+The editor SHALL offer a "Show the “Talk to us” button" switch on the home screen settings, off by default except where a new account's inbox starts with it on (`default-website-widget`), only for an account listed in `INCLAMO_WIDGET_VOICE_ACCOUNTS` (a comma-separated list of account ids, or `*` for all). While the AI agent does not answer in the inbox, the editor SHALL say that visitors do not see the button. The widget SHALL show the button above the suggested intents, marked as a voice call (a microphone, the words “Voice call with our AI agent” under its title and a moving sound wave), only when the switch is on, the account is listed, the account's live AI agent connection answers in the inbox and the AI service has not said that voice is off (capability `widget-voice-availability`). The voice part of the widget SHALL be fetched only when the visitor presses the button, and nothing SHALL be requested for voice before the press. On the press the helpdesk SHALL ask the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and browser time zone and nothing else of the visitor; the widget SHALL join the session and only then ask the browser for the microphone. From the press on, before the browser asks for the microphone and while the call lasts, the widget SHALL say that the visitor is talking to an AI agent. During the call the panel SHALL show an animated orb in the widget's colour (the Inclamo blue when that colour is grey or dark) that moves with the agent's voice; the orb SHALL be the call's button: pressing it ends the call, and pressing it after the call starts a new one. Ending the call, at any moment from the press on, SHALL turn the microphone off and leave the session, a session still being joined included, so that one visitor's panel never holds two calls. The panel SHALL say that it listens only while the agent is in the session; when the agent does not join within 20 seconds, the widget SHALL leave the session and say that voice is not available, and an agent that drops out of a call SHALL be waited for as long before the call ends. When the browser does not let the agent's voice play, the panel SHALL say that the sound is off, with a button that turns it on. The helpdesk SHALL take at most `INCLAMO_WIDGET_VOICE_SESSION_LIMIT` requests for a session (6 by default) from one address for one website in 10 minutes, an IPv6 address counted by its network (/64), and SHALL answer the rest as a cap without asking the AI service. Every refusal SHALL be said to the visitor in words, the chat SHALL keep working, and no line the helpdesk logs about a session SHALL hold the visitor's address, time zone or a token.
 
 #### Scenario: Visitor talks to the agent by voice
 
@@ -166,6 +195,21 @@ The editor SHALL offer a "Show the “Talk to us” button" switch on the home s
 
 - **WHEN** the browser asks for the microphone after the widget joined the session and the visitor refuses it
 - **THEN** the widget says the microphone is blocked, leaves the session and the visitor can still write in the chat
+
+#### Scenario: Visitor ends a call being set up and calls again
+
+- **WHEN** the visitor ends a call before it is joined and calls again at once
+- **THEN** only the second call is joined, and ending it leaves no session joined and the microphone off
+
+#### Scenario: The agent does not join
+
+- **WHEN** the widget joined the session and the agent is not in it within 20 seconds
+- **THEN** the widget never says that it listens, turns the microphone off, leaves the session and says voice is not available
+
+#### Scenario: The browser holds the sound back
+
+- **WHEN** the browser refuses to play the agent's voice
+- **THEN** the panel shows a button that says the sound is off, and pressing it turns the sound on without ending the call
 
 #### Scenario: Administrator turns voice on
 

@@ -1,7 +1,8 @@
 // Scenarios of behavior contract `team-queues`. Each describe is a
 // requirement, each test one of its scenarios; scripts/check-e2e-coverage.mjs
 // relies on the names. Scenarios that need a fresh account, an upgrade or an
-// account without an AI agent are covered by backend specs (see that script).
+// account without an AI agent are covered by backend specs (see that script);
+// a fresh website account is made by the operator's command (e2e/operator).
 //
 // The queues are the account's, and other test files fill them too (urgent
 // conversations, AI hand-overs). So a test never expects an absolute number:
@@ -10,6 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { signIn, apiAs, eventually, users, runTag } from '../lib/helpdesk.mjs';
 import { standIn, aiService, againstAiService, websiteInbox, conversationWith, shopperOn } from '../lib/agent.mjs';
+import { newWebsiteAccount } from '../lib/operator.mjs';
 
 const account = process.env.E2E_ACCOUNT_ID || '1';
 const tag = suffix => runTag(`-tq-${suffix}`);
@@ -51,6 +53,8 @@ async function inbox(name, memberIds) {
   const made = existing || (await admin.post('/inboxes', { name, channel: { type: 'api', webhook_url: '' } })).body;
   // Exactly these members: "admin only" must stay closed to the agent.
   await admin.patch('/inbox_members', { inbox_id: made.id, user_ids: memberIds });
+  // Whoever still counts as online from an earlier test would get the conversations.
+  await admin.patch(`/inboxes/${made.id}`, { enable_auto_assignment: false });
   return made;
 }
 
@@ -96,9 +100,9 @@ const names = async page => (await nav(page).locator('.nav-row > span:not(.nav-c
 const countShown = async (page, key) => (await row(page, key).locator('.nav-count').textContent()).trim();
 const list = page => page.locator('.conversations-list-wrap');
 
-async function workspace(page, user) {
+async function workspace(page, user, accountId = account) {
   await signIn(page, user);
-  await page.goto(`/app/accounts/${account}/dashboard`);
+  await page.goto(`/app/accounts/${accountId}/dashboard`);
   await nav(page).waitFor({ timeout: 60_000 });
 }
 
@@ -453,5 +457,25 @@ test.describe('Opening a queue that is not available', () => {
     await expect(page).toHaveURL(new RegExp(`/accounts/${account}/dashboard`), { timeout: 60_000 });
     await expect(page.getByText(UNAVAILABLE)).toBeVisible();
     await expect(row(page, 'cancellation')).toHaveCount(0);
+  });
+});
+
+// --- Ready queues exist for every account -----------------------------------
+
+test.describe('Ready queues exist for every account', () => {
+  test('A new website account has three of them shown', async ({ page }) => {
+    // The run of the command, which starts the helpdesk's code anew, is in it.
+    test.setTimeout(300_000);
+    const site = await newWebsiteAccount('queues');
+
+    await workspace(page, site, site.accountId);
+    expect(await names(page)).toEqual(['Urgent', 'Handed over by AI', 'Overdue']);
+
+    await page.goto(`/app/accounts/${site.accountId}/settings/team-queues`);
+    await page.getByTestId('inclamo-team-queues-page').waitFor({ timeout: 60_000 });
+    const listedKeys = prefix => page.locator(`[data-testid^="inclamo-team-queue-${prefix}-"]`).evaluateAll((rows, start) => rows.map(one => one.dataset.testid.slice(start)), `inclamo-team-queue-${prefix}-`.length);
+    await expect.poll(() => listedKeys('row')).toEqual(READY);
+    expect(await listedKeys('hidden')).toEqual(['delivery', 'cancellation', 'damage', 'missing_parts', 'return']);
+    for (const key of ['urgent', 'ai_handover', 'overdue']) await expect(page.getByTestId(`inclamo-team-queue-shown-${key}`)).toBeChecked();
   });
 });

@@ -42,4 +42,11 @@ RSpec.describe Inclamo::Erasure::References do
       'inclamo_ai_identity_verifications', 'inclamo_ai_policies', 'inclamo_ai_proposals', 'inclamo_setup_states'
     )
   end
+
+  # An inbox is held back by either. No row holds a contact back itself.
+  it 'names those to empty before a conversation and before a contact\'s inbox' do
+    expect(%w[conversation_id contact_inbox_id contact_id].index_with { |column| described_class.holding(column) }).to eq(
+      'conversation_id' => ['inclamo_ai_proposals'], 'contact_inbox_id' => ['inclamo_ai_identity_verifications'], 'contact_id' => []
+    )
+  end
 end

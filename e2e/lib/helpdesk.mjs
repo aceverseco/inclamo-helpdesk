@@ -141,6 +141,15 @@ export async function manageTab(page) {
   return panel;
 }
 
+// A section of the Manage tab by its title, opened the way a person would.
+// Whether it is open is the user's saved choice, which its header shows
+// (squared lower corners): a click on an open section would close it.
+export async function openManageSection(page, title) {
+  const header = page.locator('.reference-customer-manage button.drag-handle').filter({ has: page.locator('h5', { hasText: new RegExp(`^${title}$`) }) });
+  await header.waitFor({ timeout: 30_000 });
+  if (!/(^|\s)rounded-bl-none(\s|$)/.test((await header.getAttribute('class')) ?? '')) await header.click();
+}
+
 // The helpdesk's API as one signed-in user, for preparing and checking what
 // the interface shows. `request` is Playwright's API context. Each context has
 // its own: a test file closes its context at the end, and the next file runs in

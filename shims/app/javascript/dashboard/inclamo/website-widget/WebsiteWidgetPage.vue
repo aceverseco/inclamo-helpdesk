@@ -16,10 +16,13 @@ import Appearance from './Appearance.vue';
 import HomeEditor from './HomeEditor.vue';
 import Behavior from './Behavior.vue';
 import Preview from './Preview.vue';
+import ChatCode from './ChatCode.vue';
+import { useWithoutStore } from '../withoutStore';
 
 const route = useRoute();
 const router = useRouter();
 const { accountId } = useAccount();
+const withoutStore = useWithoutStore(accountId);
 const inboxes = useMapGetter('inboxes/getInboxes');
 const websites = computed(() =>
   inboxes.value.filter(i => i.channel_type === 'Channel::WebWidget')
@@ -35,7 +38,6 @@ const error = ref('');
 const loading = ref(false);
 const busy = ref(false);
 const published = ref(false);
-const copied = ref(false);
 const tab = ref('appearance');
 const dirty = computed(
   () => draft.value && JSON.stringify(draft.value) !== initial.value
@@ -164,15 +166,6 @@ onBeforeUnmount(() => {
   generation += 1;
   window.removeEventListener('beforeunload', beforeUnload);
 });
-const snippet = computed(() =>
-  saved.value
-    ? `<script>\n(function(d,t){\n  var base=${JSON.stringify(window.location.origin)};\n  var s=d.createElement(t);s.src=base+'/packs/js/sdk.js';s.async=true;\n  s.onload=function(){window.chatwootSDK.run({baseUrl:base,websiteToken:${JSON.stringify(saved.value.website_token)}})};\n  d.head.appendChild(s);\n})(document,'script');\n<${'/'}script>`
-    : ''
-);
-async function copy() {
-  await navigator.clipboard.writeText(snippet.value);
-  copied.value = true;
-}
 const customLauncher =
   "window.chatwootSettings = { hideMessageBubble: true };\n// After chatwoot:ready, call this from your button:\nwindow.$chatwoot.toggle('open');";
 </script>
@@ -287,14 +280,10 @@ const customLauncher =
                 )
               }}
             </p>
-            <pre>{{ snippet }}</pre>
-            <Button variant="outline" @click="copy">
-              {{
-                copied
-                  ? t('WEBSITE_WIDGET.COPIED')
-                  : t('WEBSITE_WIDGET.COPY_INSTALLATION_CODE')
-              }}
-            </Button>
+            <ChatCode
+              :website-token="saved.website_token"
+              :say-refused="withoutStore"
+            />
             <h3>{{ t('WEBSITE_WIDGET.ALREADY_INSTALLED') }}</h3>
             <p>
               {{

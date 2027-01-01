@@ -8,7 +8,7 @@ Open **Customize widgets** beside either surface or in the customer pane header.
 
 Under **Settings → Workspace widgets**, an administrator can change the default, assign a layout to one current member or replace all members' layouts. The last operation explicitly confirms the affected membership count. Defaults preserve personal overrides. After an administrator replacement, members can personalize again. Concurrent changes require reloading the editor; an old editor cannot silently restore overwritten settings. Layouts belong to an account membership, not the user's global profile.
 
-Removing Customer or Orders retains permitted access through Manage. Conversation labels remain available. Commerce cards and the composer share one account/conversation/contact provider; cached data expires after 60 seconds and mutations refresh it. Header Notifications uses Chatwoot's existing store and destination.
+Removing Customer or Orders retains permitted access through Manage. An account without a store has no orders there either, except those of a TikTok Shop conversation. Conversation labels remain available. Commerce cards and the composer share one account/conversation/contact provider; cached data expires after 60 seconds and mutations refresh it. Header Notifications uses Chatwoot's existing store and destination.
 
 ## SLA overview
 
@@ -20,7 +20,7 @@ The widget is in the product's default header. Staff who saved a personal layout
 
 ## Adding or retiring a widget
 
-1. Add its stable ID and supported placement to `custom/config/workspace_widgets.json`.
+1. Add its stable ID and supported placement to `custom/config/workspace_widgets.json`, and `"store_only": true` for a widget that shows a store's data: an account without a store ([behavior](behavior/account-without-store/spec.md)) is not offered it, and a saved layout keeps its place.
 2. Add a descriptor in `shims/app/javascript/dashboard/inclamo/widgets/registry.js`: localized title/description, lazy component loader, availability check and context requirements. Add strings to `inclamo/locale/en.json`.
 3. Implement the owned Vue component and reuse an existing provider where possible. Availability never replaces server authorization. Failures stay within the widget boundary.
 4. Add behavior tests, including account changes and stale asynchronous responses. Neither WidgetHost needs a new conditional branch.
@@ -37,6 +37,8 @@ Install the same overlay on the customer installations and the central support C
 | `INCLAMO_SUPPORT_ENDPOINT` | Required release/deployment configuration: central HTTPS origin plus `/inclamo/support/v1`; no query, credentials or fragment | Only needed if central staff use the local reporting feature themselves |
 | `INCLAMO_SUPPORT_CENTRAL` | Unset or `false` | `true` |
 | `INCLAMO_SUPPORT_ACCOUNT_ID` | Unset | Dedicated support account ID |
+| `INCLAMO_SUPPORT_DAILY_LETTERS` | Unset | Letters that verify an address, in a day (UTC) and for all installations together: 300 when unset, or when the value is not a whole number above 0 |
+| `ALERT_WEBHOOK_URL` | As the installation guide says | The operator's chat, told when that number is reached; without it the line is in the log only |
 | `INCLAMO_SUPPORT_INBOX_ID` | Unset | API inbox ID belonging to that account, with `lock_to_single_conversation` disabled |
 | `SECRET_KEY_BASE` | Existing stable Rails secret; encrypts the local signing key | Existing stable Rails secret |
 | Active Storage settings | Durable storage for approved local attachments/outbox retries | Durable storage for received attachments and native replies |
@@ -46,7 +48,7 @@ Keep Rails, Redis, PostgreSQL, Active Storage and Sidekiq configured as for Chat
 
 `INCLAMO_SUPPORT_TEST_NETWORK=true` permits HTTP only for the isolated fixture. Never enable it for a public deployment. Production endpoint, inbox and SMTP provisioning are separate deployment work; this change does not provision a public service or invent a production address. Ship the actual public endpoint in the release configuration before enabling the feature for customers. If it is absent/unreachable, approved requests remain in the local durable outbox with a visible delivery problem.
 
-The central routes return 404 unless central intake is explicitly enabled. Configure the ingress to allow the authenticated versioned routes, cap request bodies (at least 14 MiB for a base64 file), and retain normal connection/rate protections. The application also bounds input before Rails parses it, validates content and rate-limits enrollment, uploads, source traffic and verification codes.
+The central routes return 404 unless central intake is explicitly enabled. Configure the ingress to allow the authenticated versioned routes, cap request bodies (at least 14 MiB for a base64 file), and retain normal connection/rate protections. The application also bounds input before Rails parses it, validates content and rate-limits enrollment, uploads, source traffic and verification codes. One network address may enroll 10 installations in an hour; an IPv6 address counts by its network (/64).
 
 ## Identity, hosting and authorization
 
@@ -92,7 +94,13 @@ A submission UUID identifies both initial requests and follow-ups. The local tra
 
 Clients synchronize public messages/statuses outbound, so a self-hosted instance needs no inbound callback. The visible support view refreshes about every ten seconds; one installation lease/cursor coalesces remote work, with background recovery each minute and backoff during outages. Opening a thread requests reconciliation. Notes and private attachments never enter the public cache; visibility is rechecked on retrieval and deleted/private messages emit tombstones. Author and administrator have independent read cursors. Support work does not block the customer composer.
 
-Email is optional notification only: a generic notice and authenticated link containing an opaque request reference. It contains no reply body, screenshot, order data or login token. Hosted sources use verified local email. Self-hosted authors explicitly verify their address with a short-lived code; an installation's claim alone is insufficient. Verification/enrollment, opt-out and revocation are separate from thread access. Repeated public events/job retries share a unique notification record; SMTP failure retries independently of in-product replies. SMTP is not a transactional delivery system: a crash after the provider accepts mail and before the local acknowledgment can still cause a repeat, as with ordinary transactional mail.
+Email is optional notification only: a generic notice and authenticated link containing an opaque request reference. It contains no reply body, screenshot, order data or login token. Hosted sources use verified local email. Self-hosted authors explicitly verify their address with a short-lived code; an installation's claim alone is insufficient. A code goes by e-mail to one mailbox at most 3 times in an hour of the clock, whichever installation asks and however the address is spelled, 100 times in a day (UTC) for one installation and 300 times for all together (`INCLAMO_SUPPORT_DAILY_LETTERS`), so a new installation can have 100 people verify their address on its first day, each with the first code, and the rest from the next day on. Over a number no code is sent, the people keep their requests and replies in the product, and they can ask again when the hour or the day is over. The day's number for all is told to the operator's chat once that day:
+
+```
+[inclamo alarm] support_letters_day: In-product support on support.example.com: 300 letters that verify an address were asked for today (UTC), and nobody else can verify one until tomorrow. INCLAMO_SUPPORT_DAILY_LETTERS is the number. (posted)
+```
+
+Verification/enrollment, opt-out and revocation are separate from thread access. Repeated public events/job retries share a unique notification record; SMTP failure retries independently of in-product replies. SMTP is not a transactional delivery system: a crash after the provider accepts mail and before the local acknowledgment can still cause a repeat, as with ordinary transactional mail.
 
 ## Validation and isolated setup
 

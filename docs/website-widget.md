@@ -17,6 +17,18 @@ Behavior links to native inbox **business-hours**, **pre-chat-form**, **csat**, 
 
 Save publishes native and extension values in one transaction. A failing save retains the draft and leaves the previous publication intact. A concurrent publication or native settings edit returns HTTP 409; the editor keeps the unsaved input and offers a reload. Unsaved settings are neither stored in administrator localStorage nor shared with other administrators.
 
+## Online while the AI agent answers
+
+In an inbox the account's AI agent answers in, the widget says "We are online" with the expected reply time at any hour and with nobody of the team online. The business hours stay the team's: campaigns limited to them and SLA timers go by them as before. An inbox without the agent shows the team's presence and hours as Chatwoot does.
+
+The agent counts as here only while the AI service takes what the helpdesk sends it. While the **AI agent** page shows the connection as failing, a widget that is opened shows the team's presence and hours.
+
+The inbox's unavailable message is not sent while the agent holds the conversation and the AI service takes its messages. A visitor who waits for an answer when the conversation goes to the team gets it at that moment, outside business hours and at any point of the chat: when the agent hands over, when the AI service does not take what the visitor wrote, when a rule gives the conversation to somebody, or when the agent stops answering in the inbox. It is sent once a day (UTC) in a conversation, whatever other automatic messages the chat had (the greeting, the request for an email). It is not sent when the visitor's latest message has a public answer after it or is more than a day old, nor when a person of the team takes the conversation, for then somebody is here.
+
+In a conversation the team holds, and while the connection is failing, Chatwoot's own rule decides: outside business hours, on the visitor's message, not within five minutes after a reply (the agent's included), and only on a day no other automatic message was sent in the conversation.
+
+This is the website chat's alone. In WhatsApp, Messenger, Instagram and every other channel the agent answers in, the unavailable message goes by Chatwoot's own rule, whether or not the agent holds the conversation.
+
 ## Supported settings
 
 - Three enabled starters and six enabled help links, at most 30 stored entries of each kind; stable ids survive reordering. Settings saved earlier with more enabled starters are not rewritten: the website gets the first three in the saved order, and the editor asks to switch the rest off before the next save. Labels: 60 characters; starter messages: 500. Welcome heading: 120; tagline: 255.
@@ -28,7 +40,7 @@ Save publishes native and extension values in one transaction. A failing save re
 - Side/bottom offsets: integer 0–160 px, clamped to the available viewport/safe area. Long expanded labels truncate visually while retaining the full accessible name. A failed custom image restores the default icon.
 - Visibility: all pages, include or exclude; up to 20 exact/prefix pathname rules. Query strings/fragments do not participate. Uses the native SDK location-change integration, including SPA DOM updates. Excluded pages close automatic display and retain session/history; an explicit custom-launcher open is allowed.
 - Fixed locale or browser locale with account-language fallback; native translations/RTL are reused. Merchant-written labels/messages are not translated. Light/dark/auto uses native widget theme behavior.
-- Voice: `voice`, true or false, off by default. See Voice.
+- Voice: `voice`, true or false, off by default, on in the inbox a new hosted account starts with. See Voice.
 
 The staff sidebar logo is independent: the original full `inclamo_logo_text_500.jpg` is copied unchanged to `/brand-assets/inclamo-logo-combined.jpg`, SHA-256 `6ee5a4ea5d51dd0a417475c56b99968d6eeba52d502b8eb6fddc2c33deb3f541`. Since the 2026-11-11 refinement it is displayed at 64 × 64 px in the expanded sidebar and 96 × 96 px above the native login form. The compact symbol and favicon are unchanged. The login-only template seam is the overlay's stand-in for the sign-in page (`v3/views/login/Index.vue`, carried whole).
 
@@ -38,11 +50,55 @@ A visitor may talk to the account's AI agent by voice in the browser, from a "Ta
 
 - The operator names the accounts that may offer it in `INCLAMO_WIDGET_VOICE_ACCOUNTS`: account ids separated by commas, or `*` for all. Unset or empty, no account offers it, and the editor shows no switch.
 - For a named account the Home screen section shows **Show the “Talk to us” button**. The widget shows the button only while the switch is on and the account's AI agent (`docs/ai-connector.md`) answers in that website; otherwise the editor says visitors do not see it.
-- The voice part of the widget (the call panel, its orb in the widget's colour and the `livekit-client` library) is a chunk fetched on the press only. The first load carries the button and its words, in English and Ukrainian, and asks nothing for voice.
-- On the press the widget posts `{page_origin, time_zone}` to `POST /api/v1/widget/inclamo/voice_sessions?website_token=…` with the visitor's widget token (`custom/swagger/inclamo.yml`). The helpdesk answers 403 `voice_off` while voice is not offered and 403 `foreign_site` for a page whose host is neither the website's (with or without `www.`) nor one of its allowed domains, before calling anything. Otherwise it asks the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and the time zone, and answers `201 {server_url, participant_token, room}`, 429 `rate_limited` with `retry_after`, or 503 `voice_unavailable`. The helpdesk counts no sessions itself: the AI service keeps the limits.
+- While the AI service can take no calls, no page of the account shows the button (`docs/behavior/widget-voice-availability/spec.md`; `docs/ai-connector.md` §1.5 and §5.9). The editor says why under the switch once its language files hold the words: `WEBSITE_WIDGET.VOICE_MINUTES_USED`, with the day in UTC as `{date}`, and `WEBSITE_WIDGET.VOICE_NOT_AVAILABLE`.
+- The voice part of the widget (the call panel, its orb in the widget's colour and the `livekit-client` library) is a chunk fetched on the press only. The first load carries the button and its words and asks nothing for voice.
+- The words of the button and the panel are added to the widget's own dictionary (vue-i18n) from `shims/app/javascript/widget/inclamo/locale/`, in English and Ukrainian. A widget in another language shows them in English, as it shows any text its language lacks (`docs/interface-languages.md`).
+- On the press the widget posts `{page_origin, time_zone}` to `POST /api/v1/widget/inclamo/voice_sessions?website_token=…` with the visitor's widget token (`custom/swagger/inclamo.yml`). The helpdesk answers 403 `voice_off` while voice is not offered and 403 `foreign_site` for a page whose host is neither the website's (with or without `www.`) nor one of its allowed domains, before calling anything. Otherwise it asks the AI service for a session (`docs/ai-connector.md` §1.5) with the visitor's address and the time zone, waits at most 13 s (the AI service waits 12 s for its own voice gateway), and answers `201 {server_url, participant_token, room}`, 429 `rate_limited` with `retry_after`, or 503 `voice_unavailable`.
 - A store's storefront inbox (`docs/behavior/app-storefront-chat/spec.md`) follows the store's own domain. While it carries that domain, a page on the store's permanent `myshopify.com` address is served too; once the team sets an address of its own, only that address and the allowed domains are.
-- The widget joins the session and only then turns the microphone on, so the browser asks for it after the press. A blocked microphone, a cap and any other refusal are said in words; the chat keeps working.
-- The helpdesk's own lines about a session name the inbox, the account and the outcome, never the visitor's address, time zone or a token.
+- `page_origin` is what the widget reports. `foreign_site` keeps the widget from offering voice when it is embedded on another site; it is not a protection against abuse, since a direct request can name the inbox's own website.
+- What bounds direct requests is the helpdesk's own limit: at most `INCLAMO_WIDGET_VOICE_SESSION_LIMIT` requests (6 by default) from one address for one website token in 10 minutes, counted by a Rack::Attack rule whatever their answer. An IPv6 address counts by its network (/64), which one visitor has to themselves. A request over it gets 429 `rate_limited` with `retry_after` before anything else, the AI service included, and the widget says when to try again. The default is a first guess, to be checked against real traffic. The rule follows `ENABLE_RACK_ATTACK` and `RACK_ATTACK_ALLOWED_IPS` like Chatwoot's own; the limits per merchant and the overall ones stay with the AI service.
+- On the press, before the browser asks for the microphone, the panel says the visitor is talking to an AI agent, and keeps saying it during the call. The widget joins the session and only then turns the microphone on, so the browser asks for it after the press. A blocked microphone, a cap and any other refusal are said in words; the chat keeps working.
+- One panel holds one call. Ending it stops the microphone at once and leaves the media server; a call ended while it was still being set up closes whatever its setup opens later, so calling again at once does not leave two. The panel says "Listening…" only when the agent is in the room, waits for it at most 20 s, and then leaves and says voice is not available. An agent that drops out of a call is waited for as long, with "Connecting…" again, and then the call ends. When the browser refuses to play the agent's voice, a button in the panel says the sound is off and turns it on.
+- The helpdesk's own lines about a session name the inbox, the account and the outcome, never the visitor's address, time zone or a token. `page_origin` and `time_zone` are filtered out of the request's `Parameters:` line. Rails' line that starts a request names the address, as for every request, and so does Chatwoot's Rack::Attack line for a request over the limit.
+
+## What a new hosted account starts with
+
+The website inbox the helpdesk makes for a new account (the storefront chat of a store the operator's app provisioned, or the inbox of an account that belongs to a website, both in `docs/app-provisioning-setup.md`) starts ready to use. The contract is `docs/behavior/default-website-widget/spec.md`. One class makes it, `Inclamo::Provisioning::WebsiteInbox`; any other way of making hosted accounts is to call the same one.
+
+| Value | Start |
+| --- | --- |
+| Header colour | `#1F2937`. The voice button and its orb are blue beside it, as beside any grey or dark colour |
+| Launcher | Right, round, the chat icon, no label, 20 px from the side and the bottom |
+| Theme, language, pages, help links | Light, the account's language, all pages, none |
+| Header logo, Help Center, pre-chat form, satisfaction survey | None, off |
+| Greeting and starters | The approved words in the account's language, or none |
+| Voice | On |
+| Reply time, business hours, the button that ends a conversation | As every storefront inbox (`docs/app-provisioning-setup.md`) |
+
+These are first values. The account's administrators change or switch off each of them in the editor and in the inbox's settings, and nothing sets them again: not a request of the app, not an upgrade, not the operator's command for older chats. Inboxes that exist, inboxes added in the dashboard and self-hosted installations are not touched: they have Chatwoot's colour, no starters and voice off until somebody changes that.
+
+**The words.** They are in `custom/config/website_inbox_texts.yml`, by language: a heading, the line under it, up to three buttons for an account with a store and up to three for one without. **No words are in it yet**: until the operator approves some, every new inbox starts without a greeting and without buttons, and the log names the inbox and the language. A language that is missing later starts the same way, never with another language's words. They are written into the inbox when it is made; an administrator who later changes the account's language edits them. `custom/spec/lib/inclamo/provisioning/website_inbox_texts_spec.rb` fails on words the editor would not save and on words that name a company, a time of reply, voice or AI.
+
+**Voice on is a wish, not a button.** Visitors see "Talk to us" only when `INCLAMO_WIDGET_VOICE_ACCOUNTS` names the account and its AI agent answers in the inbox:
+
+| State | Visitor | Editor |
+| --- | --- | --- |
+| The account is not on the list | No button | No switch |
+| On the list, no connected agent in the inbox | No button | The switch, and the note that the agent does not answer in this website |
+| On the list, the agent answers in the inbox | The button | The switch |
+
+New accounts are saved with voice on whatever the list says. Naming one later shows the button on the next page load without a step by the merchant, also when its administrators never saw the switch. The list is read when the helpdesk starts: change it in the environment and restart the web process.
+
+### Before voice opens
+
+The list opens voice, not an upgrade. What the operator makes sure of before each step:
+
+1. **Any account beyond your own, by its id.** The version you run limits calls by itself, for one visitor, for one account and to one call at a time, and tells the visitor that an AI answers (the section Voice says what it does; a version that does not do all of it is not ready). The storefront inboxes carry their stores' own domains (`docs/app-provisioning-setup.md`), or visitors there are refused. Your privacy policy and the store app's listing speak of voice and of the AI. Somebody made a real call in your own account's widget.
+2. **One test store on its own domain, by its id.** A real call from a computer and one from a phone, each filed in the account's Phone inbox.
+3. **Accounts with a limited allowance of minutes, by their ids.** Voice stops at the allowance and the merchant is told. The AI service says so to this helpdesk (`docs/ai-connector.md` §5.9), and no page shows the button until the minutes are there again: see it go on a test account first.
+4. **`*`, every account.** All of the above, and what the AI service allows for all accounts together is enough for them.
+
+To close voice for everyone at once, empty the list and restart. The inboxes keep their setting.
 
 ## Preview and installation
 
@@ -53,6 +109,14 @@ The new installation snippet contains only the normal base URL and website token
 For a legacy installation, remove only the explicit presentation options you want the editor to control (for example `position`, `type`, `launcherTitle`, `darkMode`, `locale`, `useBrowserLanguage`). Do this once on the website. Keep the website token, identity/HMAC integration and any intentional behavior options. An explicit `useBrowserLanguage: false` also remains authoritative; remove that option if the editor should control browser-language selection. The editor cannot inspect a remote site's old snippet and does not silently publish browser-local builder values.
 
 A custom site button may call `window.$chatwoot.toggle('open')` after `chatwoot:ready`. To hide the built-in launcher, set `window.chatwootSettings = { hideMessageBubble: true }` before loading the SDK.
+
+### Setup without a store
+
+An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that.
+
+With several website inboxes the step shows the oldest; the widget's settings page has the code of each. When the browser does not let the page copy, the code is selected and the button does not say "Copied"; such an account is also told so in words.
+
+An account that gets a store later is asked for the store and the two reviews of order rights, and setup is open again until they are done.
 
 ## Implementation seams
 

@@ -5,7 +5,8 @@ Behavior contract for this source revision.
 ### Authentication prerequisites
 
 An invited organization administrator sets their own password using the invitation
-link. A recovery link must be within the configured lifetime and can be consumed
+link; on a hosted installation [account-invitation](../account-invitation/spec.md)
+says how. A recovery link must be within the configured lifetime and can be consumed
 only once. Missing, invalid or mismatched passwords must not confirm the user,
 consume the link or issue a session. Organization membership does not grant access
 to other organizations or to the installation's SuperAdmin interface.
@@ -25,7 +26,7 @@ configured sender requires a separate installation check.
 
 ### Requirement: Resumable administrator setup
 
-Administrators SHALL reach setup directly from settings without creating a conversation. Setup SHALL cover store connection, channels and team, staff action rights, AI policy and verification. It SHALL use the same persisted values as the later settings pages and resume after navigation or reload. Staff SHALL not change account setup. A connection failure or failed setting save SHALL remain visible and SHALL not mark its step complete.
+Administrators SHALL reach setup directly from settings without creating a conversation. Setup SHALL cover store connection, channels and team, staff action rights, AI policy and verification; for an account without a store it SHALL cover the steps `account-without-store` names instead. It SHALL use the same persisted values as the later settings pages and resume after navigation or reload. Staff SHALL not change account setup. A connection failure or failed setting save SHALL remain visible and SHALL not mark its step complete.
 
 #### Scenario: Connect before a conversation exists
 
@@ -39,7 +40,7 @@ Administrators SHALL reach setup directly from settings without creating a conve
 
 ### Requirement: Readiness reflects actual prerequisites
 
-Completion SHALL require a working Shopify connection, at least one configured channel and explicit review of staff rights and AI policy. A human-operated helpdesk SHALL be allowed to complete without an AI service, with that state clearly stated. Setup SHALL provide a connection recheck and a path to a test conversation/order scenario, clearly distinguishing technical readiness from verified mail delivery, real model behavior or a completed test order. Losing a required connection SHALL be reflected when setup is opened again.
+Completion SHALL require a working Shopify connection, at least one configured channel and explicit review of staff rights and AI policy, except for an account without a store, whose completion `account-without-store` describes. A human-operated helpdesk SHALL be allowed to complete without an AI service, with that state clearly stated. Setup SHALL provide a connection recheck and a path to a test conversation/order scenario, clearly distinguishing technical readiness from verified mail delivery, real model behavior or a completed test order. Losing a required connection SHALL be reflected when setup is opened again.
 
 #### Scenario: Missing channel prevents completion
 

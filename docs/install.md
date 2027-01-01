@@ -46,11 +46,11 @@ backup (at most a day is lost) and the restore, not the machine.
 | What | Why | Given to the install as |
 | --- | --- | --- |
 | The domain | the address of the instance | `--domain` |
-| An SMTP account and a sender address | invitations, password resets, notifications | `SMTP_ADDRESS`, `SMTP_PORT`, `MAILER_SENDER_EMAIL`, and as the server needs `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_OPENSSL_VERIFY_MODE`, `SMTP_SSL`, `SMTP_TLS` |
+| An SMTP account and a sender address | invitations, password resets, notifications | `SMTP_ADDRESS`, `SMTP_PORT`, `MAILER_SENDER_EMAIL`, and as the server needs `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTHENTICATION`, `SMTP_DOMAIN`, `SMTP_ENABLE_STARTTLS_AUTO`, `SMTP_OPENSSL_VERIFY_MODE`, `SMTP_SSL`, `SMTP_TLS`; optionally `MAILER_INBOUND_EMAIL_DOMAIN`, for [answers from the chat](#mail) |
 | A mailbox you can read | the install sends a test message there | `--mail-to` |
 | A bucket for backups on S3-compatible storage, in another region than the machine | nightly backups | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, optionally `BACKUP_S3_PREFIX` (default `helpdesk`) and `BACKUP_S3_FORCE_PATH_STYLE` |
 | A restore key | only its holder can read a backup | `BACKUP_AGE_RECIPIENT` (the public half) |
-| An incoming webhook of your chat | failed backups, restore tests and upgrades are posted there | `ALERT_WEBHOOK_URL` |
+| An incoming webhook of your chat | failed backups, restore tests and upgrades are posted there, and what the helpdesk itself needs you to look at | `ALERT_WEBHOOK_URL` |
 | Where attachments live | see [Attachments](#attachments) | `ACTIVE_STORAGE_SERVICE` and, for object storage, `STORAGE_BUCKET_NAME`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_REGION`, `STORAGE_ENDPOINT`, optionally `STORAGE_FORCE_PATH_STYLE` |
 
 `deploy/env.template` lists every variable with a comment.
@@ -155,17 +155,35 @@ console, and the first account. Do it right after the install: until then,
 whoever opens the address first becomes the administrator.
 
 After that the onboarding page is gone (it leads to the sign-in page), and
-nobody can create an account by signing up: further people are invited by an
-administrator.
+nobody can create an account by signing up, unless you open the
+[sign-up page](app-provisioning-setup.md#sign-up-on-the-website) of a helpdesk that works
+with a store app: further people are invited by an administrator.
 
 ## Mail
 
 The instance sends all its mail (invitations, password resets, notifications)
 through the SMTP server you gave, from `MAILER_SENDER_EMAIL`, with links to
 `https://<domain>`. There is no fallback: this is why the install insists on
-a working server. The install's test message proves that the server accepts
-the mail, not that it reaches an inbox; set up SPF and DKIM for the sender's
-domain with your mail provider, and see the checklist.
+a working server. What an account sends from its conversations leaves from its own
+support address when it has one, as in Chatwoot, unless the account
+[belongs to a website](app-provisioning-setup.md#letters-per-account). The install's
+test message proves that the server accepts the mail, not that it reaches an inbox; set
+up SPF and DKIM for the sender's domain with your mail provider, and see the checklist.
+
+**Answers from the chat.** A visitor who left an address and has not seen an answer in
+the website chat gets it by e-mail two minutes later, but only once
+`MAILER_INBOUND_EMAIL_DOMAIN` is set (or the account has a domain of its own): Chatwoot
+writes a domain into the header of each such letter and sends none without it. Any
+domain of yours will do, such as that of the sender. It is a setting for all accounts:
+from then on each of them sends these letters. Give it to the install with the others, or
+add it to the environment file and create the containers anew.
+
+Sending needs nothing more. The setting does not receive mail: a reply to such a letter
+goes to `reply+<number>@<that domain>`, where nobody reads it unless you set up incoming
+mail as Chatwoot describes (`RAILS_INBOUND_EMAIL_SERVICE` and what goes with it). An
+account that belongs to a website can have a support address, and then the reply goes
+there. With the setting on, the settings of an e-mail inbox also show an address at that
+domain to forward mail to. It too works only with incoming mail set up.
 
 ## Attachments
 
@@ -248,6 +266,20 @@ hub. Two consequences: the super-admin console does not announce new Chatwoot
 versions, so follow this repository's releases; and Chatwoot's mobile app gets
 no push notifications from the instance.
 
+Nor does the login page load anything from Google, unless you set up sign-in with
+Google for a hosted helpdesk
+([Signing in with Google](app-provisioning-setup.md#signing-in-with-google)).
+Then Google learns the instance's address from the person who signs in, and
+nothing else about it. An instance installed by this page alone has no such
+button. A public Help Center loads what its administrator added to it, such as
+Google's analytics or a YouTube video.
+
+The page where people make an account without a store is closed too, unless you
+open it for a hosted helpdesk
+([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website)). Then
+hCaptcha learns the instance's address from the person who opens that page, and
+nothing else about it.
+
 ## Backups
 
 `inclamo-helpdesk-backup.timer` runs `deploy/backup.sh` every night (02:30
@@ -298,6 +330,16 @@ restore test and waits for the health page. Users sign in with their
 passwords; conversations, attachments and the store connection are there; no
 onboarding is offered.
 
+Where the installation works with a store app, the restore also numbers new accounts
+past those the app may hold and has the app told of the website accounts again. It
+does so before the web server starts, so nobody signs up before it. One thing is left
+to you when you keep a journal of erasures: put its newest copy in its place and run
+the command that erases again what the backup brought back. Until then the page where
+people sign up stays closed; the restore says at its end what to run and which
+settings open the page again, also when its last step (the first backup, the restore
+test or the health) failed and the helpdesk stays as it is:
+[After a restore](app-provisioning-setup.md#after-a-restore).
+
 Without the restore key it stops before touching anything, and it never
 restores over an existing installation. Take the key off the machine when it
 has finished.
@@ -347,10 +389,50 @@ polled for up to five minutes; a restore test.
 - When the migrations fail or the helpdesk does not become healthy, the
   previous image and the dump taken after the helpdesk stopped are put back,
   the stack is started, and the alarm names the failed tag.
+- The schedule of the background jobs is kept in Redis, which neither the dump nor
+  the image brings back. The script takes this product's jobs out of it while the
+  helpdesk is stopped, before an upgrade and before a rollback, and the worker that
+  starts writes those of its own release. So after an upgrade that failed, no job of
+  the newer release stays behind.
 
 The helpdesk does not take messages for the length of the upgrade (minutes).
 A rollback returns to the database of that moment; migrations are not run
 backwards.
+
+### Going back to an older release later
+
+An older release's own `deploy/upgrade.sh` may not take the jobs of the newer one out
+of the schedule, and its workers would then be asked, every minute at worst, for jobs
+they do not have. So go back with the script of the newer release, **before** you
+check the older one out:
+
+```sh
+cd /opt/inclamo-helpdesk
+sudo deploy/upgrade.sh <older version>-cw<Chatwoot version>
+sudo git checkout v<older version>
+```
+
+If the older release was checked out first and its script has run, take the jobs out by
+hand. The worker writes those of its own release when it starts again, and gives up
+what it could not run after a few retries:
+
+```sh
+cd /opt/inclamo-helpdesk
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml stop sidekiq
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec -T redis sh -c '
+    export REDISCLI_AUTH="$REDIS_PASSWORD"
+    redis-cli smembers cron_jobs:default | grep "^cron_job:default:inclamo_" | while read -r job; do
+      redis-cli srem cron_jobs:default "$job"
+      redis-cli del "$job" "$job:enqueued" "$job:jid_history"
+    done' < /dev/null
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml up -d sidekiq
+```
+
+Either way this is an upgrade to another tag: the database stays as the newer release
+left it, with everything written since.
 
 ## Health and alarm
 
@@ -374,7 +456,17 @@ Two things raise the alarm, and both are needed:
   the failing checks. Any uptime monitor that can do this will do; it is not
   part of this repository, and it must not run on the machine it watches.
 - **The machine itself** posts to `ALERT_WEBHOOK_URL` when a backup, a restore
-  test or an upgrade fails.
+  test or an upgrade fails. The helpdesk posts there too, once a day for one
+  reason, or once an hour for letters that do not go:
+  - a store app is [not told of website accounts](app-provisioning-setup.md#what-the-store-app-is-told-of-website-accounts);
+  - people made as many accounts in a day as you let them, asked for as many letters,
+    or a letter to one of them could not be sent; or hCaptcha, or Google, does not take
+    what you set for it ([Sign-up on the website](app-provisioning-setup.md#sign-up-on-the-website));
+  - a letter that [asks a person to join an account](app-provisioning-setup.md#adding-a-person-to-an-account)
+    could not be sent;
+  - an account reached its number of [letters](app-provisioning-setup.md#letters-per-account)
+    for the day, or the central support did with those that
+    [verify an address](workspace-widgets-and-support.md#delivery-replies-and-email).
 
 ## Checklist for each new machine
 
@@ -408,8 +500,8 @@ monitor cannot be shown by the install tests; do them from another computer.
    After three failed checks the chat gets an alarm naming the instance and
    `workers`. Start them again (`start sidekiq` in place of `stop sidekiq`)
    and see the health page return to 200.
-10. **The machine's own alarm reaches the chat.** The scripts post
-    `{"text": "..."}` to `ALERT_WEBHOOK_URL`. Post one yourself, with the
+10. **The machine's own alarm reaches the chat.** The scripts and the helpdesk
+    post `{"text": "..."}` to `ALERT_WEBHOOK_URL`. Post one yourself, with the
     address you gave the install:
     `curl -H 'Content-Type: application/json' -d '{"text":"alarm test of <domain>"}' '<webhook>'`,
     and see it arrive.

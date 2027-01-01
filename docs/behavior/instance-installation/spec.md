@@ -56,7 +56,7 @@ The install SHALL NOT finish when the outgoing mail settings are missing, when t
 
 ### Requirement: The first visit creates the administrator and the account
 
-After installation, the first visit SHALL open the onboarding page, which creates the first administrator, with access to the installation's super-admin console, and the first account. After onboarding the page SHALL NOT be reachable again, and nobody SHALL be able to create an account by signing up.
+After installation, the first visit SHALL open the onboarding page, which creates the first administrator, with access to the installation's super-admin console, and the first account. After onboarding the page SHALL NOT be reachable again, and nobody SHALL be able to create an account by signing up, except on a hosted installation whose operator opened sign-up on the website ([website-sign-up](../website-sign-up/spec.md)), and there only on that page. The install SHALL NOT open it.
 
 #### Scenario: First visit opens onboarding
 
@@ -93,12 +93,22 @@ Files attached to conversations SHALL be kept outside the containers, in the con
 
 ### Requirement: The instance reports nothing about itself to third parties
 
-The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub.
+The instance SHALL NOT send its host name, version, identifier, counts or owner details to Chatwoot's hub or to any other third party: no telemetry, no daily version check, no registration at onboarding, no push notifications relayed by the hub. Where the operator set up sign-in with Google or opened sign-up on the website, Google and the captcha service SHALL learn the instance's address from the person who uses those pages, and nothing else about the instance; where the operator did not, the login page SHALL load nothing from them.
 
 #### Scenario: Daily jobs and onboarding send nothing to the hub
 
 - **WHEN** the instance completes onboarding and runs its daily scheduled jobs
 - **THEN** no request leaves the instance for Chatwoot's hub
+
+#### Scenario: Google was not set up
+
+- **WHEN** somebody opens the login page of an instance whose operator did not set up sign-in with Google
+- **THEN** the page loads nothing from Google
+
+#### Scenario: Sign-up was not opened
+
+- **WHEN** somebody opens the login page of an instance whose operator did not open sign-up on the website
+- **THEN** the page loads nothing from a captcha service
 
 ### Requirement: Nightly backups leave the machine encrypted
 
@@ -121,12 +131,17 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 ### Requirement: A backup restores to a working instance
 
-`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health.
+`deploy/restore.sh` SHALL rebuild an instance in an empty installation from a backup and the restore key, with its users, contacts, conversations, attachments and store connection. It SHALL refuse to run without the restore key before touching any data. Where the instance works with a store app, it SHALL number new accounts past those the app may hold and have the app told of every website account again before the web server starts; when that fails, or when the instance keeps a journal of erasures, which has to be applied again by hand, it SHALL start the stack with the sign-up page closed and say what is left to run and how the page is opened again, also when a later step fails and the restore ends with an error. When it fails before the stack runs, it SHALL remove what it made and say so. A restore test SHALL run on a throwaway stack after every upgrade and at least once a month, and the age of the last successful one SHALL be part of the health.
 
 #### Scenario: Restore into an empty installation
 
 - **WHEN** the operator restores the latest backup with the restore key into an empty installation
 - **THEN** users sign in with their passwords, conversations and their attachments are there, and the order panel reads the store
+
+#### Scenario: Restore of an instance that works with a store app
+
+- **WHEN** the restored instance has the secret of a store app, an open sign-up page and a journal of erasures
+- **THEN** the next account's number is past those the app may hold, the sign-up page is closed, and the restore names the command that is left and the setting that opens the page again
 
 #### Scenario: Restore without the key
 
@@ -135,7 +150,7 @@ Every night the instance SHALL back up its database, its attachments when they a
 
 ### Requirement: Upgrades go by image tag and are rolled back when they fail
 
-`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag.
+`deploy/upgrade.sh <tag>` SHALL take a backup first, pull the image of that tag, run the migrations of Chatwoot and of the overlay, start the stack and check its health. When the backup fails the upgrade SHALL NOT start. When the health check fails after the upgrade, the instance SHALL return to the previous tag and the pre-upgrade database, and the alarm SHALL name the failed tag. The workers of the release that runs in the end SHALL have that release's scheduled jobs and none that only the other one had.
 
 #### Scenario: Upgrade to a newer tag
 
@@ -150,7 +165,7 @@ Every night the instance SHALL back up its database, its attachments when they a
 #### Scenario: Failed upgrade is rolled back
 
 - **WHEN** the instance is upgraded to a tag whose helpdesk does not become healthy
-- **THEN** the previous tag runs with the pre-upgrade database, and the alarm reaches the operator's chat naming the failed tag
+- **THEN** the previous tag runs with the pre-upgrade database and its own scheduled jobs, no job that only the failed tag has stays scheduled, and the alarm reaches the operator's chat naming the failed tag
 
 ### Requirement: Health is visible from outside and failures reach the operator
 
