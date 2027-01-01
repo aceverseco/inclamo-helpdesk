@@ -41,10 +41,15 @@ module Inclamo
         closed = help_centers_asked_for.reject { |portal| HelpCenterDoor.open?(portal) }
         return if closed.empty?
 
-        # The team's own look at one article (ArticlePreview). Chatwoot looks for
-        # the help center no more once it is set.
-        @portal = closed.find { |portal| portal.account&.active? && ArticlePreview.of?(portal, params) }
+        # The team's own look at one article (ArticlePreview), on that article's own
+        # page. Chatwoot looks for the help center no more once it is set.
+        @portal = closed.find { |portal| portal.account&.active? && ArticlePreview.of?(portal, params) } if shows_an_article?
         raise ActiveRecord::RecordNotFound unless @portal
+      end
+
+      # Only there the article asked for is the one the address names.
+      def shows_an_article?
+        controller_name == 'articles' && action_name == 'show'
       end
 
       # Chatwoot serves the one of the domain for some addresses and the one of

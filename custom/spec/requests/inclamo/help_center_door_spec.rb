@@ -106,6 +106,12 @@ RSpec.describe 'The door of a help center', type: :request do
     get '/hc/no-such-help-center/en'
 
     expect([response.status, response.media_type, response.body]).to eq(closed)
+
+    # A word that is no text at all is no token either.
+    [own.slug, 'no-such-help-center'].product(['', '/en', "/articles/#{article.slug}"], ['[]', '[a]']).each do |slug, page, form|
+      get "/hc/#{slug}#{page}?preview_token#{form}=x"
+      expect([response.status, response.media_type, response.body]).to eq(closed)
+    end
   end
 
   it 'counts no reader of a closed one' do
@@ -179,8 +185,12 @@ RSpec.describe 'The door of a help center', type: :request do
 
       preview(token, of: other)
       expect_shut
-      get "/hc/#{own.slug}/en", params: { preview_token: token }
-      expect_shut
+      # Every other address, also when the article is named beside the token.
+      (pages.values - [pages['an article']]).each do |page|
+        address = format(page, slug: own.slug, article: article.slug)
+        expect { get address, params: { preview_token: token, article_slug: article.slug } }.not_to(change { article.reload.views })
+        expect_shut
+      end
       preview('made-up')
       expect_shut
       travel(6.minutes) { preview(token) }
