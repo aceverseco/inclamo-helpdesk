@@ -100,9 +100,12 @@ helpdesk sends no name, e-mail or account name.
 reads the inbox's address as people write it: `shop.example` and
 `https://shop.example/catalog` are both `https://shop.example`, and a host in
 another alphabet is sent in its `xn--` form. It is null when there is no such
-inbox, when its address is empty, and when that is written with `http://`. An
-address that does not read, such as `our new shop`, is not sent at all, so the
-app keeps the one it has; the helpdesk's operator is told of it.
+inbox, when its address is empty or written with `http://`, and when that is
+nobody's own website: the helpdesk's, which the inbox of an account without a
+site carries, or one of a service on which many people have a page each, such as
+`instagram.com`. An address that does not read, such as `our new shop`, is not
+sent at all, so the app keeps the one it has; the helpdesk's operator is told of
+it.
 
 ## 4. What the app does
 

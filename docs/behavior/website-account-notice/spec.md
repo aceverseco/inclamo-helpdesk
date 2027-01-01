@@ -34,7 +34,7 @@ The helpdesk SHALL tell the store app of each website account (`website-account`
 
 ### Requirement: The app is told the site's address, and when it changes
 
-The site's address SHALL be the `https:` origin of the account's oldest website inbox. It SHALL be read as people write it: with or without `https://`, with a path, with a host in another alphabet. There SHALL be none only when there is no such inbox, its address is empty, or that is written with `http://`. An address that does not read SHALL NOT be sent, so that the app keeps the one it has, and the operator SHALL be told of the account. When the address changes, the app SHALL be told the new one within 2 minutes while it answers.
+The site's address SHALL be the `https:` origin of the account's oldest website inbox. It SHALL be read as people write it: with or without `https://`, with a path, with a host in another alphabet. There SHALL be none only when there is no such inbox, its address is empty, that is written with `http://`, or it is the helpdesk's own or one many people share (`website-account-agent-connection`). An address that does not read SHALL NOT be sent, so that the app keeps the one it has, and the operator SHALL be told of the account. When the address changes, the app SHALL be told the new one within 2 minutes while it answers.
 
 #### Scenario: The address is corrected
 

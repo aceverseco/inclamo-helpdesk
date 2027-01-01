@@ -52,13 +52,14 @@ module Inclamo
       end
 
       # `website_url` is the site's origin (WebsiteAddress), nil for a person
-      # without a website; `language` a code Chatwoot has. `name` is what a user made or made safe here is called
-      # (PersonName), nil when nobody gave one. `terms` is the version and the
-      # time of the terms the person accepted, `{ version:, accepted_at: }`; nil
-      # only for the operator's command (WebsiteAccount). `password` is the one
-      # the person chose along with proving the email, checked by the caller
-      # against the helpdesk's rules. It is given to a user made or made safe
-      # here, and to nobody else (ConfirmedBefore).
+      # without a website; `language` a code Chatwoot has. `name` is what a user
+      # made or made safe here is called (PersonName), nil when nobody gave one.
+      # `terms` is the version and the time of the terms the person accepted,
+      # `{ version:, accepted_at: }`; nil only for the operator's command
+      # (WebsiteAccount). `password` is the one the person chose along with
+      # proving the email, checked by the caller against the helpdesk's rules. It
+      # is given to a user made or made safe here, and to nobody else
+      # (ConfirmedBefore).
       def initialize(email:, website_url:, language:, made_via:, name: nil, terms: nil, password: nil) # rubocop:disable Metrics/ParameterLists
         @email = email.strip.downcase
         @name = PersonName.of(name, @email)

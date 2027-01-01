@@ -780,23 +780,23 @@ taken before until they expire, and a
 
 ### What the store app is told of website accounts
 
-Once a minute a background job tells the store app of each website account the app
-has not confirmed as it is: `PUT {INCLAMO_APP_URL}/accounts/{account id}`,
-signed with the secret, with the state (`active`, `suspended` or `erased`), the
-account's creation time and its site's address (contract in
-[app-website-account.md](app-website-account.md)). The address is that of the
-oldest website inbox, as `https://` and its host, however it was typed; a site at
-`http://` counts as none. Of an active account it also sends the published articles
-of its help center, which its AI agent answers from, 40,000 characters at the most,
-its language, and the moment somebody asked to have the site moved into articles,
-until the app has answered that. It sends all of it again whenever one of these
-changed. The app's answer names the
+Once a minute a background job tells the store app of each website account the app has
+not confirmed as it is: `PUT {INCLAMO_APP_URL}/accounts/{account id}`, signed with the
+secret, with the state (`active`, `suspended` or `erased`), the account's creation
+time and its site's address (contract in
+[app-website-account.md](app-website-account.md)). The address is that of the oldest
+website inbox, as `https://` and its host, however it was typed; a site at `http://`
+counts as none, and so does
+[an address that is nobody's own](#an-account-without-a-website).
+Of an active account it also sends the published articles of its help center, which
+its AI agent answers from, 40,000 characters at the most, its language, and the moment
+somebody asked to have the site moved into articles, until the app has answered that.
+It sends all of it again whenever one of these changed. The app's answer names the
 account's limit of users, which the helpdesk applies. Nobody waits for this: an
-account is made, suspended, restored or deleted the same way whether or not the
-app answers, and the job catches up. It also tells of accounts that were made
-before the app's address was set. It never tells of an account of a store, and
-sends nothing about a person but what the account's team wrote in a published
-article.
+account is made, suspended, restored or deleted the same way whether or not the app
+answers, and the job catches up. It also tells of accounts that were made before the
+app's address was set. It never tells of an account of a store, and sends nothing
+about a person but what the account's team wrote in a published article.
 
 It needs `INCLAMO_APP_URL` and `INCLAMO_APP_PROVISIONING_SECRET` in the worker
 processes. To see what the app was told:
