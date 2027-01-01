@@ -50,6 +50,12 @@ module Inclamo
         instance_method(:list).owner == Adapter
       end
 
+      # Whether a right comes with the role a key is made for: a key that lacks one
+      # cannot be given it, and another key is needed.
+      def self.rights_by_role?
+        false
+      end
+
       # Whether a message may open a conversation: one of the shop's, or of the
       # side that writes to it. A notice opens none.
       def self.opens_conversation?(message)
@@ -67,7 +73,8 @@ module Inclamo
         false
       end
 
-      # Whether a dialog's number is one on the whole platform.
+      # Whether a dialog's number is one on the whole platform. Then two
+      # connections with one dialog are of one shop (ShopNumber).
       def self.thread_ids_unique?
         false
       end
@@ -92,6 +99,12 @@ module Inclamo
       # also for one that is known as closed, and has the last word.
       def self.reopens?
         false
+      end
+
+      # Whether a key dies there without use: so it is where the adapter has a
+      # `keep_alive`, which the engine then calls.
+      def self.key_dies_unused?
+        instance_method(:keep_alive).owner != Adapter
       end
 
       # The channel the AI agent is told.
@@ -160,13 +173,14 @@ module Inclamo
       end
 
       # Reading: everything written in the dialog at or after `since`. `thread`
-      # is the engine's row of the dialog. Of it only `site`, `kind` and
-      # `external_id` are the adapter's concern, and where one call would not
-      # tell enough, how far it was read: `seen_marker`, `read_marker`,
-      # `conversation_id`, nil while the dialog has no conversation here,
-      # `erased_at`, nil unless its buyer was erased, and `failures`, how many
-      # tries in a row did not read it whole. A platform that does not show all
-      # it has says so (`short`): what is not found there may still be there.
+      # is the engine's row of the dialog. Of it only `site`, `kind`,
+      # `external_id` and, where it says where to look, `subject_type` are the
+      # adapter's concern, and where one call would not tell enough, how far it
+      # was read: `seen_marker`, `read_marker`, `conversation_id`, nil while the
+      # dialog has no conversation here, `erased_at`, nil unless its buyer was
+      # erased, and `failures`, how many tries in a row did not read it whole. A
+      # platform that does not show all it has says so (`short`): what is not
+      # found there may still be there.
       def read(_thread, since:)
         raise NotImplementedError
       end
@@ -185,10 +199,12 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # Delivery of one Unit. An error whose outcome is unknown says that the
-      # platform may have it: then it is looked for and not sent again. After any
-      # other error it is certain that nothing left. ThreadClosed, NotFound: the
-      # dialog takes no message, or there is none.
+      # Delivery of one Unit. Of the thread also `buyer_id` may be needed: the
+      # buyer's key, or the dialog's own number where the platform named no buyer.
+      # An error whose outcome is unknown says that the platform may have it: then
+      # it is looked for and not sent again. After any other error it is certain
+      # that nothing left. ThreadClosed, NotFound: the dialog takes no message, or
+      # there is none.
       def deliver(_thread, _unit)
         raise NotImplementedError
       end
@@ -202,7 +218,8 @@ module Inclamo
         Digest::SHA256.hexdigest(said.to_json) if said
       end
 
-      # For a key that dies without use.
+      # The smallest call with the key, for one that dies without use: asked for
+      # when no list has come for some hours (Poll::UNUSED).
       def keep_alive; end
 
       # Signing in at the platform, only where `oauth?`: the page the seller is

@@ -794,7 +794,7 @@ test('a control call that asks for something that cannot be says so', async () =
     assert.equal(status, 400, `${path} ${JSON.stringify(data)}`);
     assert.equal(typeof body.message, 'string');
   }
-  assert.deepEqual((await control('GET', 'status')).body, { platforms: ['olx', 'prom'] });
+  assert.deepEqual((await control('GET', 'status')).body, { platforms: ['olx', 'prom', 'rozetka'] });
   assert.equal((await control('GET', 'nowhere/sent')).status, 404);
   assert.equal((await control('POST', 'prom/authorize', {})).status, 404);
   assert.equal((await fetch(`${url}/nowhere/threads`)).status, 404);

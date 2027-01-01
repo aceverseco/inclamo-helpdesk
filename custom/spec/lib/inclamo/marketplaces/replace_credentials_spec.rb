@@ -46,7 +46,8 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
       expect(row.slice(*kept)).to eq(before.slice(*kept))
       expect(connection.reload).to have_attributes(status: 'connected', credentials: { 'token' => 'key-a2' },
                                                    credential_expires_on: Date.new(2027, 6, 30))
-      expect(connection.feeds.pluck(:cursor, :failures, :problem)).to all(eq(['page-7', 0, nil]))
+      expect(connection.feeds.pluck(:cursor, :cursor_at_key, :failures, :problem)).to all(eq(['page-7', 'page-7', 0, nil]))
+      expect(connection.key_entered_at).to be_within(1.minute).of(Time.current)
       expect(connection.feeds.where(baseline_at: nil)).to be_empty
       expect(connection.feeds.maximum(:next_poll_at)).to be <= Time.current
     end
@@ -97,7 +98,9 @@ RSpec.describe Inclamo::Marketplaces::ReplaceCredentials do
 
     expect(connection.reload).to have_attributes(inbox: inbox, started_at: 2.minutes.ago, connected_at: Time.current, disconnected_at: nil,
                                                  credentials: { 'token' => 'key-a' }, credential_expires_on: Date.new(2027, 6, 30))
-    expect(connection.feeds.pluck(:key, :cursor, :baseline_at)).to contain_exactly(['orders', nil, nil], ['reviews', nil, nil])
+    expect(connection.key_entered_at).to eq(Time.current)
+    expect(connection.feeds.pluck(:key, :cursor, :cursor_at_key, :baseline_at))
+      .to contain_exactly(['orders', nil, nil, nil], ['reviews', nil, nil, nil])
   end
 
   describe 'the dialogs that were waiting to be read' do

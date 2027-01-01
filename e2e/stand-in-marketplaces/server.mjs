@@ -4,10 +4,10 @@
 // runs without a marketplace and without a store.
 //
 // The first part of the path names the platform: /prom/... is Prom, /olx/...
-// is OLX. What a platform answers, its paths, authorization, field names and
-// errors, is in platforms/<key>.mjs, with the helpers of common.mjs; this file
-// has the control API, the answers a test asks for in place of the usual ones,
-// and the two lists of what the helpdesk did.
+// is OLX, /rozetka/... is Rozetka. What a platform answers, its paths,
+// authorization, field names and errors, is in platforms/<key>.mjs, with the
+// helpers of common.mjs; this file has the control API, the answers a test asks
+// for in place of the usual ones, and the two lists of what the helpdesk did.
 //
 // A test drives it through /__e2e (JSON in, JSON out). <key> is a platform:
 //
@@ -43,6 +43,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { ControlError, allow, parse } from './common.mjs';
 import { olx } from './platforms/olx.mjs';
 import { prom } from './platforms/prom.mjs';
+import { rozetka } from './platforms/rozetka.mjs';
 
 // What a platform module gives:
 //   key                 its name in the path;
@@ -62,7 +63,7 @@ import { prom } from './platforms/prom.mjs';
 //                       the test's body, edit(body), dialog(query), usual(), which gives
 //                       the settings of a start back, and `own`, the functions only
 //                       this platform has, where there are any.
-export const PLATFORMS = [olx, prom];
+export const PLATFORMS = [olx, prom, rozetka];
 
 // One rule of `behaviour.next`. The first rule that fits a call and has times
 // left meets it: `call` is one of the platform's calls or '*', and `shop`,

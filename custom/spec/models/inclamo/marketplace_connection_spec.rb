@@ -172,6 +172,67 @@ RSpec.describe Inclamo::MarketplaceConnection do
       expect(gone.refuse!).to have_attributes(status: 'disconnected', problem: nil)
       expect(stopped.refuse!.reload.problem).to eq('connected_elsewhere')
     end
+
+    it 'does what belongs to the refusal only where it refuses' do
+      record = create(:inclamo_marketplace_connection)
+      earlier = described_class.find(record.id)
+      done = []
+
+      record.update!(credentials: { 'token' => 'another-key-for-specs' })
+      earlier.refuse! { done << :with_the_earlier_key }
+      described_class.find(record.id).refuse! { done << :with_the_present_key }
+
+      expect(done).to eq([:with_the_present_key])
+    end
+  end
+
+  describe '#undo_key!' do
+    let(:record) { create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, key_entered_at: 1.hour.ago) }
+
+    def dialog(**)
+      create(:inclamo_marketplace_thread, connection: record, seen_marker: 'new', read_marker: 'old', failures: 2, read_after: 1.day.from_now, **)
+    end
+
+    it 'takes away the dialogs the key has brought, and no other ones' do
+      dialog(shown_at: 1.minute.ago)
+      kept = [dialog(shown_at: 2.hours.ago), dialog(shown_at: nil),
+              create(:inclamo_marketplace_thread, shown_at: 1.minute.ago, connection: create(:inclamo_marketplace_connection))]
+
+      record.undo_key!
+
+      expect(Inclamo::MarketplaceThread.where(id: [*record.threads.ids, kept.last.id])).to match_array(kept)
+      expect(kept.map(&:reload)).to all(be_waiting)
+    end
+
+    # Or it would come again with the next key.
+    it 'keeps a dialog that was filed, or whose conversation or buyer was erased, and waits no more for it' do
+      conversation = create(:conversation, account: record.account, inbox: record.inbox)
+      kept = [dialog(shown_at: 1.minute.ago, conversation: conversation), dialog(shown_at: 1.minute.ago), dialog(shown_at: 1.minute.ago)]
+      create(:inclamo_marketplace_message_key, thread: kept.second, chatwoot_message_id: 1)
+      create(:inclamo_marketplace_message_key, thread: kept.third, kind: 'skipped', reason: Inclamo::MarketplaceThread::ERASED)
+      create(:inclamo_marketplace_message_key, thread: dialog(shown_at: 1.minute.ago))
+
+      record.undo_key!
+
+      expect(record.threads).to match_array(kept)
+      expect(kept.map(&:reload)).to all(have_attributes(seen_marker: 'old', read_marker: 'old', failures: 0, read_after: nil))
+    end
+
+    it 'takes each list back to where it stood when the key was entered' do
+      feed = record.feeds.sole
+      feed.update!(cursor: '900', cursor_at_key: '500', baseline_at: 1.day.ago)
+      record.undo_key!
+      expect(feed.reload).to have_attributes(cursor: '500', baseline_at: be_present)
+
+      feed.update!(cursor: '900', cursor_at_key: nil)
+      record.undo_key!
+      expect(feed.reload).to have_attributes(cursor: nil, baseline_at: nil)
+    end
+  end
+
+  it 'knows since when it has its key' do
+    expect(create(:inclamo_marketplace_connection, connected_at: 3.days.ago)).to have_attributes(key_entered_at: be_within(1.minute).of(3.days.ago))
+    expect(create(:inclamo_marketplace_connection, connected_at: nil)).to have_attributes(key_entered_at: be_within(1.minute).of(Time.current))
   end
 
   it 'erases the access of an account that signed in, and keeps its country' do

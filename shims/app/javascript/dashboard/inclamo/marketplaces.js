@@ -84,26 +84,28 @@ export const fieldLabel = (platform, name) => {
   return [`MARKETPLACES.PLATFORMS.${platform?.key}.FIELDS.${name}`, `MARKETPLACES.FIELDS.${name}`].filter(has).map(key => t(key))[0] || name;
 };
 
-// Why the helpdesk refused, in the language of the page. A refusal the page
-// does not know is told in the helpdesk's own words.
+// Why the helpdesk refused, in the language of the page: in the platform's own
+// words where it has them, as where a right comes with a role and not alone. A
+// refusal the page does not know is told in the helpdesk's own words.
 export const explain = (failure, platform) => {
   const { error, message, right, field } = failure.response?.data || {};
-  const key = `MARKETPLACES.ERRORS.${error}`;
-  if (has(key)) return t(key, { platform: platform?.title, right, field: field && fieldLabel(platform, field) });
+  const key = [`MARKETPLACES.PLATFORMS.${platform?.key}.ERRORS.${error}`, `MARKETPLACES.ERRORS.${error}`].find(has);
+  if (key) return t(key, { platform: platform?.title, right, field: field && fieldLabel(platform, field) });
   return message || t('MARKETPLACES.FAILED');
 };
 
 // Why a shop stopped, or what is wrong with one whose reading goes on. The
-// reason is a code of the helpdesk's, as a refusal is, and the same code can
-// ask for something else of the administrator while the shop is connected. An
-// account that signed in stops for one reason: its access has ended; and it has
-// no key whose rights could be opened.
+// reason is a code of the helpdesk's, as a refusal is, told in the platform's
+// own words where it has them; the same code can ask for something else of the
+// administrator while the shop is connected. An account that signed in stops for
+// one reason: its access has ended; and it has no key whose rights could be opened.
 export const explainProblem = (connection, platform) => {
   if (platform?.oauth && connection.status === 'refused') return t('MARKETPLACES.SIGN_IN.ENDED', { platform: platform.title });
   if (platform?.oauth && connection.problem === 'right_missing') return t('MARKETPLACES.SIGN_IN.NOT_ALLOWED', { platform: platform.title });
-  const group = `MARKETPLACES.${connection.status === 'connected' ? 'TROUBLE' : 'PROBLEMS'}`;
-  const right = connection.problem_right;
-  const key = [right && `${group}.${connection.problem}_named`, `${group}.${connection.problem}`, `${group}.other`].filter(Boolean).find(has);
+  const group = connection.status === 'connected' ? 'TROUBLE' : 'PROBLEMS';
+  const { problem, problem_right: right } = connection;
+  const common = [right && `${problem}_named`, problem, 'other'].filter(Boolean).map(name => `MARKETPLACES.${group}.${name}`);
+  const key = [`MARKETPLACES.PLATFORMS.${connection.platform}.${group}.${problem}`, ...common].find(has);
   return t(key, { platform: connection.title, right, time: dateTime(connection.problem_until || connection.problem_at) });
 };
 

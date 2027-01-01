@@ -14,6 +14,9 @@ require Rails.root.join('custom/spec/support/marketplace_calls')
 RSpec.shared_examples 'a marketplace adapter' do
   let(:values) { Inclamo::Marketplaces::Values }
   let(:adapter) { Inclamo::Marketplaces.adapter(connection, purpose: :check) }
+  # False where a message of the shop's opens no conversation there: the spec of
+  # such a platform says so in the block it gives to `it_behaves_like`.
+  let(:opened_by_the_shop) { true }
 
   def message_of(author)
     values::RemoteMessage.new(external_id: '1', author: author, text: 'Hello', label: nil, files: [], written_at: Time.current, edited_at: nil,
@@ -63,11 +66,12 @@ RSpec.shared_examples 'a marketplace adapter' do
       expect(rules.automatic_texts - Inclamo::Marketplaces::Rules::AUTOMATIC_TEXTS).to be_empty
     end
 
-    it 'lets no notice open a conversation, and the shop always' do
+    it 'lets no notice open a conversation, the side that writes always, and the shop as the platform has it' do
       expect(described_class.opens_conversation?(message_of(:system))).to be(false)
       expect(described_class.opens_conversation?(message_of(:automatic))).to be(false)
       expect(described_class.opens_conversation?(message_of(:platform))).to be(described_class.counterpart != :buyer)
-      expect(described_class.opens_conversation?(message_of(:shop))).to be(true) if described_class.author_roles?
+      expect(described_class.opens_conversation?(message_of(:buyer))).to be(true) if described_class.counterpart == :buyer
+      expect(described_class.opens_conversation?(message_of(:shop))).to be(opened_by_the_shop) if described_class.author_roles?
     end
 
     it 'does not guess whose dialogs it sees' do

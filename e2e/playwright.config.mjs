@@ -23,6 +23,7 @@ export default defineConfig({
     'marketplace-replies.spec.mjs',
     'olx-chat.spec.mjs',
     'olx-connection.spec.mjs',
+    'rozetka-chat.spec.mjs',
   ],
   fullyParallel: false,
   workers: 1,

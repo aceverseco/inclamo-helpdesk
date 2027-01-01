@@ -25,6 +25,7 @@ module Inclamo
       # The sentence in place of one that lacks a detail.
       WITHOUT = {
         no_right: [:right, :no_right_unnamed],
+        role_without_right: [:right, :no_right_unnamed],
         refused: [:reason, :refused_silently],
         blocked: [:reason, :blocked_silently],
         address_blocked: [:ends_at, :slow_down],
@@ -34,8 +35,8 @@ module Inclamo
         file: [:types, :files_not_taken]
       }.freeze
       # The rest cannot leave as it is, so sending again does not send it.
-      ANEW = %i[file file_type file_too_large file_missing files_not_taken text_only text_required file_without_text too_many_files too_long
-                not_allowed empty unsupported].freeze
+      ANEW = %i[file file_type file_too_large file_missing files_not_taken files_not_built text_only text_required file_without_text
+                too_many_files too_long not_allowed empty unsupported].freeze
 
       attr_reader :code, :details
 
@@ -69,7 +70,7 @@ module Inclamo
           return :application_refused if error.problem == :application_refused
 
           right = "#{adapter_class.key}.#{error.right || :unnamed}"
-          [:no_right, { right: (right if I18n.exists?("#{SCOPE}.rights.#{right}", :en)) }]
+          [adapter_class.rights_by_role? ? :role_without_right : :no_right, { right: (right if I18n.exists?("#{SCOPE}.rights.#{right}", :en)) }]
         end
 
         # A symbol says which rule of the platform's the reply broke.

@@ -2,9 +2,11 @@
 
 An administrator connects a shop on a marketplace to the helpdesk, and the shop's
 dialogs come to an inbox of their own beside the other channels. This version
-knows two platforms, and on both of them buyers write to the seller:
+knows three platforms, and on all of them buyers write to the seller:
 
 - Prom.ua (`prom`), where a shop is connected with a key made in its cabinet;
+- Rozetka (`rozetka`), where it is a key too, made for one of the shop's roles
+  (section 14);
 - OLX in Ukraine (`olx`), where there is no such key: the seller signs in at OLX
   and allows the access. It needs an application OLX approved for the operator of
   the installation (section 11).
@@ -13,14 +15,16 @@ The behavior is described in
 [behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
 [behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md),
 [behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md),
+[behavior/rozetka-chat/spec.md](behavior/rozetka-chat/spec.md),
 [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md) and
 [behavior/olx-chat/spec.md](behavior/olx-chat/spec.md).
 
-On both of them messages come in and replies leave.
+On all of them messages come in and replies leave.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
-the operator, and in section 12, for the administrator.
+the operator, and in section 12, for the administrator. What is different on
+Rozetka is in section 14, for both.
 
 ## 1. Offer a platform
 
@@ -47,7 +51,8 @@ and answer. Send a text, a picture, a PDF, and a text with a link and a phone nu
 then switch the chat off in the Prom cabinet and send one more, which has to fail
 with Prom's reason. Each reply has to be in the dialog on Prom once, unchanged, and in
 the helpdesk once, also some minutes later. If something is not so, take `prom` off
-the setting again and disconnect the shop.
+the setting again and disconnect the shop. For `rozetka` the same holds, with a trial
+of its own (section 14).
 
 **The same holds for `olx`**, and there the trial begins with a question OLX's
 documents leave open: whether they give the chats about adverts that were placed by
@@ -76,7 +81,8 @@ sign in again or disconnect them.
   says so and offers no button for it.
 - **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
   `/api/v1`, and the addresses Prom gives for the files of messages, which may be
-  on other hosts; for OLX `https://www.olx.ua`. The helpdesk waits ten seconds at
+  on other hosts; for Rozetka `https://api-seller.rozetka.com.ua`; for OLX
+  `https://www.olx.ua`. The helpdesk waits ten seconds at
   most for an answer, sixty when it sends a file, and twelve for all it asks when a
   seller comes back from OLX.
 - **An address of yours** only for OLX, which sends the seller's browser back to
@@ -238,7 +244,7 @@ conversations an AI agent had in its inbox are with the team:
 | --- | --- |
 | Prom.ua no longer accepts the key. | Its last day has passed, or it was deleted in the cabinet. Make a key (section 4), press **New key** and enter it. Reading goes on where it stopped: what buyers wrote meanwhile comes in. |
 | OLX no longer lets us in: the access ran out or was taken back. | The application was removed in the settings of the OLX account, its password was changed, or nothing was asked with the access for thirty days. Press **Sign in again** (section 12). Reading goes on where it stopped. |
-| This shop is already connected on this installation. | Two keys turned out to be of one shop, which Prom tells only once two buyers have written. The one connected later was stopped. Disconnect it, and use the inbox of the first. |
+| This shop is already connected on this installation. | Two keys turned out to be of one shop, which Prom tells only once two buyers have written. The shop whose key was entered later was stopped. If that was a key of another shop, entered here by mistake, press **New key** and enter the right one: reading goes on where it stood before the mistake. Otherwise disconnect it, and use the inbox of the first. |
 
 ## 8. When the key ends
 
@@ -356,17 +362,18 @@ in place of "was not sent" or "Nothing was sent".
 | The reply could not be sent to … | Something went wrong in the helpdesk itself. Press Retry in a minute; if it fails again, ask the operator to look into the worker's log. |
 | … does not take this reply as it is, so it was not sent. | A rule of the platform this version has no words for. Make the reply simpler: a short text without files. |
 
-Other marketplaces have rules Prom.ua and OLX do not have, and reasons for them. They are
-here for the platforms of later versions:
+Other marketplaces have rules Prom.ua and OLX do not have, and reasons for them. Those
+of Rozetka are in section 14, and the others are here for the platforms of later versions:
 
 | The reason | What to do |
 | --- | --- |
-| … does not allow "…". | The platform allows no links, no contacts, or not this sign. Change the fragment that is named, in a new reply. |
+| … does not allow "…". | The platform allows no links, no contacts, or not this sign. Rozetka allows none of them. Change the fragment that is named, in a new reply. |
 | … takes only one message of up to … characters. | Make the text shorter. |
 | … takes no files here, or: takes only text here. | Send the text alone. |
+| Files cannot be sent to … from the helpdesk yet. | That is Rozetka in this version. Send the text without the file, or answer on the platform. |
 | The dialog is closed on … | Nobody can write in it any more. The buyer has to begin another. |
 | … takes no automatic texts. | Nothing, or write to the buyer yourself. |
-| … blocked this reply. Write a new text. | The platform took the reply and its check did not let it through. Retry does not help: write it in other words. |
+| … blocked this reply. Write a new text. | The platform took the reply and its check, or a moderator, did not let it through; where the platform says which, the reason does too. Retry does not help: write it in other words. |
 
 ## 11. OLX: the application of your installation
 
@@ -545,7 +552,8 @@ Sections 6, 7 and 10 hold for OLX too, and this is special there:
 
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
 `e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
-`e2e/tests/olx-connection.spec.mjs` and `e2e/tests/olx-chat.spec.mjs`, one test per
+`e2e/tests/olx-connection.spec.mjs`, `e2e/tests/olx-chat.spec.mjs` and
+`e2e/tests/rozetka-chat.spec.mjs`, one test per
 scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
@@ -562,3 +570,112 @@ export HELPDESK_IMAGE=inclamo-helpdesk:marketplaces
 sh e2e/marketplaces/prepare.sh
 sh e2e/marketplaces/run.sh
 ```
+
+## 14. Rozetka
+
+A shop on Rozetka is connected like one on Prom.ua (section 5), and sections 6 to 10
+hold for it, but for what is said here. The inbox is called "Rozetka · *shop's name*".
+
+### Offer it
+
+Add `rozetka` to `INCLAMO_MARKETPLACES`. No application is needed.
+
+**Offer it only after you have tried it with a shop.** The channel is built after the
+pages of [Rozetka's seller API](https://api-seller.rozetka.com.ua/apidoc) and tested
+against a stand-in, not against a live shop, and those pages leave much open: the time
+zone of its times, whether messages have numbers, what exactly its check blocks. Connect
+one shop as section 1 says, and let somebody write to it about an order, about a product
+and to the shop. Look at these:
+
+- the time of each message is the time it was written. Where it is hours off, the worker's
+  log says so after a reply (`the time in rozetka's answer is … minutes from ours`);
+- the chats are still unread in the Rozetka cabinet after their messages came in;
+- a reply is in the chat once and in the helpdesk once, also some minutes later;
+- a reply with a parcel number arrives, and one with an emoji or a dash.
+
+### Make a key
+
+In the seller's cabinet: **Налаштування → Безпека API → Генерувати API-токен**
+(Settings, API security, Generate API token). The cabinet may name things differently by
+the time you read this.
+
+- **A key is made for one of the shop's roles**, and may do what that role may. It has to
+  read messages with buyers and answer them: the owner, "Administrator", or the role for
+  processing orders. There is no right to open for a key afterwards. When the form, or the
+  row of a connected shop, says that the role may not read messages with buyers, make a key
+  with another role and enter that one.
+- **A key nobody uses for 24 hours is switched off by Rozetka.** So enter it the day you
+  make it. While the shop is connected the helpdesk uses it every minute, also when
+  nobody writes. While Rozetka does not give the chats, it makes one small call every six
+  hours. A key can end all the same when the helpdesk itself, or its account, stands still
+  for a day.
+- When the key has ended, the row says "Rozetka no longer accepts the key". Make a new one,
+  press **New key** and enter it: what buyers wrote meanwhile comes in. Rozetka tells no
+  last day of a key, so the form asks for none and nobody is warned ahead.
+
+Rozetka does not say whose key it is; only the chats tell. When a reading brings a chat that
+another connection has, both keys are of one shop. The connection whose key was entered later
+then stops, as "This shop is already connected on this installation", and files nothing more.
+A shop without a chat is not recognised until its first one.
+
+- **You connected one shop twice.** Disconnect the connection that stopped, and use the inbox
+  of the other. To go on in the stopped one instead, disconnect both and connect that one
+  again: it begins with what is written from then on.
+- **You entered the key of another shop by mistake.** Press **New key** in the row that
+  stopped and enter the shop's own key. The other shop is not touched. Reading goes on where
+  it stood before the mistake, so what buyers wrote meanwhile comes in. A chat of the other
+  shop that had come into this inbox before the stop stays there: resolve it, and answer in the
+  other shop's inbox, where it comes in as well.
+- **Two shops got each other's keys.** Enter the right key at both. If one of them stops all
+  the same, it got its key while the other still had one of its shop: enter it there once more.
+
+A key of a shop that is not connected here is not noticed: its chats come into this inbox.
+After you have entered a new key, look at the names of the buyers who write.
+
+### What comes in
+
+- **Three kinds of chats**: about an order, about a product, and to the shop about neither.
+  Each is a conversation of its own, and the chats of one buyer belong to one contact. The
+  order's number, or the product with a link to its page, is named beside the conversation.
+  Rozetka gives no address of an order. It sends the buyer's phone along with an order: the
+  helpdesk does not ask for it, and the contact has none.
+- **Reviews and public questions** about products do not come in, nor do requests to return
+  an order.
+- **A conversation begins when the buyer writes.** Every order has a chat from its first
+  minute, and Rozetka writes in it by itself. So a chat in which only the shop or Rozetka
+  has written is not in the inbox. When the buyer answers in it, the conversation begins
+  with what was written before, at its own time. If somebody of the shop has written there
+  since the shop was connected, the conversation is the team's from the start: an AI agent
+  of the inbox leaves it alone.
+- **The chat stays unread in the Rozetka cabinet**, whoever reads it here. Rozetka marks a
+  chat as read when it is opened there.
+- Files a buyer sends come in as on Prom.ua.
+
+### Answer
+
+Rozetka's rules forbid advertising and contacts in a chat, and its check blocks some signs.
+The helpdesk looks at each reply before it leaves:
+
+- **Links, email addresses and phone numbers** are not allowed, nor are the signs `=`, `+`,
+  `<` and `>`, an arrow such as `->` among them. A reply of the team that has one stays here,
+  and names the fragment. Numbers of orders and parcels are not taken for phone numbers.
+- **An AI agent's text** loses links and contacts, and has words or a dash in place of the
+  signs: "+" becomes "плюс", "<" becomes "менше", ">" becomes "більше".
+- **Signatures and saved replies** often hold a phone number or the address of a site. In a
+  Rozetka inbox they keep every reply back, so give people who answer there a signature
+  without them.
+- **The greeting, the out-of-office text and the text of an automation** leave without the
+  forbidden parts, because nobody is there to write them anew. "Call us at …" would leave as
+  "Call us at": write texts for this inbox that need no phone number and no address.
+- **Files cannot be sent** from the helpdesk yet, because Rozetka does not describe how. A
+  reply with a file stays here with its text. Send the text alone, or answer on Rozetka.
+- A text longer than 4,000 characters leaves as several messages.
+
+**Rozetka checks a reply after it took it.** Until its verdict is known the message reads as
+sent. When the check lets it through, the message is marked delivered; when it blocks it, the
+message is marked failed and says whether the automatic check or a moderator did so. The buyer
+does not get a blocked reply, and Retry does not send it again: write it in other words. The
+helpdesk looks for the verdict for a day, less and less often.
+
+When a reply fails with "The role of the key may not send messages", the role may read and not
+answer. Make a key with another role and enter it with **New key**.

@@ -220,10 +220,10 @@ first: switching comments on at Meta has an order.
 
 `INCLAMO_MARKETPLACES` in the same file names the marketplaces whose shops the
 accounts of the installation may connect, by short names separated by commas.
-This version knows `prom` (Prom.ua) and `olx` (OLX in Ukraine). Empty, the default,
-offers none, and there is no word for all. Unlike the variables above it does not name accounts:
-it is the same for everybody. Create the containers anew after changing it, as
-above.
+This version knows `prom` (Prom.ua), `rozetka` (Rozetka) and `olx` (OLX in Ukraine).
+Empty, the default, offers none, and there is no word for all. Unlike the variables
+above it does not name accounts: it is the same for everybody. Create the containers
+anew after changing it, as above.
 
 OLX also needs `OLX_UA_CLIENT_ID` and `OLX_UA_CLIENT_SECRET`, an application OLX
 approved for you with the return address
@@ -234,9 +234,9 @@ offered.
 
 Taking a marketplace out stops new connections only; the shops connected before
 stay, and go on being read and answered. Read [marketplaces.md](marketplaces.md)
-first: offer `prom` and `olx` only after you have tried each with one shop (section 1).
-OLX fetches the pictures of replies from the helpdesk, so its address has to be open to
-the internet. A worker (Sidekiq) reads the shops, and asks
+first: offer `prom`, `olx` and `rozetka` only after you have tried each with one shop
+(sections 1 and 14). OLX fetches the pictures of replies from the helpdesk, so its
+address has to be open to the internet. A worker (Sidekiq) reads the shops, and asks
 more of the platforms with every shop: [scaling.md](scaling.md) has the numbers.
 
 ## What the instance does not report

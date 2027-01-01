@@ -111,7 +111,9 @@ RSpec.describe Inclamo::ExternalChannels::AutomaticTexts do
 
     it 'is never made in the inbox of a marketplace, whatever its rules allow' do
       allow_texts(*everything)
-      expect(Inclamo::Marketplaces.keys.index_with { |platform| asked(shop(platform)) }).to eq('olx' => 0, 'prom' => 0, 'test' => 0)
+      surveys = Inclamo::Marketplaces.keys.index_with { |platform| asked(shop(platform)) }
+      expect(surveys).to include('prom', 'test')
+      expect(surveys.values).to all(eq(0))
       expect(Message.where(account: account)).to be_empty
     end
 

@@ -54,6 +54,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [ready-replies](ready-replies/spec.md)
 - [reply-inserts](reply-inserts/spec.md)
 - [reply-order-variables](reply-order-variables/spec.md)
+- [rozetka-chat](rozetka-chat/spec.md)
 - [shopify-connection](shopify-connection/spec.md)
 - [sla-timers](sla-timers/spec.md)
 - [staff-action-permissions](staff-action-permissions/spec.md)

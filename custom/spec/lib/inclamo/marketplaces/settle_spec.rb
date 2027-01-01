@@ -436,15 +436,18 @@ RSpec.describe Inclamo::Marketplaces::Settle do
       expect(arrived.size).to eq(1)
     end
 
-    it 'is asked for until the last time, and then left' do
+    it 'is asked for until the last time, and then left, which the log says' do
       message = waiting
       left_at = Time.current
       looks = []
+      allow(Rails.logger).to receive(:info)
 
       settle(message) { looks << (Time.current - left_at).round }
 
       expect(looks).to eq([15, 45, 120, 300])
       expect(message).to have_attributes(status: 'sent', external_error: nil)
+      expect(Rails.logger).to have_received(:info)
+        .with("[inclamo] test has not decided about message #{message.id} in dialog #{thread.id}: not asked again").once
     end
 
     it 'may be read with the messages of the shop, also after the last look' do

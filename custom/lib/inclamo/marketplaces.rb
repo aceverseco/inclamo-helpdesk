@@ -15,7 +15,8 @@ module Inclamo
     # a code reload leaves no stale class here.
     ADAPTERS = {
       'olx' => 'Inclamo::Marketplaces::Adapters::Olx',
-      'prom' => 'Inclamo::Marketplaces::Adapters::Prom'
+      'prom' => 'Inclamo::Marketplaces::Adapters::Prom',
+      'rozetka' => 'Inclamo::Marketplaces::Adapters::Rozetka'
     }.freeze
 
     DIGEST_PURPOSE = 'inclamo-marketplace-credential'

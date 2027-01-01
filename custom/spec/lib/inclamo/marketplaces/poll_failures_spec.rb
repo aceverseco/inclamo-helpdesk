@@ -247,6 +247,21 @@ RSpec.describe Inclamo::Marketplaces::Poll do
     end
   end
 
+  # The old key may have been another shop's.
+  it 'writes nothing of what a list has brought with a key that was replaced meanwhile, and reads it anew' do
+    market.write('101:7')
+    market.meanwhile[[:list, 'orders']] = lambda do
+      Inclamo::MarketplaceConnection.find(shop.id).tap { |one| one.update!(credentials: { 'token' => 'another-key' }) }.make_feeds_due!
+    end
+
+    poll
+
+    expect(shop.threads.count).to eq(0)
+    expect(orders.reload).to have_attributes(cursor: '0', next_poll_at: Time.current)
+    poll(due_at: 1.minute.from_now)
+    expect(filed(shop)).to eq(['Good day'])
+  end
+
   describe 'a shop that is stopped while it is read' do
     let(:stop) { -> { Inclamo::MarketplaceConnection.find(shop.id).disconnect! } }
 

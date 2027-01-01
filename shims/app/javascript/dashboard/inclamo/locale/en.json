@@ -1697,6 +1697,18 @@
       },
       "prom": {
         "KEY_PLACE": "In the Prom cabinet: Settings, API tokens. Open \"Chat: read and write\"."
+      },
+      "rozetka": {
+        "KEY_PLACE": "In the Rozetka seller cabinet: Settings, API security, Generate API token. Choose a role that answers buyers, for example the one for processing orders. Paste the key the same day: Rozetka switches off a key nobody has used for 24 hours.",
+        "ERRORS": {
+          "right_missing": "The key works, but its role may not read messages with buyers. Make a key with another role, for example \"Administrator\"."
+        },
+        "PROBLEMS": {
+          "key_refused": "Rozetka no longer accepts the key. It switches off a key nobody has used for 24 hours; a key can also be deleted in the cabinet. New messages do not come in. Enter a new key."
+        },
+        "TROUBLE": {
+          "right_missing": "The key works, but its role may not read messages with buyers. Make a key with another role, for example \"Administrator\"."
+        }
       }
     },
     "ERRORS": {

@@ -126,6 +126,19 @@ export const prom = marketplace('prom', {
   lists: { call: 'messages_history', thread: null },
 });
 
+// Rozetka, where a shop's chats are in two lists and each reading searches both,
+// first the one about orders. A look at one chat names it, and the check of a key
+// asks for no messages. A thread takes { buyer, order } or { buyer, item }, and
+// with neither it is a question to the shop.
+export const rozetka = {
+  ...marketplace('rozetka', {
+    listing: ({ call, thread, query }) => call === 'search' && !thread && query.msgType === 'orders' && (query.expand ?? '').split(',').includes('messages'),
+    lists: { call: 'search', thread: null },
+  }),
+  // The seller opened the chat in the cabinet: all of it is read there.
+  open: thread => control('POST', 'rozetka/open', { thread }),
+};
+
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
 // a rule of `next` may name OLX's own refusal as its `error`. A reading asks for
@@ -246,8 +259,8 @@ export const apartFromReading = ({ last_success_at: _, ...connection }) => conne
 export const ask = (api, { name, key }, path = CONNECTIONS, platform = 'prom') => api.post(path, { platform, name, credentials: { token: key } });
 
 // A shop connected before the test's own steps begin.
-export async function connected(api, shop) {
-  const answer = await ask(api, shop);
+export async function connected(api, shop, platform = 'prom') {
+  const answer = await ask(api, shop, CONNECTIONS, platform);
   expect(answer.status, JSON.stringify(answer.body)).toBe(201);
   expect(answer.body.status).toBe('connected');
   return answer.body;

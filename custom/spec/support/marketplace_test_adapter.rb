@@ -13,6 +13,9 @@ require Rails.root.join('custom/spec/support/marketplace_test_sending')
 # it is offered for, `grants` says what a code brings and `renewals` what the
 # next renewals do, in turn, each Tokens (test_tokens below) or an Error to
 # raise; `shops` then goes by the access token.
+#
+# `unique_dialogs`: a dialog's number is one on the whole platform; `buyer_opens`:
+# only the buyer opens a conversation; `dies_unused`: a key dies without use.
 class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
   # `dialogs` are what its shops have to read.
   include Inclamo::Marketplaces::TestDialogs::Reading
@@ -22,7 +25,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
   KEY = 'test'
 
   class << self
-    attr_accessor :shops, :failure, :other_side, :signs_in, :sites, :grants, :renewals
+    attr_accessor :shops, :failure, :other_side, :signs_in, :sites, :grants, :renewals, :unique_dialogs, :buyer_opens, :dies_unused
     attr_reader :calls, :dialogs, :sending
 
     def reset!
@@ -33,6 +36,7 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
       @sites = { 'ua' => 'Test Market UA' }
       @grants = {}
       @renewals = []
+      @unique_dialogs = @buyer_opens = @dies_unused = false
       @calls = []
       @dialogs = Inclamo::Marketplaces::TestDialogs.new
       @sending = Inclamo::Marketplaces::TestSending.new(@dialogs)
@@ -68,6 +72,18 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
       thread_ids.filter_map { |id| id.to_s[/\A(\d+):\d+\z/, 1] }.first
     end
 
+    def thread_ids_unique?
+      unique_dialogs
+    end
+
+    def opens_conversation?(message)
+      buyer_opens ? message.author == :buyer : super
+    end
+
+    def key_dies_unused?
+      dies_unused
+    end
+
     def rules
       Inclamo::Marketplaces::Rules.new(text_limit: 100, split: false, links: false, contacts: false, forbidden: ['<'],
                                        replacements: { '<' => ' less ' }, file_types: [], file_size: 0, files_per_reply: 0,
@@ -97,6 +113,10 @@ class Inclamo::Marketplaces::TestAdapter < Inclamo::Marketplaces::Adapter
 
     number = self.class.shops.fetch(key) { raise Inclamo::Marketplaces::Error::Unauthorized, 'test answered 401' }
     Identity.new(external_account_id: number, name: nil, expires_at: nil)
+  end
+
+  def keep_alive
+    asked(:keep_alive)
   end
 
   def authorize_url(state)

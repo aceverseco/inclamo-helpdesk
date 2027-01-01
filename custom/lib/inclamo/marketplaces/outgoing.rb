@@ -76,7 +76,7 @@ module Inclamo
 
       def files_of_message
         attachments = @message.attachments.sort_by(&:id)
-        refuse(:files_not_taken) if attachments.any? && !@rules.takes_files?
+        refuse(@rules.no_files) if attachments.any? && !@rules.takes_files?
 
         attachments.map { |attachment| file(attachment.file) }
       end

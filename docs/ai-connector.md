@@ -563,7 +563,7 @@ the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the 
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
 `"whatsapp"` for a conversation of a WhatsApp number (§5.7), the marketplace's
-name, such as `"prom"`, for a conversation of a shop on a marketplace (§5.8),
+name, such as `"prom"` or `"rozetka"`, for a conversation of a shop on a marketplace (§5.8),
 and `null` for every other conversation. More values will come: treat a
 `channel` you do not know as an ordinary chat. A marketplace's conversation has
 three more fields, `counterpart`, `subject` and `channel_rules` (§5.8).
@@ -1050,7 +1050,9 @@ conversation:
   comes in as the team's (`role` `team`), and takes the conversation from the
   agent (§7). When the shop answered before the helpdesk read the question, the
   conversation is Open and there is no turn. An automatic text of the platform's
-  is the team's too, and takes nothing.
+  is the team's too, and takes nothing. On Rozetka a chat the shop began has no
+  conversation until the buyer writes; it then begins with the shop's message, and
+  is the team's.
 - **Lines in square brackets** in place of a file that could not be copied, or of
   a message that has no text to show, are the helpdesk's, in the account's
   language or in English. The buyer did not write them.

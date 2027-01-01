@@ -7,7 +7,8 @@ module Inclamo
     # settings stay. A key that is not taken leaves the shop as it was.
     #
     # - A connected shop, or one whose key the platform stopped taking: reading
-    #   goes on where it stopped.
+    #   goes on where it stopped. The places of its lists are remembered, for the
+    #   case that the key is another shop's (MarketplaceConnection#undo_key!).
     # - A shop an administrator disconnected: it comes back to its inbox, and
     #   reading starts anew; what was written meanwhile is the shop's past.
     # - Without a key, a connected shop only gets the day its key ends, and the
@@ -49,14 +50,15 @@ module Inclamo
 
       # `key`: an EnteredKey or a GrantedAccess the platform took.
       def save(key, identity)
-        now = Time.current
         Refusal.when_taken do
           @connection.with_lock do
             next if disconnected_meanwhile?
 
             refuse_another_shop(identity)
-            start_anew(now) if @connection.disconnected?
-            @connection.update!(status: 'connected', problem: nil, problem_at: nil, disconnected_at: nil, last_success_at: now,
+            # Behind the lock: whatever the earlier key brought was written before.
+            now = Time.current
+            @connection.disconnected? ? start_anew(now) : remember_places
+            @connection.update!(status: 'connected', problem: nil, problem_at: nil, disconnected_at: nil, last_success_at: now, key_entered_at: now,
                                 external_account_id: identity.external_account_id || @connection.external_account_id,
                                 **key.attributes(identity))
             @connection.make_feeds_due!
@@ -83,6 +85,10 @@ module Inclamo
       def refuse_another_shop(identity)
         ours = @connection.external_account_id
         raise Refusal, :another_shop if ours && identity.external_account_id && identity.external_account_id != ours
+      end
+
+      def remember_places
+        @connection.feeds.update_all('cursor_at_key = cursor') # rubocop:disable Rails/SkipsModelValidations
       end
 
       # The places the lists were read to are forgotten, so the first reading
