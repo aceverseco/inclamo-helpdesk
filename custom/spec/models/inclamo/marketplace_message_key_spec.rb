@@ -35,6 +35,16 @@ RSpec.describe Inclamo::MarketplaceMessageKey do
     expect(plan).to include('index_inclamo_marketplace_message_keys_passed_over')
   end
 
+  # Asked several times for each reply that leaves.
+  it 'finds the parts of a reply by the index of the parts' do
+    plan = described_class.transaction do
+      described_class.connection.execute('SET LOCAL enable_seqscan = off')
+      described_class.parts_of(5).explain.inspect
+    end
+
+    expect(plan).to include('index_inclamo_marketplace_message_keys_on_part')
+  end
+
   it 'loses the mark of one nobody was told of only after it is saved with it' do
     key = create(:inclamo_marketplace_message_key, thread: thread, untold: true)
     expect(key.reload).not_to be_untold
@@ -56,6 +66,22 @@ RSpec.describe Inclamo::MarketplaceMessageKey do
 
     expect(part.call(1, kind: 'pending', external_id: nil)).to be_persisted
     expect { part.call(0, kind: 'sent', external_id: '72') }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+
+  it 'tells the parts of a reply that have not left from those nobody answered for, the first one first' do
+    part = lambda do |number, **more|
+      create(:inclamo_marketplace_message_key, thread: thread, chatwoot_message_id: 5, part: number, external_id: nil, **more)
+    end
+    laid_out = part.call(1, kind: 'pending')
+    uncertain = part.call(2, kind: 'pending', attempts: 1)
+    waiting = part.call(3, kind: 'sent', attempts: 1, delivery: 'waiting')
+    create(:inclamo_marketplace_message_key, thread: thread, chatwoot_message_id: 5, kind: 'received')
+
+    expect(described_class.parts_of(5)).to eq([waiting, uncertain, laid_out])
+    expect(described_class.laid_out).to eq([laid_out])
+    expect(described_class.uncertain).to eq([uncertain])
+    expect([waiting, uncertain, laid_out].map(&:uncertain?)).to eq([false, true, false])
+    expect([waiting.waiting?, waiting.blocked?, laid_out.waiting?]).to eq([true, false, false])
   end
 
   it 'lets several messages of the platform be shown as one, which has no parts' do

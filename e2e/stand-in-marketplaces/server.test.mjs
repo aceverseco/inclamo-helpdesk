@@ -4,6 +4,7 @@
 //   node --test e2e/stand-in-marketplaces/server.test.mjs
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createStandIn } from './server.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -455,6 +456,126 @@ test('files go in one message of one kind, and their type and size are checked',
   ]);
 });
 
+const dialogOf = async thread => (await control('GET', `prom/messages?thread=${thread}`)).body.messages;
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const sayTo = (shop, thread, body) => post(shop.key, '/chat/send_message', { room_ident: thread, body, project: 'promua' });
+
+test('what was sent is told whole and in order: the text, the files to the last byte, and when', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Send me a photo'] });
+  const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 255, 13, 10]);
+  const invoice = Buffer.from('%PDF-1.4 рахунок');
+  const from = Date.now();
+  await sayTo(shop, thread, 'Two\n\nlines  <b>here</b> 🙂');
+  await upload(shop.key, { room_ident: thread, project: 'promua', attachments_type: 'IMAGE' }, [{ name: 'перед.png', type: 'image/png', bytes: picture }]);
+  await upload(shop.key, { room_ident: thread, project: 'promua', attachments_type: 'FILE' }, [{ name: 'invoice.pdf', type: PDF, bytes: invoice }]);
+
+  const list = await sent(`?thread=${thread}`);
+  const files = [
+    { name: 'перед.png', content_type: 'image/png', size: 8, sha256: digest(picture) },
+    { name: 'invoice.pdf', content_type: PDF, size: invoice.length, sha256: digest(invoice) },
+  ];
+  assert.deepEqual(list.map(entry => [entry.call, entry.site, entry.text, entry.attachments_type, entry.files]), [
+    ['send_message', 'promua', 'Two\n\nlines  <b>here</b> 🙂', null, []],
+    ['send_attachments', 'promua', null, 'IMAGE', [files[0]]],
+    ['send_attachments', 'promua', null, 'FILE', [files[1]]],
+  ]);
+  const times = list.flatMap(({ at, answered_at: answered }) => [Date.parse(at), Date.parse(answered)]);
+  assert.deepEqual(times, times.toSorted((a, b) => a - b));
+  assert.ok(times[0] >= from && times.at(-1) <= Date.now());
+  // And so the buyer has it.
+  const [, ...ours] = await dialogOf(thread);
+  assert.deepEqual(ours.map(message => [message.id, message.author, message.text, message.files]), [
+    [list[0].message_id, 'shop', 'Two\n\nlines  <b>here</b> 🙂', []], [list[1].message_id, 'shop', null, [files[0]]], [list[2].message_id, 'shop', null, [files[1]]],
+  ]);
+});
+
+test('one request has files of one kind, and a text beside them reaches nobody', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  const picture = { name: 'a.png', type: 'image/png', bytes: 'picture' };
+  const invoice = { name: 'a.pdf', type: PDF, bytes: '%PDF' };
+  const fields = { room_ident: thread, project: 'promua' };
+  for (const [kind, other] of [['IMAGE', PDF], ['FILE', 'image/png']]) {
+    const { status, body } = await upload(shop.key, { ...fields, attachments_type: kind }, [picture, invoice]);
+    assert.deepEqual([status, body], [200, { status: 'error', message: `Not allowed Content-Type: ${other} for attachments type: ${kind}` }]);
+  }
+  // A part that does not name its type is refused like one of a wrong type.
+  assert.equal((await upload(shop.key, { ...fields, attachments_type: 'IMAGE' }, [{ ...picture, type: '' }])).body.message, 'Not allowed Content-Type: application/octet-stream for attachments type: IMAGE');
+  assert.equal((await upload(shop.key, { ...fields, attachments_type: 'IMAGE', body: 'The front' }, [picture])).body.status, 'ok');
+  assert.deepEqual((await dialogOf(thread)).map(message => [message.text, message.files.map(file => file.name)]), [['Hello', []], [null, ['a.png']]]);
+  assert.deepEqual((await sent()).map(({ text, outcome }) => [text, outcome]), [[null, 'refused'], [null, 'refused'], [null, 'refused'], ['The front', 'accepted']]);
+});
+
+test('the answer to a message can name it in either place, not at all, or by a number the history does not have', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  const image = () => upload(shop.key, { room_ident: thread, project: 'promua', attachments_type: 'IMAGE' }, [{ name: 'a.png', type: 'image/png', bytes: 'picture' }]);
+  const last = async () => (await historyOf(shop.key, { room_ident: thread })).at(-1).id;
+  // Both documents have it under `data` for files.
+  const named = { data: [body => body.data.message_id, body => body.data.message_id], top: [body => body.message_id, body => body.data.message_id] };
+  for (const own_id of ['same', 'other']) {
+    for (const [message_id, places] of Object.entries(named)) {
+      await control('POST', 'prom/settings', { message_id, own_id });
+      for (const [index, place] of places.entries()) {
+        await control('DELETE', 'log');
+        const { body } = index ? await image() : await sayTo(shop, thread, 'Yes');
+        const [entry] = await sent();
+        assert.ok(Number.isInteger(place(body)));
+        assert.deepEqual([entry.message_id, entry.told_id], [await last(), place(body)]);
+        assert.equal(entry.message_id === entry.told_id, own_id === 'same');
+      }
+    }
+  }
+  await control('POST', 'prom/settings', { message_id: 'none' });
+  await control('DELETE', 'log');
+  assert.deepEqual([(await sayTo(shop, thread, 'Yes')).body, (await image()).body], [{ status: 'ok' }, { status: 'ok' }]);
+  assert.deepEqual((await sent()).map(({ outcome, told_id: told }) => [outcome, told]), [['accepted', null], ['accepted', null]]);
+  assert.equal((await sent())[1].message_id, await last());
+});
+
+test('a text with HTML is kept, comes back as HTML, or loses its tags', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Is "A & B" in stock?'] });
+  const text = '<b>Yes</b>, it\'s\n2 < 3';
+  await sayTo(shop, thread, text);
+  const read = async () => [(await historyOf(shop.key)).map(message => message.body), (await dialogOf(thread)).map(message => message.text)];
+  const asWritten = ['Is "A & B" in stock?', text];
+  assert.deepEqual(await read(), [asWritten, asWritten]);
+  await control('POST', 'prom/settings', { markup: 'escaped' });
+  assert.deepEqual(await read(), [['Is &quot;A &amp; B&quot; in stock?', '&lt;b&gt;Yes&lt;/b&gt;, it&#39;s<br>2 &lt; 3'], asWritten]);
+  await control('POST', 'prom/settings', { markup: 'removed' });
+  const without = ['Is "A & B" in stock?', 'Yes, it\'s\n2 < 3'];
+  assert.deepEqual(await read(), [without, without]);
+  // What the helpdesk sent is told as it came.
+  assert.deepEqual((await sent()).map(entry => entry.text), [text]);
+});
+
+test('a refusal can come with a status of its own, and a text can have to be shorter', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await control('POST', 'prom/settings', { refused_with: 400, text_limit: 1000 });
+  assert.equal((await sayTo(shop, thread, 'я'.repeat(1000))).status, 200);
+  const { status, body } = await sayTo(shop, thread, 'я'.repeat(1001));
+  assert.deepEqual([status, body], [400, { error: 'body: 1 to 1000 characters' }]);
+  const file = await upload(shop.key, { room_ident: thread, project: 'promua', attachments_type: 'IMAGE' }, [{ name: 'a.txt', type: 'text/plain', bytes: 'text' }]);
+  assert.deepEqual([file.status, file.body], [400, { error: 'Not allowed Content-Type: text/plain for attachments type: IMAGE' }]);
+  assert.deepEqual((await sent()).map(entry => entry.outcome), ['accepted', 'refused', 'refused']);
+  assert.equal((await dialogOf(thread)).length, 2);
+});
+
+test('a key that may only read is told so for a text and for files, and one that has ended too', async () => {
+  const shop = await newShop({ rights: 'read' });
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  const image = () => upload(shop.key, { room_ident: thread, project: 'promua', attachments_type: 'IMAGE' }, [{ name: 'a.png', type: 'image/png', bytes: 'picture' }]);
+  for (const [rights, status, error] of [['read', 403, 'Forbidden'], ['none', 403, 'Forbidden'], ['revoked', 401, 'Not Authenticated']]) {
+    await made('shops', { id: shop.id, rights });
+    for (const answer of [await sayTo(shop, thread, 'Yes'), await image()]) assert.deepEqual([answer.status, answer.body], [status, { error }]);
+  }
+  assert.deepEqual((await sent()).map(({ outcome, reason }) => [outcome, reason]), [...Array(4).fill(['refused', 'Forbidden']), ...Array(2).fill(['refused', 'Not Authenticated'])]);
+  assert.equal((await dialogOf(thread)).length, 1);
+});
+
 // --- the answers a test asks for ----------------------------------------------------
 
 const next = (...rules) => control('POST', 'prom/behaviour', { next: rules });
@@ -535,6 +656,15 @@ test('throttle: too many requests, with the time to wait or without', async () =
   assert.deepEqual([named.status, named.headers.get('retry-after')], [429, '7']);
   const unnamed = await get(shop.key, '/chat/rooms');
   assert.deepEqual([unnamed.status, unnamed.headers.get('retry-after')], [429, null]);
+
+  // A message that comes too soon is not taken.
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'send_message', thread, answer: 'throttle', retry_after: 7 });
+  const answer = await sayTo(shop, thread, 'Too soon');
+  assert.deepEqual([answer.status, answer.body, answer.headers.get('retry-after')], [429, { error: 'Too Many Requests' }, '7']);
+  assert.deepEqual((await dialogOf(thread)).map(message => message.text), ['Hello']);
+  assert.deepEqual((await sent()).map(({ outcome, reason }) => [outcome, reason]), [['refused', 'Too Many Requests']]);
+  assert.equal((await sayTo(shop, thread, 'Again')).body.status, 'ok');
 });
 
 test('drop_answer: the message is in the dialog and the answer never comes', async () => {
@@ -546,6 +676,65 @@ test('drop_answer: the message is in the dialog and the answer never comes', asy
   assert.deepEqual((await historyOf(shop.key)).map(message => message.body), ['Hello', 'Taken']);
   assert.deepEqual((await sent()).map(({ text, outcome, answered }) => [text, outcome, answered]), [['Taken', 'accepted', false], ['Lost on its way', 'lost', false]]);
   assert.deepEqual((await requests('?call=send_message')).map(({ outcome, status, behaviour }) => [outcome, status, behaviour]), [['dropped', null, 'drop_answer'], ['dropped', null, 'drop_answer']]);
+});
+
+test('drop_answer, late: the message turns up in the dialog a while after the connection broke', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'send_message', answer: 'drop_answer', perform: 'late', ms: 150 });
+  const texts = async () => (await historyOf(shop.key)).map(message => message.body);
+  await assert.rejects(sayTo(shop, thread, 'On its way'));
+  assert.deepEqual(await texts(), ['Hello']);
+  assert.deepEqual((await sent()).map(({ outcome, message_id: id }) => [outcome, id]), [['asked', null]]);
+  assert.deepEqual(await until(texts, list => list.length === 2), ['Hello', 'On its way']);
+  const [entry] = await sent();
+  assert.deepEqual([entry.outcome, entry.message_id, entry.answered], ['accepted', (await historyOf(shop.key)).at(-1).id, false]);
+  assert.deepEqual((await requests('?call=send_message')).map(({ outcome }) => outcome), ['dropped']);
+});
+
+test('hold, late: the message is taken when its answer comes, also when nobody waits for it any more', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'send_message', answer: 'hold', perform: 'late', times: 2 });
+  const held = async count => until(requests, list => list.filter(entry => entry.outcome === 'held').length === count);
+  const answer = sayTo(shop, thread, 'First');
+  await held(1);
+  const another = sayTo(shop, thread, 'Second');
+  await held(2);
+  assert.equal((await dialogOf(thread)).length, 1);
+  await next();
+  assert.deepEqual([(await answer).body.status, (await another).body.status], ['ok', 'ok']);
+  assert.equal((await dialogOf(thread)).length, 3);
+
+  await next({ call: 'send_message', answer: 'hold', perform: 'late' });
+  const { headers, body } = json({ room_ident: thread, body: 'Given up', project: 'promua' });
+  await assert.rejects(fetch(`${url}/prom/chat/send_message`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${shop.key}` }, body, signal: AbortSignal.timeout(100) }));
+  await until(requests, list => list.at(-1).outcome === 'given_up');
+  assert.equal((await dialogOf(thread)).length, 3);
+  await next();
+  await until(() => dialogOf(thread), list => list.at(-1).text === 'Given up');
+  assert.deepEqual((await sent()).map(entry => [entry.outcome, entry.answered]), [['accepted', true], ['accepted', true], ['accepted', false]]);
+});
+
+test('a refusal can be said of a message that was taken all the same', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'send_message', answer: 'refuse', status: 504, perform: true }, { call: 'send_message', answer: 'refuse', status: 504 });
+  assert.deepEqual([(await sayTo(shop, thread, 'Taken')).status, (await sayTo(shop, thread, 'Not taken')).status], [504, 504]);
+  assert.deepEqual((await dialogOf(thread)).map(message => message.text), ['Hello', 'Taken']);
+  assert.deepEqual((await sent()).map(({ outcome, answered }) => [outcome, answered]), [['accepted', true], ['refused', true]]);
+});
+
+test('the list of a shop can be out while each of its dialogs is given, and takes messages', async () => {
+  const shop = await newShop();
+  const { thread } = await made('threads', { shop: shop.id, messages: ['Hello'] });
+  await next({ call: 'messages_history', shop: shop.id, thread: null, answer: 'refuse', status: 503, times: 'always' });
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 503);
+  assert.deepEqual((await historyOf(shop.key, { room_ident: thread })).map(message => message.body), ['Hello']);
+  assert.equal((await sayTo(shop, thread, 'Yes')).body.status, 'ok');
+  assert.equal((await get(shop.key, '/chat/messages_history')).status, 503);
+  await next();
+  assert.equal((await historyOf(shop.key)).length, 2);
 });
 
 test('hold: the message is taken at once and answered later, or when the test lets go', async () => {
@@ -569,7 +758,7 @@ test('hold: the message is taken at once and answered later, or when the test le
 test('everything a test changed about the platform is taken back at once', async () => {
   const shop = await newShop();
   const { thread } = await made('threads', { shop: shop.id, messages: [{ text: 'First', written_at: '2026-12-20T10:30:00Z' }] });
-  await control('POST', 'prom/settings', { message_id: 'top', date_from: 'from', context: 'text' });
+  await control('POST', 'prom/settings', { message_id: 'top', own_id: 'other', markup: 'escaped', refused_with: 400, text_limit: 1000, date_from: 'from', context: 'text' });
   await next({ call: 'rooms', answer: 'hold' }, { call: '*', answer: 'refuse', status: 503, times: 'always' });
   const held = get(shop.key, '/chat/rooms');
   await until(requests, list => list.some(entry => entry.outcome === 'held'));
@@ -578,7 +767,10 @@ test('everything a test changed about the platform is taken back at once', async
   assert.equal((await control('DELETE', 'prom/behaviour')).status, 204);
   assert.equal((await held).status, 200);
   assert.deepEqual(await historyOf(shop.key, { date_from: '2026-12-20T10:30:00' }), []);
-  assert.deepEqual(Object.keys((await post(shop.key, '/chat/send_message', { room_ident: thread, body: 'Hi', project: 'promua' })).body), ['status', 'data']);
+  const { body } = await sayTo(shop, thread, '<Hi>'.repeat(500));
+  assert.deepEqual([Object.keys(body), body.data.message_id], [['status', 'data'], (await historyOf(shop.key)).at(-1).id]);
+  assert.equal((await historyOf(shop.key)).at(-1).body.length, 2000);
+  assert.equal((await sayTo(shop, thread, '')).status, 200);
   await made('messages', { thread, context: { type: 'order', id: 4003 }, text: 'About this one' });
   assert.deepEqual((await historyOf(shop.key)).slice(-2).map(message => message.type), ['context', 'message']);
 });
@@ -594,7 +786,8 @@ test('a control call that asks for something that cannot be says so', async () =
     ['messages', { thread: 'nobody', text: 'Hi' }], ['messages', { thread, txt: 'Hi' }], ['messages', { thread }], ['messages', { thread, text: 'Hi', written_at: 'yesterday' }],
     ['behaviour', {}], ['behaviour', { next: [{ call: 'orders', answer: 'refuse' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'explode' }] }], ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', time: 2 }] }],
     ['behaviour', { next: [{ call: 'rooms', answer: 'refuse', error: 'invalid_token' }] }],
-    ['settings', { message_id: 'nowhere' }], ['settings', { context: 'nowhere' }],
+    ['settings', { message_id: 'nowhere' }], ['settings', { context: 'nowhere' }], ['settings', { text_limit: 1500 }], ['settings', { html: 'kept' }],
+    ['behaviour', { next: [{ call: 'send_message', answer: 'drop_answer', perform: 'later' }] }],
     ['messages', { thread, files: [{ name: 'a.png', size: -1 }] }], ['messages', { thread, files: [{ name: 'a.png', size: 5, text: 'both' }] }],
   ]) {
     const { status, body } = await control('POST', `prom/${path}`, data);
@@ -619,6 +812,11 @@ test('the lists name a key only by its shop, and are forgotten on request', asyn
   assert.equal((await requests(`?shop=${shop.id}`)).length, 1);
   assert.equal((await control('DELETE', 'log')).status, 204);
   assert.deepEqual([await requests(), await sent()], [[], []]);
+});
+
+test('it closes no connection a test keeps for its next call', async () => {
+  const { headers } = await control('GET', 'status');
+  assert.deepEqual([headers.get('connection'), headers.get('keep-alive')], ['keep-alive', null], 'a time after which it is closed');
 });
 
 // Runs last: over everything the tests above were answered and shown.

@@ -56,7 +56,7 @@ RSpec.describe Inclamo::Meta::CommentRefresh do
     it 'reads nothing and says what stands in the way' do
       without = { 'permission' => token_answer(scopes: MetaAccessStubs::MESSAGING_PERMISSIONS), 'reconnect' => token_answer(is_valid: false) }
       without.each do |problem, answer|
-        Redis::Alfred.scan_each(match: 'inclamo:meta:grants:*') { |key| Redis::Alfred.delete(key) }
+        Redis::Alfred.with { |redis| redis.scan_each(match: 'inclamo:meta:grants:*').to_a }.each { |key| Redis::Alfred.delete(key) }
         stub_grants(answer: answer)
         expect(refresh).to have_attributes(refresh_problem: problem, refreshed_at: be_present)
       end
@@ -527,7 +527,7 @@ RSpec.describe Inclamo::Meta::CommentRefresh do
       not_seen.call
       expect(look(stored_comment(page, '1001_1'), deadline: Inclamo::Meta::Deadline.new(0))).to be(false)
       stub_grants(scopes: MetaAccessStubs::MESSAGING_PERMISSIONS)
-      Redis::Alfred.scan_each(match: 'inclamo:meta:grants:*') { |key| Redis::Alfred.delete(key) }
+      Redis::Alfred.with { |redis| redis.scan_each(match: 'inclamo:meta:grants:*').to_a }.each { |key| Redis::Alfred.delete(key) }
       not_seen.call
     end
 

@@ -249,3 +249,112 @@ RSpec.shared_examples 'a marketplace adapter that reads' do
     end
   end
 end
+
+# What the engine relies on when it sends a reply (Inclamo::Marketplaces::Sending).
+#
+# The spec that uses it defines, besides `connection`:
+#   dialog                 a dialog of the connection (Inclamo::MarketplaceThread);
+#   platform_takes(how)    what the platform does with the next messages: it takes
+#                          them (:message), or answers :wrong_key, :no_right,
+#                          :throttled, :refused, :broken, :nonsense, or nothing
+#                          (:silent);
+#   asked                  how many times it was asked to take one;
+#   shown(unit)            the RemoteMessage it shows for a unit it took, as the
+#                          adapter reads it.
+RSpec.shared_examples 'a marketplace adapter that sends' do
+  include_context 'with no marketplace calls counted'
+
+  let(:values) { Inclamo::Marketplaces::Values }
+  let(:rules) { described_class.rules }
+  let(:sender) { Inclamo::Marketplaces.adapter(connection, purpose: :reply) }
+  let(:text) { "Good day.\nThe size 42 is in stock, and we can send it today." }
+
+  def reply_with(text, *types)
+    files = types.each_with_index.map do |type, n|
+      values::ReplyFile.new(name: "file #{n}", content_type: type, size: 100 + n, url: "https://files.example/#{n}",
+                            opener: ->(&block) { block.call(StringIO.new('x' * (100 + n))) })
+    end
+    values::Reply.new(text: text, files: files)
+  end
+
+  # Within the rules, with a file where the platform takes one.
+  def whole_reply
+    reply_with(text, *(rules.takes_files? ? rules.file_types.first(1) : []))
+  end
+
+  it 'can send' do
+    expect(described_class.replies_not_built?).to be(false)
+    expect(described_class.reopens?).to be(true).or(be(false))
+  end
+
+  it 'cuts a reply into units that lose nothing, in the same way each time, without the network' do
+    long = rules.split ? Array.new(rules.text_limit / 8) { |n| "Sentence #{n}." }.join(' ') : text
+    units = sender.plan(reply_with(long))
+
+    expect(units).to all(be_a(values::Unit))
+    expect(units.map(&:kind) - values::UNIT_KINDS).to be_empty
+    expect(units.map { |unit| Inclamo::Marketplaces::Text.length(unit.text) }).to all(be_between(1, rules.text_limit))
+    expect(units.map(&:text).join(' ').split).to eq(long.split)
+    expect(sender.plan(reply_with(long))).to eq(units)
+    expect(asked).to eq(0)
+  end
+
+  it 'puts each file into one unit, and none before the text' do
+    skip 'the platform takes no files' unless rules.takes_files?
+
+    types = Array.new(rules.files_per_reply || 3) { |n| rules.file_types[n % rules.file_types.size] }
+    reply = reply_with(text, *types)
+    units = sender.plan(reply)
+
+    expect(units.flat_map(&:files)).to match_array(reply.files)
+    expect(units.first.text).to be_present
+    expect(sender.plan(reply_with('', types.first)).flat_map(&:files).size).to eq(1) unless rules.files_need_text
+  end
+
+  it 'delivers each unit by one request and says what the platform made of it' do
+    platform_takes(:message)
+
+    sender.plan(whole_reply).each.with_index(1) do |unit, n|
+      delivery = sender.deliver(dialog, unit)
+
+      expect(delivery).to be_a(values::Delivery)
+      expect(values::DELIVERY_STATES).to include(delivery.state)
+      expect(delivery.external_id).to be_nil.or(be_a(String).and(be_present))
+      expect(asked).to eq(n)
+    end
+  end
+
+  it 'knows each unit again when it is read back, and no other message' do
+    units = sender.plan(whole_reply)
+    prints = units.map { |unit| sender.fingerprint(unit) }
+
+    expect(prints).to all(be_present).and(eq(prints.uniq))
+    expect(units.map { |unit| sender.fingerprint(shown(unit)) }).to eq(prints)
+    expect(sender.fingerprint(shown(units.first).with(text: 'Something else', files: []))).not_to eq(prints.first)
+    expect(sender.fingerprint(shown(units.first).with(text: nil, files: []))).to be_nil
+  end
+
+  # Whether a reply may be sent again hangs on this.
+  {
+    wrong_key: ['Unauthorized', false], no_right: ['Forbidden', false], throttled: ['Throttled', false], refused: ['Refused', false],
+    broken: ['Unavailable', true], silent: ['Timeout', true], nonsense: ['InvalidResponse', true]
+  }.each do |how, (name, unknown)|
+    it "says after #{how.to_s.tr('_', ' ')} that the message #{unknown ? 'may have' : 'has not'} arrived, without its words or the key" do
+      platform_takes(how)
+
+      sender.plan(whole_reply).each do |unit|
+        expect { sender.deliver(dialog, unit) }.to raise_error(an_instance_of(Inclamo::Marketplaces::Error.const_get(name))) { |raised|
+          expect(raised.outcome_unknown?).to be(unknown)
+          expect("#{raised.message} #{raised.inspect} #{raised.cause.inspect}").not_to include(text, *connection.credentials.values)
+        }
+      end
+    end
+  end
+
+  it 'counts every message among the calls of the minute, and asks nothing beyond them' do
+    allow(described_class).to receive(:requests_per_minute).and_return(0)
+
+    expect { sender.deliver(dialog, sender.plan(reply_with(text)).first) }.to raise_error(Inclamo::Marketplaces::Error::OverBudget)
+    expect(asked).to eq(0)
+  end
+end

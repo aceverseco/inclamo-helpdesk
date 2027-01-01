@@ -49,8 +49,11 @@ module WhatsappEventStubs
     %r{\A#{GRAPH}/v[\d.]+/#{channel.provider_config['phone_number_id']}/messages\z}
   end
 
-  # The locks of messages last a day, longer than an example.
+  # The locks of messages last a day, longer than an example. They are looked up
+  # first and deleted then: the Redis of the specs passes keys over when some are
+  # deleted while it goes through more than a hundred.
   def forget_whatsapp_locks
-    ['MESSAGE_SOURCE_KEY::*', 'WHATSAPP_MESSAGE*'].each { |match| Redis::Alfred.scan_each(match: match) { |key| Redis::Alfred.delete(key) } }
+    keys = ['MESSAGE_SOURCE_KEY::*', 'WHATSAPP_MESSAGE*'].flat_map { |match| Redis::Alfred.with { |redis| redis.scan_each(match: match).to_a } }
+    keys.each { |key| Redis::Alfred.delete(key) }
   end
 end

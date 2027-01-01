@@ -53,7 +53,8 @@ import { prom } from './platforms/prom.mjs';
 //                       `call` null for a path the platform does not have and
 //                       `sending` { text, files } for a call that sends a message;
 //     perform(asked, named)      carries it out: { status, body, headers, takes_ms, more,
-//                       message_id, reason }, `reason` when a message was not taken,
+//                       message_id, told_id, reason }, `reason` when a message was not
+//                       taken, `told_id` where the answer may name it by another number,
 //                       `takes_ms` when the bytes of `body` come slowly and `more` for a
 //                       page as long as was asked for, which may have another behind it;
 //     refusal(rule, named), throttled(rule)   the platform's own way to say either;
@@ -65,7 +66,8 @@ export const PLATFORMS = [olx, prom];
 
 // One rule of `behaviour.next`. The first rule that fits a call and has times
 // left meets it: `call` is one of the platform's calls or '*', and `shop`,
-// `thread` and `site` narrow it. `times` is a number (1) or 'always'.
+// `thread` and `site` narrow it, `thread: null` to the calls that name no
+// dialog, such as the reading of a whole list. `times` is a number (1) or 'always'.
 //   refuse       the platform's own refusal, or `status`, with `message`, or
 //                `error`, one of the platform's `refusals`;
 //   throttle     too many requests, wait `retry_after` seconds (on Prom 5; null names no time);
@@ -74,11 +76,15 @@ export const PLATFORMS = [olx, prom];
 //   hold         the call is carried out and its answer comes after `ms`
 //                (60000), or as soon as a new list is given.
 // With `perform: false` the last two do not carry the call out: it was lost on
-// its way, and the connection breaks.
+// its way, and the connection breaks. With `perform: 'late'` they carry it out
+// only after `ms`: for drop_answer that is a message that turns up in its dialog
+// a while after the connection broke. And with `perform: true` a refusal is said
+// of a call that was carried out, as when a gateway in between gave up on it.
 // One dialog the platform does not give is a rule for the call that reads it
 // with its `thread`; a shop that is out altogether is one for '*' with its `shop`.
 const RULE = ['call', 'answer', 'times', 'shop', 'thread', 'site', 'status', 'error', 'message', 'retry_after', 'ms', 'perform'];
 const ANSWERS = ['refuse', 'throttle', 'drop_answer', 'hold'];
+const PERFORM = [true, false, 'late'];
 const LIST_LIMIT = 5_000;
 // The pieces a slow file comes in are so far apart, or closer.
 const PIECE_MS = 500;
@@ -97,7 +103,7 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
   // --- the platforms -----------------------------------------------------------
 
   function ruleFor(place, named) {
-    const fits = (wanted, given) => wanted === undefined || String(wanted) === String(given);
+    const fits = (wanted, given) => wanted === undefined || String(wanted) === String(given ?? null);
     const rule = place.rules.find(
       one => one.left > 0 && (one.call === '*' || one.call === named.call) && ['shop', 'thread', 'site'].every(name => fits(one[name], named[name]))
     );
@@ -124,18 +130,24 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
     const at = new Date(now()).toISOString();
     // Written down as it comes in: a test waits for a call that is still held.
     const entry = keep(place.requests, { at, call, method: asked.method, path: asked.path, query, shop, thread, site, behaviour: rule?.answer ?? null, status: null, more: false, outcome: 'asked' });
-    const message = sending && keep(place.sent, { at, call, shop, thread, site, ...sending, outcome: 'asked', message_id: null, reason: null, answered: false });
+    const message = sending && keep(place.sent, { at, call, shop, thread, site, ...sending, outcome: 'asked', message_id: null, reason: null, answered: false, answered_at: null });
     const settle = answer => {
       if (!message) return;
       if (!answer) message.outcome = 'lost';
       else Object.assign(message, answer.message_id ? { outcome: 'accepted', message_id: answer.message_id } : { outcome: 'refused', reason: answer.reason ?? null });
+      if (answer?.told_id !== undefined) message.told_id = answer.told_id;
+    };
+    const carryOut = async () => {
+      const answer = await plays.perform(asked, named);
+      settle(answer);
+      return answer;
     };
     response.on('close', () => {
       if (!response.writableFinished && entry.outcome !== 'dropped') entry.outcome = 'given_up';
     });
     const finish = async answer => {
       Object.assign(entry, { status: answer.status, more: !!answer.more, outcome: answer.takes_ms ? 'sending' : 'answered' });
-      if (message) message.answered = true;
+      if (message) Object.assign(message, { answered: true, answered_at: new Date(now()).toISOString() });
       say(`${place.platform.key} ${call ?? `${asked.method} an unknown path`}: ${answer.status}, shop ${shop ?? 'none'}`);
       if (!answer.takes_ms) return send(response, answer.status, answer.body, answer.headers);
       await sendSlowly(response, answer);
@@ -145,22 +157,25 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
 
     if (rule?.answer === 'throttle' || rule?.answer === 'refuse') {
       const answer = rule.answer === 'throttle' ? plays.throttled(rule) : plays.refusal(rule, named);
-      settle(answer);
+      if (rule.perform === true) await carryOut();
+      else settle(answer);
       return finish(answer);
     }
-    const answer = rule?.perform === false ? null : await plays.perform(asked, named);
-    settle(answer);
-    if (rule?.answer === 'hold') {
-      entry.outcome = 'held';
-      await heldBack(place, rule.ms);
-      if (response.destroyed) return undefined;
-    }
-    if (rule?.answer === 'drop_answer' || !answer) {
+    const drop = () => {
       entry.outcome = 'dropped';
       say(`${place.platform.key} ${call}: the connection broke, shop ${shop ?? 'none'}`);
-      return request.socket.destroy();
-    }
-    return finish(answer);
+      request.socket.destroy();
+    };
+    const late = rule?.perform === 'late';
+    let answer = null;
+    if (rule?.perform === false) settle(null);
+    else if (!late) answer = await carryOut();
+    if (rule?.answer === 'drop_answer') drop();
+    if (rule?.answer === 'hold') entry.outcome = 'held';
+    if (rule?.answer === 'hold' || late) await heldBack(place, rule.ms);
+    if (late) answer = await carryOut();
+    if (response.destroyed || request.socket.destroyed) return undefined;
+    return answer ? finish(answer) : drop();
   }
 
   // --- the tests' control API --------------------------------------------------
@@ -176,6 +191,7 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
         throw new ControlError(`error is one of ${place.platform.refusals?.join(', ') ?? 'none on this platform'}`);
       }
       const times = rule.times ?? 1;
+      if (rule.perform !== undefined && !PERFORM.includes(rule.perform)) throw new ControlError(`perform is one of ${PERFORM.join(', ')}`);
       if (times !== 'always' && !(Number.isInteger(times) && times > 0)) throw new ControlError("times is a whole number from 1, or 'always'");
       return { ...rule, ms: rule.ms ?? 60_000, left: times === 'always' ? Infinity : times };
     });
@@ -243,6 +259,10 @@ export function createStandIn({ publicUrl, platforms = PLATFORMS, quiet = false,
       });
     });
   });
+  // An idle connection is closed by the client alone. After a stall of the
+  // machine the usual five seconds would be over before a request that waits
+  // already is read, and its caller would get a reset connection.
+  server.keepAliveTimeout = 0;
 
   return { server };
 }

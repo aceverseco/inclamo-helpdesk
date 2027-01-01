@@ -1,4 +1,5 @@
 // What the stand-in and its platforms share (server.mjs).
+import { createHash } from 'node:crypto';
 
 // A control call that asks for something that cannot be: said to the test.
 export class ControlError extends Error {}
@@ -29,6 +30,10 @@ export function seconds(value, name) {
   if (Number.isNaN(at)) throw new ControlError(`${name} is a time such as 2026-12-28T09:30:00Z`);
   return Math.floor(at / 1000);
 }
+
+// A file as the lists and the dialogs tell of it: by its digest a test sees
+// that it is the file it sent, to the last byte.
+export const inShort = ({ name, content_type, bytes }) => ({ name, content_type, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
 
 // A file a test puts in a dialog: { name, content_type, text | base64 | size,
 // said_size, takes_ms, missing, address }. Without a content it is a small real

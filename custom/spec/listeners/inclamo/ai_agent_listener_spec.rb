@@ -168,6 +168,15 @@ RSpec.describe Inclamo::AiAgentListener do
       expect(whatsapp.reload.status).to eq('pending')
     end
 
+    # Meta tells it within seconds.
+    it 'leaves a conversation closed that the agent has resolved' do
+      message = by(bot)
+      whatsapp.update!(status: :resolved)
+      fail_message(message)
+
+      expect(whatsapp.reload).to be_resolved
+    end
+
     it 'is heard of through the job that carries every change of a message' do
       message = by(bot)
       perform_enqueued_jobs(only: EventDispatcherJob) { message.update!(status: :failed, external_error: '131031: Locked') }
@@ -221,6 +230,110 @@ RSpec.describe Inclamo::AiAgentListener do
 
       expect(buyers.reload.status).to eq('open')
       expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    # A marketplace may tell it minutes after the agent has resolved.
+    it 'opens a conversation the agent has resolved meanwhile, once, and counts the wait from then' do
+      messages = Array.new(2) { by(bot) }
+      by(nil, content_attributes: { automation_rule_id: 1 })
+      buyers.update!(status: :resolved, waiting_since: nil)
+      messages.each { |message| refuse(message) }
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil, waiting_since: be_present)
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it 'leaves a resolved conversation closed when somebody has written since' do
+      message = by(bot)
+      since = [create(:message, conversation: buyers, account: account, inbox: shop_inbox, message_type: :incoming, sender: buyers.contact),
+               by(agent), by(nil, content_attributes: { external_echo: true })]
+      since.each do |one|
+        Message.where(id: since).where.not(id: one.id).update_all(private: true)
+        one.update_columns(private: false)
+        buyers.reload.update!(status: :resolved)
+        message.update!(status: :sent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+      end
+    end
+
+    # As a request of `who` closes it.
+    def resolved_by(who)
+      Current.user = who
+      buyers.reload.update!(status: :resolved)
+    ensure
+      Current.reset
+    end
+
+    it 'opens one the agent has closed itself, also where a person had it long before' do
+      message = by(bot)
+      buyers.update!(assignee: agent)
+      resolved_by(agent)
+      buyers.reload.update!(status: :pending)
+      resolved_by(bot)
+      refuse(message)
+
+      expect(buyers.reload.status).to eq('open')
+      expect(buyers.additional_attributes).to include('inclamo_resolved_by' => 'AgentBot')
+    end
+
+    describe 'after a person has closed the conversation' do
+      it 'leaves it closed when that person had taken it' do
+        message = by(bot)
+        buyers.update!(status: :open, assignee: agent)
+        resolved_by(agent)
+        refuse(message)
+
+        expect(buyers.reload).to be_resolved
+        expect(Rails.configuration.dispatcher).not_to hand_overs
+      end
+
+      it 'leaves it closed also when nobody had it, or when it was closed by itself in the hands of a person' do
+        message = by(bot)
+        resolved_by(agent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+
+        buyers.update!(status: :open, assignee: agent)
+        buyers.update!(status: :resolved)
+        message.update!(status: :sent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+      end
+
+      it 'leaves it closed when the next reply of the agent fails' do
+        first, second = Array.new(2) { by(bot) }
+        resolved_by(bot)
+        refuse(first)
+        expect(buyers.reload.status).to eq('open')
+
+        resolved_by(agent)
+        refuse(second)
+        expect(buyers.reload).to be_resolved
+        expect(Rails.configuration.dispatcher).to hand_overs.once
+      end
+
+      it 'leaves the conversation of a blocked customer closed' do
+        message = by(bot)
+        buyers.mute!
+        refuse(message)
+
+        expect(buyers.reload).to be_resolved
+      end
+    end
+
+    it 'writes down who closed a conversation in the inbox of an external channel only' do
+      [buyers, conversation].each do |one|
+        Current.user = agent
+        one.update!(status: :resolved)
+        Current.reset
+      end
+
+      expect(buyers.reload.additional_attributes).to include('inclamo_resolved_by' => 'User')
+      expect(conversation.reload.additional_attributes).not_to have_key('inclamo_resolved_by')
+      buyers.update!(status: :open)
+      buyers.update!(status: :resolved)
+      expect(buyers.reload.additional_attributes).not_to have_key('inclamo_resolved_by')
     end
 
     it "changes nothing for a private note, a person's message and a message of another bot" do

@@ -34,6 +34,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [macro-order-actions](macro-order-actions/spec.md)
 - [marketplace-connection](marketplace-connection/spec.md)
 - [marketplace-inbound](marketplace-inbound/spec.md)
+- [marketplace-replies](marketplace-replies/spec.md)
 - [meta-comment-access](meta-comment-access/spec.md)
 - [meta-comment-actions](meta-comment-actions/spec.md)
 - [meta-comment-agent](meta-comment-agent/spec.md)

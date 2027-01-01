@@ -6,10 +6,11 @@
 // the stack of e2e/marketplaces that only its tests know: its second account and
 // the helpdesk process that offers no platform. And what those tests do in the
 // helpdesk: connecting a shop, its row and form on the settings page, its
-// conversations, and the stand-in AI agent of e2e/stand-in-agent.
-import { randomBytes } from 'node:crypto';
+// conversations and the replies in them, and the stand-in AI agent of
+// e2e/stand-in-agent.
+import { createHash, randomBytes } from 'node:crypto';
 import { expect } from '@playwright/test';
-import { photoBytes, standIn } from './agent.mjs';
+import { fromAgent, messagesOf, photoBytes, standIn } from './agent.mjs';
 import { eventually, signIn } from './helpdesk.mjs';
 
 const helpdeskUrl = () => process.env.HELPDESK_URL || 'http://helpdesk:3000';
@@ -46,8 +47,9 @@ const queryOf = wanted => new URLSearchParams(Object.entries(wanted).filter(([, 
 
 // One platform of the stand-in. The fields each call takes are described in
 // e2e/stand-in-marketplaces/platforms/<key>.mjs, the rules of `next` in server.mjs.
-// `listing` tells a call that asks what is new in the whole shop.
-export const marketplace = (key, { listing } = {}) => {
+// `listing` tells a call that asks what is new in the whole shop, and `lists` is
+// the rule for those calls: { call }, and what else narrows it to them.
+export const marketplace = (key, { listing, lists } = {}) => {
   const platform = {
     // A key nobody has yet, invented.
     newKey: () => `e2e-${key}-${randomBytes(16).toString('hex')}`,
@@ -73,6 +75,12 @@ export const marketplace = (key, { listing } = {}) => {
     correct: (id, text) => control('PATCH', `${key}/messages`, { id, text }),
     // The dialog as it stands on the platform: [{ id, author, type, text, files, written_at, read }].
     dialog: async (thread, wanted = {}) => (await control('GET', `${key}/messages?${queryOf({ thread, ...wanted })}`)).messages,
+    // What the buyer has before him there, in order, each message as its author,
+    // its text and the names of its files, of the two what it has:
+    // ['shop', 'Here it is.'], ['shop', ['box-front.png']].
+    lines: async (thread, wanted) => (await platform.dialog(thread, wanted)).map(({ author, text, files }) => [author, text, files.length ? files.map(file => file.name) : null].filter(part => part !== null)),
+    // Returns when the dialog has exactly these lines.
+    shows: (thread, expected, timing = WAIT) => eventually(() => platform.lines(thread), lines => JSON.stringify(lines) === JSON.stringify(expected), timing),
     // How the next calls are met; without a rule, as usual again, and what is
     // held is let go.
     next: (...rules) => control('POST', `${key}/behaviour`, { next: rules }),
@@ -93,12 +101,28 @@ export const marketplace = (key, { listing } = {}) => {
       const { length } = await platform.readings(shopId);
       return (await eventually(() => platform.readings(shopId), list => list.length > length + times, { timeout, every: 250 })).slice(length);
     },
+    // From now until the next `next`, the helpdesk learns nothing new of the shop
+    // by itself, and a call for one dialog is answered as ever: what is written
+    // meanwhile is there before the helpdesk's next reply and is not known to it.
+    // Returns when the reading before that is over. `rules` are for other calls.
+    unread: async (shopId, ...rules) => {
+      const { length } = await platform.readings(shopId);
+      await platform.next(...rules, { ...lists, shop: shopId, answer: 'refuse', status: 503, times: 'always' });
+      await eventually(() => platform.readings(shopId), list => list.slice(length).some(({ status }) => status === 503), { ...WAIT, every: 250 });
+    },
+    // The readings of one dialog alone, the oldest first: { at, status, behaviour,
+    // outcome }. The helpdesk makes one of its own accord when a dialog gets its
+    // conversation, so a test counts from the reply on.
+    looks: async thread => (await platform.requests({ thread })).filter(({ call, method }) => method === 'GET' && call !== 'file'),
   };
   return platform;
 };
 
 // A reading of Prom asks for the history of all dialogs since a time, page by page.
-export const prom = marketplace('prom', { listing: ({ call, thread }) => call === 'messages_history' && !thread });
+export const prom = marketplace('prom', {
+  listing: ({ call, thread }) => call === 'messages_history' && !thread,
+  lists: { call: 'messages_history', thread: null },
+});
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
@@ -309,11 +333,13 @@ export async function reportOf(api, inboxId) {
 
 // The stand-in AI agent answers in these inboxes from now on, and new
 // conversations there begin as Pending. A quiet one takes its turns and does
-// nothing in them. `standIn` of e2e/lib/agent.mjs tells what it was sent and
+// nothing in them; with `answers`, the rules of `standIn.answers`, it says what
+// the test gives. `standIn` of e2e/lib/agent.mjs tells what it was sent and
 // the turns it took; what it reads is agentReads.
-export async function connectAgent(api, inboxIds, { quiet = true } = {}) {
+export async function connectAgent(api, inboxIds, { answers = [], quiet = answers.length === 0 } = {}) {
   await disconnectAgent(api);
   await standIn.quiet(api.accountId, quiet);
+  await standIn.answers(api.accountId, ...answers);
   const paired = await api.post('/inclamo/ai/connection', { connection_code: await standIn.pairingCode(), inbox_ids: inboxIds });
   expect(paired.status, JSON.stringify(paired.body)).toBe(201);
   return standIn.connection(api.accountId);
@@ -322,11 +348,95 @@ export async function connectAgent(api, inboxIds, { quiet = true } = {}) {
 export async function disconnectAgent(api) {
   if ((await api.get('/inclamo/ai/connection')).body.connected) await api.delete('/inclamo/ai/connection');
   await standIn.quiet(api.accountId, false);
+  await standIn.answers(api.accountId);
+  // What an earlier test left waiting: said now, it is refused.
+  await standIn.release();
 }
+
+// Returns when the AI agent has an answer ready in the conversation and holds it
+// (`hold` of its rules). What is done now comes before it; `agentSpeaks` lets it go.
+export const agentHolds = conversationId => eventually(() => standIn.held(conversationId), list => list.length > 0, { ...WAIT, every: 250 });
+
+// Lets go of what it holds, and answers what the helpdesk said: 201 when it took
+// the reply, 409 when the team had the conversation already.
+export async function agentSpeaks(conversationId) {
+  const { length } = await standIn.replied(conversationId);
+  await standIn.release();
+  return (await eventually(() => standIn.replied(conversationId), list => list.length > length, { ...WAIT, every: 250 })).at(-1);
+}
+
+// The AI agent's messages in the conversation, once there are `count` of them.
+export const agentMessages = (api, conversationId, count = 1) =>
+  eventually(async () => (await messagesOf(api, conversationId)).filter(fromAgent), list => list.length >= count, WAIT);
 
 // What the agent reads of a conversation: the answer of GET .../messages.
 export async function agentReads(api, conversationId) {
   const { status, body } = await standIn.read(conversationId, undefined, api.accountId);
   expect(status, JSON.stringify(body)).toBe(200);
   return body;
+}
+
+// --- Replies --------------------------------------------------------------------------
+
+// Files a person attaches: { name, content_type, bytes }. `asSent` is one as
+// `prom.sent` and `prom.dialog` tell of it, to the last byte.
+export const pictureFile = (name = 'box-front.png', side = 'front') => ({ name, content_type: 'image/png', bytes: photoBytes(side) });
+export const pdfFile = (name = 'invoice.pdf') => ({ name, content_type: 'application/pdf', bytes: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n') });
+export const asSent = ({ name, content_type, bytes }) => ({ name, content_type, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+
+// The person `api` is signed in as writes in a conversation, past the page: the
+// message as the helpdesk made it, which has not left yet.
+export async function replyAs(api, conversationId, { text, files = [], note = false }) {
+  const form = new FormData();
+  if (text !== undefined) form.append('content', text);
+  form.append('private', String(note));
+  files.forEach(({ name, content_type: type, bytes }) => form.append('attachments[]', new Blob([bytes], { type }), name));
+  const response = await fetch(`${helpdeskUrl()}/api/v1/accounts/${api.accountId}/conversations/${conversationId}/messages`, { method: 'POST', headers: api.headers, body: form });
+  const answer = await response.text();
+  expect(response.status, answer).toBe(200);
+  return JSON.parse(answer);
+}
+
+// The same from the reply box of the conversation `page` has open, turned to
+// replies or to private notes first.
+export async function replyOn(page, { text, files = [], note = false }) {
+  const box = page.locator('.reply-box');
+  const editor = box.locator('.ProseMirror').first();
+  await expect(editor).toBeEditable(WAIT);
+  // Changing between a reply and a note clears the files, so it comes first.
+  await box.getByRole('tab', { name: note ? 'Private Note' : 'Reply', exact: true }).click();
+  if (text !== undefined) await editor.fill(text);
+  // One after another: files chosen together are taken in the order they were read in.
+  for (const { name, content_type: mimeType, bytes } of files) {
+    await page.locator('#conversationAttachment').setInputFiles({ name, mimeType, buffer: bytes });
+    await expect(box).toContainText(name);
+  }
+  const answered = page.waitForResponse(response => response.request().method() === 'POST' && /\/conversations\/\d+\/messages$/.test(new URL(response.url()).pathname), WAIT);
+  await box.getByRole('button', { name: note ? /^Add note/i : /^Send/ }).click();
+  const response = await answered;
+  expect(response.status()).toBe(200);
+  return response.json();
+}
+
+// A message as the helpdesk has it now, and once its reply has come to an end:
+// all of it left (it has the platform's number then) or it failed. Until then it
+// reads "sent", as every message of Chatwoot does while a channel works.
+export const messageNow = async (api, { id, conversation_id: conversationId }) => (await messagesOf(api, conversationId)).find(message => message.id === id);
+export const settled = (api, message, timing = WAIT) => eventually(() => messageNow(api, message), now => now.status === 'failed' || Boolean(now.source_id), timing);
+
+// Why a message did not arrive, in the helpdesk's words.
+export const reasonOf = message => message.content_attributes?.external_error;
+
+// A message on the page; its failure as a person comes to read it; and Retry.
+export const bubbleOf = (page, message) => page.locator(`#message${message.id}`);
+export async function failureOn(page, message, reason) {
+  const bubble = bubbleOf(page, message);
+  await expect(bubble).toContainText('Failed to send', WAIT);
+  await bubble.locator('.i-lucide-alert-triangle').hover();
+  await expect(bubble.getByText(reason, { exact: true })).toBeVisible();
+}
+export async function retryOn(page, message) {
+  const answered = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/messages/${message.id}/retry`), WAIT);
+  await bubbleOf(page, message).locator('button', { has: page.locator('.i-lucide-refresh-ccw') }).click();
+  expect((await answered).status()).toBe(200);
 }

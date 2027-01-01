@@ -11,14 +11,15 @@ knows two platforms, and on both of them buyers write to the seller:
 
 The behavior is described in
 [behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
-[behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md) and
+[behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md),
+[behavior/marketplace-replies/spec.md](behavior/marketplace-replies/spec.md) and
 [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md).
 
-**Messages come in from Prom.ua only, and replies do not leave yet.** An OLX
-account can be connected, and its chats do not come in yet. A reply written in
-an inbox of either does not reach the buyer: it is marked failed, with the reason.
-Until a later version adds both, keep the setting of section 1 empty on an
-installation people work in, and answer in the marketplace's own cabinet.
+**On Prom.ua messages come in and replies leave. On OLX neither works yet**: an
+account can be connected, its chats do not come in, and a reply written in its
+inbox does not reach the buyer. It is marked failed, with the reason. Until a later
+version adds both, leave `olx` out of the setting of section 1 on an installation
+people work in, and answer in OLX itself.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
@@ -40,6 +41,17 @@ is ignored, and the log says so once; so is `olx` while the application of
 section 11 is not entered. After changing the variable create the containers anew,
 as [install.md](install.md) shows; `restart` would keep the old value.
 
+**Offer `prom` only after you have tried it with a shop.** The channel is built
+after Prom's documentation and tested against a stand-in for Prom (section 13), not
+against a live shop, and that documentation leaves things open. So name `prom` on an
+installation for trying first, or where nobody will connect a shop meanwhile. Connect
+one shop whose owner knows of the trial, let somebody of yours write to it as a buyer,
+and answer. Send a text, a picture, a PDF, and a text with a link and a phone number;
+then switch the chat off in the Prom cabinet and send one more, which has to fail
+with Prom's reason. Each reply has to be in the dialog on Prom once, unchanged, and in
+the helpdesk once, also some minutes later. If something is not so, take `prom` off
+the setting again and disconnect the shop.
+
 The setting is for the whole installation: every account on it is offered the
 same platforms. **Settings, Marketplaces** is in the menu of administrators
 while the setting names a platform, or while a shop is connected somewhere on
@@ -58,13 +70,14 @@ sign in again or disconnect them.
 - **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
   `/api/v1`, and the addresses Prom gives for the files of messages, which may be
   on other hosts; for OLX `https://www.olx.ua`. The helpdesk waits ten seconds at
-  most for an answer, and twelve for all it asks when a seller comes back from OLX.
+  most for an answer, sixty when it sends a file, and twelve for all it asks when a
+  seller comes back from OLX.
 - **An address of yours** only for OLX, which sends the seller's browser back to
   the helpdesk (section 11). No platform calls the helpdesk itself.
 - **The worker (Sidekiq)**, with its schedule. The platforms do not call the
   helpdesk when somebody writes, so a job asks them. Without a running worker no
-  message comes in, and nothing on the page says so. How much that costs with
-  many shops: [scaling.md](scaling.md).
+  message comes in and no reply leaves, and nothing on the page says so. How much
+  that costs with many shops: [scaling.md](scaling.md).
 - **The right time on the server.** What was written from two minutes before the
   connection on counts as new, by the helpdesk's clock. Where that clock is more
   than two minutes ahead, messages of the first minutes are taken for past ones
@@ -87,10 +100,11 @@ comes back with is used once and not kept, and all three are out of the same
 places as a key.
 
 For each dialog: the platform's numbers of the dialog, the buyer and the
-messages, the order or product it is about, and how far it was read. Texts, names
-and phones are only where the helpdesk has them for every channel: in the
-conversation and the contact. Files of messages are copied to the installation's
-attachment storage.
+messages, the order or product it is about, and how far it was read; for each reply
+a fingerprint of its parts, by which they are known again on the platform, and what
+the platform said of them. Texts, names and phones are only where the helpdesk has
+them for every channel: in the conversation and the contact. Files of messages are
+copied to the installation's attachment storage.
 
 Disconnecting a shop erases its key and the fingerprint. The rest stays with the
 inbox, so that the shop can come back to it. Deleting the inbox, or the account,
@@ -145,7 +159,8 @@ When the form refuses, nothing was made, and what you typed is still there:
 Two things the check cannot see on Prom.ua:
 
 - **Whether the key may write.** A key with the right to read only is accepted,
-  and would show itself only when a reply is sent. Choose "read and write".
+  and shows itself only when a reply is sent: the reply fails and names the right
+  (section 10). Choose "read and write".
 - **Whose key it is, while the shop has few dialogs.** Prom names the shop only
   inside its dialogs, and the helpdesk is sure of it once at least two buyers
   have written. Until then it recognises the same key, but not another key of a
@@ -238,10 +253,96 @@ Deleting the inbox under Settings, Inboxes deletes its conversations and ends
 the connection. The shop can then be connected anew, with a new inbox. The
 helpdesk deletes an inbox in the background, so this may take a moment.
 
-## 10. Who writes first
+## 10. Answer a buyer
 
-Only the buyer. A dialog begins on the marketplace, so the inbox is not offered
-when somebody starts a new conversation from a contact.
+Only the buyer writes first. A dialog begins on the marketplace, so the inbox is not
+offered when somebody starts a new conversation from a contact.
+
+Answer in the conversation, as in any other inbox. The reply goes to the same dialog
+on the platform: its text first, then each file as a message of its own. Private notes
+stay in the helpdesk. The answers you still give in the platform's cabinet come in as
+section 6 says.
+
+**What Prom.ua takes.** Messages of up to 2,000 characters, and files in JPG, PNG or
+PDF of up to 10 MB each. A longer text leaves as several messages, split between
+sentences. Bold and italic made in the reply box arrive as the words alone, and every
+other sign as it was typed. Links and phone numbers are sent, because Prom's
+documentation does not forbid them; if Prom refuses one, its reason is shown.
+
+**The whole reply is checked before any of it leaves.** With a file the platform does
+not take the text stays here too. The helpdesk does not change what a person wrote: it
+does not send the reply, and says why.
+
+**When the platform does not say whether it took a reply**, the helpdesk does not send
+it again. It looks for the reply in the dialog after 15, 45 and 120 seconds. Meanwhile
+the message looks sent, as every message does while it is on its way; if it is not
+there after the last look, it is marked failed. A platform may show a text or a picture
+otherwise than it was sent. So where the dialog holds a message of the shop from that
+moment that the helpdesk does not know, it says that it could not check, and Retry does
+not send the reply either.
+
+**When the helpdesk itself was stopped** before a reply began to leave, the reply
+leaves once it runs again. Where the reply was lost with the stop, it is marked failed
+some five minutes later. Press Retry.
+
+**Texts nobody types**: the greeting and the out-of-office text of the inbox and the
+account's text for conversations resolved by themselves go to buyers on Prom.ua, where
+nothing forbids them. A satisfaction survey is never sent on a marketplace, also when
+it is on for the inbox.
+
+**An AI agent**, where it answers the inbox, keeps to the same rules. Its text is made
+plain, and loses what the platform does not allow. Before its reply leaves, the dialog
+is read once more: when the shop has answered on the platform meanwhile, the reply is
+not sent. A reply of the AI agent that did not arrive gives the conversation to the team,
+also when the AI agent has resolved it meanwhile and nobody has written since. What a
+person has closed stays closed.
+
+### Why a reply failed
+
+A reply that did not arrive is marked "Failed to send". Hold the pointer over the mark to
+read the reason. **Retry** beside it sends only what has not arrived, and after an
+answer that was lost it looks into the dialog first. Nothing is sent later by itself: a
+person decides, because the dialog may have gone on. The reasons are in the language of
+the account. Where a part of the reply has arrived, the reason says how many parts did,
+in place of "was not sent" or "Nothing was sent".
+
+| The reason | What to do |
+| --- | --- |
+| The shop is not connected, so the reply was not sent. | An administrator connects it again, or enters a new key (sections 7 and 9). Then press Retry. |
+| The key may not send messages. Open "…" in the cabinet. Or: … does not let this shop send messages. | Open "Chat: read and write" for the key in the Prom cabinet (section 4), then press Retry. The key stays the same. Where the reason names no right, look in the cabinet at what the key, and the shop, may do. |
+| … takes only … up to … MB, or: does not take the file "…", or: the file "…" is too large. Nothing was sent. | Write the reply anew with the file in one of the types named, or a smaller one. The type is told by what is in the file: a new ending of its name changes nothing. |
+| A file of this reply could not be read. | Attach the file again in a new reply. If it happens again, tell the operator: the installation's storage does not give the file. |
+| … cannot show a message of this kind. | A form, a card or a set of buttons, which a program or an automation sent. Write it as text. |
+| Nothing is left to send. | The text had only signs or addresses that do not go to the platform. It is said of texts of an AI agent or an automation. Write to the buyer yourself. |
+| … refused the reply: … Or: … refused the reply and did not say why. | The words after the colon are the platform's. On Prom.ua "Chat is disabled" means that the chat is switched off in the shop's settings there. Put right what they name, then press Retry. Where the platform did not say why, look at the dialog in the cabinet. |
+| … asks us to slow down, so the reply was not sent. | Press Retry after a minute, or after the time that is named. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
+| … does not answer, so the reply was not sent. | Nothing has left. Press Retry in a few minutes. |
+| The reply is not in the dialog. You can send it again. | The reply was lost on the way: the connection broke, or the helpdesk was stopped. Press Retry. |
+| We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. Where another reason stands before it, such as "The shop is not connected.", that kept us from looking: put it right first. If the shop is read before that and the reply is found, the message turns to sent by itself. |
+| … of … parts were sent. Sending again sends the rest. | It stands after one of the other reasons, which is that of the part that failed. Put that right and press Retry; the buyer does not get the first parts twice. |
+| … of … parts were sent. Send the rest as a new reply. | The part that failed cannot leave as it is, for the reason before it: a file that could not be read, for one. Send what is missing in a new reply; Retry would fail in the same way. |
+| A part of this reply was sent before, and the rest no longer fits it. | The rules of the platform changed between two attempts. See in the cabinet what arrived, and write the rest as a new reply. |
+| This dialog is not found on … | The conversation was not begun by a buyer on the platform, or the platform no longer has the dialog. Look in the cabinet. |
+| The shop has already answered on …, so the AI agent's reply was not sent. | Nothing: the answer from the cabinet is in the conversation, and the conversation is yours. |
+| We could not read the dialog on …, so the AI agent's reply was not sent. | The conversation is yours. Read the dialog in the cabinet if its last messages are missing here, and answer. |
+| Replies do not leave for … from here yet. | That is OLX in this version. Answer in OLX itself. |
+| The reply could not be sent to … | Something went wrong in the helpdesk itself. Press Retry in a minute; if it fails again, ask the operator to look into the worker's log. |
+| … does not take this reply as it is, so it was not sent. | A rule of the platform this version has no words for. Make the reply simpler: a short text without files. |
+
+Other marketplaces have rules Prom.ua does not have, and reasons for them. They are here
+for the platforms of later versions; a shop on Prom.ua never gets them:
+
+| The reason | What to do |
+| --- | --- |
+| … does not allow "…". | The platform allows no links, no contacts, or not this sign. Change the fragment that is named, in a new reply. |
+| … takes only one message of up to … characters. | Make the text shorter. |
+| … takes no files here, or: takes only text here. | Send the text alone. |
+| … takes a file only together with a text. | Add a few words to the file. |
+| Files in one reply: … at most. | Send the rest in another reply. |
+| The dialog is closed on … | Nobody can write in it any more. The buyer has to begin another. |
+| … takes no automatic texts. | Nothing, or write to the buyer yourself. |
+| … blocked this reply. Write a new text. | The platform took the reply and its check did not let it through. Retry does not help: write it in other words. |
+| … does not accept this helpdesk's application. | It is not about your shop: tell the operator (section 11). |
 
 ## 11. OLX: the application of your installation
 
@@ -335,12 +436,12 @@ one does not, its administrator signs in again (section 12).
 3. OLX brings you back. The helpdesk reads the account and its chats, and only when
    both could be read does it make anything.
 
-The new inbox is called "OLX · *name of the OLX account*". All that sections 5, 7
-and 8 say about members, the AI agent, disconnecting, deleting and who writes first
-holds for it too. There is no key and no last day to enter: the helpdesk renews
-the access by itself whenever it needs it. An access that is not renewed for thirty
-days ends, and the seller has to sign in again. This version does not read the chats
-yet, so that will happen to every account connected with it.
+The new inbox is called "OLX · *name of the OLX account*". All that sections 5 and 9
+say about members, the AI agent, disconnecting and deleting holds for it too, and
+only the buyer writes first there as well. There is no key and no last day to enter:
+the helpdesk renews the access by itself whenever it needs it. An access that is not
+renewed for thirty days ends, and the seller has to sign in again. This version does
+not read the chats yet, so that will happen to every account connected with it.
 
 Come back within thirty minutes and in the same browser. When nothing was
 connected, the page says why, and you can start again there:
@@ -365,8 +466,9 @@ side, so remove the application in the settings of the OLX account as well.
 ## 13. Testing without a marketplace
 
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
-`e2e/tests/marketplace-inbound.spec.mjs` and `e2e/tests/olx-connection.spec.mjs`,
-one test per scenario of the behavior contracts) run on a stack without a store
+`e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`
+and `e2e/tests/olx-connection.spec.mjs`, one test per scenario of the behavior
+contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
 documentation says. There a shop is read every few seconds, and what is tried

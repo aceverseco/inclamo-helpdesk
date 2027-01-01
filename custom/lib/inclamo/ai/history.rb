@@ -9,8 +9,8 @@ module Inclamo
     # channel's own (Inclamo::ExternalChannels), "tiktok_shop" for a TikTok
     # Shop conversation (docs/ai-connector.md §5.5), "whatsapp" for one of a
     # WhatsApp number (§5.7), else nil. A channel may add facts of its own: a
-    # marketplace's says who is on the other side and what the dialog is about
-    # (§5.8).
+    # marketplace's says who is on the other side, what the dialog is about and
+    # what a reply may hold (§5.8).
     class History
       WHATSAPP = 'whatsapp'
       DEFAULT_LIMIT = 30

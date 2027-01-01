@@ -29,6 +29,15 @@ RSpec.describe Inclamo::Marketplaces::Adapter do
     expect([reads, Class.new(reads)]).to all(have_attributes(reading_not_built?: false))
   end
 
+  it 'cannot send until it has a way to deliver' do
+    can = Class.new(described_class) { def deliver(_thread, _unit) = nil }
+
+    expect(described_class).to have_attributes(replies_not_built?: true, reopens?: false)
+    expect([can, Class.new(can)]).to all(have_attributes(replies_not_built?: false))
+    expect { adapter.plan(nil) }.to raise_error(NotImplementedError)
+    expect { adapter.deliver(nil, nil) }.to raise_error(NotImplementedError)
+  end
+
   it 'answers for no platform' do
     %i[key title counterpart credential_fields rules requests_per_minute].each do |fact|
       expect { described_class.public_send(fact) }.to raise_error(NotImplementedError)

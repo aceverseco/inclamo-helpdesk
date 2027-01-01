@@ -277,6 +277,22 @@ RSpec.describe Inclamo::Marketplaces::Poll do
   describe 'a dialog that fails' do
     before { %w[101:7 101:8].each { |id| market.write(id, id) } }
 
+    it 'is one the platform does not show whole, when what it shows is known already' do
+      poll
+      market.short = true
+      travel(1.minute)
+      market.write('101:7', 'Shown')
+      poll
+      expect(dialog('101:7')).not_to be_waiting
+
+      market.write('101:8', 'Not shown', at: 2.days.ago)
+      travel(1.minute)
+      poll
+
+      expect(dialog('101:8')).to have_attributes(waiting?: true, failures: 1)
+      expect(shop.reload.problem).to eq('dialog_unreadable')
+    end
+
     it 'waits a minute, then five, then fifteen, and the others go on' do
       market.failures[[:read, '101:7']] = errors::InvalidResponse.new('test answered nonsense')
       waits = Array.new(4) do

@@ -82,6 +82,18 @@ module Inclamo
         120
       end
 
+      # Whether replies do not leave for the platform from here yet: so it is
+      # while the adapter has no `deliver`.
+      def self.replies_not_built?
+        instance_method(:deliver).owner == Adapter
+      end
+
+      # Whether a reply may open a closed dialog again. `deliver` is then asked
+      # also for one that is known as closed, and has the last word.
+      def self.reopens?
+        false
+      end
+
       # The channel the AI agent is told.
       def self.channel(_site)
         key
@@ -96,8 +108,8 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # When to look at a reply whose fate is :unknown or :waiting, in seconds
-      # after it left.
+      # When to look at a reply whose fate is :unknown, or that is :waiting for
+      # the platform's verdict, in seconds after it left.
       def self.settle_after(_state)
         [15, 45, 120]
       end
@@ -149,7 +161,8 @@ module Inclamo
 
       # Reading: everything written in the dialog at or after `since`. `thread`
       # is the engine's row of the dialog, of which only `site`, `kind` and
-      # `external_id` are the adapter's concern.
+      # `external_id` are the adapter's concern. A platform that does not show
+      # all it has says so (`short`): what is not found there may still be there.
       def read(_thread, since:)
         raise NotImplementedError
       end
@@ -160,19 +173,25 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # [Unit]: a reply in the order its parts leave.
+      # [Unit]: a Reply in the order its parts leave, each by one `deliver`. It
+      # is within `rules` already. Refused, with a symbol, is for a rule that
+      # only the platform has. Nothing is asked of the platform, and the same
+      # reply is always cut in the same way: what has left is known by its place.
       def plan(_reply)
         raise NotImplementedError
       end
 
-      # Delivery of one Unit.
+      # Delivery of one Unit. An error whose outcome is unknown says that the
+      # platform may have it: then it is looked for and not sent again. After any
+      # other error it is certain that nothing left. ThreadClosed, NotFound: the
+      # dialog takes no message, or there is none.
       def deliver(_thread, _unit)
         raise NotImplementedError
       end
 
-      # How our own message is known when it is read back: a digest of its text
-      # with the whitespace squeezed, or of its files' names and sizes. Nil for
-      # a message with neither.
+      # How our own message is known when it is read back, given a Unit or a
+      # RemoteMessage: a digest of its text with the whitespace squeezed, or of
+      # its files' names and sizes. Nil for a message with neither.
       def fingerprint(message)
         text = message.text.to_s.squish
         said = text.presence || Array(message.files).map { |file| [file.name, file.size] }.presence
@@ -219,12 +238,13 @@ module Inclamo
 
       # Http::Answer of one call, or the error its status stands for. Every call
       # of an adapter goes through here, or for a file through #download, and is
-      # counted in the Budget. `right` names what the key must be allowed for it.
-      def request(method, path, query: {}, headers: {}, body: nil, right: nil)
+      # counted in the Budget. `right` names what the key must be allowed for it,
+      # `time_limit` is longer for a call that carries files.
+      def request(method, path, query: {}, headers: {}, body: nil, right: nil, time_limit: Http::TIME_LIMIT)
         uri = URI.parse("#{base_url}#{path}")
         uri.query = URI.encode_www_form(query) if query.present?
         budget.spend!
-        answer = Http.request(method, uri, headers: headers, body: body)
+        answer = Http.request(method, uri, headers: headers, body: body, time_limit: time_limit)
         raise budget.heed(error_for(answer, right)) unless answer.success?
 
         answer

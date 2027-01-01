@@ -66,9 +66,15 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   end
 
   # Everything the platform had shown up to `marker` is filed. What it has
-  # shown since stays to be read.
-  def read!(marker, closed: self.closed)
-    update!(read_marker: marker, closed: closed, failures: 0, read_after: nil)
+  # shown since stays to be read. `messages` are those of the reading the marker
+  # has: what somebody else filed meanwhile is not among them.
+  def read!(marker, closed: self.closed, messages: [])
+    transaction do
+      update!(read_marker: marker, closed: closed, failures: 0, read_after: nil)
+      # rubocop:disable Rails/SkipsModelValidations
+      message_keys.where(external_id: messages.map(&:external_id), counted: false).update_all(counted: true)
+      # rubocop:enable Rails/SkipsModelValidations
+    end
   end
 
   # Not read, or not all of it filed: another try later, while the other
@@ -90,6 +96,28 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # The time of the last message that was filed, or nil.
   def filed_until
     Message.where(id: message_keys.received.select(:chatwoot_message_id)).maximum(:created_at)
+  end
+
+  # From when on its messages are to be asked for, so that nothing is missed that
+  # is not filed yet. A message that is being tried may be older than others
+  # that are filed.
+  def read_from
+    filed_until = self.filed_until if conversation_id && message_keys.tried.none?
+    from = filed_until - Inclamo::Marketplaces::Poll::OVERLAP if filed_until
+    from ||= [created_at, last_message_at].compact.min - Inclamo::Marketplaces::Poll::PAST
+    [from, erased_at].compact.max
+  end
+
+  # Those of these messages the platform has got since the marker the dialog was
+  # last read up to: beside what is not filed yet, a reply of ours, and what was
+  # read before a reply of the AI agent left. All of them, where it was never read.
+  def news(messages)
+    counted = message_keys.where(external_id: messages.map(&:external_id), counted: true).pluck(:external_id).to_set
+    messages.reject { |one| counted.include?(one.external_id) }
+  end
+
+  def news_among(messages)
+    news(messages).size
   end
 
   # When the buyer was erased; nothing written before that is read again.

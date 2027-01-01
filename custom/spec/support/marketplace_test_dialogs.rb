@@ -10,7 +10,8 @@ class Inclamo::Marketplaces::TestDialogs
   # failures   what a call raises: { [:list, 'orders'] => error, [:read, '101:7'] => error, :file => error }
   # meanwhile  what happens while a call is on its way, once: { [:list, 'orders'] => -> { ... } }
   # in_lists   whether a list brings the new messages along
-  attr_accessor :page_size, :in_lists
+  # short      whether a dialog shows less than there is (Reading#short)
+  attr_accessor :page_size, :in_lists, :short
   attr_reader :failures, :meanwhile, :files
 
   def initialize
@@ -18,6 +19,7 @@ class Inclamo::Marketplaces::TestDialogs
     @changes = 0
     @page_size = 100
     @in_lists = false
+    @short = false
     @failures = {}
     @meanwhile = {}
     @files = {}
@@ -67,7 +69,8 @@ class Inclamo::Marketplaces::TestDialogs
 
   def reading(id, since)
     dialog = @dialogs.fetch(id) { raise Inclamo::Marketplaces::Error::NotFound, 'test answered 404' }
-    Values::Reading.new(messages: ordered(dialog).select { |one| one.written_at >= since }, closed: dialog.closed, buyer: dialog.buyer)
+    Values::Reading.new(messages: ordered(dialog).select { |one| one.written_at >= since }, closed: dialog.closed, buyer: dialog.buyer,
+                        short: @short)
   end
 
   def happens(call)

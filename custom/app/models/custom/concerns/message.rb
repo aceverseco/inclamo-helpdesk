@@ -17,10 +17,21 @@ module Custom::Concerns::Message
 
   included do
     before_create :inclamo_take_over_for_person
+    after_create :inclamo_tell_channel_of_reply
     after_create_commit :inclamo_announce_take_over
   end
 
   private
+
+  # A reply that is to leave for another platform (Inclamo::ExternalChannels),
+  # told with its own INSERT: whatever stops the process after it, somebody
+  # knows that the reply was to leave. One with an id of the platform came from
+  # there.
+  def inclamo_tell_channel_of_reply
+    return if private? || source_id.present? || content_type == 'voice_call' || !(outgoing? || template?)
+
+    Inclamo::ExternalChannels.reply_written!(self)
+  end
 
   def inclamo_take_over_for_person
     return unless outgoing? && !private? && sender.is_a?(User)

@@ -34,8 +34,9 @@ module Inclamo
       #   true   nothing of `messages` is left to be filed: each has its key, or
       #          needs none;
       #   false  one of them could not be filed and is to be tried again;
-      #   :more  copying the files took the time there was, or another worker is
-      #          at this dialog: the rest is for the next reading;
+      #   :more  copying the files took the time there was, another worker is at
+      #          this dialog, or a reply of ours is on its way and may be one of
+      #          them: the rest is for the next reading;
       #   nil    the shop was stopped meanwhile.
       def self.call(thread, messages:, buyer:)
         new(thread, messages, buyer).call
@@ -54,6 +55,11 @@ module Inclamo
 
       def call
         return :more unless Untold.tell(@thread)
+
+        # Our own replies among them get their ids first, and count as filed.
+        own = Sending::OwnReplies.new(@thread, @adapter)
+        own.read_back!(@messages)
+        return :more if own.on_its_way?(@messages)
 
         entries = self.entries
         entries.all?(&:settled?) ? nothing_new : copy_and_file(entries)
@@ -114,9 +120,6 @@ module Inclamo
         # to answer in between.
         @answered = entries.any? { |entry| !entry.settled? && new_here?(entry) && entry.from_shop? }
         entries = up_to_the_left(entries)
-        # A reply of ours that is read back is to be known here, before anything
-        # is decided by it: an entry of :shop or :automatic whose fingerprint a
-        # `pending` key of this dialog has is that reply, not another answer.
         standing ? go_on(standing, entries) : begin_anew(entries)
         pass_over_or_leave
       end
