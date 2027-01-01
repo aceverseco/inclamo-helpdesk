@@ -169,6 +169,25 @@ RSpec.describe 'The door of a help center', type: :request do
     end
   end
 
+  it 'has the analytics an administrator added on its own domain alone' do
+    analytics = { 'analytics' => { 'gtm_container_id' => 'GTM-OWN1' } }
+    own.update!(custom_domain: domain, config: analytics)
+    drawn = pages.values_at('its home in a language', 'its search', 'a category', 'an article')
+    seen = -> { [response.status, response.body.include?('GTM-OWN1')] }
+    opened = ->(portal, of) { drawn.map { |page| visit(page, portal: portal, of: of) && seen.call }.uniq }
+    get "/hc/#{own.slug}/articles/#{article.slug}", params: { preview_token: Inclamo::ArticlePreview.token(article) }
+    expect(seen.call).to eq([200, false])
+
+    open_up
+    expect(opened.call(own, article)).to eq([[200, false]])
+    expect(own.reload.analytics).to eq(analytics['analytics'])
+
+    others = create(:portal, config: analytics)
+    expect(opened.call(others, add_article(others))).to eq([[200, true]])
+    host! domain
+    expect(opened.call(own, article)).to eq([[200, true]])
+  end
+
   describe 'a link to look at one article' do
     def preview(token, of: article)
       get "/hc/#{own.slug}/articles/#{of.slug}", params: { preview_token: token }

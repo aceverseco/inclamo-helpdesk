@@ -61,7 +61,7 @@ A website account SHALL have one help center from the start, closed. While it is
 
 ### Requirement: Only the account opens its help center, and a suspension closes it
 
-An administrator SHALL be able to open and close the help center with one switch. Before it opens, a question SHALL name the address and the number of articles; before a site is moved into an open one, a question SHALL say that its pages will be public at once. The help center of a suspended website account SHALL be shown to nobody outside.
+An administrator SHALL be able to open and close the help center with one switch. Before it opens, a question SHALL name the address and the number of articles; before a site is moved into an open one, a question SHALL say that its pages will be public at once. The help center of a suspended website account SHALL be shown to nobody outside. The analytics an administrator added to it SHALL be on its pages on a domain of its own alone, and not at the helpdesk's address.
 
 #### Scenario: The help center is opened
 

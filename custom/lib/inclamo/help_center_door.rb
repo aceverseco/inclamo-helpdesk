@@ -9,6 +9,9 @@ module Inclamo
   # while the account is active. It is asked here for every page, whichever way a
   # help center is found.
   #
+  # The analytics an administrator added to it are on the pages of its own domain
+  # alone, and not at the helpdesk's address.
+  #
   # Every other account's help centers are as Chatwoot serves them, but one whose
   # account is gone: until Chatwoot's job has removed it, nothing says whose it was.
   module HelpCenterDoor
@@ -33,7 +36,11 @@ module Inclamo
     module Pages
       extend ActiveSupport::Concern
 
-      included { prepend_before_action :pass_help_center_door }
+      included do
+        prepend_before_action :leave_out_analytics
+        # The first of all.
+        prepend_before_action :pass_help_center_door
+      end
 
       private
 
@@ -41,15 +48,26 @@ module Inclamo
         closed = help_centers_asked_for.reject { |portal| HelpCenterDoor.open?(portal) }
         return if closed.empty?
 
-        # The team's own look at one article (ArticlePreview), on that article's own
-        # page. Chatwoot looks for the help center no more once it is set.
-        @portal = closed.find { |portal| portal.account&.active? && ArticlePreview.of?(portal, params) } if shows_an_article?
+        # Chatwoot looks for the help center no more once it is set.
+        @portal = closed.find { |portal| previews_an_article_of?(portal) }
         raise ActiveRecord::RecordNotFound unless @portal
       end
 
-      # Only there the article asked for is the one the address names.
-      def shows_an_article?
-        controller_name == 'articles' && action_name == 'show'
+      # The team's own look at one article (ArticlePreview), on that article's own
+      # page: only there the article asked for is the one the address names.
+      def previews_an_article_of?(portal)
+        controller_name == 'articles' && action_name == 'show' && portal.account&.active? && ArticlePreview.of?(portal, params)
+      end
+
+      def leave_out_analytics
+        return unless DomainHelper.chatwoot_domain?(request.host)
+
+        portal = @portal || Portal.find_by(slug: params[:slug])
+        return unless portal && HelpCenterDoor.of_a_website?(portal.account)
+
+        # What is loaded for this request, not what the help center has.
+        portal.config = portal.config.to_h.except('analytics')
+        @portal = portal
       end
 
       # Chatwoot serves the one of the domain for some addresses and the one of
