@@ -4,7 +4,9 @@
 # stack on this machine (its own project, network and volumes, no published
 # port, no workers), and checks that
 #   - the users, conversations and attachments counts match the source,
-#   - every store connection decrypts and a working one reads its store,
+#   - every store connection decrypts and a working one reads its store; a
+#     store that refuses or does not answer is named and fails the test only
+#     when no store at all could be read,
 #   - the objects of the last backup are on the target with the checksums the
 #     backup recorded.
 # Success is written to the status file the health page reads; a failure posts
@@ -96,14 +98,28 @@ done
 step='reading the store connection from the restored database'
 store=$(throwaway run --rm -T --no-deps rails 'exec bundle exec rails runner -' 2>> "$err" <<'RUBY'
 begin
+  read = 0
+  refusals = []
   Inclamo::ShopifyConnection.find_each do |connection|
-    # Raises when the keys of the environment file cannot decrypt the record.
-    connection.client_secret
-    connection.access_token
+    # A credential the keys of the environment file cannot decrypt comes back
+    # as it is stored (Chatwoot keeps support_unencrypted_data on).
+    %w[client_secret access_token].each do |name|
+      stored = connection.read_attribute_before_type_cast(name)
+      raise ActiveRecord::Encryption::Errors::Decryption if stored && connection[name] == stored
+    end
     next if connection.broken?
 
-    Inclamo::Shopify::StoreConnection.new(connection).recheck!
+    begin
+      Inclamo::Shopify::StoreConnection.new(connection).recheck!
+      read += 1
+    rescue Inclamo::Shopify::Error => e
+      # One store that is closed or has removed the app says nothing of the backup.
+      puts "RESTORE_TEST_STORE_NOT_READ #{connection.id} #{e.class}"
+      refusals << e
+    end
   end
+  raise refusals.last if read.zero? && refusals.any?
+
   puts 'RESTORE_TEST_STORE_OK'
 rescue StandardError => e
   # The class only: a message may carry an address or a credential.
@@ -112,6 +128,9 @@ rescue StandardError => e
 end
 RUBY
 ) || true
+while read -r connection reason; do
+  warn "store connection $connection decrypts, but its store was not read: $reason"
+done < <(printf '%s\n' "$store" | sed -n 's/.*RESTORE_TEST_STORE_NOT_READ //p')
 case $store in
   *RESTORE_TEST_STORE_OK*) ;;
   *)

@@ -125,6 +125,8 @@ RSpec.describe 'Instance health', type: :request do
       record(restore_test: 36.days.ago)
 
       expect_failing('restore_test')
+      # deploy/upgrade.sh looks for these very characters in the answer.
+      expect(response.body).to include('"failing":["restore_test"]')
     end
 
     it 'backup and restore_test: the status file is missing' do
