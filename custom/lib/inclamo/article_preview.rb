@@ -12,6 +12,14 @@ module Inclamo
       verifier.generate({ 'id' => article.id, 'account_id' => article.account_id }, purpose: PURPOSE, expires_in: 5.minutes)
     end
 
+    # Whether the request is for an article of that help center with a token for
+    # the same article: it is let in while the help center is closed
+    # (HelpCenterDoor). What is shown is PublicGuard's to decide.
+    def self.of?(portal, params)
+      proof = verifier.verified(params[:preview_token], purpose: PURPOSE) if params[:preview_token].present?
+      proof.present? && portal.articles.exists?(slug: params[:article_slug], id: proof['id'], account_id: proof['account_id'])
+    end
+
     module PublicGuard
       private
 

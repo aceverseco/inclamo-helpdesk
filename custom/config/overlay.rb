@@ -296,6 +296,15 @@ Rails.application.config.to_prepare do
   Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
 end
 
+# Who is let into a help center from outside (Inclamo::HelpCenterDoor): its public
+# pages, by its address here and by a domain of its own, and the chat that names
+# it. None of these has an extension hook of its own; added again after every reload.
+Rails.application.config.to_prepare do
+  Public::Api::V1::Portals::BaseController.include(Inclamo::HelpCenterDoor::Pages)
+  DashboardController.prepend(Inclamo::HelpCenterDoor::OnItsDomain)
+  [WidgetsController, Api::V1::Widget::ConfigsController].each { |controller| controller.prepend(Inclamo::HelpCenterDoor::Widget) }
+end
+
 # A deleted user's mailbox is forgotten where their website account is recorded,
 # and their address where somebody invites them.
 Rails.application.config.to_prepare do

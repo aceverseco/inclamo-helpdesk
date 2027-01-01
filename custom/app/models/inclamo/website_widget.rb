@@ -44,6 +44,9 @@ class Inclamo::WebsiteWidget < ApplicationRecord
     record = find_by(inbox_id: inbox.id)
     return {} unless record
 
+    # The caller's own, with what is loaded of it: a closed help center is none
+    # there (Inclamo::HelpCenterDoor::Widget), and so are the links to its articles.
+    record.inbox = inbox
     Inclamo::WebsiteWidget::Settings.validate!(record.settings, inbox: inbox, check_articles: false, saved: true)
     record.public_config
   rescue Inclamo::WebsiteWidget::Settings::Invalid
