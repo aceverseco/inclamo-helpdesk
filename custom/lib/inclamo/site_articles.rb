@@ -26,6 +26,7 @@ module Inclamo
     # has them, `deleted` by a person.
     def call
       of_site = SiteArticle.where(account_id: @account.id, host: @host)
+      lock_articles(of_site)
       of_site.delete_all unless of_site.joins(article: :portal).exists?
       SiteArticle.where(account_id: @account.id).update_all(position: nil) # rubocop:disable Rails/SkipsModelValidations
       known = of_site.index_by(&:ref)
@@ -33,6 +34,13 @@ module Inclamo
     end
 
     private
+
+    # All of them before any row of ours is written, and in the order Chatwoot's
+    # bulk actions take them in: a person who deletes one or unpublishes several at
+    # this moment comes before or after the move, and neither is refused for it.
+    def lock_articles(of_site)
+      Article.where(id: of_site.select(:article_id)).order(:id).lock.ids
+    end
 
     def make(page, place)
       article = Article.create!(portal: help_center, author: author, status: :published, title: page.title, content: page.content)
@@ -48,8 +56,8 @@ module Inclamo
       result
     end
 
-    # Locked, so that what a person does at this moment comes before or after. One
-    # whose help center was deleted is gone too: Chatwoot removes it a little later.
+    # As it is now that it is locked. One whose help center was deleted is gone too:
+    # Chatwoot removes it a little later.
     def held(row)
       row.article = Article.where(portal_id: Portal.select(:id)).lock.find_by(id: row.article_id)
     end

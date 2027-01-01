@@ -10,6 +10,7 @@ require Rails.root.join('custom/spec/support/at_once')
 # what they made.
 RSpec.describe Inclamo::Provisioning::SitePages do
   include SitePages
+  include ActiveJob::TestHelper
 
   self.use_transactional_tests = false
 
@@ -72,5 +73,46 @@ RSpec.describe Inclamo::Provisioning::SitePages do
     expect(waited).to be(true)
     expect(article.reload.content).to eq('By hand')
     expect(move_of(account).counts).to eq('kept' => 1, 'replaced' => 2)
+  end
+
+  # The site is moved again and held before it writes to the first article it
+  # knows, and the person is at work meanwhile. What came to both of them.
+  def moved_again_while(pages, &person)
+    wish_again(account)
+    one_held(Inclamo::SiteArticle, :digest_of, attempt(JSON.generate(answer(account, pages))), person)
+  end
+
+  describe 'with articles from a move before' do
+    let(:newer) { pages.reverse.map { |page| page.merge(content: 'Newer') } }
+    let(:articles) { pages.map { |page| article_of(account, page[:ref]) } }
+
+    before { described_class.new(account.id, Inclamo::Provisioning::SitePagesPayload.new(JSON.generate(answer(account, pages)))).call }
+
+    it 'lets a person delete one of them, and that one stays deleted' do
+      expect(moved_again_while(newer) { Article.find(articles.first.id).destroy! && 'deleted' }).to eq([true, 'taken', 'deleted'])
+
+      expect(account.articles.order(:id).pluck(:id, :content)).to eq(articles.last(2).map { |article| [article.id, 'Newer'] })
+      move_site(account, newer)
+      expect(move_of(account).counts).to eq('deleted' => 1, 'same' => 2)
+    end
+
+    it 'lets a person unpublish several at once' do
+      unpublish = -> { Article.transaction { Article.where(id: articles).find_each(&:draft!) } && 'unpublished' }
+
+      expect(moved_again_while(newer, &unpublish)).to match([true, 'taken', anything])
+      expect(account.articles.map(&:status)).to all(eq('draft'))
+    end
+  end
+
+  # Chatwoot removes the articles of a help center in a job after it.
+  it 'leaves no article behind when a person deletes the help center meanwhile' do
+    own = move_of(account).portal
+    first, second = perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) do
+      one_held(Inclamo::SiteArticle, :digest_of, attempt(JSON.generate(answer(account, pages))), -> { Portal.find(own.id).destroy! && 'deleted' })
+    end.last(2)
+
+    expect([first, second]).to eq(%w[taken deleted])
+    expect(Article.where(account_id: account.id)).to be_empty
+    expect(move_of(account).portal).to be_nil
   end
 end
