@@ -395,6 +395,19 @@ test('signs the three agent calls, with a new pairing token for every connection
   assert.deepEqual(first.body.body, { contract: 1, state: 'connected', outcome: 'connected', inbox_ids: [3], phone_inbox_id: 12, connected_at: '2026-11-17T10:05:00Z' });
 });
 
+test('signs the three agent calls of an account of a website at its own address, and no other call there', async () => {
+  const first = await control('agent', { account_id: 42 });
+  const status = await control('agent-status', { account_id: 42 });
+  const disconnected = await control('agent-disconnect', { account_id: 42, wrong_signature: true });
+
+  assert.deepEqual([first, status, disconnected].map(answer => answer.body.status), [201, 200, 401]);
+  const path = '/inclamo/provisioning/accounts/42/agent';
+  assert.deepEqual(received.map(entry => [entry.method, entry.path]), [['PUT', path], ['GET', path], ['DELETE', path]]);
+  assert.equal(received[0].raw, '{"contract":2,"service_url":"https://ai.example.test/channels/helpdesk","token":"pairing-token-1"}');
+  assert.equal((await control('erasure', { account_id: 42 })).status, 400);
+  assert.equal(received.length, 3);
+});
+
 test('the switches work on the agent calls too, and its log holds no pairing token', async () => {
   await control('log', null, 'DELETE');
   const refused = await control('agent', { domain: store, wrong_signature: true });
@@ -690,16 +703,37 @@ test('answers about a website account as the test set it, for one, for several a
   assert.deepEqual((await set({ answer: 'contract' })).body, { error: 'accounts_missing' });
 });
 
+test('has a word for the articles and the wish of an active account, and none for what it does not read', async () => {
+  const set = setting => control('website-account', { accounts: [507], ...setting });
+  const article = { id: 7, title: 'Delivery', content: 'We deliver on weekdays.' };
+  const said = async (body, state = 'active') => {
+    const { site_url, articles, move_site } = (await tell(507, state, { body })).body;
+    return [site_url, articles, move_site];
+  };
+
+  assert.deepEqual(await said({ language: 'en', move_site: '2027-01-15T10:00:00Z', articles: [article] }), ['taken', 'taken', 'taken']);
+  assert.deepEqual(await said({ move_site: null, articles: [] }), ['taken', 'taken', 'none']);
+  assert.deepEqual(await said({}), ['taken', undefined, undefined]);
+  assert.deepEqual(await said({ move_site: null, articles: [article] }, 'suspended'), ['taken', undefined, undefined]);
+
+  for (const articles of ['Delivery', [{ id: 7, title: 'Delivery' }], [{ ...article, content: 'я'.repeat(39_993) }]]) assert.equal((await said({ articles }))[1], 'refused');
+  assert.equal((await said({ articles: [{ ...article, content: 'я'.repeat(39_992) }] }))[1], 'taken');
+
+  await set({ articles: 'refused', move_site: null });
+  assert.deepEqual(await said({ move_site: null, articles: [] }), ['taken', 'refused', undefined]);
+});
+
 test('keeps what it was told of website accounts, and no signature', async () => {
   await control('website-accounts', undefined, 'DELETE');
   const requestId = crypto.randomUUID();
-  await tell(506, 'active', { requestId });
+  const articles = [{ id: 7, title: 'Delivery', content: 'We deliver on weekdays.' }];
+  await tell(506, 'active', { requestId, body: { language: 'uk', move_site: created, articles } });
   await tell(506, 'suspended', { key: 'another-secret-0123456789abcdef-0123456789' });
 
   const { requests, held } = await accounts();
   assert.deepEqual(requests.map(({ at, timestamp, request_id, ...entry }) => entry), [
-    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['contract', 'created_at', 'helpdesk_url', 'site_url', 'state'], state: 'active', created_at: created, site_url: 'https://site.example', signed: true, status: 201, outcome: 'created' },
-    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['contract', 'created_at', 'helpdesk_url', 'site_url', 'state'], state: 'suspended', created_at: created, site_url: 'https://site.example', signed: false, status: 401, outcome: 'unauthorized' },
+    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['articles', 'contract', 'created_at', 'helpdesk_url', 'language', 'move_site', 'site_url', 'state'], state: 'active', created_at: created, site_url: 'https://site.example', language: 'uk', move_site: created, articles, signed: true, status: 201, outcome: 'created' },
+    { account_id: 506, path: '/helpdesk/accounts/506', fields: ['contract', 'created_at', 'helpdesk_url', 'site_url', 'state'], state: 'suspended', created_at: created, site_url: 'https://site.example', language: null, move_site: null, articles: null, signed: false, status: 401, outcome: 'unauthorized' },
   ]);
   assert.equal(requests[0].request_id, requestId);
   assert.equal(JSON.stringify(requests).includes('sha256='), false);

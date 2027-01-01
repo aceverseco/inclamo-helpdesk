@@ -86,9 +86,11 @@ test.describe('Every website account is told to the store app', () => {
     expect(more).toEqual([]);
     expect(request).toMatchObject({
       path: `/helpdesk/accounts/${oak.accountId}`, signed: true, state: 'active', site_url: `https://${website('oak')}`, outcome: 'created',
+      // Nothing is written yet, and the site is to be moved (`website-account-agent-connection`).
+      language: 'uk', articles: [], move_site: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/),
     });
     // Nothing of the person, and no name of the account.
-    expect(request.fields).toEqual(['contract', 'created_at', 'helpdesk_url', 'site_url', 'state']);
+    expect(request.fields).toEqual(['articles', 'contract', 'created_at', 'helpdesk_url', 'language', 'move_site', 'site_url', 'state']);
     expect(request.created_at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     const createdAt = Date.parse(request.created_at);
     expect(createdAt).toBeGreaterThan(oak.madeBetween[0] - 1_000);
@@ -145,7 +147,7 @@ test.describe("The app is told the site's address, and when it changes", () => {
 
     const requests = await toldOnce(oak, list => list.length > before);
     expect(requests).toHaveLength(before + 1);
-    expect(last(requests)).toMatchObject({ state: 'active', status: 200, fields: ['contract', 'created_at', 'helpdesk_url', 'state'] });
+    expect(last(requests)).toMatchObject({ state: 'active', status: 200, fields: ['articles', 'contract', 'created_at', 'helpdesk_url', 'language', 'move_site', 'state'] });
     const lines = await eventually(() => linesAbout('does not read as one'), found => found.length > 0, { timeout: 30_000 });
     expect(lines).toEqual([expect.stringContaining(`1 website account (${oak.accountId})`)]);
     expect(lines[0]).not.toContain('our new shop');

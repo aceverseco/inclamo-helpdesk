@@ -68,21 +68,26 @@ export const storeKeys = {
 
 // How the stand-in app answers from now on when the helpdesk tells it of
 // website accounts (docs/app-website-account.md; the settings are those of
-// e2e/stand-in-app/server.mjs: answer, retry_after, user_limit, site_url),
-// what it was told, and the accounts it holds. `accounts` is a list of ids, or
-// '*' for every account without a setting of its own.
+// e2e/stand-in-app/server.mjs: answer, retry_after, user_limit, site_url,
+// articles, move_site), what it was told, and the accounts it holds. `accounts`
+// is a list of ids, or '*' for every account without a setting of its own.
 export const websiteAccounts = {
   set: async (accounts, setting = {}) => {
     const response = await fetch(`${appUrl()}/__e2e/website-account`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accounts, ...setting }) });
     if (response.status !== 204) throw new Error(`the stand-in app refused a setting of website accounts: HTTP ${response.status}`);
   },
-  // [{ at, account_id, path, request_id, timestamp, fields, state, created_at, site_url, signed, status, outcome }]
+  // [{ at, account_id, path, request_id, timestamp, fields, state, created_at, site_url, language, move_site, articles,
+  //    signed, status, outcome }]
   told: async accountId => {
     const { requests } = await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json();
     return requests.filter(entry => entry.account_id === accountId);
   },
   // { [account id]: 'active' | 'suspended' | 'erased' }
   held: async () => (await (await fetch(`${appUrl()}/__e2e/website-accounts`)).json()).held,
+  // The account's AI agent, with the options of `storeApp.agent`.
+  agent: (accountId, options = {}) => control('agent', { account_id: accountId, ...options }),
+  agentStatus: (accountId, switches = {}) => control('agent-status', { account_id: accountId, ...switches }),
+  agentDisconnect: (accountId, switches = {}) => control('agent-disconnect', { account_id: accountId, ...switches }),
 };
 
 // The store's storefront page of the stand-in app: it loads the widget with
