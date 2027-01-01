@@ -49,7 +49,7 @@ RSpec.describe Inclamo::WebsiteAgentPage do
       record.update!(state: 'disconnected', disconnected_at: start)
       steps = [nil, 'paused', 'starting', 'answers']
 
-      expect(steps.map { |state| facts(state)[:status] }.uniq).to eq(['no_article'])
+      expect(steps.map { |state| facts(state)[:status] }.uniq).to eq(['disconnected'])
       article('Delivery')
       expect(steps.map { |state| facts(state)[:status] }.uniq).to eq(['disconnected'])
       record.connected!
@@ -79,6 +79,14 @@ RSpec.describe Inclamo::WebsiteAgentPage do
 
       expect(facts('answers', connect_asked_at: start + 1.minute)[:status]).to eq('starting')
       expect(facts('answers', connect_asked_at: start - 1.minute)[:status]).to eq('disconnected')
+      account.articles.sole.draft!
+      expect(facts('answers', connect_asked_at: start + 1.minute)[:status]).to eq('no_article')
+    end
+
+    it 'is that there is no article while the agent is connected without one' do
+      connected
+
+      expect([nil, 'paused', 'starting', 'answers'].map { |state| facts(state)[:status] }.uniq).to eq(['no_article'])
     end
 
     it 'comes with the moment the app goes on and what is used of the month, as the app says them' do
@@ -168,6 +176,19 @@ RSpec.describe Inclamo::WebsiteAgentPage do
 
       expect(facts[:move]).to eq(state: 'read', host: 'example.com', articles: 2, kept: 2, no_room: ['Terms', '/old'],
                                  not_found: [named('Title of /d')])
+    end
+
+    it 'names a page there was no room for this time as that alone, also when it is an article from a time before' do
+      move_site(account, %w[/a /terms /old /gone].map { |ref| page(ref) })
+      left_out = [{ ref: '/terms', title: 'Terms', reason: 'too_long' }, { ref: '/old', title: 'Old', reason: 'too_many' },
+                  { ref: '/gone', title: 'Gone', reason: 'no_answer' }]
+      move_site(account, [page('/a')], left_out: left_out, left_out_count: 3)
+
+      expect(facts[:move]).to include(no_room: %w[Terms Old], not_found: [named('Title of /gone')])
+
+      # The same path of another site is another page.
+      move_site(account, [page('/a', 'Of the other site')], site_url: 'https://other.example', left_out: left_out, left_out_count: 3)
+      expect(facts[:move][:not_found].pluck(:title)).to eq(%w[/a /terms /old /gone].map { |ref| "Title of #{ref}" })
     end
 
     it 'says when the site can be moved again after the third time in a day' do

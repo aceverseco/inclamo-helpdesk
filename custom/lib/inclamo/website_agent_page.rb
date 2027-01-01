@@ -29,11 +29,13 @@ module Inclamo
     end
 
     # The first that is true, nil when nothing is known: whether the app serves the
-    # account at all, then what stops the agent here, then the app's side.
+    # account at all, then what stops the agent here, then the app's side. That a
+    # person disconnected it comes before that there is no article: with the first
+    # one published it would not start by itself.
     def status
       return 'off' if app_state == 'off'
+      return 'disconnected' if disconnected?
       return 'no_article' if chosen.chosen.empty?
-      return asked_to_connect? ? 'starting' : 'disconnected' if connection&.disconnected?
 
       silent_here || on_the_app
     end
@@ -57,9 +59,11 @@ module Inclamo
       @connection = AiConnection.find_by(account_id: @account.id)
     end
 
-    # Since it was disconnected, not before.
-    def asked_to_connect?
-      @connect_asked_at.present? && @connect_asked_at > connection.disconnected_at
+    # And was not asked to be connected again since.
+    def disconnected?
+      return false unless connection&.disconnected?
+
+      @connect_asked_at.nil? || @connect_asked_at <= connection.disconnected_at
     end
 
     def websites
@@ -67,6 +71,8 @@ module Inclamo
     end
 
     def silent_here
+      # It is being connected again.
+      return 'starting' if connection&.disconnected?
       return 'no_chat' unless websites.exists?
       return unless connection
       return 'in_no_chat' unless websites.exists?(id: connection.answering_inbox_ids)
@@ -125,8 +131,15 @@ module Inclamo
         articles: counts.values_at('made', 'replaced', 'same').compact.sum,
         kept: counts.values_at('kept', 'deleted').compact.sum,
         no_room: no_room.map { |page| page['title'].presence || page['ref'] },
-        not_found: named(SiteArticle.where(account_id: @account.id).not_sent.order(:id).pluck(:article_id))
+        not_found: named(not_found_but(no_room).pluck(:article_id))
       }
+    end
+
+    # Articles whose page was not among those sent. One there was no room for was
+    # found, and is named as that.
+    def not_found_but(no_room)
+      of_account = SiteArticle.where(account_id: @account.id)
+      of_account.where.not(id: of_account.where(host: @move.site_host, ref: no_room.pluck('ref'))).not_sent.order(:id)
     end
 
     def help_center
