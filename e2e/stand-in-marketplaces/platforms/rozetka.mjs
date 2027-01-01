@@ -63,6 +63,10 @@
 //             to the shop, or to the buyer). `raw` lays fields over the message as it is
 //             answered. Answers { ids }
 //   open      { thread }: the seller opened the chat in the cabinet
+//   decide    { message, verdict }: what the check says of a message that waits for
+//             it: passes, blocks or, for a moderator, moderator_blocks. The chat's
+//             time stays what it was, as no page says that it changes. Answers
+//             { message, status }
 //   reset     the settings as they were at the start
 import { ControlError, allow, fileOf, oneOf, parse, seconds } from '../common.mjs';
 
@@ -73,7 +77,8 @@ const TEXT_LIMIT = 4000;
 const SENDERS = { system: 0, platform: 1, shop: 2, buyer: 3 };
 const LINES = ['system', 'platform'];
 const TYPES = { order: 0, item: 1, shop: 2 };
-const STATUS = { new: 0, blocked: 4, passed: 5 };
+const STATUS = { new: 0, checked: 1, blocked: 4, passed: 5 };
+const VERDICTS = { passes: STATUS.passed, blocks: STATUS.blocked, moderator_blocks: 2 };
 // The message types a role sees, by the rights of its key.
 const RIGHTS = { write: ['orders', 'items'], read: ['orders', 'items'], orders: ['orders'], items: ['items'], none: [], revoked: [] };
 
@@ -82,8 +87,9 @@ const RIGHTS = { write: ['orders', 'items'], read: ['orders', 'items'], orders: 
 const SETTINGS = {
   // Where a message has its number: the tables of fields name one, no example does.
   message_ids: ['everywhere', 'nowhere', 'lists', 'answers'],
-  // What becomes of a message with nothing wrong in it.
-  moderation: ['passes', 'blocks_at_once'],
+  // What becomes of a message with nothing wrong in it. One that waits is in
+  // moderation until the test decides.
+  moderation: ['passes', 'blocks_at_once', 'waits'],
   // Whether the e-mail about a message leaves. When it does not, the message is saved all the same.
   mail: ['works', 'fails'],
   // A message without the parameter `file`, which no page calls optional.
@@ -400,7 +406,7 @@ function create({ publicUrl, now }) {
     const message = addMessage(chat, { author: 'shop', text: body.body, status: isBlocked ? STATUS.blocked : STATUS.new });
     const answer = settings.mail === 'fails' ? refused('mail_fail') : taken(messageAnswer(chat, message, 'answers'));
     // The automatic check comes after the answer.
-    if (!isBlocked) message.status = STATUS.passed;
+    if (!isBlocked) message.status = settings.moderation === 'waits' ? STATUS.checked : STATUS.passed;
     return { ...answer, message_id: message.id };
   }
 
@@ -502,6 +508,15 @@ function create({ publicUrl, now }) {
         const chat = knownChat(data.thread);
         readAll(chat);
         return { thread: String(chat.id) };
+      },
+
+      decide(data) {
+        allow(data, ['message', 'verdict']);
+        const status = VERDICTS[oneOf(data.verdict, Object.keys(VERDICTS), 'verdict')];
+        const message = chats.flatMap(chat => chat.messages).find(one => one.id === data.message);
+        if (message?.status !== STATUS.checked) throw new ControlError('no such message waits for the check');
+        message.status = status;
+        return { message: message.id, status };
       },
     },
 

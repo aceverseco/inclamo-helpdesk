@@ -5,7 +5,8 @@ module Inclamo
     # What the agent reads of a conversation (design D6): its state and its
     # last public messages, oldest first, with their files, and the number of
     # files the shopper sent in all of it. Private notes, activity messages and
-    # Chatwoot's own template messages are left out. `channel` is the external
+    # Chatwoot's own template messages are left out. A reply that did not arrive
+    # is marked, in every channel: the shopper does not have it. `channel` is the external
     # channel's own (Inclamo::ExternalChannels), "tiktok_shop" for a TikTok
     # Shop conversation (docs/ai-connector.md §5.5), "whatsapp" for one of a
     # WhatsApp number (§5.7), else nil. A channel may add facts of its own: a
@@ -73,7 +74,8 @@ module Inclamo
           created_at: message.created_at.utc.iso8601,
           role: role(message),
           text: message.content.to_s,
-          files: message.attachments.sort_by(&:id).map { |attachment| file(attachment) }
+          files: message.attachments.sort_by(&:id).map { |attachment| file(attachment) },
+          **(message.outgoing? && message.failed? ? { undelivered: true } : {})
         }
       end
 

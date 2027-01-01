@@ -320,6 +320,16 @@ RSpec.describe Inclamo::Marketplaces::Sending::Look do
       expect(conversation.reload).to be_open
     end
 
+    it 'opens one that a person has closed when the platform blocks what that person saw as sent' do
+      sending.turns << { state: :waiting }
+      message = leave(answer)
+      conversation.update!(status: :resolved, assignee: person)
+      market.mend('m2', delivery: :blocked, reason: 'Advertising')
+
+      expect(settle(message)).to be_failed
+      expect(conversation.reload).to have_attributes(status: 'open', assignee: person)
+    end
+
     it 'leaves it with the person who has taken it meanwhile' do
       sending.turns << errors::Timeout.new
       message = leave(answer)
