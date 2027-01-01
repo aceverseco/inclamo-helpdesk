@@ -137,13 +137,32 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
     expect(reading(nil)).not_to be_user_limit
   end
 
-  it 'knows whether the app read the address' do
-    %w[taken none refused].each { |word| expect(reading(success(state: 'active', site_url: word))).to be_address_read }
-    [success(state: 'active'), success(state: 'active', site_url: 'something else'), success(state: 'active', site_url: nil)].each do |given|
-      expect(reading(given)).not_to be_address_read
+  describe 'the fields it was sent' do
+    let(:sent) { [:site_url, :language, :move_site, :articles] }
+    let(:words) { { site_url: 'taken', articles: 'taken', move_site: 'none' } }
+
+    def read?(**said)
+      reading(success(state: 'active', **words, **said)).read?(sent)
     end
-    expect(reading(success(outcome: 'none'), state: 'suspended')).to be_address_read
-    expect(reading(success(state: 'active', site_url: 'refused'))).to be_address_refused
-    expect(reading(success(state: 'active', site_url: 'taken'))).not_to be_address_refused
+
+    it 'are read when the app has a word for each, the language aside' do
+      { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.each do |field, known|
+        known.each { |word| expect(read?(field => word)).to be(true) }
+        expect([read?(field => 'something else'), read?(field => nil)]).to eq([false, false])
+      end
+      expect(read?(articles: 'none')).to be(false)
+    end
+
+    it 'are only those, and none of an app that holds nothing' do
+      expect(reading(success(state: 'active', site_url: 'taken')).read?([:site_url])).to be(true)
+      expect(reading(success(state: 'active')).read?([])).to be(true)
+      expect(reading(success(outcome: 'none'), state: 'suspended').read?([:site_url])).to be(true)
+    end
+
+    it 'may be refused, in an answer that tells' do
+      refused = success(state: 'active', site_url: 'refused', articles: 'taken')
+      expect([reading(refused).refused?(:site_url), reading(refused).refused?(:articles)]).to eq([true, false])
+      expect(reading(refused, state: 'suspended').refused?(:site_url)).to be(false)
+    end
   end
 end

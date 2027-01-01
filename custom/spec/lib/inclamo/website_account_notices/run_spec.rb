@@ -9,15 +9,12 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
   include_context 'with the app told of website accounts'
 
   let(:start) { Time.utc(2026, 12, 29, 10) }
+  let(:some_digest) { a_string_matching(/\A\h{64}\z/) }
 
   # The job a minute later, as often as told.
   def run_later(length = 1.minute)
     travel(length)
     run
-  end
-
-  def digest(address)
-    Digest::SHA256.hexdigest(address)
   end
 
   before { travel_to(start) }
@@ -32,8 +29,9 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
 
       expect(said.map(&:first)).to eq([account.id])
       expect(said.first.second).to eq('contract' => 2, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active',
-                                      'created_at' => '2026-12-01T08:30:15Z', 'site_url' => 'https://site.example')
-      expect(notice_of(account)).to have_attributes(confirmed_state: 'active', confirmed_address: digest('https://site.example'), sending_state: nil,
+                                      'created_at' => '2026-12-01T08:30:15Z', 'site_url' => 'https://site.example',
+                                      'language' => 'en', 'move_site' => nil, 'articles' => [])
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'active', confirmed_address: some_digest, sending_state: nil,
                                                     request_id: nil, attempts: 0, last_code: nil, held_until: nil, stopped_at: nil, waiting_since: nil,
                                                     account_created_at: Time.utc(2026, 12, 1, 8, 30, 15.75r))
     end
@@ -116,7 +114,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       2.times { run_later }
 
       expect(states_said).to eq(%w[suspended])
-      expect(notice_of(account)).to have_attributes(confirmed_state: 'suspended', confirmed_address: digest('https://site.example'))
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'suspended', confirmed_address: some_digest)
     end
 
     it 'is not told of when it is gone before the first run' do
@@ -655,7 +653,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       5.times { run_later }
 
       expect(addresses_said).to eq(%w[https://second.example])
-      expect(notice_of(account).confirmed_address).to eq(digest('https://second.example'))
+      expect(notice_of(account).confirmed_address).to match(/\A\h{64}\z/)
     end
 
     it 'is that of the oldest website inbox, and none when that is http:// or there is no such inbox' do
@@ -713,7 +711,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       3.times { run_later(1.day) }
 
       expect(said.size).to eq(3)
-      expect(notice_of(account).confirmed_address).to eq(digest('https://old.example/shop?from=mail'))
+      expect(notice_of(account).confirmed_address).to match(/\A\h{64}\z/)
       expect(lines).to be_empty
     end
 

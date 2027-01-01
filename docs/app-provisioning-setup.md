@@ -689,18 +689,23 @@ taken before until they expire, and a
 
 ### What the store app is told of website accounts
 
-Once a minute a background job tells the store app of each website account whose
-state or address the app has not confirmed: `PUT {INCLAMO_APP_URL}/accounts/{account id}`,
+Once a minute a background job tells the store app of each website account the app
+has not confirmed as it is: `PUT {INCLAMO_APP_URL}/accounts/{account id}`,
 signed with the secret, with the state (`active`, `suspended` or `erased`), the
 account's creation time and its site's address (contract in
 [app-website-account.md](app-website-account.md)). The address is that of the
 oldest website inbox, as `https://` and its host, however it was typed; a site at
-`http://` counts as none. The app's answer names the
+`http://` counts as none. Of an active account it also sends the published articles
+of its help center, which its AI agent answers from, 40,000 characters at the most,
+its language, and the moment somebody asked to have the site moved into articles,
+until the app has answered that. It sends all of it again whenever one of these
+changed. The app's answer names the
 account's limit of users, which the helpdesk applies. Nobody waits for this: an
 account is made, suspended, restored or deleted the same way whether or not the
 app answers, and the job catches up. It also tells of accounts that were made
 before the app's address was set. It never tells of an account of a store, and
-sends nothing about a person.
+sends nothing about a person but what the account's team wrote in a published
+article.
 
 It needs `INCLAMO_APP_URL` and `INCLAMO_APP_PROVISIONING_SECRET` in the worker
 processes. To see what the app was told:
@@ -718,6 +723,8 @@ Stopped: 1
   account 42: account_mismatch, since 2027-01-14T08:30:00Z
 Without the address of the site: 1
   account 63: address_unreadable, since 2027-01-14T16:05:00Z
+Without the articles: 1
+  account 71: articles_refused, since 2027-01-14T12:20:00Z
 ```
 
 - The first two numbers are to be compared with the app's own daily count of
@@ -746,8 +753,13 @@ Without the address of the site: 1
   not have their site's address. It refused it (`address_refused`: it takes public
   `https:` ones), or what the inbox has does not read as an address
   (`address_unreadable`), and then the app keeps the one it had. Correct the
-  address of the account's website inbox. The lines are there only while there are
-  such accounts.
+  address of the account's website inbox. The lines of this part and of the next one
+  are there only while there are such accounts.
+- **Without the articles**: the app was told of these accounts and refused their
+  articles (`articles_refused`), so their AI agent goes on answering from those it
+  had. The same ones are not sent again before one of them changes. When the cause is
+  settled on the app's side, have it
+  [told of every account again](#have-the-app-told-of-every-account-again).
 - When a setting is missing, the last line names it, without what it holds.
 
 What needs a person is posted to the operator's chat (`ALERT_WEBHOOK_URL`), one
@@ -766,12 +778,13 @@ The store app was not told of 3 website accounts (12, 14, 19): it refuses the si
 | an account has waited for more than 24 hours | See whether the app is up; the command names the code of the last answer |
 | there are website accounts and the app's address or the secret is not set | Set it for the worker processes and restart them |
 | the app refused the address of a site (it takes public `https:` ones), or what the inbox has does not read as one | Nothing is held up. Correct the address of the account's website inbox |
+| the app refused the articles of an account | Its agent answers from the ones it had. See above |
 
 The line is also written to the log as an error, whether or not the chat took it;
 one the chat did not take is posted again when the reason is met again. An account
-that stopped, or whose site's address the app does not have, is met once only. It
-is looked for every hour, and named in the next line when the chat did not take
-its own, or the day had one already. Each request leaves a line in the log too, by
+that stopped, or whose site's address or articles the app does not have, is met
+once only. It is looked for every hour, and named in the next line when the chat did
+not take its own, or the day had one already. Each request leaves a line in the log too, by
 the account's number:
 
 ```
@@ -1795,7 +1808,8 @@ LIMIT 50;
   with the account. The texts themselves are in Chatwoot's `articles` alone.
 - `inclamo_website_account_notices`: one row per website account, with what the
   store app confirmed of it: the account's id and creation time, the state, a
-  digest of the site's address, the request under way, and when to try again. It
+  digest of the site's address, the wish and the moments the articles changed at, the
+  request under way, and when to try again. It
   outlives its account, so that the app can be told of the erasure, and is
   deleted once the app confirmed that, or answered that it has erased the account
   already.

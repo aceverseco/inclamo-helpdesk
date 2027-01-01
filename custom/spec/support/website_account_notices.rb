@@ -33,12 +33,13 @@ module WebsiteAccountNoticeStubs
     "#{APP_URL}/accounts/#{account_id}"
   end
 
-  # What the app answers about an account by the contract: it takes whatever it
-  # is told, and reads addresses.
+  # What the app answers about an account by the contract: it reads every field and
+  # takes whatever it is told.
   def confirmation(account_id, state, **with)
     outcome = { 'active' => 'created', 'suspended' => 'suspended', 'erased' => 'erased' }.fetch(state)
     answer = { contract: 2, account_id: account_id, outcome: outcome }
     answer.update(state: state, plan: 'free', userLimit: 5, site_url: 'taken') unless state == 'erased'
+    answer.update(articles: 'taken', move_site: 'none') if state == 'active'
     answer.merge(with)
   end
 

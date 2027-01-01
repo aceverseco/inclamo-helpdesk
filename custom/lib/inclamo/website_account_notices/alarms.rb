@@ -8,9 +8,9 @@ module Inclamo
     #
     # A refusal is told of by the run that met it. What no request shows is
     # looked for once an hour: a setting that is missing, an account that has
-    # waited for more than a day, and one that stopped, or whose site's address
-    # the app does not have, and that is in no line yet: the day had one already,
-    # or the chat did not take it. No other request would meet that again.
+    # waited for more than a day, and one that stopped, or whose site's address or
+    # articles the app does not have, and that is in no line yet: the day had one
+    # already, or the chat did not take it. No other request would meet that again.
     class Alarms
       LOOKED = 'inclamo:website_account_notices:looked'
       LOOK_EVERY = 1.hour
@@ -44,7 +44,9 @@ module Inclamo
         'unreadable' => "#{NOT_TOLD}what answers at INCLAMO_APP_URL is not the app.",
         WebsiteAccountNotice::ADDRESS_REFUSED => 'The store app was told of %<accounts>s, and refused the address of the website.',
         WebsiteAccountNotice::ADDRESS_UNREADABLE => 'The store app was told of %<accounts>s, and not of the address of the website: ' \
-                                                    'what the inbox has does not read as one.'
+                                                    'what the inbox has does not read as one.',
+        WebsiteAccountNotice::ARTICLES_REFUSED => 'The store app was told of %<accounts>s, and refused its articles. ' \
+                                                  'It keeps those it has, and is not sent these again before one changes.'
       }.freeze
       OTHER = "#{NOT_TOLD}it answered %<code>s.".freeze
 
@@ -67,7 +69,7 @@ module Inclamo
       end
 
       def in_no_line
-        settled = WebsiteAccountNotice.stopped.or(WebsiteAccountNotice.without_address)
+        settled = WebsiteAccountNotice.stopped.or(WebsiteAccountNotice.without_address).or(WebsiteAccountNotice.without_articles)
         latest = settled.where(updated_at: NAMED_WITHIN.ago..).group(:last_code).maximum(:updated_at)
         latest.filter_map { |code, at| code if at.to_f > ::Redis::Alfred.get(posted_key(code)).to_f }
       end

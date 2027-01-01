@@ -3,9 +3,11 @@
 module Inclamo
   # What the store app is told of the accounts that belong to a website and not
   # to a Shopify store (capability website-account-notice, contract in
-  # docs/app-website-account.md): that one is active, suspended or erased, and
-  # its site's address. The app then holds the same accounts in the same
-  # states, and answers how many users each may have.
+  # docs/app-website-account.md): that one is active, suspended or erased, its
+  # site's address, and of an active one the articles its AI agent answers from
+  # (AgentArticles) and the wish to have its site moved into them (SiteMove). The
+  # app then holds the same accounts in the same states, and answers how many users
+  # each may have.
   #
   # Nothing in the helpdesk waits for it, and nothing calls it: once a minute a
   # job looks which accounts the app does not know as they are (Run) and tells

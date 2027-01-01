@@ -12,8 +12,8 @@ module Inclamo
       LONGEST_WAIT = 1.day
       # The refusals a repeat does not cure, whatever happens to the account.
       STOPS = ['account_has_merchant', 'account_mismatch', WebsiteAccountNotice::ERASED_THERE].freeze
-      # What the app may say of a site's address it read.
-      SITE_ANSWERS = %w[taken none refused].freeze
+      # What the app may say of each field it read.
+      WORDS = { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.freeze
 
       # Why it does not count as told; nil when it does. The app's own code, or
       # one of ours: no_answer, http_404 and the like for an answer without a
@@ -87,14 +87,15 @@ module Inclamo
         @answer&.status
       end
 
-      # Whether the app is done with the address it was sent. Not when it says
-      # nothing of it: it does not read addresses yet.
-      def address_read?
-        holds_nothing? || SITE_ANSWERS.include?(fields['site_url'])
+      # Whether the app is done with what it was sent, the names of the fields.
+      # Not when it says nothing of one: it does not read it yet, or does not serve
+      # the account.
+      def read?(sent)
+        holds_nothing? || WORDS.slice(*sent).all? { |field, words| words.include?(fields[field.to_s]) }
       end
 
-      def address_refused?
-        told? && fields['site_url'] == 'refused'
+      def refused?(field)
+        told? && fields[field.to_s] == 'refused'
       end
 
       # Whether the answer sets the account's limit of users, as the app's own

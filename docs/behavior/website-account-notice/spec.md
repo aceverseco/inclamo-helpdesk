@@ -10,7 +10,7 @@ the commands are in `docs/app-provisioning-setup.md`.
 
 ### Requirement: Every website account is told to the store app
 
-The helpdesk SHALL tell the store app of each website account (`website-account`) that it is active, suspended or erased, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers. The request SHALL carry the account's id, the helpdesk's address, the state, the account's creation time and the site's address, and no name, e-mail or account name. An account of any other origin SHALL never be sent. Sign-up, suspension and deletion SHALL NOT wait for the app or fail because of it.
+The helpdesk SHALL tell the store app of each website account (`website-account`) that it is active, suspended or erased, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers. The request SHALL carry the account's id, the helpdesk's address, the state, the account's creation time and the site's address, of an active account also its language, its published articles and the open wish to move its site (`website-account-agent-connection`), and no name, e-mail or account name. An account of any other origin SHALL never be sent. Sign-up, suspension and deletion SHALL NOT wait for the app or fail because of it.
 
 #### Scenario: A person signs up
 
@@ -106,7 +106,7 @@ The app SHALL count as told only when it answers with success, for this account,
 
 ### Requirement: The operator sees what the app was not told
 
-The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
+The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when it refused an account's articles, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address or its articles SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site or their articles, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
 
 #### Scenario: The shared secret differs
 
