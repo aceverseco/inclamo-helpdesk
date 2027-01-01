@@ -47,6 +47,9 @@ if Inclamo::Provisioning.enabled?
   # the pages of its site, to become articles.
   scope '/inclamo/provisioning/accounts/:account_id' do
     put 'site-pages', controller: 'inclamo/provisioning/site_pages', action: :update, format: false
+    put 'agent', controller: 'inclamo/provisioning/agents', action: :update, format: false
+    get 'agent', controller: 'inclamo/provisioning/agents', action: :show, format: false
+    delete 'agent', controller: 'inclamo/provisioning/agents', action: :destroy, format: false
   end
 end
 

@@ -661,6 +661,15 @@ Once the account opens it, everybody can read it, as long as the account is acti
 suspending the account in the super admin console closes the help center together
 with the chat. The help centers of all other accounts are as Chatwoot serves them.
 
+### The AI agent of an account for a website
+
+The store app connects it, reads how it is doing and disconnects it at
+`.../accounts/{account_id}/agent` (contract in
+[app-website-account.md](app-website-account.md#part-3-the-agent-of-an-account-app-to-helpdesk)),
+as it does for a store, and only at an address of `INCLAMO_APP_AGENT_SERVICE_URLS`.
+The agent starts in every website inbox of the account that has no other bot, and
+answers from [the published articles](#what-the-store-app-is-told-of-website-accounts).
+
 ### Deleting an account on request
 
 The dashboard has no button for it: a person who wants their account deleted asks

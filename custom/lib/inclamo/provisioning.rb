@@ -57,7 +57,8 @@ module Inclamo
     # part after /inclamo/provisioning/accounts/{account_id}. Every request joins
     # the one count of its account (:account), and none of the stores'.
     ACCOUNT_ADDRESSES = {
-      '/site-pages' => { 'PUT' => :account }
+      '/site-pages' => { 'PUT' => :account },
+      '/agent' => { 'PUT' => :account, 'GET' => :account, 'DELETE' => :account }
     }.freeze
 
     # Requests accepted in an hour (operator settings, with these defaults):

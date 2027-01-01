@@ -45,7 +45,8 @@ already has another bot or a Dialogflow integration cannot be picked (Chatwoot
 allows one bot per inbox, `app/models/inbox.rb:76-77`).
 
 On a hosted installation a store app can also connect the agent without a
-code (`app-agent-connection.md`); the registration below is the same.
+code, for a store (`app-agent-connection.md`) or for an account of a website
+(`app-website-account.md` §10, part 3); the registration below is the same.
 
 ### 1.2 Registration
 

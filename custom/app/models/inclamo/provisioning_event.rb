@@ -4,7 +4,8 @@
 # request id. Never the person's email or name, the signature, the body, the
 # password link or a website token. The outcomes that begin with `chat_` are
 # those of the storefront chat's request (docs/app-storefront-chat.md), and those
-# that begin with `agent_` the AI agent's three calls (docs/app-agent-connection.md).
+# that begin with `agent_` the AI agent's three calls (docs/app-agent-connection.md),
+# which name the account when it is one of a website.
 # Those that begin with `key_` are the helpdesk's own requests for a store key
 # (docs/app-store-access.md), which also name the account; so do those that
 # begin with `notice_`, its requests about a website account

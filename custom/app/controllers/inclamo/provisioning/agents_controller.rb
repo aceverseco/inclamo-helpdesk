@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# The store app's three calls about a store's AI agent
-# (docs/app-agent-connection.md): connect, how the connection is doing,
+# The store app's three calls about the AI agent of a store
+# (docs/app-agent-connection.md) or of an account of a website
+# (docs/app-website-account.md, part 3): connect, how the connection is doing,
 # disconnect. They are opened by the same signature, answer a request id once
 # and are recorded as the store app's other calls, which is what this
 # controller takes from the one it extends. No answer carries the bot's token
@@ -9,7 +10,7 @@
 class Inclamo::Provisioning::AgentsController < Inclamo::Provisioning::StoresController
   RETRY_AFTER = 5
 
-  # PUT: the store's account is connected to the agent.
+  # PUT: the account is connected to the agent.
   def update
     payload = Inclamo::Provisioning::AgentPayload.new(request.raw_post)
     result = service.connect(payload)
@@ -46,6 +47,8 @@ class Inclamo::Provisioning::AgentsController < Inclamo::Provisioning::StoresCon
   private
 
   def service
+    return Inclamo::Provisioning::WebsiteAgentConnection.new(@verdict.account_id) if @verdict.account_id
+
     Inclamo::Provisioning::AgentConnection.new(@verdict.shop_domain)
   end
 
