@@ -706,10 +706,12 @@ account that has no other bot, and answers from
 
 When an administrator deletes the website chat the agent stands in and makes
 another, in either order, a background job gives the new one to the agent, and tries
-for about five minutes while the AI service does not answer. One chat more beside
-that of the agent is the team's until an administrator ticks it, and so is a chat
-the agent was taken out of. When the AI service refuses, the chats stay the team's,
-and the workers' log has the line:
+for about five minutes while the AI service does not answer. As long as the agent
+stands in a website chat, every other one is the team's until an administrator ticks
+it, also one the agent was taken out of. Once it stands in none, because its chat was
+deleted or a new one was made, it is given every website chat without another bot.
+When the AI service refuses, the chats stay the team's, and the workers' log has the
+line:
 
 ```
 [inclamo] the AI agent of account 42 was not given its website chats: Inclamo::Ai::Error::Refused
