@@ -2,27 +2,38 @@
 // requirement. Each test is named after its scenario;
 // scripts/check-e2e-coverage.mjs relies on that.
 //
-// The accounts are made by the operator's command (e2e/operator/server.mjs); the
-// websites and the people are invented and of this run. A stranger is a request
-// with no session. The store app is the stand-in of e2e/stand-in-app, which is told
-// of the articles and connects the stand-in agent (e2e/stand-in-agent).
+// The accounts are made by the operator's command (e2e/operator/server.mjs) and two
+// on the sign-up page; the websites and the people are invented and of this run. A
+// stranger is a request with no session. The store app is the stand-in of
+// e2e/stand-in-app, which is told of the articles, hands over the pages of a site
+// and connects the stand-in agent (e2e/stand-in-agent).
 //
-// Two accounts, made where they are first needed:
-//   hazel  writes and deletes articles, its site cannot be read, its agent goes
-//          from chat to chat, and its page is looked at while the app is down;
-//   rowan  has its help center looked at, opened and closed, and is suspended at
-//          the end.
+// Six accounts, made where they are first needed; each may have its site moved
+// three times in a day:
+//   hazel   writes and deletes articles, its site cannot be read, its agent goes
+//           from chat to chat, and its page is looked at while the app is down;
+//   rowan   has its help center looked at, opened and closed, and is suspended at
+//           the end;
+//   sage    signs up with a site of nine pages, and has it moved three times;
+//   linden  empties its help center, names another site, and connects a store at
+//           the end;
+//   bakery  signs up with a page on a social network and no site;
+//   willow  has no website until later.
 import { test, expect } from '@playwright/test';
 import { storeApp, websiteAccounts } from '../lib/app.mjs';
 import { standIn, shopperOn, conversationWith } from '../lib/agent.mjs';
-import { eventually, signIn } from '../lib/helpdesk.mjs';
+import { bench, eventually, proxy, signIn } from '../lib/helpdesk.mjs';
 import { newWebsiteAccount, setAccountStatusInConsole } from '../lib/operator.mjs';
-import { helpdeskUrl, published, websiteInbox } from '../lib/website.mjs';
+import { openSignUp, signUpByEmail, visitFrom } from '../lib/signUp.mjs';
+import { voiceVisitor } from '../lib/voice.mjs';
+import { counts, helpdeskUrl, published, storeBrowser, toConversation, websiteInbox, widgetConfig } from '../lib/website.mjs';
 
 // Each run of the command starts the helpdesk's code anew.
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Unique per worker as well: a worker started again after a failure makes people of its own.
+const once = Date.now().toString(36);
 // What a change may take until the app is told of it.
 const TOLD = { timeout: 120_000 };
 // The words of the article, which no stranger may see.
@@ -52,6 +63,24 @@ async function accountWithArticle(name) {
   return made[name];
 }
 
+// An account with its help center and its person, kept for the tests that follow.
+async function keep(name, site) {
+  const { payload: [portal] } = (await site.account.get('/portals')).body;
+  const [person] = (await site.account.get('/agents')).body;
+  made[name] = { ...site, portal, personId: person.id };
+  return made[name];
+}
+
+// A person who signs up by e-mail and types `website` into the page.
+async function signedUp(page, name, website) {
+  const [email, password] = [`e2e-${run}-${once}-${name}@example.test`, `Own-${once}-Passw0rd!`];
+  await visitFrom(page);
+  const { accountId, api } = await signUpByEmail(page, email, { website, password, name: `E2E ${name}` });
+  const account = api.within(accountId);
+  const [inbox] = (await account.get('/inboxes')).body.payload;
+  return keep(name, { email, password, accountId, website: `https://${website}`, account, inbox });
+}
+
 // The page of the AI agent, as its administrator sees it. Each opening asks the app
 // how its side is doing, once a minute at most.
 async function agentPage(page, site) {
@@ -69,6 +98,7 @@ const write = async (site, title, content, status = 'published') => {
   expect(answer.status).toBe(200);
   return answer.body.payload;
 };
+const change = async (site, { id }, article) => expect((await site.account.patch(`/portals/${site.portal.slug}/articles/${id}`, { article })).status).toBe(200);
 const remove = async (site, { id }) => expect((await site.account.delete(`/portals/${site.portal.slug}/articles/${id}`)).status).toBe(200);
 
 // The app has heard of the wish that waits, and answers it.
@@ -80,9 +110,30 @@ async function siteRead(site, read, asked = null) {
   return wish;
 }
 
+// Pages of a site, in numbers; those of `changed` have another text than before.
+const pages = (numbers, changed = []) =>
+  numbers.map(number => ({ ref: `/page-${number}`, title: `Page ${number}`, content: `The ${changed.includes(number) ? 'new ' : ''}text of page ${number}.` }));
+// The live texts of an account's articles by their titles.
+const textsOf = async site => Object.fromEntries((await articlesOf(site)).map(({ title, content }) => [title, content]));
+const texts = read => Object.fromEntries(read.map(({ title, content }) => [title, content]));
+// The administrator presses the button, and the page says that the site is read.
+async function pressMove(page, site) {
+  await asPerson(page, site);
+  const block = await agentPage(page, site);
+  await block.getByTestId('inclamo-website-move-button').click();
+  await expect(block).toHaveAttribute('data-move', 'reading');
+}
+
 // The requests about an account, once the last of them is as `accept` wants it.
 const last = requests => requests.at(-1) || {};
 const lastTold = async (site, accept) => last(await eventually(() => websiteAccounts.told(site.accountId), requests => accept(last(requests)), TOLD));
+
+// The app connects the agent, which answers every visitor with `text`.
+async function connectAgent(site, text) {
+  await standIn.answers(site.accountId, { text });
+  const connected = await websiteAccounts.agent(site.accountId);
+  expect([connected.status, connected.body]).toMatchObject([201, { state: 'connected', outcome: 'connected', inbox_ids: [site.inbox.id] }]);
+}
 
 // The agent stands in this inbox alone, once it does, and answers a visitor there.
 async function expectAgentIn(browser, site, inbox) {
@@ -276,6 +327,20 @@ test.describe('Only the account opens its help center, and a suspension closes i
 });
 
 test.describe('A site is moved into articles only when somebody asks', () => {
+  test('A person signs up with a site', async ({ page }) => {
+    const sage = await signedUp(page, 'sage', `e2e-${run}-${once}-sage.example`);
+    const read = pages([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+    sage.wish = await siteRead(sage, { pages: read });
+
+    const articles = await articlesOf(sage);
+    expect(articles).toHaveLength(9);
+    expect(await textsOf(sage)).toEqual(texts(read));
+    for (const article of articles) expect(article).toMatchObject({ status: 'published', author: { id: sage.personId } });
+    expect(sage.portal.archived).toBe(true);
+    await expectNothingShown({ portal: sage.portal, article: articles[0] });
+  });
+
   test('The site cannot be read', async ({ page }) => {
     const { hazel } = made;
     const site = new URL(hazel.website).host;
@@ -291,15 +356,88 @@ test.describe('A site is moved into articles only when somebody asks', () => {
     await expect(block.getByTestId('inclamo-website-articles')).toContainText('Write articles about what you offer');
     await expect(block.getByRole('link', { name: 'Edit articles' })).toBeVisible();
   });
+
+  test('A late answer', async ({ page }) => {
+    const { sage } = made;
+    await pressMove(page, sage);
+    await lastTold(sage, ({ move_site: wish }) => Boolean(wish) && wish !== sage.wish);
+
+    const late = await websiteAccounts.sitePages(sage.accountId, { pages: pages([1, 2], [1, 2]), move_site: sage.wish });
+
+    expect([late.status, late.body]).toMatchObject([409, { error: 'move_superseded' }]);
+    expect(await textsOf(sage)).toEqual(texts(pages([1, 2, 3, 4, 5, 6, 7, 8, 9])));
+  });
+});
+
+test.describe("A move never takes a person's work", () => {
+  test('A second move', async ({ page }) => {
+    const { sage } = made;
+    const byTitle = Object.fromEntries((await articlesOf(sage)).map(article => [article.title, article]));
+    await change(sage, byTitle['Page 1'], { content: 'Our own words.' });
+    await change(sage, byTitle['Page 2'], { status: 'draft' });
+    await remove(sage, byTitle['Page 3']);
+
+    // The answer to the wish of the button that was pressed above.
+    sage.wish = await siteRead(sage, { pages: pages([1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5]) }, sage.wish);
+
+    const articles = await articlesOf(sage);
+    expect(await textsOf(sage)).toEqual({ ...texts(pages([2])), 'Page 1': 'Our own words.', ...texts(pages([4, 5, 6, 7, 8, 9], [4, 5])) });
+    expect(articles.find(({ title }) => title === 'Page 2').status).toBe('draft');
+    expect(articles.find(({ title }) => title === 'Page 4').id).toBe(byTitle['Page 4'].id);
+    await asPerson(page, sage);
+    await expect((await agentPage(page, sage)).getByTestId('inclamo-website-move')).toHaveText('6 pages are articles now. Left as you have them: 3.');
+  });
+
+  test('Somebody is typing', async ({ page }) => {
+    const { sage } = made;
+    const typedInto = async () => (await articlesOf(sage)).find(({ title }) => title === 'Page 6');
+    await pressMove(page, sage);
+    await change(sage, await typedInto(), { draft_content: 'Half a sentence' });
+
+    await siteRead(sage, { pages: pages([6, 7], [6, 7]) }, sage.wish);
+
+    expect(await typedInto()).toMatchObject({ status: 'published', content: 'The text of page 6.', draft_content: 'Half a sentence' });
+    expect((await textsOf(sage))['Page 7']).toBe('The new text of page 7.');
+  });
+
+  test('The help center was emptied', async ({ page }) => {
+    const linden = await keep('linden', await newWebsiteAccount('linden'));
+    linden.wish = await siteRead(linden, { pages: pages([1, 2]) });
+    for (const article of await articlesOf(linden)) await remove(linden, article);
+    expect(await articlesOf(linden)).toEqual([]);
+
+    await pressMove(page, linden);
+    linden.wish = await siteRead(linden, { pages: pages([1, 2]) }, linden.wish);
+
+    expect(await textsOf(linden)).toEqual(texts(pages([1, 2])));
+    await expect((await agentPage(page, linden)).getByTestId('inclamo-website-move')).toHaveText('2 pages are articles now.');
+  });
+
+  test('Another site with the same paths', async ({ page }) => {
+    const { linden } = made;
+    const old = await articlesOf(linden);
+    const website = `https://e2e-${run}-${once}-linden-two.example`;
+    expect((await linden.account.patch(`/inboxes/${linden.inbox.id}`, { channel: { website_url: website } })).status).toBe(200);
+
+    await pressMove(page, linden);
+    await siteRead(linden, { pages: pages([1, 2], [1, 2]) }, linden.wish);
+
+    const now = await articlesOf(linden);
+    expect(now).toHaveLength(4);
+    for (const article of old) expect(now.find(({ id }) => id === article.id)).toMatchObject({ title: article.title, content: article.content, status: 'published' });
+    const added = now.filter(({ id }) => !old.some(article => article.id === id));
+    expect(added.map(({ content }) => content).sort()).toEqual(['The new text of page 1.', 'The new text of page 2.']);
+    const block = await agentPage(page, linden);
+    await expect(block.getByTestId('inclamo-website-move')).toHaveText('2 pages are articles now.');
+    await expect(block.getByTestId('inclamo-website-not-found')).toHaveText('Not found on the site this time: Page 1, Page 2.');
+  });
 });
 
 test.describe('The app connects the agent of a website account', () => {
   test('The only inbox is made anew', async ({ browser }) => {
     test.setTimeout(900_000);
     const { hazel } = made;
-    await standIn.answers(hazel.accountId, { text: ANSWER });
-    const connected = await websiteAccounts.agent(hazel.accountId);
-    expect([connected.status, connected.body]).toMatchObject([201, { state: 'connected', outcome: 'connected', inbox_ids: [hazel.inbox.id] }]);
+    await connectAgent(hazel, ANSWER);
     const newChat = name => websiteInbox(hazel.account, name, { website_url: hazel.website });
     const deleted = async inbox => expect((await hazel.account.delete(`/inboxes/${inbox.id}`)).status).toBe(200);
 
@@ -376,6 +514,157 @@ test.describe('The person sees what the agent answers from and why it is silent'
       await expect(block.getByRole('switch', { name: 'Open the help center' })).toBeEnabled();
     } finally {
       await websiteAccounts.set([hazel.accountId]);
+    }
+  });
+});
+
+test.describe('An account can be made without a website', () => {
+  // The chat on a page of its own, in a browser that may have been there before.
+  async function openLink(context, link) {
+    const page = await context.newPage();
+    await page.goto(link);
+    return page;
+  }
+  async function begin(page, text) {
+    await page.getByRole('button', { name: /^Start Conversation/i }).first().click();
+    await say(page, text);
+  }
+  async function say(page, text) {
+    await page.locator('#chat-input').fill(text);
+    await page.locator('#chat-input').press('Enter');
+    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+  }
+  const answerOf = (page, text) => page.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: text }).first();
+
+  test('Only a page on Instagram', async ({ page, browser }) => {
+    const HOURS = 'We bake from seven to noon, every day but Monday.';
+    await visitFrom(page);
+    await openSignUp(page);
+    const [website, none] = [page.getByLabel('Your website'), page.getByLabel('I have no website')];
+    await none.check();
+    await expect(website).toBeDisabled();
+    await none.uncheck();
+    await expect(website).toBeEnabled();
+
+    const bakery = await signedUp(page, 'bakery', 'instagram.com/my-bakery');
+
+    // Their first page is the setup, with the link of the chat and no code for a site.
+    const chat = page.getByTestId('chat-link');
+    await expect(chat).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId('chat-code')).toHaveCount(0);
+    const link = await chat.getAttribute('href');
+    expect(new URL(link).searchParams.get('website_token')).toBe(bakery.inbox.website_token);
+    expect(bakery.portal).toMatchObject({ archived: true, name: 'E2E bakery' });
+    expect(await lastTold(bakery, ({ outcome }) => Boolean(outcome))).toMatchObject({ site_url: null, move_site: null, articles: [] });
+
+    const hours = await write(bakery, 'Opening hours', HOURS);
+    expect((await lastTold(bakery, ({ articles }) => articles?.length === 1)).articles).toEqual([{ id: hours.id, title: 'Opening hours', content: HOURS }]);
+    await connectAgent(bakery, HOURS);
+    const visitors = await browser.newContext({ viewport: { width: 420, height: 760 } });
+    try {
+      const visitor = await openLink(visitors, link);
+      await expect(visitor.getByRole('button', { name: /^Start Conversation/i }).first()).toBeVisible({ timeout: 45_000 });
+      await expect(visitor.getByRole('button', { name: 'Talk to us', exact: true })).toHaveCount(0);
+      await begin(visitor, `When are you open? ${run}`);
+      await expect(answerOf(visitor, HOURS)).toBeVisible({ timeout: 45_000 });
+    } finally {
+      await visitors.close();
+    }
+  });
+
+  test('The visitor comes back by the link', async ({ page, playwright }) => {
+    const willow = await keep('willow', await newWebsiteAccount('willow', { host: '' }));
+    await connectAgent(willow, ANSWER);
+    await asPerson(page, willow);
+    await page.goto(`/app/accounts/${willow.accountId}/settings/setup`);
+    await expect(page.getByTestId('chat-link')).toBeVisible({ timeout: 45_000 });
+    const link = await page.getByTestId('chat-link').getAttribute('href');
+
+    // A browser says where it opens a page over https and on localhost, and the
+    // helpdesk under test is on neither: this browser is told to trust it. Only the
+    // whole Chromium obeys that, not the headless shell of the other tests.
+    const visitors = await playwright.chromium.launch({ channel: 'chromium', args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(link).origin}`] });
+    try {
+      const context = await visitors.newContext({ viewport: { width: 420, height: 760 } });
+      const [question, more] = [`Do you deliver on Sunday? ${run}`, `And on Saturday? ${run}`];
+      const reply = `Sundays only by agreement. ${run}`;
+      const first = await openLink(context, link);
+      await begin(first, question);
+      await expect(answerOf(first, ANSWER)).toBeVisible({ timeout: 45_000 });
+      await first.reload();
+      await toConversation({ page: first, widget: first });
+      await expect(first.getByText(question, { exact: true }).first()).toBeVisible();
+      await first.close();
+
+      const { id } = await conversationWith(willow.account, question);
+      expect((await willow.account.post(`/conversations/${id}/toggle_status`, { status: 'open' })).status).toBe(200);
+      expect((await willow.account.post(`/conversations/${id}/messages`, { content: reply })).status).toBe(200);
+
+      const second = await openLink(context, link);
+      await toConversation({ page: second, widget: second });
+      await expect(second.getByText(question, { exact: true }).first()).toBeVisible();
+      for (const text of [ANSWER, reply]) await expect(answerOf(second, text)).toBeVisible();
+      await say(second, more);
+      expect((await conversationWith(willow.account, more)).id).toBe(id);
+      expect((await counts(willow.account, willow.inbox.id)).conversations).toBe(1);
+    } finally {
+      await visitors.close();
+    }
+  });
+
+  test('A site later', async ({ page, playwright }) => {
+    const { willow } = made;
+    const host = `my-bakery-${run}-${once}.example`;
+    const voice = async () => (await widgetConfig(willow.account, willow.inbox.id)).voice;
+    const button = page.getByTestId('inclamo-website-move-button');
+    await asPerson(page, willow);
+    await agentPage(page, willow);
+    await expect(button).toHaveCount(0);
+    expect(await voice()).toMatchObject({ rollout: false, connected: true });
+
+    expect((await willow.account.patch(`/inboxes/${willow.inbox.id}`, { channel: { website_url: `https://${host}` } })).status).toBe(200);
+
+    expect(await lastTold(willow, ({ site_url: site }) => site === `https://${host}`)).toMatchObject({ move_site: null });
+    await agentPage(page, willow);
+    await expect(button).toHaveText(`Move ${host} into articles`);
+    expect(await articlesOf(willow)).toEqual([]);
+    expect(await voice()).toMatchObject({ rollout: true, connected: true });
+    // A browser of its own, which lets a made-up site load the chat (storeBrowser):
+    // with "test.use" this whole file would run after the sign-up's own tests, which
+    // leave nothing of the day's accounts.
+    const visitors = await playwright.chromium.launch(storeBrowser.launchOptions);
+    try {
+      await expect((await voiceVisitor(visitors, willow.inbox)).talk).toBeVisible();
+    } finally {
+      await visitors.close();
+    }
+  });
+});
+
+// Here at the end, since it suspends its account.
+test.describe('Every website account has a help center that is closed to strangers', () => {
+  test('A store is connected by hand', async ({ browser }) => {
+    test.setTimeout(600_000);
+    const { linden } = made;
+    const [article] = await articlesOf(linden);
+    const site = { portal: linden.portal, article };
+    await connectAgent(linden, ANSWER);
+    const store = await linden.account.post('/inclamo/shopify/connection', bench());
+    expect(store.status, JSON.stringify(store.body)).toBe(201);
+    try {
+      await expectNothingShown(site);
+      await expectAgentIn(browser, linden, linden.inbox);
+      const added = await write(linden, 'Payment', 'By card and in cash.');
+      expect((await lastTold(linden, ({ articles }) => articles?.[0]?.id === added.id)).articles).toHaveLength(5);
+
+      expect((await linden.account.patch(`/portals/${linden.portal.slug}`, { portal: { archived: false } })).status).toBe(200);
+      expect((await asStranger(`/hc/${linden.portal.slug}/articles/${article.slug}`)).status).toBe(200);
+      await setAccountStatusInConsole(browser, linden.accountId, 'suspended');
+      await expectNothingShown(site);
+      await setAccountStatusInConsole(browser, linden.accountId, 'active');
+    } finally {
+      await proxy.reset();
+      await linden.account.delete('/inclamo/shopify/connection');
     }
   });
 });

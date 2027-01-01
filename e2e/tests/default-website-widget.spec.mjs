@@ -282,13 +282,23 @@ test.describe('What exists stays as it is', () => {
 });
 
 test.describe('Voice on does not promise a button', () => {
-  // The widget as the helpdesk process at `base` serves it, on its home screen.
+  // The widget as the helpdesk process at `base` serves it, on its home screen,
+  // on a site: a chat that no page frames offers no voice.
   async function widgetFrom(browser, base, shop) {
-    const context = await browser.newContext({ viewport: { width: 420, height: 760 } });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
-    await page.goto(`${base}/widget?website_token=${shop.token}`);
-    await expect(page.getByRole('button', { name: 'Start Conversation', exact: true })).toBeVisible({ timeout: 45_000 });
-    return { talk: page.getByRole('button', { name: 'Talk to us', exact: true }), voice: await page.evaluate(() => window.chatwootWebChannel.inclamoWidget.voice), close: () => context.close() };
+    const code = `<script src="${base}/packs/js/sdk.js"></script><script>chatwootSDK.run(${JSON.stringify({ baseUrl: base, websiteToken: shop.token })});</script>`;
+    await page.route(`${base}/e2e-site`, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><body><h1>Site</h1>${code}</body></html>` }));
+    await page.goto(`${base}/e2e-site`);
+    await waitForWidget(page);
+    await page.evaluate(() => window.$chatwoot.toggle('open'));
+    const widget = page.frameLocator('#chatwoot_live_chat_widget');
+    await expect(widget.getByRole('button', { name: 'Start Conversation', exact: true })).toBeVisible({ timeout: 45_000 });
+    return {
+      talk: widget.getByRole('button', { name: 'Talk to us', exact: true }),
+      voice: await widget.locator('body').evaluate(() => window.chatwootWebChannel.inclamoWidget.voice),
+      close: () => context.close(),
+    };
   }
 
   test('No agent yet', async ({ page, browser }) => {
