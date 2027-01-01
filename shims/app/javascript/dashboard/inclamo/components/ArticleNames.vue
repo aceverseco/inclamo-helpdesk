@@ -19,7 +19,7 @@ const editor = article => ({ name: 'portals_articles_edit', params: { portalSlug
     <span>{{ around[0] }}</span>
     <template v-for="(article, index) in articles" :key="article.id">
       <span v-if="index > 0">{{ ', ' }}</span>
-      <RouterLink :to="editor(article)" class="text-n-blue-text">{{ article.title }}</RouterLink>
+      <RouterLink :to="editor(article)" class="text-n-blue-text underline">{{ article.title }}</RouterLink>
     </template>
     <span>{{ around[1] }}</span>
   </p>

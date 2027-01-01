@@ -558,6 +558,7 @@
         "OPEN_QUESTION": "Anyone will be able to read your {count} published articles at {address}, with the author's name. Open it only if the texts are yours.",
         "MOVE": "Move {site} into articles",
         "MOVE_QUESTION": "Your help center is open: anyone will be able to read the pages of {site} there at once. Move them only if the texts are yours.",
+        "MOVE_YES": "Continue",
         "EDIT": "Edit articles",
         "FAILED": "That did not work. Try again."
       }

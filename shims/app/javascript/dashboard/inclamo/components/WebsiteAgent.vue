@@ -81,12 +81,16 @@ const allowance = computed(() => {
   return tickets ? sentences(text('TICKETS', tickets), text('VOICE', voice)) : '';
 });
 
+const toldOfAgent = computed(() => !off.value && !!(statusText.value || articlesText.value || facts.value.articles.left_out.length > 0 || allowance.value));
+
 const address = computed(() => buildPortalURL(helpCenter.value.portal, helpCenter.value.domain));
 const shownAddress = computed(() => address.value.replace(/^https?:\/\//, ''));
 const question = computed(() =>
   asked.value === 'move' ? text('MOVE_QUESTION', { site: site.value }) : counted('OPEN_QUESTION', helpCenter.value.published, { address: shownAddress.value })
 );
-const action = computed(() => (asked.value === 'move' ? text('MOVE', { site: site.value }) : text('OPEN')));
+const title = computed(() => (asked.value === 'move' ? text('MOVE', { site: site.value }) : text('OPEN')));
+// The name of a site does not fit on the dialog's button.
+const yes = computed(() => text(asked.value === 'move' ? 'MOVE_YES' : 'OPEN'));
 
 const act = async request => {
   busy.value = true;
@@ -141,7 +145,7 @@ const confirm = () => (asked.value === 'move' ? moveSite() : openHelpCenter(true
       </div>
     </div>
 
-    <div v-if="!off" class="flex flex-col gap-2" data-testid="inclamo-website-status">
+    <div v-if="toldOfAgent" class="flex flex-col gap-2" data-testid="inclamo-website-status">
       <p v-if="statusText" class="font-medium" data-testid="inclamo-website-why">{{ statusText }}</p>
       <div v-if="status === 'disconnected'">
         <button
@@ -165,15 +169,19 @@ const confirm = () => (asked.value === 'move' ? moveSite() : openHelpCenter(true
         <input type="checkbox" role="switch" :checked="helpCenter.open" :aria-checked="String(helpCenter.open)" :disabled="busy" data-testid="inclamo-website-open" @change="turn" />
         <span>{{ text('OPEN') }}</span>
       </label>
-      <a v-if="helpCenter.open" :href="address" target="_blank" rel="noopener noreferrer" class="text-n-blue-text break-all" data-testid="inclamo-website-address">{{ shownAddress }}</a>
+      <a v-if="helpCenter.open" :href="address" target="_blank" rel="noopener noreferrer" class="text-n-blue-text underline break-all" data-testid="inclamo-website-address">{{ shownAddress }}</a>
       <div>
-        <RouterLink :to="{ name: 'portals_articles_index', params: { portalSlug: helpCenter.portal, locale: helpCenter.locale } }" class="text-n-blue-text" data-testid="inclamo-website-edit">
+        <RouterLink
+          :to="{ name: 'portals_articles_index', params: { portalSlug: helpCenter.portal, locale: helpCenter.locale } }"
+          class="inline-block rounded-lg border border-n-weak px-3 py-1.5 font-medium"
+          data-testid="inclamo-website-edit"
+        >
           {{ text('EDIT') }}
         </RouterLink>
       </div>
     </div>
 
-    <Dialog ref="dialog" :title="action" :confirm-button-label="action" :cancel-button-label="t('SETTINGS.AI_AGENT.CHANGE.CONFIRM_NO')" :is-loading="busy" @confirm="confirm">
+    <Dialog ref="dialog" :title="title" :confirm-button-label="yes" :cancel-button-label="t('SETTINGS.AI_AGENT.CHANGE.CONFIRM_NO')" :is-loading="busy" @confirm="confirm">
       <p class="text-sm text-n-slate-12 break-words" data-testid="inclamo-website-question">{{ question }}</p>
     </Dialog>
   </section>

@@ -131,11 +131,19 @@ describe('The move of the site', () => {
     for (const language of ['en', 'uk']) {
       show(open, language);
       await find('move-button').trigger('click');
-      questions.push([words('question'), wrapper.find('[data-testid="dialog-confirm"]').text()]);
+      questions.push(['title', 'confirm'].map(part => wrapper.find(`[data-testid="dialog-${part}"]`).text()).concat(words('question')));
     }
     expect(questions).toEqual([
-      ['Your help center is open: anyone will be able to read the pages of example.com there at once. Move them only if the texts are yours.', 'Move example.com into articles'],
-      ['Ваша довідка відкрита: сторінки example.com одразу зможе прочитати там будь-хто. Переносьте, лише якщо тексти ваші.', 'Перенести example.com у статті'],
+      [
+        'Move example.com into articles',
+        'Continue',
+        'Your help center is open: anyone will be able to read the pages of example.com there at once. Move them only if the texts are yours.',
+      ],
+      [
+        'Перенести example.com у статті',
+        'Продовжити',
+        'Ваша довідка відкрита: сторінки example.com одразу зможе прочитати там будь-хто. Переносьте, лише якщо тексти ваші.',
+      ],
     ]);
     expect(InclamoAPI.moveSite).not.toHaveBeenCalled();
     InclamoAPI.moveSite.mockResolvedValue({ data: facts({ ...open, move: { state: 'reading' } }) });
