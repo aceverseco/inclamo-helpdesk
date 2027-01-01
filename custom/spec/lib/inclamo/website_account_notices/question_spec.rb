@@ -126,10 +126,9 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Question do
       expect(question.answer).to eq({})
     end
 
-    it 'is not asked about after a suspension, a request that was not answered, or a stop' do
+    it 'is not asked about after a suspension, also one that was not answered, nor after a stop' do
       as_it_was = notice_of(account).attributes
-      sending = { request_id: SecureRandom.uuid }
-      [{ confirmed_state: 'suspended' }, { sending_state: 'active', **sending }, { sending_state: 'suspended', **sending },
+      [{ confirmed_state: 'suspended' }, { sending_state: 'suspended', request_id: SecureRandom.uuid },
        { stopped_at: Time.current }, { held_until: 1.minute.from_now }].each do |change|
         notice_of(account).update!(change)
         expect(question.answer).to eq({}), change.inspect
@@ -137,6 +136,13 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Question do
       end
       expect(said).to be_empty
       expect(question.answer).to eq(read)
+    end
+
+    it 'is asked about while the same is to be said again: the app was away, and the next try is an hour off' do
+      notice_of(account).update!(sending_state: 'active', request_id: SecureRandom.uuid, attempts: 3, next_attempt_at: 1.hour.from_now)
+
+      expect(question.answer).to eq(read)
+      expect(notice_of(account)).to have_attributes(sending_state: 'active', attempts: 3, held_until: nil)
     end
 
     it 'is not asked about without the app\'s address or the secret' do
