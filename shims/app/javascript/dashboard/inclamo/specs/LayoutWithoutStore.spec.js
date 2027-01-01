@@ -98,9 +98,9 @@ describe('where a widget about the store has a place', () => {
 
   it.each([
     ['with a store', {}, ['customer-profile', 'purchase-statistics', 'orders']],
-    ['with a store, in a TikTok Shop conversation', { tiktokShop: true }, ['customer-profile', 'purchase-statistics', 'orders']],
+    ['with a store, in a conversation of another platform', { platform: true }, ['customer-profile', 'purchase-statistics', 'orders']],
     ['without a store', { withoutStore: true }, ['customer-profile']],
-    ['without a store, in a TikTok Shop conversation', { withoutStore: true, tiktokShop: true }, ['customer-profile', 'orders']],
+    ['without a store, in a conversation of another platform', { withoutStore: true, platform: true }, ['customer-profile', 'orders']],
   ])('%s', (_, context, expected) => {
     expect(available(context)).toEqual(expected);
   });

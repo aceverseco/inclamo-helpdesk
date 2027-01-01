@@ -11,7 +11,7 @@ import ConnectDialog from './ConnectDialog.vue';
 import MarksBlock from './MarksBlock.vue';
 import NewOrderDialog from './NewOrderDialog.vue';
 import ReplyInserts from './ReplyInserts.vue';
-import { earlySection, externalSection } from '../externalChannels';
+import { sectionFor } from '../externalChannels';
 import { canPerform } from '../permissions';
 import { insertIntoReply } from '../reply';
 import { ORDER_ROLES_ROUTE } from '../routes';
@@ -50,9 +50,7 @@ const state = computed(() => panel.value?.state);
 // the conversation the dashboard holds. The template keys it by conversation,
 // so nothing of the one the agent has left stays in it.
 const dashboardStore = useStore();
-const platformSection = computed(() =>
-  state.value ? externalSection(state.value) : earlySection(dashboardStore?.getters?.getConversationById?.(props.conversationId))
-);
+const platformSection = computed(() => sectionFor(state.value, dashboardStore?.getters?.getConversationById?.(props.conversationId)));
 const viewer = computed(() => panel.value?.viewer || { administrator: false, can_act_on_orders: false });
 const connection = computed(() => panel.value?.connection || { connected: false });
 const markedId = computed(() => panel.value?.marked_order?.id);

@@ -9,7 +9,6 @@ enableAutoUnmount(afterEach);
 
 vi.mock('../tiktokShop', () => ({
   tiktokShopApi: { panel: vi.fn(), order: vi.fn(), products: vi.fn(), sendCard: vi.fn() },
-  isTiktokShopConversation: conversation => conversation?.custom_attributes?.inclamo_channel === 'tiktok_shop',
 }));
 
 vi.mock('../api', () => ({

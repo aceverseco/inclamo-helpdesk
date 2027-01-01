@@ -11,9 +11,10 @@ const loaders = {
 };
 
 // A widget about the store has no place in an account without one. The order
-// list has in a TikTok Shop conversation: there it shows that shop's orders.
-const hasPlace = (widget, { withoutStore, tiktokShop }) =>
-  !widget.store_only || !withoutStore || (widget.id === 'orders' && Boolean(tiktokShop));
+// list has in a conversation of an external channel (TikTok Shop, a marketplace):
+// there it shows that platform's section.
+const hasPlace = (widget, { withoutStore, platform }) =>
+  !widget.store_only || !withoutStore || (widget.id === 'orders' && Boolean(platform));
 
 // Both hosts use descriptors; adding a built-in requires no host changes.
 export function createRegistry(definition, components) {

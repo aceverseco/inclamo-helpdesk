@@ -81,23 +81,28 @@ describe('a conversation in an account without a store', () => {
     expect(manage()).toEqual(['profile', 'chatwoot']);
   });
 
-  it('has the orders of a TikTok Shop conversation, without the statistics of a store', async () => {
-    await open(TIKTOK_SHOP);
+  it.each(['tiktok_shop', 'marketplace'])('has the section of another platform, without the statistics of a store (%s)', async state => {
+    InclamoAPI.getPanel.mockResolvedValue({ data: { state } });
+
+    await open(WEBSITE);
     expect(widgets()).toEqual(['customer-profile', 'orders']);
     expect(manage()).toEqual(['chatwoot']);
     wrapper.unmount();
 
-    await open(TIKTOK_SHOP, { hidden: ['orders'] });
+    await open(WEBSITE, { hidden: ['orders'] });
     expect(widgets()).toEqual(['customer-profile']);
     expect(manage()).toEqual(['orders', 'chatwoot']);
   });
 
-  it('has them also when only the panel\'s answer tells of TikTok Shop', async () => {
-    InclamoAPI.getPanel.mockResolvedValue({ data: { state: 'tiktok_shop' } });
-
-    await open(WEBSITE);
-
+  it('has the orders of a TikTok Shop conversation before the panel has answered, and no longer when it says otherwise', async () => {
+    const answered = later();
+    InclamoAPI.getPanel.mockReturnValue(answered.promise);
+    await open(TIKTOK_SHOP);
     expect(widgets()).toEqual(['customer-profile', 'orders']);
+
+    answered.resolve({ data: { state: 'not_connected' } });
+    await flush();
+    expect(widgets()).toEqual(['customer-profile']);
   });
 
   it('has all of them once the account gets a store', async () => {

@@ -70,7 +70,7 @@ The website step SHALL show the code of the account's website inbox, the address
 
 ### Requirement: Store-only surfaces are not shown
 
-For an account without a store, the helpdesk SHALL NOT show: the Orders section of a conversation, in the sidebar or under Manage; the widgets "Orders" and "Purchase statistics", in a conversation, in the personal layout or in the administrator's; the settings pages for order rights, rule presets and discount codes in the menu; the AI's order rights on the AI agent page; and any way to connect Shopify. For a post or Reel it SHALL offer a link and no product, on the Posts & Reels page and beside the comments. A TikTok Shop conversation SHALL keep its orders. A hidden page SHALL keep its address. Saved layouts SHALL NOT be changed. While the helpdesk does not know yet whether the account has a store, or could not learn it, it SHALL show what it showed before.
+For an account without a store, the helpdesk SHALL NOT show: the Orders section of a conversation, in the sidebar or under Manage; the widgets "Orders" and "Purchase statistics", in a conversation, in the personal layout or in the administrator's; the settings pages for order rights, rule presets and discount codes in the menu; the AI's order rights on the AI agent page; and any way to connect Shopify. For a post or Reel it SHALL offer a link and no product, on the Posts & Reels page and beside the comments. A conversation of TikTok Shop or of a marketplace SHALL keep the section of that platform. A hidden page SHALL keep its address. Saved layouts SHALL NOT be changed. While the helpdesk does not know yet whether the account has a store, or could not learn it, it SHALL show what it showed before.
 
 #### Scenario: A conversation from the website chat
 
@@ -80,7 +80,7 @@ For an account without a store, the helpdesk SHALL NOT show: the Orders section 
 #### Scenario: A TikTok Shop conversation
 
 - **WHEN** an agent of an account without a store opens a conversation of a connected TikTok Shop
-- **THEN** the buyer's TikTok Shop orders are shown
+- **THEN** the buyer's TikTok Shop orders are shown, and in a conversation of a marketplace what its dialog is about
 
 #### Scenario: The settings menu
 

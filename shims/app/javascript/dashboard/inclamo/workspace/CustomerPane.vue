@@ -7,7 +7,7 @@ import { useCommerce } from '../widgets/commerce';
 import { useWorkspaceLayout } from '../widgets/layoutState';
 import { entriesFor, registry } from '../widgets/registry';
 import { useStore } from 'dashboard/composables/store';
-import { isTiktokShopConversation } from '../tiktokShop';
+import { sectionFor } from '../externalChannels';
 import { useWithoutStore } from '../withoutStore';
 import { useI18n } from 'vue-i18n';
 import { X, SlidersHorizontal } from 'lucide-vue-next';
@@ -25,12 +25,11 @@ const conversation = computed(() => ({ ...props, accountId: route.params.account
 // Keep reply-order context fresh even if every optional commerce card is hidden.
 const { panel } = useCommerce(() => conversation.value);
 // What decides whether the widgets about the store have a place here (registry).
-// A TikTok Shop conversation is known as in OrdersSection.
+// A conversation of an external channel is known as in OrdersSection.
 const context = computed(() => ({
   ...conversation.value,
   withoutStore: withoutStore.value,
-  tiktokShop:
-    panel.value?.state === 'tiktok_shop' || isTiktokShopConversation(store?.getters?.getConversationById?.(props.conversationId)),
+  platform: !!sectionFor(panel.value?.state, store?.getters?.getConversationById?.(props.conversationId)),
 }));
 const { state } = useWorkspaceLayout();
 const enabled = id => entriesFor(state.value.layout, 'conversation-sidebar').some(entry => entry.id === id);
