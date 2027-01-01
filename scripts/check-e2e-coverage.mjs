@@ -84,6 +84,7 @@ const FILES = {
   'website-account': ['website-account.spec.mjs'],
   'account-without-store': ['account-without-store.spec.mjs'],
   'website-account-notice': ['website-account-notice.spec.mjs'],
+  'website-account-agent-connection': ['website-account-agent-connection.spec.mjs'],
   'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
   'account-invitation': ['account-invitation.spec.mjs'],
   'changed-address': ['changed-address.spec.mjs'],
