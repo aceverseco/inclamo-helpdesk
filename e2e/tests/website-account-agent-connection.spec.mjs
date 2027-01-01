@@ -205,9 +205,8 @@ test.describe("The published articles of the account are the agent's only source
 
     expect(await sets()).toBe(before);
     await asPerson(page, hazel);
-    await expect((await agentPage(page, hazel)).getByTestId('inclamo-website-articles')).toHaveText(
-      'The AI agent answers from 2 articles. 1 has unpublished changes: it does not use that.'
-    );
+    // The app has not said yet that it has an agent for the account.
+    await expect((await agentPage(page, hazel)).getByTestId('inclamo-website-articles')).toHaveText('2 articles are published. 1 has unpublished changes.');
   });
 
   test('The last article is deleted', async () => {

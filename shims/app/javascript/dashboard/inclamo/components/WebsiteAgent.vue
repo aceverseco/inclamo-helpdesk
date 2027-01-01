@@ -34,16 +34,20 @@ const helpCenter = computed(() => facts.value.help_center);
 const site = computed(() => facts.value.site);
 const move = computed(() => facts.value.move || {});
 const reading = computed(() => move.value.state === 'reading');
+// Somebody asked to move the site, and its pages are still to come.
+const waiting = computed(() => reading.value || move.value.state === 'late');
+// The app takes no wish of an account it does not serve: this one waits until it
+// does, and another try would change nothing.
+const held = computed(() => off.value && waiting.value);
 
 const moveText = computed(() => {
   const { state, host, leads_to: address, articles, kept, no_room: noRoom } = move.value;
-  if (reading.value) return off.value || !site.value ? '' : text('READING', { site: site.value });
-  if (state === 'late') return site.value ? text('LATE', { site: site.value }) : '';
+  if (waiting.value) return held.value || !site.value ? '' : text(reading.value ? 'READING' : 'LATE', { site: site.value });
   if (state === 'moved') return text('MOVED', { site: host, address });
   if (state === 'unreadable') return host ? text('UNREADABLE', { site: host }) : '';
   if (state !== 'read') return '';
   return sentences(
-    counted('DONE', articles),
+    articles > 0 && counted('DONE', articles),
     kept > 0 && text('KEPT', { count: kept }),
     noRoom.length > 0 && text('NOT_FIT', { names: noRoom.join(', ') })
   );
@@ -51,7 +55,7 @@ const moveText = computed(() => {
 const notFound = computed(() => move.value.not_found || []);
 const movedEnough = computed(() => {
   const at = facts.value.move_again_at;
-  return !at || reading.value ? '' : text('AGAIN', { date: day(at), time: time(at) });
+  return !at || reading.value || held.value ? '' : text('AGAIN', { date: day(at), time: time(at) });
 });
 
 const SILENT = { disconnected: 'DISCONNECTED', no_chat: 'NO_CHAT', in_no_chat: 'IN_NO_CHAT', failing: 'FAILING', starting: 'STARTING' };
@@ -60,16 +64,20 @@ const statusText = computed(() => {
   return SILENT[status.value] ? text(SILENT[status.value]) : '';
 });
 
-const unused = computed(() => {
+const unpublished = computed(() => {
   const { drafts, changed } = facts.value.articles;
   const parts = [drafts > 0 && counted('DRAFTS', drafts), changed > 0 && counted('CHANGED', changed)].filter(Boolean);
-  if (parts.length === 0) return '';
-  const what = parts.length === 2 ? text('DRAFTS_AND_CHANGED', { drafts: parts[0], changed: parts[1] }) : parts[0];
-  return text(drafts + changed === 1 ? 'NOT_USED_ONE' : 'NOT_USED', { what });
+  return parts.length === 2 ? text('DRAFTS_AND_CHANGED', { drafts: parts[0], changed: parts[1] }) : parts[0] || '';
+});
+const unused = computed(() => {
+  const { drafts, changed } = facts.value.articles;
+  return unpublished.value && text(drafts + changed === 1 ? 'NOT_USED_ONE' : 'NOT_USED', { what: unpublished.value });
 });
 const articlesText = computed(() => {
-  const { used } = facts.value.articles;
+  const { used, left_out: leftOut } = facts.value.articles;
   if (status.value === 'disconnected') return '';
+  // Nothing is known of an agent: the articles alone are counted.
+  if (!status.value) return sentences(counted('PUBLISHED', used + leftOut.length), unpublished.value && `${unpublished.value}.`);
   if (used > 0) return sentences(counted('ANSWERS', used), unused.value);
   // While the site is read, or could not be, the sentence about that tells what to do.
   const told = moveText.value && ['reading', 'late', 'unreadable'].includes(move.value.state);
@@ -85,9 +93,13 @@ const toldOfAgent = computed(() => !off.value && !!(statusText.value || articles
 
 const address = computed(() => buildPortalURL(helpCenter.value.portal, helpCenter.value.domain));
 const shownAddress = computed(() => address.value.replace(/^https?:\/\//, ''));
-const question = computed(() =>
-  asked.value === 'move' ? text('MOVE_QUESTION', { site: site.value }) : counted('OPEN_QUESTION', helpCenter.value.published, { address: shownAddress.value })
-);
+const question = computed(() => {
+  if (asked.value === 'move') return text('MOVE_QUESTION', { site: site.value });
+  return sentences(
+    counted('OPEN_QUESTION', helpCenter.value.published, { address: shownAddress.value }),
+    waiting.value && site.value && text('OPEN_QUESTION_SITE', { site: site.value })
+  );
+});
 const title = computed(() => (asked.value === 'move' ? text('MOVE', { site: site.value }) : text('OPEN')));
 // The name of a site does not fit on the dialog's button.
 const yes = computed(() => text(asked.value === 'move' ? 'MOVE_YES' : 'OPEN'));
@@ -128,11 +140,11 @@ const confirm = () => (asked.value === 'move' ? moveSite() : openHelpCenter(true
   <section class="flex flex-col gap-5" data-testid="inclamo-website-agent" :data-status="status || ''" :data-move="move.state || ''">
     <p v-if="failed" role="alert" class="p-2 rounded-md bg-n-ruby-3 text-n-ruby-11" data-testid="inclamo-website-failed">{{ text('FAILED') }}</p>
 
-    <div v-if="moveText || movedEnough || site" class="flex flex-col gap-2" data-testid="inclamo-website-site">
+    <div v-if="moveText || movedEnough || (site && !held)" class="flex flex-col gap-2" data-testid="inclamo-website-site">
       <p v-if="moveText" data-testid="inclamo-website-move">{{ moveText }}</p>
       <ArticleNames v-if="notFound.length > 0" :text-key="`${TEXTS}.NOT_FOUND`" :articles="notFound" data-testid="inclamo-website-not-found" />
       <p v-if="movedEnough" class="text-n-slate-11" data-testid="inclamo-website-again">{{ movedEnough }}</p>
-      <div v-if="site && !reading">
+      <div v-if="site && !reading && !held">
         <button
           type="button"
           class="rounded-lg bg-n-brand px-3 py-1.5 font-medium text-white break-words disabled:opacity-50"

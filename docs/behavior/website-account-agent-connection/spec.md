@@ -61,7 +61,7 @@ A website account SHALL have one help center from the start, closed. While it is
 
 ### Requirement: Only the account opens its help center, and a suspension closes it
 
-An administrator SHALL be able to open and close the help center with one switch. Before it opens, a question SHALL name the address and the number of articles; before a site is moved into an open one, a question SHALL say that its pages will be public at once. The help center of a suspended website account SHALL be shown to nobody outside. The analytics an administrator added to it SHALL be on its pages on a domain of its own alone, and not at the helpdesk's address.
+An administrator SHALL be able to open and close the help center with one switch. Before it opens, a question SHALL name the address and the number of articles and, while pages of a site are still to come, say that they will be public too; before a site is moved into an open one, a question SHALL say that its pages will be public at once. The help center of a suspended website account SHALL be shown to nobody outside. The analytics an administrator added to it SHALL be on its pages on a domain of its own alone, and not at the helpdesk's address.
 
 #### Scenario: The help center is opened
 
@@ -132,7 +132,7 @@ The app SHALL be able to connect, read and disconnect the agent of a website acc
 
 ### Requirement: The person sees what the agent answers from and why it is silent
 
-The page of the AI agent of a website account SHALL say from how many articles the agent answers, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. It SHALL ask for no connection code. What the helpdesk knows SHALL be shown also when the app does not answer.
+The page of the AI agent of a website account SHALL say from how many articles the agent answers, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. It SHALL ask for no connection code. What the helpdesk knows SHALL be shown also when the app does not answer; while it knows nothing of an agent, the page SHALL only count the published articles.
 
 #### Scenario: Everything is a draft
 

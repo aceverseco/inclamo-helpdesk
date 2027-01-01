@@ -102,6 +102,9 @@ describe('The move of the site', () => {
     expect(both({ move: moved({ articles: 1 }) }, 'move')).toEqual(['1 page is an article now.', '1 сторінка стала статтею.']);
     expect(both({ move: moved({ articles: 3 }) }, 'move')[1]).toBe('3 сторінки стали статтями.');
     expect(words('not-found')).toBeNull();
+
+    // Every page is as the person left it: none became an article this time.
+    expect(both({ move: moved({ articles: 0, kept: 2 }) }, 'move')).toEqual(['Left as you have them: 2.', 'Залишили ваші: 2.']);
   });
 
   it('says when the site can be moved again after three times in a day, and keeps the button off', () => {
@@ -179,6 +182,17 @@ describe('What the agent answers from', () => {
     expect(words('articles')).toBe(
       'Write articles about what you offer, prices, hours and address, and publish them. The AI agent starts by itself. 3 are drafts: it does not use those.'
     );
+  });
+
+  it('is not said while nothing is known of an agent, and the articles are counted all the same', () => {
+    const unknown = { status: null, articles: { used: 11, left_out: [article(4, 'Terms')], drafts: 2, changed: 1 } };
+    expect(both(unknown, 'articles')).toEqual([
+      '12 articles are published. 2 are drafts and 1 has unpublished changes.',
+      'Опубліковано 12 статей. 2 чернетки й 1 стаття з неопублікованими змінами.',
+    ]);
+    expect(words('no-room')).toMatch(/Terms/);
+    expect(both({ status: null, articles: { used: 1 } }, 'articles')).toEqual(['1 article is published.', 'Опубліковано 1 статтю.']);
+    expect(both({ status: null, articles: { used: 3, drafts: 1 } }, 'articles')).toEqual(['3 articles are published. 1 is a draft.', 'Опубліковано 3 статті. 1 чернетка.']);
   });
 
   it('names what there is no room for, each leading to its article', () => {
@@ -267,6 +281,16 @@ describe('An account the AI is not served to', () => {
     }
     expect([words('move'), words('move-button')]).toEqual(['12 pages are articles now.', 'Move example.com into articles']);
   });
+
+  it('is not told to try again while its wish waits for the app to serve it', () => {
+    const at = new Date(2027, 0, 16, 14, 0).toISOString();
+    for (const state of ['reading', 'late']) {
+      show({ status: 'off', move: { state }, move_again_at: at });
+      expect([words('move'), words('again'), find('move-button').exists(), find('site').exists()]).toEqual([null, null, false, false]);
+    }
+    show({ status: 'off', move: { state: 'unreadable', host: 'example.com', leads_to: null } });
+    expect(find('move-button').exists()).toBe(true);
+  });
 });
 
 describe('The switch of the help center', () => {
@@ -306,6 +330,25 @@ describe('The switch of the help center', () => {
 
     expect(InclamoAPI.openHelpCenter).toHaveBeenCalledWith(true);
     expect([find('open').element.checked, words('closed'), find('address').attributes('href')]).toEqual([true, null, 'https://help.example.com/hc/help-7']);
+  });
+
+  it('says in the question that the pages of a site that are still to come will be public too', async () => {
+    const questions = [];
+    for (const [state, language] of [['reading', 'en'], ['late', 'en'], ['reading', 'uk']]) {
+      show({ move: { state }, help_center: { published: 0 } }, language);
+      await turn();
+      questions.push(words('question').replace(/^.*(ours|ваші)\. /, ''));
+    }
+    expect(questions).toEqual([
+      'The pages of example.com will be public there too as soon as they become articles.',
+      'The pages of example.com will be public there too as soon as they become articles.',
+      'Сторінки example.com теж стануть там публічними, щойно їх буде перенесено у статті.',
+    ]);
+    for (const more of [{ move: moved() }, { move: { state: 'late' }, site: null }]) {
+      show(more);
+      await turn();
+      expect(words('question')).toMatch(/Open it only if the texts are yours\.$/);
+    }
   });
 
   it('closes it at once', async () => {
