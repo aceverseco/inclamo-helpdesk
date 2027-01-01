@@ -96,8 +96,16 @@ async function asks({ shop, inboxId }, name = 'Marta Example', text = QUESTION) 
 }
 
 // The customers of that name whom an inbox has brought.
-const customersIn = async (inboxId, name) =>
-  (await first.get(`/contacts/search?q=${encodeURIComponent(name)}`)).body.payload.filter(one => one.contact_inboxes.some(({ inbox }) => inbox.id === inboxId));
+// The search gives a page at a time, and customers of this name from other shops
+// of the suite may fill the first ones.
+async function customersIn(inboxId, name) {
+  const found = [];
+  for (let page = 1; ; page += 1) {
+    const { payload } = (await first.get(`/contacts/search?q=${encodeURIComponent(name)}&page=${page}`)).body;
+    if (!payload.length) return found.filter(one => one.contact_inboxes.some(({ inbox }) => inbox.id === inboxId));
+    found.push(...payload);
+  }
+}
 const statusOf = async id => (await first.get(`/conversations/${id}`)).body.status;
 const seconds = time => Date.parse(time) / 1000;
 // What people wrote in a conversation, the oldest first: whole messages, or each
