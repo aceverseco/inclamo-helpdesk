@@ -108,9 +108,11 @@ cannot be changed and the administrator disconnects and connects again.
 
 While connected, the administrator may change which inboxes the agent answers
 in on the **AI agent** page. The helpdesk makes the same change by itself in
-one case: when a store's storefront chat inbox is made again after the team
+two cases. When a store's storefront chat inbox is made again after the team
 deleted it (`app-storefront-chat.md` §6), the new inbox is added to the
-agent's list. Before changing anything of its own the helpdesk calls:
+agent's list. When an account of a website makes a website inbox, or deletes the
+one the agent stood in, and the agent then stands in none, all its website inboxes
+without another bot are added. Before changing anything of its own the helpdesk calls:
 
 ```
 PUT {service_url}/connections/{connection_id}/inboxes

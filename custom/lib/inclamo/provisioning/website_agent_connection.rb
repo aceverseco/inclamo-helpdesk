@@ -26,7 +26,7 @@ module Inclamo
       end
 
       def inbox_ids_for(account)
-        AgentInbox.websites(account).map(&:id)
+        Ai::InboxChoice.free_website_ids(account)
       end
     end
   end

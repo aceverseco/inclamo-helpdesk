@@ -666,9 +666,21 @@ with the chat. The help centers of all other accounts are as Chatwoot serves the
 The store app connects it, reads how it is doing and disconnects it at
 `.../accounts/{account_id}/agent` (contract in
 [app-website-account.md](app-website-account.md#part-3-the-agent-of-an-account-app-to-helpdesk)),
-as it does for a store, and only at an address of `INCLAMO_APP_AGENT_SERVICE_URLS`.
-The agent starts in every website inbox of the account that has no other bot, and
-answers from [the published articles](#what-the-store-app-is-told-of-website-accounts).
+as it does for a store, and only at an address you allow for it
+(`INCLAMO_APP_AGENT_SERVICE_URLS`). The agent starts in every website inbox of the
+account that has no other bot, and answers from
+[the published articles](#what-the-store-app-is-told-of-website-accounts).
+
+When an administrator deletes the website chat the agent stands in and makes
+another, in either order, a background job gives the new one to the agent, and tries
+for about five minutes while the AI service does not answer. One chat more beside
+that of the agent is the team's until an administrator ticks it, and so is a chat
+the agent was taken out of. When the AI service refuses, the chats stay the team's,
+and the workers' log has the line:
+
+```
+[inclamo] the AI agent of account 42 was not given its website chats: Inclamo::Ai::Error::Refused
+```
 
 ### Deleting an account on request
 

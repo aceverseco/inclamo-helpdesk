@@ -23,13 +23,6 @@ module Inclamo
         inbox if inbox && inbox.conflicting_bot_provider(:inclamo).nil?
       end
 
-      # For an account of a website (docs/app-website-account.md, part 3), which
-      # has no storefront inbox: every website inbox without another bot or
-      # Dialogflow, the oldest first.
-      def websites(account)
-        account.inboxes.where(channel_type: 'Channel::WebWidget').order(:id).select { |inbox| inbox.conflicting_bot_provider(:inclamo).nil? }
-      end
-
       # Asked of the database each time, so the answer does not depend on the
       # order the two changes' migrations ran in.
       def column?
