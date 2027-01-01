@@ -587,7 +587,12 @@ Chatwoot's codes (`en`, `uk`, `pt_BR`), and the person's name, without a comma:
 visitors of the website see it in the chat. Nobody proves the email here: be sure
 that it is the person's. The website is read as `https://` and its host, so
 `example.com` and `https://example.com/shop` are the same; it is written in the
-letters of any alphabet, or in its `xn--` form.
+letters of any alphabet, or in its `xn--` form. For a person
+[without a website](#an-account-without-a-website) leave it empty:
+
+```sh
+bundle exec rails 'inclamo:website_accounts:make[person@example.com,,en,Olena Kovalenko]'
+```
 
 All of this is made together or not at all: the person's user, confirmed and
 without a letter; the account, named after the host, with 5 users at most and
@@ -628,6 +633,10 @@ The log has one line for each run, by numbers:
 The account can be tied to a store later with `inclamo:provisioning:link`
 (above). It stays a website account.
 
+The other commands for these accounts are [`status`, `retry`](#what-the-store-app-is-told-of-website-accounts)
+and [`tell_again`](#have-the-app-told-of-every-account-again), and
+[`after_restore`](#after-a-restore) for the time after a backup was brought back.
+
 While such an account has no store, it is not asked for one: setup gives the
 code of its chat in place of the store, and the orders in a conversation, the
 pages for order rights, rule presets and discount codes, and the AI's order
@@ -637,6 +646,23 @@ rights are not shown. A post of its Facebook Page takes a link and no product
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a
 conversation.
+
+### An account without a website
+
+A person without a website of their own gets an account too: with the tick "I have no
+website" on [the sign-up page](#sign-up-on-the-website), or by the task above with an
+empty website. An address of a service on which many people have a page each, such as
+`instagram.com` or a marketplace, counts as no website
+(`custom/lib/inclamo/shared_host.rb` has the list; a shop on a name of its own under a
+marketplace is a website like any other).
+
+Such an account is named after the person, or after the first part of their email. Its
+website inbox carries the helpdesk's own address, since Chatwoot wants one, and nothing
+reads it as the person's site: the store app is told of none, no site is moved into
+articles, and the chat offers no voice. Setup shows the link that
+[opens the chat on a page of its own](website-widget.md#the-chats-own-link). Once an
+administrator names a real site in the website inbox, the account is as any other for a
+website; its name stays until somebody changes it.
 
 ### The help center of an account for a website
 
@@ -660,9 +686,12 @@ chat it is attached to. A preview link of one article works for its five minutes
 An administrator of the account opens it to everybody, and closes it, with a switch in
 Settings → AI agent; each turn leaves a line in the web process's log, `the help center
 of account 42 was opened by user 7`. What is open is read only as long as the account is
-active: suspending the account in the super admin console closes the help center
-together with the chat. The help centers of all other accounts are as Chatwoot serves
-them.
+active (see [a complaint](#a-complaint-about-an-account)). The help centers of all other
+accounts are as Chatwoot serves them.
+
+The site is moved when the account is made, and after that only when an administrator
+presses the button on that page, three times in 24 hours at most. The page says what
+became of it, and after an hour without an answer of the app that there was none.
 
 ### The AI agent of an account for a website
 
@@ -684,6 +713,44 @@ and the workers' log has the line:
 ```
 [inclamo] the AI agent of account 42 was not given its website chats: Inclamo::Ai::Error::Refused
 ```
+
+### A complaint about an account
+
+The articles of such an account can be copies of pages that are not the person's, and
+once its help center is open everybody reads them. Name an address for complaints in
+your terms. Who writes there names the page: what the address of an article begins with,
+`/hc/<name>/`, is the help center's name. This gives the account's number, its name and
+its administrators:
+
+```sh
+bundle exec rails runner 'p Portal.find_by!(slug: "the-name").account.then { |a| [a.id, a.name, a.administrators.pluck(:email)] }'
+```
+
+When the complaint is right, one step ends it: in the super admin console open the
+account under **Accounts**, "Edit", set the status "Suspended" with a category and a
+reason, and save. From that moment:
+
+- the help center answers `404` at every address, on a domain of its own too;
+- the chat is not served, on the site or by [its link](website-widget.md#the-chats-own-link),
+  and with it neither the AI agent nor voice;
+- pages of a site that the store app still hands over are refused
+  (`account_suspended`);
+- the account's people cannot open it, and it has [no letters](#letters-per-account).
+
+The store app [is told](#what-the-store-app-is-told-of-website-accounts) within about a
+minute and serves the account nothing either; `inclamo:website_accounts:status` counts
+it as suspended once the app has confirmed it. Nobody else is told: write to the person
+and to who complained yourself.
+
+Nothing is deleted. "Active" at the same place gives all of it back, also an open help
+center as it was. To have its articles seen by the team alone until the person has put
+them right, close it before that:
+
+```sh
+bundle exec rails runner 'Portal.find_by!(slug: "the-name").update!(archived: true)'
+```
+
+When the account is to go for good, delete it as below.
 
 ### Deleting an account on request
 
@@ -1476,8 +1543,8 @@ keep their passwords and the entry from the store app. It closes
 A person without a Shopify store can make an account of their own on the page
 `{FRONTEND_URL}/inclamo/sign-up` (behavior contract
 [website-sign-up](behavior/website-sign-up/spec.md)). They name their website, in the
-letters of any alphabet, accept your terms, pass a captcha and prove who they are in one
-of two ways:
+letters of any alphabet, or tick that [they have none](#an-account-without-a-website),
+accept your terms, pass a captcha and prove who they are in one of two ways:
 
 - **with Google**, which says who they are. No letter is sent and no password is
   asked for;
@@ -1485,8 +1552,8 @@ of two ways:
   give their name, which visitors of their website see in the chat, and a password.
 
 Then they are in [an account for that website](#an-account-for-a-website), on its
-setup, which gives them the code that puts its chat on their site. Whoever comes in
-to an account they already had sees its dashboard. The page is in English and
+setup, which gives them the code that puts its chat on their site, or without a site the
+chat's link. Whoever comes in to an account they already had sees its dashboard. The page is in English and
 Ukrainian, by the visitor's browser and by their choice, and that is the language of
 the letter and of the account too.
 
