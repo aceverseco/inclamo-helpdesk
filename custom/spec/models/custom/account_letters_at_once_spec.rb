@@ -69,4 +69,20 @@ RSpec.describe Account do
 
     expect(emails.zip(let_go).uniq.map(&:last).tally).to eq(true => 5, false => 8)
   end
+
+  it 'lets a letter go whose address took the last place while it was being looked up' do
+    take = lambda do |email|
+      Inclamo::AccountLetters::OneNetwork.take(Conversation.new(account: account, contact: Contact.new(email: email)), 'a-network')
+    end
+    4.times { |number| take.call("v#{number}@one.example") }
+    # Another letter to the same address, on a connection of its own, right after the first answer of Redis.
+    other = nil
+    %i[scard sismember].each do |question|
+      allow_any_instance_of(Redis::Namespace).to receive(question).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+        original.call(*args).tap { other ||= Thread.new { take.call('last@one.example') }.tap(&:join) if Thread.current == Thread.main }
+      end
+    end
+
+    expect([take.call('last@one.example'), other.value, take.call('sixth@one.example')]).to eq([true, true, false])
+  end
 end
