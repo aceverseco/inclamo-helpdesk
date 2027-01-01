@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-RSpec.describe Inclamo::TiktokShop::SendReplyRouting do
+RSpec.describe Inclamo::ExternalChannels::SendReplyRouting do
   let(:account) { create(:account) }
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
   let(:conversation) do
@@ -36,6 +36,25 @@ RSpec.describe Inclamo::TiktokShop::SendReplyRouting do
     expect(Messages::SendEmailNotificationService).not_to have_received(:new)
     expect(a_request(:post, send_address)).to have_been_made.once
     expect(message.reload.source_id).to eq('7300000000000000501')
+  end
+
+  it "sends by the entry's own service, whatever the platform, and never by email" do
+    service = instance_double(Inclamo::TiktokShop::SendService, perform: nil)
+    send_service = class_double(Inclamo::TiktokShop::SendService, new: service)
+    entry = instance_double(Inclamo::TiktokShop::ExternalChannel, send_service: send_service)
+    message = create(:message, account: account, inbox: connection.inbox, conversation: conversation, message_type: :outgoing, content: 'Hello')
+    allow(Inclamo::ExternalChannels).to receive(:for).and_return(entry)
+    allow(Messages::SendEmailNotificationService).to receive(:new).and_call_original
+
+    SendReplyJob.perform_now(message.id)
+
+    expect(send_service).to have_received(:new).with(message: message)
+    expect(service).to have_received(:perform).once
+    expect(Messages::SendEmailNotificationService).not_to have_received(:new)
+  end
+
+  it 'leaves a message that is gone to Chatwoot' do
+    expect { SendReplyJob.perform_now(0) }.to raise_error(ActiveRecord::RecordNotFound)
   end
 
   it "sends the AI agent's protected reply with TikTok's ROBOT role" do

@@ -1,13 +1,9 @@
 // TikTok Shop (docs/tiktok-shop-channel.md): the account's connections and a
-// TikTok Shop conversation's section. The helpdesk decides whether a
-// conversation is a TikTok Shop conversation by its inbox; the dashboard
-// reads the conversation's `inclamo_channel` attribute only to choose what to
-// show, and the calls below refuse any other conversation (409
-// `not_tiktok_shop`).
+// TikTok Shop conversation's section (chosen in externalChannels.js). The
+// helpdesk decides whether a conversation is a TikTok Shop conversation by its
+// inbox: the calls below refuse any other (409 `not_tiktok_shop`).
 /* global axios */
 import ApiClient from 'dashboard/api/ApiClient';
-
-export const TIKTOK_SHOP_CHANNEL = 'tiktok_shop';
 
 class TiktokShopAPI extends ApiClient {
   constructor() {
@@ -54,6 +50,3 @@ class TiktokShopAPI extends ApiClient {
 }
 
 export const tiktokShopApi = new TiktokShopAPI();
-
-export const isTiktokShopConversation = conversation =>
-  conversation?.custom_attributes?.inclamo_channel === TIKTOK_SHOP_CHANNEL;

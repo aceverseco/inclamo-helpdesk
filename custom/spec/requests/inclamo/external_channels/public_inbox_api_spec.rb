@@ -3,10 +3,11 @@
 require 'rails_helper'
 
 # Chatwoot's public inbox API takes a contact's source_id as its credential;
-# a TikTok Shop buyer's is TikTok's buyer id, which is no secret
-# (docs/tiktok-shop-channel.md). Nothing of a TikTok Shop inbox is served
-# there; another API inbox keeps the API. Every id and name is made up.
-RSpec.describe 'Public inbox API of a TikTok Shop inbox', type: :request do
+# that of an external channel's buyer is the platform's buyer id, which is no
+# secret (Inclamo::ExternalChannels::PublicInboxGuard). Nothing of such an
+# inbox is served there, shown on TikTok Shop's; another API inbox keeps the
+# API. Every id and name is made up.
+RSpec.describe 'Public inbox API of an external channel', type: :request do
   let(:account) { create(:account) }
   let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
   let(:buyer_id) { '7000000000000000001' }
@@ -20,6 +21,10 @@ RSpec.describe 'Public inbox API of a TikTok Shop inbox', type: :request do
   let(:base) { "/public/api/v1/inboxes/#{identifier}" }
 
   before do
+    # Error pages as in production: a test's own page quotes the source.
+    allow(Rails.application).to receive(:env_config).and_wrap_original do |config|
+      config.call.merge('action_dispatch.show_detailed_exceptions' => false)
+    end
     create(:message, conversation: conversation, account: account, inbox: connection.inbox, message_type: :outgoing,
                      content: 'Your order 576000000000000001 is on its way, tracking TT000000001GB.')
   end
@@ -48,6 +53,43 @@ RSpec.describe 'Public inbox API of a TikTok Shop inbox', type: :request do
     post "#{base}/contacts/#{buyer_id}/conversations/#{conversation.display_id}/toggle_status"
     expect(response).to have_http_status(:not_found)
     expect(conversation.reload.status).not_to eq('resolved')
+  end
+
+  it 'makes no contact, changes none and marks nothing as read or typed' do
+    contact = "#{base}/contacts/#{buyer_id}"
+    expect { post "#{base}/contacts", params: { name: 'A stranger' } }.not_to change(Contact, :count)
+    expect(response).to have_http_status(:not_found)
+
+    patch contact, params: { name: 'A stranger' }
+    expect(response).to have_http_status(:not_found)
+    expect(conversation.contact.reload.name).to eq('Test Buyer')
+
+    message = conversation.messages.last
+    requests = [[:post, 'toggle_typing', { typing_status: 'on' }], [:post, 'update_last_seen', {}],
+                [:patch, "messages/#{message.id}", { submitted_values: { csat_survey_response: { rating: 1 } } }]]
+    requests.each do |verb, path, params|
+      public_send(verb, "#{contact}/conversations/#{conversation.display_id}/#{path}", params: params)
+      expect(response).to have_http_status(:not_found), path
+    end
+  end
+
+  it 'answers in the same words as for an inbox that does not exist' do
+    ['', "/contacts/#{buyer_id}", "/contacts/#{buyer_id}/conversations"].each do |path|
+      answers = [identifier, 'no-such-inbox'].map do |name|
+        get "/public/api/v1/inboxes/#{name}#{path}"
+        [response.status, response.media_type, response.body]
+      end
+      expect(answers.first).to eq(answers.last), path
+      expect(answers.first.first).to eq(404), path
+    end
+  end
+
+  it 'answers the same for a shop that is disconnected' do
+    connection.update!(status: 'disconnected')
+
+    get "#{base}/contacts/#{buyer_id}/conversations"
+
+    expect(response).to have_http_status(:not_found)
   end
 
   it 'still serves another API inbox' do

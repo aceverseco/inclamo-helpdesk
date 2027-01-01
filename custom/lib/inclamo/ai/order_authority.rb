@@ -168,9 +168,11 @@ module Inclamo
         @conversation.reload
         expected_bot = @bot&.id || proposal&.agent_bot_id || @proposal&.agent_bot_id
         raise Refused, 'ai_disconnected' unless @connection && @connection.agent_bot_id == expected_bot && @connection.covers?(@conversation.inbox_id)
-        # A TikTok Shop buyer's orders are TikTok's (docs/ai-connector.md §5.5):
-        # no store customer is matched and no store order is acted on for them.
-        raise Refused, 'tiktok_shop_conversation' if Inclamo::TiktokShop::Mapping.tiktok_conversation?(@conversation)
+        # The orders of an external channel's buyer are the platform's
+        # (docs/ai-connector.md §5.5): no store customer is matched and no
+        # store order is acted on for them.
+        external = Inclamo::ExternalChannels.of_conversation(@conversation)
+        raise Refused, external.store_refusal if external
 
         @store = ShopifyConnection.find_by(account_id: @account.id)
         raise Refused, 'store_unavailable' unless @store&.working?

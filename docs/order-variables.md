@@ -46,6 +46,9 @@ customer has no orders):
 So a macro that names an order is best run once the panel shows a customer or
 a tied order.
 
+A conversation of another platform, such as TikTok Shop, has orders of that
+platform, not of your store, so the variables are always empty there.
+
 ## How fresh the values are
 
 - **A macro's message** reads the order from the store at the moment it is

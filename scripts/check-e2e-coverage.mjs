@@ -59,6 +59,7 @@ const FILES = {
   'app-store-access': ['app-store-access.spec.mjs'],
   'app-store-erasure': ['app-store-erasure.spec.mjs'],
   'tiktok-shop-channel': ['tiktok-shop-channel.spec.mjs'],
+  'external-channels': ['external-channels.spec.mjs'],
   'meta-post-bindings': ['meta-post-bindings.spec.mjs'],
   'meta-comment-access': ['meta-comment-access.spec.mjs'],
   'meta-comment-intake': ['meta-comment-intake.spec.mjs'],

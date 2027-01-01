@@ -5,8 +5,9 @@
 #   conversation of a connected inbox with Chatwoot's own handover, so the
 #   agent gets `conversation_status_changed` and stops. Chatwoot's Community
 #   Edition does not do this itself (app/models/message.rb:423-433);
-# - a message of the agent that WhatsApp did not deliver opens its conversation
-#   the same way: the customer waits, and the agent may never learn of it;
+# - a message of the agent that WhatsApp or an external channel
+#   (Inclamo::ExternalChannels) did not deliver opens its conversation the same
+#   way: the customer waits, and the agent may never learn of it;
 # - a reply of the connection's bot is the time the agent last answered.
 # A private note changes nothing. Runs in a job (Custom::AsyncDispatcher), so
 # the conversation is read again before it is changed.
@@ -29,7 +30,7 @@ class Inclamo::AiAgentListener < BaseListener
   # must not open a conversation the agent has got again.
   def message_updated(event)
     message, account = extract_message_and_account(event)
-    return unless event.data[:previous_changes]&.key?('status') && undelivered_in_whatsapp?(message)
+    return unless event.data[:previous_changes]&.key?('status') && undelivered_answer_handed_over?(message)
 
     connection = Inclamo::AiConnection.active_for(account.id)
     return unless connection&.covers?(message.inbox_id) && connection.agent_bot?(message.sender)
@@ -55,8 +56,11 @@ class Inclamo::AiAgentListener < BaseListener
     conversation.bot_handoff!
   end
 
-  def undelivered_in_whatsapp?(message)
-    message.outgoing? && !message.private? && message.failed? && message.inbox.channel_type == 'Channel::Whatsapp'
+  # A public message that failed in an inbox where nobody else would notice.
+  def undelivered_answer_handed_over?(message)
+    return false unless message.outgoing? && !message.private? && message.failed?
+
+    message.inbox.channel_type == 'Channel::Whatsapp' || Inclamo::ExternalChannels.for(message.inbox).present?
   end
 
   # Several messages of one answer fail at the same moment, each in a job of

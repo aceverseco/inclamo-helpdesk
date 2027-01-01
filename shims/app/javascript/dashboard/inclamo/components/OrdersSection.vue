@@ -1,6 +1,6 @@
 <script setup>
-// The "Orders" section of the conversation sidebar. A TikTok Shop
-// conversation shows its buyer's TikTok Shop orders instead (TiktokShopSection).
+// The "Orders" section of the conversation sidebar. A conversation of an
+// external channel shows its platform's section instead (../externalChannels).
 import { ref, computed, watch } from 'vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import { useStore } from 'dashboard/composables/store';
@@ -11,8 +11,7 @@ import ConnectDialog from './ConnectDialog.vue';
 import MarksBlock from './MarksBlock.vue';
 import NewOrderDialog from './NewOrderDialog.vue';
 import ReplyInserts from './ReplyInserts.vue';
-import TiktokShopSection from './TiktokShopSection.vue';
-import { isTiktokShopConversation } from '../tiktokShop';
+import { externalSection, channelOf } from '../externalChannels';
 import { canPerform } from '../permissions';
 import { insertIntoReply } from '../reply';
 import { ORDER_ROLES_ROUTE } from '../routes';
@@ -46,11 +45,12 @@ const connectingThroughApp = ref(false);
 const appError = ref('');
 
 const state = computed(() => panel.value?.state);
-// A TikTok Shop conversation, known from the conversation the dashboard
-// holds or from the panel's answer, which reads nothing of the store for it.
+// The section of an external channel's conversation: named by the panel's
+// answer, which reads nothing of the store for it, and until that is there by
+// the conversation the dashboard holds.
 const dashboardStore = useStore();
-const tiktokShop = computed(
-  () => state.value === 'tiktok_shop' || isTiktokShopConversation(dashboardStore?.getters?.getConversationById?.(props.conversationId))
+const platformSection = computed(() =>
+  externalSection(state.value || channelOf(dashboardStore?.getters?.getConversationById?.(props.conversationId)))
 );
 const viewer = computed(() => panel.value?.viewer || { administrator: false, can_act_on_orders: false });
 const connection = computed(() => panel.value?.connection || { connected: false });
@@ -198,7 +198,7 @@ watch(entry, () => {
 </script>
 
 <template>
-  <TiktokShopSection v-if="tiktokShop" :conversation-id="conversationId" />
+  <component :is="platformSection" v-if="platformSection" :conversation-id="conversationId" />
   <div
     v-else
     class="inclamo-ref reference-orders text-n-slate-12"

@@ -153,11 +153,12 @@ Rails.application.config.to_prepare do
   Webhooks::Trigger.prepend(Inclamo::Ai::DeliveryRecorder) unless Webhooks::Trigger.ancestors.include?(Inclamo::Ai::DeliveryRecorder)
 end
 
-# A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
-# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
-# no extension hook, so it is prepended here, again after every code reload.
+# A reply in an external channel's inbox goes to its platform (TikTok Shop),
+# not out by email as Chatwoot sends an API inbox's
+# (Inclamo::ExternalChannels::SendReplyRouting). The job has no extension
+# hook, so it is prepended here, again after every code reload.
 Rails.application.config.to_prepare do
-  SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
+  SendReplyJob.prepend(Inclamo::ExternalChannels::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::ExternalChannels::SendReplyRouting)
 end
 
 # The dashboard's page says whether this installation has a TikTok Shop app
@@ -255,12 +256,13 @@ Rails.application.config.to_prepare do
   Api::V1::Accounts::InboxCsatTemplatesController.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Guard)
 end
 
-# Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
-# contact is named there by TikTok's buyer id, which is not a secret
-# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+# Chatwoot's public inbox API serves nothing of an external channel's inbox: a
+# buyer's contact is named there by the platform's buyer id, which is not a
+# secret (Inclamo::ExternalChannels::PublicInboxGuard). Prepended again after
+# every reload.
 Rails.application.config.to_prepare do
-  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
-    Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
+  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::ExternalChannels::PublicInboxGuard)
+    Public::Api::V1::InboxesController.prepend(Inclamo::ExternalChannels::PublicInboxGuard)
   end
 end
 
