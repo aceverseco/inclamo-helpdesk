@@ -305,6 +305,12 @@ Rails.application.config.to_prepare do
   [WidgetsController, Api::V1::Widget::ConfigsController].each { |controller| controller.prepend(Inclamo::HelpCenterDoor::Widget) }
 end
 
+# The language of a code block in articles and messages (Inclamo::CodeLanguage).
+# Neither renderer has an extension hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  [CustomMarkdownRenderer, BaseMarkdownRenderer].each { |renderer| renderer.prepend(Inclamo::CodeLanguage) }
+end
+
 # A deleted user's mailbox is forgotten where their website account is recorded,
 # and their address where somebody invites them.
 Rails.application.config.to_prepare do
