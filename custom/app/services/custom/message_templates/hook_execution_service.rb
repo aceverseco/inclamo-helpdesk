@@ -15,10 +15,11 @@ module Custom::MessageTemplates::HookExecutionService
   # two comes second sees what the first one did.
   def trigger_templates
     connection = Inclamo::WebsiteWidget::UnavailableMessage.connection_for(inbox) if message.incoming?
-    return super unless connection&.connected?
+    return super unless connection
 
     Conversation.transaction do
-      @inclamo_agent_answers = Conversation.lock.where(id: conversation.id).pick(:status) == 'pending'
+      status = Conversation.lock.where(id: conversation.id).pick(:status)
+      @inclamo_agent_answers = status == 'pending' && connection.connected?
       super
     end
   end

@@ -1002,9 +1002,10 @@ no number but the account's.
 **What one visitor can cause.** In an account that has a number, the answers that go by
 e-mail to the visitors of one network, counted as on the sign-up page, and the
 transcripts they ask for go to so many different addresses in a day as a tenth of the
-number is, 5 of 50 and one at least. How many letters go to one of these is not counted,
-so a customer who goes on by e-mail is answered however long they write. An answer to one
-more address stays in the chat, and a private note in the conversation says so to the
+number is, 5 of 50 and one at least. An address is one of them from the first letter meant
+for it that day, whether or not that letter went. How many go to it is not counted, so a
+customer who goes on by e-mail is answered however long they write. An answer to one more
+address stays in the chat, and a private note in the conversation says so to the
 team, once a day: "This answer was not sent by email: visitors from this network have had
 letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees
 answers only in the chat." People who share a network, an office's or a mobile operator's,
@@ -1789,7 +1790,7 @@ LIMIT 50;
   (`INCLAMO_ACCOUNT_LETTERS_TOLD::<conversation>`). For a week after a visitor of its
   website chat last wrote, a digest of the network they wrote from
   (`INCLAMO_VISITOR_NETWORK::<conversation>`), and for a day digests of the addresses
-  that letters to visitors of that network went to
+  that letters to visitors of that network were meant for
   (`INCLAMO_NETWORK_ADDRESSES::<account>::<digest>::<day>`); the key of the digests is
   derived from `SECRET_KEY_BASE`.
 - Request ids and their answers for ten minutes, in Redis. This is the only

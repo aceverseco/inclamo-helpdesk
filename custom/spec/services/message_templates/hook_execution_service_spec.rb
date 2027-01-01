@@ -247,6 +247,17 @@ RSpec.describe MessageTemplates::HookExecutionService do
       expect([conversation.reload.status, unavailable_messages]).to eq(['open', 1])
     end
 
+    it 'is decided on with the conversation locked, whether or not the service takes the messages' do
+      locks = []
+      noted = ->(*, query) { locks << query[:sql] if query[:sql].match?(/SELECT "conversations"."status" .* FOR UPDATE/) }
+
+      %w[connected failing].each do |state|
+        connection.update!(state: state)
+        ActiveSupport::Notifications.subscribed(noted, 'sql.active_record') { customer_writes('Hello?') }
+      end
+      expect(locks.size).to eq(2)
+    end
+
     it 'is Chatwoot\'s own in a conversation the team holds' do
       inbox.update!(enable_email_collect: false)
       customer_writes('Do you ship to Canada?')

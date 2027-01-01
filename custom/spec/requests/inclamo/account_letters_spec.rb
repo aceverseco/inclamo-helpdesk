@@ -786,6 +786,13 @@ RSpec.describe 'The letters of an account', type: :request do
       expect([receivers, account.emails_sent_today, lines]).to eq([[admin.email] * 12, 2, []])
     end
 
+    it 'go to nobody who is not in the account' do
+      somebody = create(:user)
+      letter_of_a_rule([somebody, admin])
+
+      expect(receivers).to eq([admin.email])
+    end
+
     it 'leave room for an invitation and an answer, however many conversations a visitor has handed over' do
       50.times { assignment(admin) }
 
