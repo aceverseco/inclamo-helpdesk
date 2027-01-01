@@ -414,6 +414,8 @@ test('Profile menu keeps native actions', async ({ page }, info) => {
     await expect(menu).toBeVisible();
     await expect(checkbox).toHaveAttribute('aria-checked', String(!originalAccount.auto_offline));
     await page.reload();
+    // The reply box takes the focus when it has loaded.
+    await expect(editor(page)).toBeFocused();
     await trigger.click();
     await expect(checkbox).toHaveAttribute('aria-checked', String(!originalAccount.auto_offline));
     await status.click();
