@@ -22,7 +22,7 @@ Every Chatwoot file the overlay stands in for is listed there with its blob id a
 | --- | --- | --- |
 | Extends from outside | Imports `<name>.chatwoot` and adds to what it exports. Chatwoot's code is not copied. | routes, `useUISettings.js`, `editorHelper.js`, `tailwind.config.js` |
 | Extends a component | Vue's `extends` on `<name>.chatwoot.vue`, with one computed value or method of its own. Its template and styles stay Chatwoot's. | `WeeklyAvailability.vue`, `profile/Index.vue` |
-| Renders Chatwoot's | Renders `<name>.chatwoot.vue` unchanged, with a theme label or scope around it, or with a part of ours below it. | `App.vue`, `SettingsHeader.vue`, `menuItem.vue`, `agents/Index.vue` |
+| Renders Chatwoot's | Renders `<name>.chatwoot.vue` unchanged, with a theme label or scope around it, or with a part of ours above or below it. | `App.vue`, `SettingsHeader.vue`, `menuItem.vue`, `agents/Index.vue`, `PortalsArticlesIndexPage.vue` |
 | Hands over | Mounts a component of `inclamo/workspace/` wherever Chatwoot mounts its own. | `ContactPanel.vue`, `ConversationCard.vue` |
 | Carried whole | Chatwoot's file with the workspace's drawing inside it. Used for screens the workspace redraws; each must be merged by hand when Chatwoot changes its file. | `Sidebar.vue`, `ChatList.vue`, `Message.vue`, `Button.vue` |
 | Template | A copy under `custom/app/views/`, found before Chatwoot's. | SuperAdmin sign-in, widget page, an inbox's JSON |

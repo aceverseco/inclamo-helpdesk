@@ -7,6 +7,10 @@
 // inboxes be changed without disconnecting (capability agent-inbox-selection),
 // lists the agent's personas with their switches (capability agent-personas)
 // and offers to disconnect. It never shows a conversation's content.
+//
+// An account of a website is asked for no code: the store app connects its agent.
+// It sees what the agent answers from instead (WebsiteAgent.vue), and nothing of
+// the agent where the app does not serve the account.
 import { ref, reactive, computed, onMounted } from 'vue';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
@@ -15,12 +19,15 @@ import InclamoAPI from '../api';
 import AiPolicyEditor from './AiPolicyEditor.vue';
 import AiInboxChoice from './AiInboxChoice.vue';
 import AiPersonas from './AiPersonas.vue';
+import WebsiteAgent from './WebsiteAgent.vue';
 import { t, has } from '../i18n';
 import { dateTime } from '../format';
 import { useWithoutStore } from '../withoutStore';
 
 const withoutStore = useWithoutStore();
 const page = ref(null);
+// The facts of an account of a website; null for any other.
+const website = ref(null);
 const loading = ref(true);
 const failed = ref(false);
 const busy = ref(false);
@@ -35,6 +42,10 @@ const chosen = ref([]);
 
 const state = computed(() => page.value?.state || 'never_connected');
 const connected = computed(() => !!page.value?.connected);
+const notServed = computed(() => website.value?.status === 'off');
+// Nothing of the agent is told to an account that is not served, nor to one that
+// may be such while the page loads.
+const intro = computed(() => (notServed.value || (loading.value && withoutStore.value) ? '' : t('SETTINGS.AI_AGENT.INTRO')));
 const connection = computed(() => page.value?.connection || {});
 const inboxes = computed(() => page.value?.inboxes || []);
 const connectedInboxes = computed(() => inboxes.value.filter(inbox => inbox.connected));
@@ -58,9 +69,25 @@ const show = data => {
   chosen.value = (data.inboxes || []).filter(inbox => inbox.connected).map(inbox => inbox.id);
 };
 
+const loadWebsite = async () => {
+  const { data } = await InclamoAPI.getWebsiteAgent();
+  website.value = data;
+};
+
+// Another list of inboxes or a disconnection changes why the agent is silent.
+const refreshWebsite = async () => {
+  if (!website.value) return;
+  try {
+    await loadWebsite();
+  } catch {
+    failed.value = true;
+  }
+};
+
 const load = async () => {
   try {
     const { data } = await InclamoAPI.getAiConnection();
+    if (data.website_account) await loadWebsite();
     show(data);
   } catch (failure) {
     failed.value = true;
@@ -102,6 +129,7 @@ const applyChange = async () => {
     changeDialog.value?.close();
     show(data);
     saved.value = true;
+    await refreshWebsite();
   } catch (failure) {
     changeDialog.value?.close();
     error.value = errorText(failure);
@@ -132,6 +160,7 @@ const disconnect = async () => {
     form.inboxIds = [];
     show(data);
     notice.value = data.ai_service_told === false ? t('SETTINGS.AI_AGENT.NOT_TOLD') : '';
+    await refreshWebsite();
   } catch (failure) {
     confirmDialog.value.close();
     error.value = errorText(failure);
@@ -153,7 +182,7 @@ onMounted(load);
 <template>
   <SettingsLayout :is-loading="loading" :loading-message="t('SETTINGS.AI_AGENT.LOADING')">
     <template #header>
-      <BaseSettingsHeader :title="t('SETTINGS.AI_AGENT.TITLE')" :description="t('SETTINGS.AI_AGENT.INTRO')" />
+      <BaseSettingsHeader :title="t('SETTINGS.AI_AGENT.TITLE')" :description="intro" />
     </template>
     <template #body>
       <p v-if="failed" class="text-sm text-n-ruby-11" data-testid="inclamo-ai-failed">{{ t('SETTINGS.AI_AGENT.FAILED') }}</p>
@@ -161,7 +190,8 @@ onMounted(load);
         <p v-if="notice" class="p-2 rounded-md bg-n-amber-3 text-n-amber-11" data-testid="inclamo-ai-notice">{{ notice }}</p>
         <p v-if="error" class="p-2 rounded-md bg-n-ruby-3 text-n-ruby-11" data-testid="inclamo-ai-error">{{ error }}</p>
 
-        <template v-if="connected">
+        <WebsiteAgent v-if="website" v-model:facts="website" />
+        <template v-if="connected && !notServed">
           <div class="flex items-center gap-2" data-testid="inclamo-ai-state" :data-state="connection.state">
             <span class="h-2 w-2 rounded-full" :class="connection.state === 'failing' ? 'bg-n-ruby-9' : 'bg-n-teal-9'" />
             <span class="font-medium">{{ t(`SETTINGS.AI_AGENT.STATE.${connection.state}`) }}</span>
@@ -209,7 +239,7 @@ onMounted(load);
           </div>
         </template>
 
-        <template v-else>
+        <template v-else-if="!website">
           <div class="flex flex-col gap-2" data-testid="inclamo-ai-about">
             <p>{{ t('SETTINGS.AI_AGENT.ABOUT.ANSWERS') }}</p>
             <p>{{ t('SETTINGS.AI_AGENT.ABOUT.HANDOVER') }}</p>

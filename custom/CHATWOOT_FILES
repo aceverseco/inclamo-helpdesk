@@ -112,6 +112,10 @@ c2bb7dc9de5aec85c7d0a93ac610a2a1ed368b57 app/javascript/dashboard/components/wid
 # were invited and have not answered (dashboard/inclamo/components).
 0055873287f32d9696432c633f92702208cecfb1 app/javascript/dashboard/routes/dashboard/settings/agents/Index.vue
 
+# The list of articles: Chatwoot's as it is, and above it who reads the articles
+# of a closed help center (docs/behavior/website-account-agent-connection).
+5b563203db505fb616963d089435e471fc97bdad app/javascript/dashboard/routes/dashboard/helpcenter/pages/PortalsArticlesIndexPage.vue
+
 # Setup and settings of a WhatsApp number (dashboard/inclamo/whatsapp): ours
 # mounts its own screen or notice and renders Chatwoot's component for the rest.
 # Chatwoot's specs of them go on running against Chatwoot's component.
