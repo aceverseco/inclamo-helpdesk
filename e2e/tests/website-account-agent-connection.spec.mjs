@@ -281,7 +281,7 @@ test.describe('Only the account opens its help center, and a suspension closes i
 
     // The list of articles says "Published" of both, and who reads them.
     await page.goto(`/app/accounts/${rowan.accountId}/portals/${rowan.portal.slug}/en/articles`);
-    await expect(page.getByTestId('inclamo-help-center-closed')).toHaveText('Only your team and the AI agent see these articles.', { timeout: 45_000 });
+    await expect(page.getByTestId('inclamo-help-center-closed')).toHaveText('Your help center is closed: only your team can open these articles.', { timeout: 45_000 });
 
     const block = await agentPage(page, rowan);
     const helpCenter = block.getByTestId('inclamo-website-help-center');

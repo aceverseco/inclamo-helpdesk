@@ -27,7 +27,7 @@ beforeEach(() => vi.clearAllMocks());
 
 it('says who reads the articles of a closed help center of a website, until it is open', async () => {
   const website = async () => ({ data: { website_account: true } });
-  expect(await shown({ archived: true }, website)).toBe('Only your team and the AI agent see these articles.');
+  expect(await shown({ archived: true }, website)).toBe('Your help center is closed: only your team can open these articles.');
   expect(InclamoAPI.getStatus).toHaveBeenCalledWith('7');
 
   vi.clearAllMocks();

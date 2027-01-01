@@ -553,6 +553,7 @@
         "TICKETS": "AI tickets: {used} of {of} used.",
         "VOICE": "Voice minutes in the website chat: {used} of {of} used.",
         "CLOSED": "Only your team and the AI agent see these articles.",
+        "CLOSED_LIST": "Your help center is closed: only your team can open these articles.",
         "OPEN": "Open the help center",
         "OPEN_QUESTION_ONE": "Anyone will be able to read your {count} published article at {address}, with the author's name. Open it only if the texts are yours.",
         "OPEN_QUESTION": "Anyone will be able to read your {count} published articles at {address}, with the author's name. Open it only if the texts are yours.",

@@ -1,7 +1,8 @@
 <script setup>
 // Above the list of articles: who reads those of an account of a website while its
 // help center is closed (capability website-account-agent-connection). Without it
-// "Published" reads as shown to everybody. The helpdesk is asked of the account
+// "Published" reads as shown to everybody. Nothing is said of an AI agent: whether
+// one serves the account is not known here. The helpdesk is asked of the account
 // only where the help center is closed: an account of any other kind can have one
 // that is.
 import { ref, computed, watch } from 'vue';
@@ -32,6 +33,6 @@ watch(
 
 <template>
   <div v-if="closed && ofWebsite" class="px-6 pt-4" data-testid="inclamo-help-center-closed">
-    <p class="w-full max-w-5xl mx-auto p-2 rounded-md bg-n-alpha-black2 text-sm text-n-slate-11">{{ t('SETTINGS.AI_AGENT.WEBSITE.CLOSED') }}</p>
+    <p class="w-full max-w-5xl mx-auto p-2 rounded-md bg-n-alpha-black2 text-sm text-n-slate-11">{{ t('SETTINGS.AI_AGENT.WEBSITE.CLOSED_LIST') }}</p>
   </div>
 </template>
