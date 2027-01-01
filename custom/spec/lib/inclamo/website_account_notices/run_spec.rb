@@ -356,7 +356,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said).not_to be_empty
     end
 
-    it 'no answer: three tries, 1 and 3 seconds apart, with one id and a signature of their own, then an hour later' do
+    it 'no answer: three tries, 1 and 3 seconds apart, with one id and a signature of their own, then a minute later' do
       stub_app { Errno::ECONNREFUSED.new }
       allow(Kernel).to receive(:sleep) { |seconds| travel(seconds.seconds) }
 
@@ -374,7 +374,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(lines).to be_empty
 
       first_id = request_ids.first
-      expect_next_after(1.hour + 4.seconds)
+      expect_next_after(1.minute + 4.seconds)
       expect(request_ids.uniq).to eq([first_id])
     end
 
@@ -386,7 +386,38 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said.size).to eq(3)
       expect(notice.last_code).to eq('http_502')
       expect(lines).to be_empty
-      expect_next_after(1.hour)
+      expect_next_after(1.minute)
+    end
+
+    it 'an app that stays away: twice as long after each three tries, an hour at most, and from the start once it was told' do
+      stub_app { Errno::ECONNREFUSED.new }
+      waits = lambda do |times|
+        Array.new(times) do
+          run
+          (notice.next_attempt_at - Time.current).to_i.seconds.in_minutes.to_i.tap { travel_to(notice.next_attempt_at) }
+        end
+      end
+      expect(waits.call(9)).to eq([1, 2, 4, 8, 16, 32, 60, 60, 60])
+
+      stub_app
+      run
+      expect(notice.confirmed_state).to eq('active')
+      account.update!(status: :suspended)
+      stub_app { refusal(500) }
+      expect(waits.call(2)).to eq([1, 2])
+    end
+
+    it 'away for a moment: what changed meanwhile is told within two minutes once it is back' do
+      stub_app { refusal(503) }
+      run
+      stub_app
+      said.clear
+      travel(30.seconds)
+      create(:article, account: account, portal: create(:portal, account: account), title: 'Delivery')
+
+      2.times { run_later }
+
+      expect(said.sole.second['articles'].pluck('title')).to eq(['Delivery'])
     end
 
     it 'an answer at the second try: told, and no third' do
@@ -421,11 +452,11 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect_next_after(1.day)
     end
 
-    it 'a time to wait that does not read: three tries and an hour for a 503, an hour for a 429' do
+    it 'a time to wait that does not read: three tries and a minute for a 503, an hour for a 429' do
       stub_app { refusal(503, 'unavailable', retry_after: 'soon') }
       run
       expect(said.size).to eq(3)
-      expect_next_after(1.hour)
+      expect_next_after(1.minute)
 
       travel(1.day)
       said.clear

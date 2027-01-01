@@ -9,7 +9,7 @@ between the two is section 10 of `docs/app-website-account.md`.
 
 ### Requirement: The published articles of the account are the agent's only source
 
-For a website account the helpdesk SHALL send the store app the account's published articles, as they are live, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers and names no later time. Drafts and unpublished changes SHALL NOT be sent, nor anything about the person. No article of any other account SHALL be sent.
+For a website account the helpdesk SHALL send the store app the account's published articles, as they are live, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers and names no later time. An app that did not answer SHALL be tried again after a minute, and then each time after twice as long, an hour at most; once it answers the question of the AI agent's page, what waits for it SHALL be sent within 2 minutes. Drafts and unpublished changes SHALL NOT be sent, nor anything about the person. No article of any other account SHALL be sent.
 
 #### Scenario: An article is published
 

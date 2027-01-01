@@ -51,10 +51,16 @@ module Inclamo
         status == 409 && code == 'account_active' && @state == 'erased'
       end
 
+      # Nothing was answered, or a failure that names no time: the app may be back
+      # at any moment.
+      def away?
+        @answer.nil? || (server_error? && !asks_to_wait?)
+      end
+
       # Whether to ask again at once: nothing was answered, or nothing that
       # names a reason or a time.
       def try_again?
-        !told? && (@answer.nil? || status.between?(200, 399) || (server_error? && !asks_to_wait?))
+        !told? && (away? || status.between?(200, 399))
       end
 
       # How long the next attempt waits: never less than the app named, and a

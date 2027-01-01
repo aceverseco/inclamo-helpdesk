@@ -810,7 +810,7 @@ bundle exec rails inclamo:website_accounts:status
 Confirmed by the store app as active: 41
 Confirmed by the store app as suspended: 2
 Waiting: 1, the longest since 2027-01-15T10:00:00Z
-  account 57: 3 attempts, no_answer, the next not before 2027-01-15T11:02:09Z
+  account 57: 3 attempts, no_answer, the next not before 2027-01-15T10:02:09Z
 Stopped: 1
   account 42: account_mismatch, since 2027-01-14T08:30:00Z
 Without the address of the site: 1
@@ -823,9 +823,13 @@ Without the articles: 1
   website accounts. They may differ by an account that was suspended before the
   app had ever heard of it: the app confirms that it holds nothing, and does not
   count it.
-- **Waiting**: something is not confirmed yet. After no answer, or a refusal, the
-  account is tried again an hour later; when the app names a time to wait, after
-  that time, a day at most. When the account is suspended, restored or deleted
+- **Waiting**: something is not confirmed yet. After a refusal the account is tried
+  again an hour later. While the app does not answer, or fails without a time to wait,
+  it is tried again a minute later, then after two minutes, four and so on, an hour at
+  most; an app that answers
+  [the page of the AI agent](#what-the-page-of-the-ai-agent-asks-the-app) meanwhile is
+  told the rest within a minute or two. When the app names a time to wait, the account
+  is tried after that time, a day at most. When the account is suspended, restored or deleted
   meanwhile, the app is told that with the next run and not an hour later. Only a
   time the app named is kept then, and by a suspension or a deletion for five
   minutes at most. `failed` in the place of the app's code is a failure in the

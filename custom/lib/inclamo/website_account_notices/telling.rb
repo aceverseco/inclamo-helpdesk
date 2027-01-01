@@ -26,6 +26,9 @@ module Inclamo
       # answer, or none that names a reason.
       PAUSES = [0, 1, 3].freeze
       TIME_LIMIT = 10
+      # The first wait for an app that is away. Each next one is twice as long, and
+      # none longer than after a refusal (Reading::LATER).
+      AWAY = 1.minute
       # Between two tellings of what an app does not read.
       UNREAD_AGAIN = 1.day
       # Neither told nor refused: something went wrong on this side.
@@ -147,13 +150,22 @@ module Inclamo
           @notice.forget
           return
         end
-        changes = { last_code: reading.code, next_attempt_at: reading.wait.from_now, asked_to_wait_at: nil, held_until: nil }
+        changes = { last_code: reading.code, next_attempt_at: wait(reading).from_now, asked_to_wait_at: nil, held_until: nil }
         changes[:asked_to_wait_at] = Time.current if reading.named_time?
         changes[:stopped_at] = Time.current if reading.stopped?
         # What the app says it holds.
         changes[:confirmed_state] = 'active' if reading.suspend_first?
         @notice.write(**changes)
         reading.code if reading.alarm?
+      end
+
+      # What a person waits for, the move of a site or an article, goes out soon
+      # after an app that was away for a moment is back.
+      def wait(reading)
+        return reading.wait unless reading.away?
+
+        rounds = @notice.attempts / PAUSES.size
+        [AWAY * (2**(rounds - 1).clamp(0, 6)), reading.wait].min
       end
 
       # Never what keeps an account from counting as told: it has a limit from
