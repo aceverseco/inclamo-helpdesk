@@ -653,6 +653,7 @@ en:
       title: Create your Inclamo Helpdesk account
       line: Free for up to 5 people. No card needed.
       website: Your website
+      no_website: I have no website
       accept_html: "I accept %{terms} and %{privacy}"
       accept_by_button_html: "By pressing “%{button}” you accept %{terms} and %{privacy}."
       terms: the terms

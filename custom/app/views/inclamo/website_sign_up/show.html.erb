@@ -33,7 +33,12 @@
       <%= fields.label :website, t("#{texts}.website"), class: "text-label" %>
       <%= fields.text_field :website, value: form.website, required: true, size: nil, maxlength: Inclamo::Provisioning::WebsiteAddress::MAX_TEXT,
                                       autocomplete: "url", inputmode: "url", autocapitalize: "none", spellcheck: false, placeholder: "example.com",
+                                      disabled: form.no_website?,
                                       aria: ({ invalid: true, describedby: notice_name } if notice == :website_unreadable), class: ui(:input, "mt-1 min-h-10") %>
+    </div>
+    <div class="flex items-start gap-2 text-sm">
+      <%= fields.check_box :no_website, { checked: form.no_website?, include_hidden: false, class: ui(:checkbox, "mt-0.5") }, "1" %>
+      <%= fields.label :no_website, t("#{texts}.no_website") %>
     </div>
     <div class="flex items-start gap-2 text-sm">
       <%= fields.check_box :terms, { checked: form.ticked?, include_hidden: false, required: true,
@@ -62,6 +67,13 @@
                                                    extra: "h-10 w-full" %>
     <% end %>
   <% end %>
+  <script>
+    // Who has no website is not asked for one, also after the browser's "back", which brings the tick back by itself.
+    const noWebsite = document.getElementById("sign_up_no_website");
+    const askForWebsite = () => { document.getElementById("sign_up_website").disabled = noWebsite.checked; };
+    noWebsite.addEventListener("change", askForWebsite);
+    window.addEventListener("pageshow", askForWebsite);
+  </script>
   <% if google && email %>
     <script>
       // Enter in the e-mail field goes on by e-mail, and not by the form's first button, which is Google's.

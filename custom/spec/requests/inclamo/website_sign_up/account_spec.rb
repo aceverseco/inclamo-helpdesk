@@ -78,6 +78,16 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       expect(Inclamo::SiteMove.sole).to be_waiting.and have_attributes(account_id: own_account.id, asked_by: person)
     end
 
+    it 'is given one without a website the same, named after them, and nothing asks for a site' do
+      sign_up_with_google(page: { website: nil, no_website: '1', lang: 'uk' }, name: 'Олена Коваленко')
+
+      expect_signed_in_to_new(own_account)
+      expect(own_account).to have_attributes(name: 'Олена Коваленко', locale: 'uk', limits: { 'agents' => 5 })
+      expect(own_account.inboxes.sole.channel).to have_attributes(website_url: ProvisioningRequests::HELPDESK_URL)
+      expect(own_account.portals.sole).to have_attributes(archived: true, default_locale: 'uk')
+      expect(Inclamo::SiteMove.sole).to have_attributes(account_id: own_account.id, asked_at: nil, last_asked: [])
+    end
+
     it 'leaves a record of the way, the terms and when they were accepted' do
       freeze_time do
         continue_with_google

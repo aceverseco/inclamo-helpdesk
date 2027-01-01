@@ -1,4 +1,4 @@
-<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the website and the e-mail, asks a new person for a name and a password, and says that its button accepts the terms, since a stranger may have asked for the letter. A user who confirmed the e-mail is asked for neither. It loads nothing from outside. %>
+<%# The page a sign-up letter's link opens (docs/behavior/website-sign-up): it names the e-mail, and the website of a person who has one, asks a new person for a name and a password, and says that its button accepts the terms, since a stranger may have asked for the letter. A user who confirmed the e-mail is asked for neither. It loads nothing from outside. %>
 <%
   texts = "inclamo.website_sign_up"
   notice_name = "sign-up-notice"
@@ -12,10 +12,12 @@
   <%= form_with url: Inclamo::WebsiteSignUp::CONFIRM_PATH, scope: :sign_up, class: "space-y-4" do |fields| %>
     <%= fields.hidden_field :secret, value: secret, id: nil, autocomplete: "off" %>
     <%= fields.hidden_field :terms_version, value: Inclamo::WebsiteSignUp.terms_version, id: nil, autocomplete: "off" %>
-    <div>
-      <%= fields.label :website, t("#{texts}.website"), class: "text-label" %>
-      <%= fields.text_field :website, value: Inclamo::SiteHost.shown(registration.website), readonly: true, size: nil, autocomplete: "off", class: ui(:input, "mt-1 min-h-10") %>
-    </div>
+    <% if registration.website %>
+      <div>
+        <%= fields.label :website, t("#{texts}.website"), class: "text-label" %>
+        <%= fields.text_field :website, value: Inclamo::SiteHost.shown(registration.website), readonly: true, size: nil, autocomplete: "off", class: ui(:input, "mt-1 min-h-10") %>
+      </div>
+    <% end %>
     <div>
       <%= fields.label :email, t("#{texts}.email"), class: "text-label" %>
       <%= fields.email_field :email, value: registration.email, readonly: true, size: nil, autocomplete: "username", class: ui(:input, "mt-1 min-h-10") %>

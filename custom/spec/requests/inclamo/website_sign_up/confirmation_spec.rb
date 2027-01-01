@@ -130,6 +130,20 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(own_account.inboxes.sole.channel.website_url).to eq('https://xn--80aairftm.xn--j1amh')
     end
 
+    it 'names no website for a person without one, and their account is named after them' do
+      link = link_for(website: nil, no_website: '1')
+
+      open_link(link)
+      expect(response).to have_http_status(:ok)
+      expect(document.css('main label').map(&:text)).to eq(['Your e-mail', 'Your name', 'Password'])
+      choose_password(link)
+
+      expect_signed_in_to_new(own_account)
+      expect(own_account.name).to eq('Alex Example')
+      expect(own_account.inboxes.sole.channel.website_url).to eq(ProvisioningRequests::HELPDESK_URL)
+      expect(Inclamo::SiteMove.sole).to have_attributes(account_id: own_account.id, asked_at: nil)
+    end
+
     it 'is in the language the person asked in, whatever their browser prefers' do
       link = link_for(lang: 'uk')
 

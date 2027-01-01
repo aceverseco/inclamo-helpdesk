@@ -36,11 +36,13 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(document.at_css('title').text).to eq('Create your Inclamo Helpdesk account')
       expect(document.at_css('h1').text).to eq('Create your Inclamo Helpdesk account')
       expect(document.at_css('main').text.squish)
-        .to include('Free for up to 5 people. No card needed.', 'Your website', 'I accept the terms and the privacy policy', 'Continue with Google',
-                    'Have a Shopify store? Install the Inclamo app, and the account is made there.')
+        .to include('Free for up to 5 people. No card needed.', 'Your website', 'I have no website', 'I accept the terms and the privacy policy',
+                    'Continue with Google', 'Have a Shopify store? Install the Inclamo app, and the account is made there.')
       expect(document.css("label[for='sign_up_terms'] a").map { |link| [link.text, link['href']] })
         .to eq([['the terms', 'https://terms.example.test/website'], ['the privacy policy', 'https://terms.example.test/privacy']])
       expect(field('terms')['checked']).to be_nil
+      expect(field('no_website')['checked']).to be_nil
+      expect(field('website').to_h.slice('required', 'disabled')).to eq('required' => 'required')
       expect(document.at_css('.h-captcha')['data-sitekey']).to eq('captcha-site-key-for-specs')
       expect(said).to be_nil
     end
@@ -49,7 +51,7 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       open_page(browser: 'uk-UA,uk;q=0.9,en;q=0.8')
       expect(document.at_css('html')['lang']).to eq('uk')
       expect(document.at_css('main').text.squish)
-        .to include('Створіть акаунт Inclamo Helpdesk', 'Безкоштовно для команди до 5 людей. Картка не потрібна.', 'Ваш сайт',
+        .to include('Створіть акаунт Inclamo Helpdesk', 'Безкоштовно для команди до 5 людей. Картка не потрібна.', 'Ваш сайт', 'У мене немає сайту',
                     'Приймаю умови та політику приватності', 'Продовжити з Google',
                     'Маєте магазин на Shopify? Встановіть застосунок Inclamo, і акаунт створиться там.')
       expect(document.at_css('nav a').then { |link| [link.text, link['href']] }).to eq(['English', '/inclamo/sign-up?lang=en'])
@@ -118,6 +120,40 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       continue_with_google(website: 'https://Магазин.укр/каталог')
       expect(response).to have_http_status(:found)
       expect(JSON.parse(Redis::Alfred.get(attempt_keys.sole))['carried']).to include('website' => 'https://xn--80aairftm.xn--j1amh')
+    end
+
+    it 'sends on a person who ticks that they have no website, and takes none from them' do
+      ['', 'example.com', 'my shop', nil].each do |text|
+        continue_with_google(website: text, no_website: '1')
+        expect(response).to have_http_status(:found)
+      end
+
+      expect(attempt_keys.map { |key| JSON.parse(Redis::Alfred.get(key)).dig('carried', 'website') }).to eq([nil] * 4)
+    end
+
+    it 'keeps that tick when it comes back with a line, and does not ask for the website then' do
+      continue_with_google(website: nil, no_website: '1', terms: nil)
+
+      expect_shown_again('To continue, please accept the terms and the privacy policy.')
+      expect(field('no_website')['checked']).to eq('checked')
+      expect(field('website')['disabled']).to eq('disabled')
+    end
+
+    it 'asks for a website without that tick, whatever else its field holds' do
+      ['0', 'on', ''].each do |tick|
+        continue_with_google(website: '', no_website: tick)
+        expect_shown_again('This does not look like the address of a website. Enter it like example.com.')
+        expect(field('no_website')['checked']).to be_nil
+      end
+    end
+
+    it 'takes a page on a service many people share, and this helpdesk, as no website' do
+      ['https://www.instagram.com/candles.lviv/', 'facebook.com/candles', ProvisioningRequests::HELPDESK_URL].each do |text|
+        continue_with_google(website: text)
+        expect(response).to have_http_status(:found)
+      end
+
+      expect(attempt_keys.map { |key| JSON.parse(Redis::Alfred.get(key)).dig('carried', 'website') }).to eq([nil] * 3)
     end
 
     it 'turns back a host that is longer than an account can be made for here, and not at the end of the way' do
