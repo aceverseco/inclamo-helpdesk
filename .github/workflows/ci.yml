@@ -106,6 +106,10 @@ jobs:
           spec/controllers/public/api/v1/inbox spec/services/csat_survey_service_spec.rb
           spec/controllers/api/v1/accounts/conversations/messages_controller_spec.rb
           spec/jobs/delete_object_job_spec.rb
+          spec/services/contacts/contactable_inboxes_service_spec.rb
+          spec/listeners/reporting_event_listener_spec.rb spec/finders/message_finder_spec.rb
+          spec/services/message_templates/hook_execution_service_spec.rb spec/jobs/conversations/resolution_job_spec.rb
+          spec/models/message_spec.rb spec/jobs/send_reply_job_spec.rb
         env:
           # Throwaway keys: the store connection is refused without encryption.
           ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ci-only-primary-key-0000000000000000
@@ -155,6 +159,8 @@ jobs:
         run: node --test e2e/stand-in-google/server.test.mjs
       - name: The stand-in for hCaptcha answers and refuses as hCaptcha's guide says
         run: node --test e2e/stand-in-captcha/server.test.mjs
+      - name: The stand-in marketplaces answer and refuse as the platforms' pages say
+        run: node --test e2e/stand-in-marketplaces/server.test.mjs e2e/stand-in-marketplaces/olx.test.mjs e2e/stand-in-marketplaces/rozetka.test.mjs
 
   frontend:
     name: Dashboard component tests on the pinned Chatwoot

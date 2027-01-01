@@ -4,7 +4,7 @@ require 'rails_helper'
 require Rails.root.join('custom/spec/support/ai_service_stubs')
 
 # Capability widget-voice-availability: the AI service says that it can take no
-# voice calls for now, or that it can again (docs/ai-connector.md §5.8).
+# voice calls for now, or that it can again (docs/ai-connector.md §5.9).
 RSpec.describe 'Inclamo AI agent: whether voice is available', type: :request do
   include AiServiceStubs
 

@@ -161,12 +161,23 @@ Rails.application.config.filter_parameters |= [/\Ahd\z/]
 Rails.application.config.filter_parameters |= ['sign_up.website', 'sign_up.email', 'sign_up.name', /\A(?:h-captcha|g-recaptcha)-response\z/]
 # The page of an invitation asks a new person for the same.
 Rails.application.config.filter_parameters |= ['invitation.email', 'invitation.name']
+# Marketplaces: the key of a shop, whatever fields the platform's form has. The
+# whole name hides everything under it. A sign-in's `code` and `state` are
+# hidden above; the last name is the cookie its state is bound to.
+Rails.application.config.filter_parameters |= [/\Acredentials\z/, /\Ainclamo_marketplaces_sign_in\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
 # WhatsApp: the two-step PIN Chatwoot sets when it registers a number. The token
 # and the app secret are hidden by the names above.
 Rails.application.config.filter_parameters |= [:verification_pin, :api_key]
+
+# What those names hide in the request log is hidden in the reports to Sentry
+# too (Inclamo::ReportedRequest). Chatwoot loads Sentry only where SENTRY_DSN is
+# set.
+Rails.application.config.to_prepare do
+  Inclamo::ReportedRequest.install if defined?(Sentry)
+end
 
 # The limits of those calls are Rack::Attack rules, added once Chatwoot's own
 # are in place (Inclamo::Provisioning::Limits).
@@ -206,11 +217,29 @@ Rails.application.config.to_prepare do
   MessageTemplates::Template::OutOfOffice.prepend(Inclamo::WebsiteWidget::UnavailableMessage::Marked)
 end
 
-# A TikTok Shop inbox's replies go to TikTok, not out by email as Chatwoot
-# sends an API inbox's (Inclamo::TiktokShop::SendReplyRouting). The job has
-# no extension hook, so it is prepended here, again after every code reload.
+# A reply in an external channel's inbox goes to its platform (TikTok Shop, a
+# marketplace), not out by email as Chatwoot sends an API inbox's
+# (Inclamo::ExternalChannels::SendReplyRouting). The job has no extension
+# hook, so it is prepended here, again after every code reload.
 Rails.application.config.to_prepare do
-  SendReplyJob.prepend(Inclamo::TiktokShop::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::TiktokShop::SendReplyRouting)
+  SendReplyJob.prepend(Inclamo::ExternalChannels::SendReplyRouting) unless SendReplyJob.ancestors.include?(Inclamo::ExternalChannels::SendReplyRouting)
+end
+
+# The satisfaction survey and the account's text at automatic resolution are not
+# made where an external channel's platform does not let them through
+# (Inclamo::ExternalChannels::AutomaticTexts). Neither service has an extension
+# hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  CsatSurveyService.prepend(Inclamo::ExternalChannels::AutomaticTexts::Survey)
+  MessageTemplates::Template::AutoResolve.prepend(Inclamo::ExternalChannels::AutomaticTexts::AutoResolve)
+end
+
+# An answer the shop gave on the platform itself is read after it was given:
+# reports count it from the buyer's message
+# (Inclamo::ExternalChannels::AnswerTimes). The listener has no extension hook;
+# prepended again after every reload.
+Rails.application.config.to_prepare do
+  ReportingEventListener.prepend(Inclamo::ExternalChannels::AnswerTimes)
 end
 
 # The dashboard's page says whether this installation has a TikTok Shop app
@@ -270,6 +299,15 @@ Rails.application.config.to_prepare do
   User.include(Inclamo::WebsiteAccount::Owner)
   User.include(Inclamo::Invitation::Addressee)
 end
+
+# The dashboard's page says whether the settings menu has the marketplaces
+# (Inclamo::Marketplaces::DashboardConfig). Prepended again after every reload.
+Rails.application.config.to_prepare do
+  DashboardController.prepend(Inclamo::Marketplaces::DashboardConfig)
+end
+# Read once at the start, so that a platform named in INCLAMO_MARKETPLACES that
+# cannot be offered is in the log before anybody looks for it.
+Rails.application.config.after_initialize { Inclamo::Marketplaces.offered }
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one
@@ -360,12 +398,13 @@ Rails.application.config.to_prepare do
   Api::V1::Accounts::InboxCsatTemplatesController.prepend(Inclamo::WhatsappCloud::SurveyTemplate::Guard)
 end
 
-# Chatwoot's public inbox API serves nothing of a TikTok Shop inbox: a buyer's
-# contact is named there by TikTok's buyer id, which is not a secret
-# (Inclamo::TiktokShop::PublicInboxGuard). Prepended again after every reload.
+# Chatwoot's public inbox API serves nothing of an external channel's inbox: a
+# buyer's contact is named there by the platform's buyer id, which is not a
+# secret (Inclamo::ExternalChannels::PublicInboxGuard). Prepended again after
+# every reload.
 Rails.application.config.to_prepare do
-  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::TiktokShop::PublicInboxGuard)
-    Public::Api::V1::InboxesController.prepend(Inclamo::TiktokShop::PublicInboxGuard)
+  unless Public::Api::V1::InboxesController.ancestors.include?(Inclamo::ExternalChannels::PublicInboxGuard)
+    Public::Api::V1::InboxesController.prepend(Inclamo::ExternalChannels::PublicInboxGuard)
   end
 end
 
@@ -379,16 +418,16 @@ ActiveRecord::SchemaDumper.ignore_tables |= [/\Ainclamo_/]
 
 # The periodic check for missed SLA targets (design D4 of sla-timers), next to
 # Chatwoot's own schedule. sidekiq-cron looks for due jobs every 30 seconds, so
-# a shorter interval (the end-to-end stack uses a few seconds) shortens that too.
+# a shorter interval (the end-to-end stacks use a few seconds) shortens that too.
 if defined?(Sidekiq::Cron::Job)
   Rails.application.reloader.to_prepare do
     next unless Sidekiq.server?
 
-    seconds = Inclamo::Sla.check_seconds
+    seconds = [Inclamo::Sla.check_seconds, Inclamo::Marketplaces::Pace.dispatch_seconds].min
     Sidekiq::Cron.configure do |config|
       config.cron_poll_interval = seconds if seconds < config.cron_poll_interval.to_i
     end
-    Sidekiq::Cron::Job.create(name: 'inclamo_sla_check_job', cron: Inclamo::Sla.check_cron(seconds),
+    Sidekiq::Cron::Job.create(name: 'inclamo_sla_check_job', cron: Inclamo::Sla.check_cron,
                               class: 'Inclamo::SlaCheckJob', queue: 'scheduled_jobs')
     # Accounts that lack a ready team queue or saved reply get them (Inclamo::Presets).
     Sidekiq::Cron::Job.create(name: 'inclamo_presets_repair_job', cron: '*/10 * * * *',
@@ -419,6 +458,10 @@ if defined?(Sidekiq::Cron::Job)
                               class: 'Inclamo::TiktokShop::TokenRefreshJob', queue: 'scheduled_jobs')
     Sidekiq::Cron::Job.create(name: 'inclamo_tiktok_shop_catalog_sync_job', cron: '30 2 * * *',
                               class: 'Inclamo::TiktokShop::CatalogSyncJob', queue: 'scheduled_jobs')
+    # Shops on marketplaces are read by asking (docs/marketplaces.md): their
+    # lists that are due are handed out every 30 seconds.
+    Sidekiq::Cron::Job.create(name: 'inclamo_marketplace_dispatch_job', cron: Inclamo::Marketplaces::Pace.dispatch_cron,
+                              class: 'Inclamo::Marketplaces::DispatchJob', queue: 'scheduled_jobs')
     # Pages whose subscription to comments at Meta is not known to be right
     # (docs/meta-comments.md), once an hour.
     Sidekiq::Cron::Job.create(name: 'inclamo_meta_subscription_repair_job', cron: '25 * * * *',

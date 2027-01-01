@@ -90,6 +90,36 @@ RSpec.describe Inclamo::Sla::Timers do
       expect(timer_of(conversation).first_response_at).to be_within(1.second).of(answer.created_at)
     end
 
+    # A dialog on a marketplace that began before the shop was connected.
+    it 'does not take an answer of the past above the conversation for one to its first message' do
+      policy
+      conversation = new_conversation(create(:inclamo_marketplace_connection, :with_inbox, account: account).inbox)
+      earlier = reply(conversation, sender: nil, content_attributes: { external_echo: true }, created_at: 2.days.ago)
+
+      described_class.apply!(conversation)
+      described_class.replied!(earlier)
+      expect(timer_of(conversation).first_response_at).to be_nil
+
+      described_class.check_due!(conversation.created_at + 3.hours)
+      expect(timer_of(conversation)).to have_attributes(first_response_at: nil, first_response_missed_at: be_present)
+      expect(conversation.reload.label_list).to contain_exactly('sla-missed', 'sla-overdue')
+    end
+
+    # On TikTok Shop, for one: the message has the platform's time, and the
+    # conversation, which may be there only once it is told of, ours.
+    it 'takes an answer from the platform of any other channel, though it is older than the conversation', :aggregate_failures do
+      policy
+      before, after = Array.new(2) { new_conversation }
+      answers = [before, after].map { |one| reply(one, sender: nil, content_attributes: { external_echo: true }, created_at: 20.seconds.ago) }
+
+      described_class.apply!(before)
+      expect(timer_of(before).first_response_at).to be_within(1.second).of(answers.first.created_at)
+
+      Inclamo::SlaTimer.where(id: described_class.apply!(after).id).update_all(first_response_at: nil)
+      described_class.replied!(answers.last)
+      expect(timer_of(after).first_response_at).to be_within(1.second).of(answers.last.created_at)
+    end
+
     it "counts the resolution of a conversation Chatwoot creates resolved, a blocked contact's, which has no event" do
       policy
       contact = create(:contact, account: account, blocked: true)

@@ -168,11 +168,210 @@ RSpec.describe Inclamo::AiAgentListener do
       expect(whatsapp.reload.status).to eq('pending')
     end
 
+    # Meta tells it within seconds.
+    it 'leaves a conversation closed that the agent has resolved' do
+      message = by(bot)
+      whatsapp.update!(status: :resolved)
+      fail_message(message)
+
+      expect(whatsapp.reload).to be_resolved
+    end
+
     it 'is heard of through the job that carries every change of a message' do
       message = by(bot)
       perform_enqueued_jobs(only: EventDispatcherJob) { message.update!(status: :failed, external_error: '131031: Locked') }
 
       expect(whatsapp.reload.status).to eq('open')
+    end
+  end
+
+  # external-channels, shown on TikTok Shop's inbox.
+  describe 'a message an external channel did not deliver' do
+    let(:connection) { create(:inclamo_tiktok_shop_connection, :with_inbox, account: account) }
+    let(:shop_inbox) { connection.inbox }
+    let(:buyers) { create(:conversation, account: account, inbox: shop_inbox) }
+
+    before do
+      create(:agent_bot_inbox, inbox: shop_inbox, agent_bot: bot)
+      record.update!(inbox_ids: [website.id, shop_inbox.id])
+      allow(Rails.configuration.dispatcher).to receive(:dispatch).and_call_original
+    end
+
+    def refuse(message)
+      message.update!(status: :failed, external_error: 'TikTok Shop refused the reply')
+      changed(message)
+    end
+
+    def changed(message)
+      listener.message_updated(Events::Base.new('message.updated', Time.zone.now, message: message, previous_changes: message.previous_changes))
+    end
+
+    def by(sender, conv: buyers, **attributes)
+      create(:message, conversation: conv, account: account, inbox: conv.inbox, message_type: :outgoing, sender: sender, **attributes)
+    end
+
+    def hand_overs
+      have_received(:dispatch).with(Events::Types::CONVERSATION_BOT_HANDOFF, anything, hash_including(conversation: buyers))
+    end
+
+    it "opens the agent's conversation for the team, and the message keeps its reason" do
+      message = by(bot)
+      refuse(message)
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil)
+      expect(message.reload).to have_attributes(status: 'failed', external_error: 'TikTok Shop refused the reply')
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it 'hands over once for two messages of one answer' do
+      first = by(bot)
+      second = by(bot)
+      [first, second].each { |message| refuse(message) }
+
+      expect(buyers.reload.status).to eq('open')
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    # A marketplace may tell it minutes after the agent has resolved.
+    it 'opens a conversation the agent has resolved meanwhile, once, and counts the wait from then' do
+      messages = Array.new(2) { by(bot) }
+      by(nil, content_attributes: { automation_rule_id: 1 })
+      buyers.update!(status: :resolved, waiting_since: nil)
+      messages.each { |message| refuse(message) }
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_agent_bot_id: nil, waiting_since: be_present)
+      expect(Rails.configuration.dispatcher).to hand_overs.once
+    end
+
+    it 'leaves a resolved conversation closed when somebody has written since' do
+      message = by(bot)
+      since = [create(:message, conversation: buyers, account: account, inbox: shop_inbox, message_type: :incoming, sender: buyers.contact),
+               by(agent), by(nil, content_attributes: { external_echo: true })]
+      since.each do |one|
+        Message.where(id: since).where.not(id: one.id).update_all(private: true)
+        one.update_columns(private: false)
+        buyers.reload.update!(status: :resolved)
+        message.update!(status: :sent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+      end
+    end
+
+    # As a request of `who` closes it.
+    def resolved_by(who)
+      Current.user = who
+      buyers.reload.update!(status: :resolved)
+    ensure
+      Current.reset
+    end
+
+    it 'opens one the agent has closed itself, also where a person had it long before' do
+      message = by(bot)
+      buyers.update!(assignee: agent)
+      resolved_by(agent)
+      buyers.reload.update!(status: :pending)
+      resolved_by(bot)
+      refuse(message)
+
+      expect(buyers.reload.status).to eq('open')
+      expect(buyers.additional_attributes).to include('inclamo_resolved_by' => 'AgentBot')
+    end
+
+    describe 'after a person has closed the conversation' do
+      it 'leaves it closed when that person had taken it' do
+        message = by(bot)
+        buyers.update!(status: :open, assignee: agent)
+        resolved_by(agent)
+        refuse(message)
+
+        expect(buyers.reload).to be_resolved
+        expect(Rails.configuration.dispatcher).not_to hand_overs
+      end
+
+      it 'leaves it closed also when nobody had it, or when it was closed by itself in the hands of a person' do
+        message = by(bot)
+        resolved_by(agent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+
+        buyers.update!(status: :open, assignee: agent)
+        buyers.update!(status: :resolved)
+        message.update!(status: :sent)
+        refuse(message)
+        expect(buyers.reload).to be_resolved
+      end
+
+      it 'leaves it closed when the next reply of the agent fails' do
+        first, second = Array.new(2) { by(bot) }
+        resolved_by(bot)
+        refuse(first)
+        expect(buyers.reload.status).to eq('open')
+
+        resolved_by(agent)
+        refuse(second)
+        expect(buyers.reload).to be_resolved
+        expect(Rails.configuration.dispatcher).to hand_overs.once
+      end
+
+      it 'leaves the conversation of a blocked customer closed' do
+        message = by(bot)
+        buyers.mute!
+        refuse(message)
+
+        expect(buyers.reload).to be_resolved
+      end
+    end
+
+    it 'writes down who closed a conversation in the inbox of an external channel only' do
+      [buyers, conversation].each do |one|
+        Current.user = agent
+        one.update!(status: :resolved)
+        Current.reset
+      end
+
+      expect(buyers.reload.additional_attributes).to include('inclamo_resolved_by' => 'User')
+      expect(conversation.reload.additional_attributes).not_to have_key('inclamo_resolved_by')
+      buyers.update!(status: :open)
+      buyers.update!(status: :resolved)
+      expect(buyers.reload.additional_attributes).not_to have_key('inclamo_resolved_by')
+    end
+
+    it "changes nothing for a private note, a person's message and a message of another bot" do
+      [by(bot, private: true), by(agent), by(create(:agent_bot, account: account)), by(nil)].each { |message| refuse(message) }
+
+      expect(buyers.reload.status).to eq('pending')
+      expect(Rails.configuration.dispatcher).not_to hand_overs
+    end
+
+    it 'leaves a conversation the team already has as it is' do
+      buyers.update!(status: :open, assignee: agent)
+      refuse(by(bot))
+      refuse(by(agent))
+
+      expect(buyers.reload).to have_attributes(status: 'open', assignee_id: agent.id)
+      expect(Rails.configuration.dispatcher).not_to hand_overs
+    end
+
+    it 'does not open a conversation the agent has got again when the old message changes' do
+      old = by(bot).tap { |message| refuse(message) }
+      buyers.reload.update!(status: :pending)
+      old.update!(content_attributes: old.content_attributes.merge(translated: true))
+      changed(old)
+
+      expect(buyers.reload.status).to eq('pending')
+    end
+
+    it "changes nothing in an inbox that is not the agent's, and in a plain API inbox of the agent" do
+      plain = create(:channel_api, account: account).inbox
+      create(:agent_bot_inbox, inbox: plain, agent_bot: bot)
+      record.update!(inbox_ids: [website.id, plain.id])
+      message = by(bot)
+      AgentBotInbox.where(inbox: shop_inbox).delete_all
+      refuse(message)
+      ordinary = create(:conversation, account: account, inbox: plain, status: :pending)
+      refuse(by(bot, conv: ordinary))
+
+      expect([buyers, ordinary].map { |one| one.reload.status }).to eq(%w[pending pending])
     end
   end
 

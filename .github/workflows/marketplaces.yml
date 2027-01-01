@@ -1,0 +1,61 @@
+name: Marketplaces
+
+# The scenarios of the shops connected on marketplaces run against a helpdesk
+# without a store on an internal Docker network, with stand-ins for the
+# marketplaces and the AI agent: e2e/marketplaces/prepare.sh and run.sh. No
+# live marketplace, store or credential is used.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its run; on main every merge keeps its own result.
+concurrency:
+  group: marketplaces-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  marketplaces:
+    name: Shops on marketplaces, without a store
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      HELPDESK_IMAGE: inclamo-helpdesk:marketplaces
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the pinned CE and overlay
+        run: scripts/assemble.sh build/chatwoot
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the usual product image
+        uses: docker/build-push-action@v6
+        with:
+          context: build/chatwoot
+          file: build/chatwoot/docker/Dockerfile
+          push: false
+          load: true
+          tags: inclamo-helpdesk:marketplaces
+          # The same image as the Dashboard theme's: one cache for both.
+          cache-from: type=gha,scope=theme
+          cache-to: type=gha,mode=max,scope=theme
+      - name: Prepare the helpdesk and the stand-ins
+        run: sh e2e/marketplaces/prepare.sh
+      - name: Run the marketplaces' tests
+        run: sh e2e/marketplaces/run.sh
+      - name: Retain synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: marketplaces-evidence
+          path: |
+            build/marketplaces/results.json
+            build/marketplaces/**/*.png
+            build/marketplaces/*.log
+            build/marketplaces/**/trace.zip
+          retention-days: 14
+      - name: Remove the installation
+        if: always()
+        run: docker compose -p inclamo-marketplaces -f e2e/marketplaces/compose.yaml down --volumes >/dev/null 2>&1 || true

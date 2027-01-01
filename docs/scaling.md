@@ -34,6 +34,68 @@ using the returned GraphQL cost and throttle information. Measure lock waits,
 DB pool occupancy, oldest queue age, request errors and reply latency alongside
 CPU and memory. Adding replicas alone does not remove these bottlenecks.
 
+## Reading shops on marketplaces
+
+Marketplaces do not call the helpdesk, so it asks them
+([marketplaces.md](marketplaces.md)). A job of Sidekiq's schedule runs every 30
+seconds, takes the shops that are due and queues one reading for each in
+`scheduled_jobs`, the queue Chatwoot's mail polling uses, behind replies and
+everything interactive. A reading that is lost is made up for by the next one, and
+two workers never read one shop at the same time.
+
+| Platform | A shop is read | Calls for that | At most, from one address | Shops that fit |
+| --- | --- | --- | --- | --- |
+| Prom.ua with Bigl (`prom`) | Prom.ua every 30 seconds, Bigl every minute | 3.3 a minute | 600 calls a minute, 480 of them for reading | 145 |
+| OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
+| OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
+| Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
+
+- **The limits are ours.** Neither Prom nor Rozetka publishes one. OLX shuts an address
+  out after 4,500 requests in five minutes; ours is three fifths of that. Four fifths of
+  ours are for reading; the rest is kept for replies and for connecting shops. On Prom
+  and Rozetka one more call each cost the first message of a dialog the helpdesk has not
+  read yet, a message tried again, a page after a full one of 100 messages (on Rozetka
+  of 20 chats), and a file. On OLX a changed chat costs one call, a new one four, and a
+  file one; when an account is connected, each unread chat costs one, as fast as OLX
+  answers. The table counts the lists and, for OLX, the renewal of the access, every
+  fifteen minutes. So plan for fewer shops than fit where buyers write a lot.
+- **Of OLX the server's address is shared** by all its accounts, and with every other
+  program behind it. The helpdesk counts only its own calls, so give such a program
+  another address ([marketplaces.md](marketplaces.md), section 11).
+- **Bigl costs the third call.** A shop Prom gives no dialogs of Bigl for is asked for
+  them every 15 minutes only, so of such shops 200 fit.
+- **Corrected messages cost the rest.** With every tenth list of a site begins a look a
+  day back: one call more, and with each of the next lists another one where the shop
+  has more than 100 messages in a day. New messages do not wait for it.
+- **Over the limit nothing is lost.** What does not fit is put off to the next
+  minute, so with too many shops messages come later. Neither the page nor the log
+  says so: count the connected shops against the table.
+- **Worker threads.** One reading takes as long as the platform's answer, ten
+  seconds at most for a call and about thirty for a reading. With answers of 0.8
+  seconds, which is an estimate and not a measurement, 100 shops keep between two
+  and three threads busy. Measure the latency of `scheduled_jobs`, and add workers
+  when it grows past the interval.
+- **Replies** leave from the queue `high`, one of a dialog at a time. A reply costs a
+  call for each message it is split into and for each file, one more when it is the AI
+  agent's, whose dialog is read again first, and up to three when the platform did not
+  say whether it took it. On OLX the files go in one call with the text, and each look
+  into a chat costs two. On Rozetka a reply costs one more also to see whether its check
+  let it through, and up to nine within a day while the check has not decided. A file
+  holds its worker thread until it is sent, sixty seconds at most. A reply is not put
+  off: when the minute is used up, or the platform asks to slow down, it fails with that
+  reason and a person sends it again. So keep well under the table where a team answers
+  a lot.
+- **Another address.** The calls are counted in Redis by the platform and the name
+  of the address, `INCLAMO_MARKETPLACE_EGRESS`, for the whole installation. Workers
+  behind an outgoing address of their own get a name of their own there and with it
+  a count of their own; without a name all share `default`. Two names behind one
+  address would ask twice as much of the platform as the limit allows.
+- **After failures** a shop is asked less and less often, every 15 minutes at the
+  longest. A time the platform names is kept to; where it shuts the address out
+  without naming one, nothing is asked of it from there for 30 minutes. The page then
+  says until when, for every shop on that platform, also for those another address
+  still reads.
+
 ## Deployment validation
 
 Measure sustained and burst load with representative synthetic data. Include

@@ -6,7 +6,9 @@
 # first use, so a message without order variables costs no store call. The
 # store never holds a message back: the reads share one time limit, and when
 # they fail a tied order's variables take the values last written on the
-# conversation; without a tied order they are empty.
+# conversation; without a tied order they are empty. In a conversation of an
+# external channel they are always empty: the store's orders do not apply
+# there, whatever its attributes say, and anybody can write an attribute.
 class Inclamo::OrderDrop < Liquid::Drop
   TIME_LIMIT = 3 # seconds
   # variable => the conversation attribute that keeps its last known value
@@ -43,7 +45,7 @@ class Inclamo::OrderDrop < Liquid::Drop
   end
 
   def read
-    return {} if @conversation.nil?
+    return {} if @conversation.nil? || Inclamo::ExternalChannels.of_conversation(@conversation)
 
     @record = Inclamo::ShopifyConnection.find_by(account_id: @conversation.account_id)
     return {} unless @record

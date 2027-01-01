@@ -1585,6 +1585,171 @@
       "SENT": "The product card was sent to the buyer."
     }
   },
+  "MARKETPLACES": {
+    "TITLE": "Marketplaces",
+    "INTRO": "Connect a shop, and its dialogs come to an inbox of their own.",
+    "LOADING": "Loading your shops…",
+    "LOAD_FAILED": "Your shops could not be loaded.",
+    "RELOAD": "Try again",
+    "NOT_OFFERED": "No new shop can be connected: this helpdesk offers no marketplace. Its operator can add one.",
+    "NONE": "No shop is connected yet.",
+    "CONNECT": "Connect a shop",
+    "CONNECT_AGAIN": "Connect again",
+    "NEW_KEY": "New key",
+    "NEW_KEY_OR_DATE": "New key or date",
+    "DISCONNECT": "Disconnect",
+    "FAILED": "That did not work. Look at the list of shops before you try again.",
+    "STATUS": {
+      "connected": "Connected",
+      "refused": "Stopped",
+      "disconnected": "Disconnected"
+    },
+    "COUNTERPART": {
+      "buyer": "Buyers write here.",
+      "platform_operator": "The marketplace's operator writes here, not the buyer.",
+      "platform_support": "The marketplace's support writes here, not the buyer."
+    },
+    "INBOX": "Inbox: {name}",
+    "VALID_UNTIL": "The key is valid until {date}",
+    "ENDS": {
+      "SOON": "The key ends in {days} days. Enter a new key or a new date.",
+      "TOMORROW": "The key ends tomorrow. Enter a new key or a new date.",
+      "TODAY": "The key ends today. Enter a new key or a new date.",
+      "PASSED": "By the date you entered, the key has ended. Enter a new key or a new date."
+    },
+    "PROBLEMS": {
+      "key_refused": "{platform} no longer accepts the key. New messages do not come in. Enter a new key.",
+      "right_missing": "The key may no longer read chats, so messages do not come in. Open that right for it in the marketplace's cabinet and enter the key again.",
+      "connected_elsewhere": "This shop is already connected on this installation, so messages do not come in here.",
+      "other": "Messages do not come in. Enter a new key."
+    },
+    "TROUBLE": {
+      "address_blocked": "{platform} takes no requests from this server until {time}. The accounts stay connected, and the messages will come in afterwards.",
+      "application_refused": "{platform} does not accept the application of this installation. Its operator has to check it. You do not need to sign in again.",
+      "no_answer": "{platform} has not answered since {time}. We keep trying.",
+      "right_missing": "The key lacks a right on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      "right_missing_named": "The key lacks the right \"{right}\" on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      "dialog_unreadable": "Since {time} one conversation on {platform} cannot be read. We keep trying. The other conversations are not affected.",
+      "message_passed_over": "One message could not be read, so it was left out ({time}). See it on {platform}.",
+      "other": "Some messages may not have come in. Look for them on {platform}."
+    },
+    "SITE_STATES": {
+      "working": "Messages come in",
+      "not_read": "Not read yet",
+      "not_given": "No dialogs",
+      "no_answer": "Does not answer",
+      "right_missing": "The key may not read chats",
+      "other": "Messages may be missing"
+    },
+    "TROUBLE_CONVERSATION": "Open conversation #{id}",
+    "SUBJECT": {
+      "advert": {
+        "TITLE": "{platform}: advert \"{title}\"",
+        "ID": "{platform}: advert {id}"
+      },
+      "order": {
+        "ID": "{platform}: order {id}"
+      },
+      "product": {
+        "TITLE": "{platform}: product {title}",
+        "ID": "{platform}: product {id}"
+      },
+      "other": "{platform}: {name}"
+    },
+    "WRITTEN_ON": "Written on {platform}",
+    "EDITED_ON": "Edited on {platform}, {time}",
+    "STOPPED": {
+      "PLAIN": "Messages do not come in. The conversations stay in the inbox.",
+      "RETURN": "Messages do not come in. Connect the shop again, and they come to the same inbox."
+    },
+    "DONE": {
+      "connected": "{shop} is connected.",
+      "changed": "The changes to {shop} are saved.",
+      "disconnected": "{shop} is disconnected."
+    },
+    "CONFIRM": {
+      "TITLE": "Disconnect {shop}?",
+      "TEXT": "Messages will stop coming. The conversations stay.",
+      "NO": "Keep it connected",
+      "DISCONNECTING": "Disconnecting…"
+    },
+    "FORM": {
+      "KEY_OF": "{action}: {shop}",
+      "SUBMIT": "Connect",
+      "SAVE": "Save",
+      "CHECKING": "Checking the key…",
+      "SAVING": "Saving…",
+      "KEEP_KEY": "Leave it empty to keep the present key.",
+      "DAY_OF_KEY": "The date belongs to the key. A new key has a date of its own.",
+      "NOTHING_ENTERED": "Enter a new key or a new date."
+    },
+    "OPTIONAL": "{field} (optional)",
+    "SIGN_IN": {
+      "AGAIN": "Sign in again",
+      "GO": "Go to {platform}",
+      "GOING": "Opening {platform}…",
+      "ENDED": "{platform} no longer lets us in: the access ran out or was taken back. New messages do not come in.",
+      "NOT_ALLOWED": "{platform} does not let us read the chats of this account, so messages do not come in. We keep trying. If it does not pass, sign in again.",
+      "STOPPED": "Messages do not come in. Sign in again, and they come to the same inbox.",
+      "ANOTHER_ACCOUNT": "You signed in to another {platform} account, not to the one of this connection. Nothing was changed. Sign out at {platform} and try again.",
+      "RESULTS": {
+        "connected": "The {platform} account is connected.",
+        "reconnected": "The {platform} account is connected again, with its earlier inbox.",
+        "declined": "{platform} gave no access. Nothing was connected.",
+        "state_invalid": "The sign-in took too long or was opened in another browser. Start again.",
+        "code_refused": "{platform} did not confirm the sign-in. Start again.",
+        "application_refused": "{platform} does not let this helpdesk read chats. The operator of this installation has to settle it with {platform}.",
+        "connected_elsewhere": "This {platform} account is already connected elsewhere on this installation.",
+        "another_account": "You signed in to another {platform} account. This connection belongs to {name}. Nothing was changed. Sign out at {platform} and try again.",
+        "no_answer": "{platform} does not answer. Try again in a few minutes."
+      }
+    },
+    "FIELDS": {
+      "platform": "Marketplace",
+      "country": "Country",
+      "name": "Shop name",
+      "token": "Key",
+      "credential_expires_on": "Key is valid until"
+    },
+    "PLATFORMS": {
+      "olx": {
+        "CONNECT": "Connect an OLX account",
+        "BEFORE_SIGN_IN": "You will sign in at OLX. Use the account that posts your adverts. OLX has no permission for chats alone and asks for access to the whole account. We use only the chats, the buyers' names and the titles of your adverts. We never see your password.",
+        "DISCONNECTING": "To end the access on the OLX side too, remove this application in the settings of your OLX account."
+      },
+      "prom": {
+        "KEY_PLACE": "In the Prom cabinet: Settings, API tokens. Open \"Chat: read and write\".",
+        "KEY_ALSO": "The same key brings dialogs from Bigl, if the shop sells there.",
+        "NOT_GIVEN": "Prom gives no Bigl dialogs for this shop. If it does not sell on Bigl, nothing needs to be done.",
+        "TROUBLE": {
+          "right_missing": "The key may no longer read chats. Open \"Чат: читання та запис\" for it in the Prom cabinet. A new key is not needed."
+        }
+      },
+      "rozetka": {
+        "KEY_PLACE": "In the Rozetka seller cabinet: Settings, API security, Generate API token. Choose a role that answers buyers, for example the one for processing orders. Paste the key the same day: Rozetka switches off a key nobody has used for 24 hours.",
+        "ERRORS": {
+          "right_missing": "The key works, but its role may not read messages with buyers. Make a key with another role, for example \"Administrator\"."
+        },
+        "PROBLEMS": {
+          "key_refused": "Rozetka no longer accepts the key. It switches off a key nobody has used for 24 hours; a key can also be deleted in the cabinet. New messages do not come in. Enter a new key."
+        },
+        "TROUBLE": {
+          "right_missing": "The key works, but its role may not read messages with buyers. Make a key with another role, for example \"Administrator\"."
+        }
+      }
+    },
+    "ERRORS": {
+      "platform_not_offered": "This marketplace cannot be connected on this helpdesk.",
+      "country_not_offered": "{platform} of this country is not offered here.",
+      "key_refused": "{platform} does not accept this key. It is wrong or out of date.",
+      "right_missing": "The key works but may not read chats. Open \"{right}\" for it in the cabinet.",
+      "no_answer": "{platform} does not answer. Try again in a few minutes.",
+      "connected_elsewhere": "This shop is already connected on this installation.",
+      "another_shop": "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\".",
+      "encryption_missing": "Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.",
+      "field_missing": "Fill in \"{field}\"."
+    }
+  },
   "PUBLICATIONS": {
     "TITLE": "Posts & Reels",
     "SOURCE": "Facebook Page or Instagram account",

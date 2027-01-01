@@ -14,7 +14,7 @@
 //     agent (409), with "not now" and the moment voice is back (409), also
 //     after it has told the helpdesk something of its voice, or not at all
 //     until the helpdesk has given up;
-//   - tells the helpdesk that it can take no voice calls, or can again (§5.8),
+//   - tells the helpdesk that it can take no voice calls, or can again (§5.9),
 //     when a test asks for it under /__e2e/voice-state, with the token of the
 //     account's connection or of another account's;
 //   - lists the personas of a connection's two agents and switches them on
@@ -22,6 +22,11 @@
 //     attribute inclamo_persona a delivery carries; a switch under
 //     /__e2e/personas makes those calls refuse with a message or answer 404
 //     as an AI service without them, and puts every persona back on;
+//   - logs every turn it takes; a switch under /__e2e/turns makes the agent of
+//     an account quiet: it takes its turns and does nothing in them, so a
+//     conversation stays the agent's for as long as a test needs; a switch
+//     under /__e2e/answers makes it answer with the texts a test gives, at
+//     once or when the test calls /__e2e/release;
 //   - takes the helpdesk's questions about comments under posts (§1.7), keeps
 //     each until a test decides it with the bot's token (§5.6), or decides it
 //     at once by the test's rules; a switch under /__e2e/comment-turns makes
@@ -59,6 +64,8 @@ import { fileURLToPath } from 'node:url';
 export const MAX_AGE_SECONDS = 300;
 // The channel of a TikTok Shop conversation (docs/ai-connector.md §5.5).
 const TIKTOK_SHOP = 'tiktok_shop';
+// What it answers where no rule says otherwise.
+const GREETING = 'Hello, I am the AI agent. How can I help?';
 // How a decision about comments reads when a test does not say otherwise (§5.6).
 const DECISION = { category: 'product_question', disposition: 'reply', urgent: false, text: null, language: 'en' };
 
@@ -110,8 +117,14 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     // How a request for a voice session is answered: null (a session), or
     // { mode: 'capped' | 'unknown' | 'no_agent' | 'not_now' | 'silent',
     // retry_after, error, available_at, meanwhile, delay_ms }; `meanwhile` is a
-    // message of §5.8 the helpdesk is told before it gets its "not now".
+    // message of §5.9 the helpdesk is told before it gets its "not now".
     voiceSwitch: null,
+    // The accounts whose agent takes its turns and does nothing in them.
+    quietAccounts: new Set(),
+    // What an account's agent answers in place of the rules, by account id:
+    // [{ asked, text, hold }]. The first whose `asked` is in the shopper's
+    // message, or that has none, is for that message.
+    answers: new Map(),
     // The personas switched off, by connection and agent: "<connection>:<agent>"
     // -> Set of slugs.
     personasOff: new Map(),
@@ -169,6 +182,18 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
   // turn ends without another call (docs/ai-connector.md §5.4).
   class TurnEnded extends Error {}
 
+  // Until a test calls /__e2e/release, or /__e2e/slow's time is over. The log
+  // tells that the answer waits: a release before that would let nothing go.
+  const heldBack = event =>
+    new Promise(resolve => {
+      const timer = setTimeout(resolve, state.slowMs);
+      state.held.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+      record({ kind: 'held', conversation_id: event.conversation.id, message_id: event.id });
+    });
+
   // One turn for one shopper's message, by the rules above.
   async function turn(connection, event) {
     const id = event.conversation.id;
@@ -187,6 +212,11 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     const label = names => act(connection, id, 'labels', () => helpdesk(connection, 'POST', `/inclamo/ai/conversations/${id}/labels`, { add: names }));
     const status = value => act(connection, id, `status_${value}`, () => helpdesk(connection, 'POST', `${conv}/toggle_status`, { status: value }));
 
+    const given = state.answers.get(connection.account_id)?.find(({ asked }) => String(event.content || '').includes(asked ?? ''));
+    if (given) {
+      if (given.hold) await heldBack(event);
+      return reply(given.text ?? GREETING);
+    }
     if (event.conversation?.custom_attributes?.inclamo_channel === TIKTOK_SHOP) return tiktokTurn(connection, id, text, { reply, note, label, status });
     if (/\b(person|human)\b/.test(text)) {
       await note('The shopper asked for a person.');
@@ -205,13 +235,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       await label(['inclamo_intent_test']);
       await reply('Noted the type of your request.');
     } else if (/\bslow\b/.test(text)) {
-      await new Promise(resolve => {
-        const timer = setTimeout(resolve, state.slowMs);
-        state.held.push(() => {
-          clearTimeout(timer);
-          resolve();
-        });
-      });
+      await heldBack(event);
       await reply('A slow answer, composed before anyone took the conversation.');
     } else if (files > 0) {
       const history = await act(connection, id, 'history', () => helpdesk(connection, 'GET', `/inclamo/ai/conversations/${id}/messages`));
@@ -219,7 +243,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       record({ kind: 'files_named', conversation_id: id, in_message: files, in_conversation: shopperFiles });
       await reply(`I received ${files} file${files === 1 ? '' : 's'} in this message, ${shopperFiles} from you in this conversation.`);
     } else {
-      await reply('Hello, I am the AI agent. How can I help?');
+      await reply(GREETING);
     }
   }
 
@@ -285,6 +309,9 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
   // Turns of one conversation run one after another.
   function enqueue(connection, event) {
     const key = `${connection.id}:${event.conversation.id}`;
+    const quietly = state.quietAccounts.has(connection.account_id);
+    record({ kind: 'turn', connection_id: connection.id, account_id: connection.account_id, conversation_id: event.conversation.id, message_id: event.id, content: event.content, quiet: quietly });
+    if (quietly) return undefined;
     const previous = state.queues.get(key) || Promise.resolve();
     const next = previous.then(() => turn(connection, event)).catch(error => {
       if (error instanceof TurnEnded) return;
@@ -427,7 +454,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
     return send(response, 201, { server_url: `${publicUrl.replace(/^http/, 'ws')}/media`, participant_token: `e2e-participant-${randomBytes(6).toString('hex')}`, room });
   }
 
-  // PUT …/inclamo/ai/voice (§5.8) about the connection's account, with its own
+  // PUT …/inclamo/ai/voice (§5.9) about the connection's account, with its own
   // token or with that of another connection.
   async function tellVoice(connection, message, credential = connection) {
     const result = await helpdesk({ ...connection, bot: credential.bot }, 'PUT', '/inclamo/ai/voice', { contract: 1, ...message });
@@ -620,11 +647,26 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       state.slowMs = Number.isInteger(data.ms) && data.ms >= 0 ? data.ms : 60_000;
       return send(response, 200, { slow_ms: state.slowMs });
     }
-    // Lets every held "slow" turn send its reply now.
+    // Lets every held turn send its reply now.
     if (request.method === 'POST' && path === '/__e2e/release') {
       const held = state.held.splice(0);
       held.forEach(release => release());
       return send(response, 200, { released: held.length });
+    }
+    // Whether the agent of an account is quiet from now on.
+    if (request.method === 'POST' && path === '/__e2e/turns') {
+      if (!Number.isInteger(data.account_id)) return send(response, 400, { error: 'account_id' });
+      state.quietAccounts[data.quiet ? 'add' : 'delete'](data.account_id);
+      return send(response, 200, { account_id: data.account_id, quiet: !!data.quiet });
+    }
+    // What the agent of an account answers from now on (see answers); without
+    // `answers`, by the rules again.
+    if (request.method === 'POST' && path === '/__e2e/answers') {
+      const { account_id: accountId, answers = [] } = data;
+      const fits = one => one && typeof one === 'object' && Object.entries(one).every(([name, value]) => typeof value === { asked: 'string', text: 'string', hold: 'boolean' }[name]);
+      if (!Number.isInteger(accountId) || !Array.isArray(answers) || !answers.every(fits)) return send(response, 400, { error: 'answers' });
+      state.answers.set(accountId, answers);
+      return send(response, 200, { account_id: accountId, answers });
     }
     // How the change of a connection's inboxes is answered from now on; an
     // empty body accepts again.
@@ -639,7 +681,7 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
       return send(response, 200, { voice: state.voiceSwitch });
     }
     // Tells the helpdesk now whether voice calls can be taken in an account
-    // (§5.8), with the token of its latest connection or, with
+    // (§5.9), with the token of its latest connection or, with
     // `as_account_id`, of that account's; answers what the helpdesk said.
     if (request.method === 'POST' && path === '/__e2e/voice-state') {
       const connection = latest(data.account_id);
@@ -756,6 +798,10 @@ export function createStandIn({ publicUrl, fetchImpl = fetch, quiet = false } = 
         });
     });
   });
+  // An idle connection is closed by the client alone. After a stall of the
+  // machine the usual five seconds would be over before a request that waits
+  // already is read, and its caller would get a reset connection.
+  server.keepAliveTimeout = 0;
 
   return { server, state, idle: () => Promise.all(state.queues.values()) };
 }

@@ -55,6 +55,24 @@ export const standIn = {
   // What the agent reads of a conversation, through the helpdesk's endpoint;
   // with `accountId`, as that account's latest connection.
   read: (conversationId, limit, accountId) => control('POST', 'read', { conversation_id: conversationId, limit, account_id: accountId }),
+  // Whether the agent of an account is quiet from now on: it takes its turns
+  // and does nothing in them, so its conversations stay Pending.
+  quiet: (accountId, quiet = true) => control('POST', 'turns', { account_id: Number(accountId), quiet }),
+  // The turns it took in a conversation, the oldest first, one for each message
+  // it answers (or, being quiet, would answer): [{ message_id, content, quiet }].
+  turns: async conversationId => (await standIn.log()).filter(entry => entry.kind === 'turn' && entry.conversation_id === conversationId),
+  // What the agent of an account answers from now on in place of its rules:
+  // { text }, or { text, hold: true } to say it only at `release`. With `asked`
+  // a rule is for the shopper's messages that have these words in them; the
+  // first that fits is used. None: by its rules again.
+  answers: (accountId, ...rules) => control('POST', 'answers', { account_id: Number(accountId), answers: rules }),
+  // The answers of a conversation that waited, or wait, for `release`, the
+  // oldest first: [{ message_id }], the shopper's message each is for.
+  held: async conversationId => (await standIn.log()).filter(entry => entry.kind === 'held' && entry.conversation_id === conversationId),
+  // What the helpdesk said to each reply of the agent in a conversation, the
+  // oldest first: [201, 409], a 409 when the team had it by then.
+  replied: async conversationId =>
+    (await standIn.log()).filter(entry => entry.kind === 'action' && entry.action === 'reply' && entry.conversation_id === conversationId).map(entry => entry.status),
   // How the change of a connection's inboxes is answered from now on
   // (docs/ai-connector.md §1.4): { mode: 'refuse' | 'silent' | 'unknown' |
   // 'accept', status, error, message, delay_ms, account_id }; null accepts again.
@@ -64,10 +82,10 @@ export const standIn = {
   // How a request for a voice session is answered from now on
   // (docs/ai-connector.md §1.5): { mode: 'capped' | 'unknown' | 'no_agent' |
   // 'not_now' | 'silent', retry_after, error, available_at, meanwhile };
-  // `meanwhile` is a message of §5.8 the helpdesk is told before it is refused
+  // `meanwhile` is a message of §5.9 the helpdesk is told before it is refused
   // with "not now". Null gives sessions again.
   voiceSwitch: setting => control('POST', 'voice', setting || {}),
-  // Tells the helpdesk whether voice calls can be taken in the account (§5.8),
+  // Tells the helpdesk whether voice calls can be taken in the account (§5.9),
   // with the token of its latest connection or, with `as`, of that account's;
   // answers the helpdesk's { status, body }.
   voiceState: (accountId, message, { as } = {}) => control('POST', 'voice-state', { account_id: accountId, as_account_id: as, message }),
@@ -98,7 +116,8 @@ export const standIn = {
   // Files a finished call with the bot's token the stand-in holds; answers the
   // helpdesk's { status, body } (docs/ai-connector-calls.md).
   call: (call, accountId) => control('POST', 'call', { call, account_id: accountId }),
-  // How long a "slow" turn holds its reply at most, and releasing it now.
+  // How long a held turn keeps its reply at most (60 s), and releasing all of
+  // them now: { released }.
   slow: ms => control('POST', 'slow', { ms }),
   release: () => control('POST', 'release', {}),
   deliveries: async (conversationId, filter = () => true) =>

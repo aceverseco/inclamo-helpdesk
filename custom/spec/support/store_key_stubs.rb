@@ -64,7 +64,7 @@ module StoreKeyStubs
   end
 
   def clear_app_key_pauses
-    Redis::Alfred.with { |redis| redis.scan_each(match: 'inclamo:shopify:*:app_key_pause') { |key| redis.del(key) } }
+    Redis::Alfred.with { |redis| redis.scan_each(match: 'inclamo:shopify:*:app_key_pause').to_a.each { |key| redis.del(key) } }
   end
 end
 

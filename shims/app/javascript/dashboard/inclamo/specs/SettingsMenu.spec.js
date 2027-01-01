@@ -47,7 +47,7 @@ const menu = async (inboxes = []) => {
   wrapper.unmount();
   return settings.children.map(item => item.to?.name).filter(name => settingsPages.some(page => page.name === name));
 };
-const always = settingsPages.map(page => page.name).filter(name => !['inclamo_tiktok_shop', 'inclamo_meta_comments'].includes(name));
+const always = settingsPages.map(page => page.name).filter(name => !['inclamo_tiktok_shop', 'inclamo_marketplaces', 'inclamo_meta_comments'].includes(name));
 
 describe('the settings menu', () => {
   const globalConfig = window.globalConfig;
@@ -63,7 +63,13 @@ describe('the settings menu', () => {
     expect(await menu()).toEqual([...always, 'inclamo_tiktok_shop']);
   });
 
-  it.each([[{ INCLAMO_TIKTOK_SHOP: false }], [{}], [undefined]])('does not offer TikTok Shop on an installation without it (%o), and offers every other page', async config => {
+  it('offers the marketplaces on an installation that has any', async () => {
+    window.globalConfig = { INCLAMO_MARKETPLACES: true };
+
+    expect(await menu()).toEqual([...always, 'inclamo_marketplaces']);
+  });
+
+  it.each([[{ INCLAMO_TIKTOK_SHOP: false, INCLAMO_MARKETPLACES: false }], [{}], [undefined]])('offers neither TikTok Shop nor the marketplaces on an installation without them (%o), and offers every other page', async config => {
     window.globalConfig = config;
 
     expect(await menu()).toEqual(always);

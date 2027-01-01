@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require Rails.root.join('custom/db/migrate/20261229110000_create_inclamo_website_account_notices')
+require Rails.root.join('custom/db/migrate/20261229115000_create_inclamo_website_account_notices')
 require Rails.root.join('custom/db/migrate/20261229120000_add_asked_to_wait_at_to_inclamo_website_account_notices')
 
 # The table of what the store app was told: gone and back again with its rules,

@@ -7,7 +7,7 @@
 // says of its voice, and a refusal at a press, hide the button in the whole
 // account. Its two websites have the address the store page is served from. The
 // AI service is the stand-in agent, which says what a test has it say
-// (docs/ai-connector.md §1.5, §5.8).
+// (docs/ai-connector.md §1.5, §5.9).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

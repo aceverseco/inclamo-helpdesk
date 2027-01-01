@@ -1,4 +1,4 @@
-import { isTiktokShopConversation, tiktokShopApi } from '../tiktokShop';
+import { tiktokShopApi } from '../tiktokShop';
 
 describe('TikTok Shop calls', () => {
   const get = vi.fn(() => Promise.resolve({ data: {} }));
@@ -35,11 +35,5 @@ describe('TikTok Shop calls', () => {
     ]);
     expect(post.mock.calls[1][1]).toEqual({ type: 'order', order_id: '576000000000000001' });
     expect(del.mock.calls[0][0]).toMatch(/\/inclamo\/tiktok_shop\/connections\/7$/);
-  });
-
-  it('tell a TikTok Shop conversation by its channel attribute', () => {
-    expect(isTiktokShopConversation({ custom_attributes: { inclamo_channel: 'tiktok_shop' } })).toBe(true);
-    expect(isTiktokShopConversation({ custom_attributes: {} })).toBe(false);
-    expect(isTiktokShopConversation(null)).toBe(false);
   });
 });

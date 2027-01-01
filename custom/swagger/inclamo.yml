@@ -101,6 +101,8 @@ tags:
       with 401.
   - name: Shopper requests
     description: Shopify's requests about one shopper (erasure, data request). Administrators only.
+  - name: Marketplace connection
+    description: The account's shops on marketplaces, connected with a key of the platform or by signing in there. Administrators only.
   - name: TikTok Shop connection
     description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
   - name: TikTok Shop panel
@@ -136,6 +138,8 @@ x-tagGroups:
     tags: [Shopify connection, Order panel, Order actions, Macros, Discounts, Rule presets, Staff permissions, Shopper requests]
   - name: AI agent
     tags: [AI agent connection, AI policies, AI proposals, AI agent connector]
+  - name: Marketplaces
+    tags: [Marketplace connection]
   - name: TikTok Shop
     tags: [TikTok Shop connection, TikTok Shop panel]
   - name: Facebook and Instagram
@@ -1566,6 +1570,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: No such conversation, or no working store connection (empty body).
+        '409':
+          $ref: '#/components/responses/TiktokShopConversation'
         '422':
           description: '`customer_data_hidden` (the store limits customer data) or `unknown`.'
           content:
@@ -3613,7 +3619,7 @@ paths:
       description: |
         The AI service can take no voice calls from the account's websites, until
         a moment or until it says otherwise, or it can again
-        (docs/ai-connector.md §5.8). While voice is off no website widget of the
+        (docs/ai-connector.md §5.9). While voice is off no website widget of the
         account shows its voice button. The state belongs to the connection. The
         same message again changes nothing.
       security:
@@ -3983,6 +3989,246 @@ paths:
           $ref: '#/components/responses/TiktokShopCardRefused'
         '502':
           $ref: '#/components/responses/TiktokShopUnavailable'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/connections:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceConnections
+      summary: The account's shops on marketplaces, and the platforms offered
+      description: |
+        Every shop the account connected, the disconnected ones last, and the
+        platforms an administrator can connect one of, each with the fields of
+        its form. No answer carries a key or a part of one.
+      x-required-role: administrator
+      responses:
+        '200':
+          description: The platforms and the shops.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceConnections'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+    post:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceConnect
+      summary: Connect a shop with a key of its platform
+      description: |
+        The platform is asked with the key first. Only a key it takes makes the
+        connection, with an API inbox named after the platform and the shop.
+        The inbox is the team's: it is not given to the AI agent. A shop is
+        connected once on the installation: the same key is refused, and so is
+        another key of the shop where the platform tells which shop a key
+        belongs to. A platform with a sign-in (`oauth`) has no key: see
+        `authorizations`.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, name, credentials]
+              properties:
+                platform:
+                  type: string
+                  description: The `key` of an offered platform.
+                  examples: [prom]
+                name:
+                  type: string
+                  maxLength: 255
+                  description: The shop's name, as the team calls it.
+                credentials:
+                  $ref: '#/components/schemas/MarketplaceCredentials'
+                credential_expires_on:
+                  $ref: '#/components/schemas/MarketplaceKeyDay'
+      responses:
+        '201':
+          description: The shop is connected.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceConnection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '422':
+          description: |
+            Nothing was made. `platform_not_offered`; `authorization_needed`:
+            the platform has a sign-in in place of a key; `encryption_missing`: the
+            installation cannot keep a key encrypted; `field_missing`: a field
+            of the form is empty or is not a day (`field`); `key_refused`: the
+            platform does not take the key; `right_missing`: it takes the key
+            and refuses it the dialogs (`right`); `connected_elsewhere`: the
+            shop is connected on this installation already, in this account or
+            another.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
+        '502':
+          $ref: '#/components/responses/MarketplaceNoAnswer'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/authorizations:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceAuthorize
+      summary: Start connecting a shop by signing in at its platform
+      description: |
+        For a platform with a sign-in (`oauth`), such as OLX. Answers the address
+        of the platform's own page, where the seller signs in and allows the
+        access. The address carries a `state` signed for this account and
+        administrator that can be used once within 30 minutes, and the answer
+        sets an HttpOnly cookie for the return path: only the browser that
+        started can finish, while it is signed in to the helpdesk as that
+        administrator. The platform sends the browser back to the installation,
+        which reads the account, makes the connection with its inbox and returns
+        to the Marketplaces page with the result (`result`).
+
+        An account that was connected here before comes back to its earlier
+        inbox. With `connection_id` only the account of that connection is
+        taken; a platform that is no longer offered is no obstacle then.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform]
+              properties:
+                platform:
+                  type: string
+                  description: The `key` of an offered platform with a sign-in.
+                  examples: [olx]
+                country:
+                  type: ['string', 'null']
+                  description: The `code` of one of the platform's `countries`. May be left out when there is one, and with `connection_id`, whose own country counts.
+                  examples: [ua]
+                connection_id:
+                  type: ['integer', 'null']
+                  description: The connection that signs in again, whatever its status.
+      responses:
+        '200':
+          description: The address of the platform's page.
+          headers:
+            Set-Cookie:
+              description: The cookie of the return (`inclamo_marketplaces_sign_in`, HttpOnly, SameSite=Lax, path `/inclamo/{platform}/callback`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorize_url]
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            `platform_not_offered`, also for a platform with a key;
+            `country_not_offered`: the installation has no application of the
+            platform for this country, or there are several and none was named;
+            `encryption_missing`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplaceConnectionId'
+    put:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceReplaceCredentials
+      summary: Give a shop another key, or its key another end
+      description: |
+        The key is checked as when a shop is connected, and a key that is
+        refused leaves the shop as it was. The inbox, its conversations and its
+        settings stay. A disconnected shop is connected again, to the same
+        inbox. The day the key ends belongs to the key: a new key without one
+        has none. A shop somebody disconnected while the platform was asked
+        stays disconnected without the key, and the answer says so (`status`).
+
+        Without a key (`credentials` left out, or all of it empty) and with
+        `credential_expires_on`, a connected shop only gets that day, null
+        takes it off, and the platform is not asked. A platform that is no
+        longer offered is no obstacle.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                credentials:
+                  $ref: '#/components/schemas/MarketplaceCredentials'
+                credential_expires_on:
+                  $ref: '#/components/schemas/MarketplaceKeyDay'
+      responses:
+        '200':
+          description: The shop with the new key or day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceConnection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: |
+            Nothing was changed. The codes of connecting a shop
+            (`authorization_needed` for one that signs in again instead), and
+            `another_shop`: the platform tells that the key belongs to another
+            shop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
+        '502':
+          $ref: '#/components/responses/MarketplaceNoAnswer'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplaceConnectionId'
+    delete:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceDisconnect
+      summary: Disconnect a shop
+      description: |
+        The key is erased and the platform is asked nothing more with it. The
+        inbox and its conversations stay, and another key brings the shop back
+        to them. A shop already disconnected is left as it is.
+      x-required-role: administrator
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
     parameters:
@@ -5590,6 +5836,12 @@ components:
       schema:
         type: string
         pattern: '^[A-Za-z0-9_-]{1,64}$'
+    MarketplaceConnectionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
     TiktokShopConnectionId:
       name: id
       in: path
@@ -5946,7 +6198,7 @@ components:
           schema:
             $ref: '#/components/schemas/ChatwootError'
     AiProposalRefused:
-      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, or `tiktok_shop_conversation` in a TikTok Shop conversation, whose orders are TikTok's).
+      description: The order authority refused; `error` names why (for example `already_decided`, `request_id_taken`, `not_connected`, or `tiktok_shop_conversation` in a TikTok Shop conversation and `marketplace_conversation` in a marketplace's, whose orders are the platform's).
       content:
         application/json:
           schema:
@@ -6114,7 +6366,7 @@ components:
           schema:
             $ref: '#/components/schemas/OverlayError'
     TiktokShopConversation:
-      description: '`tiktok_shop_conversation`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is linked to it.'
+      description: '`tiktok_shop_conversation` or `marketplace_conversation`: a conversation of TikTok Shop or of a marketplace, whose buyer''s orders are the platform''s; no store customer or order is linked to it.'
       content:
         application/json:
           schema:
@@ -6130,6 +6382,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/OverlayError'
+    MarketplaceNoAnswer:
+      description: '`no_answer`: the platform did not answer about the key in time, or not in a way that says anything about it. Nothing was changed.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MarketplaceRefusal'
     TiktokShopUnavailable:
       description: '`tiktok_unavailable`: TikTok did not answer or refused the shop''s token; `reason` names what went wrong (for example `throttled`, `unavailable`, `unauthorized`).'
       content:
@@ -6673,7 +6931,7 @@ components:
                   description: The moment the button is back, or null when none was named.
                 reason:
                   type: string
-                  description: The AI service's code (docs/ai-connector.md §5.8), or `refused` after it refused a visitor's press.
+                  description: The AI service's code (docs/ai-connector.md §5.9), or `refused` after it refused a visitor's press.
         agent:
           type: object
           description: For the starters' persona choice.
@@ -7113,8 +7371,22 @@ components:
           type: boolean
         state:
           type: string
-          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched, tiktok_shop]
-          description: '`tiktok_shop`: a TikTok Shop conversation, whose buyer''s orders are TikTok''s; no store customer or order is read for it.'
+          enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched, tiktok_shop, marketplace]
+          description: '`tiktok_shop` and `marketplace`: a conversation of TikTok Shop or of a marketplace, whose buyer''s orders are the platform''s; no store customer or order is read for it.'
+        marketplace:
+          type: object
+          description: With `marketplace` only.
+          required: [platform, title, counterpart, subject]
+          properties:
+            platform: {type: string, examples: [prom]}
+            title:
+              type: string
+              description: The name for people of the platform, or of the site the dialog is on where one key opens several.
+              examples: [Prom.ua, Bigl]
+            counterpart:
+              $ref: '#/components/schemas/MarketplaceCounterpart'
+            subject:
+              $ref: '#/components/schemas/MarketplaceSubject'
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -7805,8 +8077,17 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          enum: [tiktok_shop, whatsapp, null]
-          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), otherwise null.'
+          examples: [tiktok_shop, whatsapp, prom, bigl, rozetka, null]
+          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
+        counterpart:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceCounterpart'
+        subject:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceSubject'
+        channel_rules:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceChannelRules'
         status:
           type: string
         inbox_id:
@@ -7831,6 +8112,12 @@ components:
                 type: string
                 enum: [shopper, agent, team]
               text: {type: string}
+              undelivered:
+                type: boolean
+                enum: [true]
+                description: |-
+                  Only on a message of `agent` or `team` that did not arrive, or
+                  not whole, in any channel. The shopper does not have it.
               files:
                 type: array
                 items:
@@ -8026,6 +8313,217 @@ components:
               const: order
             order_id:
               type: string
+    MarketplaceConnections:
+      type: object
+      required: [encryption_configured, platforms, connections]
+      properties:
+        encryption_configured:
+          type: boolean
+          description: Whether a shop can be connected here; its key is stored encrypted.
+        platforms:
+          type: array
+          description: The platforms offered, and those of the account's shops that are offered no more.
+          items:
+            $ref: '#/components/schemas/MarketplacePlatform'
+        connections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarketplaceConnection'
+    MarketplacePlatform:
+      type: object
+      required: [key, title, offered, counterpart, oauth, credential_fields]
+      properties:
+        key: {type: string, examples: [prom, rozetka]}
+        title: {type: string, examples: [Prom.ua]}
+        offered:
+          type: boolean
+          description: Whether a new shop can be connected. A connected one can be given another key either way.
+        counterpart:
+          $ref: '#/components/schemas/MarketplaceCounterpart'
+        oauth:
+          type: boolean
+          description: Whether a shop is connected by signing in at the platform instead of a key.
+        countries:
+          type: array
+          description: Only for a platform with a sign-in, the countries it can be connected for, those whose application the installation has.
+          items:
+            type: object
+            required: [code, title]
+            properties:
+              code: {type: string, examples: [ua]}
+              title: {type: string, examples: [OLX.ua]}
+        credential_fields:
+          type: array
+          description: The form for a key.
+          items:
+            type: object
+            required: [name, kind, secret, required]
+            properties:
+              name:
+                type: string
+                description: A field of `credentials`. The one of the kind `date` is `credential_expires_on`, sent beside them.
+              kind: {type: string, enum: [text, date]}
+              secret: {type: boolean}
+              required: {type: boolean}
+    MarketplaceChannelRules:
+      type: ['object', 'null']
+      description: What the platform takes in a reply; null for a platform this version does not know. The helpdesk checks every reply before it leaves.
+      required: [text_limit, links, contacts, forbidden]
+      properties:
+        text_limit:
+          type: integer
+          description: Characters in one message, in UTF-16 units.
+          examples: [2000]
+        links:
+          type: boolean
+          description: Whether web addresses and domains are allowed.
+        contacts:
+          type: boolean
+          description: Whether phone numbers and email addresses are allowed.
+        forbidden:
+          type: array
+          description: The signs it refuses, each of one character or more.
+          items: {type: string}
+    MarketplaceCounterpart:
+      type: ['string', 'null']
+      enum: [buyer, platform_operator, platform_support, null]
+      description: Who writes to the shop there; null for a platform this version does not know.
+    MarketplaceCredentials:
+      type: object
+      description: The key, by the fields the platform's form asks for. It is stored encrypted and never returned.
+      additionalProperties:
+        type: string
+      writeOnly: true
+      examples:
+        - token: key-made-in-the-cabinet
+    MarketplaceKeyDay:
+      type: ['string', 'null']
+      format: date
+      description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
+    MarketplaceConnection:
+      type: object
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      properties:
+        id: {type: integer}
+        platform: {type: string, examples: [prom]}
+        title:
+          type: string
+          description: The platform's name for people.
+          examples: [Prom.ua]
+        name:
+          type: string
+          description: The shop's name, as the administrator gave it, or the platform where the seller signed in.
+        country:
+          type: ['string', 'null']
+          description: The country's site the shop is on, for a platform with one in each country; null elsewhere.
+          examples: [ua]
+        status:
+          type: string
+          enum: [connected, refused, disconnected]
+          description: '`refused` when the platform stopped taking the key, `disconnected` by an administrator.'
+        problem:
+          type: ['string', 'null']
+          description: |
+            A short code, or null while nothing is wrong. Of a shop that was
+            stopped (`status` is `refused`): `key_refused`, or
+            `connected_elsewhere` when another connection turned out to be of
+            the same shop. Of a connected shop, whose messages go on being read,
+            `address_blocked` while the platform takes no request from this
+            server, whatever the shop (`problem_until` says until when), else
+            the worst of `application_refused` (the platform does not take the
+            installation's application, which is its operator's to repair),
+            `right_missing`, `no_answer`, `other` (a part of a list has not
+            come for long, or something failed in the helpdesk itself),
+            `dialog_unreadable` (the platform does not give one dialog or not
+            all of it, or a message of it cannot be filed yet) and
+            `message_passed_over` (a message could not be filed in three tries;
+            a line in its conversation says so). It goes away with the trouble; the last one
+            when its conversation is resolved or deleted, and after a week.
+        problem_at:
+          type: ['string', 'null']
+          format: date-time
+          description: Since when the shop has it, on whichever of `sites`; each of them has its own time. Null with `address_blocked`.
+        problem_until:
+          type: ['string', 'null']
+          format: date-time
+          description: Until when, in a whole minute, with `address_blocked`; null with every other problem.
+        problem_right:
+          type: ['string', 'null']
+          description: The right the key lacks, with `right_missing` of a connected shop, as the platform's cabinet calls it and in the account's language; null where it is not known, and with every other problem.
+          examples: ["Chat: read and write"]
+        problem_dialog:
+          type: ['integer', 'null']
+          description: The display id of the conversation concerned, with `dialog_unreadable` and `message_passed_over`; null where the dialog has none yet, and with every other problem.
+        problem_site:
+          type: ['string', 'null']
+          description: The one of `sites` the problem is on; null where it is on several, and with a problem of the whole shop.
+          examples: [bigl]
+        sites:
+          type: array
+          description: How each site is read, for a connected shop whose key opens several; empty for every other one.
+          items:
+            type: object
+            required: [key, title, state, since]
+            properties:
+              key:
+                type: string
+                description: The `channel` of its conversations.
+                examples: [prom, bigl]
+              title: {type: string, examples: [Prom.ua, Bigl]}
+              state:
+                type: string
+                description: |
+                  `working`; `not_read` until the first reading; `not_given`
+                  while the platform has never given the dialogs of a site not
+                  every shop sells on, which is nobody's trouble; else the
+                  trouble: `no_answer`, `right_missing` or `other`. More values
+                  may come; one that is not known is a trouble.
+                examples: [working, not_read, not_given, no_answer, right_missing, other]
+              since:
+                type: ['string', 'null']
+                format: date-time
+                description: Since when it is `not_given` or in trouble.
+        counterpart:
+          $ref: '#/components/schemas/MarketplaceCounterpart'
+        inbox_id: {type: ['integer', 'null']}
+        inbox_name: {type: ['string', 'null']}
+        credential_expires_on:
+          $ref: '#/components/schemas/MarketplaceKeyDay'
+        connected_at: {type: ['string', 'null'], format: date-time}
+        disconnected_at: {type: ['string', 'null'], format: date-time}
+        last_success_at:
+          type: ['string', 'null']
+          format: date-time
+          description: When the platform last answered a call with the shop's key.
+    MarketplaceSubject:
+      type: ['object', 'null']
+      description: What a dialog on a marketplace is about; null where the platform names nothing.
+      required: [type, id, title, url]
+      properties:
+        type: {type: string, enum: [order, product, advert, ticket]}
+        id:
+          type: ['string', 'null']
+          description: The platform's number of it.
+        title: {type: ['string', 'null']}
+        url:
+          type: ['string', 'null']
+          description: Its page in the shop's cabinet, where the platform has an address for it.
+    MarketplaceRefusal:
+      type: object
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing]
+        message:
+          type: string
+          description: A sentence for the administrator, in the account's language or the one the member chose instead.
+        right:
+          type: string
+          description: For `right_missing`, the right to open, as the platform's cabinet names it.
+        field:
+          type: string
+          description: For `field_missing`, the name of the field.
     TiktokShopConnections:
       type: object
       required: [configured, encryption_configured, connections]

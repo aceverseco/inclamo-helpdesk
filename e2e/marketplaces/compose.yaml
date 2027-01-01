@@ -1,0 +1,168 @@
+# The stack of the marketplaces' end-to-end tests: a helpdesk without a store,
+# the marketplaces' stand-in (e2e/stand-in-marketplaces) and the stand-in AI
+# agent (e2e/stand-in-agent), all on an internal network from which nothing
+# outside is reached. No container is told of any store, which proves that the
+# channel works without one. Every name, key and password here is invented.
+#
+#   prepare.sh starts it, run.sh runs the tests in the service `browser`.
+
+# Who signs in. The seed makes these people and the tests sign in as them
+# (e2e/lib/helpdesk.mjs, `users`); this is the only place that says their
+# passwords. The first administrator and the agent are in the first account,
+# the second administrator in the second.
+x-people: &people
+  STAND_ADMIN_EMAIL: marketplaces-admin@example.test
+  STAND_ADMIN_PASSWORD: Synthetic-markets-only-1!
+  STAND_AGENT_EMAIL: marketplaces-agent@example.test
+  STAND_AGENT_PASSWORD: Synthetic-markets-only-2!
+  STAND_SECOND_ADMIN_EMAIL: marketplaces-second-admin@example.test
+  STAND_SECOND_ADMIN_PASSWORD: Synthetic-markets-only-3!
+
+# The application of OLX in Ukraine, entered for the helpdesk and known to the
+# stand-in, which plays OLX and compares them.
+x-olx: &olx
+  OLX_UA_CLIENT_ID: '200001'
+  OLX_UA_CLIENT_SECRET: marketplaces-only-olx-secret-000
+
+# How soon things happen here (honoured only with INCLAMO_E2E=1): a shop is due
+# to be read every second, not every 30 or more, and in fact read every two or
+# three; what the helpdesk itself would try again minutes later it tries after 2
+# seconds at most. A time a platform names is kept as it is. After OLX shut the
+# address out it is left alone for as long as a test needs to look at the page and
+# to write a reply, not for half an hour. The tests are told, to know how long to
+# wait.
+x-pace: &pace
+  INCLAMO_MARKETPLACE_POLL_SECONDS: 1
+  INCLAMO_MARKETPLACE_WAIT_SECONDS: 2
+  INCLAMO_MARKETPLACE_OLX_PAUSE_SECONDS: 40
+
+x-environment: &environment
+  <<: [*olx, *pace]
+  RAILS_ENV: production
+  NODE_ENV: production
+  INSTALLATION_ENV: docker
+  RAILS_SERVE_STATIC_FILES: 'true'
+  SECRET_KEY_BASE: marketplaces-fixture-only-0000000000000000000000000000000000000000000000
+  ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: marketplaces-only-primary-key-00
+  ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: marketplaces-only-deterministic-0
+  ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: marketplaces-only-salt-0000000000
+  POSTGRES_HOST: postgres
+  POSTGRES_USERNAME: postgres
+  POSTGRES_PASSWORD: marketplaces-fixture-only
+  REDIS_URL: redis://redis:6379
+  FRONTEND_URL: http://helpdesk:3000
+  DISABLE_TELEMETRY: 'true'
+  ENABLE_ACCOUNT_SIGNUP: 'false'
+  # The tests sign in and call the API far more often than a person would.
+  ENABLE_RACK_ATTACK: 'false'
+  RAILS_MAX_THREADS: 3
+  SIDEKIQ_CONCURRENCY: 5
+  # The stand-ins are addresses of this stack's own network, the files of
+  # buyers' messages among them; Chatwoot's SSRF filter refuses such addresses
+  # everywhere else.
+  SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true'
+  INCLAMO_E2E: '1'
+  # The platforms offered, and where each of them is (honoured only with
+  # INCLAMO_E2E=1): the address stands for the platform's whole base, so
+  # https://my.prom.ua/api/v1/chat/rooms is asked for as /prom/chat/rooms. For
+  # OLX that is the whole site: https://www.olx.ua/api/partner/threads is
+  # /olx/api/partner/threads.
+  INCLAMO_MARKETPLACES: olx,prom,rozetka
+  INCLAMO_MARKETPLACE_OLX_URL: http://stand-in-marketplaces:8094/olx
+  INCLAMO_MARKETPLACE_PROM_URL: http://stand-in-marketplaces:8094/prom
+  INCLAMO_MARKETPLACE_ROZETKA_URL: http://stand-in-marketplaces:8094/rozetka
+
+x-app: &app
+  image: ${HELPDESK_IMAGE:?Set the image to test}
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  volumes:
+    - storage:/app/storage
+
+x-web: &web
+  <<: *app
+  entrypoint: docker/entrypoints/rails.sh
+  command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
+
+services:
+  helpdesk:
+    <<: *web
+    environment:
+      <<: [*environment, *people]
+  sidekiq:
+    <<: *app
+    command: ['bundle', 'exec', 'sidekiq', '-C', 'config/sidekiq.yml']
+    environment:
+      <<: *environment
+  # The same installation as its operator would start it with no marketplace
+  # offered, on the same database.
+  helpdesk-unlisted:
+    <<: *web
+    environment:
+      <<: *environment
+      FRONTEND_URL: http://helpdesk-unlisted:3000
+      INCLAMO_MARKETPLACES: ''
+  postgres:
+    image: pgvector/pgvector:pg16
+    # Nothing here need outlive a power cut, and a slow disk must not hold a test up.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: marketplaces-fixture-only
+    healthcheck:
+      # Over TCP: while the image sets the database up it answers only on its socket.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    volumes:
+      - postgres:/var/lib/postgresql/data
+  redis:
+    image: redis:alpine
+  stand-in-marketplaces:
+    image: node:24-alpine
+    command: node /marketplaces/server.mjs
+    environment:
+      <<: *olx
+      PORT: 8094
+      PUBLIC_URL: http://stand-in-marketplaces:8094
+      # The return address entered for the application at OLX.
+      OLX_UA_CALLBACK_URL: http://helpdesk:3000/inclamo/olx/callback
+    volumes:
+      - ../stand-in-marketplaces:/marketplaces:ro
+  stand-in-agent:
+    image: node:24-alpine
+    command: node /agent/server.mjs
+    environment:
+      PORT: 8090
+      PUBLIC_URL: http://stand-in-agent:8090
+    volumes:
+      - ../stand-in-agent:/agent:ro
+  # Playwright. Started by run.sh only, which adds the ids of the accounts.
+  browser:
+    profiles: ['tests']
+    build:
+      context: ../..
+      dockerfile: e2e/marketplaces/Dockerfile.browser
+    init: true
+    ipc: host
+    environment:
+      <<: [*people, *pace]
+      HELPDESK_URL: http://helpdesk:3000
+      E2E_UNLISTED_URL: http://helpdesk-unlisted:3000
+      E2E_MARKETPLACES_URL: http://stand-in-marketplaces:8094
+      E2E_AGENT_URL: http://stand-in-agent:8090
+      E2E_OUTPUT: /out
+    volumes:
+      - ${MARKETPLACES_OUTPUT:-../../build/marketplaces}:/out
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  postgres:
+  storage:

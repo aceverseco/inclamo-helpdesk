@@ -6,7 +6,7 @@ Keeps a website from offering a voice call that nobody can answer: hides the
 "Talk to us" button of the website widget (capability
 `website-widget-experience`) while the AI service says that it can take no
 calls, brings it back by itself, and says why where the merchant sets the button
-up. The calls are §1.5 and §5.8 of `docs/ai-connector.md`; the state is kept on
+up. The calls are §1.5 and §5.9 of `docs/ai-connector.md`; the state is kept on
 the account's AI agent connection. How many minutes of voice an account has, and
 when they are used, only the AI service knows.
 

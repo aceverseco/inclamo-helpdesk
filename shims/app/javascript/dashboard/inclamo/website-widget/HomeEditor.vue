@@ -63,7 +63,7 @@ function choosePersona(entry, value) {
   else delete entry.persona;
 }
 // Why visitors see no voice button while the AI service can take no calls
-// (docs/ai-connector.md §5.8). When the month's minutes are used up, with the
+// (docs/ai-connector.md §5.9). When the month's minutes are used up, with the
 // day the button is back: the month of the minutes begins at midnight UTC. A
 // line the language files hold no words for is not shown.
 const voiceOff = computed(() => {

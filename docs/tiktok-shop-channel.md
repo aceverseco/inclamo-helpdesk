@@ -167,6 +167,11 @@ Retry sends only the messages of it that had not left. A message TikTok did not
 confirm in time but delivered is known by its echo, so Retry does not send it
 again.
 
+When the reply that failed is the AI agent's and the conversation is still
+Pending, the helpdesk opens it for the team, once for all messages of that
+answer: the buyer is waiting, and nobody else would notice. A failed reply of a
+person changes nothing about who has the conversation.
+
 ## 6. What arrives in the inbox
 
 A buyer's TikTok conversation with the shop becomes one conversation of the

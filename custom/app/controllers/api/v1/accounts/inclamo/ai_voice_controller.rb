@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # The AI service says that it can take no voice calls of the account's websites
-# for now, or that it can again (docs/ai-connector.md §5.8), so that no widget
+# for now, or that it can again (docs/ai-connector.md §5.9), so that no widget
 # offers a call nobody can answer. What it said is kept on the connection
 # (Inclamo::Ai::VoiceState).
 #

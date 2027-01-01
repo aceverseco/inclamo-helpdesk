@@ -3,7 +3,7 @@
 module Inclamo
   module Ai
     # Whether the AI service can take voice calls of the account's websites now
-    # (capability widget-voice-availability; docs/ai-connector.md §5.8):
+    # (capability widget-voice-availability; docs/ai-connector.md §5.9):
     # available, off until a moment, or off until it says otherwise. The state
     # is kept on the account's connection, so it holds for every inbox of the
     # account and a new connection starts without it (Connect);
@@ -103,7 +103,7 @@ module Inclamo
         { voice_off: off?, voice_off_until: back_at, voice_off_reason: reason }
       end
 
-      # As the call of §5.8 answers it.
+      # As the call of §5.9 answers it.
       def to_h
         off? ? { available: false, until: back_at&.utc&.iso8601, reason: reason } : { available: true }
       end

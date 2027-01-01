@@ -30,6 +30,12 @@ module Inclamo
         'inclamo_erasure_requests' => { 'account_id' => :none, 'conversation_id' => :none, 'order_ids' => :none },
         # Whom the account invited, by their address: it goes with the account.
         'inclamo_invitations' => { 'account_id' => :cascade },
+        # A shop on a marketplace with its key; what is read of it goes with it
+        # (connection_id, ON DELETE CASCADE).
+        'inclamo_marketplace_connections' => { 'account_id' => :cascade },
+        # A dialog there keeps its place without its conversation, so that it is
+        # not filed again. The keys of its messages hold the platform's ids only.
+        'inclamo_marketplace_threads' => { 'conversation_id' => :nullify },
         # What the team set up for comments and bound to its own posts:
         # nothing of a shopper's.
         'inclamo_meta_comment_sources' => { 'account_id' => :cascade },

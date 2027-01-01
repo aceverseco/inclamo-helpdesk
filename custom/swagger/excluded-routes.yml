@@ -122,3 +122,9 @@ routes:
   - verb: POST
     path: /inclamo/sign-up/confirm
     reason: Where that page's form leads, on to the dashboard; a page for a browser, not an API.
+
+  # Marketplaces (docs/marketplaces.md): a platform's redirect to the
+  # installation, not an API for merchants or integrators.
+  - verb: GET
+    path: /inclamo/olx/callback
+    reason: Where OLX sends the seller's browser back after signing in and allowing the access; a browser redirect, not an API.
