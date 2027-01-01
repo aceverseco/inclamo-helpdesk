@@ -23,6 +23,11 @@ module Inclamo
         address if host && HOST.match?(host) && address.length <= StorefrontAddress::MAX_ORIGIN
       end
 
+      # The address read, or nil for one at a host that is nobody's own website.
+      def own(address)
+        address unless SharedHost.at?(address)
+      end
+
       def host_of(text)
         return if text.length > MAX_TEXT
 

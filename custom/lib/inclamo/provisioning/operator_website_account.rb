@@ -19,7 +19,7 @@ module Inclamo
         raise Refused, NOT_HOSTED unless Provisioning.enabled?
 
         @email = read_email(email)
-        @website_url = WebsiteAddress.read(website) || raise(Refused, "#{website.to_s.inspect} does not read as a website, as example.com does")
+        @website_url = read_website(website)
         @language = Provisioning.language(language) || raise(Refused, "#{language.to_s.inspect} is not a language of Chatwoot, as en and uk are")
         @name = PersonName.read(name) || raise(Refused, NO_NAME)
       end
@@ -48,10 +48,19 @@ module Inclamo
         raise Refused, "#{email.inspect} does not read as an email"
       end
 
-      def outcome(result)
-        return "Account #{result.account.id} is made for #{SiteHost.shown(@website_url)}." if result.made?
+      # Nil for a person without a website: nothing was typed, or a page on a
+      # shared host.
+      def read_website(value)
+        return if value.blank?
 
-        "Nothing was made: this person has an account of their own already, account #{result.account.id}."
+        WebsiteAddress.own(WebsiteAddress.read(value) || raise(Refused, "#{value.inspect} does not read as a website, as example.com does"))
+      end
+
+      def outcome(result)
+        number = result.account.id
+        return "Nothing was made: this person has an account of their own already, account #{number}." unless result.made?
+
+        "Account #{number} is made for #{@website_url ? SiteHost.shown(@website_url) : 'a person without a website'}."
       end
     end
   end

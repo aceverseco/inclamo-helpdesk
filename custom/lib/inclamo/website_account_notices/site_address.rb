@@ -6,10 +6,12 @@ module Inclamo
     # an https:// site. Chatwoot's field takes any text and asks for "your
     # website domain", so it is read as people write it (SiteHost).
     #
-    # There is no address without an inbox or a text, and none for a site that
-    # is at http:// by its own words. Any other text that names no host does not
-    # read. The app is then told nothing of the address and keeps the one it
-    # has, since the text may be a slip, and the operator hears of it (Telling).
+    # There is no address without an inbox or a text, none for a site that is at
+    # http:// by its own words, and none at a host that is nobody's own website,
+    # such as this helpdesk's, which the inbox of an account without a site has
+    # (SharedHost). Any other text that names no host does not read. The app is
+    # then told nothing of the address and keeps the one it has, since the text
+    # may be a slip, and the operator hears of it (Telling).
     class SiteAddress
       # A name with a dot in it, as each site of the public internet has.
       HOST = /\A[a-z0-9_-]+(?:\.[a-z0-9_-]+)+\z/i
@@ -40,7 +42,7 @@ module Inclamo
       private
 
       def none?
-        @text.empty? || PLAIN.match?(@text)
+        @text.empty? || PLAIN.match?(@text) || SharedHost.at?(@text)
       end
 
       def read

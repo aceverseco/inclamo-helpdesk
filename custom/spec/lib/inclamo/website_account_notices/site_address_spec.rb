@@ -33,6 +33,15 @@ RSpec.describe Inclamo::WebsiteAccountNotices::SiteAddress do
     end
   end
 
+  it 'is none at a host that is nobody\'s own website, this helpdesk\'s among them' do
+    with_modified_env(FRONTEND_URL: 'https://helpdesk.example.test') do
+      ['https://helpdesk.example.test', 'helpdesk.example.test/app', 'https://www.instagram.com/candles', 'facebook.com', 'prom.ua/c1'].each do |text|
+        expect(described_class.new(text)).to have_attributes(origin: nil, unreadable?: false, field: { site_url: nil }), text
+      end
+      expect(origins('candles.prom.ua')).to eq(['https://candles.prom.ua'])
+    end
+  end
+
   it 'does not read when no host of a website is written, and then names none' do
     ['our new shop', 'shop', 'https://', 'https://localhost', 'ftp://shop.example', 'team@shop.example', 'mailto:team@shop.example',
      'https:/shop.example', 'https:shop.example', 'shop .example', 'shop..example', '.example',

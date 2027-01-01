@@ -79,6 +79,19 @@ RSpec.describe 'Inclamo AI agent of an account of a website', type: :request do
       expect(response).to have_http_status(:unprocessable_entity)
       expect(move_of(account).last_asked.size).to eq(1)
     end
+
+    it 'comes to an account made without a site when its team names one' do
+      none = account_with_site(website_url: nil)
+      owner = none.administrators.first
+      expect(ask(:get, by: owner, of: none)).to include('site' => nil, 'move' => nil)
+      expect(ask(:post, '/move', by: owner, of: none)).to include('error' => 'no_site')
+
+      none.inboxes.sole.channel.update!(website_url: 'candles.example')
+
+      expect(ask(:get, by: owner, of: none)).to include('site' => 'candles.example', 'move' => nil)
+      expect(ask(:post, '/move', by: owner, of: none)).to include('move' => { 'state' => 'reading' })
+      expect(move_of(none)).to be_waiting
+    end
   end
 
   describe 'the switch of the help center' do

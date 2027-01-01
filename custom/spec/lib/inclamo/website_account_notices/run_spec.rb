@@ -676,6 +676,22 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said.last.second['site_url']).to eq('https://second.example')
     end
 
+    it 'is none for an account made without a site, with no wish to read one, until its team names it' do
+      stub_app
+      channel = Inclamo::Provisioning::WebsiteAccountForProvedEmail
+                .new(email: 'olena@example.test', website_url: nil, language: 'en', made_via: 'operator').call.account.inboxes.sole.channel
+      run
+      channel.update!(website_url: 'https://www.instagram.com/candles')
+      run_later
+      expect(said.map { |_, body| body.values_at('site_url', 'move_site') }.uniq).to eq([[nil, nil]])
+      expect(said.first.second).to include('site_url' => nil, 'move_site' => nil)
+      expect(lines).to be_empty
+
+      channel.update!(website_url: 'https://candles.example')
+      run_later
+      expect(said.last.second).to include('site_url' => 'https://candles.example', 'move_site' => nil)
+    end
+
     it 'that the app refused is not told again before it changes, and the operator gets one line without it' do
       stub_app { |id, body| confirmation(id, 'active', site_url: body['site_url'].include?('old') ? 'refused' : 'taken') }
       account

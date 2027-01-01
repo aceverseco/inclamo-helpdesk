@@ -75,6 +75,25 @@ RSpec.describe 'An account that belongs to a website', type: :request do
                                                               terms_version: '2026-12', terms_accepted_at: Time.utc(2026, 12, 28, 10))
     end
 
+    it 'without a website is the administrator of an account named after them, on the helpdesk\'s own address and with no site asked for' do
+      account = ask(website_url: nil).account.reload
+
+      expect(account).to have_attributes(name: 'Alex Example', locale: 'uk', limits: { 'agents' => 5 })
+      expect(account.inboxes.sole).to have_attributes(name: 'Alex Example', members: [person])
+      expect(account.inboxes.sole.channel.website_url).to eq(ProvisioningRequests::HELPDESK_URL)
+      expect(account.portals.sole).to be_archived.and have_attributes(name: 'Alex Example')
+      expect(Inclamo::SiteMove.sole).to have_attributes(account_id: account.id, asked_at: nil, last_asked: [])
+
+      nameless = ask('olena.k@example.test', website_url: nil, name: nil).account
+      expect(nameless.name).to eq('olena.k')
+    end
+
+    it 'without a website names the account as a user who is there is called' do
+      create(:user, email: email, name: 'Alexandra')
+
+      expect(ask(website_url: nil).account.name).to eq('Alexandra')
+    end
+
     it 'has the mailbox of their account written down, whichever way it was made' do
       { 'google' => terms, 'email' => terms, 'operator' => nil }.each do |way, accepted|
         made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
