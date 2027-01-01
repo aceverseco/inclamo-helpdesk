@@ -116,6 +116,16 @@ RSpec.describe Inclamo::AgentArticles do
       expect(left_out).to eq(['Long'])
     end
 
+    it 'is for a number of articles too, however short they are' do
+      stub_const("#{described_class}::MOST", 2)
+      written('Third', minutes: 3)
+      written('Second', minutes: 2)
+      written('First')
+
+      expect(titles).to eq(%w[First Second])
+      expect(left_out).to eq(%w[Third])
+    end
+
     it 'goes to what a person just wrote before the pages of a site' do
       move_site(account, [page('/a', 'A', 'a' * 19_990), page('/b', 'B', 'b' * 19_990)])
       written('Just written', 'x' * 5_000)

@@ -6,14 +6,16 @@ module Inclamo
   # live, of every help center and language. An unpublished change is not in it, and
   # moves nothing either: the app is not told of one.
   #
-  # Whole articles until they have LIMIT characters; one that does not fit is passed
-  # over, and the next is tried. First those a person wrote or changed, the last
-  # changed first, so that what somebody just wrote is always used. Then those that
-  # are as a move of the site wrote them (SiteArticle), in the order of its last
-  # answer, and last those that answer did not have.
+  # Whole articles until they have LIMIT characters or are MOST; one that does not
+  # fit is passed over, and the next is tried. First those a person wrote or changed,
+  # the last changed first, so that what somebody just wrote is always used. Then
+  # those that are as a move of the site wrote them (SiteArticle), in the order of
+  # its last answer, and last those that answer did not have.
   class AgentArticles
     # Of titles and texts together (docs/app-website-account.md, part 1).
     LIMIT = 40_000
+    # The agent reads a few words more around each article, which LIMIT does not count.
+    MOST = 500
 
     FROM_SITE = <<~SQL.squish.freeze
       LEFT JOIN inclamo_site_articles AS page ON page.article_id = articles.id AND page.digest = #{SiteArticle::LIVE_DIGEST}
@@ -55,7 +57,8 @@ module Inclamo
     def choice
       @choice ||= begin
         room = LIMIT
-        listed.partition { |article| article.characters <= room && (room -= article.characters) }
+        places = MOST
+        listed.partition { |article| places.positive? && article.characters <= room && (places -= 1) && (room -= article.characters) }
       end
     end
 

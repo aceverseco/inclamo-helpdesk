@@ -249,7 +249,7 @@ account's state with it: so the app is released first and rolled back last. New 
 
 | Field | Rule |
 | --- | --- |
-| `articles` | All the agent may answer from, in the order it gets them: the account's published articles as they are live, never an unpublished change. The helpdesk leaves whole articles out until titles and contents together are 40,000 characters or less. `[]`: nothing to answer from |
+| `articles` | All the agent may answer from, in the order it gets them: the account's published articles as they are live, never an unpublished change. The helpdesk leaves whole articles out until they are 500 or less, with 40,000 characters or less of titles and contents together. `[]`: nothing to answer from |
 | `move_site` | The moment (ISO 8601 with a zone, whole seconds, compared to the second) somebody asked to move the site of `site_url` into articles, while no answer to it has come; null when nobody asks. The moment is the wish's name: a later one takes the place of an earlier one, the same one again changes nothing |
 | `language` | The account's language, `en` or `uk`; anything else is `en`. Used when the first settings are written |
 | `connect_agent` | `true`: an administrator asks to connect again the agent he disconnected. Any other value is ignored |

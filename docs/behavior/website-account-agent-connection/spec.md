@@ -33,7 +33,7 @@ For a website account the helpdesk SHALL send the store app the account's publis
 
 ### Requirement: What does not fit is left out whole and by name
 
-Titles and texts SHALL be 40,000 characters together at most. Articles SHALL be taken whole: first those a person wrote or changed, the last changed first, then the untouched ones from the site. One that does not fit SHALL be passed over and the next tried.
+Titles and texts SHALL be 40,000 characters together at most, of 500 articles at most. Articles SHALL be taken whole: first those a person wrote or changed, the last changed first, then the untouched ones from the site. One that does not fit SHALL be passed over and the next tried.
 
 #### Scenario: More text than fits
 
