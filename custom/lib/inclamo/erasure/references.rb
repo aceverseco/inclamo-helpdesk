@@ -55,6 +55,10 @@ module Inclamo
         'inclamo_provisioning_events' => { 'account_id' => :nullify },
         'inclamo_setup_states' => { 'account_id' => :restrict },
         'inclamo_shopify_connections' => { 'account_id' => :cascade },
+        # The help center of a website's account, and which article was made of
+        # which page of its site: nothing of a shopper's, and no text.
+        'inclamo_site_articles' => { 'account_id' => :cascade },
+        'inclamo_site_moves' => { 'account_id' => :cascade },
         'inclamo_sla_policies' => { 'account_id' => :cascade },
         'inclamo_sla_timers' => { 'conversation_id' => :cascade },
         'inclamo_support_central_requests' => { 'conversation_id' => :cascade },

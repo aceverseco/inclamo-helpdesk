@@ -73,6 +73,8 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     expect(account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
     expect(account.inboxes.sole.channel.website_url).to eq('https://example.com')
     expect(account.administrators).to contain_exactly(person)
+    expect(account.portals.sole).to be_archived
+    expect(Inclamo::SiteMove.sole).to be_waiting.and have_attributes(account_id: account.id, asked_by: person)
     expect(person.name).to eq('Olena Kovalenko')
     expect(Inclamo::WebsiteAccount.sole).to have_attributes(made_via: 'operator', user_id: person.id, terms_version: nil, terms_accepted_at: nil)
     expect(link_in(text)).to start_with("#{ProvisioningRequests::HELPDESK_URL}/app/auth/password/edit?reset_password_token=")

@@ -22,7 +22,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
   # Rows of everything a website account is made of.
   def kept
-    [User, Account, AccountUser, Inbox, Channel::WebWidget, Inclamo::WebsiteWidget, Inclamo::WebsiteAccount].map(&:count)
+    [User, Account, AccountUser, Inbox, Channel::WebWidget, Inclamo::WebsiteWidget, Inclamo::WebsiteAccount, Portal, Inclamo::SiteMove].map(&:count)
   end
 
   # Every column of a user as the database has it.
@@ -80,6 +80,17 @@ RSpec.describe 'An account that belongs to a website', type: :request do
         made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
 
         expect(Inclamo::WebsiteAccount.of_mailbox("#{way}.person+tag@example.test")).to have_attributes(account_id: made.account.id, made_via: way)
+      end
+    end
+
+    # Capability website-account-agent-connection (spec/models/inclamo/site_move_spec.rb).
+    it 'has a closed help center, and the wish to have the site moved into articles there, whichever way it was made' do
+      { 'google' => terms, 'email' => terms, 'operator' => nil }.each do |way, accepted|
+        made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
+
+        expect(made.account.portals.sole).to have_attributes(archived: true, default_locale: 'uk')
+        expect(Inclamo::SiteMove.find_by!(account_id: made.account.id))
+          .to be_waiting.and have_attributes(portal: made.account.portals.sole, asked_by: made.user)
       end
     end
 
@@ -172,7 +183,9 @@ RSpec.describe 'An account that belongs to a website', type: :request do
       'the limit of users' => [Inclamo::UserLimit, :write!],
       'the inbox' => [Inclamo::Provisioning::WebsiteInbox, :create!],
       'the widget of the inbox' => [Inclamo::WebsiteWidget, :create!],
-      'the record' => [Inclamo::WebsiteAccount, :create!]
+      'the record' => [Inclamo::WebsiteAccount, :create!],
+      'the help center' => [Portal, :create!],
+      'the wish to move the site' => [Inclamo::SiteMove, :of]
     }.each do |part, (object, method)|
       it "leaves nothing without #{part}, and the next attempt makes all" do
         allow(object).to receive(method).and_raise(ActiveRecord::StatementInvalid, 'gone')

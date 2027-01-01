@@ -57,6 +57,9 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
   it 'is told to the store app, gives the chat\'s code, and has its first conversation answered' do
     account = signed_up
     expect(response.location).to eq("/app/accounts/#{account.id}/settings/setup")
+    # Where the pages of the site will be, for nobody to see yet.
+    expect(account.portals.sole).to be_archived
+    expect(Inclamo::SiteMove.find_by!(account_id: account.id)).to be_waiting
     person = ask_in(dashboard_session)
 
     run

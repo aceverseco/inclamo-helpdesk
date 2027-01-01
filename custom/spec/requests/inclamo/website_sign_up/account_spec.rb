@@ -74,6 +74,8 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
       expect(places(person)).to eq([[own_account.id, 'administrator']])
       expect(own_account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
       expect(own_account.inboxes.sole.channel).to have_attributes(website_url: 'https://example.com')
+      expect(own_account.portals.sole).to have_attributes(archived: true, default_locale: 'uk')
+      expect(Inclamo::SiteMove.sole).to be_waiting.and have_attributes(account_id: own_account.id, asked_by: person)
     end
 
     it 'leaves a record of the way, the terms and when they were accepted' do

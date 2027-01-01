@@ -10,8 +10,10 @@ module Inclamo
     # Made together or not at all, in one transaction: the user, when nobody
     # has the email; the account, named after the website's host, with them as
     # its administrator and with its limit of users; its website inbox
-    # (WebsiteInbox); and the record of how it was made (WebsiteAccount), which
-    # is what says that it is a website account. No letter is sent. A person
+    # (WebsiteInbox); the record of how it was made (WebsiteAccount), which is
+    # what says that it is a website account; and its help center, closed, with
+    # the wish to move the site into articles there (SiteMove), which the store
+    # app is told of. No letter is sent. A person
     # whose user never confirmed the email is made safe first (Claim).
     #
     # A person has one account of their own: one they are in without an
@@ -112,6 +114,7 @@ module Inclamo
         WebsiteInbox.create!(account, website_url: @website_url, store: false)
         WebsiteAccount.create!(account: account, user: user, made_via: @made_via, language: account.locale, mailbox_digest: Mailbox.digest(@email),
                                terms_version: @terms[:version], terms_accepted_at: @terms[:accepted_at])
+        SiteMove.of(account).tap(&:help_center).ask(user)
         account
       end
 
