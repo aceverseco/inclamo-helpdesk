@@ -106,7 +106,7 @@ The app SHALL count as told only when it answers with success, for this account,
 
 ### Requirement: The operator sees what the app was not told
 
-The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when it refused an account's articles, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address or its articles SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site or their articles, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
+The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when it refused an account's articles, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address or its articles SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site or their articles, and SHALL be able to start a stopped one again. Another command SHALL have the app told of every website account again with all that belongs to it, whatever was confirmed, refused or stopped, and SHALL move no number of an account. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
 
 #### Scenario: The shared secret differs
 
@@ -125,7 +125,7 @@ The operator SHALL be alarmed when a request is refused for a reason a repeat do
 
 ### Requirement: Both sides agree again after a restore from a backup
 
-A command SHALL have the app told of every website account again, with the state and the address it has in the restored helpdesk, whatever the backup says was confirmed or stopped. The same command SHALL move the numbers of new accounts past those the app may hold, so that no account gets the number of one made since the backup.
+A command SHALL have the app told of every website account again, with the state, the address and the articles it has in the restored helpdesk, whatever the backup says was confirmed or stopped. The same command SHALL move the numbers of new accounts past those the app may hold, so that no account gets the number of one made since the backup.
 
 #### Scenario: The app holds an account in another state than the backup
 

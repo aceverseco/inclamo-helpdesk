@@ -417,8 +417,8 @@ New accounts have numbers above 1000057: the store app may hold accounts made si
   in the 8 weeks backups are kept there are 161,280 at the most. An account made
   between the restore and the command may still have such a number; the status
   command then lists it as stopped.
-- **It has the app told of every website account again**, with the state and the
-  address it has now. The restored database takes for confirmed what the app may
+- **It has the app told of every website account again**, with the state, the
+  address and the articles it has now. The restored database takes for confirmed what the app may
   have been told otherwise since. What was stopped is tried again too.
 - What was done in the helpdesk since the backup is not in it: suspend, restore or
   delete those accounts again. An account made since the backup stays active in
@@ -790,6 +790,24 @@ the account's number:
 ```
 [inclamo website accounts] account 42, active: notice_active (status 201, 212 ms)
 ```
+
+#### Have the app told of every account again
+
+```sh
+bundle exec rails inclamo:website_accounts:tell_again
+```
+
+```
+43 website accounts are told to the store app again, from the next minute on.
+```
+
+Everything of every website account is sent anew, whatever the app confirmed,
+refused or was stopped for. Run it when the app takes what it did not take before: a
+part of it was switched on again, or it refused articles or accounts for a reason that
+is settled. What the app has no word for yet is sent again by itself, a day later; the
+command spares that day. It is harmless at any time: the app is told what it holds
+already. After a restore from a backup run
+[the command for that](#after-a-restore), which does this too.
 
 ## The settings a storefront chat starts with
 

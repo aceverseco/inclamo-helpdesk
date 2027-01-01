@@ -19,10 +19,8 @@ module Inclamo
       # account is made under one the app may hold.
       def call
         last = ActiveRecord::Base.connection.select_value("SELECT setval(#{SEQUENCE}, nextval(#{SEQUENCE}) + #{STEP})")
-        WebsiteAccountNotice.make_missing
-        accounts = WebsiteAccountNotice.tell_all_again
         ["New accounts have numbers above #{last}: the store app may hold accounts made since the backup under the ones before.",
-         "#{accounts} website #{'account'.pluralize(accounts)} #{accounts == 1 ? 'is' : 'are'} told to the store app again, from the next minute on."]
+         WebsiteAccountNotices.tell_again]
       end
     end
   end

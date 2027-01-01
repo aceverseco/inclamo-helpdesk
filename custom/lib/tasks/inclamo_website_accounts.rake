@@ -30,6 +30,11 @@ namespace :inclamo do
       abort "Not started again: #{e.message}"
     end
 
+    desc 'Tell the store app of every website account again, with its articles: after the app refused or did not take what it takes now'
+    task tell_again: :environment do
+      puts Inclamo::WebsiteAccountNotices.tell_again
+    end
+
     desc 'After a restore from backup, tell the store app of every website account again, ' \
          'and give new accounts numbers above those the app may hold'
     task after_restore: :environment do
