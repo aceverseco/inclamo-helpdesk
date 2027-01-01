@@ -277,6 +277,20 @@ RSpec.describe Inclamo::Ai::ServiceClient do
       end
     end
 
+    it 'takes a 404 that names an unknown connection as not connected, and no other 404' do
+      answer(:get, 404, { error: 'unknown_connection', message: 'No such connection.' })
+      answer(:put, 404, { error: 'unknown_connection', message: 'No such connection.' })
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::NotConnected)
+      expect { change }.to raise_error(Inclamo::Ai::Error::NotConnected)
+
+      [{}, '<html>', { error: 'something_else' }].each do |body|
+        answer(:get, 404, body)
+        expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+      end
+      answer(:get, 501, { error: 'unknown_connection' })
+      expect { client.personas(**place) }.to raise_error(Inclamo::Ai::Error::PersonasUnsupported)
+    end
+
     it "turns another 4xx into a refusal with the AI service's message, or its own words without one" do
       answer(:put, 422, { error: 'persona_locked', message: 'The handoff persona cannot be switched off.' })
       expect { change('handoff' => false) }.to raise_error(Inclamo::Ai::Error::Refused, 'The handoff persona cannot be switched off.') { |error|

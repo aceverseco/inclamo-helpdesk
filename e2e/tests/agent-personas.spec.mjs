@@ -151,6 +151,19 @@ test.describe('An AI service without personas keeps working', () => {
       await standIn.personaSwitch(null);
     }
   });
+
+  test('The AI service does not have the connection', async ({ page }) => {
+    await connected();
+    await standIn.personaSwitch({ mode: 'unknown_connection' });
+    try {
+      const block = await personasOf(await openPage(page));
+      await expect(block.getByTestId('inclamo-ai-personas-failed')).toHaveText('The AI agent is not connected. Reload the page.');
+      await expect(block.getByTestId('inclamo-ai-personas-unsupported')).toHaveCount(0);
+      await expect(block.getByRole('switch')).toHaveCount(0);
+    } finally {
+      await standIn.personaSwitch(null);
+    }
+  });
 });
 
 test.describe('Only administrators manage personas', () => {

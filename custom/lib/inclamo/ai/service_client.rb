@@ -106,7 +106,8 @@ module Inclamo
 
       # PUT {service_url}/connections/{id}/personas with the bot's token, the
       # agent and the personas whose state it sets: the agent as the change
-      # leaves it. 404, 405 and 501 say the AI service has no such call;
+      # leaves it. A 404 `unknown_connection` says the AI service does not have
+      # the connection; any other 404, 405 and 501 that it has no such call;
       # another 4xx is a refusal with the AI service's message; anything else,
       # or nothing in time, is no answer.
       def change_personas(service_url:, connection_id:, token:, agent_id:, enabled:, time_limit: TIME_LIMIT)
@@ -141,6 +142,8 @@ module Inclamo
       private
 
       def persona_failure(status, response)
+        unknown_connection = status == 404 && parse(response)['error'] == 'unknown_connection'
+        return Error::NotConnected.new('the AI service does not have the connection') if unknown_connection
         return Error::PersonasUnsupported.new("the AI service answered #{status}") if UNKNOWN_CALL.include?(status)
         return refusal_from(response, 'refused_personas_without_message') if (400..499).cover?(status)
 

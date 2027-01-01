@@ -5,7 +5,8 @@
 # service each time, and switched on and off there. The AI service holds them;
 # the helpdesk keeps nothing of an answer. An AI service without the calls is
 # no error: the read says `supported: false` and the page says the agent does
-# not support personas.
+# not support personas. One that has the calls and not the connection is
+# `not_connected`, as an account without a connection.
 class Api::V1::Accounts::Inclamo::AiPersonasController < Api::V1::Accounts::BaseController
   before_action :require_administrator
 
