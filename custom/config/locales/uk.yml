@@ -27,6 +27,9 @@ uk:
         passed_over: "[Одне повідомлення не вдалося прочитати. Його видно на %{platform}.]"
         file_missing: "[Файл «%{name}» не вдалося скопіювати. Його видно на %{platform}.]"
         past_file: "[Файл «%{name}». Його видно на %{platform}.]"
+        opening:
+          platform_operator: "Тут пише оператор %{platform}. Покупець не бачить цієї розмови."
+          platform_support: "Тут пише підтримка %{platform}. Покупець не бачить цієї розмови."
       contact:
         buyer: "Покупець на %{platform}"
         platform_operator: "Оператор %{platform}"

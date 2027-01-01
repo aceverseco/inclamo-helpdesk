@@ -288,6 +288,13 @@ en:
         passed_over: "[One message could not be read. See it on %{platform}.]"
         file_missing: "[File \"%{name}\" could not be copied. See it on %{platform}.]"
         past_file: "[File \"%{name}\". See it on %{platform}.]"
+        # The first line of a conversation in which the buyer is not on the other
+        # side. A platform may have one of its own, and a contact's name too:
+        # platforms.<its key>.opening and .contact; %{subject} is the number of
+        # what the dialog is about.
+        opening:
+          platform_operator: "An operator of %{platform} writes here. The buyer does not see this conversation."
+          platform_support: "Support of %{platform} writes here. The buyer does not see this conversation."
       # Whoever writes to the shop, while the platform names nobody: a contact's
       # name, by the side the platform has there. `phone` names the contact's
       # attribute that holds the phone the platform gives.

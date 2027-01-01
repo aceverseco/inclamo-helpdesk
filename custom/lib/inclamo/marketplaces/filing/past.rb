@@ -23,6 +23,14 @@ module Inclamo
           entries.each { |entry| settle(entry, ids.fetch(entry.external_id)) }
         end
 
+        # A line of the helpdesk's own above the first message. It stands for none of
+        # the platform's, so it has no key.
+        def begin_with(line, before:)
+          at = before - Timeline::GAP
+          Message.insert_all!([{ **place, message_type: Message.message_types[:activity], status: Message.statuses[:sent], content: line, # rubocop:disable Rails/SkipsModelValidations
+                                 processed_message_content: line, content_attributes: {}, created_at: at, updated_at: at }])
+        end
+
         private
 
         def settle(entry, message_id)
@@ -36,13 +44,17 @@ module Inclamo
           type = attributes[:message_type]
           incoming = type == :incoming
           {
-            account_id: @conversation.account_id, inbox_id: @conversation.inbox_id, conversation_id: @conversation.id,
-            message_type: Message.message_types[type], content_type: Message.content_types['text'], private: false,
+            **place, message_type: Message.message_types[type],
             status: Message.statuses[attributes[:status]], content: attributes[:content], processed_message_content: attributes[:content],
             content_attributes: attributes[:content_attributes], source_id: attributes[:source_id],
             sender_type: ('Contact' if incoming), sender_id: (@conversation.contact_id if incoming),
             created_at: entry.at, updated_at: entry.at
           }
+        end
+
+        def place
+          { account_id: @conversation.account_id, inbox_id: @conversation.inbox_id, conversation_id: @conversation.id,
+            content_type: Message.content_types['text'], private: false }
         end
       end
     end

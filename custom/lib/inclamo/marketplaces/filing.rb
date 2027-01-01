@@ -174,7 +174,7 @@ module Inclamo
         ActiveRecord::Base.transaction(requires_new: true) do
           shown = past.last(PAST_SHOWN)
           @place = Place.new(@thread, form, @keys)
-          @place.open(other_side.contact_inbox!, shown, fresh, answered: @answered)
+          @place.open(other_side.contact_inbox!, shown, fresh, answered: @answered, line: (words.opening(@thread.subject_id) unless with_buyers?))
           @keys.left_out!(past - shown)
           put_in(fresh)
           next if @failed.size < fresh.size
@@ -186,7 +186,13 @@ module Inclamo
       end
 
       def other_side
+        return OtherSide.new(@connection.inbox, words, OtherSide::SERVICE, nil) unless with_buyers?
+
         OtherSide.new(@connection.inbox, words, @buyer&.key || @thread.buyer_id || @thread.external_id, @buyer)
+      end
+
+      def with_buyers?
+        @adapter.counterpart == :buyer
       end
 
       # Each in a savepoint, so that one that fails costs itself.

@@ -42,3 +42,12 @@ it('leaves a reply written in another application and one of a teammate as they 
   expect(heading(bubble({ externalEcho: true })).exists()).toBe(false);
   expect(heading(bubble({}, { sender: { id: 3, name: 'Maya Example', type: 'user' } })).find('strong').text()).toBe('Maya Example');
 });
+
+it('names the person of the marketplace who wrote, and a colleague who answered there', () => {
+  const contact = { id: 7, name: 'Operator of Test Market', type: 'contact' };
+  const name = wrapper => heading(wrapper).find('strong').text();
+
+  expect(name(bubble({ inclamoAuthor: { id: '7001', name: 'Alex Example' } }, { messageType: 0, sender: contact }))).toBe('Alex Example');
+  expect(name(bubble({ inclamoAuthor: { id: '7002' } }, { messageType: 0, sender: contact }))).toBe('Operator of Test Market');
+  expect(name(bubble({ externalEcho: true, inclamoWrittenOn: 'Test Market', inclamoAuthor: { id: '7003', name: 'Sam Example' } }))).toBe('Sam Example · Written on Test Market');
+});
