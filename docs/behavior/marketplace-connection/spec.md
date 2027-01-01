@@ -111,7 +111,7 @@ When the administrator gave the date the key ends, the page SHALL warn from 14 d
 
 ### Requirement: A shop can be disconnected and connected again
 
-Disconnecting SHALL erase the key and keep the inbox with its conversations. Giving a disconnected shop a key again SHALL bring back the same inbox. Deleting the inbox SHALL end the connection and erase the key, and the shop SHALL then be free to connect anew.
+Disconnecting SHALL erase the key and keep the inbox with its conversations; those the AI agent had SHALL go to the team. Giving a disconnected shop a key again SHALL bring back the same inbox. Deleting the inbox SHALL end the connection and erase the key, and the shop SHALL then be free to connect anew.
 
 #### Scenario: An administrator disconnects a shop
 

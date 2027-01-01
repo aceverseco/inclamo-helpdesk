@@ -6,9 +6,10 @@ module Inclamo
     # messages in one form. The engine sees nothing else of a platform.
     #
     # A field without a default is always named by the adapter, as nil where the
-    # platform does not tell it. Times are in UTC. Adapter includes this
-    # module, so an adapter writes Identity.new(...); elsewhere it is
-    # Values::Identity.
+    # platform does not tell it. Times are in UTC. Ids and markers have at most
+    # 255 characters: of a longer one the adapter makes a shorter name, the same
+    # each time. Adapter includes this module, so an adapter writes
+    # Identity.new(...); elsewhere it is Values::Identity.
     module Values
       FIELD_KINDS = %i[text date].freeze
       THREAD_KINDS = %w[chat order_comments support question review].freeze
@@ -24,9 +25,10 @@ module Inclamo
       Field = Data.define(:name, :secret, :required, :kind)
 
       # A list to read: every `seconds`. An optional one may not exist for a
-      # shop; a public one holds texts everybody can read.
-      Feed = Data.define(:key, :seconds, :optional, :public) do
-        def initialize(key:, seconds:, optional: false, public: false) = super
+      # shop; a public one holds texts everybody can read. `right` is what the
+      # key must be allowed for it, named as in Error::Forbidden.
+      Feed = Data.define(:key, :seconds, :optional, :public, :right) do
+        def initialize(key:, seconds:, optional: false, public: false, right: nil) = super
       end
 
       # Whose key it is, as far as the platform tells.
@@ -54,7 +56,13 @@ module Inclamo
       ThreadSummary = Data.define(:site, :kind, :external_id, :marker, :last_message_at, :buyer, :subject, :account_id, :messages)
 
       # `key` is the buyer's within the connection.
-      Buyer = Data.define(:key, :name, :phone, :attributes)
+      Buyer = Data.define(:key, :name, :phone, :attributes) do
+        # Never prints a name or a phone.
+        def inspect
+          "#<#{self.class.name} key=#{key.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
 
       # What a dialog is about.
       Subject = Data.define(:type, :id, :title, :url)
@@ -66,9 +74,17 @@ module Inclamo
 
       # `label` is a locale key for a message with no plain text of its own.
       # The author's id and name are for a side that is not the buyer.
+      # `unreadable`: the platform's answer about this message makes no sense.
+      # It has an id and a place among the others, and nothing else to show.
       RemoteMessage = Data.define(:external_id, :author, :author_id, :author_name, :text, :label, :files, :written_at, :edited_at,
-                                  :delivery, :reason, :subject) do
-        def initialize(author_id: nil, author_name: nil, **) = super
+                                  :delivery, :reason, :subject, :unreadable) do
+        def initialize(author_id: nil, author_name: nil, unreadable: false, **) = super
+
+        # Never prints what somebody wrote.
+        def inspect
+          "#<#{self.class.name} external_id=#{external_id.inspect} author=#{author.inspect} written_at=#{written_at.inspect}>"
+        end
+        alias_method :to_s, :inspect
       end
 
       # A file at the platform; `ref` is what the adapter opens it by.

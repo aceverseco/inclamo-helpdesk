@@ -1,5 +1,5 @@
 import { setLanguage } from '../i18n';
-import { dayText, daysUntil, endNotice, fieldLabel, marketplacesApi } from '../marketplaces';
+import { dayText, daysUntil, endNotice, fieldLabel, marketplacesApi, writtenOn } from '../marketplaces';
 import en from '../locale/en.json';
 import uk from '../locale/uk.json';
 import { other, prom, startHelpdesk } from './marketplaceHelpers';
@@ -71,6 +71,20 @@ describe('the name of a field', () => {
     expect(['login', 'token'].map(name => fieldLabel(other(), name))).toEqual(['Seller number', 'Password']);
     expect(fieldLabel(prom(), 'token')).toBe('Key');
     expect(['valid_until', 'credential_expires_on'].map(name => fieldLabel(other(), name))).toEqual(['Key is valid until', 'Key is valid until']);
+  });
+});
+
+describe('a reply written in the cabinet of a marketplace', () => {
+  it('says where it was written, in both languages', () => {
+    const attributes = { externalEcho: true, inclamoWrittenOn: 'Prom.ua' };
+
+    expect(writtenOn(attributes)).toBe('Written on Prom.ua');
+    setLanguage('uk');
+    expect(writtenOn(attributes)).toBe('Написано на Prom.ua');
+  });
+
+  it('is the only one that does', () => {
+    [{ externalEcho: true }, { inclamoWrittenOn: 'Prom.ua' }, {}, null, undefined].forEach(attributes => expect(writtenOn(attributes)).toBe(''));
   });
 });
 

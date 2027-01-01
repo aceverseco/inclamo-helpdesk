@@ -562,8 +562,11 @@ out. `limit` is 30 by default, 100 at most. `url` is the file's address as in
 the event's `data_url` (`app/models/attachment.rb`). `shopper_files` counts the files in all the shopper's public
 messages of the conversation.
 `channel` is `"tiktok_shop"` for a TikTok Shop conversation (§5.5),
-`"whatsapp"` for a conversation of a WhatsApp number (§5.7) and `null` for
-every other conversation.
+`"whatsapp"` for a conversation of a WhatsApp number (§5.7), the marketplace's
+name, such as `"prom"`, for a conversation of a shop on a marketplace (§5.8),
+and `null` for every other conversation. More values will come: treat a
+`channel` you do not know as an ordinary chat. A marketplace's conversation has
+two more fields, `counterpart` and `subject` (§5.8).
 
 ### 5.2 Labels
 
@@ -1012,6 +1015,48 @@ WhatsApp message does not hold for it: the conversation stays as it is.
   did not write that sentence: it is the helpdesk's, in the account's language or
   in English. A message the helpdesk cannot show has one of the same kind.
 
+### 5.8 Conversations of a marketplace
+
+An account may connect its shops on marketplaces
+([marketplaces.md](marketplaces.md)). Each shop has an API inbox of its own, and
+each dialog of the shop there is one conversation of that inbox. The helpdesk
+reads the platform, so a message arrives some seconds after it was written, with
+the platform's time in `created_at`. §5.1 answers for such a conversation:
+
+```json
+{
+  "channel": "prom",
+  "counterpart": "buyer",
+  "subject": { "type": "order", "id": "7001", "title": null, "url": "https://my.prom.ua/cms/order/edit/7001" }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `channel` | the marketplace. The helpdesk decides it by the inbox; the conversation carries the same value in the custom attribute `inclamo_channel` (§2.3), which anybody in the team can edit |
+| `counterpart` | who writes to the shop: `buyer`, or `platform_operator` or `platform_support` where the platform lets a shop talk only to its own staff. Then the `shopper` of §5.1 is that person, not a buyer: do not speak to him as to one |
+| `subject` | what the dialog is about: `type` is `order`, `product`, `advert` or `ticket`, `id` the platform's number of it, `title` and `url` where the platform gives them. The address is the shop's own page of it: it is not for the buyer. `null` when the platform names nothing |
+
+- **What the past is.** The conversation of a dialog that is older than the
+  connection begins with its last messages. They give no events: read them with
+  §5.1 at your first turn.
+- **The shop's own answers.** What the shop writes in the marketplace's cabinet
+  comes in as the team's (`role` `team`), and takes the conversation from the
+  agent (§7). When the shop answered before the helpdesk read the question, the
+  conversation is Open and there is no turn. An automatic text of the platform's
+  is the team's too, and takes nothing.
+- **Lines in square brackets** in place of a file that could not be copied, or of
+  a message that has no text to show, are the helpdesk's, in the account's
+  language or in English. The buyer did not write them.
+- **Orders** are the marketplace's: the store's order calls (`GET …/orders`, the
+  proposals of the governed Shopify actions) answer
+  `409 {"error": "marketplace_conversation"}`, and no store customer is matched
+  for the buyer. A phone the platform gives is in the contact's custom attribute
+  `marketplace_phone`; `phone_number` in the events stays `null`.
+- **Replies.** §5.4 takes a reply, and it does not leave for a marketplace yet:
+  the message is marked as failed and the team gets the conversation, as after any
+  reply an external channel did not deliver.
+
 ## 6. Labels
 
 Created at connection; an existing label of the same title is left alone.
@@ -1035,8 +1080,10 @@ Created at connection; an existing label of the same title is left alone.
 | a new conversation in a connected inbox | starts it **Pending**, the bot as its AI assignee (`app/models/conversation.rb:316-333`) | answers |
 | the agent hands over (`toggle_status open`) | Open, the AI assignee cleared, auto-assignment may give it to a person | stops |
 | a person replies publicly or takes it (assigns; the dashboard's "Take over") | opens it in the same step as the person's action: Chatwoot's assignment service for an assignment while the bot is the AI assignee (`app/services/conversations/assignment_service.rb:16-27`), **our overlay** for a public reply (Chatwoot CE does not, `message.rb:423-433`) and for any other assignment | gets `conversation_status_changed`, stops; a protected reply (§5.4) is refused from that moment |
+| the shop answers on the platform itself: in TikTok's Seller Center (§5.5) or a marketplace's cabinet (§5.8) | Open, the AI assignee cleared; a conversation of a marketplace that begins with such an answer starts Open | gets `conversation_status_changed`, stops |
+| a marketplace no longer takes the shop's key, or an administrator disconnects the shop (§5.8) | every Pending conversation of its inbox Open, the AI assignee cleared | gets `conversation_status_changed`, stops |
 | a delivery fails (§2.1) | Open, the bot still its assignee (§10.3) | — |
-| WhatsApp or an external channel (TikTok Shop) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
+| WhatsApp or an external channel (TikTok Shop, a marketplace) does not deliver a message of the agent (§5.4) | Open, the AI assignee cleared, the message marked as failed with its reason | gets `conversation_status_changed`, stops; does not send the message again |
 | the agent fails after answering `200` | nothing by itself | sends one message to the shopper through §5.4 **first**, then **hands over with `inclamo_error`** (after the hand-over the protected reply is refused) |
 | the shopper writes in a resolved conversation | Pending again (`message.rb:435-444`) | answers |
 | the AI agent is disconnected | every Pending conversation Open | gets no more events |
@@ -1164,7 +1211,10 @@ without the call answers `404`, and the comments are the team's. The hand-over o
 a WhatsApp or TikTok Shop conversation in which a message of the agent was not
 delivered (§5.4, §7) is a seventh: an AI service sees it as any other take-over by the team. The
 `channel` `"whatsapp"` (§5.1, §5.7) is an eighth: an AI service that does not know
-the value ignores it, and answers as in any other conversation.
+the value ignores it, and answers as in any other conversation. Conversations of
+a marketplace (§5.8), with its name as the `channel` and the fields `counterpart`
+and `subject`, are a ninth: an AI service that does not know them ignores all
+three and answers as in any other conversation.
 
 ## 10. Event examples
 

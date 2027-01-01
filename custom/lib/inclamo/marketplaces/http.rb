@@ -19,6 +19,10 @@ module Inclamo
       UNREADABLE = [Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error].freeze
       BROKEN_OFF = [SocketError, SystemCallError, OpenSSL::SSL::SSLError, IOError].freeze
 
+      # An escape in JSON: two halves that make one character together, a half
+      # without its other one (kept as the group), or any other.
+      ESCAPE = /\\u[dD][89abAB]\h\h\\u[dD][c-fC-F]\h\h|(\\u[dD][89a-fA-F]\h\h)|\\./
+
       # `headers` by their names in small letters.
       Answer = Data.define(:status, :headers, :body) do
         def success?
@@ -27,7 +31,7 @@ module Inclamo
 
         # The body as JSON: an object or a list.
         def json
-          value = JSON.parse(body.dup.force_encoding(Encoding::UTF_8).scrub)
+          value = JSON.parse(whole(body.dup.force_encoding(Encoding::UTF_8).scrub))
           return value if value.is_a?(Hash) || value.is_a?(Array)
 
           raise JSON::ParserError, 'neither an object nor a list'
@@ -49,6 +53,15 @@ module Inclamo
           "#<#{self.class.name} status=#{status}>"
         end
         alias_method :to_s, :inspect
+
+        private
+
+        # A text cut in the middle of an emoji holds half a character, for which
+        # the parser refuses the whole answer, and with it everybody else's
+        # messages. The half becomes the sign for what cannot be read.
+        def whole(text)
+          text.gsub(ESCAPE) { |escape| Regexp.last_match(1) ? '\ufffd' : escape }
+        end
       end
 
       def self.request(method, uri, headers: {}, body: nil, time_limit: TIME_LIMIT, size_limit: SIZE_LIMIT)

@@ -1605,11 +1605,31 @@
       "PASSED": "By the date you entered, the key has ended. Enter a new key or a new date."
     },
     "PROBLEMS": {
-      "key_refused": "{platform} no longer accepts the key, so messages do not come in. Enter a new key.",
+      "key_refused": "{platform} no longer accepts the key. New messages do not come in. Enter a new key.",
       "right_missing": "The key may no longer read chats, so messages do not come in. Open that right for it in the marketplace's cabinet and enter the key again.",
       "connected_elsewhere": "This shop is already connected on this installation, so messages do not come in here.",
       "other": "Messages do not come in. Enter a new key."
     },
+    "TROUBLE": {
+      "no_answer": "{platform} has not answered since {time}. We keep trying.",
+      "right_missing": "The key lacks a right on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      "right_missing_named": "The key lacks the right \"{right}\" on {platform}, so the messages that need it do not come in. Open that right in the marketplace's cabinet. You do not need a new key.",
+      "dialog_unreadable": "Since {time} one conversation on {platform} cannot be read. We keep trying. The other conversations are not affected.",
+      "message_passed_over": "One message could not be read, so it was left out ({time}). See it on {platform}.",
+      "other": "Some messages may not have come in. Look for them on {platform}."
+    },
+    "TROUBLE_CONVERSATION": "Open conversation #{id}",
+    "SUBJECT": {
+      "order": {
+        "ID": "{platform}: order {id}"
+      },
+      "product": {
+        "TITLE": "{platform}: product {title}",
+        "ID": "{platform}: product {id}"
+      },
+      "other": "{platform}: {name}"
+    },
+    "WRITTEN_ON": "Written on {platform}",
     "STOPPED": {
       "PLAIN": "Messages do not come in. The conversations stay in the inbox.",
       "RETURN": "Messages do not come in. Connect the shop again, and they come to the same inbox."

@@ -28,10 +28,11 @@ module Inclamo
         @connection.platform
       end
 
-      # The platform's name, also for one this version does not know (after a
-      # return to an earlier version).
-      def channel(_conversation)
-        adapter ? adapter.channel(nil) : platform
+      # By the site of the conversation's dialog, where a platform has several;
+      # the platform's name for one this version does not know (after a return
+      # to an earlier version).
+      def channel(conversation)
+        adapter ? adapter.channel(dialog(conversation)&.site) : platform
       end
 
       def send_service
@@ -47,10 +48,27 @@ module Inclamo
         'marketplace'
       end
 
+      def panel(conversation)
+        dialog = dialog(conversation)
+        { marketplace: { platform: platform, title: adapter ? adapter.title(dialog&.site) : platform,
+                         counterpart: adapter&.counterpart, subject: dialog&.subject&.to_h } }
+      end
+
+      # `counterpart` is who writes to the shop: the buyer, or the platform's
+      # own operator or support.
+      def ai_facts(conversation)
+        { counterpart: adapter&.counterpart, subject: dialog(conversation)&.subject&.to_h }
+      end
+
       def allows?(what)
         return false if NEVER_ALLOWED.include?(what) || adapter.nil?
 
         adapter.rules.allows_automatic?(what)
+      end
+
+      # The platforms are asked for messages, they do not send them.
+      def answers_read_later?
+        true
       end
 
       # The connection goes with its inbox, and with it the key and what was
@@ -65,6 +83,10 @@ module Inclamo
       end
 
       private
+
+      def dialog(conversation)
+        @connection.threads.find_by(conversation_id: conversation.id) if conversation&.id
+      end
 
       def adapter
         Marketplaces.adapter_class(platform)

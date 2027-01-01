@@ -1,9 +1,13 @@
 # frozen_string_literal: true
 
+require Rails.root.join('custom/spec/support/marketplace_calls')
+
 # Signing in at OLX as a browser goes through it: the helpdesk's own session,
 # the press of the button, and the way back from OLX, whose answers are stubbed.
 # Every id, name, code and token is made up.
 RSpec.shared_context 'with OLX to sign in at' do
+  include_context 'with no marketplace calls counted'
+
   let(:account) { create(:account) }
   let!(:admin) { create(:user, account: account, role: :administrator) }
   let(:connections) { "/api/v1/accounts/#{account.id}/inclamo/marketplaces/connections" }

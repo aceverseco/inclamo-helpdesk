@@ -9,10 +9,22 @@ module Inclamo
       # of its dialogs.
       class Prom < Adapter
         BASE_URL = 'https://my.prom.ua/api/v1'
-        # The site among those one key opens (`project` of the API).
-        PROJECT = 'promua'
-        # The most dialogs one answer holds.
+        # The sites one key opens, by the site of a dialog here, and what the
+        # API calls them (`project`). A site is read as a list of its own.
+        SITES = { 'prom' => 'promua' }.freeze
+        # The most dialogs, and the most messages, one answer holds.
         ROOMS = 20
+        MESSAGES = 100
+        # The documents do not say whether `date_from` takes in its own second,
+        # so it is always asked from the second before.
+        SECOND = 1.second
+        # How far back a list reaches over what it has read: a message may be
+        # shown a little later than one that was written after it.
+        OVERLAP = 5.minutes
+        TIME = '%Y-%m-%dT%H:%M:%S'
+        # A list's cursor: the time read up to, and after a page with more
+        # behind it the offset to go on with, right from that time.
+        CURSOR = /\A(\S+)(?: (\d+))?\z/
         # {user}_{company}_buyer: who writes, and to which shop.
         ROOM = /\A(\d+)_(\d+)_buyer\z/
         # The group of rights the chat calls need.
@@ -39,7 +51,7 @@ module Inclamo
         end
 
         def self.feeds(_connection)
-          [Feed.new(key: 'prom', seconds: 30)]
+          SITES.keys.map { |site| Feed.new(key: site, seconds: 30, right: CHAT) }
         end
 
         # The number under which at least two users have dialogs, and more of
@@ -66,14 +78,128 @@ module Inclamo
         # The newest dialogs show that the key reads chats, and may tell whose
         # it is. Whether it may write cannot be seen without writing.
         def check
-          rooms = data(:get, '/chat/rooms', query: { project: PROJECT, sort: 'desc', limit: ROOMS }, right: CHAT)['rooms']
+          rooms = data(:get, '/chat/rooms', query: { project: SITES['prom'], sort: 'desc', limit: ROOMS }, right: CHAT)['rooms']
           raise Error::InvalidResponse, 'prom answered without dialogs' unless rooms.is_a?(Array)
 
           names = rooms.filter_map { |room| room['ident'] if room.is_a?(Hash) }
           Identity.new(external_account_id: self.class.own_account(names), name: nil, expires_at: nil)
         end
 
+        # One request brings the new messages of all dialogs, so an ordinary
+        # reading of a shop needs no other. The first reading begins where the
+        # shop was connected: an older dialog is not known here until somebody
+        # writes in it.
+        def list(feed, cursor:)
+          from, offset = place(cursor)
+          entries, more = history(feed.key, from: from, offset: offset)
+          goes_on = further(entries, from, offset) if more
+          Page.new(threads: entries.select(&:room).group_by(&:room).map { |room, told| summary(feed.key, room, told) },
+                   cursor: goes_on ? "#{goes_on.first.strftime(TIME)} #{goes_on.last}" : reached(entries, cursor), complete: !more)
+        end
+
+        def read(thread, since:)
+          told = whole(thread, since.utc.floor - SECOND)
+          # Another dialog's message must not get in, whatever Prom answers.
+          own = told.select { |entry| entry.room == thread.external_id && (entry.sent_at.nil? || entry.sent_at >= since.floor) }
+          Reading.new(messages: messages(own), closed: false, buyer: buyer(thread.external_id, own))
+        end
+
+        # The address of a file opens without the key, so the key stays here.
+        def open_file(remote_file, &)
+          download(remote_file, &)
+        end
+
         private
+
+        # All entries of a dialog from then on, page by page. A page may bring
+        # nothing new and have more behind it: where a second fills it, the next
+        # one begins at that second again. It is over only where a page further on
+        # is the one before it: then Prom does not page as it is asked.
+        def whole(thread, from)
+          offset = 0
+          told = {}
+          page = nil
+          loop do
+            entries, more = history(thread.site, from: from, offset: offset, room: thread.external_id)
+            entries.each { |entry| told[entry.id] ||= entry }
+            before = page
+            page = entries.map(&:id).sort
+            return told.values if !more || (offset.positive? && page == before)
+
+            from, offset = further(entries, from, offset)
+          end
+        end
+
+        # [entries, whether there may be more]: messages of a site, or of one
+        # dialog of it, the oldest first.
+        def history(site, from:, offset:, room: nil)
+          project = SITES.fetch(site) { raise Error::NotFound, 'prom has no such site' }
+          query = { project: project, date_from: from.strftime(TIME), sort: 'asc', limit: MESSAGES, offset: offset, room_ident: room }.compact
+          rows = data(:get, '/chat/messages_history', query: query, right: CHAT)['messages']
+          raise Error::InvalidResponse, 'prom answered without messages' unless rows.is_a?(Array)
+
+          # An entry whose own time cannot be read has that of the one after it,
+          # and the last of them is of now. Dated earlier, a new message could
+          # pass for one of the dialog's past, and nobody would be told of it.
+          later = Time.current.utc
+          entries = rows.grep(Hash).reverse.map { |row| Entry.new(row, later).tap { |entry| later = entry.written_at } }.reverse
+          [entries, rows.size >= MESSAGES]
+        end
+
+        # Where a list goes on: [date_from, offset].
+        def place(cursor)
+          started_at = connection.started_at.utc.floor - SECOND
+          time, offset = CURSOR.match(cursor.to_s)&.captures
+          return [started_at, 0] unless time
+
+          time = ActiveSupport::TimeZone['UTC'].iso8601(time)
+          offset ? [time, offset.to_i] : [[time - OVERLAP, started_at].max, 0]
+        end
+
+        # The page after a full one. It begins at the last second of that page,
+        # which may have been cut in its middle: which of two messages of one
+        # second comes first is not promised. Only a second that fills whole
+        # pages is counted through.
+        def further(entries, from, offset)
+          last = entries.filter_map(&:sent_at).max
+          last && last - SECOND > from ? [last - SECOND, 0] : [from, offset + MESSAGES]
+        end
+
+        # The cursor after the last page: the latest time in it, but never one
+        # that is still to come, or everything until then would be passed over.
+        def reached(entries, cursor)
+          before = CURSOR.match(cursor.to_s)&.captures&.first
+          before = before ? ActiveSupport::TimeZone['UTC'].iso8601(before) : connection.started_at.utc
+          [before, *entries.filter_map(&:sent_at)].max.clamp(..Time.current.utc).strftime(TIME)
+        end
+
+        # The marker is the last message's number. A message may turn up later
+        # than one written after it: then the highest number changes, and the
+        # last does not.
+        def summary(site, room, told)
+          told = told.sort_by(&:order)
+          marker = [told.last, told.max_by { |entry| entry.order.last }].map(&:id).uniq.join(':')
+          ThreadSummary.new(site: site, kind: 'chat', external_id: room, marker: marker, last_message_at: told.last.written_at,
+                            buyer: buyer(room, told), subject: told.filter_map(&:subject).last, account_id: nil, messages: messages(told))
+        end
+
+        # The card of an order or a product goes with the message after it.
+        def messages(told)
+          about = nil
+          told.sort_by(&:order).filter_map do |entry|
+            next (about = entry.subject) && nil unless entry.message?
+
+            entry.message(about).tap { about = nil }
+          end
+        end
+
+        # Prom's own example shows a buyer's name and phone on a message of the
+        # shop, so only the buyer's own messages are asked for them.
+        def buyer(room, told)
+          own = told.select(&:buyers?).sort_by(&:order)
+          Buyer.new(key: room[ROOM, 1] || room, name: own.filter_map(&:buyer_name).last,
+                    phone: own.filter_map(&:buyer_phone).last, attributes: {})
+        end
 
         # What an answer holds. A failure may also come with the status 200,
         # and then only its body tells.

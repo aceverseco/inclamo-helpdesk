@@ -42,11 +42,13 @@
 //     line of the platform the platform's name, never the buyer's;
 //   - a file's address opens without the token;
 //   - reading the history marks nothing as read; 429 has a Retry-After.
-// Two points can be switched with POST /__e2e/prom/settings, to test both:
+// Three points can be switched with POST /__e2e/prom/settings, to test each way:
 //   message_id  'data' (the schema: { status, data: { message_id } }) or 'top'
 //               (the example: { status, message_id }), for send_message;
 //   date_from   'after' leaves out what was sent in that very second, 'from'
-//               has it too.
+//               has it too;
+//   context     'message' is a message of its own before the text it came with,
+//               'text' is in the fields of the text itself.
 //
 // The control API's own fields for Prom (../server.mjs has the rest):
 //
@@ -67,10 +69,11 @@
 //             platform (a notification). `context` { type: order | product, id,
 //             image_url } is the card of what the dialog is about. Prom has no text
 //             beside a file, so a context, a text and the files come as messages of
-//             their own, in this order. `type` gives a message another type, and
-//             `raw` lays fields over the message as it is answered, for one that
-//             makes no sense. `shop` and `site` are needed only where two rooms have
-//             one ident. Answers { ids }
+//             their own, in this order (the setting `context` has the other way for
+//             a context). `type` gives a message another type, and `raw` lays fields
+//             over the message as it is answered, for one that makes no sense:
+//             { date_sent: 'yesterday' }. `shop` and `site` are needed only where two
+//             rooms have one ident. Answers { ids }
 import { randomUUID } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
 import { ControlError, allow, fileOf, oneOf, parse, seconds } from '../common.mjs';
@@ -84,6 +87,8 @@ const TEXT_LIMIT = 2000;
 const FILE_LIMIT = 10 * 1024 * 1024;
 const FILE_TYPES = { IMAGE: ['image/jpeg', 'image/png'], FILE: ['application/pdf'] };
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/;
+
+const USUAL = { message_id: 'data', date_from: 'after', context: 'message' };
 
 const CALLS = {
   rooms: ['GET', '/chat/rooms'],
@@ -114,8 +119,8 @@ function create({ publicUrl, now }) {
   const shops = new Map(); // id -> { id, name, manager, chat }
   const keys = new Map(); // key -> { shop, rights }
   const rooms = []; // { id, uuid, ident, shop, site, status, buyer, messages }
-  const files = new Map(); // uid -> { name, content_type, bytes, missing, room }
-  const settings = { message_id: 'data', date_from: 'after' };
+  const files = new Map(); // uid -> what fileOf makes, and its room
+  const settings = { ...USUAL };
 
   const inOrder = messages => [...messages].sort((a, b) => a.at - b.at || a.id - b.id);
   const lastOf = room => inOrder(room.messages).at(-1);
@@ -169,8 +174,8 @@ function create({ publicUrl, now }) {
           attachment_name: file.name,
           attachment_type: file.content_type.startsWith('image/') ? 'IMAGE' : 'FILE',
           attachment_mime_type: file.content_type,
-          attachment_size: file.bytes.length,
-          attachment_url: `${publicUrl}/prom/files/${file.uid}/${encodeURIComponent(file.name)}`,
+          attachment_size: file.said_size ?? file.bytes.length,
+          attachment_url: file.address === false ? null : `${publicUrl}/prom/files/${file.uid}/${encodeURIComponent(file.name)}`,
         }))
       : null,
     ...sender(room, message.author),
@@ -197,7 +202,8 @@ function create({ publicUrl, now }) {
     return value === null ? null : Date.parse(`${value}Z`) / 1000;
   };
 
-  // The rows a query asks for: within its dates, in its order, its page.
+  // The rows a query asks for: within its dates, in its order, its page, and
+  // whether the page is full.
   function page(rows, query, max) {
     const from = time(query, 'date_from');
     const to = time(query, 'date_to');
@@ -208,7 +214,8 @@ function create({ publicUrl, now }) {
       .filter(row => from === null || row.at > from || (settings.date_from === 'from' && row.at === from))
       .filter(row => to === null || row.at < to)
       .sort((a, b) => (a.at - b.at || a.id - b.id) * (descending ? -1 : 1));
-    return found.slice(offset, offset + limit).map(row => row.answer());
+    const shown = found.slice(offset, offset + limit).map(row => row.answer());
+    return { shown, more: shown.length === limit };
   }
 
   const ofSite = (shop, query) => {
@@ -221,7 +228,8 @@ function create({ publicUrl, now }) {
     const rows = ofSite(shop, query)
       .filter(room => room.status === status && room.messages.length)
       .map(room => ({ id: lastOf(room).id, at: lastOf(room).at, answer: () => roomAnswer(room) }));
-    return ok({ rooms: page(rows, query, 20) });
+    const { shown, more } = page(rows, query, 20);
+    return { ...ok({ rooms: shown }), more };
   }
 
   function history(shop, query) {
@@ -231,7 +239,8 @@ function create({ publicUrl, now }) {
       .filter(room => (user === null || room.buyer.id === user) && (!query.has('room_ident') || room.ident === query.get('room_ident')))
       .flatMap(room => room.messages.map(message => ({ id: message.id, at: message.at, message, answer: () => messageAnswer(room, message) })))
       .filter(({ message }) => status === null || message.read === (status === 'read'));
-    return ok({ messages: page(rows, query, 100) });
+    const { shown, more } = page(rows, query, 100);
+    return { ...ok({ messages: shown }), more };
   }
 
   // --- sending -----------------------------------------------------------------
@@ -319,7 +328,7 @@ function create({ publicUrl, now }) {
     if (!call) return failed(404);
     if (call === 'file') {
       if (!file || file.missing) return failed(404);
-      return { status: 200, body: file.bytes, headers: { 'Content-Type': file.content_type } };
+      return { status: 200, body: file.bytes, headers: { 'Content-Type': file.content_type }, takes_ms: file.takes_ms };
     }
     if (!access || access.rights === 'revoked') return unauthorized();
     if (access.rights === 'none' || (asked.method === 'POST' && access.rights !== 'write')) return failed(403);
@@ -401,9 +410,10 @@ function create({ publicUrl, now }) {
         allow(context, ['type', 'id', 'image_url']);
         oneOf(context.type, ['order', 'product', 'file'], 'the type of a context');
       }
+      const withText = settings.context === 'text' && text !== undefined;
       const parts = [
-        context && { type: 'context', context },
-        text !== undefined && { type: TYPES[author], text },
+        context && !withText && { type: 'context', context },
+        text !== undefined && { type: TYPES[author], text, ...(withText && { context }) },
         attached.length > 0 && { type: 'attachment', attached },
       ].filter(Boolean);
       // A message of a type without a text: a notice, or one nobody knows.
@@ -437,8 +447,11 @@ function create({ publicUrl, now }) {
       allow(data, Object.keys(settings));
       if (data.message_id !== undefined) oneOf(data.message_id, ['data', 'top'], 'message_id');
       if (data.date_from !== undefined) oneOf(data.date_from, ['after', 'from'], 'date_from');
+      if (data.context !== undefined) oneOf(data.context, ['message', 'text'], 'context');
       return { ...Object.assign(settings, data) };
     },
+
+    usual: () => Object.assign(settings, USUAL),
   };
 
   return { identify, perform, refusal, throttled, control };

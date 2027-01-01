@@ -185,6 +185,166 @@ RSpec.describe Inclamo::MarketplaceConnection do
     expect(build(:inclamo_marketplace_connection).country).to be_nil
   end
 
+  describe '.readable' do
+    let!(:shop) { create(:inclamo_marketplace_connection, :with_inbox) }
+
+    it 'has the shops the platform may be asked about' do
+      create(:inclamo_marketplace_connection, :with_inbox, :refused)
+      create(:inclamo_marketplace_connection, :with_inbox, :disconnected)
+      create(:inclamo_marketplace_connection)
+      create(:inclamo_marketplace_connection, :with_inbox).account.suspended!
+      create(:inclamo_marketplace_connection, :with_inbox).update_columns(platform: 'no-such-market')
+
+      expect(described_class.readable).to contain_exactly(shop)
+    end
+
+    it 'has a shop on a platform that is no longer offered' do
+      with_modified_env(INCLAMO_MARKETPLACES: '') { expect(described_class.readable).to contain_exactly(shop) }
+    end
+  end
+
+  describe '#refuse!' do
+    let(:connection) { create(:inclamo_marketplace_connection, :with_inbox, credentials: key) }
+
+    it 'stops the reading and keeps the key, the inbox and since when' do
+      freeze_time
+      connection.refuse!
+
+      expect(connection.reload).to have_attributes(status: 'refused', problem: 'key_refused', problem_at: Time.current, credentials: key,
+                                                   inbox: be_present)
+    end
+
+    it 'does not touch a shop that got another key or was disconnected meanwhile' do
+      stale = described_class.find(connection.id)
+      connection.update!(credentials: { 'token' => 'another-key-for-specs' })
+      stale.refuse!
+      expect(connection.reload).to be_connected
+
+      stale = described_class.find(connection.id)
+      connection.disconnect!
+      stale.refuse!
+      expect(connection.reload).to be_disconnected
+    end
+  end
+
+  describe 'the conversations of a shop that is stopped' do
+    let(:connection) { create(:inclamo_marketplace_connection, :with_inbox, credentials: key) }
+    let(:bot) { create(:agent_bot, account: connection.account) }
+    let!(:with_the_ai) do
+      create(:agent_bot_inbox, inbox: connection.inbox, agent_bot: bot)
+      create_list(:conversation, 2, account: connection.account, inbox: connection.inbox)
+    end
+    let!(:elsewhere) { create(:conversation, account: connection.account).tap(&:pending!) }
+
+    { 'the platform refuses its key' => :refuse!, 'an administrator disconnects it' => :disconnect! }.each do |what, how|
+      it "go to the team when #{what}, and others stay as they are" do
+        resolved = with_the_ai.last.tap(&:resolved!)
+        expect(with_the_ai.first).to have_attributes(status: 'pending', ai_assignee: bot)
+        allow(Rails.configuration.dispatcher).to receive(:dispatch).and_call_original
+
+        connection.public_send(how)
+
+        expect(with_the_ai.first.reload).to have_attributes(status: 'open', ai_assignee: nil)
+        expect([resolved.reload.status, elsewhere.reload.status]).to eq(%w[resolved pending])
+        expect(Rails.configuration.dispatcher).to have_received(:dispatch).with('conversation.bot_handoff', any_args).once
+      end
+    end
+
+    it 'do not keep the shop from being stopped when one of them cannot be saved' do
+      with_the_ai.first.update_columns(custom_attributes: { long: 'x' * 100_000 })
+      expect(with_the_ai.first.reload).not_to be_valid
+
+      connection.refuse!
+
+      expect(connection.reload).to be_refused
+      expect(with_the_ai.map { |one| one.reload.status }).to eq(%w[pending open])
+    end
+
+    it 'stay with the AI agent when the refusal was of an earlier key' do
+      stale = described_class.find(connection.id)
+      connection.update!(credentials: { 'token' => 'another-key-for-specs' })
+
+      stale.refuse!
+
+      expect(with_the_ai.map { |one| one.reload.status }.uniq).to eq(['pending'])
+    end
+  end
+
+  describe '#while_connected' do
+    let(:connection) { create(:inclamo_marketplace_connection, :with_inbox, credentials: key) }
+
+    it 'answers what the block does for a connected shop, and writes all of it or nothing' do
+      expect(connection.while_connected { :written }).to eq(:written)
+
+      expect { connection.while_connected { connection.update!(name: 'Renamed') && raise('stopped') } }.to raise_error('stopped')
+      expect(connection.reload.name).to eq('Example Shop')
+    end
+
+    it 'leaves the block out for a shop that was refused, disconnected or deleted meanwhile' do
+      stops = [->(shop) { shop.refuse! }, ->(shop) { shop.disconnect! }, ->(shop) { shop.inbox.destroy! }]
+
+      stops.each do |stop|
+        shop = create(:inclamo_marketplace_connection, :with_inbox)
+        stale = described_class.find(shop.id)
+        stop.call(shop)
+
+        expect { |block| stale.while_connected(&block) }.not_to yield_control
+      end
+    end
+  end
+
+  describe '#note_troubles!' do
+    let(:connection) { create(:inclamo_marketplace_connection, :with_inbox, platform: 'test') }
+    let!(:orders) { create(:inclamo_marketplace_feed, connection: connection, key: 'orders') }
+    let!(:reviews) { create(:inclamo_marketplace_feed, connection: connection, key: 'reviews') }
+
+    def problem
+      connection.note_troubles!
+      connection.reload.problem
+    end
+
+    it 'keeps the worst of what is wrong, until nothing is' do
+      expect(problem).to be_nil
+      dialog = create(:inclamo_marketplace_thread, connection: connection, failures: 1)
+      expect(problem).to eq('dialog_unreadable')
+      orders.update!(problem: 'no_answer')
+      expect(problem).to eq('no_answer')
+      reviews.update!(problem: 'right_missing')
+      expect(problem).to eq('right_missing')
+
+      [orders, reviews].each { |feed| feed.update!(problem: nil) }
+      dialog.read!(dialog.seen_marker)
+      expect(problem).to be_nil
+      expect(connection.problem_at).to be_nil
+    end
+
+    it 'names last of all a message that was passed over, and none that was left out for another reason' do
+      thread = create(:inclamo_marketplace_thread, :read, connection: connection)
+      %w[past gone erased].each { |reason| create(:inclamo_marketplace_message_key, thread: thread, kind: 'skipped', reason: reason) }
+      create(:inclamo_marketplace_message_key, kind: 'skipped', reason: 'passed_over')
+      expect(problem).to be_nil
+      create(:inclamo_marketplace_message_key, thread: thread, kind: 'skipped', reason: 'passed_over')
+      expect(problem).to eq('message_passed_over')
+      thread.update!(seen_marker: 'later', failures: 1)
+      expect(problem).to eq('dialog_unreadable')
+    end
+
+    it 'keeps since when it is so' do
+      since = 2.hours.ago.floor
+      orders.update!(problem: 'no_answer')
+      travel_to(since) { problem }
+
+      expect(problem).to eq('no_answer')
+      expect(connection.problem_at).to eq(since)
+    end
+
+    it 'leaves the refusal of a key as it is' do
+      connection.refuse!
+
+      expect(problem).to eq('key_refused')
+    end
+  end
+
   it 'takes its feeds along, and goes with its account' do
     connection = create(:inclamo_marketplace_connection, :with_feeds)
     other = create(:inclamo_marketplace_connection, :with_feeds)

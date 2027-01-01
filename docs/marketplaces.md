@@ -1,27 +1,28 @@
 # Shops on marketplaces
 
 An administrator connects a shop on a marketplace to the helpdesk, and the shop's
-dialogs get an inbox of their own beside the other channels. This version knows
-two platforms, and on both of them buyers write to the seller:
+dialogs come to an inbox of their own beside the other channels. This version
+knows two platforms, and on both of them buyers write to the seller:
 
 - Prom.ua (`prom`), where a shop is connected with a key made in its cabinet;
 - OLX in Ukraine (`olx`), where there is no such key: the seller signs in at OLX
   and allows the access. It needs an application OLX approved for the operator of
-  the installation (section 9).
+  the installation (section 11).
 
 The behavior is described in
-[behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md)
-and [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md).
+[behavior/marketplace-connection/spec.md](behavior/marketplace-connection/spec.md),
+[behavior/marketplace-inbound/spec.md](behavior/marketplace-inbound/spec.md) and
+[behavior/olx-connection/spec.md](behavior/olx-connection/spec.md).
 
-**This version only connects shops.** It checks the key or the sign-in, makes the
-inbox and keeps both. It does not bring in the messages yet, and a reply written
-in such an inbox does not reach the buyer: it is marked failed, with the reason.
+**Messages come in from Prom.ua only, and replies do not leave yet.** An OLX
+account can be connected, and its chats do not come in yet. A reply written in
+an inbox of either does not reach the buyer: it is marked failed, with the reason.
 Until a later version adds both, keep the setting of section 1 empty on an
 installation people work in, and answer in the marketplace's own cabinet.
 
-Sections 1 to 3 are for the operator of the installation, sections 4 to 8 for
-the administrator of an account. What is different on OLX is in section 9, for the
-operator, and in section 10, for the administrator.
+Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
+the administrator of an account. What is different on OLX is in section 11, for
+the operator, and in section 12, for the administrator.
 
 ## 1. Offer a platform
 
@@ -36,7 +37,7 @@ INCLAMO_MARKETPLACES=prom,olx
 It is empty by default, and then no shop can be connected. There is no word for
 "all": each platform is switched on knowingly. A name this version does not know
 is ignored, and the log says so once; so is `olx` while the application of
-section 9 is not entered. After changing the variable create the containers anew,
+section 11 is not entered. After changing the variable create the containers anew,
 as [install.md](install.md) shows; `restart` would keep the old value.
 
 The setting is for the whole installation: every account on it is offered the
@@ -55,11 +56,20 @@ sign in again or disconnect them.
   `deploy/install.sh` sets up. Without them a shop cannot be connected: the page
   says so and offers no button for it.
 - **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
-  `/api/v1`, for OLX `https://www.olx.ua`. The helpdesk waits ten seconds at most
-  for the answer to a key, and twelve for all it asks when a seller comes back
-  from OLX.
+  `/api/v1`, and the addresses Prom gives for the files of messages, which may be
+  on other hosts; for OLX `https://www.olx.ua`. The helpdesk waits ten seconds at
+  most for an answer, and twelve for all it asks when a seller comes back from OLX.
 - **An address of yours** only for OLX, which sends the seller's browser back to
-  the helpdesk (section 9). No platform calls the helpdesk itself.
+  the helpdesk (section 11). No platform calls the helpdesk itself.
+- **The worker (Sidekiq)**, with its schedule. The platforms do not call the
+  helpdesk when somebody writes, so a job asks them. Without a running worker no
+  message comes in, and nothing on the page says so. How much that costs with
+  many shops: [scaling.md](scaling.md).
+- **The right time on the server.** What was written from two minutes before the
+  connection on counts as new, by the helpdesk's clock. Where that clock is more
+  than two minutes ahead, messages of the first minutes are taken for past ones
+  and do not come in until the buyer writes again. Have the server set its clock
+  by the network, as most systems do.
 
 ## 3. What the helpdesk keeps
 
@@ -76,9 +86,17 @@ OLX also tells the account's email and phone; neither is kept. The code a seller
 comes back with is used once and not kept, and all three are out of the same
 places as a key.
 
+For each dialog: the platform's numbers of the dialog, the buyer and the
+messages, the order or product it is about, and how far it was read. Texts, names
+and phones are only where the helpdesk has them for every channel: in the
+conversation and the contact. Files of messages are copied to the installation's
+attachment storage.
+
 Disconnecting a shop erases its key and the fingerprint. The rest stays with the
 inbox, so that the shop can come back to it. Deleting the inbox, or the account,
-deletes all of it.
+deletes all of it. Deleting one conversation deletes it here only, and its
+messages are not brought in again; when the buyer writes once more, a new
+conversation begins with that message.
 
 ## 4. Make a key on Prom.ua
 
@@ -134,7 +152,64 @@ Two things the check cannot see on Prom.ua:
   shop that is already connected, nor a key of a different shop entered as the
   new key of this one. Check the shop yourself in those cases.
 
-## 6. When the key ends
+## 6. What comes in
+
+Once the shop is connected, the helpdesk asks the platform for new messages by
+itself: Prom.ua every 30 seconds, so a message is usually in the inbox within a
+minute. One dialog on the platform is one conversation, and each message has the
+time it was written.
+
+- **Dialogs from before the connection** are not brought in. When a buyer writes
+  in one again, its conversation begins with up to 20 of the dialog's messages of
+  the last 30 days, shown as past ones: nobody is notified of them, and their
+  files stay on the platform, with a line that names each.
+- **Your own answers from the platform's cabinet** come in too, marked "Written on
+  Prom.ua". If an AI agent had the conversation, it goes to the team. Reports
+  count such an answer from the buyer's message to the time you wrote it.
+- **A resolved conversation** is open again when the buyer writes, as in any other
+  inbox.
+- **Files** are copied within the installation's limit for attachments. When one
+  cannot be copied, or does not come within half a minute, a line in its place
+  says to see it on the platform. Messages with many files may come in over
+  several readings, in their order.
+- **A message of a kind the helpdesk does not know** is a line that says the same.
+- **The order or product** the dialog is about is named beside the conversation,
+  in the place of the store's orders. An order is a link to its page in the Prom
+  cabinet (Prom's documents do not name that address, so it may change); for a
+  product Prom gives only a number.
+- **The buyer** is a contact of its own. A phone the platform gives is shown with
+  that contact as "Phone on the marketplace" and is not used to find or join
+  other contacts.
+
+The helpdesk does not tell the platform that a message was read here. A message
+that was corrected on the platform after it came in keeps its first text here.
+
+## 7. When something is wrong
+
+**Settings, Marketplaces** shows trouble in the shop's row. The page does not
+refresh by itself: open it again to see the present state.
+
+While the shop is **Connected**, the helpdesk goes on by itself:
+
+| The row says | What it means | What to do |
+| --- | --- | --- |
+| Prom.ua has not answered since … | The platform is down, or the installation does not reach it. It is asked again after longer and longer waits, 15 minutes at most. What buyers write meanwhile comes in afterwards. | Nothing at first. If it goes on while the Prom cabinet works, ask the operator whether the installation reaches `my.prom.ua`. |
+| The key lacks the right "Chat: read and write" on Prom.ua … | The key is good, and the right to read chats was taken from it. It is tried again every 15 minutes. | Open "Chat: read and write" for the key in the cabinet. The key stays the same. |
+| Since … one conversation on Prom.ua cannot be read. | The platform does not give one dialog, or one of its messages cannot be filed yet. It is tried again after 1, 5 and then every 15 minutes; no message is given up because the platform does not give the dialog. | Read that dialog in the cabinet meanwhile. |
+| One message could not be read, so it was left out. | A message made no sense, or could not be filed three times. The conversation has a line in its place, and the messages after it are there. | Open the conversation with the link, and see the message in the cabinet. The notice goes when the conversation is resolved, and after seven days in any case. |
+
+When the platform asks the helpdesk to slow down, the shop is left alone for as
+long as the platform says, and the page shows nothing: the messages come later.
+
+A shop that is **Stopped** is not asked for anything until somebody acts. The
+conversations an AI agent had in its inbox are with the team:
+
+| The row says | What to do |
+| --- | --- |
+| Prom.ua no longer accepts the key. | Its last day has passed, or it was deleted in the cabinet. Make a key (section 4), press **New key** and enter it. Reading goes on where it stopped: what buyers wrote meanwhile comes in. |
+| This shop is already connected on this installation. | Two keys turned out to be of one shop, which Prom tells only once two buyers have written. The one connected later was stopped. Disconnect it, and use the inbox of the first. |
+
+## 8. When the key ends
 
 If the day was entered, the page warns from 14 days before it. Then either:
 
@@ -147,25 +222,28 @@ A new key is checked like the first one. When it is refused, or belongs to
 another shop, the earlier key stays in use. The inbox, its conversations, its
 members and its settings stay in any case.
 
-## 7. Stop and come back
+## 9. Stop and come back
 
-**Disconnect** erases the key in the helpdesk. The inbox and its conversations
-stay, and the team can read them. The token itself still exists on Prom.ua: close
-it in the cabinet if nothing else uses it.
+**Disconnect** erases the key in the helpdesk, and nothing more is asked of the
+platform. The inbox and its conversations stay, and the team can read them; those
+an AI agent had go to the team. The token itself still exists on Prom.ua: close it
+in the cabinet if nothing else uses it.
 
 **Connect again** asks for a key and brings the shop back to the same inbox. The
-earlier key will do if it is still valid.
+earlier key will do if it is still valid. What buyers wrote in between is past by
+then: it comes in without a notification, and only when the buyer writes in that
+dialog again. Look through the shop's dialogs in the cabinet after a longer break.
 
 Deleting the inbox under Settings, Inboxes deletes its conversations and ends
 the connection. The shop can then be connected anew, with a new inbox. The
 helpdesk deletes an inbox in the background, so this may take a moment.
 
-## 8. Who writes first
+## 10. Who writes first
 
 Only the buyer. A dialog begins on the marketplace, so the inbox is not offered
 when somebody starts a new conversation from a contact.
 
-## 9. OLX: the application of your installation
+## 11. OLX: the application of your installation
 
 A seller does not give the helpdesk a key of OLX. He signs in on OLX's own page
 and allows an *application* to act for his account. OLX approves an application
@@ -244,9 +322,9 @@ So have the environment file open before you press the button. Do the same at on
 when the secret may have been seen by somebody else.
 
 OLX does not say whether the accesses sellers gave earlier outlive a new secret. If
-one does not, its administrator signs in again (section 10).
+one does not, its administrator signs in again (section 12).
 
-## 10. OLX: connect an account
+## 12. OLX: connect an account
 
 1. Open **Settings, Marketplaces** and press **Connect an OLX account**. The page
    says what OLX will ask for. OLX has no permission for the chats alone, so it
@@ -272,7 +350,7 @@ connected, the page says why, and you can start again there:
 | OLX gave no access. Nothing was connected. | The access was not allowed at OLX. Start again and allow it. |
 | The sign-in took too long or was opened in another browser. | Start again and finish in the browser you started in. It says the same when you have signed out of the helpdesk there meanwhile or somebody else has signed in, and when an address of an earlier sign-in is opened again. |
 | OLX did not confirm the sign-in. | Start again. The code OLX sends you back with works once and for ten minutes. |
-| OLX does not let this helpdesk read chats. | It is not about your account: the operator has to look at the application (section 9). |
+| OLX does not let this helpdesk read chats. | It is not about your account: the operator has to look at the application (section 11). |
 | This OLX account is already connected elsewhere on this installation. | An account is connected once on an installation. Disconnect it there first. The page does not say which account of the helpdesk that is. |
 | You signed in to another OLX account. | You pressed **Sign in again** beside one account and were signed in at OLX with another. Sign out at OLX and try again. |
 | OLX does not answer. | Try again in a few minutes. |
@@ -284,14 +362,17 @@ it were new does the same: OLX tells whose account it is.
 **Disconnect** erases the access in the helpdesk. OLX has no call to end it on its
 side, so remove the application in the settings of the OLX account as well.
 
-## 11. Testing without a marketplace
+## 13. Testing without a marketplace
 
-The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs` and
-`e2e/tests/olx-connection.spec.mjs`, one test per scenario of the behavior
-contracts) run on a stack without a store (`e2e/marketplaces`), against a stand-in
-for the marketplaces (`e2e/stand-in-marketplaces`) that answers and refuses as the
-platforms' documentation says. No live shop, key or application is used, and the
-browser never opens OLX. They need Docker, and an image of the helpdesk:
+The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
+`e2e/tests/marketplace-inbound.spec.mjs` and `e2e/tests/olx-connection.spec.mjs`,
+one test per scenario of the behavior contracts) run on a stack without a store
+(`e2e/marketplaces`), against a stand-in for the marketplaces
+(`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
+documentation says. There a shop is read every few seconds, and what is tried
+again after minutes elsewhere is tried again after two seconds. No live shop, key
+or application is used, and the browser never opens OLX. They need Docker, and an
+image of the helpdesk:
 
 ```sh
 scripts/assemble.sh build/chatwoot

@@ -54,15 +54,17 @@ module Inclamo
       end
 
       # An adapter for one piece of work with a shop: `purpose` is :check,
-      # :poll or :reply. For :check the connection need not be saved.
+      # :poll or :reply. For :check the connection need not be saved; a saved
+      # one is asked through with_fresh_token.
       def adapter(connection, purpose:)
         ADAPTERS.fetch(connection.platform.to_s).constantize.new(connection, purpose: purpose)
       end
 
-      # One call to the platform of a saved connection: yields its adapter. For
-      # a platform with a sign-in the access is renewed before the call when it
-      # has ended, and once more when the platform refuses it (FreshToken); the
-      # block is then run a second time, so it holds one call and nothing else.
+      # One call to the platform of a saved connection: yields its adapter and
+      # answers what the block does. For a platform with a sign-in the access is
+      # renewed before the call when it has ended, and once more when the platform
+      # refuses it (FreshToken); the block is then run a second time, so it holds
+      # one call and nothing else, and no database transaction is open around it.
       def with_fresh_token(connection, purpose:, &)
         FreshToken.new(connection, purpose: purpose).call(&)
       end

@@ -279,6 +279,21 @@ en:
         name: Shop name
         token: Key
         credential_expires_on: Key is valid until
+      # Lines in place of what a message has and we cannot show, written in the
+      # account's language.
+      messages:
+        unknown: "[A message the helpdesk cannot show. See it on %{platform}.]"
+        passed_over: "[One message could not be read. See it on %{platform}.]"
+        file_missing: "[File \"%{name}\" could not be copied. See it on %{platform}.]"
+        past_file: "[File \"%{name}\". See it on %{platform}.]"
+      # Whoever writes to the shop, while the platform names nobody: a contact's
+      # name, by the side the platform has there. `phone` names the contact's
+      # attribute that holds the phone the platform gives.
+      contact:
+        buyer: "Buyer on %{platform}"
+        platform_operator: "Operator of %{platform}"
+        platform_support: "Support of %{platform}"
+        phone: Phone on the marketplace
       errors:
         forbidden: Only an administrator can see and change the connected marketplace shops.
         platform_not_offered: This marketplace cannot be connected on this helpdesk.

@@ -20,6 +20,16 @@ uk:
         name: Назва магазину
         token: Ключ
         credential_expires_on: Ключ діє до
+      messages:
+        unknown: "[Повідомлення, яке хелпдеск не може показати. Його видно на %{platform}.]"
+        passed_over: "[Одне повідомлення не вдалося прочитати. Його видно на %{platform}.]"
+        file_missing: "[Файл «%{name}» не вдалося скопіювати. Його видно на %{platform}.]"
+        past_file: "[Файл «%{name}». Його видно на %{platform}.]"
+      contact:
+        buyer: "Покупець на %{platform}"
+        platform_operator: "Оператор %{platform}"
+        platform_support: "Підтримка %{platform}"
+        phone: Телефон на маркетплейсі
       errors:
         forbidden: Лише адміністратор може бачити й змінювати підключені магазини на маркетплейсах.
         platform_not_offered: Цей маркетплейс не можна підключити в цьому хелпдеску.

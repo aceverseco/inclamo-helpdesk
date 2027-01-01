@@ -27,6 +27,9 @@ module Inclamo
       # but `account_id`). A table added there with such a column must be
       # given its place here; the spec of this list fails until it is.
       #   :deleted            its rows about the shopper are deleted here
+      #   :emptied            its rows stay, and nothing in them names the
+      #                       shopper any more: they keep what was erased from
+      #                       coming back
       #   :with_conversation  its rows go with the conversation (a foreign key
       #                       ON DELETE CASCADE) and are never a shopper's own
       #   :not_a_shopper      its rows name the tickets' own contact
@@ -37,6 +40,7 @@ module Inclamo
         'inclamo_call_conversations' => :deleted,
         'inclamo_data_request_inboxes' => :not_a_shopper,
         'inclamo_erasure_requests' => :kept,
+        'inclamo_marketplace_threads' => :emptied,
         'inclamo_order_actions' => :deleted,
         'inclamo_sla_timers' => :deleted,
         'inclamo_support_central_requests' => :with_conversation
@@ -78,8 +82,21 @@ module Inclamo
                                  .where(contact_id: contact_ids).or(Inclamo::CallConversation.where(conversation_id: conversation_ids))
                                  .delete_all
         Inclamo::SlaTimer.where(conversation_id: conversation_ids).delete_all
+        Inclamo::MarketplaceThread.forget!(marketplace_dialogs(account_id, conversation_ids, contact_inbox_ids))
         actions = Inclamo::OrderAction.where(account_id: account_id)
         actions.where(conversation_id: conversation_ids).or(actions.where(order_id: listed_orders)).delete_all
+      end
+
+      # The shopper's dialogs on marketplaces: those of the conversations, and
+      # those that have none now. A buyer's contact inbox is named by the
+      # platform's number of the buyer.
+      def marketplace_dialogs(account_id, conversation_ids, contact_inbox_ids)
+        threads = Inclamo::MarketplaceThread.joins(:connection).where(inclamo_marketplace_connections: { account_id: account_id })
+        buyers = ContactInbox.where(id: contact_inbox_ids)
+                             .where('contact_inboxes.inbox_id = inclamo_marketplace_connections.inbox_id')
+                             .where('contact_inboxes.source_id = inclamo_marketplace_threads.buyer_id')
+        ids = threads.where(conversation_id: conversation_ids).or(threads.where(buyers.arel.exists)).pluck(:id)
+        Inclamo::MarketplaceThread.where(id: ids)
       end
 
       # Shopify's order ids as the request gave them, and as the overlay keeps

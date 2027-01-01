@@ -8,7 +8,9 @@ module Inclamo
     # Chatwoot's own template messages are left out. `channel` is the external
     # channel's own (Inclamo::ExternalChannels), "tiktok_shop" for a TikTok
     # Shop conversation (docs/ai-connector.md §5.5), "whatsapp" for one of a
-    # WhatsApp number (§5.7), else nil.
+    # WhatsApp number (§5.7), else nil. A channel may add facts of its own: a
+    # marketplace's says who is on the other side and what the dialog is about
+    # (§5.8).
     class History
       WHATSAPP = 'whatsapp'
       DEFAULT_LIMIT = 30
@@ -24,6 +26,7 @@ module Inclamo
         {
           id: @conversation.display_id,
           channel: channel,
+          **facts,
           status: @conversation.status,
           inbox_id: @conversation.inbox_id,
           priority: @conversation.priority,
@@ -40,10 +43,19 @@ module Inclamo
       # undelivered message (Inclamo::AiAgentListener) go by the same type.
       # WhatsApp through Twilio is an inbox of another type and has no hand-over.
       def channel
-        external = Inclamo::ExternalChannels.of_conversation(@conversation)
         return external.channel(@conversation) if external
 
         WHATSAPP if @conversation.inbox.channel_type == 'Channel::Whatsapp'
+      end
+
+      def facts
+        external ? Inclamo::ExternalChannels.add(external, :ai_facts, @conversation) : {}
+      end
+
+      def external
+        return @external if defined?(@external)
+
+        @external = Inclamo::ExternalChannels.of_conversation(@conversation)
       end
 
       def public_messages

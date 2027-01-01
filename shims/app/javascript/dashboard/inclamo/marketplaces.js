@@ -4,7 +4,7 @@
 /* global axios */
 import ApiClient from 'dashboard/api/ApiClient';
 import { has, t } from './i18n';
-import { date } from './format';
+import { date, dateTime } from './format';
 
 class MarketplacesAPI extends ApiClient {
   constructor() {
@@ -93,12 +93,16 @@ export const explain = (failure, platform) => {
   return message || t('MARKETPLACES.FAILED');
 };
 
-// Why a shop stopped. The reason is a code of the helpdesk's, as a refusal is.
-// An account that signed in stops for one reason: its access has ended.
+// Why a shop stopped, or what is wrong with one whose reading goes on. The
+// reason is a code of the helpdesk's, as a refusal is, and the same code can
+// ask for something else of the administrator while the shop is connected. An
+// account that signed in stops for one reason: its access has ended.
 export const explainProblem = (connection, platform) => {
-  if (platform?.oauth) return t('MARKETPLACES.SIGN_IN.ENDED', { platform: platform.title });
-  const key = `MARKETPLACES.PROBLEMS.${connection.problem}`;
-  return t(has(key) ? key : 'MARKETPLACES.PROBLEMS.other', { platform: connection.title });
+  if (platform?.oauth && connection.status === 'refused') return t('MARKETPLACES.SIGN_IN.ENDED', { platform: platform.title });
+  const group = `MARKETPLACES.${connection.status === 'connected' ? 'TROUBLE' : 'PROBLEMS'}`;
+  const right = connection.problem_right;
+  const key = [right && `${group}.${connection.problem}_named`, `${group}.${connection.problem}`, `${group}.other`].filter(Boolean).find(has);
+  return t(key, { platform: connection.title, right, time: dateTime(connection.problem_at) });
 };
 
 // The address a sign-in comes back to holds its result and nothing else. What
@@ -133,3 +137,31 @@ export const signInResult = (code, { platform, shop }) => {
     text: t(unnamed ? 'MARKETPLACES.SIGN_IN.ANOTHER_ACCOUNT' : key, { platform: platform || t('MARKETPLACES.FIELDS.platform'), name: shop }),
   };
 };
+
+// What a dialog on a marketplace is about, in one line. Something this version
+// has no word for is called what the platform calls it.
+export const subjectText = ({ title: platform, subject }) => {
+  const { type, id, title } = subject || {};
+  if (!title && !id) return platform;
+  const key = [title && 'TITLE', id && 'ID'].filter(Boolean).map(part => `MARKETPLACES.SUBJECT.${type}.${part}`).find(has);
+  return key ? t(key, { platform, id, title }) : t('MARKETPLACES.SUBJECT.other', { platform, name: title || id });
+};
+
+// Where the platform shows it, or null. The address came from outside, so only
+// an https one is followed; and one without a name would say nothing of where
+// it leads.
+export const subjectLink = subject => {
+  if (!subject?.title && !subject?.id) return null;
+  try {
+    const { protocol, href } = new URL(subject.url);
+    return protocol === 'https:' ? href : null;
+  } catch {
+    return null;
+  }
+};
+
+// Whoever answered in the platform's own cabinet has no name in the helpdesk:
+// such a message says where it was written instead. `attributes` are the
+// message's content attributes as Chatwoot's bubble has them.
+export const writtenOn = attributes =>
+  attributes?.externalEcho && attributes.inclamoWrittenOn ? t('MARKETPLACES.WRITTEN_ON', { platform: attributes.inclamoWrittenOn }) : '';

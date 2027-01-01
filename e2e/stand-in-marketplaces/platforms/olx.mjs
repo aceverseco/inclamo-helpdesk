@@ -659,6 +659,7 @@ function create({ publicUrl, now, env = {} }) {
 
   const control = {
     own,
+    usual: () => Object.assign(settings, usual()),
 
     shops(data) {
       allow(data, ['id', 'name', 'email', 'phone', 'is_business']);

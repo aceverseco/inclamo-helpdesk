@@ -85,12 +85,27 @@ RSpec.describe 'Marketplace connections', type: :request do
       expect(shown.pluck('id')).to eq([stopped.id, gone.id])
       expect(shown.first).to eq(
         'id' => stopped.id, 'platform' => 'prom', 'country' => nil, 'title' => 'Prom.ua', 'name' => 'Stopped Shop',
-        'status' => 'refused',
-        'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json, 'counterpart' => 'buyer',
+        'status' => 'refused', 'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json,
+        'problem_right' => nil, 'problem_dialog' => nil, 'counterpart' => 'buyer',
         'inbox_id' => stopped.inbox_id, 'inbox_name' => stopped.inbox.name, 'credential_expires_on' => '2027-01-31',
         'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil
       )
       expect(shown.last).to include('status' => 'disconnected', 'disconnected_at' => be_present, 'credential_expires_on' => nil)
+    end
+
+    it 'names the right the key of a connected shop lacks, as its cabinet does and in the language of the account' do
+      shop = create(:inclamo_marketplace_connection, :with_inbox, :with_feeds, account: account)
+      shop.feeds.update_all(problem: 'right_missing')
+      shop.note_troubles!
+      right = -> { ask(:get)['connections'].sole.values_at('problem', 'problem_right') }
+
+      expect(right.call).to eq(['right_missing', 'Chat: read and write'])
+      account.update!(locale: 'uk')
+      expect(right.call).to eq(['right_missing', 'Чат: читання та запис'])
+
+      feed = Inclamo::Marketplaces::Values::Feed.new(key: 'prom', seconds: 30)
+      allow(Inclamo::Marketplaces::Adapters::Prom).to receive(:feeds).and_return([feed])
+      expect(right.call).to eq(['right_missing', nil])
     end
 
     it 'keeps the form of a platform taken off the list for the shops that use it' do

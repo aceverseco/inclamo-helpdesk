@@ -233,8 +233,10 @@ the secret on, so every installation files one of its own
 offered.
 
 Taking a marketplace out stops new connections only; the shops connected before
-stay. Read [marketplaces.md](marketplaces.md) first: this version connects shops
-but does not carry their messages yet.
+stay, and go on being read. Read [marketplaces.md](marketplaces.md) first: in this
+version messages come in and replies do not leave yet, so leave it empty on an
+installation people work in. A worker (Sidekiq) reads the shops, and asks more of
+the platforms with every shop: [scaling.md](scaling.md) has the numbers.
 
 ## What the instance does not report
 

@@ -38,10 +38,21 @@ compose up -d postgres redis
 compose up -d --force-recreate stand-in-marketplaces stand-in-agent
 prepared database helpdesk bundle exec rails db:chatwoot_prepare < /dev/null
 prepared seed helpdesk bundle exec rails runner - < "$root/e2e/marketplaces/seed.rb"
+# Shops are read by a job of the worker's schedule. The time it was last queued
+# is forgotten first, so that only a worker that runs now can write it again.
+schedule=cron_job:default:inclamo_marketplace_dispatch_job
+cache() { compose exec -T redis redis-cli "$@" < /dev/null | tr -d '\r'; }
+cache HDEL "$schedule" last_enqueue_time > /dev/null
 compose up -d helpdesk sidekiq helpdesk-unlisted
 
 for service in helpdesk helpdesk-unlisted; do
   compose exec -T "$service" ruby -rnet/http -e '90.times { begin; exit 0 if Net::HTTP.get_response(URI("http://127.0.0.1:3000/api")).code == "200"; rescue StandardError; end; sleep 2 }; exit 1' < /dev/null ||
     { echo "marketplaces: $service did not come up; its log follows" >&2; compose logs --tail 80 "$service" >&2; exit 1; }
+done
+tries=0
+until [ "$(cache HEXISTS "$schedule" last_enqueue_time)" = 1 ]; do
+  tries=$((tries + 1))
+  [ "$tries" -le 60 ] || { echo "marketplaces: sidekiq reads no shops; its log follows" >&2; compose logs --tail 80 sidekiq >&2; exit 1; }
+  sleep 2
 done
 echo "marketplaces: ready"

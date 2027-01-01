@@ -86,10 +86,18 @@ module Inclamo
       end
 
       # The places the lists were read to are forgotten, so the first reading
-      # takes the dialogs as they are now.
+      # takes the dialogs as they are now. Those that were still waiting to be
+      # read are part of the past too, except where somebody wrote after the
+      # moment from which messages are new: they are read at once.
       def start_anew(now)
+        started_at = now - Connect::CLOCK_DIFFERENCE
+        waiting = @connection.threads.waiting
         @connection.feeds.delete_all
-        @connection.assign_attributes(started_at: now - Connect::CLOCK_DIFFERENCE, connected_at: now)
+        # rubocop:disable Rails/SkipsModelValidations
+        waiting.update_all(failures: 0, read_after: nil)
+        waiting.where(last_message_at: nil).or(waiting.where(last_message_at: ...started_at)).update_all('read_marker = seen_marker')
+        # rubocop:enable Rails/SkipsModelValidations
+        @connection.assign_attributes(started_at: started_at, connected_at: now)
       end
     end
   end

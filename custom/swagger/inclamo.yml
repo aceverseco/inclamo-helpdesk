@@ -7144,6 +7144,20 @@ components:
           type: string
           enum: [not_connected, broken, unavailable, refused, limited, no_identifier, none, ambiguous, matched, tiktok_shop, marketplace]
           description: '`tiktok_shop` and `marketplace`: a conversation of TikTok Shop or of a marketplace, whose buyer''s orders are the platform''s; no store customer or order is read for it.'
+        marketplace:
+          type: object
+          description: With `marketplace` only.
+          required: [platform, title, counterpart, subject]
+          properties:
+            platform: {type: string, examples: [prom]}
+            title:
+              type: string
+              description: The platform's name for people.
+              examples: [Prom.ua]
+            counterpart:
+              $ref: '#/components/schemas/MarketplaceCounterpart'
+            subject:
+              $ref: '#/components/schemas/MarketplaceSubject'
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -7834,8 +7848,14 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          enum: [tiktok_shop, whatsapp, null]
-          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), otherwise null.'
+          examples: [tiktok_shop, whatsapp, prom, null]
+          description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
+        counterpart:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceCounterpart'
+        subject:
+          description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
+          $ref: '#/components/schemas/MarketplaceSubject'
         status:
           type: string
         inbox_id:
@@ -8125,7 +8145,7 @@ components:
       description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, country, status, problem, problem_at, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_right, problem_dialog, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8146,8 +8166,28 @@ components:
           description: '`refused` when the platform stopped taking the key, `disconnected` by an administrator.'
         problem:
           type: ['string', 'null']
-          description: Why messages do not come in, a short code (for example `key_refused`, `right_missing`); null while they do.
-        problem_at: {type: ['string', 'null'], format: date-time}
+          description: |
+            A short code, or null while nothing is wrong. Of a shop that was
+            stopped (`status` is `refused`): `key_refused`, or
+            `connected_elsewhere` when another connection turned out to be of
+            the same shop. Of a connected shop, whose messages go on being read,
+            the worst of `right_missing`, `no_answer`, `other`,
+            `dialog_unreadable` (the platform does not give one dialog, or a
+            message of it cannot be filed yet) and `message_passed_over` (a
+            message could not be filed in three tries; a line in its
+            conversation says so). It goes away with the trouble; the last one
+            when its conversation is resolved or deleted, and after a week.
+        problem_at:
+          type: ['string', 'null']
+          format: date-time
+          description: Since when.
+        problem_right:
+          type: ['string', 'null']
+          description: The right the key lacks, with `right_missing` of a connected shop, as the platform's cabinet calls it and in the account's language; null where it is not known, and with every other problem.
+          examples: ["Chat: read and write"]
+        problem_dialog:
+          type: ['integer', 'null']
+          description: The display id of the conversation concerned, with `dialog_unreadable` and `message_passed_over`; null where the dialog has none yet, and with every other problem.
         counterpart:
           $ref: '#/components/schemas/MarketplaceCounterpart'
         inbox_id: {type: ['integer', 'null']}
@@ -8160,6 +8200,19 @@ components:
           type: ['string', 'null']
           format: date-time
           description: When the platform last answered a call with the shop's key.
+    MarketplaceSubject:
+      type: ['object', 'null']
+      description: What a dialog on a marketplace is about; null where the platform names nothing.
+      required: [type, id, title, url]
+      properties:
+        type: {type: string, enum: [order, product, advert, ticket]}
+        id:
+          type: ['string', 'null']
+          description: The platform's number of it.
+        title: {type: ['string', 'null']}
+        url:
+          type: ['string', 'null']
+          description: Its page in the shop's cabinet, where the platform has an address for it.
     MarketplaceRefusal:
       type: object
       required: [error, message]

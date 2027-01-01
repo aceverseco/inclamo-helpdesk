@@ -45,7 +45,7 @@ module Inclamo
         return unless HumanReply.match?(message)
 
         timer = Inclamo::SlaTimer.find_by(conversation_id: message.conversation_id, stopped_at: nil, first_response_at: nil)
-        reached!(timer, 'first_response', message.created_at) if timer
+        reached!(timer, 'first_response', message.created_at) if timer && !of_the_past?(message, message.conversation)
       end
 
       def resolved!(conversation, at)
@@ -127,7 +127,16 @@ module Inclamo
       end
 
       def first_human_reply(conversation)
-        conversation.messages.outgoing.where(private: false).reorder(:created_at, :id).find { |message| HumanReply.match?(message) }
+        replies = conversation.messages.outgoing.where(private: false).reorder(:created_at, :id)
+        replies.find { |message| HumanReply.match?(message) && !of_the_past?(message, conversation) }
+      end
+
+      # A conversation of a marketplace has the time of the message that opens it,
+      # and may show the dialog's past above that: an answer there was given to an
+      # earlier question. In any other channel a conversation has our own time, and
+      # an answer the shop gave on the platform, with the platform's, may be older.
+      def of_the_past?(message, conversation)
+        message.created_at < conversation.created_at && ExternalChannels.answers_read_later?(conversation.inbox)
       end
 
       # A new timer takes what the conversation already shows: a human reply,
