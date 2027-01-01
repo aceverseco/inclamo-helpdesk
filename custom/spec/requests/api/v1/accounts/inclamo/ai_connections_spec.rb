@@ -25,11 +25,20 @@ RSpec.describe 'Inclamo AI agent connection API', type: :request do
     get path, headers: admin.create_new_auth_token, as: :json
 
     expect(response).to have_http_status(:ok)
-    expect(body).to include('connected' => false, 'state' => 'never_connected', 'connection' => nil, 'encryption_configured' => true)
+    expect(body).to include('connected' => false, 'state' => 'never_connected', 'connection' => nil, 'encryption_configured' => true,
+                            'website_account' => false)
     expect(body['get_agent_url']).to start_with('https://')
     inboxes = body['inboxes'].index_by { |inbox| inbox['id'] }
     expect(inboxes[website.id]).to include('selectable' => true, 'other_bot' => nil, 'connected' => false)
     expect(inboxes[email.id]).to include('selectable' => false, 'other_bot' => 'Agent Bot')
+  end
+
+  it 'says that an account is one of a website, whose page shows the site and the articles too' do
+    Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
+
+    get path, headers: admin.create_new_auth_token, as: :json
+
+    expect(body).to include('website_account' => true)
   end
 
   it 'connects with a code and answers the connection, never the token or the secret' do

@@ -248,6 +248,10 @@ en:
         refused_personas_without_message: The AI service refused to read or change the personas.
         personas_unsupported: This AI agent does not support personas.
         invalid_personas: Name one agent and the personas to switch on or off.
+        no_website_account: This account was not made for a website.
+        no_site: The website chat names no site to move.
+        move_not_now: The site is being moved, or was moved as often as it can be for now.
+        invalid_help_center: Say whether the help center is open.
     ai_calls:
       unknown_caller: Unknown caller
       website_visitor: Website visitor
