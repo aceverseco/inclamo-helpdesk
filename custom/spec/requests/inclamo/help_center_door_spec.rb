@@ -3,11 +3,13 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/site_pages')
 require Rails.root.join('custom/spec/support/website_accounts_not_migrated')
+require Rails.root.join('custom/spec/support/pages_without_scripts')
 
 # Who is let into a help center from outside (Inclamo::HelpCenterDoor): every
 # public address of it, here and on a domain of its own.
 RSpec.describe 'The door of a help center', type: :request do
   include_context 'with app provisioning'
+  include_context 'with pages without scripts'
   include SitePages
 
   words = 'We deliver on weekdays'
@@ -33,8 +35,6 @@ RSpec.describe 'The door of a help center', type: :request do
   let(:article) { add_article(own) }
 
   before do
-    # The pages are drawn from built assets, which a test environment does not have.
-    allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" }
     # What is not found is answered as in production, not with a developer's page.
     allow(Rails.application).to receive(:env_config)
       .and_return(Rails.application.env_config.merge('action_dispatch.show_detailed_exceptions' => false))

@@ -4,6 +4,7 @@ require 'rails_helper'
 require Rails.root.join('custom/spec/support/ai_service_stubs')
 require Rails.root.join('custom/spec/support/website_account_notices')
 require Rails.root.join('custom/spec/support/site_pages')
+require Rails.root.join('custom/spec/support/pages_without_scripts')
 
 # The page of the AI agent of an account of a website: what it is given, and what a
 # person does there. The facts themselves are in website_agent_page_spec.rb.
@@ -95,11 +96,9 @@ RSpec.describe 'Inclamo AI agent of an account of a website', type: :request do
   end
 
   describe 'the switch of the help center' do
-    before do
-      # The public pages are drawn from built assets, which a test environment does not have.
-      allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" }
-      host! URI.parse(ProvisioningRequests::HELPDESK_URL).host
-    end
+    include_context 'with pages without scripts'
+
+    before { host! URI.parse(ProvisioningRequests::HELPDESK_URL).host }
 
     it 'opens it to everybody and closes it again' do
       article = create(:article, account: account, portal: own, author: person)

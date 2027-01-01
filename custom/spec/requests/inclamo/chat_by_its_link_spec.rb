@@ -3,17 +3,17 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/provisioning_requests')
 require Rails.root.join('custom/spec/support/site_pages')
+require Rails.root.join('custom/spec/support/pages_without_scripts')
 
 # The chat of a website account opened by its own link (capability
 # website-account-agent-connection): the visitor is found again in the same
 # browser, and a chat in a site's frame is as it was.
 RSpec.describe 'A chat opened by its link', type: :request do
   include_context 'with app provisioning'
+  include_context 'with pages without scripts'
   include SitePages
 
   let(:channel) { account_with_site(website_url: nil).inboxes.sole.channel }
-
-  before { allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" } }
 
   # Opens the widget's page as a browser does for `as`; the visitor it is given.
   def open_chat(as: 'document', of: channel, **params)

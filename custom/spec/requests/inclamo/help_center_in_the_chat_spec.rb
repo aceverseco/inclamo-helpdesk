@@ -2,11 +2,13 @@
 
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/site_pages')
+require Rails.root.join('custom/spec/support/pages_without_scripts')
 
 # What a visitor's page is told of the help center attached to the chat's inbox
 # (Inclamo::HelpCenterDoor::Widget): nothing while it is closed.
 RSpec.describe 'A help center attached to the website chat', type: :request do
   include_context 'with app provisioning'
+  include_context 'with pages without scripts'
   include SitePages
 
   let(:account) { account_with_site }
@@ -14,11 +16,7 @@ RSpec.describe 'A help center attached to the website chat', type: :request do
   let(:inbox) { account.inboxes.sole }
   let(:article) { create(:article, portal: own, account: account, author: account.administrators.first, title: 'Delivery') }
 
-  before do
-    # The page is drawn from built assets, which a test environment does not have.
-    allow(ViteRuby.instance.manifest).to receive(:path_for) { |name, **| "/vite-test/#{name}" }
-    attach(own, article)
-  end
+  before { attach(own, article) }
 
   # As an administrator does on the chat's settings: the help center, and a link
   # to one of its articles among the chat's.
