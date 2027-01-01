@@ -118,7 +118,10 @@ module Inclamo
       # nil when the app says nothing of it that reads.
       def agent
         said = part('agent')
-        { state: said['state'], until: moment(said['until']) } if said && AGENT_STATES.include?(said['state'])
+        return unless said && AGENT_STATES.include?(said['state'])
+
+        read = { state: said['state'], until: moment(said['until']) }
+        read unless read[:state] == 'paused' && read[:until].nil?
       end
 
       # What is used of the month, and of how much; nil as above.

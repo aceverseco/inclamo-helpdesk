@@ -6,8 +6,8 @@
 # center they are in is open to everybody, and connecting the agent again that a
 # person disconnected.
 #
-# Only opening the page asks the store app. What a person does there is answered
-# with what the app said within the last minute.
+# Every answer holds all the facts, so the store app is asked for its side when it
+# was not within the last minute.
 class Api::V1::Accounts::Inclamo::WebsiteAgentsController < Api::V1::Accounts::BaseController
   before_action :require_administrator, :require_website_account
 
@@ -15,16 +15,16 @@ class Api::V1::Accounts::Inclamo::WebsiteAgentsController < Api::V1::Accounts::B
                    busy: :conflict, not_answered: :bad_gateway }.freeze
 
   def show
-    render json: facts(question.answer)
+    render json: facts
   end
 
   # POST: the site is to be moved into articles again. The app is told with the
   # notices' next run.
   def move
-    return refuse(:no_site) unless page(nil).site
+    return refuse(:no_site) unless page.site
     return refuse(:move_not_now) unless ::Inclamo::SiteMove.of(Current.account).ask(Current.user)
 
-    render json: facts(question.kept)
+    render json: facts
   end
 
   # PUT { open: true | false }
@@ -34,7 +34,7 @@ class Api::V1::Accounts::Inclamo::WebsiteAgentsController < Api::V1::Accounts::B
 
     ::Inclamo::SiteMove.of(Current.account).help_center.update!(archived: !open)
     Rails.logger.info("[inclamo] the help center of account #{Current.account.id} was #{open ? 'opened' : 'closed'} by user #{Current.user.id}")
-    render json: facts(question.kept)
+    render json: facts
   end
 
   # POST: the app is to connect the agent again, within ten minutes.
@@ -42,7 +42,7 @@ class Api::V1::Accounts::Inclamo::WebsiteAgentsController < Api::V1::Accounts::B
     raise ::Inclamo::Ai::Error::AlreadyConnected unless ::Inclamo::AiConnection.find_by(account_id: Current.account.id)&.disconnected?
 
     question.connect_again
-    render json: facts(question.kept)
+    render json: facts
   rescue ::Inclamo::Ai::Error => e
     refuse(e.code)
   end
@@ -53,12 +53,12 @@ class Api::V1::Accounts::Inclamo::WebsiteAgentsController < Api::V1::Accounts::B
     @question ||= ::Inclamo::WebsiteAccountNotices::Question.new(Current.account)
   end
 
-  def page(app)
-    ::Inclamo::WebsiteAgentPage.new(Current.account, app: app, connect_asked_at: question.connect_asked_at)
+  def page(**app)
+    ::Inclamo::WebsiteAgentPage.new(Current.account, **app)
   end
 
-  def facts(app)
-    page(app).facts
+  def facts
+    page(app: question.answer, connect_asked_at: question.connect_asked_at).facts
   end
 
   def require_administrator

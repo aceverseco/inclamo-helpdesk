@@ -55,14 +55,17 @@ RSpec.describe 'Inclamo AI agent of an account of a website', type: :request do
   end
 
   describe 'the button that moves the site' do
-    it 'makes a wish of this person, which the app is told of, and asks the app nothing now' do
+    it 'makes a wish of this person, which the app is told of, and answers all the facts' do
       move_site(account, [page('/a')])
+      run
+      ask(:get)
 
-      expect(ask(:post, '/move')).to include('move' => { 'state' => 'reading' }, 'status' => nil)
+      expect(ask(:post, '/move')).to include('move' => { 'state' => 'reading' }, 'status' => 'starting', 'allowance' => month)
 
       expect(response).to have_http_status(:ok)
       expect(move_of(account)).to have_attributes(waiting?: true, asked_by: person)
-      expect(questions).to be_empty
+      expect(questions.size).to eq(1)
+      travel(2.minutes)
       run
       expect(said.last.second['move_site']).to eq(move_of(account).asked_at.utc.iso8601)
     end

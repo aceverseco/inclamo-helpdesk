@@ -187,10 +187,9 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
 
     it 'are none where the app does not say them, or not in words of the contract' do
       [{}, { agent: nil, allowance: nil }, { agent: 'answers', allowance: 12 }, { agent: { state: 'on' }, allowance: { tickets: month[:tickets] } },
-       { agent: {}, allowance: { **month, voice_minutes: { used: '7', of: 30 } } }].each do |fields|
+       { agent: { state: 'paused', until: 'soon' }, allowance: { **month, voice_minutes: { used: '7', of: 30 } } }].each do |fields|
         expect([said(**fields).agent, said(**fields).allowance]).to eq([nil, nil]), fields.inspect
       end
-      expect(said(agent: { state: 'paused', until: 'soon' }).agent).to eq(state: 'paused', until: nil)
       refused = reading(answer(503, agent: { 'state' => 'answers' }))
       expect(refused.agent).to be_nil
     end
