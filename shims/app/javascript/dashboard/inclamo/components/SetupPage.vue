@@ -28,6 +28,10 @@ const known = useWithoutStore();
 const withoutStore = computed(() => page.value ? page.value.without_store === true : known.value);
 // Its website chat is on no site of its own: it is given by its link.
 const withoutSite = computed(() => Boolean(page.value?.website && !page.value.website.address));
+const intro = computed(() => {
+  if (withoutSite.value) return 'SETUP.WEBSITE.INTRO_NO_SITE';
+  return withoutStore.value ? 'SETUP.WEBSITE.INTRO' : 'SETUP.INTRO';
+});
 const steps = computed(() => withoutStore.value ? STEPS_WITHOUT_STORE : STEPS);
 const step = computed(() => steps.value.includes(route.query.step) ? route.query.step : steps.value[0]);
 const accountPath = computed(() => `/app/accounts/${route.params.accountId}`);
@@ -60,7 +64,7 @@ onMounted(load);
 
 <template>
   <SettingsLayout :is-loading="loading" :loading-message="t('SETUP.LOADING')">
-    <template #header><BaseSettingsHeader :title="t('SETUP.TITLE')" :description="t(withoutStore ? 'SETUP.WEBSITE.INTRO' : 'SETUP.INTRO')" /></template>
+    <template #header><BaseSettingsHeader :title="t('SETUP.TITLE')" :description="t(intro)" /></template>
     <template #body>
       <div class="flex flex-col gap-5 text-sm text-n-slate-12" data-testid="inclamo-setup">
         <p v-if="error" role="alert" class="text-n-ruby-11" data-testid="inclamo-setup-error">{{ error }}</p>

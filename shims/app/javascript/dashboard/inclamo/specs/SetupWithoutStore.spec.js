@@ -92,6 +92,7 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     const none = without({ website: { ...website, address: null } });
     await open(none);
 
+    expect(find('intro').text()).toBe(SETUP.WEBSITE.INTRO_NO_SITE);
     expect(find('chat-link').text()).toBe(`${window.location.origin}/widget?website_token=website-token-1`);
     expect(find('setup-website').text()).toContain(words.WEBSITE_WIDGET.CHAT_LINK);
     expect(find('chat-code').exists()).toBe(false);

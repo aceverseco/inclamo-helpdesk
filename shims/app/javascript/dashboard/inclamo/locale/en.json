@@ -1140,6 +1140,7 @@
     "CONNECT_APP": "Connect through the Inclamo app",
     "WEBSITE": {
       "INTRO": "Put the chat on your website, add your channels and invite your team. You can return to these settings at any time.",
+      "INTRO_NO_SITE": "Share the link of your chat, add your channels and invite your team. You can return to these settings at any time.",
       "CODE": "Paste this code before the closing </body> tag on every page of {address}. If someone else looks after your website, send it to them.",
       "NOT_CHECKED": "We do not check your website. Open it after you paste the code and send a message from the chat.",
       "CHANGE_ADDRESS": "Change the address",
