@@ -115,6 +115,25 @@ RSpec.describe 'The door of a help center', type: :request do
     expect { visit(pages['the picture that counts readers']) }.to change { article.reload.views.to_i }.by(1)
   end
 
+  # There Chatwoot serves the help center of the domain, whichever one the
+  # address names.
+  it 'is asked on the domain of a closed one under any other name too' do
+    article
+    own.update!(custom_domain: domain)
+    host! domain
+    ['no-such-help-center', create(:portal).slug].each do |slug|
+      %W[/hc/#{slug}/en /hc/#{slug}/en/articles.json /hc/#{slug}/articles/#{article.slug}].each do |path|
+        own.update!(archived: true)
+        get path
+        expect_shut
+
+        open_up
+        get path
+        expect(response).to have_http_status(:ok)
+      end
+    end
+  end
+
   describe 'the first page of a domain' do
     before do
       article
@@ -186,8 +205,7 @@ RSpec.describe 'The door of a help center', type: :request do
 
   # How it was made is what counts, not what is connected to it later.
   it 'stands where it stood after the account connected a store by hand' do
-    Inclamo::ShopifyConnection.create!(account: account, shop_domain: 'by-hand.myshopify.com', access_token: 'token-for-specs',
-                                       auth_kind: 'legacy_token', api_version: '2026-10')
+    create(:inclamo_shopify_connection, account: account)
     visit(pages['an article'])
     expect_shut
 
