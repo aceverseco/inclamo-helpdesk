@@ -20,7 +20,7 @@
 // with where they are covered, in the coverage checker.
 import { test, expect } from '@playwright/test';
 import { storeApp, storefrontUrl, unprovisionedUrl, signInWith, setPassword, personApi } from '../lib/app.mjs';
-import { eventually, signIn, manageTab } from '../lib/helpdesk.mjs';
+import { eventually, signIn, manageTab, chooseQueue } from '../lib/helpdesk.mjs';
 import { storeBrowser, pngBytes } from '../lib/website.mjs';
 
 test.use(storeBrowser);
@@ -515,6 +515,41 @@ test.describe("Data-request tickets and erasure tickets are the administrators'"
     expect(JSON.stringify(told)).not.toContain(ann.email);
     expect(JSON.stringify(told)).not.toContain(ann.phone);
     expect(await ticketNotifications(made.kai, maple.accountId, ticket)).toEqual([]);
+  });
+
+  test('From one ticket to another', async ({ page }) => {
+    const { maple } = made;
+    const tim = await shopperIn(maple, 'tim', 1);
+    expect((await storeApp.shopperErasure(maple.domain, { shopper: { email: tim.email } })).body.state).toBe('waiting');
+    const first = await newestTicket(maple);
+    const una = await shopperIn(maple, 'una', 1);
+    expect((await storeApp.shopperErasure(maple.domain, { shopper: { email: una.email } })).body.state).toBe('waiting');
+    const second = await newestTicket(maple);
+    // Tickets look alike in the list: a note tells the second one.
+    expect((await maple.account.post(`/conversations/${second.id}/messages`, { content: 'The second ticket', private: true, message_type: 'outgoing' })).status).toBe(200);
+    const section = await openTicket(page, maple, first);
+    await expect(section.getByTestId('inclamo-shopper-request-email')).toContainText(tim.email);
+    let release;
+    const released = new Promise(resolve => { release = resolve; });
+    await page.route(`**/inclamo/shopper_requests/${requestIdOf(second)}`, async route => {
+      await released;
+      await route.continue();
+    }, { times: 1 });
+
+    await chooseQueue(page, 'all');
+    await page.getByText('The second ticket').first().click();
+    await page.waitForURL(new RegExp(`/conversations/${second.id}`), { timeout: 30_000 });
+    await expect(section.getByTestId('inclamo-shopper-request-email')).toHaveCount(0);
+    await expect(section.getByTestId('inclamo-shopper-request-delete')).toHaveCount(0);
+    release();
+    await expect(section.getByTestId('inclamo-shopper-request-email')).toContainText(una.email, { timeout: 30_000 });
+    await section.getByTestId('inclamo-shopper-request-delete').click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(section.getByTestId('inclamo-shopper-request-done')).toBeVisible({ timeout: 30_000 });
+
+    expect((await card(maple, second)).body.state).toBe('done');
+    // The first shopper's request stands; the helpdesk deletes it on its own date.
+    expect((await card(maple, first)).body.done?.by).not.toBe('team');
   });
 });
 

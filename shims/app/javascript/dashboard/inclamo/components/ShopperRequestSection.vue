@@ -40,21 +40,33 @@ const errorText = error => {
   return ['forbidden', 'wrong_state', 'reason_missing', 'not_done'].includes(code) ? t(`SHOPPER_REQUEST.ERRORS.${code}`) : t('SHOPPER_REQUEST.ERRORS.failed');
 };
 
+// An answer about a request that is no longer the one on screen is dropped.
 const load = async () => {
-  if (!requestId.value) return;
+  const id = requestId.value;
+  if (!id) return;
   loading.value = true;
   failed.value = '';
   try {
-    const { data } = await shopperRequestsApi.read(requestId.value);
-    card.value = data;
+    const { data } = await shopperRequestsApi.read(id);
+    if (id === requestId.value) card.value = data;
   } catch (error) {
-    failed.value = errorText(error);
+    if (id === requestId.value) failed.value = errorText(error);
   } finally {
-    loading.value = false;
+    if (id === requestId.value) loading.value = false;
   }
 };
 
-watch(requestId, () => load(), { immediate: true });
+// Another ticket: nothing of the shopper shown before stays on screen.
+watch(
+  requestId,
+  () => {
+    card.value = null;
+    message.value = '';
+    Object.values(dialogs).forEach(dialog => dialog.value?.close());
+    load();
+  },
+  { immediate: true }
+);
 
 const erasure = computed(() => card.value?.kind === 'shopper_erasure');
 const done = computed(() => card.value?.state === 'done');
@@ -85,16 +97,20 @@ const open = action => {
   dialogs[action].value?.open();
 };
 
+// Acts on the request whose card is shown.
 const act = async (action, payload = {}) => {
-  if (busy.value) return;
+  const id = card.value?.id;
+  if (!id || busy.value) return;
   if (action === 'hold' && !reason.value.trim()) return;
   busy.value = true;
   message.value = '';
   try {
-    const { data } = await shopperRequestsApi.act(requestId.value, action, payload);
+    const { data } = await shopperRequestsApi.act(id, action, payload);
+    if (id !== requestId.value) return;
     card.value = data;
     dialogs[action].value?.close();
   } catch (error) {
+    if (id !== requestId.value) return;
     message.value = errorText(error);
     if (error?.response?.data?.error === 'wrong_state') load();
   } finally {
