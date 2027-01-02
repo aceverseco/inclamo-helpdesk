@@ -357,7 +357,9 @@ The headers, the signature, the bodies, the answers, the errors and the time lim
 
 - only for a website account; any other, a store's included, is `404 no_account`;
 - a new connection is attached to every website inbox of the account without another bot; none is no error, `inbox_ids` is
-  empty then.
+  empty then;
+- while the account has no store, the bot of a new connection is named "Automated assistant" («Автоматичний помічник» where
+  the account's language is Ukrainian): visitors read the name beside the agent's replies. A store's is "AI agent".
 
 When the inbox the agent stands in is deleted and made anew, the helpdesk itself gives the new one to the agent, by the
 change of inboxes of the AI connector, and the app does nothing for it.

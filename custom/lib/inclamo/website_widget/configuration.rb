@@ -83,7 +83,8 @@ class Inclamo::WebsiteWidget::Configuration
       enabledFeatures: channel.selected_feature_flags, enabledLanguages: I18n.available_locales.map { |locale| { iso_639_1_code: locale.to_s } },
       replyTime: channel.reply_time, preChatFormEnabled: channel.pre_chat_form_enabled, preChatFormOptions: channel.pre_chat_form_options,
       workingHoursEnabled: false, workingHours: [], timezone: @inbox.timezone, utcOffset: '+00:00',
-      allowMessagesAfterResolved: @inbox.allow_messages_after_resolved, disableBranding: false, portal: nil
+      allowMessagesAfterResolved: @inbox.allow_messages_after_resolved, disableBranding: false, portal: nil,
+      withoutStore: Inclamo::WithoutStore.account?(@inbox.account_id)
     }
   end
 

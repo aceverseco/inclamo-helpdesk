@@ -82,7 +82,22 @@ RSpec.describe 'App agent connection: an account of a website', type: :request d
     expect(registered_inbox_ids(registration)).to eq([chat_ids.first, second.id])
     expect([taken, email].map { |inbox| inbox.reload.agent_bot&.id == record.agent_bot_id }).to eq([false, false])
     expect(record).to have_attributes(connected_via: 'app', connected_by: nil)
+    expect(AgentBot.find(record.agent_bot_id).name).to eq('Automated assistant')
     expect(events).to eq([['agent_connected', account.id, nil]])
+  end
+
+  # Beside every reply, in the chat and in the helpdesk.
+  it 'is named an automated assistant in the account\'s language, while the account has no store' do
+    stub_ai_registration
+    store = account_with_site
+    account.update!(locale: 'uk')
+    create(:inclamo_shopify_connection, account: store)
+
+    [account, store].each { |owner| connect(owner) }
+
+    names = [account, store].map { |owner| AgentBot.find(connection_of(owner).agent_bot_id).slice(:name, :description).values }
+    expect(names).to eq([['Автоматичний помічник', 'Першим відповідає відвідувачам і передає розмови команді. Керування на сторінці «ШІ-агент».'],
+                         ['AI agent', 'Answers shoppers first and hands conversations over to the team. Managed on the AI agent page.']])
   end
 
   it 'is connected in none when there is none, which is no error' do

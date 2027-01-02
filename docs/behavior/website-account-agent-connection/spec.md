@@ -118,7 +118,7 @@ A move SHALL write to an article only while its live title and text are the ones
 
 ### Requirement: The app connects the agent of a website account
 
-The app SHALL be able to connect, read and disconnect the agent of a website account by the account's id, with the signature and the answers that hold for a store. A new connection SHALL be attached to the account's website inboxes without another bot. When a website inbox is made, or the one the agent stood in is deleted, and the agent then stands in none, the helpdesk SHALL give it those without another bot by itself and tell the app first. An agent a person disconnected SHALL be connected again only when an administrator asks for it. An account that is no website account SHALL be answered `404 no_account`.
+The app SHALL be able to connect, read and disconnect the agent of a website account by the account's id, with the signature and the answers that hold for a store. A new connection SHALL be attached to the account's website inboxes without another bot. While the account has no store, the agent of a new connection SHALL be named "Automated assistant" beside its replies, «Автоматичний помічник» in an account whose language is Ukrainian. When a website inbox is made, or the one the agent stood in is deleted, and the agent then stands in none, the helpdesk SHALL give it those without another bot by itself and tell the app first. An agent a person disconnected SHALL be connected again only when an administrator asks for it. An account that is no website account SHALL be answered `404 no_account`.
 
 #### Scenario: The only inbox is made anew
 

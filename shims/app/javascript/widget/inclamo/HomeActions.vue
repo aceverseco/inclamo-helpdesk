@@ -4,7 +4,7 @@ import { useStore } from 'vuex';
 import { useRouter } from 'vue-router';
 import { IFrameHelper } from 'widget/helpers/utils';
 import { PERSONA_ATTRIBUTE, personaOf, selectStarter } from './starters';
-import { useWidgetWords } from './i18n';
+import { answeredByAssistant, useWidgetWords } from './i18n';
 import { orbColorOf } from './orbColor';
 
 const store = useStore();
@@ -171,7 +171,11 @@ function openLink(entry) {
       <span class="voice-words">
         <span class="voice-title">{{ t('INCLAMO_VOICE.TALK') }}</span>
         <span id="inclamo-voice-hint" class="voice-hint">
-          {{ t('INCLAMO_VOICE.TALK_HINT') }}
+          {{
+            answeredByAssistant()
+              ? t('INCLAMO_VOICE.TALK_HINT_ASSISTANT')
+              : t('INCLAMO_VOICE.TALK_HINT')
+          }}
         </span>
       </span>
       <span aria-hidden="true" class="voice-wave"> <i /><i /><i /><i /> </span>

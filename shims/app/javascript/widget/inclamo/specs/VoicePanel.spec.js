@@ -159,7 +159,10 @@ beforeEach(() => {
     return { data: session };
   });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  delete window.chatwootWebChannel;
+});
 
 describe('Voice panel of the widget', () => {
   it('asks its helpdesk for a session, joins it, and only then turns the microphone on', async () => {
@@ -208,6 +211,14 @@ describe('Voice panel of the widget', () => {
     expect(fake.state.calls.map(call => call[0])).toContain('microphone');
     expect(shownAtMicrophone).toContain(AI_LINE);
     expect(text(wrapper)).toContain(AI_LINE);
+  });
+
+  it('names an automated assistant on the site of an account without a store', () => {
+    window.chatwootWebChannel = { withoutStore: true };
+    const said = () => mount(VoicePanel).find('.inclamo-voice-ai').text();
+    expect(said()).toBe("You're talking to an automated assistant.");
+    i18n.global.locale.value = 'uk';
+    expect(said()).toBe('Ви розмовляєте з автоматичним помічником.');
   });
 
   it('says the microphone is blocked when the browser refuses it, and leaves the call', async () => {
@@ -511,7 +522,7 @@ describe('Voice panel of the widget', () => {
     i18n.global.locale.value = 'uk';
     const live = mount(VoicePanel);
     expect(live.find('.inclamo-voice-ai').text()).toBe(
-      'Ви розмовляєте з ШІ-агентом.'
+      'Ви розмовляєте із ШІ-агентом.'
     );
     await flushPromises();
     live.unmount();

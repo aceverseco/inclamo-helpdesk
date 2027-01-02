@@ -2,8 +2,10 @@
   "INCLAMO_VOICE": {
     "TALK": "Talk to us",
     "TALK_HINT": "Voice call with our AI agent",
+    "TALK_HINT_ASSISTANT": "Voice call with our automated assistant",
     "PANEL": "Voice call",
     "AI_AGENT": "You're talking to an AI agent.",
+    "ASSISTANT": "You're talking to an automated assistant.",
     "CONNECTING": "Connecting…",
     "LISTENING": "Listening…",
     "SPEAKING": "Speaking…",

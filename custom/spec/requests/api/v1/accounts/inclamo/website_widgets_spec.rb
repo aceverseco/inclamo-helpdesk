@@ -48,6 +48,24 @@ RSpec.describe 'Website widget configuration', type: :request do
     end
   end
 
+  it 'tells the widget whether the account has no store, whose visitors an automated assistant answers' do
+    page = lambda do
+      get '/widget', params: { website_token: inbox.channel.website_token }
+      response.body
+    end
+    expect(page.call).to include('withoutStore: false,')
+
+    Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
+    expect(page.call).to include('withoutStore: true,')
+  end
+
+  it 'tells the preview the same' do
+    expect(read_config.dig('channel', 'withoutStore')).to be(false)
+
+    Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
+    expect(read_config.dig('channel', 'withoutStore')).to be(true)
+  end
+
   it 'publishes shared native and launcher settings, and rejects stale saves' do
     config = read_config
     config['settings']['position'] = 'left'

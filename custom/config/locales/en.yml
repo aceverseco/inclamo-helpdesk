@@ -232,6 +232,9 @@ en:
     ai_connection:
       bot_name: AI agent
       bot_description: Answers shoppers first and hands conversations over to the team. Managed on the AI agent page.
+      # The same of an account without a store.
+      assistant_name: Automated assistant
+      assistant_description: Answers visitors first and hands conversations over to the team. Managed on the AI agent page.
       errors:
         forbidden: Only an administrator can manage the AI agent.
         encryption_not_configured: Encryption must be configured on this installation before the AI agent can be connected.
