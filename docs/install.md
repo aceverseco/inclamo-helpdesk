@@ -159,6 +159,23 @@ nobody can create an account by signing up, unless you open the
 [sign-up page](app-provisioning-setup.md#sign-up-on-the-website) of a helpdesk that works
 with a store app: further people are invited by an administrator.
 
+### The mark under the chat
+
+"Powered by" under the website chat and under a satisfaction survey leads to the
+instance's own address, `https://<domain>`. That is written once, when the install
+makes the database. To lead people to another page of yours, such as your website,
+open `https://<domain>/super_admin/installation_configs` as the first administrator and
+change `WIDGET_BRAND_URL`. It counts from the next page load, and no upgrade changes it.
+
+An instance made by an earlier release keeps the address it has, and its console does
+not list the setting. Name yours with one command, after which the console lists it:
+
+```sh
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec rails bundle exec rails runner \
+  'InstallationConfig.find_by!(name: "WIDGET_BRAND_URL").update!(value: "https://example.com", locked: false)'
+```
+
 ## Mail
 
 The instance sends all its mail (invitations, password resets, notifications)

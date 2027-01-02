@@ -73,6 +73,20 @@ After installation, the first visit SHALL open the onboarding page, which create
 - **WHEN** someone who has no user opens the sign-up page of the instance
 - **THEN** no account can be created
 
+### Requirement: The mark under the chat leads to the operator
+
+The mark under the website chat ("Powered by") of a new instance SHALL lead to the instance's own address. The operator SHALL be able to name another address in the super-admin console. An address the instance already has SHALL NOT be changed by an upgrade.
+
+#### Scenario: The mark of a new instance
+
+- **WHEN** a visitor opens a website chat of an instance whose operator named no address for the mark
+- **THEN** the mark leads to the instance's domain
+
+#### Scenario: The operator names another address
+
+- **WHEN** the operator saves another address for the mark in the super-admin console and the database is then prepared again, as every upgrade does
+- **THEN** the mark leads to the address the operator named
+
 ### Requirement: Mail leaves the instance
 
 The instance SHALL send its mail (invitations, password resets, notifications) through the configured SMTP server, from the configured sender address, with links to the instance's domain.

@@ -119,6 +119,10 @@ On a site the widget's script keeps the visitor's token in a cookie of the site.
 
 Opened by its link the chat offers no voice: the AI service is asked for a session only from a page of the inbox's own site.
 
+### The mark under the chat
+
+"Powered by" and the installation's name stand under every chat and under a satisfaction survey, and lead to the address in `WIDGET_BRAND_URL`, a setting in the database. A new installation starts with the helpdesk's own address there. How the operator names another is in [install.md](install.md#the-mark-under-the-chat).
+
 ### Setup without a store
 
 An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that. An account without a website gets [the chat's link](#the-chats-own-link) in place of the code and the address; the code is under **Installation** as for everybody.
