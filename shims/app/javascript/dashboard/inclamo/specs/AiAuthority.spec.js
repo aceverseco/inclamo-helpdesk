@@ -66,6 +66,20 @@ it('disables approval for missing rights and expired proposals while permitting 
   expect(wrapper.find('[data-testid="ai-refresh"]').element.disabled).toBe(false);
   expect(wrapper.text()).toContain('Expired');
 });
+it('says that a cancellation without a refund returns no money, and says nothing of it otherwise', async () => {
+  const note = '[data-testid="ai-cancel-no-refund"]';
+  const shown = async change => {
+    InclamoAPI.getAiProposals.mockResolvedValue({ data: { proposals: [{ ...proposal, action: 'cancel', request: { params: { reason: 'CUSTOMER' } }, ...change }] } });
+    const wrapper = mount(AiProposalReview, { props: { conversationId: 7 } });
+    await flushPromises();
+    return wrapper.find(note);
+  };
+  expect((await shown({})).text()).toContain('without a refund');
+  expect((await shown({ state: 'accepted' })).exists()).toBe(true);
+  expect((await shown({ request: { params: { reason: 'CUSTOMER', refund: true } } })).exists()).toBe(false);
+  expect((await shown({ state: 'rejected' })).exists()).toBe(false);
+  expect((await shown({ action: 'address', request: { params: {} } })).exists()).toBe(false);
+});
 it('discards a delayed response after navigating to another conversation', async () => {
   let resolveFirst;
   InclamoAPI.getAiProposals.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve; })).mockResolvedValue({ data: { proposals: [] } });

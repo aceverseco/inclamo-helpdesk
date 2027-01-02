@@ -64,6 +64,9 @@ const effects = proposal => Object.entries(proposal.summary.effect).filter(([key
   if (key === 'destinations') return [key, value.map(destination => ({ ...destination, currency: proposal.summary.effect.currency }))];
   return [key, value];
 });
+// A cancellation returns money only when it asks for the refund; the store keeps
+// the payment otherwise, and nothing else on the card says so.
+const keepsPayment = proposal => proposal.action === 'cancel' && proposal.request.params?.refund !== true && !['rejected', 'refused'].includes(proposal.state);
 watch(() => props.conversationId, () => { proposals.value = []; busy.value = null; identityReview.value = null; load(); }, { immediate: true });
 let timer;
 onMounted(() => { timer = setInterval(() => { if (document.visibilityState === 'visible' && busy.value === null) load(); }, 15000); });
@@ -88,6 +91,7 @@ defineExpose({ reload: load });
         <template v-if="proposal.summary.order_total"><dt>{{ t('AI_AUTHORITY.CURRENT_TOTAL') }}</dt><dd>{{ describe(proposal.summary.order_total) }}</dd></template>
         <template v-for="[key, value] in effects(proposal)" :key="`effect-${key}`"><dt>{{ title(key) }}</dt><dd>{{ describe(value, key) }}</dd></template>
       </dl>
+      <p v-if="keepsPayment(proposal)" class="text-xs text-n-amber-11" data-testid="ai-cancel-no-refund">{{ t('AI_AUTHORITY.CANCEL_NO_REFUND') }}</p>
       <p v-if="proposal.approver" class="text-xs">{{ t(proposal.state === 'rejected' ? 'AI_AUTHORITY.REJECTED_BY' : 'AI_AUTHORITY.APPROVED_BY', { name: proposal.approver.name }) }}</p>
       <p v-if="proposal.result?.refusal" class="text-n-ruby-11">{{ has(`ORDER.WHY_NOT.${proposal.result.refusal}`) ? t(`ORDER.WHY_NOT.${proposal.result.refusal}`) : proposal.result.refusal }}</p>
       <template v-if="proposal.state === 'proposed'">

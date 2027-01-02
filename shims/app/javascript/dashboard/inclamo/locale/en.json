@@ -968,6 +968,7 @@
     "REVIEW_LOAD_FAILED": "AI proposals could not be loaded. Reload to try again.",
     "REVIEW_FAILED": "The result could not be confirmed. Reload before trying again.",
     "CURRENT_TOTAL": "Current order total",
+    "CANCEL_NO_REFUND": "This cancels the order without a refund. If the customer has paid, return the money separately.",
     "APPROVED_BY": "Approved by {name}",
     "EXPIRED": "Expired. Refresh the summary before approving.",
     "EXPIRES": "Valid until {time}",

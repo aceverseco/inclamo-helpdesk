@@ -64,6 +64,11 @@ A proposal SHALL identify the requested action, target, requested changes, curre
 - **WHEN** staff with item-edit permission approve the bot's exact quantity change
 - **THEN** the reviewed items and total are saved once and appear in Shopify and the shopper order view
 
+#### Scenario: A cancellation without a refund says so
+
+- **WHEN** staff review an AI proposal to cancel an order that asks for no refund
+- **THEN** the proposal says that no money is returned by it and that a payment is refunded separately, before the approval and after it
+
 #### Scenario: AI cancellation requires both rights and returns the reviewed amount
 
 - **WHEN** staff approve a cancellation with a refund
