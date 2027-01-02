@@ -35,20 +35,20 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
   describe 'the page' do
     it 'offers both ways while both are open, in both languages' do
       open_page
-      expect(buttons).to eq([['Continue with Google', nil], ['Continue with e-mail', SignUpByEmailRequests::ASK]])
+      expect(buttons).to eq([['Continue with Google', nil], ['Continue with email', SignUpByEmailRequests::ASK]])
       expect(document.at_css('main form')['action']).to eq(WebsiteSignUpRequests::CONTINUE)
-      expect(document.at_css("label[for='sign_up_email']").text).to eq('Your e-mail')
+      expect(document.at_css("label[for='sign_up_email']").text).to eq('Your email')
       expect(field('email')['required']).to be_nil
 
       open_page(lang: 'uk')
-      expect(buttons.map(&:first)).to eq(['Продовжити з Google', 'Продовжити з поштою'])
+      expect(buttons.map(&:first)).to eq(['Продовжити через Google', 'Продовжити через пошту'])
       expect(document.at_css("label[for='sign_up_email']").text).to eq('Ваша пошта')
     end
 
     it 'offers the e-mail alone without Google\'s client, and an account can be made' do
       with_modified_env(INCLAMO_GOOGLE_CLIENT_ID: nil, INCLAMO_GOOGLE_CLIENT_SECRET: nil) do
         open_page
-        expect(buttons.map(&:first)).to eq(['Continue with e-mail'])
+        expect(buttons.map(&:first)).to eq(['Continue with email'])
         expect(document.at_css('main form')['action']).to eq(SignUpByEmailRequests::ASK)
         expect(field('email')['required']).to eq('required')
         continue_with_google
@@ -75,11 +75,11 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
 
     it 'says to a person whose mailbox Google does not run that they can go on by e-mail, while they can' do
       google = 'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. ' \
-               'Already a user? Sign in with your password.'
+               'Already have an account? Sign in with your password.'
       open_page(notice: 'other-mailbox')
-      expect(said).to eq("#{google} You can continue with your e-mail instead.")
+      expect(said).to eq("#{google} You can continue with your email instead.")
       open_page(notice: 'other-mailbox', lang: 'uk')
-      expect(said).to end_with('Увійдіть з паролем. Можна продовжити з поштою.')
+      expect(said).to end_with('Увійдіть із паролем. Або продовжте через пошту.')
 
       with_modified_env(INCLAMO_SIGNUP_EMAIL: nil) { open_page(notice: 'other-mailbox') }
       expect(said).to eq(google)
@@ -197,7 +197,7 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
         expect_come_tomorrow('We cannot create more accounts today. Please come back tomorrow.')
         create(:user, email: email)
         ask_for_letter(lang: 'uk')
-        expect_come_tomorrow('Сьогодні ми більше не створюємо акаунтів. Приходьте, будь ласка, завтра.')
+        expect_come_tomorrow('Сьогодні ми більше не створюємо акаунтів. Спробуйте, будь ласка, завтра.')
       end
 
       expect(letters).to be_empty
@@ -213,10 +213,10 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
         expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
         send_letters
         ask_for_letter
-        expect_come_tomorrow('We cannot send more letters today. Please come back tomorrow.')
+        expect_come_tomorrow('We cannot send more emails today. Please come back tomorrow.')
         create(:user, email: email)
         ask_for_letter(lang: 'uk')
-        expect_come_tomorrow('Сьогодні ми більше не надсилаємо листів. Приходьте, будь ласка, завтра.')
+        expect_come_tomorrow('Сьогодні ми більше не надсилаємо листів. Спробуйте, будь ласка, завтра.')
       end
 
       expect(ActionMailer::Base.deliveries.size).to eq(3)
@@ -226,7 +226,7 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
 
     it 'has as many letters again the next day, and takes a number the operator raised at once' do
       with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '1') { 3.times { ask_for_letter } }
-      expect(said).to start_with('We cannot send more letters today.')
+      expect(said).to start_with('We cannot send more emails today.')
 
       with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '2') { ask_for_letter }
       expect(said).to eq(SignUpByEmailRequests::CHECK_MAIL)
@@ -252,7 +252,7 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
 
       with_modified_env(INCLAMO_SIGNUP_DAILY_LETTERS: '1') do
         ask_for_letter
-        expect(said).to start_with('We cannot send more letters today.')
+        expect(said).to start_with('We cannot send more emails today.')
         choose_password(link)
         expect(dashboard_session).to be_present
         reset!
@@ -267,23 +267,23 @@ RSpec.describe 'Website sign-up: by e-mail', type: :request do
       ['alex', '', nil, 'alex@example', 'alex@example.test,sam@example.test', 'a b@example.test', "alex@example.test\nsam@example.test",
        '"alex"@example.test', 'al..ex@gmail.com'].each do |text|
         ask_for_letter(text)
-        expect_turned_back('This does not look like an e-mail address. Enter it like name@example.com.')
+        expect_turned_back('This does not look like an email address. Enter it like name@example.com.')
         expect(field('email')['aria-invalid']).to eq('true')
       end
       ask_for_letter('alex', lang: 'uk')
-      expect_turned_back('Це не схоже на адресу пошти. Введіть її так, як name@example.com.')
+      expect_turned_back('Це не схоже на адресу пошти. Введіть її у форматі name@example.com.')
       expect(a_request(:post, WebsiteSignUpRequests::CAPTCHA_URL)).not_to have_been_made
     end
 
     it 'has an address of a throw-away service, or of a domain the operator blocked' do
       ask_for_letter('alex@mailinator.com')
-      expect_turned_back('Please use a permanent e-mail address.')
+      expect_turned_back('Please use a permanent email address.')
       expect(field('email')['value']).to eq('alex@mailinator.com')
 
       allow(GlobalConfigService).to receive(:load).and_call_original
       allow(GlobalConfigService).to receive(:load).with('BLOCKED_EMAIL_DOMAINS', '').and_return("blocked.example.test\nother.example.test")
       ask_for_letter('alex@blocked.example.test')
-      expect_turned_back('Please use a permanent e-mail address.')
+      expect_turned_back('Please use a permanent email address.')
     end
 
     it 'lacks what sign-up with Google asks for as well' do

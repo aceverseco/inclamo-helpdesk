@@ -51,8 +51,8 @@ module Inclamo
     # What a person who tried to add a user is told, in the account's
     # language: the plan's limit and the way to more users. An account that
     # belongs to a website has no Shopify admin to choose a plan in, so it is
-    # told in words of its own, and without them in those that name no plan. One
-    # that waits for people to answer is told that they count.
+    # told in words of its own. One that waits for people to answer is told that
+    # they count.
     def refusal_text(account)
       return full(account) unless account && Invitation.waiting.exists?(account_id: account.id)
 
@@ -62,9 +62,8 @@ module Inclamo
     def full(account)
       limit = of(account) if account
       return I18n.t('inclamo.user_limit.reached') unless limit
-      return I18n.t('inclamo.user_limit.reached_plan', count: limit) unless WebsiteAccount.account?(account)
 
-      I18n.t('inclamo.user_limit.reached_website', count: limit, default: :'inclamo.user_limit.reached')
+      I18n.t(WebsiteAccount.account?(account) ? 'inclamo.user_limit.reached_website' : 'inclamo.user_limit.reached_plan', count: limit)
     end
 
     # Chatwoot refuses a new user over the limit with its own text, "Account

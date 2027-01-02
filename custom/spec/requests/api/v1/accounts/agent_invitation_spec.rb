@@ -47,7 +47,7 @@ RSpec.describe 'Adding a person to an account', type: :request do
       expect(merchant.reload.name).to eq('Store Owner')
     end
 
-    it 'is told that a letter was sent, and nothing of the person' do
+    it 'is told that the person is invited, and nothing else of them' do
       expect(add_agent(own, merchant.email)).to have_http_status(:accepted)
 
       expect(response.parsed_body).to eq('invitation' => 'sent', 'message' => InvitationRequests::SENT)
@@ -124,6 +124,67 @@ RSpec.describe 'Adding a person to an account', type: :request do
     expect(answers).to all(eq([202, { 'invitation' => 'sent', 'message' => InvitationRequests::SENT }]))
     expect(User.from_email('new@example.test')).to be_nil
     expect(own.users).to contain_exactly(mallory)
+  end
+
+  # The settings alone are read: no mail server is asked while a person waits.
+  describe 'where no mail can leave the helpdesk' do
+    let(:refused) do
+      { 'error' => 'Nobody was invited: this helpdesk cannot send email, because mail is not set up in it. Tell the person who runs the helpdesk.' }
+    end
+
+    before { allow(Rails.logger).to receive(:info).and_call_original }
+
+    def without_mail(**settings, &)
+      with_modified_env({ ALERT_WEBHOOK_URL: 'https://chat.example.test/hook', **settings }, &)
+    end
+
+    [{ SMTP_ADDRESS: nil }, { SMTP_ADDRESS: ' ' }, { MAILER_SENDER_EMAIL: nil }, { MAILER_SENDER_EMAIL: 'Helpdesk' }].each do |settings|
+      it "says so in place of \"invited\", of anybody, one by one and several at once (#{settings})" do
+        own
+        stub_request(:post, 'https://chat.example.test/hook')
+
+        without_mail(**settings) do
+          [merchant.email, 'new@example.test'].each do |email|
+            expect(add_agent(own, email)).to have_http_status(:service_unavailable)
+            expect(response.parsed_body).to eq(refused)
+          end
+          expect(add_agents(own, %w[new@example.test other@example.test])).to have_http_status(:service_unavailable)
+          expect(response.parsed_body).to eq(refused)
+        end
+
+        expect([Inclamo::Invitation.count, enqueued_jobs.pluck('job_class') & ['Inclamo::Invitation::LetterJob']]).to eq([0, []])
+      end
+    end
+
+    it 'says so in the language of the account, and costs none of its letters of the day' do
+      own.update!(locale: 'uk')
+      without_mail(ALERT_WEBHOOK_URL: nil, SMTP_ADDRESS: nil) { add_agent(own, merchant.email) }
+
+      expect(response.parsed_body['error'])
+        .to eq('Нікого не запрошено: хелпдеск не може надсилати листи, бо в ньому не налаштовано пошту. Повідомте того, хто відповідає за хелпдеск.')
+      expect(own.reload.emails_sent_today).to eq(0)
+    end
+
+    it 'tells the operator, once a day, and leaves a line for each, without the person' do
+      own
+      alarm = stub_request(:post, 'https://chat.example.test/hook')
+      Redis::Alfred.delete('INCLAMO_OPERATOR_ALARM::invitation_no_mail')
+
+      without_mail(SMTP_ADDRESS: nil) { 2.times { add_agent(own, merchant.email) } }
+
+      expect(alarm.with(body: /Invitations on .*: nobody can be invited.*SMTP_ADDRESS/)).to have_been_requested.once
+      expect(alarm.with(body: /#{merchant.email}/)).not_to have_been_requested
+      expect(Rails.logger).to have_received(:info).with('[inclamo invitation] outcome: no_mail').twice
+    ensure
+      Redis::Alfred.delete('INCLAMO_OPERATOR_ALARM::invitation_no_mail')
+    end
+
+    it 'changes nothing where people are added at once, which is an installation without the store app' do
+      administrator = merchant
+      without_mail(ALERT_WEBHOOK_URL: nil, SMTP_ADDRESS: nil, INCLAMO_APP_PROVISIONING_SECRET: nil) do
+        expect(add_agent(store, 'sam@example.test', by: administrator)).to have_http_status(:ok)
+      end
+    end
   end
 
   it 'writes to one mailbox three times in an hour, whoever invites and however the address is spelled' do

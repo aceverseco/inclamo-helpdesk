@@ -97,7 +97,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(document.at_css('#sign_up_email').to_h).to include('value' => email, 'readonly' => 'readonly', 'autocomplete' => 'username')
       expect(document.at_css('#sign_up_name').to_h).to include('required' => 'required', 'maxlength' => '255', 'autocomplete' => 'name')
       expect(document.at_css('#sign_up_name')['value']).to be_nil
-      expect(document.at_css("##{document.at_css('#sign_up_name')['aria-describedby']}").text).to eq('Visitors see it in the chat on your website.')
+      expect(document.at_css("##{document.at_css('#sign_up_name')['aria-describedby']}").text).to eq('Visitors see it in the chat.')
       expect(document.at_css('#sign_up_password').to_h).to include('type' => 'password', 'autocomplete' => 'new-password')
       expect(document.at_css('main button').text).to eq('Create account')
       expect(said).to be_nil
@@ -115,7 +115,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect(document.at_css("[name='sign_up[terms_version]']")['value']).to eq('2026-12')
 
       open_link(link_for(lang: 'uk'))
-      expect(accepted_by_the_button.text.squish).to eq('Натискаючи «Створити акаунт», ви приймаєте умови та політику приватності.')
+      expect(accepted_by_the_button.text.squish).to eq('Натискаючи «Створити акаунт», ви приймаєте умови використання та політику конфіденційності.')
     end
 
     it 'names a website in another alphabet as the person wrote it, and so does the account' do
@@ -135,7 +135,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       open_link(link)
       expect(response).to have_http_status(:ok)
-      expect(document.css('main label').map(&:text)).to eq(['Your e-mail', 'Your name', 'Password'])
+      expect(document.css('main label').map(&:text)).to eq(['Your email', 'Your name', 'Password'])
       choose_password(link)
 
       expect_signed_in_to_new(own_account)
@@ -150,8 +150,8 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       get URI.parse(link).path, headers: { 'Accept-Language' => 'en' }
 
       expect(document.at_css('html')['lang']).to eq('uk')
-      expect(document.css('main label').map(&:text)).to eq(['Ваш сайт', 'Ваша пошта', "Ваше ім'я", 'Пароль'])
-      expect(document.at_css('#sign-up-name-hint').text).to eq('Його бачать відвідувачі в чаті на вашому сайті.')
+      expect(document.css('main label').map(&:text)).to eq(['Ваш сайт', 'Ваша пошта', 'Ваше ім’я', 'Пароль'])
+      expect(document.at_css('#sign-up-name-hint').text).to eq('Його бачать відвідувачі в чаті.')
       expect(document.at_css('main button').text).to eq('Створити акаунт')
     end
 
@@ -421,7 +421,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect_not_kept_by_the_browser
-      expect(document.css('main label').map(&:text)).to eq(['Your website', 'Your e-mail'])
+      expect(document.css('main label').map(&:text)).to eq(['Your website', 'Your email'])
       expect(document.css('main input:not([type=hidden])').map { |field| field['value'] }).to eq(['https://example.com', email])
       expect(accepted_by_the_button.text.squish).to eq('By pressing “Create account” you accept the terms and the privacy policy.')
       expect(document.at_css('main button').text).to eq('Create account')
@@ -515,7 +515,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
         expect(document.at_css('#sign_up_name')['aria-invalid']).to eq('true')
       end
       choose_password(link_for(lang: 'uk'), name: '')
-      expect_shown_again("Введіть, будь ласка, своє ім'я.")
+      expect_shown_again('Введіть, будь ласка, своє ім’я.')
 
       choose_password(link, name: "  Olena\n Kovalenko\u0007 ")
       expect(person.name).to eq('Olena Kovalenko')

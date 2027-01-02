@@ -152,7 +152,7 @@ test.describe('The link makes the account once a name and a password are set', (
       const reader = await own.newPage();
       await visitFrom(reader);
       await openLink(reader, linkIn(letter), email);
-      await expect(reader.getByText('Visitors see it in the chat on your website.')).toBeVisible();
+      await expect(reader.getByText('Visitors see it in the chat.')).toBeVisible();
       await sendNameAndPassword(reader, password('new'), name);
 
       const { accountId, profile, api } = await arrivedAt(reader);

@@ -68,7 +68,7 @@ tags:
   - name: Invitations
     description: >-
       The people an account asked to join who have not answered. On an installation that works with the store app,
-      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`. Administrators only.
+      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`, or `503` where no mail can leave the installation. Administrators only.
   - name: Shopify connection
     description: The account's connection to its Shopify store.
   - name: Order panel
@@ -1231,7 +1231,7 @@ paths:
       x-required-role: administrator
       responses:
         '202':
-          description: Sent.
+          description: The person is invited. The letter goes now or at the mailbox's next free time.
           content:
             application/json:
               schema:
@@ -1257,6 +1257,12 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           description: The account sent its letters of the day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
+        '503':
+          description: The installation has no mail server or no sender set, so nobody can be invited; the earlier invitation stands.
           content:
             application/json:
               schema:

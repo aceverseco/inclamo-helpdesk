@@ -65,7 +65,7 @@ describe('Sign in with Google on the login page', () => {
     setLanguage('uk');
     const { page } = await openAt('/app/login?error=google-no-account');
 
-    expect(button(page).text()).toBe('Увійти з Google');
+    expect(button(page).text()).toBe('Увійти через Google');
     expect(useAlert).toHaveBeenCalledWith('Акаунта з цією поштою немає.', { duration: 6000 });
   });
 
@@ -86,7 +86,7 @@ describe('Sign in with Google on the login page', () => {
   );
 
   it.each([
-    ['google-no-account', 'There is no account with this e-mail.'],
+    ['google-no-account', 'There is no account with this email.'],
     ['google-other-mailbox', 'Google does not run the mailbox of this address. Please sign in with your password.'],
     ['google-failed', 'That did not work. Please try again.'],
   ])('says why nobody was signed in, once: %s', async (code, text) => {
@@ -101,7 +101,7 @@ describe('Sign in with Google on the login page', () => {
     await openAt('/app/login?error=no-account-found');
 
     expect(useAlert).toHaveBeenCalledTimes(1);
-    expect(useAlert.mock.calls[0][0]).not.toBe('There is no account with this e-mail.');
+    expect(useAlert.mock.calls[0][0]).not.toBe('There is no account with this email.');
     expect(['no-account-found', 'constructor', '', undefined].map(googleSignInMessage)).toEqual([undefined, undefined, undefined, undefined]);
   });
 

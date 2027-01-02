@@ -83,13 +83,16 @@ describe('The line for a person whose account is ready', () => {
     delete window.chatwootConfig;
   });
 
-  // "Forgot your password?" stands there for one who has none.
+  // "Forgot your password?" stands there for one who has none, and Google's button
+  // for one who always came that way.
   it.each([
-    ['en', 'Your account is ready. Sign in with the password you have.'],
-    ['uk', 'Ваш акаунт готовий. Увійдіть із паролем, який у вас уже є.'],
-  ])('says it beside the ordinary form (%s)', async (language, text) => {
+    ['en', false, 'Your account is ready. Sign in with your password.'],
+    ['uk', false, 'Ваш акаунт готовий. Увійдіть із паролем.'],
+    ['en', true, 'Your account is ready. Sign in with your password or with Google.'],
+    ['uk', true, 'Ваш акаунт готовий. Увійдіть із паролем або через Google.'],
+  ])('names the ways the page has beside the ordinary form (%s, with Google: %s)', async (language, google, text) => {
     setLanguage(language);
-    const page = await open({ INCLAMO_WEBSITE_SIGN_UP: true }, '/app/login?error=account-ready');
+    const page = await open({ INCLAMO_WEBSITE_SIGN_UP: true, INCLAMO_GOOGLE_SIGN_IN: google }, '/app/login?error=account-ready');
 
     expect(useAlert.mock.calls).toEqual([[text, { duration: 6000 }]]);
     expect(page.find('form').exists()).toBe(true);

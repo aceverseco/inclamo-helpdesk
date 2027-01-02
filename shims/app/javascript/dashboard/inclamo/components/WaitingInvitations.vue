@@ -29,8 +29,8 @@ const load = async () => {
 };
 
 // The helpdesk says itself why a letter does not go: the account is full or has
-// used up its letters of the day.
-const refusal = ({ response } = {}) => ([402, 429].includes(response?.status) && response.data?.error) || t('WAITING_INVITATIONS.FAILED');
+// used up its letters of the day, or no mail can leave the helpdesk.
+const refusal = ({ response } = {}) => ([402, 429, 503].includes(response?.status) && response.data?.error) || t('WAITING_INVITATIONS.FAILED');
 
 const act = async (id, request, said) => {
   busy.value = id;

@@ -147,6 +147,13 @@ module Inclamo
         nil
       end
 
+      # Whether mail can leave the installation at all, by its settings: nothing is
+      # sent and no server is asked. Where Chatwoot is developed, letters are opened
+      # in the browser.
+      def mail?
+        Rails.env.development? || (env(MAIL_SERVER).present? && sender.present?)
+      end
+
       # A number the operator may set, or the one we start with.
       def limit(variable, default)
         value = Integer(ENV.fetch(variable, '').strip, 10, exception: false)

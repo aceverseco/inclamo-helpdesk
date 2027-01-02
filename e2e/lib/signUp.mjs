@@ -26,26 +26,27 @@ export const A_DAY = 38;
 export const LETTERS_A_DAY = 42;
 
 export const PAGE_SAYS = {
-  noAccount: 'There is no account with this e-mail yet. Create one here.',
+  noAccount: 'There is no account with this email yet. Create one here.',
   otherMailbox:
-    'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password. You can continue with your e-mail instead.',
+    'Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already have an account? Sign in with your password. You can continue with your email instead.',
   tooManyToday: 'We cannot create more accounts today. Please come back tomorrow.',
-  tooManyLetters: 'We cannot send more letters today. Please come back tomorrow.',
+  tooManyLetters: 'We cannot send more emails today. Please come back tomorrow.',
   tryAgain: 'That did not work. Please try again.',
   website: 'This does not look like the address of a website. Enter it like example.com.',
   terms: 'To continue, please accept the terms and the privacy policy.',
   newTerms: 'The terms have changed. Please read them and accept them again.',
   name: 'Please enter your name.',
-  checkMail: 'Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again.',
+  checkMail: 'Check your inbox: we sent you an email with a link. It works for 24 hours. No email? Look in spam or ask again.',
 };
 
-// What the login page says to a person whose account is ready.
-export const ACCOUNT_READY = 'Your account is ready. Sign in with the password you have.';
+// What the login page says to a person whose account is ready, where it offers
+// Google too, as the helpdesk of these tests does.
+export const ACCOUNT_READY = 'Your account is ready. Sign in with your password or with Google.';
 
 // The same to a person whose browser is in Ukrainian.
 export const IN_UKRAINIAN = {
   checkMail: 'Перевірте пошту: ми надіслали листа з посиланням. Воно діє 24 години. Листа немає? Подивіться у спамі або надішліть запит ще раз.',
-  accountReady: 'Ваш акаунт готовий. Увійдіть із паролем, який у вас уже є.',
+  accountReady: 'Ваш акаунт готовий. Увійдіть із паролем або через Google.',
 };
 
 // The subjects of the letters: the two with a link have the same.
@@ -103,8 +104,8 @@ export async function fillIn(page, { website, email, terms = true }) {
   await expect(page.locator('textarea[name="h-captcha-response"]')).toHaveValue(/.+/);
 }
 
-export const goOn = page => page.getByRole('button', { name: /^(Continue with|Продовжити з) Google$/ }).click();
-export const goOnByEmail = page => page.getByRole('button', { name: /^(Continue with e-mail|Продовжити з поштою)$/ }).click();
+export const goOn = page => page.getByRole('button', { name: /^(Continue with|Продовжити через) Google$/ }).click();
+export const goOnByEmail = page => page.getByRole('button', { name: /^(Continue with email|Продовжити через пошту)$/ }).click();
 
 export const atGoogle = page => expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
 

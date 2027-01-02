@@ -15,7 +15,7 @@ vi.mock('dashboard/composables/useUISettings', () => ({ useUISettings: () => ({ 
 vi.mock('dashboard/composables/useFontSize', () => ({ useFontSize: () => ({ currentFontSize: '16px', updateFontSize: vi.fn() }) }));
 vi.mock('shared/composables/useBranding', () => ({ useBranding: () => ({ replaceInstallationName: text => text }) }));
 
-const SENT = 'We sent a letter to anna.new@example.test. Open its link in this browser to finish the change. Until then your old address works.';
+const SENT = 'We sent an email to anna.new@example.test. Open its link in this browser to finish the change. Until then your old address works.';
 const anna = { name: 'Anna', display_name: 'Anna', email: 'anna@example.test', avatar_url: '', message_signature: '', accounts: [] };
 
 let updateProfile;

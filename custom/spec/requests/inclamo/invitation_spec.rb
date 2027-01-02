@@ -48,7 +48,7 @@ RSpec.describe 'The page of an invitation', type: :request do
 
       expect(page.css('dt').map(&:text)).to eq(['Account', 'Invited by', 'Your role'])
       expect(page.css('dd').map { |value| value.text.strip }).to eq(['Northwind Garden', 'boss@example.test', 'Administrator'])
-      expect(page_text).to include('see your name and e-mail address', 'sign in with a second factor', 'Nothing changes.')
+      expect(page_text).to include('see your name and email address', 'sign in with a second factor', 'Nothing changes.')
       expect(page.css('form button').map { |button| button.text.strip }).to eq(['Accept the invitation'])
       expect(said).to be_nil
       expect(response.headers).to include('cache-control' => 'no-store', 'referrer-policy' => 'no-referrer')

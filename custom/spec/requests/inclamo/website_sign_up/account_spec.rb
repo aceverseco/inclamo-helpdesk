@@ -52,8 +52,10 @@ RSpec.describe 'Website sign-up: who gets an account', type: :request do
   def invited_by_a_stranger
     other = create(:account, name: 'Not theirs')
     stranger = create(:user, account: other, role: :administrator)
-    post "/api/v1/accounts/#{other.id}/agents", params: { email: email, name: 'Somebody Else', role: 'agent' },
-                                                headers: stranger.create_new_auth_token, as: :json
+    with_modified_env(SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: 'Helpdesk <hello@example.test>') do
+      post "/api/v1/accounts/#{other.id}/agents", params: { email: email, name: 'Somebody Else', role: 'agent' },
+                                                  headers: stranger.create_new_auth_token, as: :json
+    end
     expect(response).to have_http_status(:success)
     other
   end

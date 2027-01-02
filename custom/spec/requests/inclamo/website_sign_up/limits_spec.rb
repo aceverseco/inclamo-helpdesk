@@ -136,7 +136,7 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
     it 'counts both ways together, and sends no letter over the limit' do
       3.times { continue_from }
       2.times { ask_from }
-      expect(said).to start_with('Check your mail')
+      expect(said).to start_with('Check your inbox')
       send_letters
       expect(letters.size).to eq(2)
 
@@ -148,7 +148,7 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
       expect_refused
 
       ask_from('203.0.113.10')
-      expect(said).to start_with('Check your mail')
+      expect(said).to start_with('Check your inbox')
     end
 
     it 'sends one mailbox three letters for ten requests from ten addresses, each answered the same' do
@@ -219,7 +219,7 @@ RSpec.describe 'Website sign-up: attempts from one network address', type: :requ
         expect_password_refused_unread
 
         ask_from('2001:db8:1:1::1')
-        expect(said).to start_with('Check your mail')
+        expect(said).to start_with('Check your inbox')
       end
 
       it 'are refused in the language of the page, and without a link that works lead back to the sign-up page' do

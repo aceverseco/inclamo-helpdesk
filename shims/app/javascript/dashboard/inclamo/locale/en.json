@@ -2659,15 +2659,15 @@
   },
   "GOOGLE_SIGN_IN": {
     "BUTTON": "Sign in with Google",
-    "NO_ACCOUNT": "There is no account with this e-mail.",
+    "NO_ACCOUNT": "There is no account with this email.",
     "OTHER_MAILBOX": "Google does not run the mailbox of this address. Please sign in with your password.",
     "TRY_AGAIN": "That did not work. Please try again."
   },
   "WAITING_INVITATIONS": {
     "TITLE": "Invited, no answer yet",
-    "INTRO": "These people were sent an invitation. They appear in the list above after they accept it.",
+    "INTRO": "These people are invited. They appear in the list above after they accept.",
     "UNTIL": "The link works until {date}",
-    "LETTER_WAITS": "The letter is still to be sent",
+    "LETTER_WAITS": "The email is still to be sent",
     "SEND_AGAIN": "Send again",
     "WITHDRAW": "Withdraw",
     "WITHDRAWN": "The invitation was withdrawn. Its link no longer works.",
@@ -2675,9 +2675,10 @@
     "FAILED": "That did not work. Reload the page and try again."
   },
   "CHANGED_ADDRESS": {
-    "LETTER_SENT": "We sent a letter to {email}. Open its link in this browser to finish the change. Until then your old address works."
+    "LETTER_SENT": "We sent an email to {email}. Open its link in this browser to finish the change. Until then your old address works."
   },
   "WEBSITE_SIGN_UP": {
-    "ACCOUNT_READY": "Your account is ready. Sign in with the password you have."
+    "ACCOUNT_READY": "Your account is ready. Sign in with your password.",
+    "ACCOUNT_READY_GOOGLE": "Your account is ready. Sign in with your password or with Google."
   }
 }

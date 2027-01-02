@@ -96,7 +96,7 @@ RSpec.describe 'A changed address of a user', type: :request do
   def expect_the_words
     get link
     expect(response).to have_http_status(:ok)
-    expect(page.at_css('h1, h2').text).to eq('A new e-mail address')
+    expect(page.at_css('h1, h2').text).to eq('A new email address')
     expect(response.headers.to_h.transform_keys(&:downcase)).to include('cache-control' => 'no-store', 'referrer-policy' => 'no-referrer')
   end
 
@@ -111,8 +111,8 @@ RSpec.describe 'A changed address of a user', type: :request do
 
       get link
       expect(page.css('main p').map { |line| line.text.squish }).to eq(
-        ['Was it you who asked for this change? Sign in with the e-mail address you have used until now, ' \
-         'and open the link from the letter again in the same browser.',
+        ['Was it you who asked to change your email address? Sign in with the address you have used until now, ' \
+         'and open the link from the email again in the same browser.',
          'You did not ask for it? Close this page. Nothing changes.']
       )
       expect(page.at_css('main a')['href']).to eq('/app/login?locale=en')
@@ -246,7 +246,7 @@ RSpec.describe 'A changed address of a user', type: :request do
     # As the console deletes one.
     before { perform_enqueued_jobs(only: ActiveRecord::DestroyAssociationAsyncJob) { DeleteObjectJob.perform_now(account) } }
 
-    let(:words) { 'You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.' }
+    let(:words) { 'You are in no account now, so your email address cannot be changed. Create an account or join one first.' }
 
     it 'is told so and has no letter sent, by either address that takes a new one' do
       expect(ask_for(new_address)).to have_http_status(:unprocessable_entity)

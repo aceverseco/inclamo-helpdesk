@@ -13,9 +13,9 @@
 // test needs once more is somebody else, or has a letter of an earlier test. A
 // website account has room for five people, whoever has not answered included.
 //
-// Six scenarios are not here, each named with its reason in the checker: those
-// that need an hour or seven days, and the two about a mail server that is down
-// and the log.
+// Seven scenarios are not here, each named with its reason in the checker: those
+// that need an hour or seven days, and the three about a mail server that is not
+// there or is down and the log.
 import { test, expect } from '@playwright/test';
 import { storeApp, unprovisionedUrl, setPassword, personApi, signInWith } from '../lib/app.mjs';
 import { eventually, signIn } from '../lib/helpdesk.mjs';
@@ -27,10 +27,10 @@ const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g,
 const helpdesk = (process.env.HELPDESK_URL || 'http://localhost:3000').replace(/\/$/, '');
 const PASSWORD = 'Own-Invited-Passw0rd!';
 const BAIT = 'Your account is blocked, call +1 555 0100';
-const SENT = 'An invitation was sent to this e-mail address. The person appears in the list after they accept it.';
+const SENT = 'This person is invited. They appear in the list after they accept.';
 const NAME_IS_THEIRS = 'This person is also a user of another account, so only they can change their name. You can change their role and status.';
 const GONE = 'This invitation no longer works.';
-const ACCOUNT_READY = 'Your account is ready. Sign in with the password you have.';
+const ACCOUNT_READY = 'Your account is ready. Sign in with your password.';
 
 // What the tests learn on the way and later ones use.
 const made = {};
@@ -254,7 +254,7 @@ test.describe('The letter holds no words of whoever invites', () => {
     const letter = await invite(anna.account, { email: petro.email, name: BAIT });
 
     expect(letter.subject).toBe('You are invited to an account in Inclamo Helpdesk');
-    expect(letter.text).toContain(`The person with the e-mail address ${anna.email} invites you to their account in Inclamo Helpdesk.`);
+    expect(letter.text).toContain(`The person with the email address ${anna.email} invites you to their account in Inclamo Helpdesk.`);
     expect(letter.text).toContain('Nothing changes until you do. The link works for 7 days.');
     // Not "555" alone: the link's signature may hold it.
     expect(letter.text).not.toMatch(/blocked|\+1 555/);
@@ -267,7 +267,7 @@ test.describe('The letter holds no words of whoever invites', () => {
 
     const letter = await invite(mallory.account, { email: petro.email });
 
-    expect(letter.text).toContain('The person with the e-mail address …@example.test invites you');
+    expect(letter.text).toContain('The person with the email address …@example.test invites you');
     expect(letter.text).not.toContain('blocked');
     made.petros = linkIn(letter);
   });
@@ -314,13 +314,13 @@ test.describe('One mailbox gets few invitations', () => {
     const email = `turn.${run}@example.test`;
     await invite(site.account, { email });
     await openAgents(page, site);
-    await expect(waits(page, email)).not.toContainText('The letter is still to be sent');
+    await expect(waits(page, email)).not.toContainText('The email is still to be sent');
 
     await waits(page, email).getByRole('button', { name: 'Withdraw' }).click();
     await expect(unanswered(page)).toHaveCount(0);
     await addAgent(page, email);
 
-    await expect(waits(page, email)).toContainText('The letter is still to be sent');
+    await expect(waits(page, email)).toContainText('The email is still to be sent');
   });
 });
 
@@ -358,7 +358,7 @@ test.describe('The page asks, and the press of its button is the yes', () => {
     await expect(page.locator('main')).toContainText('To join, enter your name and choose a password.');
     // The page is at its beginning: no field took it to itself.
     await expect(page.locator('dd').first()).toBeInViewport();
-    await expect(page.getByLabel('Your e-mail')).toHaveValue(email);
+    await expect(page.getByLabel('Your email')).toHaveValue(email);
     await expect(page.getByLabel('Your name')).toHaveValue('Typed by Olga');
     await page.getByLabel('Your name').fill('E2E New Colleague');
     await page.getByLabel('Password').fill(PASSWORD);
@@ -515,7 +515,7 @@ test.describe('An invitation works once, for a while, and only while it stands',
 
 // --- What the administrator sees ----------------------------------------------
 
-test.describe('The administrator learns that a letter was sent and nothing of the person', () => {
+test.describe('The administrator learns that the person is invited and nothing else of them', () => {
   test('A colleague is added in the dashboard', async ({ page }) => {
     const { mallory, gleb } = made;
     await openAgents(page, mallory);

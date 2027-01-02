@@ -73,7 +73,7 @@ One mailbox SHALL get at most 3 letters with an invitation in an hour from all a
 #### Scenario: Several accounts write to one mailbox
 
 - **WHEN** administrators of four accounts add the same person within a minute, and the first of them adds the person again with another role
-- **THEN** each is told that an invitation was sent, the person gets 3 letters, the first of them still works, with the role it was sent with, and the letter of the fourth account is still to be sent
+- **THEN** each is told that the person is invited, the person gets 3 letters, the first of them still works, with the role it was sent with, and the letter of the fourth account is still to be sent
 
 #### Scenario: A stranger asks a mailbox over and over
 
@@ -167,14 +167,14 @@ An invitation SHALL work for one yes and for 7 days. At the press the helpdesk S
 - **WHEN** the person opens the link more than 7 days after they were added
 - **THEN** the page says that the invitation no longer works
 
-### Requirement: The administrator learns that a letter was sent and nothing of the person
+### Requirement: The administrator learns that the person is invited and nothing else of them
 
-The answer to an administrator who adds a person SHALL say that an invitation was sent and that the person appears in the list after they accept it. It SHALL be the same whether the email belongs to a user or to nobody, and SHALL hold no field of a user. The dashboard SHALL show those words, close the dialog and leave the list as it was until the person joined.
+The answer to an administrator who adds a person SHALL say that the person is invited and appears in the list after they accept; it SHALL NOT say that a letter has gone, since it may have to wait for the mailbox's turn or fail later. It SHALL be the same whether the email belongs to a user or to nobody, and SHALL hold no field of a user. The dashboard SHALL show those words, close the dialog and leave the list as it was until the person joined.
 
 #### Scenario: A colleague is added in the dashboard
 
 - **WHEN** an administrator adds a user on the page of the agents
-- **THEN** the dashboard says that an invitation was sent, the list is as it was, and it has the person after their yes
+- **THEN** the dashboard says that the person is invited, the list is as it was, and it has the person after their yes
 
 ### Requirement: The administrator sees who has not answered
 
@@ -198,7 +198,7 @@ On a hosted installation the page of the agents SHALL show, below the agents, th
 #### Scenario: An administrator sends an invitation again within the hour
 
 - **WHEN** an administrator sends an invitation again on the page of the agents a minute after its letter
-- **THEN** the dashboard says that an invitation was sent, and the link of the letter the person has works on
+- **THEN** the dashboard says that the person is invited, and the link of the letter the person has works on
 
 ### Requirement: Who was added before people were asked first stays
 
@@ -220,12 +220,17 @@ On a hosted installation the name of a user who is a member of more than one acc
 
 ### Requirement: Letters that do not go are seen, and nothing personal is recorded
 
-A letter the mail server does not take SHALL be sent again for an hour with the same link; then, or at once when the server refuses it for good, the operator SHALL be told, at most once in an hour. The log SHALL have a line for each letter and each press, with the outcome and the numbers of the account and, when there is one, the user. No line for either SHALL hold an email, a name or a link, and nothing the helpdesk keeps of an invitation SHALL open its page.
+A letter the mail server does not take SHALL be sent again for an hour with the same link; then, or at once when the server refuses it for good, the operator SHALL be told, at most once in an hour. Where the settings of the installation name no mail server or no sender, no letter can leave it: an administrator who adds a person, several at once or sends an invitation again SHALL then be told that nobody was invited and why, no invitation SHALL be made, and the operator SHALL be told, at most once in a day. Only the settings SHALL be read for that; no mail server SHALL be asked while the administrator waits. The log SHALL have a line for each letter and each press, with the outcome and the numbers of the account and, when there is one, the user. No line for either SHALL hold an email, a name or a link, and nothing the helpdesk keeps of an invitation SHALL open its page.
 
 #### Scenario: The mail server takes no letters
 
 - **WHEN** the mail server does not answer for an hour
 - **THEN** the operator is told, without the person's email, and the log says that the letter was not sent
+
+#### Scenario: No mail can leave the helpdesk
+
+- **WHEN** the installation has no mail server set and an administrator adds a person
+- **THEN** the dashboard says that nobody was invited because mail is not set up, the dialog stays open, nobody is waited for, and the operator is told
 
 #### Scenario: The link is opened and accepted
 

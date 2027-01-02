@@ -182,7 +182,7 @@ test.describe('An account has so many letters a day', () => {
   const NOTE =
     'This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const NOTE_OF_A_NETWORK =
-    'This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees answers only in the chat.';
+    'This answer was not sent by email: the daily limit of emails to visitors from this network has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat.';
   const receiver = (name, number) => person(`${name}-${number}`).email;
 
   // The transcript of one conversation, asked for by one address after another:

@@ -3,6 +3,12 @@
 # Adding a person to an account, changing one and removing one. Prepended
 # through the extension hook at the end of Chatwoot's controller.
 module Custom::Api::V1::Accounts::AgentsController
+  # Nobody can be asked while no mail can leave: said as Chatwoot says that the
+  # day's letters are used up, of one person and of several at once.
+  def self.prepended(controller)
+    controller.rescue_from Inclamo::Invitation::NoMail, with: :render_error_response
+  end
+
   # On a hosted installation whoever is added is asked first
   # (Custom::AgentBuilder) and is no agent yet: the answer says that, the same of
   # a person who is a user here and of one who is not.

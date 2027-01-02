@@ -14,7 +14,7 @@ module SignUpByEmailRequests
   NAME = 'Alex Example'
   PASSWORD = 'OwnPassword1!'
   SETTINGS = { INCLAMO_SIGNUP_EMAIL: 'true', SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: "Example Helpdesk <#{SENDER}>" }.freeze
-  CHECK_MAIL = 'Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again.'
+  CHECK_MAIL = 'Check your inbox: we sent you an email with a link. It works for 24 hours. No email? Look in spam or ask again.'
 
   # The page's form as the browser sends it with the e-mail's button; a field
   # given as nil is left out.

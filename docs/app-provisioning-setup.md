@@ -992,8 +992,8 @@ place of Chatwoot's "Account limit exceeded. Please purchase more licenses". It
 adds that people who have not answered count too, when there are any. Nobody is
 removed when the limit is lower than the number of users the account already
 has; only new invitations are refused. An account that belongs to a website
-starts with a limit of 5, and its text points nobody to Shopify: it says that a
-user has to be removed first. A store that installs the app again,
+starts with a limit of 5, and its text names the limit and points nobody to Shopify:
+it says that a user has to be removed first. A store that installs the app again,
 named by a person who is not a user of its full account, is refused as
 `user_limit_reached` and nothing changes: the account stays suspended, and an
 erasure the app asked for while the store was gone stays scheduled and runs on
@@ -1063,7 +1063,11 @@ administrator can change their role and availability, and is refused another nam
 It needs no setting beyond the secret. The link starts with `FRONTEND_URL`, and the
 letters go through the mail server of the installation. Each time somebody is asked
 counts as one of the [letters the account may send in a day](#letters-per-account);
-over that number the administrator is told so, and nobody is asked. A person who joined
+over that number the administrator is told so, and nobody is asked. The same holds
+while `SMTP_ADDRESS` or a `MAILER_SENDER_EMAIL` that reads as an address is missing: the
+administrator is told that nobody was invited because mail is not set up, with `503`, and
+a line goes to the operator's chat, once a day. Whether the server works is not tried at
+that moment. A person who joined
 this way and has no account of their own can make one on the
 [sign-up page](#sign-up-on-the-website).
 
@@ -1074,6 +1078,7 @@ the link:
 
 ```
 [inclamo alarm] invitation_letter: Invitations on helpdesk.example.com: the mail server did not take a letter (Net::SMTPAuthenticationError 535), so a person does not learn that an account invites them. If more follow, look at the mail settings: SMTP_ADDRESS, MAILER_SENDER_EMAIL and those beside them. (posted)
+[inclamo alarm] invitation_no_mail: Invitations on helpdesk.example.com: nobody can be invited, and no other mail leaves either, because SMTP_ADDRESS or MAILER_SENDER_EMAIL is not set. (posted)
 ```
 
 **The log.** One line for each letter, in the worker's log, and for each press of the
@@ -1090,6 +1095,7 @@ it: the log shows `GET /inclamo/invitation`.
 | `letter_sent` | The mail server took the letter |
 | `letter_refused` | The mail server refused it for good |
 | `letter_not_sent` | The mail server did not take it for an hour |
+| `no_mail` | Nobody was asked: the installation has no mail server or no sender set. In the web process's log, without a number |
 | `letter_waits` | The mailbox had its letters of the hour: this one goes at its next free time. In the web process's log |
 | `accepted` | The person is a member |
 | `welcome` | A new person is a user with the name and the password they gave, and a member: they were sent to the login page |
@@ -1181,8 +1187,8 @@ number is, 5 of 50 and one at least. An address is one of them from the first le
 for it that day, whether or not that letter went. How many go to it is not counted, so a
 customer who goes on by e-mail is answered however long they write. An answer to one more
 address stays in the chat, and a private note in the conversation says so to the
-team, once a day: "This answer was not sent by email: visitors from this network have had
-letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees
+team, once a day: "This answer was not sent by email: the daily limit of emails to
+visitors from this network has been reached. Until tomorrow (UTC) the visitor sees
 answers only in the chat." People who share a network, an office's or a mobile operator's,
 share these addresses; a larger number for the account gives them more.
 
