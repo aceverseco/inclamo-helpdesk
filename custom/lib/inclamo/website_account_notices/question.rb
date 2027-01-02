@@ -3,10 +3,10 @@
 module Inclamo
   module WebsiteAccountNotices
     # Asks the store app how its side of an account's AI agent is doing and what is
-    # used of the month, for the page of the AI agent (docs/app-website-account.md,
-    # section 10, part 1). The four required fields alone are the question and
-    # change nothing. With `connect_agent` the app connects the agent again that a
-    # person disconnected.
+    # used of the month, for the page of the AI agent and for setup, which says why
+    # no agent answers (docs/app-website-account.md, section 10, part 1). The four
+    # required fields alone are the question and change nothing. With `connect_agent`
+    # the app connects the agent again that a person disconnected.
     #
     # Only while the app holds the account as active and nothing else is being said
     # to it (WebsiteAccountNotice.hold_to_ask): it would make or restore another

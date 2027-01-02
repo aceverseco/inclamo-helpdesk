@@ -893,12 +893,13 @@ the account's number:
 
 #### What the page of the AI agent asks the app
 
-When an administrator of a website account opens Settings → AI agent, the web process
-asks the app, at the same address, how its side of the account's agent is doing and
-what is used of the month. The person waits for it for five seconds at most, and the
-answer is kept for a minute. The app is asked only about an account it has confirmed as
-active and is to be told no other state of. Without an answer the page shows all the
-helpdesk knows by itself and leaves out the allowance. An administrator who disconnected
+When an administrator of a website account opens Settings → AI agent, or setup while no
+agent is connected, the web process asks the app, at the same address, how its side of
+the account's agent is doing and what is used of the month. The page of the agent waits
+for it for five seconds at most, setup does not wait, and the answer is kept for a
+minute. The app is asked only about an account it has confirmed as active and is to be
+told no other state of. Without an answer the page shows all the helpdesk knows by
+itself and leaves out the allowance. An administrator who disconnected
 the agent has it connected again there; the app is asked to, and the page says that the
 agent is being connected until it is, for ten minutes at most. The web processes need
 the same two settings for it. Each request leaves a line in their log:

@@ -37,12 +37,24 @@ const step = computed(() => steps.value.includes(route.query.step) ? route.query
 const accountPath = computed(() => `/app/accounts/${route.params.accountId}`);
 const choose = next => { editorReady.value = false; router.replace({ query: { ...route.query, step: next } }); };
 const chooseNext = () => choose(steps.value[steps.value.indexOf(step.value) + 1]);
+// Why no AI agent answers in an account without a store, and what a person can do about
+// it, as the page of the AI agent has it (Inclamo::WebsiteAgentPage#status). The store app
+// may be asked for that, so setup does not wait for it: until then, and for an account the
+// app does not serve, it says what holds for every account.
+const NO_AI = { no_article: 'NO_AI_ARTICLE', disconnected: 'NO_AI_DISCONNECTED' };
+const agentStatus = ref(null);
+const noAi = computed(() => t(`SETUP.WEBSITE.${NO_AI[agentStatus.value] || 'NO_AI'}`));
+const askOfAgent = async () => {
+  try { agentStatus.value = (await InclamoAPI.getWebsiteAgent()).data.status; }
+  catch { agentStatus.value = null; }
+};
 const load = async () => {
   const account = route.params.accountId;
   error.value = '';
   try {
     page.value = (await InclamoAPI.getSetup()).data;
     noteWithoutStore(account, page.value.without_store);
+    if (withoutStore.value && !page.value.ai_connected) askOfAgent();
   }
   catch { error.value = t('SETUP.LOAD_FAILED'); }
   finally { loading.value = false; }
@@ -97,8 +109,7 @@ onMounted(load);
                 <p>{{ t('SETUP.WEBSITE.NOT_CHECKED') }}</p>
               </template>
               <ChatLink :website-token="page.website.website_token" />
-              <!-- What a person has to do here for the AI to answer at all. -->
-              <p v-if="!page.ai_connected" data-testid="setup-website-no-ai">{{ t('SETUP.WEBSITE.NO_AI') }}</p>
+              <p v-if="!page.ai_connected" data-testid="setup-website-no-ai">{{ noAi }}</p>
             </template>
             <p v-else class="text-n-amber-11" data-testid="setup-no-website">{{ t('SETUP.WEBSITE.NO_CHAT') }}</p>
             <div class="flex flex-wrap gap-4">
@@ -141,7 +152,7 @@ onMounted(load);
             <h3 class="font-semibold">{{ t('SETUP.STEPS.verify') }}</h3>
             <ul class="flex flex-col gap-2"><li v-for="entry in steps.filter(one => one in page.checks)" :key="entry">{{ t(`SETUP.STEPS.${entry}`) }}: {{ t(page.checks[entry] ? 'SETUP.CHECK_OK' : 'SETUP.CHECK_MISSING') }}</li></ul>
             <p v-if="!withoutStore">{{ t(page.ai_connected ? 'SETUP.AI_CONNECTED' : 'SETUP.AI_OPTIONAL') }}</p>
-            <p v-else-if="!page.ai_connected" data-testid="setup-no-ai">{{ t('SETUP.WEBSITE.NO_AI') }}</p>
+            <p v-else-if="!page.ai_connected" data-testid="setup-no-ai">{{ noAi }}</p>
             <button type="button" class="self-start rounded-md bg-n-brand px-3 py-2 text-white disabled:opacity-50" :disabled="busy || !page.ready" data-testid="setup-finish" @click="complete">{{ t('SETUP.FINISH') }}</button>
             <ChatLink v-if="withoutSite" :website-token="page.website.website_token" />
             <template v-else>

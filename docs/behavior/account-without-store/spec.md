@@ -32,12 +32,17 @@ The helpdesk SHALL treat an account as one without a store while it is a website
 
 ### Requirement: Setup is finished without a store
 
-For an account without a store, setup SHALL have three steps: website, channels and team, verification. It SHALL be ready when the account has at least one channel, the AI's phone inbox not counted, and SHALL ask for no store and no review of order rights. Its first and its last step SHALL state that the AI is not connected while it is not, and that it needs a published article to answer from. The last step SHALL state that the helpdesk cannot see whether the chat's code is on the website, and, once the AI is connected, where a conversation is that the AI answers first.
+For an account without a store, setup SHALL have three steps: website, channels and team, verification. It SHALL be ready when the account has at least one channel, the AI's phone inbox not counted, and SHALL ask for no store and no review of order rights. Its first and its last step SHALL state that the AI agent is not connected while it is not. They SHALL add what an administrator can do about it only where that is what keeps the agent from answering, as the page of the AI agent has it ([website-account-agent-connection](../website-account-agent-connection/spec.md)): that it needs a published article to answer from, or that one an administrator disconnected can be connected again. For an account the store app says it does not serve, and while there is no answer about the agent, they SHALL say no more than that the team answers. The last step SHALL state that the helpdesk cannot see whether the chat's code is on the website, and, once the AI is connected, where a conversation is that the AI answers first.
 
 #### Scenario: A person finishes setup without a store
 
 - **WHEN** the administrator of a website account, with its website inbox, opens setup and completes it
 - **THEN** setup is complete, no step named Shopify, and the page says that the AI is not connected, what it needs, and that nobody can see from here whether the chat's code is on the website
+
+#### Scenario: The AI is not served to the account
+
+- **WHEN** the store app says that it does not serve the AI to the account, and the administrator opens setup
+- **THEN** the page says that the AI agent is not connected and that the team answers, and asks for no article
 
 #### Scenario: No channel is left
 

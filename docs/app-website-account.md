@@ -262,8 +262,8 @@ account's state with it: so the app is released first and rolled back last. New 
 
 - Another `site_url` by itself reads and moves nothing.
 - For an account the app holds as active the four required fields alone are a question and change nothing; another one they
-  would make or restore. The helpdesk asks when an administrator opens the page of the AI agent, and only while the last
-  state the app confirmed is `active` and no other request for the account is on its way.
+  would make or restore. The helpdesk asks when an administrator opens the page of the AI agent, or setup while no agent is
+  connected, and only while the last state the app confirmed is `active` and no other request for the account is on its way.
 
 The answer has the words for what came, and two parts more:
 
