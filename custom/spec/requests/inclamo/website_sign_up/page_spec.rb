@@ -61,6 +61,18 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(document.at_css('nav a').then { |link| [link.text, link['href']] }).to eq(['Українська', '/inclamo/sign-up?lang=uk'])
     end
 
+    it 'leads to the terms and the privacy policy in its language where the operator has them' do
+      ukrainian = ['https://terms.example.test/uk/website', 'https://terms.example.test/uk/privacy']
+
+      with_modified_env(INCLAMO_SIGNUP_TERMS_URL_UK: ukrainian.first, INCLAMO_SIGNUP_PRIVACY_URL_UK: ukrainian.last) do
+        open_page(lang: 'uk')
+        expect(links).to include(*ukrainian)
+        open_page(lang: 'en')
+        expect(links).to include('https://terms.example.test/website', 'https://terms.example.test/privacy')
+        expect(links).not_to include(*ukrainian)
+      end
+    end
+
     describe 'what it says of the free AI' do
       let(:free) { { 'en' => 'Free for up to 5 people. No card needed.', 'uk' => 'Безкоштовно для команди до 5 людей. Картка не потрібна.' } }
       let(:elsewhere) do

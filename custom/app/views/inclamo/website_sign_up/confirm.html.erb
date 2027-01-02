@@ -28,8 +28,8 @@
     <p id="sign-up-terms" class="text-sm">
       <% link = { target: "_blank", rel: "noopener", class: "text-n-blue-11 underline" } %>
       <%= t("#{texts}.accept_by_button_html", button: t("#{texts}.create"),
-                                              terms: link_to(t("#{texts}.terms"), Inclamo::WebsiteSignUp.terms_url, **link),
-                                              privacy: link_to(t("#{texts}.privacy"), Inclamo::WebsiteSignUp.privacy_url, **link)) %>
+                                              terms: link_to(t("#{texts}.terms"), Inclamo::WebsiteSignUp.terms_url(registration.language), **link),
+                                              privacy: link_to(t("#{texts}.privacy"), Inclamo::WebsiteSignUp.privacy_url(registration.language), **link)) %>
     </p>
     <%= render "super_admin/application/button", label: t("#{texts}.create"), type: "submit", extra: "h-10 w-full" %>
   <% end %>

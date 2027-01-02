@@ -18,7 +18,7 @@ RSpec.describe 'The notice of a chat opened by its link', type: :request do
   let(:account) { account_with_site(website_url: nil) }
   let(:inbox) { account.inboxes.find_by!(channel_type: 'Channel::WebWidget') }
 
-  around { |example| with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: nil) { example.run } }
+  around { |example| with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: nil, INCLAMO_SIGNUP_PRIVACY_URL_UK: nil) { example.run } }
 
   before { GlobalConfig.clear_cache }
   after { GlobalConfig.clear_cache }
@@ -39,7 +39,7 @@ RSpec.describe 'The notice of a chat opened by its link', type: :request do
   end
 
   it 'says who handles the messages and that the page keeps its visitor in a cookie' do
-    expect(notice).to eq('ai' => false, 'handled_by' => 'Inclamo', 'cookie' => true, 'privacy_url' => nil)
+    expect(notice).to eq('ai' => false, 'handled_by' => 'Inclamo', 'cookie' => true, 'privacy_urls' => {})
   end
 
   it 'says that an AI answers while the AI agent is connected to this inbox, also while its service is down' do
@@ -59,9 +59,15 @@ RSpec.describe 'The notice of a chat opened by its link', type: :request do
     expect([notice(as: nil), notice(as: 'iframe'), notice(cw_conversation: token)].pluck('cookie')).to eq([false, false, false])
   end
 
-  it 'names the address of the privacy policy the operator set, and no other text' do
-    with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: 'https://example.test/privacy') { expect(notice['privacy_url']).to eq('https://example.test/privacy') }
-    with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: 'javascript:alert(1)') { expect(notice['privacy_url']).to be_nil }
+  it 'names the address of the privacy policy the operator set for each language, and no other text' do
+    general = 'https://example.test/privacy'
+    ukrainian = 'https://example.test/uk/privacy'
+
+    with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: general) do
+      expect(notice['privacy_urls']).to eq('en' => general, 'uk' => general)
+      with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL_UK: ukrainian) { expect(notice['privacy_urls']).to eq('en' => general, 'uk' => ukrainian) }
+    end
+    with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: 'javascript:alert(1)') { expect(notice['privacy_urls']).to eq({}) }
   end
 
   it 'goes by the name under the chat: the installation\'s, or the product\'s where it still has Chatwoot\'s' do

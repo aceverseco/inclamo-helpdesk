@@ -224,6 +224,22 @@ RSpec.describe Inclamo::WebsiteSignUp do
     end
   end
 
+  it 'gives the terms and the privacy policy of a language where the operator named them, else those of all' do
+    both = ->(language) { [described_class.terms_url(language), described_class.privacy_url(language)] }
+    general = ['https://terms.example.test/website', 'https://terms.example.test/privacy']
+    expect([both['uk'], both['en'], both[nil]]).to all(eq(general))
+
+    with_modified_env(INCLAMO_SIGNUP_TERMS_URL_UK: 'https://terms.example.test/uk', INCLAMO_SIGNUP_PRIVACY_URL_UK: 'javascript:alert(1)') do
+      expect(both['uk']).to eq(['https://terms.example.test/uk', general.last])
+      expect([both['en'], both['fr'], both[nil]]).to all(eq(general))
+      # One language's address does not stand for all of them.
+      with_modified_env(INCLAMO_SIGNUP_TERMS_URL: nil) do
+        expect(described_class.terms_url('uk')).to be_nil
+        expect(described_class.settings).to include('INCLAMO_SIGNUP_TERMS_URL' => false)
+      end
+    end
+  end
+
   describe 'the log when the process starts' do
     before { allow(Rails.logger).to receive(:warn) }
 

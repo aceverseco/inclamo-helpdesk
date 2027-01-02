@@ -53,8 +53,8 @@
                                      class: ui(:checkbox, "mt-0.5") }, "1" %>
       <%= fields.label :terms do %>
         <% link = { target: "_blank", rel: "noopener", class: "text-n-blue-11 underline" } %>
-        <%= t("#{texts}.accept_html", terms: link_to(t("#{texts}.terms"), Inclamo::WebsiteSignUp.terms_url, **link),
-                                      privacy: link_to(t("#{texts}.privacy"), Inclamo::WebsiteSignUp.privacy_url, **link)) %>
+        <%= t("#{texts}.accept_html", terms: link_to(t("#{texts}.terms"), Inclamo::WebsiteSignUp.terms_url(language), **link),
+                                      privacy: link_to(t("#{texts}.privacy"), Inclamo::WebsiteSignUp.privacy_url(language), **link)) %>
       <% end %>
     </div>
     <div class="h-captcha min-h-20" data-sitekey="<%= Inclamo::WebsiteSignUp.captcha_site_key %>"></div>

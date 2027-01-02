@@ -132,6 +132,8 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
+      - INCLAMO_SIGNUP_TERMS_URL_UK=https://terms.example.test/uk/website
+      - INCLAMO_SIGNUP_PRIVACY_URL_UK=https://terms.example.test/uk/privacy
       - INCLAMO_SIGNUP_DAILY_LIMIT=38
   # Takes every letter of the stack and keeps it (Mailpit); e2e/lib/mail.mjs
   # reads them.
@@ -316,6 +318,8 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
+      - INCLAMO_SIGNUP_TERMS_URL_UK=https://terms.example.test/uk/website
+      - INCLAMO_SIGNUP_PRIVACY_URL_UK=https://terms.example.test/uk/privacy
       - INCLAMO_SIGNUP_DAILY_LIMIT=38
       - INCLAMO_SIGNUP_DAILY_LETTERS=42
       - INCLAMO_SIGNUP_AI_TICKETS=41
@@ -370,6 +374,8 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
+      - INCLAMO_SIGNUP_TERMS_URL_UK=https://terms.example.test/uk/website
+      - INCLAMO_SIGNUP_PRIVACY_URL_UK=https://terms.example.test/uk/privacy
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']
     depends_on:

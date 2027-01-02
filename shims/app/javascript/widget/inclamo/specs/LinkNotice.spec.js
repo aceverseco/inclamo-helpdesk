@@ -19,7 +19,10 @@ const FACTS = {
   ai: true,
   handled_by: 'Inclamo',
   cookie: true,
-  privacy_url: 'https://example.test/privacy',
+  privacy_urls: {
+    en: 'https://example.test/privacy',
+    uk: 'https://example.test/uk/privacy',
+  },
 };
 const open = (facts = {}) => {
   window.chatwootWebChannel = {
@@ -47,14 +50,14 @@ describe('The notice of a chat opened by its link', () => {
     );
     expect(notice.attributes('role')).toBe('note');
     expect(notice.find('a').attributes()).toMatchObject({
-      href: FACTS.privacy_url,
+      href: FACTS.privacy_urls.en,
       target: '_blank',
       rel: 'noopener noreferrer',
     });
   });
 
   it('leaves out what does not hold for the chat: no AI, no cookie, no privacy page', () => {
-    const notice = open({ ai: false, cookie: false, privacy_url: null });
+    const notice = open({ ai: false, cookie: false, privacy_urls: {} });
 
     expect(said(notice)).toBe(
       'Inclamo processes your messages for this business.'
@@ -73,10 +76,12 @@ describe('The notice of a chat opened by its link', () => {
         uk.INCLAMO_LINK_NOTICE.PRIVACY,
       ].join(' ')
     );
+    expect(notice.find('a').attributes('href')).toBe(FACTS.privacy_urls.uk);
 
     i18n.global.locale.value = 'fr';
     await nextTick();
     expect(said(notice)).toContain(en.INCLAMO_LINK_NOTICE.AI);
+    expect(notice.find('a').attributes('href')).toBe(FACTS.privacy_urls.en);
   });
 
   it('is not in a frame, or where the helpdesk gives no facts', () => {

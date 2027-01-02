@@ -126,7 +126,7 @@ On a site the business says beside the chat what its visitors should know. On th
 | An AI answers in this chat | The AI agent is connected to this inbox, also while its service does not answer for a time |
 | The installation, by its name (`INSTALLATION_NAME`), processes the messages for the business | Always. A new installation is called Inclamo: an operator with another name [sets it](install.md#the-name-of-the-instance) |
 | A cookie lets this browser find the conversation again | The page keeps its visitor in the cookie above |
-| A link to the privacy policy | `INCLAMO_SIGNUP_PRIVACY_URL` has its address, whether or not [sign-up](app-provisioning-setup.md#sign-up-on-the-website) is open |
+| A link to the privacy policy, to `INCLAMO_SIGNUP_PRIVACY_URL_UK` in a Ukrainian chat where that is set | `INCLAMO_SIGNUP_PRIVACY_URL` has its address, whether or not [sign-up](app-provisioning-setup.md#sign-up-on-the-website) is open |
 
 The chat takes the rest of the page, and its composer stays in sight. The words are not in a frame, so neither on a site nor in the editor's preview. They are there when a visitor moves the chat from a site into a window of its own, which is a page of the helpdesk too, and in an app that opens this page, a business's own app among them: the page cannot tell whose app it is. The helpdesk gives the facts (`Inclamo::WebsiteWidget::LinkNotice`), and the widget has the words (`shims/app/javascript/widget/inclamo/LinkNotice.vue`). They do not take the place of the business's own notice to its customers.
 

@@ -21,7 +21,9 @@ module Inclamo::WebsiteWidget::LinkNotice
       # As the page has it, so the same one as under the chat ("Powered by").
       handled_by: installation_name,
       cookie: cookie,
-      privacy_url: Inclamo::WebsiteSignUp.privacy_url
+      # By language, since the link may ask for the chat in another than the
+      # account's. Empty when the operator named no address.
+      privacy_urls: Inclamo::WebsiteSignUp::Language::ALL.index_with { |language| Inclamo::WebsiteSignUp.privacy_url(language) }.compact
     }
   end
 end

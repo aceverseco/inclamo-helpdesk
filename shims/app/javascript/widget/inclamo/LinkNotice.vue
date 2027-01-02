@@ -6,13 +6,19 @@
 // in the chat's language. In a frame, so on a site and in the editor's preview,
 // there is no notice. In an app that opens the page there is: whose app it is, the
 // business's own or one in which somebody tapped the link, the page cannot tell.
+import { computed } from 'vue';
 import { IFrameHelper } from 'widget/helpers/utils';
 import { useWidgetWords } from './i18n';
 
-const { t } = useWidgetWords();
+const { t, locale } = useWidgetWords();
 const notice = IFrameHelper.isIFrame()
   ? null
   : window.chatwootWebChannel.linkNotice;
+// The one in the chat's language, as the words are: in English for the others.
+const privacyUrl = computed(() => {
+  const urls = notice?.privacy_urls ?? {};
+  return urls[locale.value] ?? urls.en;
+});
 </script>
 
 <!-- eslint-disable-next-line vue/no-root-v-if -->
@@ -33,8 +39,8 @@ const notice = IFrameHelper.isIFrame()
       )
     }}
     <a
-      v-if="notice.privacy_url"
-      :href="notice.privacy_url"
+      v-if="privacyUrl"
+      :href="privacyUrl"
       target="_blank"
       rel="noopener noreferrer"
       class="underline underline-offset-2 text-n-slate-12"

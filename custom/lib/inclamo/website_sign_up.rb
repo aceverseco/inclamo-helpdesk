@@ -137,16 +137,18 @@ module Inclamo
         e2e_override('INCLAMO_SIGNUP_CAPTCHA_VERIFY_URL') || CAPTCHA_VERIFY
       end
 
-      def terms_url
-        web_address(TERMS_URL)
+      # Each in `language` when the operator named an address of its own for it
+      # (INCLAMO_SIGNUP_TERMS_URL_UK), else the one address there is.
+      def terms_url(language = nil)
+        address_in(language, TERMS_URL)
       end
 
       def terms_version
         env(TERMS_VERSION)
       end
 
-      def privacy_url
-        web_address(PRIVACY_URL)
+      def privacy_url(language = nil)
+        address_in(language, PRIVACY_URL)
       end
 
       # What an account gets of the AI for free in a month: the conversations it
@@ -251,6 +253,13 @@ module Inclamo
       def e2e_override(name)
         value = env(name)
         value if value && ENV['INCLAMO_E2E'] == '1'
+      end
+
+      # The address of one language never stands alone: without the setting for
+      # all of them sign-up is closed, and that one is what the status names.
+      def address_in(language, name)
+        general = web_address(name)
+        (web_address("#{name}_#{language.to_s.upcase}") if general && Language::ALL.include?(language.to_s)) || general
       end
 
       # An address people can open. Anything else counts as missing: the tick

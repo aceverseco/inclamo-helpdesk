@@ -723,7 +723,7 @@ test.describe("The page a chat's link opens says who answers and who handles the
         'У цьому чаті відповідає ШІ. Inclamo обробляє ваші повідомлення для цього бізнесу, а завдяки файлу cookie цей браузер знову знайде вашу розмову. Політика конфіденційності',
         { timeout: 45_000 }
       );
-      await expect(notice(ukrainian).getByRole('link', { name: 'Політика конфіденційності' })).toHaveAttribute('href', 'https://terms.example.test/privacy');
+      await expect(notice(ukrainian).getByRole('link', { name: 'Політика конфіденційності' })).toHaveAttribute('href', 'https://terms.example.test/uk/privacy');
     } finally {
       await visitors.close();
     }
