@@ -60,7 +60,7 @@ const movedEnough = computed(() => {
 
 // Whose limit a pause comes from: an app that names none, or one unknown here, gets
 // the words for any pause.
-const PAUSED = { account: 'PAUSED_ACCOUNT', everyone: 'PAUSED_EVERYONE' };
+const PAUSED = { account: 'PAUSED_ACCOUNT', replies: 'PAUSED_REPLIES', everyone: 'PAUSED_EVERYONE' };
 const SILENT = { disconnected: 'DISCONNECTED', no_chat: 'NO_CHAT', in_no_chat: 'IN_NO_CHAT', failing: 'FAILING', starting: 'STARTING' };
 const statusText = computed(() => {
   if (status.value === 'paused') return text(PAUSED[facts.value.paused_by] || 'PAUSED', { date: day(facts.value.paused_until) });
@@ -89,10 +89,10 @@ const articlesText = computed(() => {
 });
 
 const allowance = computed(() => {
-  const { tickets, voice_minutes: voice } = facts.value.allowance || {};
+  const { tickets, replies, voice_minutes: voice } = facts.value.allowance || {};
   // Without a website nobody can use the minutes, and none of them are counted.
   const noVoice = !site.value && voice?.used === 0;
-  return tickets ? sentences(text('TICKETS', tickets), noVoice ? text('VOICE_NO_SITE') : text('VOICE', voice)) : '';
+  return tickets ? sentences(text('TICKETS', tickets), replies && text('REPLIES', replies), noVoice ? text('VOICE_NO_SITE') : text('VOICE', voice)) : '';
 });
 
 const toldOfAgent = computed(() => !off.value && !!(statusText.value || articlesText.value || facts.value.articles.left_out.length > 0 || allowance.value));

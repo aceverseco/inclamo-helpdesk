@@ -38,12 +38,17 @@ On a hosted installation Chatwoot's own registration, and that of the library it
 
 ### Requirement: The sign-up page is ours
 
-The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website, or for a tick that they have none ([website-account-agent-connection](../website-account-agent-connection/spec.md)). It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in; a person who has to set a password first comes to it from the page for that, which does not keep the language.
+The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website, or for a tick that they have none ([website-account-agent-connection](../website-account-agent-connection/spec.md)). It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Under what an account costs it SHALL say how many conversations the AI answers and how many minutes it speaks for free in a month, when the operator set both numbers, each a whole number above zero, and otherwise it SHALL say nothing of the AI; when at least one of the two was set and the page says nothing, the log SHALL name what is missing when a process starts. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in; a person who has to set a password first comes to it from the page for that, which does not keep the language.
 
 #### Scenario: A visitor with a Ukrainian browser
 
 - **WHEN** a visitor whose browser prefers Ukrainian opens the page
 - **THEN** the page is in Ukrainian, and the account they create has Ukrainian as its language
+
+#### Scenario: What the free AI gives
+
+- **WHEN** the operator set 41 conversations and 22 minutes, and a visitor opens the page in English and then in Ukrainian
+- **THEN** the line under "Free for up to 5 people. No card needed." names both numbers, each with its words in the right form in either language
 
 #### Scenario: The website's address does not read
 
@@ -194,7 +199,7 @@ Signing up by e-mail SHALL be possible only when the shared conditions of websit
 
 ### Requirement: Nothing exists before the e-mail is proved
 
-After the person gave a website and an e-mail, accepted the terms and passed the captcha, the helpdesk SHALL send a letter with a one-time link to that e-mail and SHALL create no user and no account. It SHALL NOT ask for a name or a password at this step. The registration SHALL be forgotten 24 hours after it was made.
+After the person gave a website and an e-mail, accepted the terms and passed the captcha, the helpdesk SHALL send a letter with a one-time link to that e-mail and SHALL create no user and no account. It SHALL NOT ask for a name or a password at this step. The registration SHALL be forgotten 24 hours after it was made. The letter to a new person SHALL say that they enter a name and choose a password, how long the link works, and that nothing was created.
 
 #### Scenario: A stranger enters somebody else's e-mail
 
@@ -261,7 +266,7 @@ An e-mail whose user never confirmed it SHALL be treated as a new person's: the 
 
 ### Requirement: A user without an account of their own needs the button only
 
-A user who confirmed the e-mail and has no account of their own, as [website-account](../website-account/spec.md) defines it, SHALL get a letter with a link too, which says that they sign in with the password they have. Its page SHALL name the website and the e-mail, link to the terms and say that the button accepts them, and SHALL ask for neither a name nor a password. The button SHALL make the account and use the link up as for a new person, within the same numbers, and SHALL give no session and change nothing of the user: not the name, the password or the second factor. It SHALL send them to the login page, which SHALL say that the account is ready and that they sign in with the password they have, and has the way to set another.
+A user who confirmed the e-mail and has no account of their own, as [website-account](../website-account/spec.md) defines it, SHALL get a letter with a link too, which says that they sign in the same way as now. Its page SHALL name the website and the e-mail, link to the terms and say that the button accepts them, and SHALL ask for neither a name nor a password. The button SHALL make the account and use the link up as for a new person, within the same numbers, and SHALL give no session and change nothing of the user: not the name, the password or the second factor. It SHALL send them to the login page, which SHALL say that the account is ready and that they sign in with the password they have, and has the way to set another.
 
 #### Scenario: An invited colleague asks for an account of their own
 

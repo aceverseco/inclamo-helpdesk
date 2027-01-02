@@ -282,8 +282,8 @@ services:
   # and by e-mail (docs/app-provisioning-setup.md). hCaptcha's two addresses are
   # the stand-in's (honoured only with INCLAMO_E2E=1), and its secret is made for
   # the stack. The day's two numbers are ones the tests can reach (A_DAY and
-  # LETTERS_A_DAY in e2e/lib/signUp.mjs), and the operator's chat is
-  # e2e/operator/server.mjs.
+  # LETTERS_A_DAY in e2e/lib/signUp.mjs), the two of the free AI are invented
+  # (freeAi there), and the operator's chat is e2e/operator/server.mjs.
   rails-sign-up:
     profiles: ['google']
     extra_hosts:
@@ -318,6 +318,8 @@ services:
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
       - INCLAMO_SIGNUP_DAILY_LIMIT=38
       - INCLAMO_SIGNUP_DAILY_LETTERS=42
+      - INCLAMO_SIGNUP_AI_TICKETS=41
+      - INCLAMO_SIGNUP_AI_VOICE_MINUTES=22
       - ALERT_WEBHOOK_URL=http://operator:8094/chat
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']

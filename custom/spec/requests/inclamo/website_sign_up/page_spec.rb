@@ -61,6 +61,46 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(document.at_css('nav a').then { |link| [link.text, link['href']] }).to eq(['Українська', '/inclamo/sign-up?lang=uk'])
     end
 
+    describe 'what it says of the free AI' do
+      let(:free) { { 'en' => 'Free for up to 5 people. No card needed.', 'uk' => 'Безкоштовно для команди до 5 людей. Картка не потрібна.' } }
+      let(:elsewhere) do
+        { 'en' => 'Have a Shopify store? Install the Inclamo app, and the account is made there.',
+          'uk' => 'Маєте магазин на Shopify? Встановіть застосунок Inclamo, і акаунт створиться там.' }
+      end
+
+      # The page's lines beside its form, with these two settings.
+      def lines(tickets, minutes, language)
+        with_modified_env(INCLAMO_SIGNUP_AI_TICKETS: tickets, INCLAMO_SIGNUP_AI_VOICE_MINUTES: minutes) { open_page(lang: language) }
+        expect(response).to have_http_status(:ok)
+        document.css('main p').map { |line| line.text.squish }
+      end
+
+      it 'is the operator\'s two numbers, right under what is free' do
+        { %w[50 30] => 'Every month: 50 conversations answered by AI and 30 minutes of AI voice in the chat on your website.',
+          %w[1 1] => 'Every month: 1 conversation answered by AI and 1 minute of AI voice in the chat on your website.',
+          %w[21 101] => 'Every month: 21 conversations answered by AI and 101 minutes of AI voice in the chat on your website.' }
+          .each { |numbers, line| expect(lines(*numbers, 'en')).to eq([free['en'], line, elsewhere['en']]) }
+      end
+
+      it 'has the words of each number in Ukrainian' do
+        { %w[50 30] => 'Щомісяця: 50 розмов, у яких відповідає ШІ, та 30 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[1 1] => 'Щомісяця: 1 розмова, у якій відповідає ШІ, та 1 хвилина голосу ШІ в чаті на вашому сайті.',
+          %w[2 4] => 'Щомісяця: 2 розмови, у яких відповідає ШІ, та 4 хвилини голосу ШІ в чаті на вашому сайті.',
+          %w[5 11] => 'Щомісяця: 5 розмов, у яких відповідає ШІ, та 11 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[12 14] => 'Щомісяця: 12 розмов, у яких відповідає ШІ, та 14 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[21 22] => 'Щомісяця: 21 розмова, у якій відповідає ШІ, та 22 хвилини голосу ШІ в чаті на вашому сайті.',
+          %w[111 101] => 'Щомісяця: 111 розмов, у яких відповідає ШІ, та 101 хвилина голосу ШІ в чаті на вашому сайті.',
+          %w[1000 124] => 'Щомісяця: 1000 розмов, у яких відповідає ШІ, та 124 хвилини голосу ШІ в чаті на вашому сайті.' }
+          .each { |numbers, line| expect(lines(*numbers, 'uk')).to eq([free['uk'], line, elsewhere['uk']]) }
+      end
+
+      it 'is nothing without both, each a whole number above zero' do
+        [[nil, nil], ['50', nil], [nil, '30'], ['50', ' '], %w[0 30], %w[50 -1], %w[50 7.5], %w[many 30]].each do |numbers|
+          free.each_key { |language| expect(lines(*numbers, language)).to eq([free[language], elsewhere[language]]) }
+        end
+      end
+    end
+
     it 'leads nowhere of Chatwoot\'s and loads nothing from outside but the captcha' do
       open_page
 

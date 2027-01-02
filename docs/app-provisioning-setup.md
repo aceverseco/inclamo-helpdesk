@@ -1597,6 +1597,7 @@ the web and the worker processes, and create the containers anew:
 | `INCLAMO_SIGNUP_DAILY_LIMIT` | Accounts people may make in a day (UTC), both ways together, 50 when unset |
 | `INCLAMO_SIGNUP_DAILY_LETTERS` | Letters people may ask for in a day (UTC), all mailboxes together, 100 when unset |
 | `INCLAMO_SIGNUP_ADDRESS_LIMIT` | Attempts from one network address in half an hour, both ways together, 5 when unset |
+| `INCLAMO_SIGNUP_AI_TICKETS`, `INCLAMO_SIGNUP_AI_VOICE_MINUTES` | What the page says a new account gets of the AI for free in a month: the conversations it answers and the minutes it speaks in the chat on the website. Two whole numbers above zero, such as `50` and `30`; anything else counts as missing. Unset by default |
 
 The worker sends the letters, and sends none while the way by e-mail is not open
 for it as well: give both processes the same values, as the installation of
@@ -1605,9 +1606,10 @@ for it as well: give both processes the same values, as the installation of
 `bundle exec rake inclamo:sign_in:status` answers, after the lines of signing in
 with Google, which of them is missing and never a value, and whether the backup
 and the restore test of [the health page](install.md#health-and-alarm) are good.
-Those two close nothing; have both good before you open. Nor does the line after them,
-which says whether answers from the chat [go by e-mail](install.md#mail). When Google or
-hCaptcha did not take what is set, the last lines say when, and what to compare:
+Those two close nothing; have both good before you open. Nor do the lines after them,
+which say whether answers from the chat [go by e-mail](install.md#mail) and whether the
+page has both numbers of the free AI. When Google or hCaptcha did not take what is set,
+the last lines say when, and what to compare:
 
 ```
 INCLAMO_SIGNUP_GOOGLE: set
@@ -1624,6 +1626,8 @@ Website sign-up by e-mail is closed.
 Health check backup: good
 Health check restore_test: failing
 MAILER_INBOUND_EMAIL_DOMAIN: missing, so answers in the chat are not sent by e-mail
+INCLAMO_SIGNUP_AI_TICKETS: set
+INCLAMO_SIGNUP_AI_VOICE_MINUTES: missing, so the page does not say what the free AI gives
 Refused at 2027-01-15T10:00:00Z, and not accepted since: hCaptcha does not take the captcha's keys (invalid-input-secret), so nobody can sign up. Compare INCLAMO_SIGNUP_CAPTCHA_SITE_KEY and INCLAMO_SIGNUP_CAPTCHA_SECRET with the site key and the secret in hCaptcha.
 ```
 
@@ -1634,6 +1638,17 @@ A way that is switched on and stays closed is also named in the log when a
 process starts: `[inclamo sign-up] closed, missing: INCLAMO_SIGNUP_CAPTCHA_SECRET`
 for the one with Google, `[inclamo sign-up] by e-mail closed, missing: SMTP_ADDRESS`
 for the one by e-mail.
+
+**What the page says of the free AI.** With both numbers set, one line more stands under
+"Free for up to 5 people. No card needed.", in the page's language: "Every month: 50
+conversations answered by AI and 30 minutes of AI voice in the chat on your website."
+Without one of them the page says nothing of the AI, and when the other is set the log
+says so at the start of a process: `[inclamo sign-up] the page does not say what the free
+AI gives, missing: INCLAMO_SIGNUP_AI_VOICE_MINUTES`. The numbers are your promise and
+limit nothing here. What an account really has is the store app's to say (`allowance` in
+[its answer](app-website-account.md#10-the-articles-the-move-of-a-site-and-the-agent)):
+set the same here, and change them together. Promise minutes only while new accounts
+[may offer voice](website-widget.md#before-voice-opens).
 
 **Chatwoot's own sign-up is another one** and stays closed on a hosted
 installation: with `INCLAMO_APP_PROVISIONING_SECRET` set, `/api/v1/accounts`, `/auth`
@@ -1663,11 +1678,11 @@ the letter says is for the owner of the mailbox alone:
   that makes or changes anything;
 - a user who has confirmed the address and has none, such as an invited colleague or one
   whose account you deleted, gets a link that makes one, and the word that they sign in
-  with the password they have;
+  the same way as now;
 - anybody else gets such a link too. So does a person who was invited here and has not
   answered: whoever invited them does not keep them from an account of their own.
 
-A link works for 24 hours, and once.
+A link works for 24 hours, which the letter to a new person says, and once.
 
 Until the link is used there is no user, no account and nothing in the database,
 only what the person gave, in Redis. Opening it makes nothing, so a mail service

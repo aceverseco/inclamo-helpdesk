@@ -158,6 +158,39 @@ RSpec.describe 'The website inbox of a new hosted account', type: :request do
   describe 'an account in each language of the approved words' do
     let(:approved) { YAML.safe_load(Rails.root.join('custom/config/website_inbox_texts.yml').read) }
 
+    # The heading, the line under it and each button with what it sends.
+    def words_of(inbox)
+      [inbox.channel.welcome_title, inbox.channel.welcome_tagline, *Inclamo::WebsiteWidget.for_public(inbox)['starters'].pluck('label', 'message')]
+    end
+
+    it 'greets in English, and offers what a store\'s shopper or another website\'s visitor may want' do
+      provision(shop: { locale: 'en' })
+      _account, of_website = website_account('en')
+
+      greeting = ['Hello! What can we help you with?', 'Write your question here and we will answer.']
+      expect(words_of(storefront_inbox)).to eq(
+        greeting + [['Where is my order?', 'Where is my order?'], ['Returns and exchanges', 'I would like to return or exchange an item.'],
+                    ['Question about a product', 'I have a question about a product.']]
+      )
+      expect(words_of(of_website)).to eq(
+        greeting + [['Ask a question', 'I have a question.'], ['Talk to the team', 'I would like to talk to your team.']]
+      )
+    end
+
+    it 'greets in Ukrainian, and offers the same' do
+      provision(shop: { locale: 'uk' })
+      _account, of_website = website_account('uk')
+
+      greeting = ['Вітаємо! Чим можемо допомогти?', 'Напишіть своє питання тут, і ми відповімо.']
+      expect(words_of(storefront_inbox)).to eq(
+        greeting + [['Де моє замовлення?', 'Де моє замовлення?'], ['Повернення та обмін', 'Хочу повернути або обміняти товар.'],
+                    ['Питання про товар', 'У мене питання про товар.']]
+      )
+      expect(words_of(of_website)).to eq(
+        greeting + [['Поставити питання', 'У мене є питання.'], ['Поговорити з командою', 'Хочу поговорити з вашою командою.']]
+      )
+    end
+
     it 'is made with them, and one in a language without them is made too' do
       without = (Account.locales.keys - approved.keys).first
       (approved.keys + [without]).each_with_index do |locale, index|

@@ -132,7 +132,7 @@ The app SHALL be able to connect, read and disconnect the agent of a website acc
 
 ### Requirement: The person sees what the agent answers from and why it is silent
 
-The page of the AI agent of a website account SHALL say how many articles the agent can answer from, in words that hold while it is silent too, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. Of a pause it SHALL say until when, and, when the app names whose limit it is, what goes on meanwhile: with the account's own tickets used the agent goes on in the conversations it has begun and new ones go to the team, and with the one limit of all free accounts reached it answers nobody. An account without a website SHALL be told that voice works only in a chat on a website, in place of minutes it cannot use. The page SHALL ask for no connection code and show no personas. What the helpdesk knows SHALL be shown also when the app does not answer; while it knows nothing of an agent, the page SHALL only count the published articles.
+The page of the AI agent of a website account SHALL say how many articles the agent can answer from, in words that hold while it is silent too, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. Of a pause it SHALL say until when, and, when the app names whose limit it is, what goes on meanwhile: with the account's own tickets used the agent goes on in the conversations it has begun and new ones go to the team, with its own replies of the AI used the agent answers in no conversation, the begun ones included, and with the one limit of all free accounts reached it answers nobody. An account without a website SHALL be told that voice works only in a chat on a website, in place of minutes it cannot use. The page SHALL ask for no connection code and show no personas. What the helpdesk knows SHALL be shown also when the app does not answer; while it knows nothing of an agent, the page SHALL only count the published articles.
 
 #### Scenario: Everything is a draft
 
@@ -146,8 +146,8 @@ The page of the AI agent of a website account SHALL say how many articles the ag
 
 #### Scenario: The agent is paused
 
-- **WHEN** the app says that the agent is paused until the first of the next month, once by the account's own tickets and once by the limit of all free accounts
-- **THEN** the page names that day both times, and says the first time that the agent goes on in the conversations it has begun, and the second that it answers nobody
+- **WHEN** the app says that the agent is paused until the first of the next month, once by the account's own tickets, once by its own replies of the AI and once by the limit of all free accounts
+- **THEN** the page names that day each time, and says the first time that the agent goes on in the conversations it has begun, the second that it answers in no chat, and the third that it answers nobody
 
 ### Requirement: An account can be made without a website
 

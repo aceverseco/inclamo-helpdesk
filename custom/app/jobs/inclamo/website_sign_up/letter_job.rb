@@ -9,7 +9,7 @@ require 'net/smtp'
 # A person with an account of their own, or whose mailbox has a website account,
 # gets the login page; anybody else gets the link that makes an account. Two
 # letters bring it: one to a user who confirmed the e-mail and has none, such as
-# an invited colleague, who signs in with the password they have, and one to
+# an invited colleague, who goes on signing in the same way, and one to
 # everybody else. A user who never confirmed it is a new person: somebody else
 # may have made them, and would keep the e-mail's owner from signing up.
 # No link goes while the day's accounts are made: the page has said so by then,

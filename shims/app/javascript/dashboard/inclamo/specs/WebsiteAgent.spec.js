@@ -244,11 +244,15 @@ describe('Why the agent is silent', () => {
     expect([...both({}, 'why'), ...both({ status: null }, 'why')]).toEqual([null, null, null, null]);
   });
 
-  it('is told apart: the tickets of this account, and the limit of all free accounts', () => {
+  it('is told apart: the tickets of this account, its replies, and the limit of all free accounts', () => {
     const paused = { status: 'paused', paused_until: new Date(2027, 1, 1).toISOString() };
     expect(both({ ...paused, paused_by: 'account' }, 'why')).toEqual([
       "This month's AI tickets are used up. Until February 1 new chats go to your team, and the AI agent goes on in the chats it has begun.",
       'Тікети ШІ на цей місяць вичерпано. До 1 лютого нові розмови в чаті отримує ваша команда, а в розпочатих ШІ-агент відповідає далі.',
+    ]);
+    expect(both({ ...paused, paused_by: 'replies' }, 'why')).toEqual([
+      "This month's AI replies are used up. Until February 1 the AI agent answers in no chat, and your team answers.",
+      'Відповіді ШІ на цей місяць вичерпано. До 1 лютого ШІ-агент не відповідає в жодному чаті, відповідає ваша команда.',
     ]);
     expect(both({ ...paused, paused_by: 'everyone' }, 'why')).toEqual([
       'All free accounts share one monthly AI limit, and it is reached. Until February 1 the AI agent answers nobody, and your team answers.',
@@ -287,6 +291,11 @@ describe('Why the agent is silent', () => {
     expect(both({ allowance }, 'allowance')).toEqual([
       'AI tickets this month: 12 of 50. Voice minutes this month: 7 of 30.',
       'Тікети ШІ цього місяця: 12 з 50. Хвилини голосу цього місяця: 7 з 30.',
+    ]);
+    // An app that counts the AI's replies too.
+    expect(both({ allowance: { ...allowance, replies: { used: 64, of: 800 } } }, 'allowance')).toEqual([
+      'AI tickets this month: 12 of 50. AI replies this month: 64 of 800. Voice minutes this month: 7 of 30.',
+      'Тікети ШІ цього місяця: 12 з 50. Відповіді ШІ цього місяця: 64 з 800. Хвилини голосу цього місяця: 7 з 30.',
     ]);
     show();
     expect(words('allowance')).toBeNull();

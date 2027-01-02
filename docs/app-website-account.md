@@ -271,8 +271,8 @@ The answer has the words for what came, and two parts more:
 { "contract": 2, "account_id": 42, "outcome": "existed", "state": "active", "plan": "free", "userLimit": 5,
   "site_url": "taken", "articles": "taken", "move_site": "none",
   "agent": { "state": "answers", "until": null },
-  "allowance": { "tickets": { "used": 12, "of": 50 }, "voice_minutes": { "used": 7, "of": 30 },
-                 "until": "2027-02-01T00:00:00Z" } }
+  "allowance": { "tickets": { "used": 12, "of": 50 }, "replies": { "used": 64, "of": 800 },
+                 "voice_minutes": { "used": 7, "of": 30 }, "until": "2027-02-01T00:00:00Z" } }
 ```
 
 - `articles`: `taken`, the app holds this set or one sent later; `refused`, it is not of the form above, and the rest of the
@@ -285,22 +285,28 @@ The answer has the words for what came, and two parts more:
 | State | Means |
 | --- | --- |
 | `off` | The AI is not served to this account, whatever articles it has |
-| `paused` | The month's tickets are used, or the free AI of all accounts has reached its sum; `until` is the moment it goes on |
+| `paused` | The month's tickets or its AI replies are used, or the free AI of all accounts has reached its sum; `until` is the moment it goes on |
 | `starting` | The app waits for the first articles, or the agent is being made or connected |
 | `answers` | Nothing on the app's side keeps it from answering |
 
 - That there is no article, that a person disconnected the agent or that it stands in no website chat the helpdesk knows by
   itself, and the app does not say it.
-- `until` is null but with `paused`. Used voice minutes alone are seen in `allowance`.
+- `until` is null but with `paused`. Used voice minutes alone are seen in `allowance`. Voice has minutes of its own: a pause
+  by `account` or `replies` does not stop it.
+- `allowance.replies`, optional: the AI replies in the chat of this month, over all tickets together. One reply is one turn
+  of the agent, however many messages it posted. Absent or not of this form: this app does not count them, does not serve the
+  account or could not read them, and the page says nothing of them. A helpdesk that does not know the field ignores it.
 - A failure to read `agent` or `allowance` leaves that part out and stops nothing else. An answer without both means an app
   that does not know them.
 - `paused_by`, optional and only with `paused`, stands beside `until` and says whose limit the pause comes from, so that the
-  page tells an administrator what goes on meanwhile. When both are true it is `everyone`. Absent, null or a value the
-  helpdesk does not know: the page says that the free AI is used up until that day, and no more.
+  page tells an administrator what goes on meanwhile. When several are true it is the first of `everyone`, `replies`,
+  `account`. Absent, null or a value the helpdesk does not know: the page says that the free AI is used up until that day,
+  and no more.
 
 | `paused_by` | Means |
 | --- | --- |
 | `account` | The account's own tickets of the month are used: the agent goes on in the conversations it has begun, and new ones go to the team |
+| `replies` | The account's own AI replies of the month are used: until `until` the agent answers in no conversation, the begun ones included, and the team answers them all |
 | `everyone` | The one limit of all free accounts is reached: the agent answers nobody |
 
 ```json

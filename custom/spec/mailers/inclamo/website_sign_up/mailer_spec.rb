@@ -18,43 +18,47 @@ RSpec.describe Inclamo::WebsiteSignUp::Mailer do
     text_of(letter).scan(%r{\bhttps?://\S+})
   end
 
-  # What the letter says around its one link.
+  # What the letter says, and its one link below that.
   def expect_letter(letter, subject, text, link)
     expect(letter).to have_attributes(to: [email], from: [SignUpByEmailRequests::SENDER], subject: subject)
     expect(letter[:from].value).to eq("Example Helpdesk <#{SignUpByEmailRequests::SENDER}>")
     expect(letter.mime_type).to eq('text/plain')
-    expect(text_of(letter)).to start_with(text)
+    expect(text_of(letter)).to start_with("#{text}\n\n#{link}")
     expect(links_in(letter)).to eq([link])
   end
 
-  it 'gives a new person the link and says what it is for' do
+  it 'gives a new person the link and says what it is for and how long it works' do
     link = "#{ProvisioningRequests::HELPDESK_URL}/inclamo/sign-up/confirm/#{secret}"
+    expect(Inclamo::WebsiteSignUp::Registration::LIFETIME).to eq(24.hours)
 
     expect_letter described_class.new_person(email, 'en', secret), 'Finish creating your Inclamo Helpdesk account',
-                  'Open this link and choose a password. If you did not ask for an account, ignore this letter: nothing was created.', link
+                  'Open this link, enter your name and choose a password. The link works for 24 hours. ' \
+                  'If you did not ask for an account, ignore this email: nothing was created.', link
     expect_letter described_class.new_person(email, 'uk', secret), 'Завершіть створення акаунта Inclamo Helpdesk',
-                  'Відкрийте посилання й придумайте пароль. Якщо ви не просили акаунта, не зважайте на цей лист: нічого не створено.', link
+                  'Відкрийте посилання, введіть своє ім’я та придумайте пароль. Посилання діє 24 години. ' \
+                  'Якщо ви цього не просили, просто проігноруйте лист: нічого не створено.', link
   end
 
-  it 'gives a user without an account of their own the link, and says that they keep the password they have' do
+  it 'gives a user without an account of their own the link, and says that they sign in as before' do
     link = "#{ProvisioningRequests::HELPDESK_URL}/inclamo/sign-up/confirm/#{secret}"
 
     expect_letter described_class.person_with_user(email, 'en', secret), 'Finish creating your Inclamo Helpdesk account',
-                  'You already sign in to Inclamo Helpdesk with this e-mail. To get an account of your own, open this link and press the button. ' \
-                  'You will sign in with the password you have. If you did not ask for an account, ignore this letter: nothing was created.', link
+                  'You already use Inclamo Helpdesk with this email. To get an account of your own, open this link and press the button. ' \
+                  'You will sign in the same way as now. If you did not ask for an account, ignore this email: nothing was created.', link
     expect_letter described_class.person_with_user(email, 'uk', secret), 'Завершіть створення акаунта Inclamo Helpdesk',
-                  'Ви вже входите в Inclamo Helpdesk із цією поштою. Щоб отримати власний акаунт, відкрийте посилання й натисніть кнопку. ' \
-                  'Увійдете з паролем, який уже маєте. Якщо ви не просили акаунта, не зважайте на цей лист: нічого не створено.', link
+                  'Ви вже користуєтеся Inclamo Helpdesk із цією поштою. Щоб отримати власний акаунт, відкрийте посилання й натисніть кнопку. ' \
+                  'Входитимете так само, як зараз. Якщо ви цього не просили, просто проігноруйте лист: нічого не створено.', link
   end
 
   it 'gives a person who has an account the login page and nothing that makes or changes anything' do
     link = "#{ProvisioningRequests::HELPDESK_URL}/app/login?locale="
 
     expect_letter described_class.known_person(email, 'en'), 'You already have an Inclamo Helpdesk account',
-                  'Somebody asked for a new account with this e-mail. You already have one: sign in here. ' \
-                  'Forgot the password? Set a new one on the same page.', "#{link}en"
+                  'Someone tried to create a new account with this email. You already have one: sign in with the link below. ' \
+                  'Forgot your password? You can ask for a link to set a new one on that page.', "#{link}en"
     expect_letter described_class.known_person(email, 'uk'), 'Ви вже маєте акаунт Inclamo Helpdesk',
-                  'Хтось попросив новий акаунт на цю пошту. Ви вже його маєте: увійдіть тут. Забули пароль? Там само можна задати новий.', "#{link}uk"
+                  'Хтось намагався створити новий акаунт із цією поштою. У вас він уже є: увійдіть за посиланням нижче. ' \
+                  'Забули пароль? На тій сторінці можна попросити посилання, щоб задати новий.', "#{link}uk"
   end
 
   it 'comes from the sender the operator has set by now' do
