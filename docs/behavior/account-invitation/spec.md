@@ -83,7 +83,7 @@ One mailbox SHALL get at most 3 letters with an invitation in an hour from all a
 #### Scenario: A letter waits for its turn
 
 - **WHEN** an administrator withdraws an invitation on the page of the agents and adds the person again within the hour
-- **THEN** the list of those who have not answered says that the letter is still to be sent
+- **THEN** the list of those who have not answered says that the email is still to be sent
 
 #### Scenario: The turn comes
 

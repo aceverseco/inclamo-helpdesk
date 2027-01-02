@@ -11,7 +11,8 @@ const alerts = vi.fn();
 vi.mock('dashboard/composables', () => ({ useAlert: (...args) => alerts(...args) }));
 vi.mock('dashboard/api/agents', () => ({ default: { create: vi.fn(), update: vi.fn() } }));
 
-const SENT = 'An invitation was sent.';
+const SENT =
+  'This person is invited. They appear in the list after they accept.';
 const REFUSED = 'Only they can change their name.';
 const anna = { id: 7, name: 'Anna', email: 'anna@example.test', role: 'agent', confirmed: true, availability_status: 'offline' };
 

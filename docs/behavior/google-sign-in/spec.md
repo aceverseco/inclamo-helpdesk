@@ -25,7 +25,7 @@ On a hosted installation (one with the store app's shared secret) where our Goog
 #### Scenario: An unknown e-mail on the login page
 
 - **WHEN** sign-up is closed and a person whose e-mail no user has presses "Sign in with Google"
-- **THEN** no user and no account are created, and the login page says there is no account with this e-mail
+- **THEN** no user and no account are created, and the login page says there is no account with this email
 
 #### Scenario: An unknown e-mail while sign-up is open
 

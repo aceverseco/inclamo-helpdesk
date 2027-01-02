@@ -14,7 +14,8 @@ vi.mock('dashboard/inclamo/api', () => ({
   default: { getInvitations: vi.fn(), sendInvitationAgain: vi.fn(), withdrawInvitation: vi.fn() },
 }));
 
-const SENT = 'An invitation was sent.';
+const SENT =
+  'This person is invited. They appear in the list after they accept.';
 const olga = { id: 3, email: 'olga@example.test', role: 'administrator', expires_at: '2027-01-05T10:00:00.000Z' };
 const boris = { id: 4, email: 'boris@example.test', role: 'agent', expires_at: '2027-01-06T10:00:00.000Z' };
 const failure = (status, error) => Object.assign(new Error('Request failed'), { response: { status, data: { error } } });
