@@ -17,15 +17,16 @@ module Inclamo
     # `inclamo_` are the AI agent's own (Inclamo::Ai::LABELS, and the labels it
     # adds per request type); the installer does not create those. Each
     # category lists the label named after it and the labels the Inclamo AI
-    # agent sets for requests of that category.
+    # agent sets for requests of that category: `inclamo_intent_<id>`, <id> a type of
+    # its catalog (docs/ai-connector.md, section 6), and `inclamo_parts_request` of its calls.
     READY = {
       'urgent' => { priority: 'urgent' },
       'ai_handover' => { labels: %w[inclamo_handover inclamo_error inclamo_limit] },
       'overdue' => { labels: [OVERDUE_LABEL] },
-      'delivery' => { labels: %w[delivery inclamo_intent_delivery inclamo_intent_shipping_problem inclamo_intent_order_status] },
-      'cancellation' => { labels: %w[cancellation inclamo_intent_cancellation inclamo_intent_cancel_order] },
-      'damage' => { labels: %w[damage inclamo_intent_damage inclamo_intent_damaged_in_transit inclamo_intent_claim] },
-      'missing_parts' => { labels: %w[missing-parts inclamo_intent_missing_parts inclamo_parts_request] },
+      'delivery' => { labels: %w[delivery inclamo_intent_shipping_problem inclamo_intent_order_status] },
+      'cancellation' => { labels: %w[cancellation inclamo_intent_cancel_order] },
+      'damage' => { labels: %w[damage inclamo_intent_damaged_in_transit inclamo_intent_defect_claim] },
+      'missing_parts' => { labels: %w[missing-parts inclamo_intent_missing_part inclamo_parts_request] },
       'return' => { labels: %w[return inclamo_intent_return inclamo_intent_exchange] }
     }.freeze
 
