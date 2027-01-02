@@ -9,6 +9,7 @@ module Inclamo
     class Client
       DEFAULT_TIME_LIMIT = 10 # seconds for the whole call, waits included
       THROTTLED = 'THROTTLED'
+      REASON_LENGTH = 200
 
       def initialize(domain:, access_token:, time_limit: DEFAULT_TIME_LIMIT, sleeper: ->(seconds) { sleep(seconds) })
         raise ArgumentError, "not a Shopify domain: #{domain.inspect}" unless Shopify.valid_domain?(domain)
@@ -85,10 +86,22 @@ module Inclamo
       def raise_for_status(response)
         case response.code.to_i
         when 200 then nil
-        when 401, 403 then raise Error::Unauthorized, 'the store refused the access token'
+        when 401, 403 then refused(response)
         when 402, 404, 423 then raise Error::ShopUnavailable, "the store answered #{response.code}"
         else raise Error::Unavailable, "the store answered #{response.code}"
         end
+      end
+
+      # The store's own words go to the log: a dead token, and an address of this
+      # server that the app's settings do not allow, look the same to the user.
+      def refused(response)
+        reason = begin
+          parse(response)['errors'].to_json
+        rescue Error::Unavailable, TypeError, NoMethodError
+          'no reason given'
+        end
+        Rails.logger.warn("[inclamo shopify] #{@domain} answered #{response.code}: #{reason.first(REASON_LENGTH)}")
+        raise Error::Unauthorized, 'the store refused the access token'
       end
 
       def parse(response)

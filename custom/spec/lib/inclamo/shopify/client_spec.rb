@@ -80,6 +80,21 @@ RSpec.describe Inclamo::Shopify::Client do
     expect { client.query(:shop_info) }.to raise_error(Inclamo::Shopify::Error::Unauthorized)
   end
 
+  it 'logs why the store refused, without the token' do
+    allow(Rails.logger).to receive(:warn)
+    stub_request(:post, url).to_return(status: 403, body: '{"errors":"IP not allowed"}')
+
+    expect { client.query(:shop_info) }.to raise_error(Inclamo::Shopify::Error::Unauthorized)
+    expect(Rails.logger).to have_received(:warn).with(a_string_including('answered 403', 'IP not allowed'))
+    expect(Rails.logger).not_to have_received(:warn).with(a_string_including('token-for-specs'))
+  end
+
+  it 'reports a refusal that is not JSON' do
+    stub_request(:post, url).to_return(status: 403, body: '<html></html>')
+
+    expect { client.query(:shop_info) }.to raise_error(Inclamo::Shopify::Error::Unauthorized)
+  end
+
   it 'reports a server error of the store as an unknown outcome' do
     stub_request(:post, url).to_return(status: 503, body: 'upstream error')
 
