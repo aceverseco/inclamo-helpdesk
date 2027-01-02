@@ -718,7 +718,7 @@ en:
     website_sign_up:
       title: Create your Inclamo Helpdesk account
       line: Free for up to 5 people. No card needed.
-      free_ai: "Every month: %{tickets} and %{voice_minutes} in the chat on your website."
+      free_ai: "Every month: up to %{tickets} and up to %{voice_minutes} in the chat on your website."
       free_ai_tickets:
         one: "%{count} conversation answered by AI"
         other: "%{count} conversations answered by AI"
