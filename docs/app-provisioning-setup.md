@@ -1064,12 +1064,11 @@ It needs no setting beyond the secret. The link starts with `FRONTEND_URL`, and 
 letters go through the mail server of the installation. Each time somebody is asked
 counts as one of the [letters the account may send in a day](#letters-per-account);
 over that number the administrator is told so, and nobody is asked. The same holds
-while `SMTP_ADDRESS` or a `MAILER_SENDER_EMAIL` that reads as an address is missing: the
-administrator is told that nobody was invited because mail is not set up, with `503`, and
-a line goes to the operator's chat, once a day. Whether the server works is not tried at
-that moment. A person who joined
-this way and has no account of their own can make one on the
-[sign-up page](#sign-up-on-the-website).
+while the web process has no `SMTP_ADDRESS` or no `MAILER_SENDER_EMAIL` that reads as an
+address: the administrator is told that nobody was invited because mail is not set up,
+with `503`, and a line goes to the operator's chat, once a day. Whether the server works
+is not tried at that moment. A person who joined this way and has no account of their own
+can make one on the [sign-up page](#sign-up-on-the-website).
 
 **A letter that does not go** is sent again after 1, 4, 10, 20 and 25 minutes. Then,
 or at once when the mail server refuses it for good, one line goes to the operator's
@@ -1078,7 +1077,7 @@ the link:
 
 ```
 [inclamo alarm] invitation_letter: Invitations on helpdesk.example.com: the mail server did not take a letter (Net::SMTPAuthenticationError 535), so a person does not learn that an account invites them. If more follow, look at the mail settings: SMTP_ADDRESS, MAILER_SENDER_EMAIL and those beside them. (posted)
-[inclamo alarm] invitation_no_mail: Invitations on helpdesk.example.com: nobody can be invited, and no other mail leaves either, because SMTP_ADDRESS or MAILER_SENDER_EMAIL is not set. (posted)
+[inclamo alarm] invitation_no_mail: Invitations on helpdesk.example.com: nobody can be invited, because SMTP_ADDRESS or MAILER_SENDER_EMAIL is not set. Without the first no other mail leaves either. (posted)
 ```
 
 **The log.** One line for each letter, in the worker's log, and for each press of the

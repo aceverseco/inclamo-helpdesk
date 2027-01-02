@@ -27,7 +27,7 @@ class Inclamo::Invitation::NoMail < CustomExceptions::Base
     Inclamo::Invitation.note :no_mail
     host = URI.parse(Inclamo::Provisioning.helpdesk_url).host
     sign_up = Inclamo::WebsiteSignUp
-    Inclamo::OperatorAlarm.raise_once('invitation_no_mail', "Invitations on #{host}: nobody can be invited, and no other mail leaves either, " \
-                                                            "because #{sign_up::MAIL_SERVER} or #{sign_up::SENDER} is not set.")
+    Inclamo::OperatorAlarm.raise_once('invitation_no_mail', "Invitations on #{host}: nobody can be invited, because #{sign_up::MAIL_SERVER} or " \
+                                                            "#{sign_up::SENDER} is not set. Without the first no other mail leaves either.")
   end
 end
