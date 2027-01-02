@@ -1640,8 +1640,8 @@ for the one with Google, `[inclamo sign-up] by e-mail closed, missing: SMTP_ADDR
 for the one by e-mail.
 
 **What the page says of the free AI.** With both numbers set, one line more stands under
-"Free for up to 5 people. No card needed.", in the page's language: "Every month: 50
-conversations answered by AI and 30 minutes of AI voice in the chat on your website."
+"Free for up to 5 people. No card needed.", in the page's language: "Every month: up to 50
+conversations answered by AI and up to 30 minutes of AI voice in the chat on your website."
 Without one of them the page says nothing of the AI, and when the other is set the log
 says so at the start of a process: `[inclamo sign-up] the page does not say what the free
 AI gives, missing: INCLAMO_SIGNUP_AI_VOICE_MINUTES`. The numbers are your promise and
