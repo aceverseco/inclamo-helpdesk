@@ -713,10 +713,18 @@ en:
     # a person who comes back to it or whose form stops there, and what the page
     # of a letter says; `password_parts` stand in `password_refused`. `letters`
     # are the three of Inclamo::WebsiteSignUp::Mailer: the link stands under the
-    # text.
+    # text. `free_ai` stands under `line` and is made of the two parts after it,
+    # each with a number the operator set (Inclamo::WebsiteSignUp.ai_allowance).
     website_sign_up:
       title: Create your Inclamo Helpdesk account
       line: Free for up to 5 people. No card needed.
+      free_ai: "Every month: %{tickets} and %{voice_minutes} in the chat on your website."
+      free_ai_tickets:
+        one: "%{count} conversation answered by AI"
+        other: "%{count} conversations answered by AI"
+      free_ai_voice_minutes:
+        one: "%{count} minute of AI voice"
+        other: "%{count} minutes of AI voice"
       website: Your website
       no_website: I have no website
       accept_html: "I accept %{terms} and %{privacy}"

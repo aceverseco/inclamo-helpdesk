@@ -41,6 +41,10 @@ module Inclamo
     TERMS_URL = 'INCLAMO_SIGNUP_TERMS_URL'
     TERMS_VERSION = 'INCLAMO_SIGNUP_TERMS_VERSION'
     PRIVACY_URL = 'INCLAMO_SIGNUP_PRIVACY_URL'
+    # What the page says an account gets of the AI for free in a month. The
+    # operator's promise, and nothing here counts or limits by it.
+    AI_TICKETS = 'INCLAMO_SIGNUP_AI_TICKETS'
+    AI_VOICE_MINUTES = 'INCLAMO_SIGNUP_AI_VOICE_MINUTES'
     # Chatwoot's own, for all of the installation's mail. Without them it would
     # go out from Chatwoot's address, and through no server anybody set.
     MAIL_SERVER = 'SMTP_ADDRESS'
@@ -98,7 +102,8 @@ module Inclamo
         lines_of(settings) + ["Website sign-up with Google is #{google_open? ? 'open' : 'closed'}."] +
           lines_of(email_settings) + ["Website sign-up by e-mail is #{email_open? ? 'open' : 'closed'}."] +
           HEALTH_CHECKS.map { |name| "Health check #{name}: #{Health.passes?(name) ? 'good' : 'failing'}" } +
-          ["#{DOMAIN}: #{Account.new.inbound_email_domain.present? ? 'set' : 'missing, so answers in the chat are not sent by e-mail'}"]
+          lines_of({ DOMAIN => Account.new.inbound_email_domain.present? }, 'missing, so answers in the chat are not sent by e-mail') +
+          lines_of(ai_settings, 'missing, so the page does not say what the free AI gives')
       end
 
       # The operator opened a way and it stays closed: no page shows that, so
@@ -106,6 +111,12 @@ module Inclamo
       def warn_when_it_stays_closed
         warn_of_missing('closed', GoogleSignIn.settings.merge(settings)) if switched_on?(SWITCH)
         warn_of_missing('by e-mail closed', all_for_email) if switched_on?(EMAIL_SWITCH)
+      end
+
+      # Nor does a page show that a number about the AI was set and is not said,
+      # since the other one is missing or it is no number above zero.
+      def warn_of_half_an_allowance
+        warn_of_missing('the page does not say what the free AI gives', ai_settings) if ai_settings.keys.any? { |name| env(name) }
       end
 
       def captcha_site_key
@@ -136,6 +147,13 @@ module Inclamo
 
       def privacy_url
         web_address(PRIVACY_URL)
+      end
+
+      # What an account gets of the AI for free in a month: the conversations it
+      # answers and the minutes it speaks in the chat on the website. Nil without
+      # both numbers: half of it would read as all there is.
+      def ai_allowance
+        { tickets: limit(AI_TICKETS, nil), voice_minutes: limit(AI_VOICE_MINUTES, nil) } if ai_settings.values.all?
       end
 
       # Who the letters come from, as the operator wrote it: an address, or a
@@ -205,12 +223,16 @@ module Inclamo
           TERMS_URL => terms_url.present?, TERMS_VERSION => terms_version.present?, PRIVACY_URL => privacy_url.present? }
       end
 
+      def ai_settings
+        [AI_TICKETS, AI_VOICE_MINUTES].index_with { |name| limit(name, nil).present? }
+      end
+
       def all_for_email
         GoogleSignIn.settings.except(*GoogleSignIn::CLIENT).merge(shared_settings, email_settings)
       end
 
-      def lines_of(settings)
-        settings.map { |name, set| "#{name}: #{set ? 'set' : 'missing'}" }
+      def lines_of(settings, otherwise = 'missing')
+        settings.map { |name, set| "#{name}: #{set ? 'set' : otherwise}" }
       end
 
       def warn_of_missing(what, settings)

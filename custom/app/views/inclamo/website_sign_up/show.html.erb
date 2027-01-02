@@ -4,6 +4,7 @@
   notice_name = "sign-up-notice"
   google = Inclamo::WebsiteSignUp.google_open?
   email = Inclamo::WebsiteSignUp.email_open?
+  free_ai = Inclamo::WebsiteSignUp.ai_allowance
 %>
 <%= render "super_admin/application/standalone", heading: t("#{texts}.title"), title: t("#{texts}.title") do %>
   <nav class="mb-4 flex justify-end gap-3 text-sm">
@@ -23,7 +24,13 @@
       <%= t("#{texts}.notices.by_email_instead") if notice == :other_mailbox && email %>
     <% end %>
   <% end %>
-  <p class="mb-4 text-body-main"><%= t("#{texts}.line") %></p>
+  <div class="mb-4 space-y-1 text-body-main">
+    <p><%= t("#{texts}.line") %></p>
+    <% if free_ai %>
+      <p><%= t("#{texts}.free_ai", tickets: t("#{texts}.free_ai_tickets", count: free_ai[:tickets]),
+                                   voice_minutes: t("#{texts}.free_ai_voice_minutes", count: free_ai[:voice_minutes])) %></p>
+    <% end %>
+  </div>
   <%# One form for both ways, so one token for both addresses it is sent to. %>
   <%= form_with url: google ? Inclamo::WebsiteSignUp::START_PATH : Inclamo::WebsiteSignUp::EMAIL_PATH, scope: :sign_up,
                 authenticity_token: form_authenticity_token, class: "space-y-4" do |fields| %>

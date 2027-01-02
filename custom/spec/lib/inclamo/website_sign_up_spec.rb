@@ -19,6 +19,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
   let(:of_email) do
     { INCLAMO_SIGNUP_EMAIL: 'true', SMTP_ADDRESS: 'mail-server.example.test', MAILER_SENDER_EMAIL: 'Example Helpdesk <hello@example.test>' }
   end
+  let(:of_ai) { { INCLAMO_SIGNUP_AI_TICKETS: '50', INCLAMO_SIGNUP_AI_VOICE_MINUTES: '30' } }
   let(:names) { values.keys.map(&:to_s) }
   let(:task) do
     Rake::Task.define_task(:environment) unless Rake::Task.task_defined?(:environment)
@@ -29,7 +30,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
   around do |example|
     enabled = Rack::Attack.enabled
     Rack::Attack.enabled = true
-    with_modified_env(of_google.merge(values).merge(of_email.transform_values { nil })) { example.run }
+    with_modified_env(of_google.merge(values).merge(of_email.merge(of_ai).transform_values { nil })) { example.run }
   ensure
     Rack::Attack.enabled = enabled
   end
@@ -41,20 +42,23 @@ RSpec.describe Inclamo::WebsiteSignUp do
 
   # The lines after those of signing in with Google. They name each setting,
   # those in `missing` as the ones that are not there.
-  def status_lines(state, by_email, missing, domain)
+  def status_lines(state, by_email, missing, domain, free_ai)
     line = ->(name) { "#{name}: #{missing.include?(name.to_s) ? 'missing' : 'set'}" }
     names.map(&line) + ["Website sign-up with Google is #{state}."] +
       of_email.keys.map(&line) + ["Website sign-up by e-mail is #{by_email}."] +
-      ['Health check backup: good', 'Health check restore_test: failing', "MAILER_INBOUND_EMAIL_DOMAIN: #{domain}"]
+      ['Health check backup: good', 'Health check restore_test: failing', "MAILER_INBOUND_EMAIL_DOMAIN: #{domain}"] +
+      of_ai.keys.map { |name| "#{name}: #{free_ai}" }
   end
 
   # Runs the command, which never says a value.
-  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s), domain: 'missing, so answers in the chat are not sent by e-mail')
-    lines = status_lines(state, by_email, missing, domain)
+  def expect_status(state, by_email: 'closed', missing: of_email.keys.map(&:to_s), domain: 'missing, so answers in the chat are not sent by e-mail',
+                    free_ai: 'missing, so the page does not say what the free AI gives')
+    lines = status_lines(state, by_email, missing, domain, free_ai)
     task.reenable
 
     expect { task.invoke }.to output("#{(Inclamo::GoogleSignIn.status + lines).join("\n")}\n").to_stdout
-    values.merge(of_email).except(:INCLAMO_SIGNUP_GOOGLE, :INCLAMO_SIGNUP_EMAIL).each_value { |value| expect(lines.join).not_to include(value) }
+    said = values.merge(of_email, of_ai).except(:INCLAMO_SIGNUP_GOOGLE, :INCLAMO_SIGNUP_EMAIL).values.select { |value| lines.join.include?(value) }
+    expect(said).to eq([])
   end
 
   it 'is open with everything set, and the command says so without a value, with the two health checks' do
@@ -166,6 +170,49 @@ RSpec.describe Inclamo::WebsiteSignUp do
       with_modified_env(SMTP_ADDRESS: nil, INCLAMO_SIGNUP_GOOGLE: nil) { described_class.warn_when_it_stays_closed }
 
       expect(Rails.logger).to have_received(:warn).with('[inclamo sign-up] by e-mail closed, missing: SMTP_ADDRESS').once
+    end
+  end
+
+  # The line of the page about the free AI, which closes nothing: what it says is
+  # in page_spec.rb.
+  describe 'what the free AI gives in a month' do
+    it 'is the operator\'s two numbers' do
+      with_modified_env(of_ai) { expect(described_class.ai_allowance).to eq(tickets: 50, voice_minutes: 30) }
+      with_modified_env(of_ai.transform_values { |number| " #{number} " }) do
+        expect(described_class.ai_allowance).to eq(tickets: 50, voice_minutes: 30)
+      end
+    end
+
+    it 'is not known without both, each a whole number above zero, and the page stays open' do
+      expect(described_class.ai_allowance).to be_nil
+      of_ai.keys.product([nil, '', ' ', '0', '-5', '12.5', '1,000', '50 tickets', 'many']).each do |name, value|
+        with_modified_env(of_ai.merge(name => value)) do
+          expect(described_class.ai_allowance).to be_nil, "#{name}=#{value.inspect}"
+          expect(described_class).to be_open
+        end
+      end
+    end
+
+    it 'is what the command names, each number set or missing, and never says' do
+      with_modified_env(of_ai) { expect_status('open', free_ai: 'set') }
+      with_modified_env(of_ai.merge(INCLAMO_SIGNUP_AI_VOICE_MINUTES: 'many')) do
+        expect(described_class.status).to include('INCLAMO_SIGNUP_AI_TICKETS: set',
+                                                  'INCLAMO_SIGNUP_AI_VOICE_MINUTES: missing, so the page does not say what the free AI gives')
+      end
+    end
+
+    it 'is named in the log when the process starts, when a number was set and the page does not say it' do
+      allow(Rails.logger).to receive(:warn)
+
+      described_class.warn_of_half_an_allowance
+      with_modified_env(of_ai) { described_class.warn_of_half_an_allowance }
+      expect(Rails.logger).not_to have_received(:warn)
+      with_modified_env(INCLAMO_SIGNUP_AI_TICKETS: '50') { described_class.warn_of_half_an_allowance }
+      with_modified_env(of_ai.transform_values { 'many' }) { described_class.warn_of_half_an_allowance }
+
+      said = '[inclamo sign-up] the page does not say what the free AI gives, missing:'
+      expect(Rails.logger).to have_received(:warn).with("#{said} INCLAMO_SIGNUP_AI_VOICE_MINUTES").once
+      expect(Rails.logger).to have_received(:warn).with("#{said} INCLAMO_SIGNUP_AI_TICKETS, INCLAMO_SIGNUP_AI_VOICE_MINUTES").once
     end
   end
 

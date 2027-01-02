@@ -38,12 +38,17 @@ On a hosted installation Chatwoot's own registration, and that of the library it
 
 ### Requirement: The sign-up page is ours
 
-The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website, or for a tick that they have none ([website-account-agent-connection](../website-account-agent-connection/spec.md)). It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in; a person who has to set a password first comes to it from the page for that, which does not keep the language.
+The page SHALL carry the product's name and look, SHALL be shown in English or Ukrainian by the visitor's browser with a way to change it, and SHALL ask for the address of the person's website, or for a tick that they have none ([website-account-agent-connection](../website-account-agent-connection/spec.md)). It SHALL take that address in any alphabet and with a path, and SHALL turn back one no account can be made for. It SHALL link to the operator's terms and privacy policy and SHALL NOT link to Chatwoot's. It SHALL offer only the ways that are open. Under what an account costs it SHALL say how many conversations the AI answers and how many minutes it speaks for free in a month, when the operator set both numbers, each a whole number above zero, and otherwise it SHALL say nothing of the AI; a number that was set and is not said SHALL be named in the log when a process starts. Whoever is sent on from the page to the login page, or by a letter or a link of the page, SHALL find that one in the language they signed up in; a person who has to set a password first comes to it from the page for that, which does not keep the language.
 
 #### Scenario: A visitor with a Ukrainian browser
 
 - **WHEN** a visitor whose browser prefers Ukrainian opens the page
 - **THEN** the page is in Ukrainian, and the account they create has Ukrainian as its language
+
+#### Scenario: What the free AI gives
+
+- **WHEN** the operator set 41 conversations and 22 minutes, and a visitor opens the page in English and then in Ukrainian
+- **THEN** the line under "Free for up to 5 people. No card needed." names both numbers, each with its words in the right form in either language
 
 #### Scenario: The website's address does not read
 

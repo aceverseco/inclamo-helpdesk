@@ -29,8 +29,9 @@ import { google, googleHelpdeskUrl, comeWithGoogle, signedIn, turnedAway, roles 
 import { expectAsked, invite as askToJoin, joinAccount, linkIn, nameProposed, waiting } from '../lib/invitation.mjs';
 import { operatorsChat, setInConsole, signInStatus } from '../lib/operator.mjs';
 import {
-  A_DAY, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn, forgetSession, goOn,
-  goOnByEmail, isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly, signUpWithGoogle, visitFrom,
+  A_DAY, IN_UKRAINIAN, PAGE_SAYS, SIGN_UP_BY_EMAIL, SIGN_UP_LINK, SIGN_UP_PAGE, SIGN_UP_START, arrivedAt, atGoogle, captcha, choose, fillIn,
+  forgetSession, goOn, goOnByEmail, isCaptchas, newAddress, onSignUpPage, openSignUp, signUpHelpdeskUrl, signUpLetters, signUpQuickly,
+  signUpWithGoogle, visitFrom,
 } from '../lib/signUp.mjs';
 
 const run = (process.env.E2E_RUN || 'local').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -186,6 +187,16 @@ test.describe('The sign-up page is ours', () => {
     } finally {
       await context.close();
     }
+  });
+
+  test('What the free AI gives', async ({ page }) => {
+    await openSignUp(page);
+    await expect(page.locator('main p:has-text("Free for") + p')).toHaveText(PAGE_SAYS.freeAi);
+    await expect(page.getByText(PAGE_SAYS.free, { exact: true })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Українська' }).click();
+    await expect(page.locator('main p:has-text("Безкоштовно") + p')).toHaveText(IN_UKRAINIAN.freeAi);
+    await expect(page.getByText(IN_UKRAINIAN.free, { exact: true })).toBeVisible();
   });
 
   test("The website's address does not read", async ({ page }) => {

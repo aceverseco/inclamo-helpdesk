@@ -407,6 +407,17 @@ uk:
     website_sign_up:
       title: Створіть акаунт Inclamo Helpdesk
       line: Безкоштовно для команди до 5 людей. Картка не потрібна.
+      free_ai: "Щомісяця: %{tickets}, та %{voice_minutes} в чаті на вашому сайті."
+      free_ai_tickets:
+        one: "%{count} розмова, у якій відповідає ШІ"
+        few: "%{count} розмови, у яких відповідає ШІ"
+        many: "%{count} розмов, у яких відповідає ШІ"
+        other: "%{count} розмови, у яких відповідає ШІ"
+      free_ai_voice_minutes:
+        one: "%{count} хвилина голосу ШІ"
+        few: "%{count} хвилини голосу ШІ"
+        many: "%{count} хвилин голосу ШІ"
+        other: "%{count} хвилини голосу ШІ"
       website: Ваш сайт
       no_website: У мене немає сайту
       accept_html: "Приймаю %{terms} та %{privacy}"

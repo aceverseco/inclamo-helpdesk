@@ -201,10 +201,12 @@ Rails.application.config.after_initialize do
   Inclamo::GoogleSignIn.warn_of_half_a_client
 end
 # And attempts to make an account (Inclamo::WebsiteSignUp::Limits). A sign-up
-# the operator switched on while something it needs is missing is named too.
+# the operator switched on while something it needs is missing is named too, and
+# so is a number of the free AI that its page does not say.
 Rails.application.config.after_initialize do
   Inclamo::WebsiteSignUp::Limits.install
   Inclamo::WebsiteSignUp.warn_when_it_stays_closed
+  Inclamo::WebsiteSignUp.warn_of_half_an_allowance
 end
 
 # Deliveries to the AI service are recorded (Inclamo::Ai::DeliveryRecorder).
