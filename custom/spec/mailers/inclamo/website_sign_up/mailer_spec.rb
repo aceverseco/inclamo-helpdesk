@@ -54,11 +54,9 @@ RSpec.describe Inclamo::WebsiteSignUp::Mailer do
     link = "#{ProvisioningRequests::HELPDESK_URL}/app/login?locale="
 
     expect_letter described_class.known_person(email, 'en'), 'You already have an Inclamo Helpdesk account',
-                  'Someone tried to create a new account with this email. You already have one: sign in with the link below. ' \
-                  'Forgot your password? You can set a new one on the same page.', "#{link}en"
+                  'Someone tried to create a new account with this email. You already have one: sign in with the link below.', "#{link}en"
     expect_letter described_class.known_person(email, 'uk'), 'Ви вже маєте акаунт Inclamo Helpdesk',
-                  'Хтось намагався створити новий акаунт із цією поштою. У вас він уже є: увійдіть за посиланням нижче. ' \
-                  'Забули пароль? На тій самій сторінці можна задати новий.', "#{link}uk"
+                  'Хтось намагався створити новий акаунт із цією поштою. У вас він уже є: увійдіть за посиланням нижче.', "#{link}uk"
   end
 
   it 'comes from the sender the operator has set by now' do

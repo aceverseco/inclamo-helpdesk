@@ -777,7 +777,7 @@ en:
           text: "You already use Inclamo Helpdesk with this email. To get an account of your own, open this link and press the button. You will sign in the same way as now. If you did not ask for an account, ignore this email: nothing was created."
         known_person:
           subject: You already have an Inclamo Helpdesk account
-          text: "Someone tried to create a new account with this email. You already have one: sign in with the link below. Forgot your password? You can set a new one on the same page."
+          text: "Someone tried to create a new account with this email. You already have one: sign in with the link below."
     # A person moves to another e-mail address (Inclamo::ChangedAddress,
     # capability changed-address): the page its letter's link opens where they
     # are not signed in, and why a change is refused.
