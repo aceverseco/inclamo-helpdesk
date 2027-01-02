@@ -70,17 +70,17 @@ When the AI service answers a press with "not available now" (`409`), the helpde
 
 ### Requirement: The merchant sees why the button is hidden
 
-While voice is off, the widget editor SHALL tell an administrator of an account that is offered voice that visitors do not see the button, and why: that the month's voice minutes are used, with the date the button comes back, when the AI service said so; otherwise that voice is not available now. It SHALL say so in the words its language files hold for each of the two, and SHALL show nothing in the place of words they do not hold. The switch SHALL stay as the administrator set it.
+While voice is off, the widget editor SHALL tell an administrator of an account that is offered voice that visitors do not see the button, and why: that the month's voice minutes are used, with the date the button comes back, when the AI service said so; otherwise that voice is not available now. While the switch is off it SHALL say neither, since no button comes back. The switch SHALL stay as the administrator set it.
 
 #### Scenario: The minutes are used
 
 - **WHEN** voice is off until the first of the next month because the allowance is used, and an administrator opens the editor
-- **THEN** the editor names that date, once its language files hold the words for it, and the switch is still on
+- **THEN** the editor names that date, and the switch is still on
 
 #### Scenario: Another reason
 
 - **WHEN** voice is off without a moment, and an administrator opens the editor
-- **THEN** the editor says that voice is not available now, once its language files hold the words for it
+- **THEN** the editor says that voice is not available now
 
 ### Requirement: The operator can follow the state
 

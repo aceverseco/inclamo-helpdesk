@@ -88,6 +88,16 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     expect(find('chat-link').attributes('href')).toBe(`${window.location.origin}/widget?website_token=website-token-1`);
   });
 
+  it('says in its first step what the AI needs to answer, until it is connected', async () => {
+    for (const site of [website, { ...website, address: null }]) {
+      await open(without({ website: site }));
+      expect(find('setup-website-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI);
+      wrapper.unmount();
+    }
+    await open(without({ ai_connected: true, ai_state: 'connected' }));
+    expect(find('setup-website-no-ai').exists()).toBe(false);
+  });
+
   it('gives an account without a site the link of its chat and no code, and nothing to do on a site', async () => {
     const none = without({ website: { ...website, address: null } });
     await open(none);
@@ -116,6 +126,12 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     expect(find('setup-website').findAll('a').map(link => [link.text(), link.attributes('href')])).toEqual([[SETUP.CHANNEL_SETTINGS, '/app/accounts/1/settings/inboxes/list']]);
     // The words name that link.
     expect(SETUP.WEBSITE.NO_CHAT).toContain(SETUP.CHANNEL_SETTINGS);
+  });
+
+  it('tells in the last step where the conversation is when the AI answers first', async () => {
+    await open(without({ ai_connected: true, ai_state: 'connected' }), 'verify');
+
+    expect(find('setup-verification').findAll('ol li').map(item => item.text())).toEqual([SETUP.WEBSITE.TEST_OPEN, SETUP.WEBSITE.TEST_REPLY_AI, SETUP.WEBSITE.TEST_SEEN]);
   });
 
   it('is finished in the last step, which says what was not checked and that the AI is not connected', async () => {
@@ -159,11 +175,11 @@ describe('the steps of an account without a store', () => {
     expect(find('setup-connect').exists()).toBe(false);
   });
 
-  it('say nothing of the AI once it is connected', async () => {
+  it('do not say that the AI is not connected once it is', async () => {
     await open(without({ ai_connected: true, ai_state: 'connected' }), 'verify');
 
     expect(find('setup-no-ai').exists()).toBe(false);
-    expect(wrapper.text()).not.toContain('AI is');
+    expect(wrapper.text()).not.toMatch(/AI( agent)? is/);
   });
 
   it('cannot be finished without a channel, and ask for one', async () => {

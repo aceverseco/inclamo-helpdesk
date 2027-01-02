@@ -32,12 +32,12 @@ The helpdesk SHALL treat an account as one without a store while it is a website
 
 ### Requirement: Setup is finished without a store
 
-For an account without a store, setup SHALL have three steps: website, channels and team, verification. It SHALL be ready when the account has at least one channel, the AI's phone inbox not counted, and SHALL ask for no store and no review of order rights. It SHALL state that the AI is not connected while it is not, and SHALL state that finishing it does not prove that the chat is on the website.
+For an account without a store, setup SHALL have three steps: website, channels and team, verification. It SHALL be ready when the account has at least one channel, the AI's phone inbox not counted, and SHALL ask for no store and no review of order rights. Its first and its last step SHALL state that the AI is not connected while it is not, and that it needs a published article to answer from. The last step SHALL state that the helpdesk cannot see whether the chat's code is on the website, and, once the AI is connected, where a conversation is that the AI answers first.
 
 #### Scenario: A person finishes setup without a store
 
 - **WHEN** the administrator of a website account, with its website inbox, opens setup and completes it
-- **THEN** setup is complete, no step named Shopify, and the page says that the AI is not connected and that the website was not checked
+- **THEN** setup is complete, no step named Shopify, and the page says that the AI is not connected, what it needs, and that nobody can see from here whether the chat's code is on the website
 
 #### Scenario: No channel is left
 

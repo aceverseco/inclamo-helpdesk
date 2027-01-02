@@ -35,14 +35,14 @@ const WORDS = {
   en: {
     steps: ['Website', 'Channels and team', 'Verify setup'],
     intro: 'Put the chat on your website, add your channels and invite your team.',
-    noAi: 'AI is not connected. Your team answers the messages.',
-    notChecked: 'We do not check your website.',
+    noAi: 'The AI agent is not connected yet, so your team answers the messages. It needs a published article to answer from: see Settings, AI agent.',
+    notChecked: 'We cannot see whether the code is in place.',
   },
   uk: {
     steps: ['Сайт', 'Канали та команда', 'Перевірка налаштування'],
     intro: 'Додайте чат на свій сайт, підключіть канали й запросіть команду.',
-    noAi: 'ШІ не підключено. На повідомлення відповідає ваша команда.',
-    notChecked: 'Ми не перевіряємо ваш сайт.',
+    noAi: 'ШІ-агента ще не підключено, тож на повідомлення відповідає ваша команда. Щоб він відповідав, потрібна хоча б одна опублікована стаття. Дивіться «Налаштування», «ШІ-агент».',
+    notChecked: 'Ми не бачимо, чи код уже стоїть на сайті.',
   },
 };
 const ALWAYS_SHOWN = ['Urgent', 'Handed over by AI', 'Overdue'];
@@ -188,6 +188,7 @@ test.describe('Setup is finished without a store', () => {
       await expect(steps(page)).toHaveText(inOrder(words.steps));
       await expect(page.getByText(words.intro, { exact: false })).toBeVisible();
       await expect(page.getByTestId('setup-website')).toBeVisible();
+      await expect(page.getByTestId('setup-website-no-ai')).toHaveText(words.noAi);
 
       for (const step of ['website', 'channels', 'verify']) {
         await page.getByTestId(`setup-step-${step}`).click();

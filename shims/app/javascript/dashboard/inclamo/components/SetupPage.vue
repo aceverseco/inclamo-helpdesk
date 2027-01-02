@@ -97,6 +97,8 @@ onMounted(load);
                 <p>{{ t('SETUP.WEBSITE.NOT_CHECKED') }}</p>
               </template>
               <ChatLink :website-token="page.website.website_token" />
+              <!-- What a person has to do here for the AI to answer at all. -->
+              <p v-if="!page.ai_connected" data-testid="setup-website-no-ai">{{ t('SETUP.WEBSITE.NO_AI') }}</p>
             </template>
             <p v-else class="text-n-amber-11" data-testid="setup-no-website">{{ t('SETUP.WEBSITE.NO_CHAT') }}</p>
             <div class="flex flex-wrap gap-4">
@@ -144,7 +146,7 @@ onMounted(load);
             <ChatLink v-if="withoutSite" :website-token="page.website.website_token" />
             <template v-else>
               <h4 class="font-semibold">{{ t('SETUP.TEST_TITLE') }}</h4>
-              <ol v-if="withoutStore" class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.WEBSITE.TEST_OPEN') }}</li><li>{{ t('SETUP.WEBSITE.TEST_REPLY') }}</li><li>{{ t('SETUP.WEBSITE.TEST_SEEN') }}</li></ol>
+              <ol v-if="withoutStore" class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.WEBSITE.TEST_OPEN') }}</li><li>{{ t(page.ai_connected ? 'SETUP.WEBSITE.TEST_REPLY_AI' : 'SETUP.WEBSITE.TEST_REPLY') }}</li><li>{{ t('SETUP.WEBSITE.TEST_SEEN') }}</li></ol>
               <ol v-else class="list-decimal pl-5 flex flex-col gap-2"><li>{{ t('SETUP.TEST_CUSTOMER') }}</li><li>{{ t('SETUP.TEST_ACTION') }}</li><li>{{ t('SETUP.TEST_VERIFY') }}</li><li>{{ t('SETUP.TEST_CHANNEL') }}</li></ol>
             </template>
             <router-link :to="`${accountPath}/dashboard`" class="text-n-blue-text">{{ t('SETUP.OPEN_CONVERSATIONS') }}</router-link>

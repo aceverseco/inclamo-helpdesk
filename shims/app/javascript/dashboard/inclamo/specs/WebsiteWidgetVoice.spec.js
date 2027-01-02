@@ -1,17 +1,15 @@
 import { mount } from '@vue/test-utils';
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { setLanguage } from '../i18n';
-import en from '../locale/en.json';
-import uk from '../locale/uk.json';
 import HomeEditor from '../website-widget/HomeEditor.vue';
 
 // The voice switch of the website widget's Home screen tab.
-const editor = voice =>
+const editor = (voice, on = false) =>
   mount(HomeEditor, {
     props: {
       saved: { articles: [], portals: [], voice },
       draft: {
-        settings: { starters: [], links: [], voice: false },
+        settings: { starters: [], links: [], voice: on },
         native: { name: 'Shop', portal_id: null },
       },
     },
@@ -46,55 +44,32 @@ describe('Voice switch of the website widget editor', () => {
   });
 });
 
-// Why visitors see no button while the AI service can take no calls. The words
-// here are the test's own: the language files hold the product's.
+// Why visitors see no button while the AI service can take no calls.
 describe('Voice that is off, in the website widget editor', () => {
-  const KEYS = ['VOICE_MINUTES_USED', 'VOICE_NOT_AVAILABLE'];
-  const words = {
-    en: ['MINUTES USED until {date}!', 'NOT AVAILABLE!'],
-    uk: ['ХВИЛИНИ до {date}!', 'НЕДОСТУПНО!'],
-  };
-  const NOT_ANSWERED = en.WEBSITE_WIDGET.VOICE_NOT_CONNECTED;
+  const USED =
+    "This month's voice minutes are used up. Visitors see the button again on February 1.";
+  const NOT_AVAILABLE =
+    'Voice is not available now, so visitors do not see the button.';
   const until = '2027-02-01T00:00:00Z';
-  const saved = { en: { ...en.WEBSITE_WIDGET }, uk: { ...uk.WEBSITE_WIDGET } };
 
-  function hold(dictionary, texts) {
-    KEYS.forEach((key, index) => {
-      if (texts) dictionary.WEBSITE_WIDGET[key] = texts[index];
-      else delete dictionary.WEBSITE_WIDGET[key];
-    });
-  }
   // The line under the switch, or nothing.
-  const said = off => {
-    const line = editor({ rollout: true, connected: true, off }).find(
+  const said = (off, on = true) => {
+    const line = editor({ rollout: true, connected: true, off }, on).find(
       '.widget-voice-switch + .widget-empty'
     );
     return line.exists() ? line.text() : null;
   };
 
-  beforeEach(() => {
-    hold(en, words.en);
-    hold(uk, words.uk);
-  });
   afterEach(() => {
-    [
-      [en, saved.en],
-      [uk, saved.uk],
-    ].forEach(([dictionary, before]) => {
-      hold(dictionary, null);
-      Object.assign(dictionary.WEBSITE_WIDGET, before);
-    });
     setLanguage('en');
     vi.restoreAllMocks();
   });
 
   it("names the day the button is back when the month's minutes are used", () => {
-    expect(said({ until, reason: 'allowance_used' })).toBe(
-      'MINUTES USED until Feb 1, 2027!'
-    );
+    expect(said({ until, reason: 'allowance_used' })).toBe(USED);
     setLanguage('uk');
     expect(said({ until, reason: 'allowance_used' })).toBe(
-      'ХВИЛИНИ до 1 лют. 2027 р.!'
+      'Хвилини голосу на цей місяць використано. Відвідувачі знову побачать кнопку 1 лютого.'
     );
   });
 
@@ -110,7 +85,7 @@ describe('Voice that is off, in the website widget editor', () => {
         ['2027-02-01T00:00:00Z', '2027-02-01T20:00:00Z'].map(moment =>
           said({ until: moment, reason: 'allowance_used' })
         )
-      ).toEqual(Array(2).fill('MINUTES USED until Feb 1, 2027!'));
+      ).toEqual(Array(2).fill(USED));
     });
   });
 
@@ -122,13 +97,20 @@ describe('Voice that is off, in the website widget editor', () => {
       { until, reason: 'refused' },
       { until: null, reason: 'other' },
     ];
-    expect(others.map(said)).toEqual(others.map(() => 'NOT AVAILABLE!'));
+    const lines = () => others.map(off => said(off));
+    expect(lines()).toEqual(others.map(() => NOT_AVAILABLE));
     setLanguage('uk');
-    expect(others.map(said)).toEqual(others.map(() => 'НЕДОСТУПНО!'));
+    expect(lines()).toEqual(
+      others.map(
+        () => 'Голос зараз недоступний, тому відвідувачі не бачать кнопки.'
+      )
+    );
   });
 
-  it('says nothing while voice is available', () => {
+  it('says nothing while voice is available, or while the switch is off', () => {
     expect(said(undefined)).toBe(null);
+    expect(said({ until, reason: 'allowance_used' }, false)).toBe(null);
+    expect(said({ until: null, reason: 'paused' }, false)).toBe(null);
   });
 
   it('leaves the switch as the administrator set it', async () => {
@@ -141,25 +123,17 @@ describe('Voice that is off, in the website widget editor', () => {
     expect(control.attributes('disabled')).toBeUndefined();
     await control.setValue(true);
     expect(wrapper.props('draft').settings.voice).toBe(true);
-    expect(wrapper.text()).toContain('MINUTES USED');
+    expect(wrapper.text()).toContain(USED);
   });
 
   it('is not shown for an account outside the rollout, nor where the AI agent does not answer', () => {
     const off = { until, reason: 'allowance_used' };
-    const outside = editor({ rollout: false, connected: true, off });
-    expect(outside.text()).not.toContain('MINUTES USED');
-    const unanswered = editor({ rollout: true, connected: false, off });
-    expect(unanswered.text()).not.toContain('MINUTES USED');
-    expect(unanswered.text()).toContain(NOT_ANSWERED);
-  });
-
-  it('shows nothing in the place of words the language files do not hold', () => {
-    hold(en, null);
-    hold(uk, null);
-    ['en', 'uk'].forEach(language => {
-      setLanguage(language);
-      expect(said({ until, reason: 'allowance_used' })).toBe(null);
-      expect(said({ until: null, reason: 'paused' })).toBe(null);
-    });
+    const outside = editor({ rollout: false, connected: true, off }, true);
+    expect(outside.text()).not.toContain(USED);
+    const unanswered = editor({ rollout: true, connected: false, off }, true);
+    expect(unanswered.text()).not.toContain(USED);
+    expect(unanswered.text()).toContain(
+      'The AI agent does not answer in this website'
+    );
   });
 });

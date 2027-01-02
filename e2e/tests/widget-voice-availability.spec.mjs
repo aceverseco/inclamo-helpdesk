@@ -238,8 +238,7 @@ test.describe('A refusal at the press hides the button for an hour at most', () 
 });
 
 test.describe('The merchant sees why the button is hidden', () => {
-  // The editor's words, from the language file of this source revision. A line
-  // it holds no words for is not shown (docs/website-widget.md).
+  // The editor's words, from the language file of this source revision.
   const dictionary = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'shims', 'app', 'javascript', 'dashboard', 'inclamo', 'locale', 'en.json');
   const words = key => JSON.parse(readFileSync(dictionary, 'utf8')).WEBSITE_WIDGET[key];
 
@@ -249,17 +248,14 @@ test.describe('The merchant sees why the button is hidden', () => {
     await openEditor(page, account, shop.id);
     await page.getByRole('tab', { name: 'Home screen', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'Show the “Talk to us” button' })).toBeChecked();
-    const line = page.locator('.widget-voice-switch + .widget-empty');
-    const text = words(key);
-    if (text) await expect(line).toHaveText(text.replace('{date}', values.date));
-    else await expect(line).toHaveCount(0);
+    await expect(page.locator('.widget-voice-switch + .widget-empty')).toHaveText(words(key).replace('{date}', values.date));
   }
 
   test('The minutes are used', async ({ page }) => {
     const until = nextMonth();
     await tell(used(until));
     expect(await voiceOf(shop)).toEqual({ ...VOICE, off: { until, reason: 'allowance_used' } });
-    const date = new Date(until).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    const date = new Date(until).toLocaleDateString('en', { month: 'long', day: 'numeric', timeZone: 'UTC' });
     await expectReason(page, 'VOICE_MINUTES_USED', { date });
     expect((await widgetConfig(admin, shop.id)).settings.voice).toBe(true);
   });

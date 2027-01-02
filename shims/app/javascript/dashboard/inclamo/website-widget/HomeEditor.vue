@@ -1,5 +1,5 @@
 <script setup>
-import { has, t } from '../i18n';
+import { t } from '../i18n';
 const props = defineProps({ saved: { type: Object, required: true } });
 const draft = defineModel('draft', { type: Object, required: true });
 import { computed, ref, watch } from 'vue';
@@ -64,16 +64,20 @@ function choosePersona(entry, value) {
 }
 // Why visitors see no voice button while the AI service can take no calls
 // (docs/ai-connector.md §5.9). When the month's minutes are used up, with the
-// day the button is back: the month of the minutes begins at midnight UTC. A
-// line the language files hold no words for is not shown.
+// day the button is back: the month of the minutes begins at midnight UTC. With
+// the switch off they see none anyway, and none comes back that day.
 const voiceOff = computed(() => {
   const off = props.saved.voice?.off;
-  if (!off) return '';
-  const key =
-    off.reason === 'allowance_used' && off.until
-      ? 'WEBSITE_WIDGET.VOICE_MINUTES_USED'
-      : 'WEBSITE_WIDGET.VOICE_NOT_AVAILABLE';
-  return has(key) ? t(key, { date: date(off.until, { timeZone: 'UTC' }) }) : '';
+  if (!off || !draft.value.settings.voice) return '';
+  return off.reason === 'allowance_used' && off.until
+    ? t('WEBSITE_WIDGET.VOICE_MINUTES_USED', {
+        date: date(off.until, {
+          year: undefined,
+          month: 'long',
+          timeZone: 'UTC',
+        }),
+      })
+    : t('WEBSITE_WIDGET.VOICE_NOT_AVAILABLE');
 });
 function add(kind) {
   draft.value.settings[kind].push({

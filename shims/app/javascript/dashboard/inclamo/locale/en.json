@@ -1148,13 +1148,14 @@
       "INTRO": "Put the chat on your website, add your channels and invite your team. You can return to these settings at any time.",
       "INTRO_NO_SITE": "Share the link of your chat, add your channels and invite your team. You can return to these settings at any time.",
       "CODE": "Paste this code before the closing </body> tag on every page of {address}. If someone else looks after your website, send it to them.",
-      "NOT_CHECKED": "We do not check your website. Open it after you paste the code and send a message from the chat.",
+      "NOT_CHECKED": "We cannot see whether the code is in place. Paste it, open your website and send a message from the chat.",
       "CHANGE_ADDRESS": "Change the address",
       "NO_CHAT": "This account has no website chat. Add one under \"Manage channels\".",
-      "NO_AI": "AI is not connected. Your team answers the messages.",
+      "NO_AI": "The AI agent is not connected yet, so your team answers the messages. It needs a published article to answer from: see Settings, AI agent.",
       "TEST_OPEN": "Open your website and send a message from the chat.",
       "TEST_REPLY": "Find it in Conversations and reply.",
-      "TEST_SEEN": "See that your reply appears in the chat on your website."
+      "TEST_REPLY_AI": "Find it in Conversations. If the AI agent answers first, the conversation is under Pending. Reply, and it moves to Open.",
+      "TEST_SEEN": "See that the reply appears in the chat on your website."
     }
   },
   "BRAND": {
@@ -1366,6 +1367,8 @@
     "VOICE_HELP": "Visitors talk to your AI agent by voice in the browser. The browser asks for the microphone only after they press the button.",
     "VOICE_BUTTON": "Show the “Talk to us” button",
     "VOICE_NOT_CONNECTED": "The AI agent does not answer in this website, so visitors do not see the button. Choose this website on the AI agent page.",
+    "VOICE_MINUTES_USED": "This month's voice minutes are used up. Visitors see the button again on {date}.",
+    "VOICE_NOT_AVAILABLE": "Voice is not available now, so visitors do not see the button.",
     "SUGGESTED_INTENTS": "Suggested intents",
     "HELP_VISITORS_START_A_CONVERSATION_WITH_A_QUESTION": "Help visitors start a conversation with a question.",
     "ADD_BUTTON": "Add button",
