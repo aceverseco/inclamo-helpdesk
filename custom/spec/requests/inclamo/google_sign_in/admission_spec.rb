@@ -68,7 +68,9 @@ RSpec.describe 'Sign-in with Google: who comes in', type: :request do
     end
 
     it 'says the same of one whom an invitation waits for, and it waits on' do
-      Inclamo::Invitation.ask(account: account, inviter: account.administrators.sole, email: email)
+      with_modified_env(SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: 'hello@example.test') do
+        Inclamo::Invitation.ask(account: account, inviter: account.administrators.sole, email: email)
+      end
 
       expect { sign_in_with_google }.to not_change(User, :count).and not_change(AccountUser, :count)
 

@@ -140,8 +140,10 @@ RSpec.describe Inclamo::Erasure::Store, type: :request do
       agent = create(:user, account: account, role: :agent, email: 'agent-only@example.test')
       ask_erasure
       travel 6.days
-      asked = Inclamo::Invitation.ask(account: other, inviter: other.administrators.first, email: agent.email)
-      Inclamo::Invitation.ask(account: account, inviter: administrator, email: 'somebody@example.test')
+      asked = with_modified_env(SMTP_ADDRESS: 'mail.example.test', MAILER_SENDER_EMAIL: 'hello@example.test') do
+        Inclamo::Invitation.ask(account: account, inviter: administrator, email: 'somebody@example.test')
+        Inclamo::Invitation.ask(account: other, inviter: other.administrators.first, email: agent.email)
+      end
 
       travel 1.day + 1.minute
       run_erasures
