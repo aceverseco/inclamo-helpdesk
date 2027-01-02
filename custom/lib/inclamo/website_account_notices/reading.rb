@@ -15,9 +15,9 @@ module Inclamo
       # What the app may say of each field it read.
       WORDS = { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.freeze
       AGENT_STATES = %w[off paused starting answers].freeze
-      # Whose limit a pause comes from: the account's own month, or the one limit of
-      # all free accounts.
-      PAUSED_BY = %w[account everyone].freeze
+      # Whose limit a pause comes from: the account's own tickets, its own replies of
+      # the AI, or the one limit of all free accounts.
+      PAUSED_BY = %w[account replies everyone].freeze
       ALLOWANCES = %i[tickets voice_minutes].freeze
 
       # Why it does not count as told; nil when it does. The app's own code, or
@@ -136,11 +136,12 @@ module Inclamo
         read.merge(paused_by: PAUSED_BY.find { |limit| limit == said['paused_by'] }) if read[:until]
       end
 
-      # What is used of the month, and of how much; nil as above.
+      # What is used of the month, and of how much; nil as above. An app that says
+      # nothing of the AI's replies, or not in numbers, leaves only those out.
       def allowance
         said = part('allowance')
         read = ALLOWANCES.index_with { |what| numbers(said && said[what.to_s]) }
-        read if read.values.all?
+        read.merge({ replies: numbers(said['replies']) }.compact) if read.values.all?
       end
 
       private

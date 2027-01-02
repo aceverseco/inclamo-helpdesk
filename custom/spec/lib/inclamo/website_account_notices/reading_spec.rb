@@ -185,8 +185,17 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
       expect(said(allowance: month).agent).to be_nil
     end
 
+    it 'count the replies of the AI too, where the app says them in numbers' do
+      replies = { used: 64, of: 800 }
+      expect(said(allowance: { **month, replies: replies }).allowance).to eq({ **month, replies: replies })
+      [nil, 64, { used: 64 }, { used: '64', of: 800 }, { used: -1, of: 800 }].each do |unread|
+        expect(said(allowance: { **month, replies: unread }).allowance).to eq(month), unread.inspect
+      end
+      expect(said(allowance: { replies: replies }).allowance).to be_nil
+    end
+
     it 'tell whose limit a pause comes from, and a pause that names none or an unknown one is read all the same' do
-      { 'account' => 'account', 'everyone' => 'everyone', 'somebody' => nil, nil => nil, 7 => nil, ['account'] => nil }.each do |limit, read|
+      { 'account' => 'account', 'replies' => 'replies', 'everyone' => 'everyone', 'somebody' => nil, nil => nil, 7 => nil, ['account'] => nil }.each do |limit, read|
         pause = said(agent: { state: 'paused', until: '2027-02-01T00:00:00Z', paused_by: limit })
         expect(pause.agent).to eq(state: 'paused', until: Time.utc(2027, 2, 1), paused_by: read), limit.inspect
       end

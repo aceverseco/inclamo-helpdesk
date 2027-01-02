@@ -495,14 +495,14 @@ test.describe('The person sees what the agent answers from and why it is silent'
     await lastTold(hazel, ({ articles }) => articles?.length === 1);
     await websiteAccounts.set([hazel.accountId], {
       agent: { state: 'answers', until: null },
-      allowance: { tickets: { used: 12, of: 50 }, voice_minutes: { used: 7, of: 30 }, until: null },
+      allowance: { tickets: { used: 12, of: 50 }, replies: { used: 64, of: 800 }, voice_minutes: { used: 7, of: 30 }, until: null },
     });
     await asPerson(page, hazel);
     const allowance = page.getByTestId('inclamo-website-allowance');
     // What the app said is kept for a minute.
     await expect(async () => {
       await agentPage(page, hazel);
-      await expect(allowance).toHaveText('AI tickets this month: 12 of 50. Voice minutes this month: 7 of 30.', { timeout: 2_000 });
+      await expect(allowance).toHaveText('AI tickets this month: 12 of 50. AI replies this month: 64 of 800. Voice minutes this month: 7 of 30.', { timeout: 2_000 });
     }).toPass({ timeout: 90_000, intervals: [10_000] });
 
     await websiteAccounts.set([hazel.accountId], { answer: 'unavailable' });
@@ -522,6 +522,8 @@ test.describe('The person sees what the agent answers from and why it is silent'
   });
 
   test('The agent is paused', async ({ page }) => {
+    // Three answers of the app, each kept for a minute.
+    test.setTimeout(360_000);
     const { hazel } = made;
     const now = new Date();
     const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 12)).toISOString();
@@ -540,6 +542,7 @@ test.describe('The person sees what the agent answers from and why it is silent'
       await page.goto(`/app/accounts/${hazel.accountId}/settings/ai-agent`);
       const day = await page.evaluate(moment => new Date(moment).toLocaleDateString('en', { day: 'numeric', month: 'long' }), until);
       await expectWhy('account', `This month's AI tickets are used up. Until ${day} new chats go to your team, and the AI agent goes on in the chats it has begun.`);
+      await expectWhy('replies', `This month's AI replies are used up. Until ${day} the AI agent answers in no chat, and your team answers.`);
       await expectWhy('everyone', `All free accounts share one monthly AI limit, and it is reached. Until ${day} the AI agent answers nobody, and your team answers.`);
       await expect(page.getByTestId('inclamo-website-articles')).toContainText('Articles the AI agent can answer from: 1.');
     } finally {
