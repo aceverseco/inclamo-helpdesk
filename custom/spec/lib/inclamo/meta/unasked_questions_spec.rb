@@ -126,6 +126,20 @@ RSpec.describe Inclamo::Meta::UnaskedQuestions do
     end
   end
 
+  it 'has it asked anew at once, although it put the same thread in the queue a moment ago' do
+    stub_comment_turns
+    question
+    expect(asked_after(20.seconds)).to eq([thread.id])
+    Inclamo::Meta::CommentQuestionJob.perform_now(thread.id)
+    drafted = thread.turns.sole.tap { |turn| turn.update!(state: 'draft', text: 'Yes, 99 EUR') }
+
+    bind_link(account, 'https://shop.example.com/boots')
+    Inclamo::MetaCommentTurn.where(id: drafted.id).end_overtaken
+    expect(ending(drafted)).to eq(%w[stale binding_changed])
+    expect(asked_after(1.minute, marks: true)).to eq([thread.id])
+    expect(asked_after(2.minutes, marks: true)).to be_empty
+  end
+
   it 'asks anew about a thread that was returned to the AI' do
     ai_turn(question, state: 'rejected')
     expect(asked_after(1.minute)).to be_empty

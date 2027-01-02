@@ -10,7 +10,9 @@ module Inclamo
     # why. Nothing that was here before the AI was connected is touched.
     class UnaskedQuestions
       LOOKED_FOR = 1.day
-      # A queue may be long: a thread that is in it is not put there again.
+      # A queue may be long: a thread that is in it is not put there again. Its
+      # job says when it has come (`out_of_queue`); a job that was lost says
+      # nothing, and the thread goes there again after this.
       QUEUED_FOR = 5.minutes
 
       # Of the turns that still stand, those on this question: none of before the
@@ -35,6 +37,14 @@ module Inclamo
 
       def self.call
         new.call
+      end
+
+      def self.out_of_queue(thread_id)
+        ::Redis::Alfred.delete(queued_key(thread_id))
+      end
+
+      def self.queued_key(thread_id)
+        "inclamo:meta:comment-question:#{thread_id}"
       end
 
       def call
@@ -64,7 +74,7 @@ module Inclamo
       end
 
       def first?(thread)
-        ::Redis::Alfred.set("inclamo:meta:comment-question:#{thread.id}", '1', nx: true, ex: QUEUED_FOR.to_i)
+        ::Redis::Alfred.set(self.class.queued_key(thread.id), '1', nx: true, ex: QUEUED_FOR.to_i)
       end
 
       def give_up(thread)
