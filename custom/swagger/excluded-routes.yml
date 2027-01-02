@@ -86,6 +86,18 @@ routes:
   - verb: GET
     path: /inclamo/provisioning/stores/{shop_domain}/shoppers/requests
     reason: Store app — how many shopper requests wait in the store's account (signed provisioning call).
+  - verb: PUT
+    path: /inclamo/provisioning/accounts/{account_id}/agent
+    reason: Store app — connect the AI agent of an account of a website without a code (signed provisioning call).
+  - verb: GET
+    path: /inclamo/provisioning/accounts/{account_id}/agent
+    reason: Store app — read the AI agent connection of an account of a website (signed provisioning call).
+  - verb: DELETE
+    path: /inclamo/provisioning/accounts/{account_id}/agent
+    reason: Store app — disconnect the AI agent of an account of a website (signed provisioning call).
+  - verb: PUT
+    path: /inclamo/provisioning/accounts/{account_id}/site-pages
+    reason: Store app — the pages of an account's site, to be moved into its articles (signed provisioning call).
 
   # TikTok Shop (docs/tiktok-shop-channel.md): TikTok's calls to the
   # installation, not an API for merchants or integrators.

@@ -18,9 +18,9 @@ module SignUpByEmailRequests
 
   # The page's form as the browser sends it with the e-mail's button; a field
   # given as nil is left out.
-  def ask_for_letter(address = email, website: 'example.com', terms: '1', version: '2026-12', captcha: WebsiteSignUpRequests::CAPTCHA_ANSWER,
-                     lang: 'en', headers: {})
-    fields = { website: website, terms: terms, terms_version: version, email: address }.compact
+  def ask_for_letter(address = email, website: 'example.com', no_website: nil, terms: '1', version: '2026-12',
+                     captcha: WebsiteSignUpRequests::CAPTCHA_ANSWER, lang: 'en', headers: {})
+    fields = { website: website, no_website: no_website, terms: terms, terms_version: version, email: address }.compact
     post ASK, params: { lang: lang, sign_up: fields, 'h-captcha-response' => captcha }.compact,
               headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
     response

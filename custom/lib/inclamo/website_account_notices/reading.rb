@@ -12,8 +12,10 @@ module Inclamo
       LONGEST_WAIT = 1.day
       # The refusals a repeat does not cure, whatever happens to the account.
       STOPS = ['account_has_merchant', 'account_mismatch', WebsiteAccountNotice::ERASED_THERE].freeze
-      # What the app may say of a site's address it read.
-      SITE_ANSWERS = %w[taken none refused].freeze
+      # What the app may say of each field it read.
+      WORDS = { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.freeze
+      AGENT_STATES = %w[off paused starting answers].freeze
+      ALLOWANCES = %i[tickets voice_minutes].freeze
 
       # Why it does not count as told; nil when it does. The app's own code, or
       # one of ours: no_answer, http_404 and the like for an answer without a
@@ -49,10 +51,16 @@ module Inclamo
         status == 409 && code == 'account_active' && @state == 'erased'
       end
 
+      # Nothing was answered, or a failure that names no time: the app may be back
+      # at any moment.
+      def away?
+        @answer.nil? || (server_error? && !asks_to_wait?)
+      end
+
       # Whether to ask again at once: nothing was answered, or nothing that
       # names a reason or a time.
       def try_again?
-        !told? && (@answer.nil? || status.between?(200, 399) || (server_error? && !asks_to_wait?))
+        !told? && (away? || status.between?(200, 399))
       end
 
       # How long the next attempt waits: never less than the app named, and a
@@ -87,14 +95,15 @@ module Inclamo
         @answer&.status
       end
 
-      # Whether the app is done with the address it was sent. Not when it says
-      # nothing of it: it does not read addresses yet.
-      def address_read?
-        holds_nothing? || SITE_ANSWERS.include?(fields['site_url'])
+      # Whether the app is done with what it was sent, the names of the fields.
+      # Not when it says nothing of one: it does not read it yet, or does not serve
+      # the account.
+      def read?(sent)
+        holds_nothing? || WORDS.slice(*sent).all? { |field, words| words.include?(fields[field.to_s]) }
       end
 
-      def address_refused?
-        told? && fields['site_url'] == 'refused'
+      def refused?(field)
+        told? && fields[field.to_s] == 'refused'
       end
 
       # Whether the answer sets the account's limit of users, as the app's own
@@ -111,7 +120,39 @@ module Inclamo
         user_limit.nil? || (user_limit.is_a?(Integer) && UserLimit::RANGE.cover?(user_limit))
       end
 
+      # How the app's side of the AI agent is doing, and until when it is paused;
+      # nil when the app says nothing of it that reads.
+      def agent
+        said = part('agent')
+        return unless said && AGENT_STATES.include?(said['state'])
+
+        read = { state: said['state'], until: moment(said['until']) }
+        read unless read[:state] == 'paused' && read[:until].nil?
+      end
+
+      # What is used of the month, and of how much; nil as above.
+      def allowance
+        said = part('allowance')
+        read = ALLOWANCES.index_with { |what| numbers(said && said[what.to_s]) }
+        read if read.values.all?
+      end
+
       private
+
+      def part(name)
+        fields[name] if told? && fields[name].is_a?(Hash)
+      end
+
+      def numbers(said)
+        read = { used: said['used'], of: said['of'] } if said.is_a?(Hash)
+        read if read&.values&.all? { |number| number.is_a?(Integer) && !number.negative? }
+      end
+
+      def moment(text)
+        Time.iso8601(text).utc if text.is_a?(String)
+      rescue ArgumentError
+        nil
+      end
 
       def read
         return 'no_answer' if @answer.nil?

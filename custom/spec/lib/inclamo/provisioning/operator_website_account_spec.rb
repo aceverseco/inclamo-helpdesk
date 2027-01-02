@@ -73,9 +73,23 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     expect(account).to have_attributes(name: 'example.com', locale: 'uk', limits: { 'agents' => 5 })
     expect(account.inboxes.sole.channel.website_url).to eq('https://example.com')
     expect(account.administrators).to contain_exactly(person)
+    expect(account.portals.sole).to be_archived
+    expect(Inclamo::SiteMove.sole).to be_waiting.and have_attributes(account_id: account.id, asked_by: person)
     expect(person.name).to eq('Olena Kovalenko')
     expect(Inclamo::WebsiteAccount.sole).to have_attributes(made_via: 'operator', user_id: person.id, terms_version: nil, terms_accepted_at: nil)
     expect(link_in(text)).to start_with("#{ProvisioningRequests::HELPDESK_URL}/app/auth/password/edit?reset_password_token=")
+  end
+
+  it 'makes one for a person without a website, named after them, and asks for no site' do
+    ['', nil, 'https://www.instagram.com/candles.lviv/'].each_with_index do |website, place|
+      text = printed("person#{place}@example.test", website)
+
+      account = Inclamo::WebsiteAccount.order(:id).last.account
+      expect(text).to include("Account #{account.id} is made for a person without a website.")
+      expect(account.name).to eq('Olena Kovalenko')
+      expect(account.inboxes.sole.channel.website_url).to eq(ProvisioningRequests::HELPDESK_URL)
+      expect(Inclamo::SiteMove.find_by(account_id: account.id)).to have_attributes(asked_at: nil, portal_id: be_present)
+    end
   end
 
   it 'prints a link that works once and lets the person in' do
@@ -133,7 +147,7 @@ RSpec.describe 'inclamo:website_accounts:make', type: :request do
     expect_refused(/Not made: "example\.com" does not read as an email/, 'example.com', 'team@example.test', 'uk')
     expect_refused(/Not made: "" does not read as an email/)
     expect_refused(/Not made: "example" does not read as a website/, 'team@example.test', 'example', 'uk')
-    expect_refused(/Not made: "" does not read as a website/, 'team@example.test')
+    expect_refused(/Not made: "" is not a language/, 'team@example.test')
     expect_refused(/Not made: "xx" is not a language/, 'team@example.test', 'example.com', 'xx')
     expect_refused(/Not made: "" is not a language/, 'team@example.test', 'example.com')
   end

@@ -43,6 +43,14 @@ if Inclamo::Provisioning.enabled?
       get 'requests', action: :counts
     end
   end
+  # The same app about an account of a website (docs/app-website-account.md):
+  # the pages of its site, to become articles.
+  scope '/inclamo/provisioning/accounts/:account_id' do
+    put 'site-pages', controller: 'inclamo/provisioning/site_pages', action: :update, format: false
+    put 'agent', controller: 'inclamo/provisioning/agents', action: :update, format: false
+    get 'agent', controller: 'inclamo/provisioning/agents', action: :show, format: false
+    delete 'agent', controller: 'inclamo/provisioning/agents', action: :destroy, format: false
+  end
 end
 
 # The page of an invitation's link, and the person's yes (Inclamo::Invitation);
@@ -203,6 +211,13 @@ namespace :api, defaults: { format: 'json' } do
             # The merchant's personas, read and switched through the AI service (docs/ai-connector.md §1.6).
             get 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#show'
             put 'connection/personas', to: '/api/v1/accounts/inclamo/ai_personas#update'
+            # The agent of an account of a website: what it answers from, the move of the site into
+            # articles, the help center they are in, and connecting the agent again.
+            resource :website_agent, only: [:show], controller: '/api/v1/accounts/inclamo/website_agents' do
+              post :move
+              put :help_center
+              post :connect
+            end
             # The AI service says that it can take no voice calls, or can again (docs/ai-connector.md §5.9).
             put 'voice', to: '/api/v1/accounts/inclamo/ai_voice#update'
             scope 'conversations/:conversation_id', controller: '/api/v1/accounts/inclamo/ai_conversations' do

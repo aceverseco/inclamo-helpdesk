@@ -87,6 +87,7 @@ const FILES = {
   'website-account': ['website-account.spec.mjs'],
   'account-without-store': ['account-without-store.spec.mjs'],
   'website-account-notice': ['website-account-notice.spec.mjs'],
+  'website-account-agent-connection': ['website-account-agent-connection.spec.mjs'],
   'website-sign-up': ['website-sign-up.spec.mjs', 'website-sign-up-email.spec.mjs'],
   'account-invitation': ['account-invitation.spec.mjs'],
   'changed-address': ['changed-address.spec.mjs'],
@@ -173,6 +174,8 @@ const ELSEWHERE = {
     'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("has the app told again of accounts it holds in another state than the backup says"), which brings back the rows a backup taken before the change holds and runs the command',
   'website-account-notice › Both sides agree again after a restore from a backup › A person signs up after a restore':
     'needs the database of the installation the tests drive to be restored from a backup; covered by custom/spec/lib/inclamo/website_account_notices/after_restore_spec.rb ("gives no new account a number the app may hold, and says from which number on they are")',
+  "website-account-agent-connection › The published articles of the account are the agent's only source › The app does not take articles yet":
+    'the articles are sent again after a day, and the tests cannot move the installation\'s clock; covered by custom/spec/lib/inclamo/website_account_notices/articles_spec.rb ("has no word for them: the state counts as told, and they are sent again the next day, or when they change")',
   'website-sign-up › Website sign-up is closed unless the operator opens it › A captcha key is missing':
     'needs an installation with one of its settings missing and the operator\'s command for its status, which the tests cannot start; covered by custom/spec/requests/inclamo/website_sign_up/page_spec.rb (both addresses are unknown without each of the settings, and nothing is made) and custom/spec/lib/inclamo/website_sign_up_spec.rb (each missing setting closes it and is named by the command, without a value)',
   'website-sign-up › One sign-up makes one account › Something fails half-way':

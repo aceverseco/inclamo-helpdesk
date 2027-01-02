@@ -238,6 +238,37 @@ RSpec.describe 'Website widget voice sessions', type: :request do
       expect(stub).not_to have_been_requested
     end
 
+    context 'with a website account on an address that is nobody\'s own site' do
+      around { |example| with_modified_env(FRONTEND_URL: 'https://helpdesk.example.test') { example.run } }
+
+      before { channel.update!(website_url: 'https://helpdesk.example.test') }
+
+      it 'refuses with voice_off, offers no button and no switch, until the team names its site' do
+        stub = stub_service
+        Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
+        expect(offered).to be(false)
+        expect(Inclamo::WebsiteWidget::Voice.rollout_to?(inbox)).to be(false)
+
+        ask(page_origin: 'https://helpdesk.example.test')
+
+        expect(response.parsed_body).to include('error' => 'voice_off')
+        expect(stub).not_to have_been_requested
+
+        channel.update!(website_url: 'https://www.shop.example.test')
+        ask
+        expect(response).to have_http_status(:created)
+      end
+
+      it 'is as before for any other account' do
+        stub_service
+        expect(offered).to be(true)
+
+        ask(page_origin: 'https://helpdesk.example.test')
+
+        expect(response).to have_http_status(:created)
+      end
+    end
+
     context 'with an account the installation does not name' do
       let(:rollout) { "#{account.id + 1000}, 7" }
 

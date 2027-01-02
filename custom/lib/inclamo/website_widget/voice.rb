@@ -7,7 +7,8 @@
 # commas, or `*`; empty by default, so no account has voice), the account's AI
 # agent answers in the inbox, the one that can take the call, and the AI
 # service has not said that voice is off (capability widget-voice-availability).
-# The voice endpoint checks the same, then the page the widget is framed in.
+# The voice endpoint checks the same, then the page the widget is framed in,
+# which an account without a site has none of: it is offered no voice.
 module Inclamo::WebsiteWidget::Voice
   ACCOUNTS_VARIABLE = 'INCLAMO_WIDGET_VOICE_ACCOUNTS'
   MAX_TIME_ZONE = 64
@@ -19,6 +20,14 @@ module Inclamo::WebsiteWidget::Voice
     names.include?('*') || names.include?(account_id.to_s)
   end
 
+  # Whether the account's rollout reaches the inbox. That of a website account
+  # without a site has no page to frame it; any other account's may well be on
+  # the helpdesk's own address.
+  def rollout_to?(inbox)
+    rollout?(inbox.account_id) &&
+      !(Inclamo::SharedHost.at?(inbox.channel.website_url) && Inclamo::HelpCenterDoor.of_a_website?(inbox.account))
+  end
+
   # The account's live AI connection, when its agent answers in the inbox.
   def connection_for(inbox)
     record = Inclamo::AiConnection.active_for(inbox.account_id)
@@ -26,11 +35,11 @@ module Inclamo::WebsiteWidget::Voice
   end
 
   # The connection that answers the inbox's voice sessions, or nil while the
-  # switch is off, the account is not in the rollout, no agent answers or the
-  # AI service can take no calls.
+  # switch is off, the account is not in the rollout or has no site, no agent
+  # answers or the AI service can take no calls.
   def connection_offering(inbox, settings = nil)
     settings ||= Inclamo::WebsiteWidget.find_by(inbox_id: inbox.id)&.settings || {}
-    return unless settings['voice'] == true && rollout?(inbox.account_id)
+    return unless settings['voice'] == true && rollout_to?(inbox)
 
     record = connection_for(inbox)
     record if record&.voice_available?

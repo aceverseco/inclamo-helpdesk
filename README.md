@@ -80,7 +80,8 @@ Build the assembled image with `sh scripts/build-image.sh <image-tag>`.
 [CI](.github/workflows/ci.yml) runs backend/frontend regressions, schema and fixture
 validation. [End-to-end tests](.github/workflows/e2e.yml) drive an isolated helpdesk
 and a development Shopify store through `e2e/run.sh`; they create and remove
-tagged test data. The included AI simulator verifies the integration contract,
+tagged test data. The scenarios that need no store run apart from it, without its
+credentials. The included AI simulator verifies the integration contract,
 not the behavior of a real language model.
 
 ## Repository contents

@@ -24,7 +24,8 @@ module Inclamo
     #
     # The agent's bot, its token, the Phone inbox and the labels are not
     # touched. `user` is the administrator who saved the page, or nil for the
-    # change the helpdesk makes by itself (a storefront chat inbox made again).
+    # change the helpdesk makes by itself (a storefront chat inbox made again, or a
+    # website chat of an account of a website).
     # `inbox_ids` is the wanted list, or a callable given the current list and
     # answering the wanted one, read under the lock.
     class ChangeInboxes
@@ -54,6 +55,18 @@ module Inclamo
         Rails.logger.warn("[inclamo] the AI agent of account #{account.id} could not be given the storefront inbox #{inbox.id}: #{e.class}")
         Inclamo::AiConnection.active.where(account_id: account.id).update_all(inbox_change_error: 'storefront_not_added', updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
         nil
+      end
+
+      # A website inbox of an account of a website was made, or the one the agent
+      # stood in was deleted (Inclamo::WebsiteChatAgentJob): an agent that then
+      # stands in no website inbox gets all of them without another bot, beside
+      # the other inboxes it has. One that stands in any stays as it is, so a chat
+      # it was taken out of by hand is left to the team. Raises as a change does.
+      def self.add_website_inboxes(account, client: ServiceClient.new)
+        call(account: account, user: nil, client: client, inbox_ids: lambda { |current|
+          stands = account.inboxes.exists?(id: current, channel_type: 'Channel::WebWidget')
+          stands ? current : current + InboxChoice.free_website_ids(account)
+        })
       end
 
       def initialize(account:, user:, inbox_ids:, client: ServiceClient.new)

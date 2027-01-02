@@ -57,12 +57,17 @@ RSpec.describe 'An account made on the sign-up page', type: :request do
   it 'is told to the store app, gives the chat\'s code, and has its first conversation answered' do
     account = signed_up
     expect(response.location).to eq("/app/accounts/#{account.id}/settings/setup")
+    # Where the pages of the site will be, for nobody to see yet.
+    expect(account.portals.sole).to be_archived
+    wish = Inclamo::SiteMove.find_by!(account_id: account.id)
+    expect(wish).to be_waiting
     person = ask_in(dashboard_session)
 
     run
     expect(said.map { |id, body, _| [id, body] })
       .to eq([[account.id, { 'contract' => 2, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active',
-                             'created_at' => account.created_at.utc.iso8601, 'site_url' => 'https://example.com' }]])
+                             'created_at' => account.created_at.utc.iso8601, 'site_url' => 'https://example.com', 'language' => 'en',
+                             'move_site' => wish.asked_at.utc.iso8601, 'articles' => [] }]])
 
     setup = person.call(:get, '/inclamo/setup')
     expect(setup).to include('without_store' => true, 'ready' => true, 'store' => nil)

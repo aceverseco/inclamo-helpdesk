@@ -38,17 +38,17 @@ const once = Date.now().toString(36);
 // A website account of an invented person who has set a password with the link:
 // { email, password } to sign in with, the account, its website and its website
 // inbox as the API lists it, and that API as its administrator. Its dashboard is
-// in `language`. Each run of the command takes a while: up to a minute or so.
-export async function newWebsiteAccount(name, { language = 'en' } = {}) {
+// in `language`, and an empty `host` makes it for a person without a website.
+// Each run of the command takes a while: up to a minute or so.
+export async function newWebsiteAccount(name, { language = 'en', host = `e2e-${run}-${once}-${name}.example` } = {}) {
   const email = `e2e-${run}-${once}-${name}@example.test`;
-  const host = `e2e-${run}-${once}-${name}.example`;
   const password = `Own-${once}-Passw0rd!`;
   const answer = await makeWebsiteAccount({ email, website: host, language });
   expect(answer.status, answer.stderr).toBe(0);
   expect(await setPassword(answer.link, password)).toBe(200);
   const account = (await personApi(email, password)).within(answer.accountId);
   const [inbox] = (await account.get('/inboxes')).body.payload;
-  return { email, password, language, accountId: answer.accountId, website: `https://${host}`, account, inbox };
+  return { email, password, language, accountId: answer.accountId, website: host && `https://${host}`, account, inbox };
 }
 
 // The stack's agent (`users.agent`) joins a website account as an agent, in

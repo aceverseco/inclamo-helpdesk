@@ -54,6 +54,18 @@ RSpec.describe 'Helpdesk setup without a store', type: :request do
       .to eq('inbox_id' => second.id, 'address' => 'https://shop.example.com', 'website_token' => second.channel.website_token)
   end
 
+  it 'gives no address for an account without a site, and the site once the team names one' do
+    with_modified_env(FRONTEND_URL: 'https://helpdesk.example.test') do
+      ['https://helpdesk.example.test', 'https://instagram.com/candles'].each do |address|
+        inbox.channel.update!(website_url: address)
+        expect(overview['website']).to eq('inbox_id' => inbox.id, 'address' => nil, 'website_token' => inbox.channel.website_token)
+      end
+
+      inbox.channel.update!(website_url: 'https://candles.example')
+      expect(overview['website']).to include('address' => 'https://candles.example')
+    end
+  end
+
   it 'gives the address in the letters people write it with' do
     inbox.channel.update!(website_url: 'https://xn--80aairftm.xn--j1amh')
     expect(overview['website']).to include('address' => 'https://магазин.укр')

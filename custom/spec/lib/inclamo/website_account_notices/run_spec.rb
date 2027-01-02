@@ -9,15 +9,12 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
   include_context 'with the app told of website accounts'
 
   let(:start) { Time.utc(2026, 12, 29, 10) }
+  let(:some_digest) { a_string_matching(/\A\h{64}\z/) }
 
   # The job a minute later, as often as told.
   def run_later(length = 1.minute)
     travel(length)
     run
-  end
-
-  def digest(address)
-    Digest::SHA256.hexdigest(address)
   end
 
   before { travel_to(start) }
@@ -32,8 +29,9 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
 
       expect(said.map(&:first)).to eq([account.id])
       expect(said.first.second).to eq('contract' => 2, 'helpdesk_url' => ProvisioningRequests::HELPDESK_URL, 'state' => 'active',
-                                      'created_at' => '2026-12-01T08:30:15Z', 'site_url' => 'https://site.example')
-      expect(notice_of(account)).to have_attributes(confirmed_state: 'active', confirmed_address: digest('https://site.example'), sending_state: nil,
+                                      'created_at' => '2026-12-01T08:30:15Z', 'site_url' => 'https://site.example',
+                                      'language' => 'en', 'move_site' => nil, 'articles' => [])
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'active', confirmed_address: some_digest, sending_state: nil,
                                                     request_id: nil, attempts: 0, last_code: nil, held_until: nil, stopped_at: nil, waiting_since: nil,
                                                     account_created_at: Time.utc(2026, 12, 1, 8, 30, 15.75r))
     end
@@ -116,7 +114,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       2.times { run_later }
 
       expect(states_said).to eq(%w[suspended])
-      expect(notice_of(account)).to have_attributes(confirmed_state: 'suspended', confirmed_address: digest('https://site.example'))
+      expect(notice_of(account)).to have_attributes(confirmed_state: 'suspended', confirmed_address: some_digest)
     end
 
     it 'is not told of when it is gone before the first run' do
@@ -358,7 +356,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said).not_to be_empty
     end
 
-    it 'no answer: three tries, 1 and 3 seconds apart, with one id and a signature of their own, then an hour later' do
+    it 'no answer: three tries, 1 and 3 seconds apart, with one id and a signature of their own, then a minute later' do
       stub_app { Errno::ECONNREFUSED.new }
       allow(Kernel).to receive(:sleep) { |seconds| travel(seconds.seconds) }
 
@@ -376,7 +374,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(lines).to be_empty
 
       first_id = request_ids.first
-      expect_next_after(1.hour + 4.seconds)
+      expect_next_after(1.minute + 4.seconds)
       expect(request_ids.uniq).to eq([first_id])
     end
 
@@ -388,7 +386,38 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect(said.size).to eq(3)
       expect(notice.last_code).to eq('http_502')
       expect(lines).to be_empty
-      expect_next_after(1.hour)
+      expect_next_after(1.minute)
+    end
+
+    it 'an app that stays away: twice as long after each three tries, an hour at most, and from the start once it was told' do
+      stub_app { Errno::ECONNREFUSED.new }
+      waits = lambda do |times|
+        Array.new(times) do
+          run
+          (notice.next_attempt_at - Time.current).to_i.seconds.in_minutes.to_i.tap { travel_to(notice.next_attempt_at) }
+        end
+      end
+      expect(waits.call(9)).to eq([1, 2, 4, 8, 16, 32, 60, 60, 60])
+
+      stub_app
+      run
+      expect(notice.confirmed_state).to eq('active')
+      account.update!(status: :suspended)
+      stub_app { refusal(500) }
+      expect(waits.call(2)).to eq([1, 2])
+    end
+
+    it 'away for a moment: what changed meanwhile is told within two minutes once it is back' do
+      stub_app { refusal(503) }
+      run
+      stub_app
+      said.clear
+      travel(30.seconds)
+      create(:article, account: account, portal: create(:portal, account: account), title: 'Delivery')
+
+      2.times { run_later }
+
+      expect(said.sole.second['articles'].pluck('title')).to eq(['Delivery'])
     end
 
     it 'an answer at the second try: told, and no third' do
@@ -423,11 +452,11 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       expect_next_after(1.day)
     end
 
-    it 'a time to wait that does not read: three tries and an hour for a 503, an hour for a 429' do
+    it 'a time to wait that does not read: three tries and a minute for a 503, an hour for a 429' do
       stub_app { refusal(503, 'unavailable', retry_after: 'soon') }
       run
       expect(said.size).to eq(3)
-      expect_next_after(1.hour)
+      expect_next_after(1.minute)
 
       travel(1.day)
       said.clear
@@ -655,7 +684,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       5.times { run_later }
 
       expect(addresses_said).to eq(%w[https://second.example])
-      expect(notice_of(account).confirmed_address).to eq(digest('https://second.example'))
+      expect(notice_of(account).confirmed_address).to match(/\A\h{64}\z/)
     end
 
     it 'is that of the oldest website inbox, and none when that is http:// or there is no such inbox' do
@@ -676,6 +705,22 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       account.inboxes.order(:id).first.destroy!
       run_later
       expect(said.last.second['site_url']).to eq('https://second.example')
+    end
+
+    it 'is none for an account made without a site, with no wish to read one, until its team names it' do
+      stub_app
+      channel = Inclamo::Provisioning::WebsiteAccountForProvedEmail
+                .new(email: 'olena@example.test', website_url: nil, language: 'en', made_via: 'operator').call.account.inboxes.sole.channel
+      run
+      channel.update!(website_url: 'https://www.instagram.com/candles')
+      run_later
+      expect(said.map { |_, body| body.values_at('site_url', 'move_site') }.uniq).to eq([[nil, nil]])
+      expect(said.first.second).to include('site_url' => nil, 'move_site' => nil)
+      expect(lines).to be_empty
+
+      channel.update!(website_url: 'https://candles.example')
+      run_later
+      expect(said.last.second).to include('site_url' => 'https://candles.example', 'move_site' => nil)
     end
 
     it 'that the app refused is not told again before it changes, and the operator gets one line without it' do
@@ -713,7 +758,7 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Run do
       3.times { run_later(1.day) }
 
       expect(said.size).to eq(3)
-      expect(notice_of(account).confirmed_address).to eq(digest('https://old.example/shop?from=mail'))
+      expect(notice_of(account).confirmed_address).to match(/\A\h{64}\z/)
       expect(lines).to be_empty
     end
 

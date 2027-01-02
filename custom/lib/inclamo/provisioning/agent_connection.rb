@@ -87,7 +87,7 @@ module Inclamo
       # PUT: the store's account is connected to the agent. Answers
       # Result(outcome: 'connected' | 'existed', record:), or raises Refused.
       def connect(payload)
-        row, account = store!
+        row, account = owner!
         refuse!('account_suspended') if suspended?(row, account)
         refuse!('not_ready') unless Chatwoot.encryption_configured?
 
@@ -115,13 +115,13 @@ module Inclamo
 
       # GET: the connection of the store's account, or that it never had one.
       def status
-        _row, account = store!
+        _row, account = owner!
         Inclamo::AiConnection.find_by(account_id: account.id)
       end
 
       # DELETE: the agent is disconnected. Answers [state, ai_service_told].
       def disconnect
-        _row, account = store!
+        _row, account = owner!
         record = Ai::Disconnect.call(account: account, client: @client)
         ['disconnected', record.removal_error.nil?]
       rescue Ai::Error::NotConnected
@@ -142,7 +142,10 @@ module Inclamo
 
       private
 
-      def store!
+      # Who the app named: the row that ties the account to it, and the account.
+      # What an account of a website does otherwise (WebsiteAgentConnection) is
+      # this, what counts as suspended, and the inboxes.
+      def owner!
         row = Provisioning.store_domain(@shop_domain) && ProvisionedAccount.for_store(@shop_domain)
         refuse!('no_account') unless row&.account
 
@@ -158,8 +161,11 @@ module Inclamo
       def chosen_inboxes(row, account)
         refuse!('account_suspended') if suspended?(row.reload, account.reload)
 
-        inbox = AgentInbox.for(account)
-        inbox ? [inbox.id] : []
+        inbox_ids_for(account)
+      end
+
+      def inbox_ids_for(account)
+        [AgentInbox.for(account)&.id].compact
       end
 
       # The same AI service: nothing is registered again, the token is not

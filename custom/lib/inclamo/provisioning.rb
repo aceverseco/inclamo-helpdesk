@@ -53,15 +53,25 @@ module Inclamo
       '/erasure' => { 'POST' => :erasure }
     }.freeze
 
+    # Those under one account of a website (docs/app-website-account.md), by the
+    # part after /inclamo/provisioning/accounts/{account_id}. Every request joins
+    # the one count of its account (:account), and none of the stores'.
+    ACCOUNT_ADDRESSES = {
+      '/site-pages' => { 'PUT' => :account },
+      '/agent' => { 'PUT' => :account, 'GET' => :account, 'DELETE' => :account }
+    }.freeze
+
     # Requests accepted in an hour (operator settings, with these defaults):
     # `PUT`s for the installation, `PUT`s for one store, status calls for the
-    # installation, erasure requests for the installation and for one store.
+    # installation, erasure requests for the installation and for one store, and
+    # all requests about one account of a website.
     LIMITS = {
       put: ['INCLAMO_APP_PROVISIONING_PUT_LIMIT', 120],
       store: ['INCLAMO_APP_PROVISIONING_STORE_LIMIT', 15],
       get: ['INCLAMO_APP_PROVISIONING_GET_LIMIT', 300],
       erasure: ['INCLAMO_APP_PROVISIONING_ERASURE_LIMIT', 60],
-      erasure_store: ['INCLAMO_APP_PROVISIONING_ERASURE_STORE_LIMIT', 20]
+      erasure_store: ['INCLAMO_APP_PROVISIONING_ERASURE_STORE_LIMIT', 20],
+      account: ['INCLAMO_APP_PROVISIONING_ACCOUNT_LIMIT', 30]
     }.freeze
 
     class LinkRefused < StandardError; end

@@ -18,12 +18,12 @@ export const SIGN_UP_BY_EMAIL = '/inclamo/sign-up/email';
 export const SIGN_UP_LINK = '/inclamo/sign-up/confirm';
 
 // How many accounts people may make in a day there: INCLAMO_SIGNUP_DAILY_LIMIT
-// of dev/docker-compose.e2e.yaml. Enough for both files of tests:
+// of dev/docker-compose.e2e.yaml. Enough for every file of tests:
 // website-sign-up.spec.mjs, which runs last, uses the rest up.
-export const A_DAY = 35;
+export const A_DAY = 38;
 // How many letters people may ask for in a day there:
 // INCLAMO_SIGNUP_DAILY_LETTERS. website-sign-up-email.spec.mjs asks for them all.
-export const LETTERS_A_DAY = 40;
+export const LETTERS_A_DAY = 42;
 
 export const PAGE_SAYS = {
   noAccount: 'There is no account with this e-mail yet. Create one here.',

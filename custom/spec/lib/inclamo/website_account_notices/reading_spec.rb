@@ -137,13 +137,61 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
     expect(reading(nil)).not_to be_user_limit
   end
 
-  it 'knows whether the app read the address' do
-    %w[taken none refused].each { |word| expect(reading(success(state: 'active', site_url: word))).to be_address_read }
-    [success(state: 'active'), success(state: 'active', site_url: 'something else'), success(state: 'active', site_url: nil)].each do |given|
-      expect(reading(given)).not_to be_address_read
+  describe 'the fields it was sent' do
+    let(:sent) { [:site_url, :language, :move_site, :articles] }
+    let(:words) { { site_url: 'taken', articles: 'taken', move_site: 'none' } }
+
+    def read?(**said)
+      reading(success(state: 'active', **words, **said)).read?(sent)
     end
-    expect(reading(success(outcome: 'none'), state: 'suspended')).to be_address_read
-    expect(reading(success(state: 'active', site_url: 'refused'))).to be_address_refused
-    expect(reading(success(state: 'active', site_url: 'taken'))).not_to be_address_refused
+
+    it 'are read when the app has a word for each, the language aside' do
+      { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.each do |field, known|
+        known.each { |word| expect(read?(field => word)).to be(true) }
+        expect([read?(field => 'something else'), read?(field => nil)]).to eq([false, false])
+      end
+      expect(read?(articles: 'none')).to be(false)
+    end
+
+    it 'are only those, and none of an app that holds nothing' do
+      expect(reading(success(state: 'active', site_url: 'taken')).read?([:site_url])).to be(true)
+      expect(reading(success(state: 'active')).read?([])).to be(true)
+      expect(reading(success(outcome: 'none'), state: 'suspended').read?([:site_url])).to be(true)
+    end
+
+    it 'may be refused, in an answer that tells' do
+      refused = success(state: 'active', site_url: 'refused', articles: 'taken')
+      expect([reading(refused).refused?(:site_url), reading(refused).refused?(:articles)]).to eq([true, false])
+      expect(reading(refused, state: 'suspended').refused?(:site_url)).to be(false)
+    end
+  end
+
+  describe 'the AI agent and the month' do
+    let(:month) { { tickets: { used: 12, of: 50 }, voice_minutes: { used: 7, of: 30 } } }
+
+    def said(**fields)
+      reading(success(state: 'active', **fields.deep_stringify_keys.symbolize_keys))
+    end
+
+    it 'are read as the app says them, each by itself' do
+      until_then = Time.utc(2027, 2, 1)
+      of = said(agent: { state: 'paused', until: '2027-02-01T02:00:00+02:00' }, allowance: { **month, until: '2027-02-01T00:00:00Z' })
+      expect([of.agent, of.allowance]).to eq([{ state: 'paused', until: until_then }, month])
+
+      %w[off starting answers].each do |state|
+        expect(said(agent: { state: state, until: nil }).agent).to eq(state: state, until: nil)
+      end
+      expect(said(agent: { state: 'answers' }).allowance).to be_nil
+      expect(said(allowance: month).agent).to be_nil
+    end
+
+    it 'are none where the app does not say them, or not in words of the contract' do
+      [{}, { agent: nil, allowance: nil }, { agent: 'answers', allowance: 12 }, { agent: { state: 'on' }, allowance: { tickets: month[:tickets] } },
+       { agent: { state: 'paused', until: 'soon' }, allowance: { **month, voice_minutes: { used: '7', of: 30 } } }].each do |fields|
+        expect([said(**fields).agent, said(**fields).allowance]).to eq([nil, nil]), fields.inspect
+      end
+      refused = reading(answer(503, agent: { 'state' => 'answers' }))
+      expect(refused.agent).to be_nil
+    end
   end
 end

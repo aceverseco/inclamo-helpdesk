@@ -22,7 +22,7 @@ RSpec.describe 'An account that belongs to a website', type: :request do
 
   # Rows of everything a website account is made of.
   def kept
-    [User, Account, AccountUser, Inbox, Channel::WebWidget, Inclamo::WebsiteWidget, Inclamo::WebsiteAccount].map(&:count)
+    [User, Account, AccountUser, Inbox, Channel::WebWidget, Inclamo::WebsiteWidget, Inclamo::WebsiteAccount, Portal, Inclamo::SiteMove].map(&:count)
   end
 
   # Every column of a user as the database has it.
@@ -75,11 +75,41 @@ RSpec.describe 'An account that belongs to a website', type: :request do
                                                               terms_version: '2026-12', terms_accepted_at: Time.utc(2026, 12, 28, 10))
     end
 
+    it 'without a website is the administrator of an account named after them, on the helpdesk\'s own address and with no site asked for' do
+      account = ask(website_url: nil).account.reload
+
+      expect(account).to have_attributes(name: 'Alex Example', locale: 'uk', limits: { 'agents' => 5 })
+      expect(account.inboxes.sole).to have_attributes(name: 'Alex Example', members: [person])
+      expect(account.inboxes.sole.channel.website_url).to eq(ProvisioningRequests::HELPDESK_URL)
+      expect(account.portals.sole).to be_archived.and have_attributes(name: 'Alex Example')
+      expect(Inclamo::SiteMove.sole).to have_attributes(account_id: account.id, asked_at: nil, last_asked: [])
+
+      nameless = ask('olena.k@example.test', website_url: nil, name: nil).account
+      expect(nameless.name).to eq('olena.k')
+    end
+
+    it 'without a website names the account as a user who is there is called' do
+      create(:user, email: email, name: 'Alexandra')
+
+      expect(ask(website_url: nil).account.name).to eq('Alexandra')
+    end
+
     it 'has the mailbox of their account written down, whichever way it was made' do
       { 'google' => terms, 'email' => terms, 'operator' => nil }.each do |way, accepted|
         made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
 
         expect(Inclamo::WebsiteAccount.of_mailbox("#{way}.person+tag@example.test")).to have_attributes(account_id: made.account.id, made_via: way)
+      end
+    end
+
+    # Capability website-account-agent-connection (spec/models/inclamo/site_move_spec.rb).
+    it 'has a closed help center, and the wish to have the site moved into articles there, whichever way it was made' do
+      { 'google' => terms, 'email' => terms, 'operator' => nil }.each do |way, accepted|
+        made = ask("#{way}.person@example.test", made_via: way, terms: accepted)
+
+        expect(made.account.portals.sole).to have_attributes(archived: true, default_locale: 'uk')
+        expect(Inclamo::SiteMove.find_by!(account_id: made.account.id))
+          .to be_waiting.and have_attributes(portal: made.account.portals.sole, asked_by: made.user)
       end
     end
 
@@ -172,7 +202,9 @@ RSpec.describe 'An account that belongs to a website', type: :request do
       'the limit of users' => [Inclamo::UserLimit, :write!],
       'the inbox' => [Inclamo::Provisioning::WebsiteInbox, :create!],
       'the widget of the inbox' => [Inclamo::WebsiteWidget, :create!],
-      'the record' => [Inclamo::WebsiteAccount, :create!]
+      'the record' => [Inclamo::WebsiteAccount, :create!],
+      'the help center' => [Portal, :create!],
+      'the wish to move the site' => [Inclamo::SiteMove, :of]
     }.each do |part, (object, method)|
       it "leaves nothing without #{part}, and the next attempt makes all" do
         allow(object).to receive(method).and_raise(ActiveRecord::StatementInvalid, 'gone')

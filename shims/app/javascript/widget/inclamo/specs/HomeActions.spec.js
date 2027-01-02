@@ -1,6 +1,7 @@
 import { config, mount, flushPromises } from '@vue/test-utils';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { createI18n } from 'vue-i18n';
+import { IFrameHelper } from 'widget/helpers/utils';
 import HomeActions from '../HomeActions.vue';
 import { takeStarter, takeStarterPersona } from '../starters';
 
@@ -43,6 +44,8 @@ vi.mock('../VoicePanel.vue', async () => {
 });
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
 beforeEach(() => {
+  // On a site, which frames the widget.
+  vi.spyOn(IFrameHelper, 'isIFrame').mockReturnValue(true);
   i18n.global.locale.value = 'en';
   mocks.getters = { 'conversationAttributes/getConversationParams': {} };
   mocks.dispatch.mockResolvedValue(true);
@@ -244,6 +247,15 @@ describe('Customer home actions', () => {
     await wrapper.find('.fake-voice-panel button').trigger('click');
     expect(wrapper.find('.fake-voice-panel').exists()).toBe(false);
     expect(wrapper.find('.inclamo-voice-button').exists()).toBe(true);
+  });
+  it('shows no voice button where no site frames the widget, and the rest as ever', () => {
+    IFrameHelper.isIFrame.mockReturnValue(false);
+    window.chatwootWebChannel.inclamoWidget.voice = true;
+    const wrapper = mount(HomeActions);
+    expect(wrapper.find('.inclamo-voice-button').exists()).toBe(false);
+    expect(wrapper.findAll('button').map(button => button.text())).toEqual([
+      'Order',
+    ]);
   });
   it('shows the voice button with no intents or links', () => {
     window.chatwootWebChannel.inclamoWidget = { voice: true };

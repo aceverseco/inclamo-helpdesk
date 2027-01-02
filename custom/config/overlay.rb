@@ -165,6 +165,9 @@ Rails.application.config.filter_parameters |= ['invitation.email', 'invitation.n
 # whole name hides everything under it. A sign-in's `code` and `state` are
 # hidden above; the last name is the cookie its state is bound to.
 Rails.application.config.filter_parameters |= [/\Acredentials\z/, /\Ainclamo_marketplaces_sign_in\z/]
+# The pages of a website the store app hands over (docs/app-website-account.md):
+# their texts, those it left out, and which site it is. Whole names only.
+Rails.application.config.filter_parameters |= [/\Apages\z/, /\Aleft_out\z/, /\Asite_url\z/, /\Aleads_to\z/]
 # What Meta's webhook says of a comment under a post: its text and its author.
 Rails.application.config.filter_parameters |= ['changes.value']
 
@@ -291,6 +294,21 @@ Rails.application.config.to_prepare do
   Avatar::AvatarFromGravatarJob.prepend(Inclamo::QuietGravatar::Lookup)
   Avatar::AvatarFromUrlJob.log_arguments = false
   Avatar::AvatarFromUrlJob.prepend(Inclamo::QuietGravatar::Fetch)
+end
+
+# Who is let into a help center from outside (Inclamo::HelpCenterDoor): its public
+# pages, by its address here and by a domain of its own, and the chat that names
+# it. None of these has an extension hook of its own; added again after every reload.
+Rails.application.config.to_prepare do
+  Public::Api::V1::Portals::BaseController.include(Inclamo::HelpCenterDoor::Pages)
+  DashboardController.prepend(Inclamo::HelpCenterDoor::OnItsDomain)
+  [WidgetsController, Api::V1::Widget::ConfigsController].each { |controller| controller.prepend(Inclamo::HelpCenterDoor::Widget) }
+end
+
+# The language of a code block in articles and messages (Inclamo::CodeLanguage).
+# Neither renderer has an extension hook; prepended again after every reload.
+Rails.application.config.to_prepare do
+  [CustomMarkdownRenderer, BaseMarkdownRenderer].each { |renderer| renderer.prepend(Inclamo::CodeLanguage) }
 end
 
 # A deleted user's mailbox is forgotten where their website account is recorded,

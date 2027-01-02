@@ -30,6 +30,14 @@ module Inclamo
         inboxes.sort_by { |inbox| ids.index(inbox.id) }
       end
 
+      # The website inboxes of the account without another bot or Dialogflow, the
+      # oldest first: where the agent of an account of a website starts
+      # (Inclamo::Provisioning::WebsiteAgentConnection), and where it goes on when
+      # its chat was made anew (ChangeInboxes.add_website_inboxes).
+      def free_website_ids(account)
+        account.inboxes.where(channel_type: 'Channel::WebWidget').order(:id).select { |inbox| other_provider(inbox).nil? }.map(&:id)
+      end
+
       # Whether the agent may be given this inbox at all. One it already answers
       # in stays its own, so that the other inboxes can still be changed and an
       # administrator can take this one back.

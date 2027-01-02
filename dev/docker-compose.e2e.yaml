@@ -127,7 +127,7 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
-      - INCLAMO_SIGNUP_DAILY_LIMIT=35
+      - INCLAMO_SIGNUP_DAILY_LIMIT=38
       - SMTP_ADDRESS=mail
       - SMTP_PORT=1025
       - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
@@ -311,8 +311,8 @@ services:
       - INCLAMO_SIGNUP_TERMS_URL=https://terms.example.test/website
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
-      - INCLAMO_SIGNUP_DAILY_LIMIT=35
-      - INCLAMO_SIGNUP_DAILY_LETTERS=40
+      - INCLAMO_SIGNUP_DAILY_LIMIT=38
+      - INCLAMO_SIGNUP_DAILY_LETTERS=42
       - ALERT_WEBHOOK_URL=http://operator:8094/chat
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']

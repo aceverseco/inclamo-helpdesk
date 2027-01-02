@@ -83,6 +83,25 @@ class InclamoAPI extends ApiClient {
     return axios.delete(`${this.url}/ai/connection`);
   }
 
+  // Why the agent of an account of a website answers or is silent, its articles,
+  // the move of the site into them and the help center. Each of the calls below
+  // answers the same facts as they are after it.
+  getWebsiteAgent() {
+    return axios.get(`${this.url}/ai/website_agent`);
+  }
+
+  moveSite() {
+    return axios.post(`${this.url}/ai/website_agent/move`);
+  }
+
+  openHelpCenter(open) {
+    return axios.put(`${this.url}/ai/website_agent/help_center`, { open });
+  }
+
+  connectWebsiteAgent() {
+    return axios.post(`${this.url}/ai/website_agent/connect`);
+  }
+
   // The merchant's agents and their personas, read from the AI service.
   getAiPersonas() {
     return axios.get(`${this.url}/ai/connection/personas`);

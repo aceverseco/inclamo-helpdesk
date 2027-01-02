@@ -392,6 +392,7 @@ uk:
       title: Створіть акаунт Inclamo Helpdesk
       line: Безкоштовно для команди до 5 людей. Картка не потрібна.
       website: Ваш сайт
+      no_website: У мене немає сайту
       accept_html: "Приймаю %{terms} та %{privacy}"
       accept_by_button_html: "Натискаючи «%{button}», ви приймаєте %{terms} та %{privacy}."
       terms: умови

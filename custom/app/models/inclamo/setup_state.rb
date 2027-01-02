@@ -36,9 +36,14 @@ class Inclamo::SetupState < ApplicationRecord
   private
 
   # The account's oldest website inbox: for a website account the one it was
-  # made with, unless the team deleted that.
+  # made with, unless the team deleted that. `address` is nil for an account
+  # without a site, whose chat is given by its link.
   def website_chat
     inbox = account.inboxes.where(channel_type: 'Channel::WebWidget').order(:id).first
-    inbox && { inbox_id: inbox.id, address: Inclamo::SiteHost.shown(inbox.channel.website_url), website_token: inbox.channel.website_token }
+    return unless inbox
+
+    address = inbox.channel.website_url
+    { inbox_id: inbox.id, address: Inclamo::SharedHost.at?(address) ? nil : Inclamo::SiteHost.shown(address),
+      website_token: inbox.channel.website_token }
   end
 end

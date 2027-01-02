@@ -85,6 +85,26 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     expect(find('setup-website-address').text()).toBe(SETUP.WEBSITE.CHANGE_ADDRESS);
     expect(find('setup-website-address').attributes('href')).toBe('/app/accounts/1/settings/inboxes/3');
     expect(find('setup-website-widget').attributes('href')).toBe('/app/accounts/1/settings/website-widget');
+    expect(find('chat-link').attributes('href')).toBe(`${window.location.origin}/widget?website_token=website-token-1`);
+  });
+
+  it('gives an account without a site the link of its chat and no code, and nothing to do on a site', async () => {
+    const none = without({ website: { ...website, address: null } });
+    await open(none);
+
+    expect(find('intro').text()).toBe(SETUP.WEBSITE.INTRO_NO_SITE);
+    expect(find('chat-link').text()).toBe(`${window.location.origin}/widget?website_token=website-token-1`);
+    expect(find('setup-website').text()).toContain(words.WEBSITE_WIDGET.CHAT_LINK);
+    expect(find('chat-code').exists()).toBe(false);
+    expect(find('setup-website').text()).not.toContain(SETUP.WEBSITE.NOT_CHECKED);
+    expect(find('setup-website-address').attributes('href')).toBe('/app/accounts/1/settings/inboxes/3');
+    wrapper.unmount();
+
+    await open(none, 'verify');
+    expect(find('chat-link').exists()).toBe(true);
+    expect(find('setup-verification').text()).not.toContain(SETUP.WEBSITE.TEST_OPEN);
+    expect(find('setup-not-checked').exists()).toBe(false);
+    expect(find('setup-no-actions').exists()).toBe(false);
   });
 
   it('gives no code without a website chat, says so and leads to the channels', async () => {

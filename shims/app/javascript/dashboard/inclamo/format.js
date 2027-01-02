@@ -22,6 +22,12 @@ export const date = (value, options = {}) => {
     : parsed.toLocaleDateString(formatLanguage(), { year: 'numeric', month: 'short', day: 'numeric', ...options });
 };
 
+export const time = value => {
+  if (!value) return '';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleTimeString(formatLanguage(), { hour: 'numeric', minute: '2-digit' });
+};
+
 export const dateTime = value => {
   if (!value) return '';
   const parsed = new Date(value);

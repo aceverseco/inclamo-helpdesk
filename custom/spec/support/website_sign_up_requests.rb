@@ -27,9 +27,10 @@ module WebsiteSignUpRequests
   end
 
   # The page's form as the browser sends it; a field given as nil is left out.
-  def continue_with_google(website: 'example.com', terms: '1', version: '2026-12', captcha: CAPTCHA_ANSWER, lang: 'en', headers: {})
-    form = { lang: lang, sign_up: { website: website, terms: terms, terms_version: version }.compact, 'h-captcha-response' => captcha }.compact
-    post CONTINUE, params: form, headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
+  def continue_with_google(website: 'example.com', no_website: nil, terms: '1', version: '2026-12', captcha: CAPTCHA_ANSWER, lang: 'en', headers: {})
+    fields = { website: website, no_website: no_website, terms: terms, terms_version: version }.compact
+    post CONTINUE, params: { lang: lang, sign_up: fields, 'h-captcha-response' => captcha }.compact,
+                   headers: { 'HTTP_USER_AGENT' => EntryRequests::BROWSER }.merge(headers)
     @asked = Rack::Utils.parse_query(URI.parse(response.location).query) if response.location
     response
   end

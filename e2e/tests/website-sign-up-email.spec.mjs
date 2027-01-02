@@ -478,13 +478,13 @@ test.describe('A new account is ready for its first conversation', () => {
     await expect(page.getByTestId('setup-connect')).toHaveCount(0);
     const code = await page.getByTestId('chat-code').textContent();
 
-    // The store app is told of the account meanwhile: once, its website and
-    // nothing of the person.
+    // The store app is told of the account meanwhile: once, its website and the
+    // wish to move it into articles, and nothing of the person.
     await expect.poll(async () => (await websiteAccounts.told(accountId)).map(({ status, outcome }) => [status, outcome]), { timeout: 60_000 })
       .toEqual([[201, 'created']]);
     const [told] = await websiteAccounts.told(accountId);
     expect(told).toMatchObject({ signed: true, state: 'active', site_url: `https://${site}` });
-    expect(told.fields).toEqual(['contract', 'created_at', 'helpdesk_url', 'site_url', 'state']);
+    expect(told.fields).toEqual(['articles', 'contract', 'created_at', 'helpdesk_url', 'language', 'move_site', 'site_url', 'state']);
 
     // They paste the code into a page of their website, and somebody writes there.
     const [question, answer] = [`Do you ship to Lviv? ${run}`, `Yes, every day. ${run}`];

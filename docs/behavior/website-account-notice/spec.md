@@ -10,7 +10,7 @@ the commands are in `docs/app-provisioning-setup.md`.
 
 ### Requirement: Every website account is told to the store app
 
-The helpdesk SHALL tell the store app of each website account (`website-account`) that it is active, suspended or erased, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers. The request SHALL carry the account's id, the helpdesk's address, the state, the account's creation time and the site's address, and no name, e-mail or account name. An account of any other origin SHALL never be sent. Sign-up, suspension and deletion SHALL NOT wait for the app or fail because of it.
+The helpdesk SHALL tell the store app of each website account (`website-account`) that it is active, suspended or erased, by the contract `docs/app-website-account.md`. A change SHALL be sent within 2 minutes while the app answers. The request SHALL carry the account's id, the helpdesk's address, the state, the account's creation time and the site's address, of an active account also its language, its published articles and the open wish to move its site (`website-account-agent-connection`), and no name, e-mail or account name. An account of any other origin SHALL never be sent. Sign-up, suspension and deletion SHALL NOT wait for the app or fail because of it.
 
 #### Scenario: A person signs up
 
@@ -34,7 +34,7 @@ The helpdesk SHALL tell the store app of each website account (`website-account`
 
 ### Requirement: The app is told the site's address, and when it changes
 
-The site's address SHALL be the `https:` origin of the account's oldest website inbox. It SHALL be read as people write it: with or without `https://`, with a path, with a host in another alphabet. There SHALL be none only when there is no such inbox, its address is empty, or that is written with `http://`. An address that does not read SHALL NOT be sent, so that the app keeps the one it has, and the operator SHALL be told of the account. When the address changes, the app SHALL be told the new one within 2 minutes while it answers.
+The site's address SHALL be the `https:` origin of the account's oldest website inbox. It SHALL be read as people write it: with or without `https://`, with a path, with a host in another alphabet. There SHALL be none only when there is no such inbox, its address is empty, that is written with `http://`, or it is the helpdesk's own or one many people share (`website-account-agent-connection`). An address that does not read SHALL NOT be sent, so that the app keeps the one it has, and the operator SHALL be told of the account. When the address changes, the app SHALL be told the new one within 2 minutes while it answers.
 
 #### Scenario: The address is corrected
 
@@ -106,7 +106,7 @@ The app SHALL count as told only when it answers with success, for this account,
 
 ### Requirement: The operator sees what the app was not told
 
-The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site, and SHALL be able to start a stopped one again. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
+The operator SHALL be alarmed when a request is refused for a reason a repeat does not cure, when it stopped for an account, when the app does not have the address of an account's site because it refused it or it does not read, when it refused an account's articles, when an account has waited more than 24 hours, and when website accounts exist while the app's address or the shared secret is not set. There SHALL be at most one line a day for one reason, with the number of accounts. An account that stopped or is without its address or its articles SHALL be in the next line when the day's was posted before it or the chat did not take it. A command SHALL print how many website accounts are told as active and as suspended, how many wait and since when, which stopped and why, and which are without the address of their site or their articles, and SHALL be able to start a stopped one again. Another command SHALL have the app told of every website account again with all that belongs to it, whatever was confirmed, refused or stopped, and SHALL move no number of an account. Alarms, records and logs SHALL hold account ids, states, codes and times, and no secret, signature or personal data.
 
 #### Scenario: The shared secret differs
 
@@ -125,7 +125,7 @@ The operator SHALL be alarmed when a request is refused for a reason a repeat do
 
 ### Requirement: Both sides agree again after a restore from a backup
 
-A command SHALL have the app told of every website account again, with the state and the address it has in the restored helpdesk, whatever the backup says was confirmed or stopped. The same command SHALL move the numbers of new accounts past those the app may hold, so that no account gets the number of one made since the backup.
+A command SHALL have the app told of every website account again, with the state, the address and the articles it has in the restored helpdesk, whatever the backup says was confirmed or stopped. The same command SHALL move the numbers of new accounts past those the app may hold, so that no account gets the number of one made since the backup.
 
 #### Scenario: The app holds an account in another state than the backup
 

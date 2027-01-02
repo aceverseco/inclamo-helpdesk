@@ -229,7 +229,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, without_store, marketplace_public_texts]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, website_account, without_store, marketplace_public_texts]
                 properties:
                   overlay_version:
                     type: string
@@ -242,6 +242,9 @@ paths:
                   meta_comments:
                     type: boolean
                     description: Whether the installation offers this account the comments of its Facebook Pages and Instagram accounts.
+                  website_account:
+                    type: boolean
+                    description: Whether the account was made for a website, also once it has a store. Its help center is closed until an administrator opens it, and the page of its AI agent shows the site and the articles.
                   without_store:
                     type: boolean
                     description: Whether the account was made for a website and has no store. The dashboard shows it nothing of a store.
@@ -592,10 +595,11 @@ paths:
         Called when the visitor presses "Talk to us" on the widget's home
         screen. Before the AI service is asked, in this order: the inbox's
         `voice` setting is on, the installation names the account in
-        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, the connected AI agent answers in
-        the inbox and has not said that voice is off (else `voice_off`); the page the widget is framed in has the
-        host of the inbox's website address (with or without `www.`) or of
-        one of its allowed domains, or, for a storefront inbox that carries
+        `INCLAMO_WIDGET_VOICE_ACCOUNTS`, a website account has named a site of
+        its own, the connected AI agent answers in the inbox and has not said
+        that voice is off (else `voice_off`); the page the widget is framed in
+        has the host of the inbox's website address (with or without `www.`) or
+        of one of its allowed domains, or, for a storefront inbox that carries
         the address last named for its store, of the store's Shopify address
         (else `foreign_site`). Then the helpdesk
         asks the AI service for the session with the agent bot's token, the
@@ -3124,6 +3128,108 @@ paths:
           $ref: '#/components/responses/AiConnectionRefused'
         '502':
           $ref: '#/components/responses/AiConnectionError'
+  /api/v1/accounts/{account_id}/inclamo/ai/website_agent:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [AI agent connection]
+      operationId: inclamoWebsiteAgentShow
+      summary: What the AI agent of an account of a website answers from
+      description: |
+        Why the agent answers or is silent, its articles, the last move of the
+        site into articles, and the help center they are in. The store app is
+        asked for its side, for five seconds at most and once in a minute; when
+        it does not answer, `allowance` is null and the rest stands.
+      x-required-role: administrator
+      responses:
+        '200':
+          $ref: '#/components/responses/WebsiteAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '404':
+          $ref: '#/components/responses/WebsiteAgentError'
+  /api/v1/accounts/{account_id}/inclamo/ai/website_agent/move:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [AI agent connection]
+      operationId: inclamoWebsiteAgentMove
+      summary: Move the site into articles again
+      description: |
+        The store app is told within a minute. `move_not_now` (409) while it is
+        at the site, and after three wishes in a day; `move_again_at` says when.
+      x-required-role: administrator
+      responses:
+        '200':
+          $ref: '#/components/responses/WebsiteAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '404':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '409':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '422':
+          $ref: '#/components/responses/WebsiteAgentError'
+  /api/v1/accounts/{account_id}/inclamo/ai/website_agent/help_center:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    put:
+      tags: [AI agent connection]
+      operationId: inclamoWebsiteAgentHelpCenter
+      summary: Open the help center to everybody, or close it
+      description: |
+        Nothing is given at a closed help center's addresses. What was open stays open when articles are moved into it again.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [open]
+              properties:
+                open:
+                  type: boolean
+      responses:
+        '200':
+          $ref: '#/components/responses/WebsiteAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '404':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '422':
+          $ref: '#/components/responses/WebsiteAgentError'
+  /api/v1/accounts/{account_id}/inclamo/ai/website_agent/connect:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    post:
+      tags: [AI agent connection]
+      operationId: inclamoWebsiteAgentConnect
+      summary: Have the AI agent connected again
+      description: |
+        For an agent a person disconnected: the store app is asked to connect it
+        in every website chat. It is given ten minutes, in which `status` is
+        `starting`.
+      x-required-role: administrator
+      responses:
+        '200':
+          $ref: '#/components/responses/WebsiteAgent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '404':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '409':
+          $ref: '#/components/responses/WebsiteAgentError'
+        '502':
+          $ref: '#/components/responses/WebsiteAgentError'
 
   # ─────────────────────────── AI policies ───────────────────────────
   /api/v1/accounts/{account_id}/inclamo/ai_policies:
@@ -6460,6 +6566,21 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/OverlayError'
+    WebsiteAgent:
+      description: The AI agent of the account.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WebsiteAgent'
+    WebsiteAgentError:
+      description: |
+        `forbidden` (403), `no_website_account` (404), `move_not_now`,
+        `already_connected` or `busy` (409), `no_site` or `invalid_help_center`
+        (422), or `not_answered` (502: the store app did not answer).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
     AiConnectionRefused:
       description: '`refused` by the AI service (with its `service_error`), `invalid_inbox`, or another code.'
       content:
@@ -6923,7 +7044,8 @@ components:
             inbox_id:
               type: integer
             address:
-              type: string
+              type: [string, 'null']
+              description: Null when the inbox names no site of the account's own, such as in an account made without a website.
             website_token:
               type: string
         managed_by_app:
@@ -7232,7 +7354,7 @@ components:
           properties:
             rollout:
               type: boolean
-              description: The installation offers voice to this account; only then does the editor show the switch.
+              description: The installation offers voice to this account, and a website account has named a site of its own; only then does the editor show the switch.
             connected:
               type: boolean
               description: The connected AI agent answers in this inbox; without it the widget shows no voice button.
@@ -8248,6 +8370,9 @@ components:
         state:
           type: string
           enum: [never_connected, connected, failing, disconnected]
+        website_account:
+          type: boolean
+          description: Whether the account was made for a website; `…/ai/website_agent` tells more of its agent.
         encryption_configured:
           type: boolean
         get_agent_url:
@@ -8297,6 +8422,91 @@ components:
           properties:
             disconnected_at: {type: ['string', 'null'], format: date-time}
             ai_service_told: {type: boolean}
+    WebsiteAgent:
+      type: object
+      required: [status, paused_until, allowance, articles, site, move, move_again_at, help_center]
+      properties:
+        status:
+          type: [string, 'null']
+          enum: ['off', no_article, disconnected, no_chat, in_no_chat, failing, paused, starting, answers, null]
+          description: |
+            The first that is true: the store app does not serve the account,
+            there is no published article, a person disconnected the agent,
+            there is no website chat, the agent is in none of them, the AI
+            service does not take its messages, the store app paused it, is
+            still at connecting it, or the agent answers. Null while it was
+            never connected and the store app says nothing.
+        paused_until:
+          type: [string, 'null']
+          format: date-time
+        allowance:
+          type: [object, 'null']
+          description: What is used of the month, as the store app said it.
+          properties:
+            tickets:
+              $ref: '#/components/schemas/WebsiteAgentAllowance'
+            voice_minutes:
+              $ref: '#/components/schemas/WebsiteAgentAllowance'
+        articles:
+          type: object
+          properties:
+            used: {type: integer, description: Published articles the agent answers from.}
+            drafts: {type: integer}
+            changed: {type: integer, description: Published articles with changes nobody published.}
+            left_out:
+              type: array
+              description: Published articles there is no room for.
+              items:
+                $ref: '#/components/schemas/ArticleRef'
+        site:
+          type: [string, 'null']
+          description: The host of the site, as people write it.
+        move:
+          type: [object, 'null']
+          description: The last move of the site into articles; null when nobody asked for one.
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [reading, late, read, unreadable, moved]
+            host: {type: [string, 'null']}
+            leads_to: {type: [string, 'null'], description: 'With `moved`: the host the site leads to.'}
+            articles: {type: integer, description: Pages that are articles now.}
+            kept: {type: integer, description: Articles people changed or deleted.}
+            no_room:
+              type: array
+              description: Pages that did not fit, by their titles.
+              items: {type: string}
+            not_found:
+              type: array
+              description: Articles whose page was not found this time.
+              items:
+                $ref: '#/components/schemas/ArticleRef'
+        move_again_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the site can be moved again; null when it can be now.
+        help_center:
+          type: object
+          properties:
+            portal: {type: string, description: Its slug.}
+            locale: {type: string}
+            domain: {type: [string, 'null']}
+            open: {type: boolean}
+            published: {type: integer, description: Its published articles.}
+    WebsiteAgentAllowance:
+      type: [object, 'null']
+      required: [used, of]
+      properties:
+        used: {type: number}
+        of: {type: number}
+    ArticleRef:
+      type: object
+      properties:
+        id: {type: integer}
+        title: {type: string}
+        portal: {type: string, description: The slug of its help center.}
+        locale: {type: string}
     AiPersonasAgent:
       type: object
       description: An AI agent of the connection, as the AI service answered (docs/ai-connector.md §1.6).

@@ -14,7 +14,8 @@ module Inclamo
         [
           "Confirmed by the store app as active: #{confirmed('active')}",
           "Confirmed by the store app as suspended: #{confirmed('suspended')}",
-          *waiting, *stopped, *without_address, *missing
+          *waiting, *stopped, *without('the address of the site', WebsiteAccountNotice.without_address),
+          *without('the articles', WebsiteAccountNotice.without_articles), *missing
         ]
       end
 
@@ -49,12 +50,12 @@ module Inclamo
         ["Stopped: #{notices.size}", *each_of(notices) { |notice| "#{notice.last_code}, since #{time(notice.stopped_at)}" }]
       end
 
-      # The app knows these accounts, and not where their sites are.
-      def without_address
-        notices = WebsiteAccountNotice.without_address.order(:account_id).to_a
+      # The app knows these accounts, and not all of what it was told of them.
+      def without(what, notices)
+        notices = notices.order(:account_id).to_a
         return [] if notices.empty?
 
-        ["Without the address of the site: #{notices.size}", *each_of(notices) { |notice| "#{notice.last_code}, since #{time(notice.updated_at)}" }]
+        ["Without #{what}: #{notices.size}", *each_of(notices) { |notice| "#{notice.last_code}, since #{time(notice.updated_at)}" }]
       end
 
       def each_of(notices)

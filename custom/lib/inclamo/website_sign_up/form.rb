@@ -3,14 +3,15 @@
 module Inclamo
   module WebsiteSignUp
     # What a person filled in on the sign-up page: their website, as they type
-    # it, and the tick under the terms, with the version of the terms they were
-    # shown; and an e-mail, when they sign up by it. An empty one is the page's
-    # first showing.
+    # it, or the tick that they have none, and the tick under the terms, with the
+    # version of the terms they were shown; and an e-mail, when they sign up by
+    # it. An empty one is the page's first showing.
     class Form
       attr_reader :website, :email
 
       def initialize(fields = {})
         @website = text(fields['website'])
+        @no_website = fields['no_website'] == '1'
         @email = text(fields['email'])
         @ticked = fields['terms'] == '1'
         @terms_version = text(fields['terms_version'])
@@ -20,7 +21,7 @@ module Inclamo
       # page left open while the terms changed accepts nothing.
       def problem
         return :terms_changed if @terms_version != WebsiteSignUp.terms_version
-        return :website_unreadable unless website_url
+        return :website_unreadable unless no_website? || website_url
 
         :terms_missing unless @ticked
       end
@@ -38,6 +39,10 @@ module Inclamo
         address if address && URI::MailTo::EMAIL_REGEXP.match?(address) && ValidEmail2::Address.new(address).valid?
       end
 
+      def no_website?
+        @no_website
+      end
+
       # The tick as the page shows it again: not under terms the person has not
       # seen.
       def ticked?
@@ -46,9 +51,11 @@ module Inclamo
 
       # What the attempt carries through Google or through the letter, so nothing
       # is left to fill in after it (Admission, Registration). Through the letter
-      # the terms do not go: they are accepted anew on its page.
+      # the terms do not go: they are accepted anew on its page. No website goes
+      # for a person without one, which a page on a shared host is not.
       def carried(language)
-        { website: website_url, language: language, terms_version: @terms_version, terms_accepted_at: Time.current.iso8601 }
+        website = Provisioning::WebsiteAddress.own(website_url) unless no_website?
+        { website: website, language: language, terms_version: @terms_version, terms_accepted_at: Time.current.iso8601 }
       end
 
       private

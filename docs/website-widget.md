@@ -49,7 +49,7 @@ The staff sidebar logo is independent: the original full `inclamo_logo_text_500.
 A visitor may talk to the account's AI agent by voice in the browser, from a "Talk to us" button above the suggested intents.
 
 - The operator names the accounts that may offer it in `INCLAMO_WIDGET_VOICE_ACCOUNTS`: account ids separated by commas, or `*` for all. Unset or empty, no account offers it, and the editor shows no switch.
-- For a named account the Home screen section shows **Show the “Talk to us” button**. The widget shows the button only while the switch is on and the account's AI agent (`docs/ai-connector.md`) answers in that website; otherwise the editor says visitors do not see it.
+- For a named account the Home screen section shows **Show the “Talk to us” button**. The widget shows the button only while the switch is on and the account's AI agent (`docs/ai-connector.md`) answers in that website; otherwise the editor says visitors do not see it. It shows none where no page frames the chat ([its own link](#the-chats-own-link)), and none for an account [without a website](app-provisioning-setup.md#an-account-without-a-website).
 - While the AI service can take no calls, no page of the account shows the button (`docs/behavior/widget-voice-availability/spec.md`; `docs/ai-connector.md` §1.5 and §5.9). The editor says why under the switch once its language files hold the words: `WEBSITE_WIDGET.VOICE_MINUTES_USED`, with the day in UTC as `{date}`, and `WEBSITE_WIDGET.VOICE_NOT_AVAILABLE`.
 - The voice part of the widget (the call panel, its orb in the widget's colour and the `livekit-client` library) is a chunk fetched on the press only. The first load carries the button and its words and asks nothing for voice.
 - The words of the button and the panel are added to the widget's own dictionary (vue-i18n) from `shims/app/javascript/widget/inclamo/locale/`, in English and Ukrainian. A widget in another language shows them in English, as it shows any text its language lacks (`docs/interface-languages.md`).
@@ -110,9 +110,17 @@ For a legacy installation, remove only the explicit presentation options you wan
 
 A custom site button may call `window.$chatwoot.toggle('open')` after `chatwoot:ready`. To hide the built-in launcher, set `window.chatwootSettings = { hideMessageBubble: true }` before loading the SDK.
 
+### The chat's own link
+
+The chat of an account that belongs to a website and has no store opens on a page of its own too, at `{FRONTEND_URL}/widget?website_token=…`. The link is in **Installation** beside the code, and in setup: an account [without a website](app-provisioning-setup.md#an-account-without-a-website) has it in place of the code and puts it in a profile, a message or a QR code.
+
+On a site the widget's script keeps the visitor's token in a cookie of the site. Opened by its link the chat has no site around it, so the helpdesk keeps the token in a cookie of its own (`inclamo_chat_<website token>`, for `/widget` alone, not readable by scripts, over https only where the helpdesk has it), for as long as the token lives: who opens the link again in the same browser finds their conversation and the team's answer. The browser says itself that it opens a page and not a frame (`Sec-Fetch-Dest: document`, sent over https and on localhost). In a frame the cookie is neither set nor read, and neither is it when the browser says nothing (Safari before 16.4): each opening is another visitor there. Only accounts that belong to a website have it.
+
+Opened by its link the chat offers no voice: the AI service is asked for a session only from a page of the inbox's own site.
+
 ### Setup without a store
 
-An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that.
+An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that. An account without a website gets [the chat's link](#the-chats-own-link) in place of the code and the address; the code is under **Installation** as for everybody.
 
 With several website inboxes the step shows the oldest; the widget's settings page has the code of each. When the browser does not let the page copy, the code is selected and the button does not say "Copied"; such an account is also told so in words.
 

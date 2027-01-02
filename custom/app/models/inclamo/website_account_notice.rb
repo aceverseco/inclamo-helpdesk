@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 # What the store app was told of one website account (capability
-# website-account-notice): the state and the site's address it confirmed, what
+# website-account-notice): the state it confirmed and what was said with it, what
 # is being said to it, and when to try again. It outlives its account and goes
 # once the app confirmed that the account is erased.
 #
-# Its account's present state and address are never kept here. They are read
-# from the account at each look, so there is no change that could be missed.
+# Its account's present state, address, articles and wish are never kept here.
+# They are read from the account at each look, so there is no change that could be
+# missed. What was said of the last three is known by one digest (SAID_NOW), which
+# is in the columns that were made for the address alone: `confirmed_address`,
+# `unread_address` and `address_again_at`.
 class Inclamo::WebsiteAccountNotice < ApplicationRecord
   # How long one worker has a notice for itself: longer than its requests can
   # take. After a worker that died the notice is free again.
@@ -14,28 +17,44 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
   # The longest a suspension or an erasure waits because the app named a time.
   SUSPENSION_WAITS = 5.minutes
   MADE_AT_ONCE = 1000
-  # In the place of an address's digest: the account has no website inbox.
-  NO_ADDRESS = 'none'
   # The app holds nothing of the account and never will again.
   ERASED_THERE = 'account_erased'
   # Told, but the app does not have the site's address: it refused it, or what
   # the inbox has is none.
   ADDRESS_REFUSED = 'address_refused'
   ADDRESS_UNREADABLE = 'address_unreadable'
+  # Told, but the app refused the articles.
+  ARTICLES_REFUSED = 'articles_refused'
 
-  # The account beside its notice, and the address of its oldest website inbox.
-  PRESENT = <<~SQL.squish
+  # The account beside its notice, the address of its oldest website inbox, the
+  # sign of its articles and the open wish to have its site moved (SiteMove).
+  #
+  # The sign is how many are published (those of AgentArticles.published) and the
+  # sum of the moments they changed at. Every change of one moves it, also when it
+  # is committed after a later one was seen. No text is read for it, as this is
+  # asked of every account each minute.
+  PRESENT = <<~SQL.squish.freeze
     LEFT JOIN accounts ON accounts.id = inclamo_website_account_notices.account_id
     LEFT JOIN LATERAL (
       SELECT channel_web_widgets.website_url FROM inboxes JOIN channel_web_widgets ON channel_web_widgets.id = inboxes.channel_id
       WHERE inboxes.account_id = accounts.id AND inboxes.channel_type = 'Channel::WebWidget' ORDER BY inboxes.id LIMIT 1
     ) AS site ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS published, sum((extract(epoch FROM articles.updated_at) * 1000000)::bigint) AS changed
+      FROM articles JOIN portals ON portals.id = articles.portal_id
+      WHERE articles.account_id = accounts.id AND articles.status = #{Article.statuses.fetch('published')}
+    ) AS sign ON TRUE
+    LEFT JOIN inclamo_site_moves AS wish ON wish.account_id = accounts.id AND wish.answered_at IS NULL
   SQL
   STATE_NOW = "CASE WHEN accounts.id IS NULL THEN 'erased' " \
               "WHEN accounts.status = #{Account.statuses.fetch('active')} THEN 'active' ELSE 'suspended' END".freeze
-  # The digest of the address as the inbox has it: what is compared, so that no
-  # address is kept.
-  ADDRESS_NOW = "COALESCE(encode(sha256(convert_to(site.website_url, 'UTF8')), 'hex'), '#{NO_ADDRESS}')".freeze
+  # The digest of what is said with the state: the sign of the articles, the wish
+  # and the address as the inbox has it. It is what is compared, so that no address
+  # is kept.
+  SAID_NOW = <<~SQL.squish.freeze
+    encode(sha256(convert_to(concat_ws(' ', sign.published, COALESCE(sign.changed, 0), COALESCE(extract(epoch FROM wish.asked_at)::bigint, 0),
+                                       site.website_url), 'UTF8')), 'hex')
+  SQL
   # What the app is told next. "Erased" only while it is sure to hold the
   # account as suspended: it confirmed that, and nothing else was said since.
   STATE_TO_SAY = <<~SQL.squish.freeze
@@ -56,13 +75,13 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
 
   # Something is to be told: what was said last was not confirmed (the app may
   # have done it all the same), the account's state is another than the
-  # confirmed one, or its address is. An address the app took no notice of is
+  # confirmed one, or what is said with it is. What the app took no notice of is
   # said again when its time comes.
   scope :to_tell, lambda { |now = Time.current|
     joins(PRESENT).where(<<~SQL.squish, now: now)
       sending_state IS NOT NULL OR confirmed_state IS DISTINCT FROM #{STATE_NOW}
-      OR (accounts.id IS NOT NULL AND #{ADDRESS_NOW} IS DISTINCT FROM confirmed_address
-          AND (#{ADDRESS_NOW} IS DISTINCT FROM unread_address OR address_again_at <= :now))
+      OR (accounts.id IS NOT NULL AND #{SAID_NOW} IS DISTINCT FROM confirmed_address
+          AND (#{SAID_NOW} IS DISTINCT FROM unread_address OR address_again_at <= :now))
     SQL
   }
   scope :due, ->(now = Time.current) { joins(PRESENT).where("#{NEXT_AT} <= ?", now) }
@@ -77,6 +96,7 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
   scope :stopped, -> { where.not(stopped_at: nil) }
   scope :waiting, -> { where(stopped_at: nil).to_tell }
   scope :without_address, -> { where(last_code: [ADDRESS_REFUSED, ADDRESS_UNREADABLE]) }
+  scope :without_articles, -> { where(last_code: ARTICLES_REFUSED) }
 
   class << self
     # A notice for every website account without one, whenever it was made. The
@@ -103,6 +123,16 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
       find(id) if taken == 1
     end
 
+    # Takes the notice of an account for a question to the app about it
+    # (WebsiteAccountNotices::Question), which makes or restores what the app does
+    # not hold as active: only while that is what it confirmed last, and no other
+    # state is to be said to it. Nil otherwise.
+    def hold_to_ask(account_id, now = Time.current)
+      taken = free(now).where(account_id: account_id, confirmed_state: 'active', sending_state: [nil, 'active'], stopped_at: nil)
+                       .update_all(held_until: now + HOLD) # rubocop:disable Rails/SkipsModelValidations
+      find_by(account_id: account_id) if taken == 1
+    end
+
     # Forgets what the app confirmed and refused, so that it is told of every
     # account again. Answers how many there are.
     def tell_all_again(now = Time.current)
@@ -112,9 +142,11 @@ class Inclamo::WebsiteAccountNotice < ApplicationRecord
   end
 
   # What is to be said now, read in one look: the state, the address as the
-  # inbox has it, nil without one, and the address's digest.
+  # inbox has it and the moment of the open wish, each nil without one, and the
+  # digest. The articles are read after it (AgentArticles): a change in between
+  # makes another digest, and is said with the next run.
   def to_say
-    present(STATE_TO_SAY, 'site.website_url', ADDRESS_NOW)
+    present(STATE_TO_SAY, 'site.website_url', 'wish.asked_at', SAID_NOW)
   end
 
   def next_at

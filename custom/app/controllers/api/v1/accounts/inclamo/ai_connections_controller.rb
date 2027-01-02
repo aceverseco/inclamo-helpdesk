@@ -80,6 +80,9 @@ class Api::V1::Accounts::Inclamo::AiConnectionsController < Api::V1::Accounts::B
       state: record&.state || 'never_connected',
       encryption_configured: Chatwoot.encryption_configured?,
       get_agent_url: ENV.fetch('INCLAMO_AI_AGENT_URL', 'https://inclamo.com'),
+      # An account of a website: the store app connects its agent, and the page
+      # asks for no code (WebsiteAgentsController).
+      website_account: ::Inclamo::HelpCenterDoor.of_a_website?(Current.account),
       inboxes: inboxes,
       connection: active ? connection_details : nil,
       last_disconnection: record&.disconnected? ? { disconnected_at: record.disconnected_at, ai_service_told: record.removal_error.nil? } : nil

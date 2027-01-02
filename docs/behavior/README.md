@@ -71,6 +71,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [team-queues](team-queues/spec.md)
 - [tiktok-shop-channel](tiktok-shop-channel/spec.md)
 - [website-account](website-account/spec.md)
+- [website-account-agent-connection](website-account-agent-connection/spec.md)
 - [website-account-notice](website-account-notice/spec.md)
 - [website-sign-up](website-sign-up/spec.md)
 - [website-widget-experience](website-widget-experience/spec.md)

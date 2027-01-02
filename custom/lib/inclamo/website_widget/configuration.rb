@@ -89,14 +89,14 @@ class Inclamo::WebsiteWidget::Configuration
 
   private
 
-  # For the editor: whether the installation offers voice to this account
-  # (only then is the switch shown), and whether the AI agent answers in this
-  # inbox (without it the switch is saved but the widget shows no button).
-  # While its AI service can take no calls, also `off`: the moment voice is
-  # back, or nil when none was named, and why (Inclamo::Ai::VoiceState).
+  # For the editor: whether the installation offers voice to this inbox (only
+  # then is the switch shown), and whether the AI agent answers in it (without
+  # that the switch is saved but the widget shows no button). While its AI
+  # service can take no calls, also `off`: the moment voice is back, or nil when
+  # none was named, and why (Inclamo::Ai::VoiceState).
   def voice
     connection = Inclamo::WebsiteWidget::Voice.connection_for(@inbox)
-    answer = { rollout: Inclamo::WebsiteWidget::Voice.rollout?(@inbox.account_id), connected: connection.present? }
+    answer = { rollout: Inclamo::WebsiteWidget::Voice.rollout_to?(@inbox), connected: connection.present? }
     return answer if connection.nil? || connection.voice_available?
 
     answer.merge(off: { until: connection.voice_off_until&.utc&.iso8601, reason: connection.voice_off_reason })

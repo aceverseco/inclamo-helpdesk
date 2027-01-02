@@ -51,7 +51,7 @@ For an account without a store, setup SHALL have three steps: website, channels 
 
 ### Requirement: Setup gives the chat's code for the person's own site
 
-The website step SHALL show the code of the account's website inbox, the address of the site it is for, a way to change that address, and a button that copies the code. The code SHALL be the same as on the widget's settings page. With several website inboxes the step SHALL show the oldest and lead to the widget settings for the others. When the browser does not let the page copy, the code SHALL be left selected and the button SHALL NOT say "copied", here and on the widget's settings page, and in an account without a store the page SHALL say that nothing was copied. The step SHALL NOT say or suggest that the code was found on the site.
+The website step SHALL show the code of the account's website inbox, the address of the site it is for, a way to change that address, and a button that copies the code. The code SHALL be the same as on the widget's settings page. With several website inboxes the step SHALL show the oldest and lead to the widget settings for the others. When the browser does not let the page copy, the code SHALL be left selected and the button SHALL NOT say "copied", here and on the widget's settings page, and in an account without a store the page SHALL say that nothing was copied. The step SHALL NOT say or suggest that the code was found on the site. For an account without a website ([website-account-agent-connection](../website-account-agent-connection/spec.md)) it SHALL show the chat's link in place of the code and the address.
 
 #### Scenario: The code is copied
 

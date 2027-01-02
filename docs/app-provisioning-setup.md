@@ -92,6 +92,7 @@ changing one.
 | `INCLAMO_APP_PROVISIONING_ENTRY_OPEN_LIMIT` | `30` | One-time entry addresses opened from one network address in five minutes |
 | `INCLAMO_APP_PROVISIONING_ERASURE_LIMIT` | `60` | Erasure requests (a store's erasure and the two requests about one shopper, together) accepted in an hour, for the installation |
 | `INCLAMO_APP_PROVISIONING_ERASURE_STORE_LIMIT` | `20` | The same requests accepted in an hour for one store |
+| `INCLAMO_APP_PROVISIONING_ACCOUNT_LIMIT` | `30` | Requests accepted in an hour about one account of a website (`.../accounts/{account_id}/...`), apart from those about stores |
 | `INCLAMO_ERASURE_WAIT_DAYS` | `7` | Days between the app's first request to erase a store and the destruction of its account, a whole number from 0 to 21; any other value falls back to 7. Read by the web process (the date the app is answered) |
 | `INCLAMO_SHOPPER_ERASURE_WAIT_DAYS` | `14` | Days between a ticket to erase one shopper and the automatic deletion of the shopper's data when no administrator deleted or held it, a whole number from 1 to 25; any other value falls back to 14. Read by the web process (the date the ticket and the app are given). See [Requests about one shopper](#requests-about-one-shopper) |
 | `INCLAMO_ERASURE_JOURNAL_PATH` | unset | The file completed erasures are journaled to, outside the database. Read by the background workers and by the web process (an administrator's "Delete" in a ticket is journaled there). See [The journal](#the-journal) |
@@ -298,6 +299,9 @@ whole number falls back to the default.
   signed requests count, a repetition from the stored answer does not, a
   request refused for its body does. The status call about a store's shopper
   requests (`.../shoppers/requests`) counts with the other status calls.
+- The requests about an account of a website have one count for each account,
+  whatever the method, and join none of the stores' counts. They follow the same
+  rules.
 - The limits are Rack::Attack rules and follow Chatwoot's settings for it:
   with `ENABLE_RACK_ATTACK=false` there are no limits at all, and requests
   from an address on the allow-list (`127.0.0.1`, `::1` and those of
@@ -413,8 +417,8 @@ New accounts have numbers above 1000057: the store app may hold accounts made si
   in the 8 weeks backups are kept there are 161,280 at the most. An account made
   between the restore and the command may still have such a number; the status
   command then lists it as stopped.
-- **It has the app told of every website account again**, with the state and the
-  address it has now. The restored database takes for confirmed what the app may
+- **It has the app told of every website account again**, with the state, the
+  address and the articles it has now. The restored database takes for confirmed what the app may
   have been told otherwise since. What was stopped is tried again too.
 - What was done in the helpdesk since the backup is not in it: suspend, restore or
   delete those accounts again. An account made since the backup stays active in
@@ -583,14 +587,19 @@ Chatwoot's codes (`en`, `uk`, `pt_BR`), and the person's name, without a comma:
 visitors of the website see it in the chat. Nobody proves the email here: be sure
 that it is the person's. The website is read as `https://` and its host, so
 `example.com` and `https://example.com/shop` are the same; it is written in the
-letters of any alphabet, or in its `xn--` form.
+letters of any alphabet, or in its `xn--` form. For a person
+[without a website](#an-account-without-a-website) leave it empty:
+
+```sh
+bundle exec rails 'inclamo:website_accounts:make[person@example.com,,en,Olena Kovalenko]'
+```
 
 All of this is made together or not at all: the person's user, confirmed and
 without a letter; the account, named after the host, with 5 users at most and
 the person as its administrator; its website inbox, as
 [every new hosted account starts with](website-widget.md#what-a-new-hosted-account-starts-with);
-and the record. Its business hours are off, since nobody gave a time zone. The
-task answers:
+its [help center](#the-help-center-of-an-account-for-a-website), closed; and the
+record. Its business hours are off, since nobody gave a time zone. The task answers:
 
 ```
 Account 42 is made for https://example.com.
@@ -624,6 +633,10 @@ The log has one line for each run, by numbers:
 The account can be tied to a store later with `inclamo:provisioning:link`
 (above). It stays a website account.
 
+The other commands for these accounts are [`status`, `retry`](#what-the-store-app-is-told-of-website-accounts)
+and [`tell_again`](#have-the-app-told-of-every-account-again), and
+[`after_restore`](#after-a-restore) for the time after a backup was brought back.
+
 While such an account has no store, it is not asked for one: setup gives the
 code of its chat in place of the store, and the orders in a conversation, the
 pages for order rights, rule presets and discount codes, and the AI's order
@@ -633,6 +646,116 @@ rights are not shown. A post of its Facebook Page takes a link and no product
 store, or a store connection of its own, shows them, and setup asks for the store.
 A dashboard that is open then shows them the next time it reads the orders of a
 conversation.
+
+### An account without a website
+
+A person without a website of their own gets an account too: with the tick "I have no
+website" on [the sign-up page](#sign-up-on-the-website), or by the task above with an
+empty website. An address of a service on which many people have a page each, such as
+`instagram.com` or a marketplace, counts as no website
+(`custom/lib/inclamo/shared_host.rb` has the list; a shop on a name of its own under a
+marketplace is a website like any other).
+
+Such an account is named after the person, or after the first part of their email. Its
+website inbox carries the helpdesk's own address, since Chatwoot wants one, and nothing
+reads it as the person's site: the store app is told of none, no site is moved into
+articles, and the chat offers no voice. Setup shows the link that
+[opens the chat on a page of its own](website-widget.md#the-chats-own-link). Once an
+administrator names a real site in the website inbox, the account is as any other for a
+website; its name stays until somebody changes it.
+
+### The help center of an account for a website
+
+Every account of a website has a help center of its own from the start (behavior
+contract
+[website-account-agent-connection](behavior/website-account-agent-connection/spec.md)).
+The store app reads the account's site when the helpdesk asks it to, and hands the
+pages over (`.../accounts/{account_id}/site-pages`, contract in
+[app-website-account.md](app-website-account.md#part-2-the-pages-of-the-site-app-to-helpdesk));
+they become published articles there. An article that a person changed, unpublished
+or deleted is never written to. Each answer leaves a line in the web process's log, by
+numbers:
+
+```
+[inclamo website accounts] account 42, site pages: 7 made, 2 left out
+```
+
+The help center is closed: the team has its articles in the dashboard, and every
+public address of it answers `404`, by its slug, on a domain of its own and in the
+chat it is attached to. A preview link of one article works for its five minutes.
+An administrator of the account opens it to everybody, and closes it, with a switch in
+Settings → AI agent; each turn leaves a line in the web process's log, `the help center
+of account 42 was opened by user 7`. What is open is read only as long as the account is
+active (see [a complaint](#a-complaint-about-an-account)). The help centers of all other
+accounts are as Chatwoot serves them, with one exception on an installation whose accounts
+the app makes: the analytics an administrator adds to any help center, such as Google's,
+load on a domain of its own alone, and not at the helpdesk's address, which all accounts
+share.
+
+The site is moved when the account is made, and after that only when an administrator
+presses the button on that page, three times in 24 hours at most. The page says what
+became of it, and after an hour without an answer of the app that there was none.
+
+### The AI agent of an account for a website
+
+The store app connects it, reads how it is doing and disconnects it at
+`.../accounts/{account_id}/agent` (contract in
+[app-website-account.md](app-website-account.md#part-3-the-agent-of-an-account-app-to-helpdesk)),
+as it does for a store, and only at an address you allow for it
+(`INCLAMO_APP_AGENT_SERVICE_URLS`). The agent starts in every website inbox of the
+account that has no other bot, and answers from
+[the published articles](#what-the-store-app-is-told-of-website-accounts).
+
+When an administrator deletes the website chat the agent stands in and makes
+another, in either order, a background job gives the new one to the agent, and tries
+for about five minutes while the AI service does not answer. As long as the agent
+stands in a website chat, every other one is the team's until an administrator ticks
+it, also one the agent was taken out of. Once it stands in none, because its chat was
+deleted or a new one was made, it is given every website chat without another bot.
+When the AI service refuses, the chats stay the team's, and the workers' log has the
+line:
+
+```
+[inclamo] the AI agent of account 42 was not given its website chats: Inclamo::Ai::Error::Refused
+```
+
+### A complaint about an account
+
+The articles of such an account can be copies of pages that are not the person's, and
+once its help center is open everybody reads them. Name an address for complaints in
+your terms. Who writes there names the page: what the address of an article begins with,
+`/hc/<name>/`, is the help center's name. This gives the account's number, its name and
+its administrators:
+
+```sh
+bundle exec rails runner 'p Portal.find_by!(slug: "the-name").account.then { |a| [a.id, a.name, a.administrators.pluck(:email)] }'
+```
+
+When the complaint is right, one step ends it: in the super admin console open the
+account under **Accounts**, "Edit", set the status "Suspended" with a category and a
+reason, and save. From that moment:
+
+- the help center answers `404` at every address, on a domain of its own too;
+- the chat is not served, on the site or by [its link](website-widget.md#the-chats-own-link),
+  and with it neither the AI agent nor voice;
+- pages of a site that the store app still hands over are refused
+  (`account_suspended`);
+- the account's people cannot open it, and it has [no letters](#letters-per-account).
+
+The store app [is told](#what-the-store-app-is-told-of-website-accounts) within about a
+minute and serves the account nothing either; `inclamo:website_accounts:status` counts
+it as suspended once the app has confirmed it. Nobody else is told: write to the person
+and to who complained yourself.
+
+Nothing is deleted. "Active" at the same place gives all of it back, also an open help
+center as it was. To have its articles seen by the team alone until the person has put
+them right, close it before that:
+
+```sh
+bundle exec rails runner 'Portal.find_by!(slug: "the-name").update!(archived: true)'
+```
+
+When the account is to go for good, delete it as below.
 
 ### Deleting an account on request
 
@@ -662,18 +785,23 @@ taken before until they expire, and a
 
 ### What the store app is told of website accounts
 
-Once a minute a background job tells the store app of each website account whose
-state or address the app has not confirmed: `PUT {INCLAMO_APP_URL}/accounts/{account id}`,
-signed with the secret, with the state (`active`, `suspended` or `erased`), the
-account's creation time and its site's address (contract in
-[app-website-account.md](app-website-account.md)). The address is that of the
-oldest website inbox, as `https://` and its host, however it was typed; a site at
-`http://` counts as none. The app's answer names the
+Once a minute a background job tells the store app of each website account the app has
+not confirmed as it is: `PUT {INCLAMO_APP_URL}/accounts/{account id}`, signed with the
+secret, with the state (`active`, `suspended` or `erased`), the account's creation
+time and its site's address (contract in
+[app-website-account.md](app-website-account.md)). The address is that of the oldest
+website inbox, as `https://` and its host, however it was typed; a site at `http://`
+counts as none, and so does
+[an address that is nobody's own](#an-account-without-a-website).
+Of an active account it also sends the published articles of its help center, which
+its AI agent answers from, 40,000 characters at the most, its language, and the moment
+somebody asked to have the site moved into articles, until the app has answered that.
+It sends all of it again whenever one of these changed. The app's answer names the
 account's limit of users, which the helpdesk applies. Nobody waits for this: an
-account is made, suspended, restored or deleted the same way whether or not the
-app answers, and the job catches up. It also tells of accounts that were made
-before the app's address was set. It never tells of an account of a store, and
-sends nothing about a person.
+account is made, suspended, restored or deleted the same way whether or not the app
+answers, and the job catches up. It also tells of accounts that were made before the
+app's address was set. It never tells of an account of a store, and sends nothing
+about a person but what the account's team wrote in a published article.
 
 It needs `INCLAMO_APP_URL` and `INCLAMO_APP_PROVISIONING_SECRET` in the worker
 processes. To see what the app was told:
@@ -686,20 +814,26 @@ bundle exec rails inclamo:website_accounts:status
 Confirmed by the store app as active: 41
 Confirmed by the store app as suspended: 2
 Waiting: 1, the longest since 2027-01-15T10:00:00Z
-  account 57: 3 attempts, no_answer, the next not before 2027-01-15T11:02:09Z
+  account 57: 3 attempts, no_answer, the next not before 2027-01-15T10:02:09Z
 Stopped: 1
   account 42: account_mismatch, since 2027-01-14T08:30:00Z
 Without the address of the site: 1
   account 63: address_unreadable, since 2027-01-14T16:05:00Z
+Without the articles: 1
+  account 71: articles_refused, since 2027-01-14T12:20:00Z
 ```
 
 - The first two numbers are to be compared with the app's own daily count of
   website accounts. They may differ by an account that was suspended before the
   app had ever heard of it: the app confirms that it holds nothing, and does not
   count it.
-- **Waiting**: something is not confirmed yet. After no answer, or a refusal, the
-  account is tried again an hour later; when the app names a time to wait, after
-  that time, a day at most. When the account is suspended, restored or deleted
+- **Waiting**: something is not confirmed yet. After a refusal the account is tried
+  again an hour later. While the app does not answer, or fails without a time to wait,
+  it is tried again a minute later, then after two minutes, four and so on, an hour at
+  most; an app that answers
+  [the page of the AI agent](#what-the-page-of-the-ai-agent-asks-the-app) meanwhile is
+  told the rest within a minute or two. When the app names a time to wait, the account
+  is tried after that time, a day at most. When the account is suspended, restored or deleted
   meanwhile, the app is told that with the next run and not an hour later. Only a
   time the app named is kept then, and by a suspension or a deletion for five
   minutes at most. `failed` in the place of the app's code is a failure in the
@@ -719,8 +853,13 @@ Without the address of the site: 1
   not have their site's address. It refused it (`address_refused`: it takes public
   `https:` ones), or what the inbox has does not read as an address
   (`address_unreadable`), and then the app keeps the one it had. Correct the
-  address of the account's website inbox. The lines are there only while there are
-  such accounts.
+  address of the account's website inbox. The lines of this part and of the next one
+  are there only while there are such accounts.
+- **Without the articles**: the app was told of these accounts and refused their
+  articles (`articles_refused`), so their AI agent goes on answering from those it
+  had. The same ones are not sent again before one of them changes. When the cause is
+  settled on the app's side, have it
+  [told of every account again](#have-the-app-told-of-every-account-again).
 - When a setting is missing, the last line names it, without what it holds.
 
 What needs a person is posted to the operator's chat (`ALERT_WEBHOOK_URL`), one
@@ -739,17 +878,53 @@ The store app was not told of 3 website accounts (12, 14, 19): it refuses the si
 | an account has waited for more than 24 hours | See whether the app is up; the command names the code of the last answer |
 | there are website accounts and the app's address or the secret is not set | Set it for the worker processes and restart them |
 | the app refused the address of a site (it takes public `https:` ones), or what the inbox has does not read as one | Nothing is held up. Correct the address of the account's website inbox |
+| the app refused the articles of an account | Its agent answers from the ones it had. See above |
 
 The line is also written to the log as an error, whether or not the chat took it;
 one the chat did not take is posted again when the reason is met again. An account
-that stopped, or whose site's address the app does not have, is met once only. It
-is looked for every hour, and named in the next line when the chat did not take
-its own, or the day had one already. Each request leaves a line in the log too, by
+that stopped, or whose site's address or articles the app does not have, is met
+once only. It is looked for every hour, and named in the next line when the chat did
+not take its own, or the day had one already. Each request leaves a line in the log too, by
 the account's number:
 
 ```
 [inclamo website accounts] account 42, active: notice_active (status 201, 212 ms)
 ```
+
+#### What the page of the AI agent asks the app
+
+When an administrator of a website account opens Settings → AI agent, the web process
+asks the app, at the same address, how its side of the account's agent is doing and
+what is used of the month. The person waits for it for five seconds at most, and the
+answer is kept for a minute. The app is asked only about an account it has confirmed as
+active and is to be told no other state of. Without an answer the page shows all the
+helpdesk knows by itself and leaves out the allowance. An administrator who disconnected
+the agent has it connected again there; the app is asked to, and the page says that the
+agent is being connected until it is, for ten minutes at most. The web processes need
+the same two settings for it. Each request leaves a line in their log:
+
+```
+[inclamo website accounts] account 42, a question: answered (status 200, 96 ms)
+[inclamo website accounts] account 42, connect the agent again: no_answer (status none, 5003 ms)
+```
+
+#### Have the app told of every account again
+
+```sh
+bundle exec rails inclamo:website_accounts:tell_again
+```
+
+```
+43 website accounts are told to the store app again, from the next minute on.
+```
+
+Everything of every website account is sent anew, whatever the app confirmed,
+refused or was stopped for. Run it when the app takes what it did not take before: a
+part of it was switched on again, or it refused articles or accounts for a reason that
+is settled. What the app has no word for yet is sent again by itself, a day later; the
+command spares that day. It is harmless at any time: the app is told what it holds
+already. After a restore from a backup run
+[the command for that](#after-a-restore), which does this too.
 
 ## The settings a storefront chat starts with
 
@@ -1377,8 +1552,8 @@ keep their passwords and the entry from the store app. It closes
 A person without a Shopify store can make an account of their own on the page
 `{FRONTEND_URL}/inclamo/sign-up` (behavior contract
 [website-sign-up](behavior/website-sign-up/spec.md)). They name their website, in the
-letters of any alphabet, accept your terms, pass a captcha and prove who they are in one
-of two ways:
+letters of any alphabet, or tick that [they have none](#an-account-without-a-website),
+accept your terms, pass a captcha and prove who they are in one of two ways:
 
 - **with Google**, which says who they are. No letter is sent and no password is
   asked for;
@@ -1386,8 +1561,8 @@ of two ways:
   give their name, which visitors of their website see in the chat, and a password.
 
 Then they are in [an account for that website](#an-account-for-a-website), on its
-setup, which gives them the code that puts its chat on their site. Whoever comes in
-to an account they already had sees its dashboard. The page is in English and
+setup, which gives them the code that puts its chat on their site, or without a site the
+chat's link. Whoever comes in to an account they already had sees its dashboard. The page is in English and
 Ukrainian, by the visitor's browser and by their choice, and that is the language of
 the letter and of the account too.
 
@@ -1741,7 +1916,11 @@ LIMIT 50;
   with the account while it exists: `notice_active`, `notice_suspended` or
   `notice_erased` when the app confirmed it, `notice_refused:<the app's code>`,
   `notice_no_answer`, and `notice_invalid:<why>` for a success that confirms
-  nothing (`unreadable`, `other_account`, `other_state`, `redirect`). It never
+  nothing (`unreadable`, `other_account`, `other_state`, `redirect`). The app's
+  answers with [the pages of a site](#the-help-center-of-an-account-for-a-website)
+  are `site_pages_taken`, `site_pages_unreadable` (the app could not read the site),
+  `site_pages_existed` (answered before) and `site_pages_refused`, with the account
+  too. It never
   holds an email, a name, a signature, a password link, a website
   token or a key. Rows older than 90
   days are removed once a day by `Inclamo::ProvisioningEventsCleanupJob`, on
@@ -1755,9 +1934,17 @@ LIMIT 50;
   (`mailbox_digest`), by which another spelling of it is known; the key is derived
   from `SECRET_KEY_BASE`. It is deleted with its account, whichever way that goes;
   when the user is deleted it stays without them and without the digest.
+- `inclamo_site_moves`: one row per website account, with its own help center, when
+  and by whom its site was last asked to be moved into articles, and what came of it:
+  the site's host, how many pages became what, and the paths and titles of up to 100
+  pages that were left out. `inclamo_site_articles`: one row per page of a site that
+  was made an article, with the host, the path, the article and a digest of what was
+  written; when the article is deleted the row stays without it. Both are deleted
+  with the account. The texts themselves are in Chatwoot's `articles` alone.
 - `inclamo_website_account_notices`: one row per website account, with what the
   store app confirmed of it: the account's id and creation time, the state, a
-  digest of the site's address, the request under way, and when to try again. It
+  digest of the site's address, the wish and the moments the articles changed at, the
+  request under way, and when to try again. It
   outlives its account, so that the app can be told of the erasure, and is
   deleted once the app confirmed that, or answered that it has erased the account
   already.

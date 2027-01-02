@@ -11,6 +11,7 @@ vi.mock('../api', () => ({
     disconnectAi: vi.fn(),
     getAiPersonas: vi.fn(),
     switchAiPersonas: vi.fn(),
+    getWebsiteAgent: vi.fn(),
   },
 }));
 
@@ -431,4 +432,69 @@ describe('AiAgentPage changing the inboxes of a connection', () => {
     expect(InclamoAPI.changeAiInboxes).toHaveBeenCalledWith({ inbox_ids: [3, 6] });
     expect(find(wrapper, 'inclamo-ai-connected-by').text()).toBe('The store app');
   });
+});
+
+describe('An account of a website', () => {
+  const facts = (overrides = {}) => ({
+    status: 'answers',
+    paused_until: null,
+    allowance: null,
+    articles: { used: 12, drafts: 0, changed: 0, left_out: [] },
+    site: 'example.com',
+    move: null,
+    move_again_at: null,
+    help_center: { portal: 'help-7', locale: 'en', domain: null, open: false, published: 12 },
+    ...overrides,
+  });
+  const why = wrapper => find(wrapper, 'inclamo-website-agent').attributes('data-status');
+
+  it('is asked for no connection code, and sees its articles and its site', async () => {
+    InclamoAPI.getWebsiteAgent.mockResolvedValue({ data: facts({ status: 'starting' }) });
+    const wrapper = await mountPage({ ...notConnected(), website_account: true });
+
+    expect(why(wrapper)).toBe('starting');
+    expect(['inclamo-ai-about', 'inclamo-ai-code', 'inclamo-ai-connect'].map(id => find(wrapper, id).exists())).toEqual([false, false, false]);
+  });
+
+  it('chooses the inboxes and disconnects as any other, and sees what that did to the agent', async () => {
+    InclamoAPI.getWebsiteAgent.mockResolvedValueOnce({ data: facts() }).mockResolvedValueOnce({ data: facts({ status: 'in_no_chat' }) });
+    const wrapper = await mountPage({ ...connected(), website_account: true });
+    expect([why(wrapper), find(wrapper, 'inclamo-ai-personas').exists()]).toEqual(['answers', true]);
+
+    InclamoAPI.changeAiInboxes.mockResolvedValue({ data: { ...connected(), inboxes, website_account: true } });
+    await find(wrapper, 'inclamo-ai-inbox-3').find('input').setValue(false);
+    await find(wrapper, 'inclamo-ai-save').trigger('click');
+    await wrapper.find('[data-testid="dialog-confirm"]').trigger('click');
+    await flush();
+    expect(why(wrapper)).toBe('in_no_chat');
+
+    InclamoAPI.disconnectAi.mockResolvedValue({ data: { ...notConnected({ state: 'disconnected' }), website_account: true, ai_service_told: true } });
+    InclamoAPI.getWebsiteAgent.mockResolvedValueOnce({ data: facts({ status: 'disconnected' }) });
+    await find(wrapper, 'inclamo-ai-disconnect').trigger('click');
+    await wrapper.find('[data-testid="dialog-confirm"]').trigger('click');
+    await flush();
+    expect([why(wrapper), find(wrapper, 'inclamo-ai-code').exists()]).toEqual(['disconnected', false]);
+  });
+
+  it('sees nothing of the agent where the app does not serve it', async () => {
+    InclamoAPI.getWebsiteAgent.mockResolvedValue({ data: facts({ status: 'off' }) });
+    const wrapper = await mountPage({ ...connected(), website_account: true });
+
+    expect(find(wrapper, 'inclamo-website-agent').exists()).toBe(true);
+    expect(['inclamo-ai-state', 'inclamo-ai-change', 'inclamo-ai-personas', 'inclamo-ai-disconnect'].filter(id => find(wrapper, id).exists())).toEqual([]);
+    expect(wrapper.findComponent({ name: 'BaseSettingsHeader' }).props('description')).toBe('');
+  });
+
+  it('is told when its facts cannot be read', async () => {
+    InclamoAPI.getWebsiteAgent.mockRejectedValue(new Error('500'));
+    const wrapper = await mountPage({ ...notConnected(), website_account: true });
+
+    expect(find(wrapper, 'inclamo-ai-failed').exists()).toBe(true);
+    expect(find(wrapper, 'inclamo-ai-code').exists()).toBe(false);
+  });
+});
+
+it('asks nothing of a website for any other account', async () => {
+  await mountPage({ ...notConnected(), website_account: false });
+  expect(InclamoAPI.getWebsiteAgent).not.toHaveBeenCalled();
 });

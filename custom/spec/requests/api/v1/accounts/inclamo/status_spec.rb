@@ -24,6 +24,7 @@ RSpec.describe 'Inclamo overlay status', type: :request do
       'migrations_pending' => false,
       'meta_comments' => false,
       'without_store' => false,
+      'website_account' => false,
       'marketplace_public_texts' => false
     )
     expect(Inclamo::Overlay.chatwoot_version).to eq("v#{Chatwoot.config[:version]}")
@@ -38,14 +39,14 @@ RSpec.describe 'Inclamo overlay status', type: :request do
     expect(offered).to eq([false, true, true])
   end
 
-  it 'says of a website account that it has no store, until it gets one' do
+  it 'says of a website account that it has no store, until it gets one, and that it is one of a website also then' do
     Inclamo::WebsiteAccount.create!(account: account, made_via: 'operator', language: 'en')
     get path, headers: agent.create_new_auth_token, as: :json
-    expect(response.parsed_body['without_store']).to be(true)
+    expect(response.parsed_body).to include('website_account' => true, 'without_store' => true)
 
     create(:inclamo_shopify_connection, account: account)
     get path, headers: agent.create_new_auth_token, as: :json
-    expect(response.parsed_body['without_store']).to be(false)
+    expect(response.parsed_body).to include('website_account' => true, 'without_store' => false)
   end
 
   context 'when the new image runs before its migrations' do
@@ -55,7 +56,7 @@ RSpec.describe 'Inclamo overlay status', type: :request do
       get path, headers: agent.create_new_auth_token, as: :json
 
       expect(response).to have_http_status(:success)
-      expect(response.parsed_body).to include('migrations_pending' => true, 'without_store' => false)
+      expect(response.parsed_body).to include('migrations_pending' => true, 'without_store' => false, 'website_account' => false)
     end
   end
 

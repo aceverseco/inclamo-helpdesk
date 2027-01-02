@@ -10,9 +10,15 @@ module Inclamo
     # Made together or not at all, in one transaction: the user, when nobody
     # has the email; the account, named after the website's host, with them as
     # its administrator and with its limit of users; its website inbox
-    # (WebsiteInbox); and the record of how it was made (WebsiteAccount), which
-    # is what says that it is a website account. No letter is sent. A person
-    # whose user never confirmed the email is made safe first (Claim).
+    # (WebsiteInbox); the record of how it was made (WebsiteAccount), which is
+    # what says that it is a website account; and its help center, closed, with
+    # the wish to move the site into articles there (SiteMove), which the store
+    # app is told of. No letter is sent. A person whose user never confirmed the
+    # email is made safe first (Claim).
+    #
+    # A person without a website gets the same account, named after them. Its
+    # inbox carries the helpdesk's own address, since Chatwoot requires one,
+    # which is read as none everywhere (SharedHost); and no site is asked for.
     #
     # A person has one account of their own: one they are in without an
     # inviter, as the store app, a registration and this class make them. When
@@ -45,14 +51,15 @@ module Inclamo
         AccountUser.joins(:account).where(user_id: user.id, inviter_id: nil).order(:account_id).first&.account
       end
 
-      # `website_url` is the site's origin (WebsiteAddress), `language` a code
-      # Chatwoot has. `name` is what a user made or made safe here is called
-      # (PersonName), nil when nobody gave one. `terms` is the version and the
-      # time of the terms the person accepted, `{ version:, accepted_at: }`; nil
-      # only for the operator's command (WebsiteAccount). `password` is the one
-      # the person chose along with proving the email, checked by the caller
-      # against the helpdesk's rules. It is given to a user made or made safe
-      # here, and to nobody else (ConfirmedBefore).
+      # `website_url` is the site's origin (WebsiteAddress), nil for a person
+      # without a website; `language` a code Chatwoot has. `name` is what a user
+      # made or made safe here is called (PersonName), nil when nobody gave one.
+      # `terms` is the version and the time of the terms the person accepted,
+      # `{ version:, accepted_at: }`; nil only for the operator's command
+      # (WebsiteAccount). `password` is the one the person chose along with
+      # proving the email, checked by the caller against the helpdesk's rules. It
+      # is given to a user made or made safe here, and to nobody else
+      # (ConfirmedBefore).
       def initialize(email:, website_url:, language:, made_via:, name: nil, terms: nil, password: nil) # rubocop:disable Metrics/ParameterLists
         @email = email.strip.downcase
         @name = PersonName.of(name, @email)
@@ -102,17 +109,23 @@ module Inclamo
         [Result.new(outcome: made ? 'made' : 'existed', account: made || own, user: user, no_password: no_password), claimed]
       end
 
-      # Named after the host in the letters people write it with.
       def make(user)
-        account = NewAccount.build(user, name: SiteHost.shown(URI.parse(@website_url).host), locale: @language)
+        account = NewAccount.build(user, name: account_name(user), locale: @language)
         # Without Chatwoot's first-run questions: the account has its name, its
         # language and its inbox, and the dashboard opens on it.
         account.update!(custom_attributes: account.custom_attributes.except('onboarding_step'))
         UserLimit.write!(account, USER_LIMIT)
-        WebsiteInbox.create!(account, website_url: @website_url, store: false)
+        WebsiteInbox.create!(account, website_url: @website_url || Provisioning.helpdesk_url, store: false)
         WebsiteAccount.create!(account: account, user: user, made_via: @made_via, language: account.locale, mailbox_digest: Mailbox.digest(@email),
                                terms_version: @terms[:version], terms_accepted_at: @terms[:accepted_at])
+        move = SiteMove.of(account).tap(&:help_center)
+        move.ask(user) if @website_url
         account
+      end
+
+      # The host in the letters people write it with, or the person.
+      def account_name(user)
+        @website_url ? SiteHost.shown(URI.parse(@website_url).host) : PersonName.of(user.name, @email)
       end
 
       # Numbers only: never the email, the name or the website.
