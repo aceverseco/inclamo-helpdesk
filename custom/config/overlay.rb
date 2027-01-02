@@ -202,7 +202,7 @@ Rails.application.config.after_initialize do
 end
 # And attempts to make an account (Inclamo::WebsiteSignUp::Limits). A sign-up
 # the operator switched on while something it needs is missing is named too, and
-# so is a number of the free AI that its page does not say.
+# so is a missing number of the free AI when either of the two was set.
 Rails.application.config.after_initialize do
   Inclamo::WebsiteSignUp::Limits.install
   Inclamo::WebsiteSignUp.warn_when_it_stays_closed

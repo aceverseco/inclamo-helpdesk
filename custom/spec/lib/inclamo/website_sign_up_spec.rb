@@ -201,7 +201,7 @@ RSpec.describe Inclamo::WebsiteSignUp do
       end
     end
 
-    it 'is named in the log when the process starts, when a number was set and the page does not say it' do
+    it 'has what is missing of it named in the log when the process starts, when a number was set and the page does not say it' do
       allow(Rails.logger).to receive(:warn)
 
       described_class.warn_of_half_an_allowance
