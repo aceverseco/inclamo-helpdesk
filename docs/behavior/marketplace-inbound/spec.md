@@ -94,7 +94,7 @@ The helpdesk SHALL know a buyer by the platform's number for them. The phone the
 
 ### Requirement: One trouble does not stop the rest
 
-A message that cannot be filed SHALL be tried again and, after three attempts, passed over with a line in the conversation and a note on the settings page. A dialog the platform does not give SHALL be asked for again until it comes, with the trouble named on the settings page, and none of its messages SHALL be passed over for that. Other messages, dialogs and shops SHALL go on. After an outage the helpdesk SHALL file what was written meanwhile, and the account's automatic resolving SHALL count from the time it came in. When the platform asks to slow down, the helpdesk SHALL send it no request of that shop's reading before the time it named.
+A message that cannot be filed SHALL be tried again and, after three attempts, passed over with a line in the conversation and a note on the settings page. A dialog the platform does not give SHALL be asked for again until it comes, with the trouble named on the settings page, and none of its messages SHALL be passed over for that. A dialog the platform says it no longer has SHALL be given up after three attempts, with one such line in its conversation and the note on the settings page. Other messages, dialogs and shops SHALL go on. After an outage the helpdesk SHALL file what was written meanwhile, and the account's automatic resolving SHALL count from the time it came in. When the platform asks to slow down, the helpdesk SHALL send it no request of that shop's reading before the time it named.
 
 #### Scenario: One message cannot be read
 

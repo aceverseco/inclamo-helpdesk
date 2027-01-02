@@ -57,7 +57,7 @@ The helpdesk SHALL check a whole reply against the platform's rules for length, 
 
 ### Requirement: An uncertain send is settled by reading the dialog
 
-When the platform does not say whether it took a message, the helpdesk SHALL look for the message in the dialog and SHALL NOT send it again before it has looked. It SHALL show the message as sent when it is there, and as failed when it is still absent after the last look. The same SHALL hold for a reply whose sending was cut off by a stop of the helpdesk. Retry SHALL send only the parts that have not arrived.
+When the platform does not say whether it took a message, the helpdesk SHALL look for the message in the dialog and SHALL NOT send it again before it has looked. It SHALL show the message as sent when it is there, and as failed when it is still absent after the last look. Where the platform only names a message of the shop that may be the reply and does not show it, the message SHALL say that this could not be checked, and Retry SHALL NOT send it while that lasts. The same SHALL hold for a reply whose sending was cut off by a stop of the helpdesk. Retry SHALL send only the parts that have not arrived.
 
 #### Scenario: The platform took the reply and did not answer
 
@@ -76,7 +76,7 @@ When the platform does not say whether it took a message, the helpdesk SHALL loo
 
 ### Requirement: The AI agent answers first and stops in time
 
-In a marketplace inbox the administrator ticked for the AI agent, the AI agent SHALL answer first, on every platform alike; in any other the team answers. Before a reply of the AI agent leaves, the helpdesk SHALL read the dialog once more. When the shop has answered meanwhile, or the dialog cannot be read, the reply SHALL NOT be sent. A reply of the AI agent that did not leave SHALL give the conversation to the team, also when the AI agent has resolved it meanwhile, unless the buyer or a person has written since.
+In a marketplace inbox the administrator ticked for the AI agent, the AI agent SHALL answer first, on every platform alike; in any other the team answers. Before a reply of the AI agent leaves, the helpdesk SHALL read the dialog once more. When the shop has answered meanwhile, or the dialog cannot be read, the reply SHALL NOT be sent. The same SHALL hold where the platform does not tell the time of the question or of the answer, and also when the helpdesk has filed that answer while the reply waited: an answer that was not in the conversation when the reply was written SHALL count, unless the platform tells that it is older than the question. An answer the platform names and does not show yet SHALL keep the reply back as a dialog that cannot be read does. A reply of the AI agent that did not leave SHALL give the conversation to the team, also when the AI agent has resolved it meanwhile, unless the buyer or a person has written since.
 
 #### Scenario: The AI agent answers in a ticked inbox
 
@@ -114,7 +114,7 @@ A greeting and an out-of-office text of the inbox, and the account's text at aut
 
 ### Requirement: A reply that cannot leave says why
 
-When the shop is not connected, the key may not write, the dialog is closed or the platform asks to wait, the helpdesk SHALL mark the reply failed with a reason that says what to do, and SHALL NOT send it later by itself.
+When the shop is not connected, the key may not write, the dialog is closed or the platform asks to wait, the helpdesk SHALL mark the reply failed with a reason that says what to do, and SHALL NOT send it later by itself. A reply that the helpdesk itself holds back, to ask no more of one shop than the platform allows in a minute, SHALL leave by itself within some minutes, or SHALL fail with that reason. A reply with a file that the helpdesk's own storage does not give SHALL fail within some seconds, and the platform SHALL get no request with that file. Where the file is gone or damaged, the reason SHALL name it as the cause.
 
 #### Scenario: The shop is disconnected
 

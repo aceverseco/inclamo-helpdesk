@@ -110,7 +110,8 @@ async function conversationIn(api, inboxId, shopName) {
 
 // "2027-01-02", so many days ahead. The tests' browser lives in UTC
 // (playwright.marketplaces.config.mjs), and the page counts by its calendar.
-const daysAhead = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+// By the calendar of the marketplaces, by which the last days of a key are counted.
+const daysAhead = days => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv' }).format(Date.now() + days * 86_400_000);
 const inWords = day => new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 // No eight characters of the key in a row, which nothing else would hold by chance.

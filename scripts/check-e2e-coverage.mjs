@@ -66,6 +66,7 @@ const FILES = {
   'marketplace-connection': ['marketplace-connection.spec.mjs'],
   'epicentr-order-comments': ['epicentr-order-comments.spec.mjs'],
   'olx-connection': ['olx-connection.spec.mjs'],
+  'monomarket-support': ['monomarket-support.spec.mjs'],
   'olx-chat': ['olx-chat.spec.mjs'],
   'marketplace-inbound': ['marketplace-inbound.spec.mjs'],
   'marketplace-replies': ['marketplace-replies.spec.mjs'],

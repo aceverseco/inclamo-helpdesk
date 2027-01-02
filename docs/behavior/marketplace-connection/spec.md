@@ -102,7 +102,7 @@ An administrator SHALL be able to give a connected shop another key. The new key
 
 ### Requirement: The end of the key is announced
 
-When the administrator gave the date the key ends, the page SHALL warn from 14 days before it and SHALL say how to act.
+When the administrator gave the date the key ends, the page SHALL warn from 14 days before it and SHALL say how to act. The section beside every conversation of the shop SHALL say it to the team for the same days, and SHALL say so as well when the platform has refused the key.
 
 #### Scenario: The key ends in five days
 

@@ -262,9 +262,9 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
     expect(text('counterpart')).toBe(words.counterpart[counterpart]);
   });
 
-  it('warns of the end of a key from 14 days before it', async () => {
-    const days = ['2027-01-12', ...Object.keys(words.ends)];
-    await open(days.map((day, id) => shop({ id, credential_expires_on: day })));
+  it('warns of the end of a key as soon as the helpdesk counts the days', async () => {
+    const days = { '2027-01-12': null, '2027-01-11': 14, '2026-12-29': 1, '2026-12-28': 0, '2026-12-27': -1 };
+    await open(Object.entries(days).map(([day, left], id) => shop({ id, credential_expires_on: day, key_ends_in_days: left })));
 
     const rows = page.wrapper.findAll('[data-testid="inclamo-marketplaces-connection"]');
     const part = (row, id) => row.find(`[data-testid="inclamo-marketplaces-${id}"]`);
@@ -332,7 +332,7 @@ describe.each(Object.entries(WORDS))('the marketplaces page (%s)', (language, wo
   });
 
   it('has no word about an AI', async () => {
-    await open([shop({ credential_expires_on: '2026-12-29' }), shop({ id: 6, ...REFUSED }), shop({ id: 7, ...DISCONNECTED })]);
+    await open([shop({ credential_expires_on: '2026-12-29', key_ends_in_days: 1 }), shop({ id: 6, ...REFUSED }), shop({ id: 7, ...DISCONNECTED })]);
 
     expect(page.wrapper.text()).not.toMatch(/\bAI\b|ШІ/);
   });
@@ -397,10 +397,10 @@ it('needs no word of sites from the helpdesk', async () => {
 });
 
 it('names a trouble beside the end of the key, and stops when the shop is read again', async () => {
-  await open([shop({ problem: 'no_answer', problem_at: TROUBLE_AT, credential_expires_on: '2026-12-29' })]);
+  await open([shop({ problem: 'no_answer', problem_at: TROUBLE_AT, credential_expires_on: '2026-12-29', key_ends_in_days: 1 })]);
   expect([seen('problem'), seen('ends')]).toEqual([true, true]);
 
-  helpdesk.get.mockResolvedValue(answer([shop({ credential_expires_on: '2026-12-29' })]));
+  helpdesk.get.mockResolvedValue(answer([shop({ credential_expires_on: '2026-12-29', key_ends_in_days: 1 })]));
   await page.show(false);
   await page.show(true);
   expect([seen('problem'), seen('ends')]).toEqual([false, true]);

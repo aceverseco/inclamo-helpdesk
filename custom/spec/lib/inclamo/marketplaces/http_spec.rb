@@ -72,6 +72,13 @@ RSpec.describe Inclamo::Marketplaces::Http do
       described_class::Answer.new(status: 200, headers: headers, body: body)
     end
 
+    it 'loses half an emoji that a platform cut in two, and nothing around it' do
+      { '\ud83d' => "\uFFFD", 'a\uDE00 b' => "a\uFFFD b", '\ud83d\ud83d\ude00' => "\uFFFD\u{1F600}", '\ud83d\u0041' => "\uFFFDA",
+        '\\\\ud83d' => '\ud83d', '\n\u0456\ud83d\ude00' => "\n\u0456\u{1F600}" }.each do |written, read|
+        expect(answer(body: %({"name":"#{written}"})).json).to eq('name' => read), written
+      end
+    end
+
     it 'is JSON of an object or a list, and nothing else' do
       expect(answer(body: '[1]').json).to eq([1])
       expect(answer(body: '{"name":"Крамниця"}'.b).json).to eq('name' => 'Крамниця')

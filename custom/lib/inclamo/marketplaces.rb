@@ -15,6 +15,7 @@ module Inclamo
     # a code reload leaves no stale class here.
     ADAPTERS = {
       'epicentr' => 'Inclamo::Marketplaces::Adapters::Epicentr',
+      'monomarket' => 'Inclamo::Marketplaces::Adapters::Monomarket',
       'olx' => 'Inclamo::Marketplaces::Adapters::Olx',
       'prom' => 'Inclamo::Marketplaces::Adapters::Prom',
       'rozetka' => 'Inclamo::Marketplaces::Adapters::Rozetka'
@@ -35,13 +36,13 @@ module Inclamo
 
       # The keys of the platforms offered for connection. There is no word for
       # "all": each platform is switched on knowingly. A key this version does
-      # not know is ignored, and so is a platform that lacks its application
+      # not know is ignored, and so is a platform that lacks a setting of its own
       # here; each is logged once.
       def offered
         listed = ENV.fetch('INCLAMO_MARKETPLACES', '').split(',').map { |key| key.strip.downcase }.compact_blank
         (listed - keys).each { |key| report(key, 'which is not a marketplace of this version') }
         ready, unready = (keys & listed).partition { |key| adapter_class(key).configured? }
-        unready.each { |key| report(key, 'whose application is not set, so it is not offered (docs/marketplaces.md)') }
+        unready.each { |key| report(key, "#{adapter_class(key).missing_setting}, so it is not offered (docs/marketplaces.md)") }
         ready
       end
 
@@ -53,19 +54,6 @@ module Inclamo
       # does not know.
       def adapter_class(key)
         ADAPTERS[key.to_s]&.constantize
-      end
-
-      # A platform's title as a language writes it, where it has a writing of its
-      # own (inclamo.marketplaces.names): for where the name stands alone.
-      def name_in(locale, title)
-        I18n.t('inclamo.marketplaces.names', locale: locale, default: {})[title.to_s.to_sym] || title
-      end
-
-      # The same for a sentence of ours with %{platform} in it: that name where the
-      # sentence begins with it. Further on it would need an ending, so there it
-      # stays as the platform writes it.
-      def name_for(sentence, locale, title)
-        sentence.start_with?('%{platform}') ? name_in(locale, title) : title
       end
 
       # An adapter for one piece of work with a shop: `purpose` is :check,

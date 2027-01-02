@@ -89,9 +89,11 @@ module Inclamo
       # The author's id and name are for a side that is not the buyer.
       # `unreadable`: the platform's answer about this message makes no sense.
       # It has an id and a place among the others, and nothing else to show.
+      # `undated`: the platform does not tell when it was written, and
+      # `written_at` is only where it stands among the others.
       RemoteMessage = Data.define(:external_id, :author, :author_id, :author_name, :text, :label, :files, :written_at, :edited_at,
-                                  :delivery, :reason, :subject, :unreadable) do
-        def initialize(author_id: nil, author_name: nil, unreadable: false, **) = super
+                                  :delivery, :reason, :subject, :unreadable, :undated) do
+        def initialize(author_id: nil, author_name: nil, unreadable: false, undated: false, **) = super
 
         # An answer of the shop: the AI agent stops for it, whoever reads it. It is
         # decided here alone. Where the platform does not say who wrote

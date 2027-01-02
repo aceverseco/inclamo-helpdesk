@@ -10,13 +10,17 @@ module Inclamo
         SCOPE = 'inclamo.marketplaces'
         UNKNOWN = "#{SCOPE}.messages.unknown".freeze
 
-        attr_reader :platform
-
         # `adapter` is the platform's class, `site` the dialog's.
         def initialize(account, adapter, site)
           @adapter = adapter
-          @platform = adapter.title(site)
+          @site = site
           @locale = locale_of(account)
+        end
+
+        # The name of where a message was written or changed: it is shown within a
+        # sentence, so as the platform writes it.
+        def platform
+          @adapter.title(@site)
         end
 
         # A line the adapter names by its locale key.
@@ -51,7 +55,7 @@ module Inclamo
 
         # Whether a contact's name is only ours, written in any language.
         def nameless?(name)
-          I18n.available_locales.any? { |locale| I18n.exists?(name_key, locale) && I18n.t(name_key, locale: locale, platform: platform) == name }
+          I18n.available_locales.any? { |locale| I18n.exists?(name_key, locale) && said(name_key, locale) == name }
         end
 
         # The first line of a conversation with the platform's own people: who is on
@@ -68,7 +72,12 @@ module Inclamo
         private
 
         def say(key, **)
-          I18n.t(key, locale: @locale, platform: platform, **)
+          said(key, @locale, **)
+        end
+
+        def said(key, locale, default: nil, **words)
+          sentence = I18n.t(key, locale: locale, **{ default: default }.compact)
+          I18n.interpolate(sentence, platform: @adapter.title_for(sentence, locale, @site), **words)
         end
 
         def name_key

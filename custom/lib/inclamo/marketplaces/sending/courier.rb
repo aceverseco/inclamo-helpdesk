@@ -9,6 +9,8 @@ module Inclamo
       # After a request nobody answered it goes no further, and Settle finds out.
       # A reply does not wait here for a better moment either: somebody may write
       # something else meanwhile. It fails with the reason, and a person decides.
+      # Only where we hold a call back ourselves, for less than a minute, does the
+      # reply come again (SendService): what is raised then is MethodOverBudget.
       class Courier
         def initialize(message, thread, adapter_class, turn)
           @message = message
@@ -29,6 +31,9 @@ module Inclamo
           end
           @parts.outcome.known!
         rescue ActiveRecord::RecordNotFound
+          raise
+        rescue Error::MethodOverBudget
+          @parts.come_later!
           raise
         rescue StandardError => e
           report(e) unless e.is_a?(NotSent)

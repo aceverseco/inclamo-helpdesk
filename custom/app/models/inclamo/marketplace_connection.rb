@@ -14,6 +14,8 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
   # A message that was passed over is named until its conversation is resolved
   # or deleted, and no longer than this.
   PASSED_OVER_SHOWN = 7.days
+  # The end of a key is announced from this many days before it.
+  KEY_NOTICE_DAYS = 14
 
   belongs_to :account
   belongs_to :inbox, optional: true
@@ -61,6 +63,16 @@ class Inclamo::MarketplaceConnection < ApplicationRecord
 
   def credential_expires_on=(date)
     self.credential_expires_at = date&.in_time_zone('UTC')&.end_of_day
+  end
+
+  # How many days a connected shop's key still works, by the calendar of the
+  # platform, once it is time to say so; below zero when the day has passed.
+  def key_ends_in_days
+    return unless connected? && credential_expires_on
+
+    zone = Inclamo::Marketplaces.adapter_class(platform)&.time_zone || 'UTC'
+    days = (credential_expires_on - Time.current.in_time_zone(zone).to_date).to_i
+    days if days <= KEY_NOTICE_DAYS
   end
 
   # A row for each list the platform's adapter reads of the shop, due at once.

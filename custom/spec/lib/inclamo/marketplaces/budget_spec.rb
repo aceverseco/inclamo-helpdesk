@@ -61,6 +61,17 @@ RSpec.describe Inclamo::Marketplaces::Budget do
       expect(Array.new(12) { spend(:reply) }).to all(eq(:asked))
     end
 
+    # The methods of such a platform have limits of their own (MethodBudget).
+    it 'is not counted where the platform names no number for an address, and what the platform asked for still holds' do
+      allow(test_market).to receive(:requests_per_minute).and_return(nil)
+
+      expect(Array.new(200) { spend }).to all(eq(:asked))
+      heed(throttled(600))
+      expect([spend, spend(:reply)]).to eq([[errors::Throttled, 600], :asked])
+      heed(blocked(1200))
+      expect([spend, spend(:reply)]).to all(eq([errors::EgressBlocked, 1200]))
+    end
+
     it 'is counted for each address and each platform' do
       Array.new(48) { spend }
 

@@ -2,7 +2,8 @@
 
 An administrator connects a shop on a marketplace to the helpdesk, and the shop's
 dialogs come to an inbox of their own beside the other channels. This version
-knows four platforms. On three of them buyers write to the seller:
+knows five platforms. On three of them buyers write to the seller, and on
+monomarket its support does:
 
 - Prom.ua (`prom`), where a shop is connected with a key made in its cabinet. The
   same key brings the shop's dialogs on Bigl, a site of the same owner;
@@ -10,9 +11,12 @@ knows four platforms. On three of them buyers write to the seller:
   (section 14);
 - OLX in Ukraine (`olx`), where there is no such key: the seller signs in at OLX
   and allows the access. It needs an application OLX approved for the operator of
-  the installation (section 11).
+  the installation (section 11);
+- monomarket (`monomarket`), which has no chat with buyers: the requests of its
+  support come in and are answered. A shop is connected with a key, and the
+  operator enters the address of monomarket's API first (section 16).
 
-On the fourth, Epicentr (`epicentr`), the buyer writes to nobody: the operators of
+On the fifth, Epicentr (`epicentr`), the buyer writes to nobody: the operators of
 Epicentr's call centre do, in the comments of an order (section 15). A shop is
 connected there with a key too, which Epicentr calls a token.
 
@@ -23,15 +27,17 @@ The behavior is described in
 [behavior/prom-bigl-chat/spec.md](behavior/prom-bigl-chat/spec.md),
 [behavior/rozetka-chat/spec.md](behavior/rozetka-chat/spec.md),
 [behavior/olx-connection/spec.md](behavior/olx-connection/spec.md),
-[behavior/olx-chat/spec.md](behavior/olx-chat/spec.md) and
-[behavior/epicentr-order-comments/spec.md](behavior/epicentr-order-comments/spec.md).
+[behavior/olx-chat/spec.md](behavior/olx-chat/spec.md),
+[behavior/epicentr-order-comments/spec.md](behavior/epicentr-order-comments/spec.md) and
+[behavior/monomarket-support/spec.md](behavior/monomarket-support/spec.md).
 
 On all of them messages come in and replies leave.
 
 Sections 1 to 3 are for the operator of the installation, sections 4 to 10 for
 the administrator of an account. What is different on OLX is in section 11, for
 the operator, and in section 12, for the administrator. What is different on
-Rozetka is in section 14, and what is different on Epicentr in section 15, for both.
+Rozetka is in section 14, on Epicentr in section 15 and on monomarket in section 16,
+for both.
 
 ## 1. Offer a platform
 
@@ -46,8 +52,9 @@ INCLAMO_MARKETPLACES=prom,olx
 It is empty by default, and then no shop can be connected. There is no word for
 "all": each platform is switched on knowingly. A name this version does not know
 is ignored, and the log says so once; so is `olx` while the application of
-section 11 is not entered. After changing the variable create the containers anew,
-as [install.md](install.md) shows; `restart` would keep the old value.
+section 11 is not entered, and `monomarket` without the address of section 16. After
+changing the variable create the containers anew, as [install.md](install.md) shows;
+`restart` would keep the old value.
 
 **Offer `prom` only after you have tried it with a shop.** The channel is built
 after Prom's documentation and tested against a stand-in for Prom (section 13), not
@@ -63,8 +70,8 @@ of Bigl have to come in also after several buyers have written on Prom.ua: from 
 the helpdesk knows the shop's number, and leaves out dialogs with another one in their
 name. Have the buyer correct a message, and look at what the helpdesk shows of the
 messages Prom itself puts into a dialog. If something is not so, take `prom` off the
-setting again and disconnect the shop. For `rozetka` and `epicentr` the same holds, with
-a trial of their own (sections 14 and 15).
+setting again and disconnect the shop. For `rozetka`, `epicentr` and `monomarket` the same
+holds, each with a trial of its own (sections 14 to 16).
 
 **The same holds for `olx`**, and there the trial begins with a question OLX's
 documents leave open: whether they give the chats about adverts that were placed by
@@ -94,10 +101,10 @@ sign in again or disconnect them.
 - **Outgoing HTTPS** to the platform: for Prom.ua `https://my.prom.ua`, under
   `/api/v1`, and the addresses Prom gives for the files of messages, which may be
   on other hosts; for Rozetka `https://api-seller.rozetka.com.ua`; for
-  Epicentr `https://mp-api.epicentrm.com.ua` (section 15); for OLX
-  `https://www.olx.ua`. The helpdesk waits ten seconds at
-  most for an answer, sixty when it sends a file, and twelve for all it asks when a
-  seller comes back from OLX.
+  Epicentr `https://mp-api.epicentrm.com.ua` (section 15); for monomarket the
+  address you entered (section 16); for OLX `https://www.olx.ua`. The helpdesk
+  waits ten seconds at most for an answer, sixty when it sends a file, and twelve
+  for all it asks when a seller comes back from OLX.
 - **An address of yours** only for OLX, which sends the seller's browser back to
   the helpdesk (section 11), and fetches the pictures of your replies from it. No
   platform tells the helpdesk of a new message.
@@ -274,12 +281,12 @@ While the shop is **Connected**, the helpdesk goes on by itself:
 | Bigl has not answered since … | Prom gives no dialogs of Bigl, and did before; it may also refuse the key for Bigl alone. Those of Prom.ua go on. What buyers write on Bigl meanwhile comes in afterwards. | Answer urgent dialogs of Bigl in the Prom cabinet. |
 | Prom gives no Bigl dialogs for this shop. | They have never come. It is no fault of the shop or its key, and it is tried again, after 15 minutes at the latest. | Nothing, if the shop does not sell on Bigl. If it begins to, its dialogs come in by themselves, from the connection of the shop on. |
 | The key may no longer read chats. | The key is good, and the right to read chats was taken from it. It is tried again every 15 minutes. | Open "Чат: читання та запис" (Chat: read and write) for the key in the Prom cabinet. The key stays the same. |
-| Since … one conversation on Prom.ua cannot be read. | The platform does not give one dialog, or one of its messages cannot be filed yet. It is tried again after 1, 5 and then every 15 minutes; no message is given up because the platform does not give the dialog. | Read that dialog in the cabinet meanwhile. |
+| Since … one conversation on Prom.ua cannot be read. | The platform does not give one dialog, or one of its messages cannot be filed yet. It is tried again after 1, 5 and then every 15 minutes; no message is given up because the platform does not give the dialog, unless it says three times that it has no such dialog any more. | Read that dialog in the cabinet meanwhile. |
 | OLX takes no requests from this server until … | OLX counts the requests of a server and shuts out one that asks too much, for half an hour. It concerns every OLX account of the installation, whoever caused it. No account is stopped, and what buyers write meanwhile comes in afterwards. | Answer urgent chats in the OLX app. A reply from here fails with the same time. If it comes again, tell the operator: [scaling.md](scaling.md) has the limits. |
 | OLX does not accept the application of this installation. | It is not about your account, and signing in again does not help: OLX has switched off the application, or its secret was replaced. It is tried again every 15 minutes. | Tell the operator (section 11). It goes on by itself once the application is in order. |
 | OLX does not let us read the chats of this account … | The account is known to OLX, and its chats are refused. It is tried again every 15 minutes. | Wait an hour. If it does not pass, press **Sign in again**. |
 | Some messages may not have come in. | On OLX, one part of a long list of chats has not come for several rounds; the other chats are read as always. For any platform, something may have gone wrong in the helpdesk itself. It is tried again either way, and what is missing comes in afterwards. | Look through the chats on the platform. If it goes on, ask the operator to look into the worker's log. |
-| One message could not be read, so it was left out. | A message made no sense, or could not be filed three times. The conversation has a line in its place, and the messages after it are there. | Open the conversation with the link, and see the message in the cabinet. The notice goes when the conversation is resolved, and after seven days in any case. |
+| One message could not be read, so it was left out. | A message made no sense, or could not be filed three times, or its dialog was gone from the platform before it was read. The conversation has a line in its place, and the messages after it are there. | Open the conversation with the link, and see the message in the cabinet. The notice goes when the conversation is resolved, and after seven days in any case. |
 
 When the platform asks the helpdesk to slow down, the shop is left alone for as
 long as the platform says, and the page shows nothing: the messages come later.
@@ -295,11 +302,14 @@ conversations an AI agent had in its inbox are with the team:
 
 ## 8. When the key ends
 
-If the day was entered, the page warns from 14 days before it. Then either:
+If the day was entered, the page warns from 14 days before it, and so does the section
+beside every conversation of the shop, where the whole team reads it. Once the platform
+has refused the key, that section says that a new one is needed, also when no day was
+entered. An administrator then either:
 
-- extend the token in the Prom cabinet, press **New key or date** and enter
+- extends the token in the Prom cabinet, presses **New key or date** and enters
   only the new day. The key stays as it is; or
-- make a new token, press **New key or date** and enter it with its day. A new
+- makes a new token, presses **New key or date** and enters it with its day. A new
   key has a day of its own: without one the shop has none.
 
 A new key is checked like the first one. When it is refused, or belongs to
@@ -378,7 +388,8 @@ also when it is on for the inbox.
 **An AI agent**, where it answers the inbox, keeps to the same rules. Its text is made
 plain, and loses what the platform does not allow. Before its reply leaves, the dialog
 is read once more: when the shop has answered on the platform meanwhile, the reply is
-not sent. A reply of the AI agent that did not arrive gives the conversation to the team,
+not sent, and neither is it when the platform names an answer it does not show yet. A
+reply of the AI agent that did not arrive gives the conversation to the team,
 also when the AI agent has resolved it meanwhile and nobody has written since. What a
 person has closed stays closed, unless the platform blocked the reply after taking it.
 
@@ -403,25 +414,26 @@ in place of "was not sent" or "Nothing was sent".
 | … refused the reply: … Or: … refused the reply and did not say why. | The words after the colon are the platform's. Put right what they name, then press Retry. Where the platform did not say why, look at the dialog in the cabinet. |
 | Chat is switched off in this shop's settings on Prom, so the reply was not sent. | Switch the chat on in the settings of the shop in the Prom cabinet, then press Retry. |
 | … asks us to slow down, so the reply was not sent. | Press Retry after a minute, or after the time that is named. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
+| The helpdesk has used up the requests … takes in a minute, so the reply was not sent. | Press Retry after a minute. The platform has nothing against the reply: the helpdesk asks less than the platform allows. If it comes often, tell the operator: [scaling.md](scaling.md) has the limits. |
 | OLX takes no requests from this server until … The reply was not sent. | OLX has shut out the server the helpdesk runs on (section 7). Press Retry after the time that is named, or answer in the OLX app. The time is by the clock of the inbox's business hours, or of the account where those have none; where neither is set it is followed by "UTC". |
 | … takes a file only together with a text. | OLX does. Add a few words to the file, in a new reply. |
 | … does not accept this helpdesk's application. | It is not about your shop: tell the operator (section 11). |
 | … does not answer, so the reply was not sent. | Nothing has left. Press Retry in a few minutes. |
 | The reply is not in the dialog. You can send it again. | The reply was lost on the way: the connection broke, or the helpdesk was stopped. Press Retry. |
-| We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. Where another reason stands before it, such as "The shop is not connected.", that kept us from looking: put it right first. If the shop is read before that and the reply is found, the message turns to sent by itself. |
+| We could not check whether … took the reply. | The connection broke. Afterwards the dialog could not be read, or it holds a message of that moment that may be this reply, shown otherwise than it was sent or only named by the platform and not shown yet. Look at the dialog in the cabinet. If the reply is there, there is nothing to do. If it is not, press Retry: it looks first, and sends only what is certainly not there. Where it gives the same reason again, write the reply anew. Where another reason stands before it, such as "The shop is not connected.", that kept us from looking: put it right first. If the shop is read before that and the reply is found, the message turns to sent by itself. |
 | … of … parts were sent. Sending again sends the rest. | It stands after one of the other reasons, which is that of the part that failed. Put that right and press Retry; the buyer does not get the first parts twice. |
 | … of … parts were sent. Send the rest as a new reply. | The part that failed cannot leave as it is, for the reason before it: a file that could not be read, for one. Send what is missing in a new reply; Retry would fail in the same way. |
 | A part of this reply was sent before, and the rest no longer fits it. | The rules of the platform changed between two attempts. See in the cabinet what arrived, and write the rest as a new reply. |
 | This dialog is not found on … | The conversation was not begun by a buyer on the platform, or the platform no longer has the dialog. Look in the cabinet. |
 | The shop has already answered on …, so the AI agent's reply was not sent. | Nothing: the answer from the cabinet is in the conversation, and the conversation is yours. |
-| We could not read the dialog on …, so the AI agent's reply was not sent. | The conversation is yours. Read the dialog in the cabinet if its last messages are missing here, and answer. |
+| We could not read the dialog on …, so the AI agent's reply was not sent. | The conversation is yours. The platform did not answer, or it names an answer of the shop that it does not show yet. Read the dialog in the cabinet if its last messages are missing here, and answer. |
 | Replies do not leave for … from here yet. | This version only connects shops of that marketplace. Answer in its cabinet. |
 | The reply could not be sent to … | Something went wrong in the helpdesk itself. Press Retry in a minute; if it fails again, ask the operator to look into the worker's log. |
 | … does not take this reply as it is, so it was not sent. | A rule of the platform this version has no words for. Make the reply simpler: a short text without files. |
 
 Other marketplaces have rules Prom.ua and OLX do not have, and reasons for them. Those
-of Rozetka are in section 14 and those of Epicentr in section 15, and the others are here
-for the platforms of later versions:
+of Rozetka are in section 14, those of Epicentr in section 15, those of monomarket in
+section 16, and the others are here for the platforms of later versions:
 
 | The reason | What to do |
 | --- | --- |
@@ -612,8 +624,9 @@ Sections 6, 7 and 10 hold for OLX too, and this is special there:
 The end-to-end tests (`e2e/tests/marketplace-connection.spec.mjs`,
 `e2e/tests/marketplace-inbound.spec.mjs`, `e2e/tests/marketplace-replies.spec.mjs`,
 `e2e/tests/prom-bigl-chat.spec.mjs`, `e2e/tests/olx-connection.spec.mjs`,
-`e2e/tests/olx-chat.spec.mjs`, `e2e/tests/rozetka-chat.spec.mjs` and
-`e2e/tests/epicentr-order-comments.spec.mjs`, one test per
+`e2e/tests/olx-chat.spec.mjs`, `e2e/tests/rozetka-chat.spec.mjs`,
+`e2e/tests/epicentr-order-comments.spec.mjs` and
+`e2e/tests/monomarket-support.spec.mjs`, one test per
 scenario of the behavior contracts) run on a stack without a store
 (`e2e/marketplaces`), against a stand-in for the marketplaces
 (`e2e/stand-in-marketplaces`) that answers and refuses as the platforms'
@@ -829,8 +842,12 @@ look in the cabinet at what the company and the token may do.
 - **A comment that was deleted** at Epicentr stays here. Where one was deleted and another
   written within the same five minutes, the new one comes in with the next comment on the order.
 - **An order that is gone** at Epicentr while the helpdesk still wanted to read its comments is
-  tried again every 15 minutes, and the shop's row says that one conversation cannot be read
-  (section 7). The other orders are not affected.
+  tried three times. Meanwhile the shop's row says that one conversation cannot be read
+  (section 7); then the conversation says that one message could not be read. The other orders
+  are not affected.
+- **Muting one conversation only resolves it**: the contact is all of Epicentr's operators, and
+  blocking it would hide every other order. A block of the contact ends with the next comment
+  of an operator.
 
 ### Who writes here
 
@@ -864,3 +881,109 @@ colleague is marked, an AI agent answers his comments like the operator's.
   stand in the conversation either.
 - When Epicentr refuses a reply, its own words are shown. An order you have not confirmed yet may
   be the cause: confirm it in the cabinet and press Retry.
+
+## 16. monomarket
+
+monomarket gives buyers no chat with a shop. A buyer writes to monomarket's support, and
+the support opens a request ("звернення") to the shop in the seller's cabinet. These
+requests come into the helpdesk and are answered there. **Who writes is an employee of
+monomarket, not the buyer**, and the buyer does not see the replies. A shop is connected
+as in section 5, and sections 6 to 10 hold, but for what is said here. The inbox is called
+"monomarket · *shop's name*".
+
+### Offer it
+
+Add `monomarket` to `INCLAMO_MARKETPLACES`, and enter the address of its API:
+
+```
+INCLAMO_MARKETPLACES=prom,monomarket
+INCLAMO_MARKETPLACE_MONOMARKET_URL=https://<address monomarket gave you>
+```
+
+monomarket's documents name no address, so there is no default: ask its support for the
+one of the Seller API. Enter it with `https`, without the `/v1` that its paths begin with.
+The keys of all shops are sent there, so enter none you did not get from monomarket.
+Without a proper address monomarket is not offered, and the log says why.
+
+**Offer it only after you have tried it with a shop.** The channel is built after
+monomarket's description of its Seller API and tested against a stand-in, not against a
+live shop. Connect one shop that has a request of the support open, and look at these:
+
+- the messages come in the order they were written, with the names of their authors;
+- a picture the support sent opens here;
+- a reply is in the request once and in the helpdesk once, also some minutes later;
+- a request the support closes says so here, and one you reopen in the cabinet goes on.
+
+### Make a key and enter it
+
+The seller makes the key in monomarket's cabinet, for 30, 90 or 180 days.
+
+- **Its last day has to be entered**, because monomarket tells it to nobody but you: the
+  cabinet shows it beside the key as "Активний до". The day is one of the next 180, by the
+  calendar of Ukraine. From 14 days before it the page and every conversation of the shop
+  say how many days are left (section 8).
+- **A shop has two keys at most, and a new one stops the earlier one after seven days.** If
+  another system of yours uses the earlier key, give it the new one within these days. Here,
+  press **New key or date** and enter the new key with its own day.
+- **The key can do more than the helpdesk does with it.** monomarket has no rights to choose
+  for a key: the same one can approve returns and cancel orders. The helpdesk asks only
+  for the requests of the support and answers them. Keep the key as you keep a password.
+- When monomarket no longer accepts the key, the row and every conversation of the shop say
+  that messages do not come in and replies do not leave. What the support wrote meanwhile
+  comes in after a new key is entered.
+- **A shop connected twice with two keys is not noticed**, because monomarket does not say
+  whose key it is. Its requests would then come into both inboxes: disconnect one of them.
+
+### What comes in
+
+- The shop is read every two minutes. A request in which somebody has written since the
+  shop was connected becomes a conversation; older ones do as section 6 says of old dialogs.
+  So **answer in the cabinet the requests that are open when you connect the shop**: each of
+  them comes in here only when somebody writes in it again.
+- The contact is called "monomarket support", the same one for all requests of the shop. The
+  conversation begins with a line that says who writes, and each message has its author's name.
+- The title of the request and the number of the order or product are named beside the
+  conversation. Two requests about one order are two conversations.
+- What a colleague answers in the cabinet comes in as the shop's, with his name and "Written
+  on monomarket".
+- A message whose time monomarket does not tell stands where monomarket has it, with the
+  time it was read here. An AI agent stops for such an answer of a colleague too.
+- monomarket need not say in its list what was written last in a request. Such requests are
+  read in turn, some thirty in one reading, the one read longest ago first: with more of them
+  open, or when monomarket answers slowly, a message comes later. Requests that do say it, and
+  have something new, are read before them.
+- **Muting one conversation only resolves it**: the contact is the whole support, and
+  blocking it would hide every other request. A block of the contact ends with the next
+  message of the support.
+- **When the support closes a request**, the conversation says so and stays as it is: resolve
+  it yourself. A request that was opened and closed between two readings comes in within
+  some ten minutes, also after the helpdesk was stopped for longer.
+
+### Answer
+
+- A text longer than 1,000 characters leaves as several messages.
+- Files are PNG, JPG, WEBP or PDF, up to ten in one reply and up to 5 MB each. They go in one
+  message with the text, the first one of a longer text, and monomarket takes none without a
+  text. When it refuses a file, nothing of the reply has left.
+- **A closed request takes no reply.** It can be reopened only in the monomarket cabinet, within
+  14 days and with a message. After that messages and replies pass again in the same
+  conversation, and a reply that failed can be sent with Retry.
+- When many replies leave at once, some wait up to a few minutes: monomarket takes thirty in
+  a minute from a shop. They leave by themselves and in their order.
+- No text that nobody types is sent: no greeting, no out-of-office text, none for
+  conversations resolved by themselves.
+
+| The reason | What to do |
+| --- | --- |
+| This request is closed. It can be reopened only in the monomarket cabinet, within 14 days. | Reopen it there if it is not settled, then press Retry. |
+| monomarket needs a text beside a file. Nothing was sent. | Add a few words to the file, in a new reply. |
+
+### What is not covered
+
+- **A new request to the support** cannot be opened here, and neither can a closed one be
+  reopened: both are done in the cabinet.
+- **Orders, returns and cancellations** of monomarket stay in its cabinet.
+- **When a buyer asks you to erase his data**, look here too. The support may write his name or
+  phone in a request, and the contact is the support, so nothing leads from the buyer to that
+  conversation. Search the conversations for the number of his order and for his phone, and
+  delete those you find.

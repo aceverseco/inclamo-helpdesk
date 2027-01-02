@@ -49,9 +49,11 @@ module Inclamo
         end
 
         # When to go on after a Throttled: at the time the platform named, or a
-        # little later, and in the next minute where nobody named one.
+        # little later, and in the next minute where nobody named one. The calls
+        # of a minute come back at once for every shop, those of a method for each
+        # at its own time.
         def after_throttled(error)
-          named = error.retry_after unless error.is_a?(Error::OverBudget)
+          named = error.retry_after unless error.instance_of?(Error::OverBudget)
           return Time.current + [named * rand(1.0..(1 + JITTER)), 1].max if named
 
           Time.current.beginning_of_minute + 1.minute + rand(0.0..NEXT_MINUTE_SPREAD)
