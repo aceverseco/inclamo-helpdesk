@@ -763,13 +763,13 @@ en:
       letters:
         new_person:
           subject: Finish creating your Inclamo Helpdesk account
-          text: "Open this link and choose a password. If you did not ask for an account, ignore this letter: nothing was created."
+          text: "Open this link, enter your name and choose a password. The link works for 24 hours. If you did not ask for an account, ignore this email: nothing was created."
         person_with_user:
           subject: Finish creating your Inclamo Helpdesk account
-          text: "You already sign in to Inclamo Helpdesk with this e-mail. To get an account of your own, open this link and press the button. You will sign in with the password you have. If you did not ask for an account, ignore this letter: nothing was created."
+          text: "You already use Inclamo Helpdesk with this email. To get an account of your own, open this link and press the button. You will sign in the same way as now. If you did not ask for an account, ignore this email: nothing was created."
         known_person:
           subject: You already have an Inclamo Helpdesk account
-          text: "Somebody asked for a new account with this e-mail. You already have one: sign in here. Forgot the password? Set a new one on the same page."
+          text: "Someone tried to create a new account with this email. You already have one: sign in with the link below. Forgot your password? You can set a new one on the same page."
     # A person moves to another e-mail address (Inclamo::ChangedAddress,
     # capability changed-address): the page its letter's link opens where they
     # are not signed in, and why a change is refused.

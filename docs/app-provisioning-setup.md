@@ -1663,11 +1663,11 @@ the letter says is for the owner of the mailbox alone:
   that makes or changes anything;
 - a user who has confirmed the address and has none, such as an invited colleague or one
   whose account you deleted, gets a link that makes one, and the word that they sign in
-  with the password they have;
+  the same way as now;
 - anybody else gets such a link too. So does a person who was invited here and has not
   answered: whoever invited them does not keep them from an account of their own.
 
-A link works for 24 hours, and once.
+A link works for 24 hours, which the letter to a new person says, and once.
 
 Until the link is used there is no user, no account and nothing in the database,
 only what the person gave, in Redis. Opening it makes nothing, so a mail service

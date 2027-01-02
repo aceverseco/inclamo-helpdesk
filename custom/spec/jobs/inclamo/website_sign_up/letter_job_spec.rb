@@ -67,7 +67,7 @@ RSpec.describe Inclamo::WebsiteSignUp::LetterJob, type: :request do
       before = users.map { |user| stored(user) }
 
       expect_outcome('letter_to_user') { expect(answer).to eq(new_person) }
-      expect(text_of(letters.sole)).to start_with('You already sign in to Inclamo Helpdesk with this e-mail.')
+      expect(text_of(letters.sole)).to start_with('You already use Inclamo Helpdesk with this email.')
       expect(Inclamo::WebsiteSignUp::Registration.of_link(secret_of(link_in(letters.sole)))).to have_attributes(email: email)
       expect_outcome('letter_to_user') { answer('sam@example.test') }
 

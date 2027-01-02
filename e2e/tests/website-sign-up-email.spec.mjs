@@ -354,7 +354,7 @@ test.describe('A user without an account of their own needs the button only', ()
 
     await askForLetter(page, colleague.email, website('colleague'));
     const letter = await signUpLetter(colleague.email);
-    expect(letter.text).toContain('You will sign in with the password you have.');
+    expect(letter.text).toContain('You will sign in the same way as now.');
     await openLink(page, linkIn(letter), colleague.email, { user: true });
     await expect(page.locator('input[name="sign_up[website]"]')).toHaveValue(`https://${website('colleague')}`);
     await expect(page.locator('#sign-up-terms')).toHaveText('By pressing “Create account” you accept the terms and the privacy policy.');
@@ -423,7 +423,7 @@ test.describe('The answer does not tell who is known', () => {
     linkIn(await signUpLetter(nobody));
     const letter = await signUpLetter(email);
     expect(letter.subject).toBe(LETTER.known);
-    expect(letter.text).toContain('You already have one: sign in here.');
+    expect(letter.text).toContain('You already have one: sign in with the link below.');
     expect(pathIn(letter)).toBe('/app/login?locale=en');
     expect(await accountsOf(email, password('known-store'))).toEqual([[store.accountId, 'administrator']]);
   });

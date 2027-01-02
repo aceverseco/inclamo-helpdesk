@@ -416,7 +416,7 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
     it 'gets a letter with a link whose page asks for neither a name nor a password' do
       link = link_for(website: 'Example.com/shop')
 
-      expect(letters.sole.body.decoded).to start_with('You already sign in to Inclamo Helpdesk with this e-mail.')
+      expect(letters.sole.body.decoded).to start_with('You already use Inclamo Helpdesk with this email.')
       expect { open_link(link) }.not_to(change { made })
 
       expect(response).to have_http_status(:ok)
