@@ -72,7 +72,7 @@ describe('adding a person', () => {
 
   it.each([
     [402, 'The account is full.'],
-    [503, 'Nobody was invited: no mail can leave.'],
+    [503, 'No invitation was sent: no mail can leave.'],
   ])('who is refused keeps the dialog open with the reason, as before (%i)', async (status, reason) => {
     AgentAPI.create.mockRejectedValue(refusal(status, reason));
 

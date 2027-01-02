@@ -1066,7 +1066,7 @@ letters go through the mail server of the installation. Each time somebody is as
 counts as one of the [letters the account may send in a day](#letters-per-account);
 over that number the administrator is told so, and nobody is asked. The same holds
 while the web process has no `SMTP_ADDRESS` or no `MAILER_SENDER_EMAIL` that reads as an
-address: the administrator is told that nobody was invited because mail is not set up,
+address: the administrator is told that no invitation was sent because mail is not set up,
 with `503`, and a line goes to the operator's chat, once a day. Whether the server works
 is not tried at that moment. A person who joined this way and has no account of their own
 can make one on the [sign-up page](#sign-up-on-the-website).

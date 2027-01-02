@@ -102,7 +102,7 @@ RSpec.describe 'The invitations of an account', type: :request do
 
     with_modified_env(SMTP_ADDRESS: nil) { expect(send_again(id)).to have_http_status(:service_unavailable) }
 
-    expect(response.parsed_body['error']).to start_with('Nobody was invited: this helpdesk cannot send email')
+    expect(response.parsed_body['error']).to start_with('No invitation was sent: this helpdesk cannot send email')
     expect(waiting(account, by: admin).sole['id']).to eq(id)
     expect(open_invitation(link)).to have_http_status(:ok)
   end

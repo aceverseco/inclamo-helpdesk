@@ -129,7 +129,8 @@ RSpec.describe 'Adding a person to an account', type: :request do
   # The settings alone are read: no mail server is asked while a person waits.
   describe 'where no mail can leave the helpdesk' do
     let(:refused) do
-      { 'error' => 'Nobody was invited: this helpdesk cannot send email, because mail is not set up in it. Tell the person who runs the helpdesk.' }
+      { 'error' => 'No invitation was sent: this helpdesk cannot send email, because mail is not set up in it. ' \
+                   'Tell the person who runs the helpdesk.' }
     end
 
     before { allow(Rails.logger).to receive(:info).and_call_original }
@@ -161,7 +162,8 @@ RSpec.describe 'Adding a person to an account', type: :request do
       without_mail(ALERT_WEBHOOK_URL: nil, SMTP_ADDRESS: nil) { add_agent(own, merchant.email) }
 
       expect(response.parsed_body['error'])
-        .to eq('Нікого не запрошено: хелпдеск не може надсилати листи, бо в ньому не налаштовано пошту. Повідомте того, хто відповідає за хелпдеск.')
+        .to eq('Запрошення не надіслано: хелпдеск не може надсилати листи, бо в ньому не налаштовано пошту. ' \
+               'Повідомте того, хто відповідає за хелпдеск.')
       expect(own.reload.emails_sent_today).to eq(0)
     end
 

@@ -787,8 +787,9 @@ en:
       # The same whatever came of the request: an email that goes now, one that waits
       # for its mailbox's next free time, or an invitation that waits already.
       sent: This person is invited. They appear in the list after they accept.
-      # No mail can leave the installation (Inclamo::Invitation::NoMail).
-      no_mail: "Nobody was invited: this helpdesk cannot send email, because mail is not set up in it. Tell the person who runs the helpdesk."
+      # No mail can leave the installation (Inclamo::Invitation::NoMail). Said of an
+      # invitation that is sent again too: the earlier one stands then.
+      no_mail: "No invitation was sent: this helpdesk cannot send email, because mail is not set up in it. Tell the person who runs the helpdesk."
       forbidden: Only an administrator can manage invitations.
       name_is_theirs: This person is also a user of another account, so only they can change their name. You can change their role and status.
       title: Invitation to an account
