@@ -89,11 +89,14 @@ RSpec.describe Inclamo::WebsiteAgentPage do
       expect([nil, 'paused', 'starting', 'answers'].map { |state| facts(state)[:status] }.uniq).to eq(['no_article'])
     end
 
-    it 'comes with the moment the app goes on and what is used of the month, as the app says them' do
+    it 'comes with the moment the app goes on, whose limit it waits for and what is used of the month, as the app says them' do
       allowance = { tickets: { used: 50, of: 50 }, voice_minutes: { used: 7, of: 30 } }
-      expect(facts(agent: { state: 'paused', until: '2027-02-01T00:00:00Z' }, allowance: allowance))
-        .to include(paused_until: '2027-02-01T00:00:00Z', allowance: allowance)
-      expect(facts).to include(paused_until: nil, allowance: nil)
+      paused = { state: 'paused', until: '2027-02-01T00:00:00Z' }
+      expect(facts(agent: { **paused, paused_by: 'account' }, allowance: allowance))
+        .to include(paused_until: '2027-02-01T00:00:00Z', paused_by: 'account', allowance: allowance)
+      # An answer that was kept before the limit was named.
+      expect(facts(agent: paused)).to include(paused_until: '2027-02-01T00:00:00Z', paused_by: nil)
+      expect(facts).to include(paused_until: nil, paused_by: nil, allowance: nil)
     end
   end
 

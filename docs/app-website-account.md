@@ -294,6 +294,18 @@ The answer has the words for what came, and two parts more:
 - `until` is null but with `paused`. Used voice minutes alone are seen in `allowance`.
 - A failure to read `agent` or `allowance` leaves that part out and stops nothing else. An answer without both means an app
   that does not know them.
+- `paused_by`, optional and only with `paused`, stands beside `until` and says whose limit the pause comes from, so that the
+  page tells an administrator what goes on meanwhile. When both are true it is `everyone`. Absent, null or a value the
+  helpdesk does not know: the page says that the free AI is used up until that day, and no more.
+
+| `paused_by` | Means |
+| --- | --- |
+| `account` | The account's own tickets of the month are used: the agent goes on in the conversations it has begun, and new ones go to the team |
+| `everyone` | The one limit of all free accounts is reached: the agent answers nobody |
+
+```json
+"agent": { "state": "paused", "until": "2027-02-01T00:00:00Z", "paused_by": "account" }
+```
 
 ### Part 2. The pages of the site, app to helpdesk
 

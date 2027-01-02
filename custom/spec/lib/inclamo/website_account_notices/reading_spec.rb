@@ -176,13 +176,21 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Reading do
     it 'are read as the app says them, each by itself' do
       until_then = Time.utc(2027, 2, 1)
       of = said(agent: { state: 'paused', until: '2027-02-01T02:00:00+02:00' }, allowance: { **month, until: '2027-02-01T00:00:00Z' })
-      expect([of.agent, of.allowance]).to eq([{ state: 'paused', until: until_then }, month])
+      expect([of.agent, of.allowance]).to eq([{ state: 'paused', until: until_then, paused_by: nil }, month])
 
       %w[off starting answers].each do |state|
-        expect(said(agent: { state: state, until: nil }).agent).to eq(state: state, until: nil)
+        expect(said(agent: { state: state, until: nil, paused_by: 'account' }).agent).to eq(state: state, until: nil, paused_by: nil)
       end
       expect(said(agent: { state: 'answers' }).allowance).to be_nil
       expect(said(allowance: month).agent).to be_nil
+    end
+
+    it 'tell whose limit a pause comes from, and a pause that names none or an unknown one is read all the same' do
+      { 'account' => 'account', 'everyone' => 'everyone', 'somebody' => nil, nil => nil, 7 => nil, ['account'] => nil }.each do |limit, read|
+        pause = said(agent: { state: 'paused', until: '2027-02-01T00:00:00Z', paused_by: limit })
+        expect(pause.agent).to eq(state: 'paused', until: Time.utc(2027, 2, 1), paused_by: read), limit.inspect
+      end
+      expect(said(agent: { state: 'paused', until: nil, paused_by: 'account' }).agent).to be_nil
     end
 
     it 'are none where the app does not say them, or not in words of the contract' do
