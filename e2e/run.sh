@@ -31,6 +31,9 @@
 # The operator's commands about website accounts are run for the tests by a small
 # server in the helpdesk's image, which also takes the lines for the operator's
 # chat (e2e/operator/server.mjs).
+# E2E_PART=store runs only the files that take the development store, and
+# E2E_PART=no-store the others, which need none of the credentials above
+# (playwright.config.mjs). Without it every file runs.
 # E2E_KEEP=1 leaves the stack running afterwards; E2E_OUTPUT is where reports go.
 set -eu
 
@@ -39,9 +42,11 @@ project=${E2E_PROJECT:-inclamo-e2e}
 output=${E2E_OUTPUT:-"$root/e2e/output"}
 stack_env="$root/e2e/.stack.env"
 : "${HELPDESK_IMAGE:?set HELPDESK_IMAGE to the image under test}"
-for name in E2E_OTHER_SHOP_DOMAIN SHOPIFY_BENCH_DOMAIN SHOPIFY_BENCH_CLIENT_ID SHOPIFY_BENCH_CLIENT_SECRET SHOPIFY_SEEDER_DOMAIN SHOPIFY_SEEDER_CLIENT_ID SHOPIFY_SEEDER_CLIENT_SECRET; do
-  eval ": \"\${$name:?$name is not set}\""
-done
+if [ "${E2E_PART:-}" != no-store ]; then
+  for name in E2E_OTHER_SHOP_DOMAIN SHOPIFY_BENCH_DOMAIN SHOPIFY_BENCH_CLIENT_ID SHOPIFY_BENCH_CLIENT_SECRET SHOPIFY_SEEDER_DOMAIN SHOPIFY_SEEDER_CLIENT_ID SHOPIFY_SEEDER_CLIENT_SECRET; do
+    eval ": \"\${$name:?$name is not set}\""
+  done
+fi
 
 random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 
@@ -128,7 +133,7 @@ docker run --rm --ipc=host --network "${project}_default" \
   -e SHOPIFY_SEEDER_DOMAIN -e SHOPIFY_SEEDER_CLIENT_ID -e SHOPIFY_SEEDER_CLIENT_SECRET \
   -e SHOPIFY_LIMITED_DOMAIN -e SHOPIFY_LIMITED_CLIENT_ID -e SHOPIFY_LIMITED_CLIENT_SECRET \
   -e HELPDESK_URL=http://rails:3000 -e E2E_PROXY_URL=http://shopify-proxy:8080 -e E2E_AGENT_URL=http://stand-in-agent:8090 -e E2E_APP_URL=http://stand-in-app:8091 -e E2E_UNPROVISIONED_URL=http://rails-unprovisioned:3000 -e E2E_TIKTOK_URL=http://stand-in-tiktok:8092 -e E2E_META_URL=http://stand-in-meta:8093 -e E2E_OPERATOR_URL=http://operator:8094 -e E2E_GOOGLE_URL=http://stand-in-google:8094 -e E2E_GOOGLE_HELPDESK_URL=http://rails-google:3000 -e E2E_CAPTCHA_URL=http://stand-in-captcha:8095 -e E2E_SIGN_UP_URL=http://rails-sign-up:3000 -e E2E_MAIL_URL=http://mail:8025 -e E2E_ACCOUNT_ID="$account" \
-  -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE \
+  -e E2E_AI_CODE -e E2E_AI_REFUSED_CODE -e E2E_PART \
   -e E2E_OUTPUT=/out -e E2E_RUN="${E2E_RUN:-r$(date +%m%d%H%M%S)}" -e E2E_OTHER_SHOP_DOMAIN -e CI="${CI:-}" \
   -v "$root":/repo:ro -v "$output":/out -w /work \
   "mcr.microsoft.com/playwright:v$playwright-noble" sh -c '
