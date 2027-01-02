@@ -178,8 +178,10 @@ test('Store starts refusing after it was connected', async ({ page }) => {
   await admin.disconnect();
   await admin.connect(bench());
   const inbox = await admin.inbox();
-  const asked = await admin.conversation(inbox, { name: 'Refused Example', email: 'refused.example.e2e@example.com' });
+  // Before the conversation is made: a new conversation has its customer
+  // looked up in the background, and the panel reuses that answer for a minute.
   await proxy.rule({ match: { operation: 'customers_search' }, effect: 'patch', value: { patch: 'customers_denied' } });
+  const asked = await admin.conversation(inbox, { name: 'Refused Example', email: 'refused.example.e2e@example.com' });
   await signIn(page, users.admin);
   const section = await openOrders(page, account, asked.id);
 

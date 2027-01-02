@@ -107,9 +107,11 @@ test.describe('The customer is matched by email, then phone, never by guess', ()
 
   test('Two customers with the same phone', async ({ page }) => {
     // A store keeps phone numbers unique, so a second customer with the same
-    // number is put into the store's answer by the proxy.
-    const conversation = await conversationFor({ phone: noah.phone });
+    // number is put into the store's answer by the proxy. Before the
+    // conversation is made: a new conversation has its customer looked up in
+    // the background, and the panel reuses that answer for a minute.
     await proxy.rule({ match: { operation: 'customers_search' }, effect: 'patch', value: { patch: 'second_customer' } });
+    const conversation = await conversationFor({ phone: noah.phone });
     await signIn(page, users.agent);
     const section = await openOrders(page, account, conversation.id);
 
