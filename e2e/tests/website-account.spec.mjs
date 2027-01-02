@@ -61,9 +61,10 @@ const invite = (site, email) => site.account.post('/agents', { email, name: 'E2E
 const roles = async api => Object.fromEntries((await api.accounts()).map(account => [account.id, account.role]));
 const profileStatus = async headers => (await fetch(`${helpdesk}/api/v1/profile`, { headers })).status;
 
-// Whoever is refused is told what to do in the helpdesk, and nothing of Shopify.
+// Whoever is refused is told the limit and what to do in the helpdesk, and nothing of Shopify.
 function expectRefusedWithoutShopify(answer) {
   expect(answer.status).toBe(402);
+  expect(answer.body.error).toMatch(/до 5 користувачів/);
   expect(answer.body.error).toMatch(/спершу видаліть/);
   expect(answer.body.error).not.toMatch(/shopify/i);
 }
