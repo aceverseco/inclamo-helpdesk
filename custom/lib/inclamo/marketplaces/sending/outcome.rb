@@ -155,10 +155,10 @@ module Inclamo
 
         def words(reason, sent, total)
           partly = sent.positive? && sent < total
-          return (reason || NotSent.new(:not_arrived, platform: title)).sentence(locale, zone: zone) unless partly
-          return reason.sentence(locale, rest: true, zone: zone) if FINAL.include?(reason&.code)
+          return (reason || NotSent.new(:not_arrived, platform: title)).sentence(locale, zone: zone, on: @adapter) unless partly
+          return reason.sentence(locale, rest: true, zone: zone, on: @adapter) if FINAL.include?(reason&.code)
 
-          NotSent.new(:partly, platform: title, sent: sent, total: total, because: reason).sentence(locale, zone: zone)
+          NotSent.new(:partly, platform: title, sent: sent, total: total, because: reason).sentence(locale, zone: zone, on: @adapter)
         end
 
         def title

@@ -10,7 +10,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Rozetka do
   include_context 'with a shop on Rozetka'
 
   let(:orders) { described_class.feeds(connection).first }
-  let(:items) { described_class.feeds(connection).last }
+  let(:items) { described_class.feeds(connection).second }
   # Three hours before now, on Rozetka's clock.
   let(:place) { '2026-12-28 09:00:00' }
 
@@ -68,7 +68,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Rozetka do
 
   describe '#list' do
     it 'reads both message types every minute' do
-      expect(described_class.feeds(connection).map { |feed| [feed.key, feed.seconds] }).to eq([['orders', 60], ['items', 60]])
+      expect(described_class.feeds(connection).reject(&:public).map { |feed| [feed.key, feed.seconds] }).to eq([['orders', 60], ['items', 60]])
     end
 
     it 'asks for the latest changed chats of its type with their messages, from a day before the last reading' do

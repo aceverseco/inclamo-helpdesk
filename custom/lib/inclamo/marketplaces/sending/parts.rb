@@ -109,6 +109,7 @@ module Inclamo
         # The platform has the part. It may have been read back before the answer
         # came: what was read is the later word.
         def arrived!(key, delivery)
+          learn_author!(key, delivery)
           Outcome.locking(@thread) do
             key.reload
             name = delivery.external_id.to_s.presence
@@ -117,6 +118,15 @@ module Inclamo
             known = name && key.external_id == name ? Inclamo::MarketplaceMessageKey::SHOWN : key.known_by
             key.update!(kind: 'sent', external_id: key.external_id || unused(name), known_by: known, **said)
             outcome.known!
+          end
+        end
+
+        # The reply comes again before long: until then there is nothing Settle
+        # could find out. What of it has not left is laid out anew.
+        def come_later!
+          transaction do
+            of_message.laid_out.delete_all
+            of_message.pending.update_all(check_at: nil) # rubocop:disable Rails/SkipsModelValidations
           end
         end
 
@@ -156,6 +166,12 @@ module Inclamo
           known.first.part == prints.size && known.all? { |key| key.fingerprint == prints[prints.size - key.part] }
         end
 
+        # By the time the part left: another key of the shop may have been entered
+        # since. Not in the dialog's lock, as the shop's row is never locked behind it.
+        def learn_author!(key, delivery)
+          Authors.new(@thread.connection).learn!(delivery, key.reload.created_at)
+        end
+
         # A reading during the request took this message for an earlier part of the
         # same words that nobody had answered for. The platform knows better, and
         # that part is looked for again.
@@ -165,9 +181,13 @@ module Inclamo
           Outcome.new(@thread, other.chatwoot_message_id, @adapter).open_again!
         end
 
-        # Two messages the platform gives one name are a name we do not know.
+        # Two messages the platform gives one name are a name we do not know. One
+        # that a reading during the request could not file yet is this one.
         def unused(name)
-          name unless name.nil? || @thread.message_keys.exists?(external_id: name)
+          return if name.nil?
+
+          @thread.message_keys.tried.where(external_id: name).delete_all
+          name unless @thread.message_keys.exists?(external_id: name)
         end
       end
     end

@@ -21,6 +21,13 @@ RSpec.describe Inclamo::Marketplaces::Pace do
     expect(most).to be_between(62, 66)
   end
 
+  it 'begins a list of many shops at any time of its first interval' do
+    least, most = between { described_class.first_turn(feed) }
+
+    expect(least).to be_between(0, 5)
+    expect(most).to be_between(55, 60)
+  end
+
   it 'doubles the wait with each failure up to fifteen minutes, and spreads it only downwards' do
     longest = [120, 240, 480, 900, 900, 900]
 
@@ -60,6 +67,11 @@ RSpec.describe Inclamo::Marketplaces::Pace do
       expect(after(errors::Throttled.new(retry_after: 3600))).to match([be_between(3600, 3640), be_between(3900, 3960)])
       expect(after(errors::EgressBlocked.new(retry_after: 1200)).first).to be >= 1200
       expect(after(errors::Throttled.new(retry_after: 0)).first).to be >= 1
+    end
+
+    # A method's calls come back one after another, and not with the minute.
+    it 'goes on when the first call of a method is a minute old' do
+      expect(after(errors::MethodOverBudget.new(retry_after: 4))).to match([be_between(4, 4.1), be_between(4.3, 4.4)])
     end
 
     it 'goes on in the next minute where it named nothing or the budget is used up, not all at once' do

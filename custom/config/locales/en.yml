@@ -298,6 +298,9 @@ en:
           chat: "Chat: read and write"
         rozetka:
           messages: Messages with buyers
+          questions_and_reviews: Products and reviews
+        epicentr:
+          other: Orders and their comments
       # The fields of the form, as a refusal names them.
       fields:
         name: Shop name
@@ -339,6 +342,59 @@ en:
         another_shop: "This key belongs to another shop. The earlier key stays in use. To add that shop, press \"Connect a shop\"."
         encryption_missing: Encryption must be configured on this helpdesk before a shop can be connected. Ask its operator.
         field_missing: "Fill in \"%{field}\"."
+        day_impossible: Enter a day after today. A key lives %{days} days at most.
+      # A platform's own words, where the common ones do not fit it, in the
+      # account's language: how people write its name there, for where it stands
+      # alone or begins a sentence; the contact and the first line of its
+      # conversations (see `opening` above), a line about what happened there, why
+      # its key was not taken (`errors` above), and why a reply did not leave
+      # (`replies` below).
+      platforms:
+        epicentr:
+          title: Epicentr
+          contact: Epicentr operator
+          opening: "Comments on order %{subject}. An operator of Epicentr's call centre is on the other side. The buyer does not see this conversation."
+          errors:
+            right_missing: The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do.
+        monomarket:
+          title: monomarket
+          contact: monomarket support
+          opening: A request in monomarket's support. Its employee writes here, and the buyer does not see this conversation.
+          closed: monomarket closed this request.
+          errors:
+            right_missing: monomarket does not let this key read support requests. Make a new key in the cabinet and enter it here.
+          replies:
+            closed: This request is closed. It can be reopened only in the monomarket cabinet, within 14 days.
+            text_required: monomarket needs a text beside a file. Nothing was sent.
+      # Why an answer everybody would read did not leave
+      # (Inclamo::Marketplaces::PublicAnswers), by its code.
+      public_texts:
+        errors:
+          not_found: This is not available to you. Refresh the list.
+          invalid_kind: Choose questions, product reviews or shop reviews.
+          invalid_cursor: The list cannot be continued from here. Refresh it.
+          invalid_operation: Open the text again and send the answer from there.
+          text_empty: Write an answer first.
+          text_too_long: The answer is longer than %{limit} characters. Shorten it.
+          text_variables: The answer has a variable in curly braces. Variables are not filled in here, because everybody will see the answer. Write the words themselves.
+          text_email: "The answer has an email address, and %{platform} does not allow contacts. Remove it."
+          text_phone: "The answer has a phone number, and %{platform} does not allow contacts. Remove it."
+          text_link: "The answer has the web address \"%{fragment}\", and %{platform} does not allow links. Remove it."
+          text_order: The answer has an order number, and everybody would see it. Remove it.
+          changed: This has changed since you opened it. Read it again, and publish your answer if it is still needed.
+          unconfirmed: "%{platform} did not confirm the last answer. We are checking whether it arrived. Do not send it again."
+          unpublished: "%{platform} has not published this text, so it cannot be answered yet."
+          no_text: This review has no text, so it cannot be answered.
+          answered: This review already has an answer, and there can be only one.
+          cabinet: "Change this answer in the %{platform} cabinet."
+          gone: "This text is no longer on %{platform}. Nothing was published."
+          not_connected: This shop is not connected, so nothing was published. An administrator can connect it under Settings, Marketplaces.
+          no_right: "The shop's key may not answer questions and reviews. Nothing was published. An administrator can enter a key of a role that works with products and reviews."
+          refused: "%{platform} did not take the answer: %{reason}"
+          refused_silently: "%{platform} did not take the answer and did not say why."
+          over_budget: "The helpdesk has used up its requests to %{platform} for this minute. Nothing was published. Try again in a minute."
+          slow_down: "%{platform} asks for fewer requests. Nothing was published. Try again in a few minutes."
+          no_answer: "%{platform} does not answer. Nothing was published. Try again in a few minutes."
       # Why a reply did not leave, or did not arrive (Inclamo::Marketplaces::
       # NotSent): stored on the message as its error, in the account's language.
       # The names are the codes; `marketplace` stands in where no name is known,
@@ -348,7 +404,7 @@ en:
         not_connected: The shop is not connected, so the reply was not sent. An administrator can connect it in Settings, Marketplaces.
         no_right: "The key may not send messages. Open \"%{right}\" in the %{platform} cabinet."
         role_without_right: "The role of the key may not send messages. An administrator can make a key for a role that has \"%{right}\" in the %{platform} cabinet and enter it in Settings, Marketplaces."
-        no_right_unnamed: "%{platform} does not let this shop send messages. Check in the %{platform} cabinet what is allowed."
+        no_right_unnamed: "%{platform} does not let this shop send messages. Check in the seller's cabinet what is allowed."
         application_refused: "%{platform} does not accept this helpdesk's application, so the reply was not sent. Tell the helpdesk's operator."
         not_allowed: "%{platform} does not allow \"%{fragment}\". Change the text and send it again."
         too_long: "%{platform} takes only one message of up to %{limit} characters. Make the text shorter and send it again."
@@ -367,6 +423,7 @@ en:
         too_many_files: "Files in one reply on %{platform}: %{limit} at most. Nothing was sent."
         slow_down: "%{platform} asks us to slow down, so the reply was not sent. Send it again in a minute."
         slow_down_longer: "%{platform} asks us to slow down, so the reply was not sent. Send it again in %{minutes} min."
+        over_budget: "The helpdesk has used up the requests %{platform} takes in a minute, so the reply was not sent. Send it again in a minute."
         address_blocked: "%{platform} takes no requests from this server until %{time}. The reply was not sent. Send it again after that."
         no_answer: "%{platform} does not answer, so the reply was not sent. Send it again in a few minutes."
         refused: "%{platform} refused the reply: %{reason}"
@@ -385,6 +442,7 @@ en:
         chat_off: Chat is switched off in this shop's settings on Prom, so the reply was not sent. Switch it on there and send again.
         closed: "The dialog is closed on %{platform}."
         no_dialog: "This dialog is not found on %{platform}, so the reply was not sent."
+        order_not_found: "This order is not found on %{platform}, so the reply was not sent."
         not_built: "Replies do not leave for %{platform} from here yet, so this one was not sent. Answer in the marketplace's own cabinet."
         unexpected: "The reply could not be sent to %{platform}. Send it again in a minute."
         other: "%{platform} does not take this reply as it is, so it was not sent. Change it and send it again."
@@ -409,6 +467,7 @@ en:
           too_many_files: "Files in one reply on %{platform}: %{limit} at most."
           slow_down: "%{platform} asks us to slow down. Wait a minute."
           slow_down_longer: "%{platform} asks us to slow down. Wait %{minutes} min."
+          over_budget: "The helpdesk has used up the requests %{platform} takes in a minute. Wait a minute."
           address_blocked: "%{platform} takes no requests from this server until %{time}."
           no_answer: "%{platform} does not answer. Wait a few minutes."
           not_arrived: "The rest of the reply is not in the dialog on %{platform}."
@@ -416,6 +475,7 @@ en:
           not_read: "We could not read the dialog on %{platform}, so the rest of the AI agent's reply was not sent."
           chat_off: Chat is switched off in this shop's settings on Prom. Switch it on there.
           no_dialog: "This dialog is not found on %{platform} any more."
+          order_not_found: "This order is not found on %{platform} any more."
           not_built: "Replies do not leave for %{platform} from here yet. Answer in the marketplace's own cabinet."
           unexpected: "The rest of the reply could not be sent to %{platform}."
           other: "%{platform} does not take the rest of this reply as it is."

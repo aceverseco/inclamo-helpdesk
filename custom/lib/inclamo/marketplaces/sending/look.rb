@@ -40,7 +40,11 @@ module Inclamo
           refuse(:not_connected) if filed.nil?
           raise not_read(keys) if filed == :more && keys.any?
 
-          refuse(:answered_already) if answered?(messages, message)
+          answers = answers(messages, message)
+          refuse(:answered_already) if answers.any?(&:from_shop?)
+          raise not_read(keys) if answers.any?
+        rescue Error::MethodOverBudget
+          raise # Nobody was asked, and nothing speaks against the reply.
         rescue Error::Unauthorized, Error::Throttled => e
           raise NotSent.for(e, @adapter)
         rescue Error => e
@@ -76,9 +80,13 @@ module Inclamo
           NotSent.new(keys.any? ? :unknown : :not_read, platform: @adapter.title)
         end
 
+        # A message without a time was written after the erasure if it came in here
+        # after it.
         def unerased(messages)
-          erased_at = @thread.erased_at
-          erased_at ? messages.select { |one| one.written_at && one.written_at > erased_at } : messages
+          erased_at = @thread.erased_at || (return messages)
+          undated = @thread.message_keys.where(external_id: messages.select(&:undated).map(&:external_id))
+          later = undated.where.not(created_at: ..erased_at).pluck(:external_id).to_set
+          messages.select { |one| later.include?(one.external_id) || (one.written_at && one.written_at > erased_at) }
         end
 
         # With a record of its own: a filing that is undone leaves its changes on
@@ -90,25 +98,47 @@ module Inclamo
           raise not_read(keys)
         end
 
-        # What the AI agent's service had not seen when it wrote: a message of the
-        # shop, not one of ours, that is not older than the question and did not
-        # come in here before the reply did.
-        def answered?(messages, reply)
-          asked_at = asked_at(reply).to_i
-          answers = messages.select { |one| one.from_shop? && one.written_at && one.written_at.to_i >= asked_at }
+        # What the AI agent's service had not seen when it wrote: messages of the
+        # shop, not ours, that are not older than the question and did not come in
+        # here before the reply did.
+        def answers(messages, reply)
+          asked_at = asked_at(messages, reply)
+          answers = Authors.new(@thread.connection).told(messages).select { |one| shops?(one) && !older?(one, asked_at) }
           keys = @thread.message_keys.where(external_id: answers.map(&:external_id)).index_by(&:external_id)
-          answers.any? { |one| news?(keys[one.external_id], reply) }
+          answers.select { |one| news?(keys[one.external_id], reply) }
         end
 
+        # Also one that cannot be read: that the shop wrote is known then, and what
+        # it wrote is not.
+        def shops?(message)
+          message.from_shop? || (message.unreadable && message.author == :shop)
+        end
+
+        # Only times the platform has given for both tell it. The place of a message
+        # without one, or the moment we read it at, says nothing of that: then it
+        # counts by when it came in here alone.
+        def older?(message, asked_at)
+          asked_at.present? && !message.undated && message.written_at.to_i < asked_at.to_i
+        end
+
+        # One that is still tried to be filed is new, however long it has been. One
+        # of the past was left out when the conversation began. One that is gone has
+        # no message here either, and only its key tells since when it was known.
         def news?(key, reply)
-          return true if key.nil?
+          return true if key.nil? || key.tried?
+          return false if key.sent? || key.reason == 'past'
 
-          !key.sent? && (key.chatwoot_message_id.nil? || key.chatwoot_message_id > reply.id)
+          key.chatwoot_message_id ? key.chatwoot_message_id > reply.id : key.created_at > reply.created_at
         end
 
-        def asked_at(reply)
+        # The time of the last question before the reply, by the platform's clock
+        # where it shows the question, or nil where it tells none.
+        def asked_at(messages, reply)
           before = Message.unscoped.where(conversation_id: reply.conversation_id, message_type: :incoming).where(id: ...reply.id)
-          before.maximum(:created_at) || reply.conversation.created_at
+          question = before.order(:created_at, :id).last || (return reply.conversation.created_at)
+          name = @thread.message_keys.received.where(chatwoot_message_id: question.id).pick(:external_id)
+          shown = messages.find { |one| one.external_id == name } || (return question.created_at)
+          shown.written_at unless shown.undated
         end
       end
     end

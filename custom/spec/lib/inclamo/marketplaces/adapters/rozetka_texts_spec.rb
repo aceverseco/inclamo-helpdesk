@@ -107,7 +107,7 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Rozetka do
 
     expect(said.call(4, 'en')).to eq('Rozetka blocked this reply: the automatic check did not let it through. Write a new text.')
     expect(said.call(2, 'en')).to eq('Rozetka blocked this reply: a moderator did not let it through. Write a new text.')
-    expect(said.call(4, 'uk')).to eq('Rozetka заблокував текст цієї відповіді: його не пропустила автоматична перевірка. Напишіть новий текст.')
-    expect(said.call(2, 'uk')).to eq('Rozetka заблокував текст цієї відповіді: модератор його не пропустив. Напишіть новий текст.')
+    expect(said.call(4, 'uk')).to eq('Текст цієї відповіді заблоковано на Rozetka: його не пропустила автоматична перевірка. Напишіть новий текст.')
+    expect(said.call(2, 'uk')).to eq('Текст цієї відповіді заблоковано на Rozetka: його не пропустив модератор. Напишіть новий текст.')
   end
 end

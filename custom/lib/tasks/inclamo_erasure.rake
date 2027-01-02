@@ -59,5 +59,35 @@ namespace :inclamo do
              "comments from #{times.first} to #{times.last}, under #{one.post.permalink}"
       end
     end
+
+    desc "Delete the helpdesk's copy of the public questions and reviews one buyer wrote on a marketplace. " \
+         "Without anything it lists the shops. Find them: CONNECTION=<number of the shop> NAME='<name>'; " \
+         'then erase: the same with CONFIRM=yes, and with ENTRY=<number> for one of several people of that name'
+    task marketplace_author: :environment do
+      if ENV['CONNECTION'].blank?
+        shops = Inclamo::Erasure::MarketplaceAuthor.shops
+        abort 'No shop has public questions or reviews here.' if shops.empty?
+        shops.each { |shop| puts "CONNECTION=#{shop.id} account #{shop.account_id}, #{shop.platform}, #{shop.name}" }
+        next
+      end
+
+      shop = Inclamo::MarketplaceConnection.find_by(id: ENV.fetch('CONNECTION', nil)) || abort('No such shop. Give its number: CONNECTION=<number>.')
+      name = ENV.fetch('NAME', nil).presence || abort("Give the name as the page shows it: NAME='<name>'.")
+      author = Inclamo::Erasure::MarketplaceAuthor.new(shop, name: name, entry: ENV['ENTRY'].presence)
+
+      found = author.find
+      abort 'Nobody of that name has written here.' if found.empty?
+      if ENV['CONFIRM'] == 'yes'
+        puts "Erased: #{author.erase} question(s) or review(s). They are still on the marketplace itself."
+        next
+      end
+
+      found.each do |one|
+        times = [one.texts.first, one.texts.last].map { |text| text.written_at.utc.iso8601 }
+        puts "ENTRY=#{one.entry.id} #{one.entry.kind}, #{one.texts.first.author_name}, #{one.texts.size} text(s) " \
+             "from #{times.first} to #{times.last}#{", under #{one.entry.subject_url || one.entry.subject_title}" if one.entry.subject_type}"
+      end
+      puts 'Nothing is erased yet. Add CONFIRM=yes, and ENTRY=<number> for one of them: this cannot be undone.'
+    end
   end
 end

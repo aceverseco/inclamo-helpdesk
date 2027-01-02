@@ -10,6 +10,11 @@ module Inclamo
     # process may stop after any line. What was seen and not filed still waits
     # in our table, and what is filed twice over is kept out by its key.
     #
+    # What everybody reads of the shop comes last, in the time that is left
+    # (PublicReading): it is no message to the shop and keeps none waiting. Its
+    # pages have a part of the minute's calls, and where that is used up only their
+    # own list waits.
+    #
     # One trouble does not stop the rest. A list that fails is asked for again
     # after a longer and longer wait, the other lists keep their times; a dialog
     # that fails has a wait of its own. Only what holds for every call ends the
@@ -30,16 +35,16 @@ module Inclamo
       # What a platform may answer where the shop has no such list.
       NO_SUCH_LIST = [Error::Unauthorized, Error::Forbidden, Error::NotFound, Error::Refused].freeze
 
-      # Nothing happens while another worker is at the shop. The lock only saves
-      # work, and lasts longer than a reading can: the calls end TIME_LIMIT after
-      # the first, or with the last one, and the files of the dialog that is then
-      # filed have a limit of their own (Filing::Files). Should it end before the
-      # reading does all the same, two at once lose nothing and file nothing
-      # twice.
+      # Nothing is read while another worker is at the shop (.not_yet). The lock
+      # only saves work, and lasts longer than a reading can: the calls end
+      # TIME_LIMIT after the first, or with the last one, and the files of the
+      # dialog that is then filed have a limit of their own (Filing::Files).
+      # Should it end before the reading does all the same, two at once lose
+      # nothing and file nothing twice.
       def self.call(connection_id, feed_ids, due_at = Time.current)
         key = "inclamo:marketplace:poll:#{connection_id}"
         owner = SecureRandom.hex(8)
-        return unless ::Redis::Alfred.set(key, owner, nx: true, ex: LOCKED_FOR)
+        return not_yet(feed_ids, due_at) unless ::Redis::Alfred.set(key, owner, nx: true, ex: LOCKED_FOR)
 
         begin
           new(connection_id, feed_ids, due_at).call
@@ -48,6 +53,17 @@ module Inclamo
         end
       end
 
+      # The dispatcher has given these lists their next turn already, and the other
+      # worker may be at other lists, as when public pages take long. So this turn
+      # is made up for by the next dispatcher. A list that was read since it became
+      # due has had it, and one that fails keeps its wait.
+      def self.not_yet(feed_ids, due_at)
+        lists = Inclamo::MarketplaceFeed.where(id: feed_ids, failures: 0).not_read_since(due_at)
+        lists.update_all(next_poll_at: Time.current, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+        nil
+      end
+      private_class_method :not_yet
+
       def initialize(connection_id, feed_ids, due_at)
         @connection_id = connection_id
         @feed_ids = feed_ids
@@ -55,6 +71,7 @@ module Inclamo
         @ends_at = now + TIME_LIMIT
         @brought = {}
         @shown = Set.new
+        @stated = Set.new
         # By the key of a site (#site_of): asked for its list in this reading, gave
         # something, and does not answer at all.
         @asked = Set.new
@@ -67,14 +84,17 @@ module Inclamo
         return unless connected
 
         @connection.add_new_feeds!
+        public_lists, chats = lists.partition { |_row, feed| feed.public }
         ended = catch(:over) do
-          lists.each { |row, feed| list(row, feed) }
+          chats.each { |row, feed| list(row, feed) }
           keep_alive
-          throw :over unless ShopNumber.settle!(@connection, @shown)
+          throw :over unless ShopNumber.settle!(@connection, @shown, @stated)
           waiting.each { |id, site| read(id, site_of(site)) }
-          nil
+          :read
         end
         go_on_at_once if ended == :time && !@held
+        # What the time was not enough for has its turn with the next reading.
+        catch(:over) { public_lists.each { |row, feed| public_list(row, feed) } } if ended == :read
         @connection.note_troubles!
         nil
       end
@@ -95,9 +115,8 @@ module Inclamo
       # The lists this reading is for. One that was read since it became due had
       # its turn in an earlier job of a queue that is behind.
       def lists
-        rows = @connection.feeds.where(id: @feed_ids)
-        rows = rows.where(polled_at: nil).or(rows.where(polled_at: ...@due_at)).index_by(&:key)
-        platform.feeds(@connection).filter_map { |feed| [rows[feed.key], feed] if rows[feed.key] }
+        rows = @connection.feeds.where(id: @feed_ids).not_read_since(@due_at).index_by(&:key)
+        Marketplaces.feeds(@connection).filter_map { |feed| [rows[feed.key], feed] if rows[feed.key] }
       end
 
       def list(row, feed)
@@ -110,12 +129,28 @@ module Inclamo
         loop do
           page = ask(site) { |adapter| adapter.list(feed, cursor: cursor) }
           Listing.new(@connection, row, page, @brought, @shown).write! || throw(:over)
+          @stated.merge(page.threads.filter_map(&:account_id))
           @answered << site
           row.update!(failures: 0, next_poll_at: Pace.poll_again_at(feed)) if row.failures.positive?
           break if page.complete
 
           cursor = page.cursor
         end
+      rescue Error::Throttled => e
+        hold(e)
+      rescue StandardError => e
+        list_failed(row, feed, e)
+      end
+
+      def public_list(row, feed)
+        return if @held
+
+        row.update!(polled_at: Time.current)
+        PublicReading.new(@connection, row, feed).call { |question| ask(nil, purpose: :public, &question) } || throw(:over)
+      rescue Error::OverBudget => e
+        # Public pages have a smaller part of the minute than the chats (Budget), so
+        # only this list waits for the next one.
+        row.update!(next_poll_at: Pace.after_throttled(e))
       rescue Error::Throttled => e
         hold(e)
       rescue StandardError => e
@@ -182,13 +217,34 @@ module Inclamo
         Marketplaces.adapter_class(@connection.platform)
       end
 
-      # The dialogs to be read, as [id, site], those of the sites that answer
-      # first. The dialogs of a site whose list fails and is not asked for this
-      # time wait for the list, and cost no request.
+      # The dialogs to be read, as [id, site, ...], those of the sites that answer
+      # first. The dialogs of a site whose list fails and is not asked
+      # for this time wait for the list, and cost no request. One the platform gives
+      # no time for is a dialog that has just been found, and not behind all it found
+      # before.
       def waiting
         failing = platform.several_sites & @connection.feeds.unanswered.pluck(:key)
         dialogs = @connection.threads.waiting.due.where.not(id: passed_by).where.not(site: failing - @asked.to_a)
-        dialogs.order(:last_message_at, :id).pluck(:id, :site).partition { |_, site| @answered.include?(site_of(site)) }.flatten(1)
+        longest = Inclamo::MarketplaceThread.arel_table[:last_message_at].asc.nulls_first
+        dialogs = in_turn(dialogs.order(longest, :id).pluck(:id, :site, :failures, :seen_marker, :read_marker))
+        answering, others = dialogs.partition { |_, site| @answered.include?(site_of(site)) }
+        answering + untried_first(others)
+      end
+
+      # Of a site that has answered nothing yet, those that could be read so far. One
+      # that fails each time would be taken for the silence of the whole site (#read),
+      # and the others would not be asked for as long as the list does not come.
+      def untried_first(dialogs)
+        dialogs.partition { |_, _, failures| failures.zero? }.flatten(1)
+      end
+
+      # The oldest first, and behind those that have something new the ones of which
+      # the list does not tell it: any that was never read, and then the one read
+      # longest ago. All of these wait again at each reading, so in any other order
+      # the last of them would never be read where the time ends before them.
+      def in_turn(dialogs)
+        news, others = dialogs.partition { |*, seen, _| platform.turn_of(seen).nil? }
+        news + others.sort_by.with_index { |(*, read), place| [platform.turn_of(read) || -Float::INFINITY, place] }
       end
 
       # The marker is taken before the messages are: what the platform shows
@@ -216,6 +272,22 @@ module Inclamo
         return @silent << site if e.is_a?(Error) && @answered.exclude?(site)
 
         report("dialog #{id}", e)
+        e.is_a?(Error::NotFound) ? pass_over(id) : put_off(id)
+      end
+
+      # The platform had something new in a dialog and now says it has no such
+      # dialog. Asking on would name a trouble for ever that nobody can end, so
+      # after as many tries as a message has that cannot be read, this counts as
+      # one: the conversation says so, once until something else comes into it.
+      def pass_over(id)
+        thread = Inclamo::MarketplaceThread.find_by(id: id) || return
+        marker = thread.seen_marker
+        latest = thread.message_keys.received.maximum(:chatwoot_message_id)
+        lost = Values::RemoteMessage.new(external_id: "?gone:#{latest}", author: :system, text: nil, label: nil, files: [], written_at: Time.current,
+                                         edited_at: nil, delivery: nil, reason: nil, subject: nil, unreadable: true)
+        file(thread, [lost], nil) ? thread.read!(marker) : put_off(id)
+      rescue StandardError => e
+        report("the end of dialog #{id}", e)
         put_off(id)
       end
 
@@ -308,11 +380,11 @@ module Inclamo
       end
 
       # One call to the platform, or the end of this reading.
-      def ask(site, &)
+      def ask(site, purpose: :poll, &)
         throw :over, :time if now >= @ends_at
         throw :over unless connected
 
-        heeding(site) { Marketplaces.with_fresh_token(@connection, purpose: :poll, &) }
+        heeding(site) { Marketplaces.with_fresh_token(@connection, purpose: purpose, &) }
       end
 
       # Another site that has just taken the key shows that it is good.

@@ -7,6 +7,12 @@
 #
 # The row outlives its conversation: with the keys of its messages it keeps a
 # deleted dialog from being filed again.
+#
+# A row of the kind `question` or `review` is no dialog but what a buyer wrote for
+# everybody (capability rozetka-questions-and-reviews): its texts are
+# `public_texts`, and it never has a conversation, a buyer or a marker, so it
+# never waits to be read. `closed` says that it is not published now, so that no
+# answer can stand under it, and `last_message_at` when a buyer wrote last.
 class Inclamo::MarketplaceThread < ApplicationRecord
   # The key that marks where the erased part of a dialog ends (.forget!).
   ERASED = 'erased'
@@ -16,6 +22,9 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   belongs_to :conversation, optional: true
   has_many :message_keys, class_name: 'Inclamo::MarketplaceMessageKey', foreign_key: :thread_id, inverse_of: :thread, dependent: :delete_all
 
+  # With this row (thread_id, ON DELETE CASCADE).
+  has_many :public_texts, class_name: 'Inclamo::MarketplacePublicText', foreign_key: :thread_id, inverse_of: :thread, dependent: :delete_all
+
   # Saved after its conversation, so this comes after Chatwoot has told of that
   # one (Inclamo::Marketplaces::Filing::Untold).
   after_commit :told!, on: [:create, :update], if: -> { untold? && saved_change_to_untold? }
@@ -24,6 +33,7 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   validates :kind, inclusion: { in: Inclamo::Marketplaces::Values::THREAD_KINDS }
   validates :subject_type, inclusion: { in: Inclamo::Marketplaces::Values::SUBJECT_TYPES }, allow_nil: true
 
+  scope :public_entries, -> { where(kind: Inclamo::Marketplaces::Values::PUBLIC_KINDS) }
   scope :waiting, -> { where("#{table_name}.seen_marker IS DISTINCT FROM #{table_name}.read_marker") }
   # Those that failed wait for their time.
   scope :due, -> { where(read_after: nil).or(where(read_after: ..Time.current)) }
@@ -32,10 +42,12 @@ class Inclamo::MarketplaceThread < ApplicationRecord
   # Those the platform has shown to the key their shop has now. The others say
   # nothing of whose that key is.
   scope :shown_to_key, -> { joins(:connection).where("#{table_name}.shown_at >= inclamo_marketplace_connections.key_entered_at") }
-  # Those with nothing here that would be missed or come back (#begun?).
+  # Those with nothing here that would be missed or come back (#begun?). In a
+  # question or review that is the mark of an erased text, or an answer of ours.
   scope :unbegun, lambda {
     begun = Inclamo::MarketplaceMessageKey.of_begun.where("inclamo_marketplace_message_keys.thread_id = #{table_name}.id")
-    where(conversation_id: nil).where.not(begun.arel.exists)
+    marked = Inclamo::MarketplacePublicText.marked.where("inclamo_marketplace_public_texts.thread_id = #{table_name}.id")
+    where(conversation_id: nil).where.not(begun.arel.exists).where.not(marked.arel.exists)
   }
 
   # The buyer of these dialogs is erased: nothing here names him any more, and
@@ -54,6 +66,11 @@ class Inclamo::MarketplaceThread < ApplicationRecord
 
   def waiting?
     seen_marker != read_marker
+  end
+
+  # A review of the shop itself, and of none of its products.
+  def about_shop?
+    kind == 'review' && subject_type.nil?
   end
 
   # What the dialog is about, as the adapters name it. A title may be longer

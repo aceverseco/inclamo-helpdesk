@@ -49,16 +49,41 @@ two workers never read one shop at the same time.
 | OLX (`olx`), up to 50 chats | every minute | 1.27 a minute | 540 calls a minute, 432 of them for reading | 340 |
 | OLX (`olx`), more than 50 chats | every minute | 2.07 a minute | the same calls | 208 |
 | Rozetka (`rozetka`) | every 60 seconds | 2 a minute | 300 calls a minute, 240 of them for reading | 120 |
+| Rozetka with public questions and reviews | the same, and those every 15 minutes | 2.13 to 2.67 a minute | the same calls, 120 of them at most for these | 105 to 80 |
+| Epicentr (`epicentr`) | every 5 minutes | 0.4 a minute | 60 calls a minute, 48 of them for reading | 120 |
+| monomarket (`monomarket`), up to 100 open requests | every 2 minutes | 0.6 a minute | no limit for an address | as the workers allow |
 
-- **The limits are ours.** Neither Prom nor Rozetka publishes one. OLX shuts an address
+- **The limits are ours.** Neither Prom nor Rozetka nor Epicentr publishes one. OLX shuts an address
   out after 4,500 requests in five minutes; ours is three fifths of that. Four fifths of
   ours are for reading; the rest is kept for replies and for connecting shops. On Prom
   and Rozetka one more call each cost the first message of a dialog the helpdesk has not
   read yet, a message tried again, a page after a full one of 100 messages (on Rozetka
-  of 20 chats), and a file. On OLX a changed chat costs one call, a new one four, and a
+  of 20 chats), and a file. On Epicentr an order whose number of comments changed costs one
+  call, and from 25 comments on two, and the first reading looks so into each order that has
+  any; a shop whose orders of 60 days fit in one page may cost
+  half of the table. On OLX a changed chat costs one call, a new one four, and a
   file one; when an account is connected, each unread chat costs one, as fast as OLX
   answers. The table counts the lists and, for OLX, the renewal of the access, every
   fifteen minutes. So plan for fewer shops than fit where buyers write a lot.
+- **monomarket limits each shop, not the address**: in a minute 60 lists, 60 single
+  requests, 120 pages of messages and 30 replies. The helpdesk keeps to four fifths of
+  each, and leaves a part of them to replies, so one busy shop does not hold up another.
+  A new or changed request costs two calls, each further 100 open requests one more a
+  reading, and so do 100 messages.
+- **Public questions and reviews** of Rozetka (`INCLAMO_MARKETPLACE_PUBLIC`) are two
+  lists more. Of each the first page of 20 is read every 15 minutes, with up to four of
+  the further ones in turn: a shop with few of them costs the first number of the table,
+  one with more than a hundred of a kind the second. Of one shop they are read after the
+  chats, in the time that is left. Of all shops together their pages stop as soon as 120
+  calls were made in the minute, whatever for, so the other 120 for reading stay with the
+  chats. A list that is stopped goes on in the next minute, and the chats keep their
+  turns. After the setting is switched on the shops begin at different times within 15
+  minutes. The numbers of shops are those at which each list of chats was still read
+  within two minutes in a simulation; the calls alone would allow 112 and 90. With 90
+  shops of more than a hundred of a kind every third one waited longer now and then, up
+  to four minutes, and public lists were read up to half an hour apart. An answer costs
+  two or three calls, and up to eight within three days while Rozetka's check has not
+  decided.
 - **Of OLX the server's address is shared** by all its accounts, and with every other
   program behind it. The helpdesk counts only its own calls, so give such a program
   another address ([marketplaces.md](marketplaces.md), section 11).
@@ -84,7 +109,9 @@ two workers never read one shop at the same time.
   holds its worker thread until it is sent, sixty seconds at most. A reply is not put
   off: when the minute is used up, or the platform asks to slow down, it fails with that
   reason and a person sends it again. So keep well under the table where a team answers
-  a lot.
+  a lot. Only on monomarket, where the helpdesk counts the calls of each shop, does a reply
+  come again by itself when they are used up, ten times at most, twenty seconds to a minute
+  apart.
 - **Another address.** The calls are counted in Redis by the platform and the name
   of the address, `INCLAMO_MARKETPLACE_EGRESS`, for the whole installation. Workers
   behind an outgoing address of their own get a name of their own there and with it

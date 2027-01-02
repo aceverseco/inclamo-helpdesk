@@ -9,11 +9,15 @@ module Inclamo
   # connected by SignIn, and its access is renewed by with_fresh_token.
   #
   # The operator names the platforms offered for connection in
-  # INCLAMO_MARKETPLACES. Shops connected before go on without it.
+  # INCLAMO_MARKETPLACES. Shops connected before go on without it. Those whose
+  # public questions and reviews are read, shown and answered here he names in
+  # INCLAMO_MARKETPLACE_PUBLIC (capability rozetka-questions-and-reviews).
   module Marketplaces
     # The platforms this version knows, in alphabetical order. By name, so that
     # a code reload leaves no stale class here.
     ADAPTERS = {
+      'epicentr' => 'Inclamo::Marketplaces::Adapters::Epicentr',
+      'monomarket' => 'Inclamo::Marketplaces::Adapters::Monomarket',
       'olx' => 'Inclamo::Marketplaces::Adapters::Olx',
       'prom' => 'Inclamo::Marketplaces::Adapters::Prom',
       'rozetka' => 'Inclamo::Marketplaces::Adapters::Rozetka'
@@ -34,18 +38,35 @@ module Inclamo
 
       # The keys of the platforms offered for connection. There is no word for
       # "all": each platform is switched on knowingly. A key this version does
-      # not know is ignored, and so is a platform that lacks its application
+      # not know is ignored, and so is a platform that lacks a setting of its own
       # here; each is logged once.
       def offered
-        listed = ENV.fetch('INCLAMO_MARKETPLACES', '').split(',').map { |key| key.strip.downcase }.compact_blank
-        (listed - keys).each { |key| report(key, 'which is not a marketplace of this version') }
-        ready, unready = (keys & listed).partition { |key| adapter_class(key).configured? }
-        unready.each { |key| report(key, 'whose application is not set, so it is not offered (docs/marketplaces.md)') }
+        ready, unready = named_in('INCLAMO_MARKETPLACES').partition { |key| adapter_class(key).configured? }
+        unready.each { |key| report('INCLAMO_MARKETPLACES', key, "#{adapter_class(key).missing_setting}, so it is not offered (docs/marketplaces.md)") }
         ready
       end
 
       def offered?(key)
         offered.include?(key.to_s)
+      end
+
+      # The platforms whose public texts the operator has switched on; none by
+      # default. Whether they are offered for connection is another matter.
+      def public_platforms
+        ready, without = named_in('INCLAMO_MARKETPLACE_PUBLIC').partition { |key| adapter_class(key).public_texts? }
+        without.each { |key| report('INCLAMO_MARKETPLACE_PUBLIC', key, 'whose public texts this version does not read') }
+        ready
+      end
+
+      def public_texts?(key)
+        public_platforms.include?(key.to_s)
+      end
+
+      # The lists that are read of a shop: the adapter's, without the public ones
+      # where the operator has not switched them on.
+      def feeds(connection)
+        lists = adapter_class(connection.platform)&.feeds(connection).to_a
+        public_texts?(connection.platform) ? lists : lists.reject(&:public)
       end
 
       # The platform's adapter, offered or not, or nil for a key this version
@@ -54,9 +75,9 @@ module Inclamo
         ADAPTERS[key.to_s]&.constantize
       end
 
-      # An adapter for one piece of work with a shop: `purpose` is :check,
-      # :poll or :reply. For :check the connection need not be saved; a saved
-      # one is asked through with_fresh_token.
+      # An adapter for one piece of work with a shop: `purpose` is :check, :poll,
+      # :public (a page of a public list) or :reply. For :check the connection need
+      # not be saved; a saved one is asked through with_fresh_token.
       def adapter(connection, purpose:)
         ADAPTERS.fetch(connection.platform.to_s).constantize.new(connection, purpose: purpose)
       end
@@ -109,8 +130,15 @@ module Inclamo
         OpenSSL::HMAC.hexdigest('SHA256', secret, value.to_json)
       end
 
-      def report(key, trouble)
-        Rails.logger.warn("[inclamo] INCLAMO_MARKETPLACES names #{key.first(40).inspect}, #{trouble}") if @reported.add?(key)
+      # The platforms of this version a setting names, in our order.
+      def named_in(setting)
+        listed = ENV.fetch(setting, '').split(',').map { |key| key.strip.downcase }.compact_blank
+        (listed - keys).each { |key| report(setting, key, 'which is not a marketplace of this version') }
+        keys & listed
+      end
+
+      def report(setting, key, trouble)
+        Rails.logger.warn("[inclamo] #{setting} names #{key.first(40).inspect}, #{trouble}") if @reported.add?([setting, key])
       end
     end
   end

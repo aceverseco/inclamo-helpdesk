@@ -32,8 +32,9 @@ module Inclamo
       def expires_on
         return unless dated?
         raise missing(day_field) if @expires_on.empty? ? day_field.required : !@expires_on.match?(DAY)
+        return if @expires_on.empty?
 
-        Date.iso8601(@expires_on) unless @expires_on.empty?
+        Date.iso8601(@expires_on).tap { |day| raise Refusal.new(:day_impossible, field: day_field.name) unless possible?(day) }
       rescue Date::Error
         raise missing(day_field)
       end
@@ -80,6 +81,15 @@ module Inclamo
 
       def missing(field)
         Refusal.new(:field_missing, field: field.name)
+      end
+
+      # Where the platform says how long a key lives: from tomorrow on, and no
+      # further than one made today would reach.
+      def possible?(day)
+        return true unless @adapter.key_days
+
+        today = Time.current.in_time_zone(@adapter.time_zone).to_date
+        day.between?(today + 1, today + @adapter.key_days)
       end
 
       # A platform that refused the call for another reason, or whose answer

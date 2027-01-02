@@ -6,7 +6,7 @@ import uk from '../locale/uk.json';
 import { setLanguage } from '../i18n';
 import { nameOf } from './commentHelpers';
 import { allById, later, refusal } from './publicationHelpers';
-import { answer, KEY, other, prom, shop, showPage, startHelpdesk } from './marketplaceHelpers';
+import { answer, epicentr, KEY, other, prom, shop, showPage, startHelpdesk } from './marketplaceHelpers';
 
 const { dispatch } = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock('dashboard/composables/store', () => ({ useStore: () => ({ dispatch }), useMapGetter: () => ({ value: false }) }));
@@ -102,9 +102,62 @@ const WORDS = {
   },
 };
 
-// A country is refused only before a sign-in: MarketplaceSignIn.spec.js.
+const ON_EPICENTR = {
+  en: {
+    name: 'Epicentr',
+    place: 'In the Epicentr cabinet: Settings, Company settings, API. Switch tokens on in "Additional settings" first. Only the company\'s administrator can make one.',
+    side: "An operator of Epicentr's call centre writes here, not the buyer. The buyer does not see your replies: the operator passes on what is needed.",
+    refused: 'Epicentr does not accept this key. It is wrong or out of date.',
+    right: 'Orders and their comments',
+    rightMissing: 'The key works but may not read orders and their comments. Check in the Epicentr cabinet what the company and the key may do.',
+  },
+  uk: {
+    name: 'Епіцентр',
+    place: 'У кабінеті Епіцентру: Налаштування, Налаштування компанії, API. Спершу увімкніть токени в «Додаткових налаштуваннях». Створити токен може лише адміністратор компанії.',
+    side: 'Тут пише оператор кол-центру Епіцентру, а не покупець. Покупець не бачить ваших відповідей: потрібне йому передає оператор.',
+    refused: 'Епіцентр не приймає цей ключ. Він неправильний або застарів.',
+    right: 'Замовлення та коментарі до них',
+    rightMissing: 'Ключ працює, але не має доступу до замовлень і коментарів до них. Перевірте в кабінеті Епіцентру, що дозволено компанії та ключу.',
+  },
+};
+
+it.each(Object.entries(ON_EPICENTR))('says before Epicentr is connected, and beside the shop, that its operator writes there (%s)', async (language, words) => {
+  setLanguage(language);
+  await open([], { platforms: [epicentr(), prom()] });
+  await page.press('connect');
+
+  expect(page.find('platform').findAll('option').map(option => option.text())).toEqual([words.name, 'Prom.ua']);
+  expect([text('key-place'), text('form-counterpart'), seen('field-credential_expires_on')]).toEqual([words.place, words.side, false]);
+  await page.fill('name', 'Example Lamps');
+  await page.fill('token', KEY);
+  helpdesk.post.mockRejectedValue(refuse({ error: 'key_refused' }));
+  await page.press('submit');
+  expect(text('error')).toBe(words.refused);
+
+  const connected = shop({ platform: 'epicentr', title: 'Epicentr', counterpart: 'platform_operator' });
+  helpdesk.post.mockResolvedValue({ data: connected });
+  helpdesk.get.mockResolvedValue(answer([connected], { platforms: [epicentr(), prom()] }));
+  await page.press('submit');
+  expect([text('platform-title'), text('counterpart')]).toEqual([words.name, words.side]);
+});
+
+// It has no chats, and its cabinet no right of a name to look for.
+it.each(Object.entries(ON_EPICENTR))('says what a key of Epicentr may not read, and where to look (%s)', async (language, words) => {
+  setLanguage(language);
+  await open([], { platforms: [epicentr(), prom()] });
+  await page.press('connect');
+  await page.fill('name', 'Example Lamps');
+  await page.fill('token', KEY);
+  helpdesk.post.mockRejectedValue(refuse({ error: 'right_missing', right: words.right }));
+  await page.press('submit');
+
+  expect(text('error')).toBe(words.rightMissing);
+});
+
+// A country is refused only before a sign-in: MarketplaceSignIn.spec.js; a day
+// where a key lives so many days at most: Monomarket.spec.js.
 it('has a text for every refusal it is tested with, and no other', () => {
-  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual([...Object.keys(WORDS.en.errors), 'country_not_offered'].sort()));
+  [en, uk].forEach(texts => expect(Object.keys(texts.MARKETPLACES.ERRORS).sort()).toEqual([...Object.keys(WORDS.en.errors), 'country_not_offered', 'day_impossible'].sort()));
 });
 
 describe.each(Object.entries(WORDS))('connecting a shop (%s)', (language, words) => {

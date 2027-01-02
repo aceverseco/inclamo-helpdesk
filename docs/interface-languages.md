@@ -193,6 +193,8 @@ Where Chatwoot's Ukrainian translation uses several words for one thing, the mos
 | caption (of a post) | текст (допису) | |
 | comment (under a post or a Reel) | коментар (1 коментар, 2 коментарі, 5 коментарів) | |
 | private message (Messenger, Instagram Direct) | приватне повідомлення | beside comments, which everybody sees |
+| question (public, under a product on a marketplace) | питання | «запитання» stays for the widget's suggestions |
+| review (of a product or a shop) | відгук | |
 | draft (of a reply) | чернетка | |
 | to moderate (comments) | модерувати | |
 | link (web address) | посилання | |

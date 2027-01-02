@@ -53,7 +53,7 @@ module Inclamo
       # [the list, when it is due], or nil for a list this version does not read.
       def take(row)
         platform = Marketplaces.adapter_class(row.connection.platform)
-        feed = platform.feeds(row.connection).find { |one| one.key == row.key } unless platform.reading_not_built?
+        feed = Marketplaces.feeds(row.connection).find { |one| one.key == row.key } unless platform.reading_not_built?
         return unless feed
 
         now = Time.current

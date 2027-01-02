@@ -256,8 +256,14 @@ namespace :api, defaults: { format: 'json' } do
             get 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#index'
             post 'connections', to: '/api/v1/accounts/inclamo/marketplace_connections#create'
             put 'connections/:id/credentials', to: '/api/v1/accounts/inclamo/marketplace_connections#replace_credentials'
+            put 'connections/:id/authors', to: '/api/v1/accounts/inclamo/marketplace_authors#update'
             delete 'connections/:id', to: '/api/v1/accounts/inclamo/marketplace_connections#destroy'
             post 'authorizations', to: '/api/v1/accounts/inclamo/marketplace_authorizations#create'
+            # What everybody reads of these shops, and their answers: for the
+            # members of the shops' inboxes.
+            get 'public-texts', to: '/api/v1/accounts/inclamo/marketplace_public_texts#index'
+            get 'public-texts/:id', to: '/api/v1/accounts/inclamo/marketplace_public_texts#show'
+            post 'public-texts/:id/answers', to: '/api/v1/accounts/inclamo/marketplace_public_texts#answer'
           end
           # Published posts and Reels of the account's Facebook Pages and Instagram
           # accounts, the product or link bound to each, and their comments: what

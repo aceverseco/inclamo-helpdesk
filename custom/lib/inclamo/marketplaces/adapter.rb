@@ -13,7 +13,7 @@ module Inclamo
     class Adapter
       include Values
 
-      PURPOSES = %i[check poll reply].freeze
+      PURPOSES = %i[check poll public reply].freeze
       COUNTERPARTS = %i[buyer platform_operator platform_support].freeze
 
       # --- The platform ---------------------------------------------------
@@ -28,6 +28,20 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # The same in one language, for where the name stands alone:
+      # `inclamo.marketplaces.platforms.<key>.title` where people write it in
+      # another way there.
+      def self.title_in(locale, site = nil)
+        I18n.t("inclamo.marketplaces.platforms.#{key}.title", locale: locale, default: nil) || title(site)
+      end
+
+      # The same for a sentence of ours with %{platform} in it: that name where the
+      # sentence begins with it. Further on it would need an ending, so there it
+      # stays as the platform writes it.
+      def self.title_for(sentence, locale, site = nil)
+        sentence.start_with?('%{platform}') ? title_in(locale, site) : title(site)
+      end
+
       # Who writes to the shop there: one of COUNTERPARTS.
       def self.counterpart
         raise NotImplementedError
@@ -38,7 +52,8 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # What is read of a shop: [Feed].
+      # What is read of a shop: [Feed]. The engine asks Marketplaces.feeds, which
+      # leaves out the public ones where the operator has not switched them on.
       def self.feeds(_connection)
         raise NotImplementedError
       end
@@ -49,11 +64,22 @@ module Inclamo
         []
       end
 
+      # Whether the shop may answer this question or review (Inclamo::MarketplaceThread)
+      # once and no more.
+      def self.answered_once?(_entry)
+        false
+      end
+
       # Whether the platform's dialogs are not read from here yet: so it is
       # while the adapter has no `list`. Its lists then wait for a version that
       # reads them.
       def self.reading_not_built?
         instance_method(:list).owner == Adapter
+      end
+
+      # Whether questions and reviews everybody reads can be read from here.
+      def self.public_texts?
+        instance_method(:public_page).owner != Adapter
       end
 
       # Whether a right comes with the role a key is made for: a key that lacks one
@@ -66,6 +92,13 @@ module Inclamo
       # side that writes to it. A notice opens none.
       def self.opens_conversation?(message)
         [:shop, counterpart == :buyer ? :buyer : :platform].include?(message.author)
+      end
+
+      # Where a list does not tell whether a dialog has something new, its marker
+      # changes all the same, so that the dialog is read. The turn such a marker
+      # stands for, a larger number for a later one; nil for any other marker.
+      def self.turn_of(_marker)
+        nil
       end
 
       # The shop's own number read out of the names of its dialogs, or nil
@@ -87,9 +120,23 @@ module Inclamo
         false
       end
 
-      # Whether the platform says who wrote a message.
+      # Whether the platform says on whose side the author of a message is. Where it
+      # does not, every author is given as the side the shop talks to, with his id,
+      # and the engine finds out who is the shop's own (Authors).
       def self.author_roles?
         true
+      end
+
+      # How many days a key lives at most, or nil where the platform names no
+      # number. With one, a day the key cannot end on is refused before the
+      # platform is asked (EnteredKey).
+      def self.key_days
+        nil
+      end
+
+      # Whose calendar the day a key ends is of.
+      def self.time_zone
+        'UTC'
       end
 
       # How long before a token ends it is renewed, in seconds.
@@ -124,7 +171,8 @@ module Inclamo
         raise NotImplementedError
       end
 
-      # The most the platform is asked from one address.
+      # The most the platform is asked from one address, or nil where it names no
+      # such number and `request` is told the limit of each method.
       def self.requests_per_minute
         raise NotImplementedError
       end
@@ -144,6 +192,12 @@ module Inclamo
       # with a sign-in asks for an application of the installation.
       def self.configured?
         true
+      end
+
+      # What is wrong where it has not, for the operator's log: the end of
+      # 'INCLAMO_MARKETPLACES names "olx", ...'.
+      def self.missing_setting
+        'whose application is not set'
       end
 
       # [Country] a seller can sign in for: those whose application the
@@ -217,6 +271,25 @@ module Inclamo
         raise NotImplementedError
       end
 
+      # PublicPage `number`, from 1, of a public feed: the entries written at or
+      # after `since`, each with what stands under it.
+      def public_page(_feed, number:, since:)
+        raise NotImplementedError
+      end
+
+      # The PublicEntry of that name as the platform shows it now, or nil when it
+      # does not show it any more.
+      def public_entry(_external_id)
+        raise NotImplementedError
+      end
+
+      # Delivery of an answer under an entry, for which the engine gives its row: of
+      # it `external_id` and `subject_id` are the adapter's concern. The errors are
+      # those of `deliver`.
+      def answer(_entry, _text)
+        raise NotImplementedError
+      end
+
       # How our own message is known when it is read back, given a Unit or a
       # RemoteMessage: a digest of its text with the whitespace squeezed, or of
       # its files' names and sizes. Nil for a message with neither.
@@ -268,11 +341,14 @@ module Inclamo
       # Http::Answer of one call, or the error its status stands for. Every call
       # of an adapter goes through here, or for a file through #download, and is
       # counted in the Budget. `right` names what the key must be allowed for it,
-      # `time_limit` is longer for a call that carries files.
-      def request(method, path, query: {}, headers: {}, body: nil, right: nil, time_limit: Http::TIME_LIMIT)
+      # `time_limit` is longer for a call that carries files. `method_limit` is
+      # for a platform that limits each of its methods: the name of this one, and
+      # how often a minute the platform takes it of a shop.
+      def request(method, path, query: {}, headers: {}, body: nil, right: nil, time_limit: Http::TIME_LIMIT, method_limit: nil)
         uri = URI.parse("#{base_url}#{path}")
         uri.query = URI.encode_www_form(query) if query.present?
         budget.spend!
+        MethodBudget.new(connection, purpose).spend!(*method_limit) if method_limit
         answer = Http.request(method, uri, headers: headers, body: body, time_limit: time_limit)
         raise budget.heed(error_for(answer, right)) unless answer.success?
 

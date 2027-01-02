@@ -13,6 +13,8 @@ module Inclamo
     module Values
       FIELD_KINDS = %i[text date].freeze
       THREAD_KINDS = %w[chat order_comments support question review].freeze
+      # Those of them that everybody reads.
+      PUBLIC_KINDS = %w[question review].freeze
       SUBJECT_TYPES = %w[order product advert ticket].freeze
       # :shop is the shop's side, a person or not; :automatic is known to be no
       # person's; :platform is the marketplace's staff; :system a line of its machine.
@@ -25,8 +27,10 @@ module Inclamo
       Field = Data.define(:name, :secret, :required, :kind)
 
       # A list to read: every `seconds`. An optional one may not exist for a
-      # shop; a public one holds texts everybody can read. `right` is what the
-      # key must be allowed for it, named as in Error::Forbidden.
+      # shop. A public one holds texts everybody can read (PublicEntry): it is read
+      # page by page (Adapter#public_page), and only where the operator lets it be
+      # (Marketplaces.public_texts?). `right` is what the key must be allowed for
+      # it, named as in Error::Forbidden.
       Feed = Data.define(:key, :seconds, :optional, :public, :right) do
         def initialize(key:, seconds:, optional: false, public: false, right: nil) = super
       end
@@ -89,13 +93,15 @@ module Inclamo
       # The author's id and name are for a side that is not the buyer.
       # `unreadable`: the platform's answer about this message makes no sense.
       # It has an id and a place among the others, and nothing else to show.
+      # `undated`: the platform does not tell when it was written, and
+      # `written_at` is only where it stands among the others.
       RemoteMessage = Data.define(:external_id, :author, :author_id, :author_name, :text, :label, :files, :written_at, :edited_at,
-                                  :delivery, :reason, :subject, :unreadable) do
-        def initialize(author_id: nil, author_name: nil, unreadable: false, **) = super
+                                  :delivery, :reason, :subject, :unreadable, :undated) do
+        def initialize(author_id: nil, author_name: nil, unreadable: false, undated: false, **) = super
 
         # An answer of the shop: the AI agent stops for it, whoever reads it. It is
         # decided here alone. Where the platform does not say who wrote
-        # (Adapter.author_roles?), the adapter has to name the shop's own people.
+        # (Adapter.author_roles?), Authors names the shop's own people first.
         def from_shop?
           author == :shop && !unreadable
         end
@@ -151,8 +157,47 @@ module Inclamo
         alias_method :to_s, :inspect
       end
 
-      # `external_id` is nil where the platform names none.
-      Delivery = Data.define(:external_id, :state, :reason)
+      # `external_id` is nil where the platform names none. The author, under whom
+      # the platform shows the message, is for one that does not say who is the
+      # shop's (Adapter.author_roles?), as far as its answer tells him.
+      Delivery = Data.define(:external_id, :state, :reason, :author_id, :author_name) do
+        def initialize(external_id:, state:, reason:, author_id: nil, author_name: nil) = super
+
+        # Never prints a name.
+        def inspect
+          "#<#{self.class.name} external_id=#{external_id.inspect} state=#{state.inspect} reason=#{reason.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
+
+      # A page of a public feed, the latest entries first. `last`: none after it
+      # has anything that was asked for.
+      PublicPage = Data.define(:entries, :last)
+
+      # A question or a review everybody reads, with all that stands under it: its
+      # `texts` begin with the buyer's own, and the others follow in their order.
+      # `subject` is the product; a review without one is of the shop itself.
+      PublicEntry = Data.define(:external_id, :kind, :subject, :texts) do
+        def written_at
+          texts.first.written_at
+        end
+
+        # Whether buyers can see it, and an answer under it.
+        def published?
+          texts.first.state == :published
+        end
+      end
+
+      # `author` is 'buyer' or 'shop', `state` :published, :in_review or :blocked,
+      # `reason` the platform's own words on a block, `details` what a review has
+      # beside its text. Nothing else a platform tells of the author is taken.
+      PublicText = Data.define(:external_id, :author, :author_name, :text, :details, :state, :reason, :written_at) do
+        # Never prints what somebody wrote, nor who.
+        def inspect
+          "#<#{self.class.name} external_id=#{external_id.inspect} author=#{author.inspect} state=#{state.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
     end
   end
 end

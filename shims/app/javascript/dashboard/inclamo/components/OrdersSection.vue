@@ -197,7 +197,15 @@ watch(entry, () => {
 </script>
 
 <template>
-  <component :is="platformSection" v-if="platformSection" :key="conversationId" :conversation-id="conversationId" :marketplace="panel?.marketplace" />
+  <component
+    :is="platformSection"
+    v-if="platformSection"
+    :key="conversationId"
+    :conversation-id="conversationId"
+    :marketplace="panel?.marketplace"
+    :administrator="panel?.marketplace && viewer.administrator"
+    @changed="refreshPanel"
+  />
   <div
     v-else
     class="inclamo-ref reference-orders text-n-slate-12"

@@ -7,4 +7,4 @@ RUN npm install --no-audit --no-fund
 COPY e2e/playwright.marketplaces.config.mjs ./
 COPY e2e/lib ./lib
 COPY e2e/fixtures ./fixtures
-COPY e2e/tests/marketplace-*.spec.mjs e2e/tests/olx-*.spec.mjs e2e/tests/prom-*.spec.mjs e2e/tests/rozetka-*.spec.mjs ./tests/
+COPY e2e/tests/epicentr-*.spec.mjs e2e/tests/marketplace-*.spec.mjs e2e/tests/monomarket-*.spec.mjs e2e/tests/olx-*.spec.mjs e2e/tests/prom-*.spec.mjs e2e/tests/rozetka-*.spec.mjs ./tests/

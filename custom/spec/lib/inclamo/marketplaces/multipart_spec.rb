@@ -36,6 +36,19 @@ RSpec.describe Inclamo::Marketplaces::Multipart do
     expect(read_back(form).transform_values { |one| one[:filename] }).to eq('scan' => 'a_; name=_payload___X-Other: 1_', 'empty' => 'file')
   end
 
+  # Before the call begins, so nothing of it has left.
+  it 'says of a file that cannot be read what is wrong, whatever our storage says' do
+    [ActiveStorage::IntegrityError, ActiveStorage::FileNotFoundError, Errno::ENOENT, Net::ReadTimeout].each do |error|
+      broken = file('акт.pdf', 'x')
+      broken.define_singleton_method(:open) { raise error, 'акт.pdf' }
+
+      expect { form.file('scan', broken) }.to raise_error(Inclamo::Marketplaces::Error::Refused) { |raised|
+        expect(raised).to have_attributes(reason: :file_missing, outcome_unknown?: false, cause: nil)
+        expect(raised.message).not_to include('акт')
+      }
+    end
+  end
+
   it 'has a boundary of its own each time, and shows nothing of what it carries' do
     form.field('payload', 'text/plain', 'Good day')
 

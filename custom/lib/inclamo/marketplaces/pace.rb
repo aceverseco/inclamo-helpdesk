@@ -26,6 +26,12 @@ module Inclamo
           interval(feed).then { |seconds| Time.current + (seconds * rand((1 - JITTER)..(1 + JITTER))) }
         end
 
+        # Of a list that begins at many shops at the same moment: at any time of its
+        # first interval. From then on they stay apart.
+        def first_turn(feed)
+          Time.current + (interval(feed) * rand(0.0..1.0))
+        end
+
         # The turn after the one that is handed out now. A list that keeps
         # failing keeps its longer wait until a reading has gone well.
         def next_turn(feed, row)
@@ -49,9 +55,11 @@ module Inclamo
         end
 
         # When to go on after a Throttled: at the time the platform named, or a
-        # little later, and in the next minute where nobody named one.
+        # little later, and in the next minute where nobody named one. The calls
+        # of a minute come back at once for every shop, those of a method for each
+        # at its own time.
         def after_throttled(error)
-          named = error.retry_after unless error.is_a?(Error::OverBudget)
+          named = error.retry_after unless error.instance_of?(Error::OverBudget)
           return Time.current + [named * rand(1.0..(1 + JITTER)), 1].max if named
 
           Time.current.beginning_of_minute + 1.minute + rand(0.0..NEXT_MINUTE_SPREAD)

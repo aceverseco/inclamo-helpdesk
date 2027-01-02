@@ -48,6 +48,14 @@ RSpec.describe Inclamo::Marketplaces::Budget do
       expect(spend(:reply)).to eq(:asked)
     end
 
+    it 'stops public pages at half of what reading may use, and leaves the rest to the chats' do
+      expect(Array.new(24) { spend(:public) }).to all(eq(:asked))
+      expect(spend(:public, connection: other_shop)).to eq([errors::OverBudget, 40])
+
+      expect(Array.new(24) { spend }).to all(eq(:asked))
+      expect(spend).to eq([errors::OverBudget, 40])
+    end
+
     it 'begins anew with the next minute' do
       Array.new(60) { spend(:reply) }
       travel_to(Time.utc(2026, 12, 28, 10, 1, 0))
@@ -59,6 +67,17 @@ RSpec.describe Inclamo::Marketplaces::Budget do
       Array.new(49) { spend }
 
       expect(Array.new(12) { spend(:reply) }).to all(eq(:asked))
+    end
+
+    # The methods of such a platform have limits of their own (MethodBudget).
+    it 'is not counted where the platform names no number for an address, and what the platform asked for still holds' do
+      allow(test_market).to receive(:requests_per_minute).and_return(nil)
+
+      expect(Array.new(200) { spend }).to all(eq(:asked))
+      heed(throttled(600))
+      expect([spend, spend(:reply)]).to eq([[errors::Throttled, 600], :asked])
+      heed(blocked(1200))
+      expect([spend, spend(:reply)]).to all(eq([errors::EgressBlocked, 1200]))
     end
 
     it 'is counted for each address and each platform' do
@@ -74,7 +93,7 @@ RSpec.describe Inclamo::Marketplaces::Budget do
     it 'is not read before the time the platform named; its replies and the other shops go on' do
       heed(throttled(3600))
 
-      expect(spend).to eq([errors::Throttled, 3600])
+      expect([spend, spend(:public)]).to all(eq([errors::Throttled, 3600]))
       expect(spend(:reply)).to eq(:asked)
       expect(spend(connection: other_shop)).to eq(:asked)
       travel_to(59.minutes.from_now)

@@ -38,8 +38,10 @@ module Inclamo
         end
 
         # What the platform tells later: a name where we had none, and the phone
-        # as it is there now.
+        # as it is there now. The one contact of all their people does not stay
+        # blocked: that was meant for one dialog, and would hide every other.
         def learn!(contact)
+          contact.blocked = false if @source_id == SERVICE
           contact.name = @name if @name && @words.nameless?(contact.name)
           if @phone && contact.custom_attributes.to_h[PHONE] != @phone
             define_phone

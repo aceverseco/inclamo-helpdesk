@@ -14,12 +14,16 @@ module Inclamo
     #   and address, for all shops together, up to the adapter's
     #   `requests_per_minute`. Reading may use four fifths of it; the rest is
     #   kept for replies and for connecting a shop, so no reading keeps a
-    #   person waiting.
+    #   person waiting. The pages of public lists stop at half of what reading
+    #   may use, so that calls are left for the chats of every shop. A platform
+    #   that names none, but limits each of its methods, has the MethodBudget in
+    #   place of this.
     #
     # Workers behind another address say so with a name of their own in
     # INCLAMO_MARKETPLACE_EGRESS.
     class Budget
-      READING_SHARE = Rational(4, 5)
+      # Up to which part of the minute's calls each kind of reading may go on.
+      SHARES = { poll: Rational(4, 5), public: Rational(2, 5) }.freeze
       # Where the platform does not say for how long it shut us out.
       BLOCKED_FOR = 30.minutes.to_i
       KEYS = 'inclamo:marketplace'
@@ -47,13 +51,14 @@ module Inclamo
       def initialize(platform, connection, purpose)
         @platform = platform
         @connection = connection
-        @reading = purpose == :poll
+        @share = SHARES[purpose]
       end
 
       # Counts one call, or raises Throttled: then it must not be made.
       def spend!
         hold(blocked_key, Error::EgressBlocked, 'has shut this address out')
-        hold(slow_key, Error::Throttled, 'asked this shop to slow down') if @reading && slow_key
+        hold(slow_key, Error::Throttled, 'asked this shop to slow down') if @share && slow_key
+        return unless @platform.requests_per_minute
 
         over! if spent >= limit
         return if count(+1) <= limit
@@ -78,7 +83,7 @@ module Inclamo
 
       def limit
         cap = @platform.requests_per_minute
-        @reading ? (cap * READING_SHARE).floor : cap
+        @share ? (cap * @share).floor : cap
       end
 
       def blocked_key

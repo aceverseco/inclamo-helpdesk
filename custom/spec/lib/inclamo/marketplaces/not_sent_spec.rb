@@ -11,18 +11,24 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
 
   # The whole reason as a message carries it.
   def said(error, adapter_class = prom, locale: 'en')
-    described_class.for(error, adapter_class).sentence(locale)
+    described_class.for(error, adapter_class).sentence(locale, on: adapter_class)
+  end
+
+  # Those for a reply of which a part has arrived as "rest.no_answer".
+  def sentences(locale)
+    all = YAML.load_file(Rails.root.join("custom/config/locales/#{locale}.yml")).dig(locale, 'inclamo', 'marketplaces', 'replies')
+    all.except('rest').merge(all['rest'].transform_keys { |code| "rest.#{code}" })
+  end
+
+  # Those of single platforms.
+  def own_sentences(locale)
+    all = YAML.load_file(Rails.root.join("custom/config/locales/#{locale}.yml")).dig(locale, 'inclamo', 'marketplaces', 'platforms')
+    all.values.flat_map { |words| words['replies'].to_h.values }
   end
 
   describe 'the sentences' do
     let(:english) { sentences('en') }
     let(:ukrainian) { sentences('uk') }
-
-    # Those for a reply of which a part has arrived as "rest.no_answer".
-    def sentences(locale)
-      all = YAML.load_file(Rails.root.join("custom/config/locales/#{locale}.yml")).dig(locale, 'inclamo', 'marketplaces', 'replies')
-      all.except('rest').merge(all['rest'].transform_keys { |code| "rest.#{code}" })
-    end
 
     def named(sentence)
       sentence.scan(/%\{(\w+)\}/).flatten.sort.uniq
@@ -55,7 +61,7 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(english.keys.map(&:to_sym)).to include(
         :not_connected, :no_right, :not_allowed, :file, :too_many_files, :slow_down, :refused, :not_arrived, :unknown, :answered_already, :partly,
         :blocked, :closed, :no_dialog, :empty, :not_built, :other, :files_not_taken, :text_only, :text_required, :file_without_text, :file_type,
-        :file_too_large, :address_blocked
+        :file_too_large, :address_blocked, :over_budget
       )
     end
 
@@ -133,6 +139,44 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
     expect(blocked.call).to eq('Prom.ua blocked this reply. Write a new text.')
   end
 
+  # Where the common sentence does not fit a platform.
+  describe "a platform's own sentences" do
+    let(:monomarket) { Inclamo::Marketplaces::Adapters::Monomarket }
+    let(:own) do
+      %w[en uk].index_with do |locale|
+        YAML.load_file(Rails.root.join("custom/config/locales/#{locale}.yml")).dig(locale, 'inclamo', 'marketplaces', 'platforms')
+      end
+    end
+
+    def said(code, locale, on: monomarket, **)
+      described_class.new(code, platform: on.title).sentence(locale, on: on, **)
+    end
+
+    it 'stand in place of the common ones, and the others name it as the language does' do
+      expect(said(:closed, 'en')).to start_with('This request is closed. It can be reopened only in the monomarket cabinet')
+      expect(said(:closed, 'uk')).to start_with('Звернення закрите.')
+      expect(said(:closed, 'fr')).to eq(said(:closed, 'en'))
+      expect(said(:closed, 'uk', on: prom)).to eq('Діалог на Prom.ua закрито.')
+      expect(said(:refused_silently, 'uk')).to eq('monoмаркет не приймає цю відповідь і не пояснює чому.')
+      expect(described_class.new(:not_arrived, platform: 'A site of it').sentence('en', on: monomarket)).to include('on A site of it')
+    end
+
+    it 'are said of a part too, but not that nothing was sent where the common ones know better' do
+      expect(said(:closed, 'en', rest: true)).to eq(said(:closed, 'en'))
+      expect(said(:text_required, 'en')).to eq('monomarket needs a text beside a file. Nothing was sent.')
+      expect(said(:text_required, 'en', rest: true)).to eq('monomarket takes a file only together with a text.')
+      partly = described_class.new(:partly, sent: 1, total: 2, because: described_class.for(errors::ThreadClosed.new, monomarket))
+      expect(partly.sentence('uk', on: monomarket)).to match(/\AЗвернення закрите\..* Надіслано 1 з 2 частин\./)
+    end
+
+    it 'are the same in both languages, for codes that have a common sentence' do
+      keys = own.transform_values { |all| all.transform_values { |words| [words.keys, words['replies']&.keys] } }
+
+      expect(keys['uk']).to eq(keys['en'])
+      expect(own['en'].values.flat_map { |words| words['replies'].to_h.keys } - sentences('en').keys).to be_empty
+    end
+  end
+
   describe '.for' do
     it 'names a missing right as the cabinet does, and does without where nobody knows which' do
       expect(said(errors::Forbidden.new('no', right: :chat)))
@@ -145,10 +189,17 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
     end
 
     it 'says how long to wait where a minute is not enough' do
-      [errors::Throttled.new, errors::Throttled.new(retry_after: 60), errors::OverBudget.new(retry_after: 40)].each do |error|
+      [errors::Throttled.new, errors::Throttled.new(retry_after: 60)].each do |error|
         expect(said(error)).to eq('Prom.ua asks us to slow down, so the reply was not sent. Send it again in a minute.')
       end
       expect(said(errors::Throttled.new(retry_after: 1790))).to end_with('Send it again in 30 min.')
+    end
+
+    it 'does not say of a platform we did not ask that it wants less of us' do
+      [errors::OverBudget.new(retry_after: 40), errors::MethodOverBudget.new(retry_after: 40)].each do |error|
+        expect(said(error))
+          .to eq('The helpdesk has used up the requests Prom.ua takes in a minute, so the reply was not sent. Send it again in a minute.')
+      end
     end
 
     # A minute that has begun has not passed yet.
@@ -177,6 +228,7 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(said(errors::Refused.new(reason: :too_many_files), Inclamo::Marketplaces::Adapters::Olx)).to include('9 at most')
       expect(said(errors::Refused.new(reason: :too_many_files))).to start_with('Prom.ua does not take this reply as it is')
       expect(said(errors::Refused.new(reason: :never_heard_of))).to start_with('Prom.ua does not take this reply as it is')
+      expect(said(errors::Refused.new(reason: :order_not_found))).to eq('This order is not found on Prom.ua, so the reply was not sent.')
     end
 
     it 'tells apart what never left, what nobody knows, and a dialog that is closed or not there' do
@@ -188,6 +240,40 @@ RSpec.describe Inclamo::Marketplaces::NotSent do
       expect(said(errors::ThreadClosed.new)).to eq('The dialog is closed on Prom.ua.')
       expect(said(errors::NotFound.new)).to start_with('This dialog is not found on Prom.ua')
       expect(said(ArgumentError.new('a word of a buyer'))).to eq('The reply could not be sent to Prom.ua. Send it again in a minute.')
+    end
+
+    # Inside a sentence its name would need an ending.
+    it "begins a sentence with the platform's name as the language writes it" do
+      epicentr = Inclamo::Marketplaces::Adapters::Epicentr
+      refused = errors::Refused.new(reason: 'Not %{platform} yet')
+
+      expect(said(refused, epicentr, locale: 'uk')).to eq('Епіцентр не приймає цю відповідь: Not %{platform} yet')
+      expect(said(refused, epicentr)).to eq('Epicentr refused the reply: Not %{platform} yet')
+      expect(said(errors::NotFound.new, epicentr, locale: 'uk')).to start_with('Цей діалог не знайдено на Epicentr,')
+      expect(said(refused, locale: 'uk')).to start_with('Prom.ua не приймає')
+    end
+
+    it 'does not put the name again further on, where it would need an ending' do
+      ours = %w[en uk].flat_map { |locale| sentences(locale).values + own_sentences(locale) }
+      expect(ours.select { |sentence| sentence.start_with?('%{platform}') && sentence.scan('%{platform}').many? }).to be_empty
+
+      expect(said(errors::Forbidden.new('no'), Inclamo::Marketplaces::Adapters::Epicentr, locale: 'uk'))
+        .to eq('Епіцентр не дозволяє цьому магазину надсилати повідомлення. Перевірте в кабінеті продавця, що дозволено.')
+    end
+
+    # In the past tense it would have to be of one gender: "Rozetka відхилила", "Епіцентр відхилив".
+    it 'says in Ukrainian nothing of a platform that would give it a gender' do
+      platforms = Inclamo::Marketplaces::ADAPTERS.keys.map { |key| Inclamo::Marketplaces.adapter_class(key) }
+      names = platforms.flat_map { |platform| [platform.title, platform.title_in('uk')] }.uniq
+      past = /(?:#{Regexp.union(names)})(?: не)? \p{L}+(?:в|вся|ла|лася)(?!\p{L})/
+
+      told = platforms.flat_map do |platform|
+        sentences('uk').keys.flat_map do |code|
+          details = { platform: platform.title, reason: 'x', right: 'x', minutes: 5, limit: 5, name: 'x', types: ['x'], ends_at: Time.current }
+          [false, true].map { |rest| described_class.new(code.delete_prefix('rest.'), **details).sentence('uk', on: platform, rest: rest) }
+        end
+      end
+      expect(told.uniq.grep(past)).to be_empty
     end
 
     it 'leaves one of its own as it is' do

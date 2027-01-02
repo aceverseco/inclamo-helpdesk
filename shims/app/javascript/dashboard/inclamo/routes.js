@@ -11,6 +11,7 @@ export const MARKETPLACES_ROUTE = 'inclamo_marketplaces';
 export const PUBLICATIONS_ROUTE = 'inclamo_publications';
 export const META_COMMENTS_ROUTE = 'inclamo_meta_comments';
 export const COMMENT_THREADS_ROUTE = 'inclamo_comments';
+export const PUBLIC_TEXTS_ROUTE = 'inclamo_public_texts';
 // Chatwoot's own folder routes; a team queue opens on them (design D4).
 export const FOLDER_ROUTE = 'folder_conversations';
 export const FOLDER_CONVERSATION_ROUTE = 'conversations_through_folders';

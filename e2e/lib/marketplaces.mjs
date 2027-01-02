@@ -51,8 +51,10 @@ const queryOf = wanted => new URLSearchParams(Object.entries(wanted).filter(([, 
 // e2e/stand-in-marketplaces/platforms/<key>.mjs, the rules of `next` in server.mjs.
 // `listing` tells a call that asks what is new in the whole shop, on the `site`
 // a test means where a shop has several, and `lists` is the rule for those calls:
-// { call }, and what else narrows it to them.
-export const marketplace = (key, { listing, lists } = {}) => {
+// { call }, and what else narrows it to them. Where the further pages of an answer
+// are such calls too, they are told by the full page before them; `begins: true`
+// says that only a first page is one.
+export const marketplace = (key, { listing, lists, begins = false } = {}) => {
   const platform = {
     // A key nobody has yet, invented.
     newKey: () => `e2e-${key}-${randomBytes(16).toString('hex')}`,
@@ -81,7 +83,7 @@ export const marketplace = (key, { listing, lists } = {}) => {
     // What the buyer has before him there, in order, each message as its author,
     // its text and the names of its files, of the two what it has:
     // ['shop', 'Here it is.'], ['shop', ['box-front.png']].
-    lines: async (thread, wanted) => (await platform.dialog(thread, wanted)).map(({ author, text, files }) => [author, text, files.length ? files.map(file => file.name) : null].filter(part => part !== null)),
+    lines: async (thread, wanted) => (await platform.dialog(thread, wanted)).map(({ author, text, files = [] }) => [author, text, files.length ? files.map(file => file.name) : null].filter(part => part !== null)),
     // Returns when the dialog has exactly these lines.
     shows: (thread, expected, timing = WAIT) => eventually(() => platform.lines(thread), lines => JSON.stringify(lines) === JSON.stringify(expected), timing),
     // How the next calls are met; without a rule, as usual again, and what is
@@ -98,7 +100,7 @@ export const marketplace = (key, { listing, lists } = {}) => {
     // outcome }. The further pages of a long answer are of the same reading. On
     // Prom those of prom.ua, or of the `site` that is named.
     readings: async (shopId, site) =>
-      (await platform.requests({ shop: shopId })).filter(call => listing(call, site)).filter((call, index, calls) => !calls[index - 1]?.more),
+      (await platform.requests({ shop: shopId })).filter(call => listing(call, site)).filter((call, index, calls) => begins || !calls[index - 1]?.more),
     // Returns when the helpdesk has read the shop `times` times from now on, and
     // answers those readings. One is over when the next begins: what it brought
     // is filed then, and what it did not bring will not come.
@@ -147,7 +149,41 @@ export const rozetka = {
   // What its check says of a reply that waits for it, under the setting
   // `moderation: 'waits'`: passes, blocks or moderator_blocks.
   decide: (message, verdict) => control('POST', 'rozetka/decide', { message, verdict }),
+
+  // What everybody reads there. A buyer's question (the usual `kind`), a review of
+  // a product (`review`) or of the shop (`shop_review`), with the fields of
+  // platforms/rozetka-public.mjs: { id, order, email, phone }. `public_rights` of
+  // `shop` say what its key may do with them.
+  entry: (shopId, fields = {}) => control('POST', 'rozetka/entries', { shop: shopId, ...fields }),
+  // Somebody writes under it: a buyer, or the shop in its cabinet.
+  comment: (entry, text, fields = {}) => control('POST', 'rozetka/comments', { entry, text, ...fields }),
+  // What Rozetka decides of a text: publishes, blocks or vanishes.
+  verdict: (id, verdict, reason) => control('POST', 'rozetka/verdict', { id, verdict, reason }),
+  // The entry as it stands there, the oldest text first: [{ id, author, text, status }].
+  texts: async entry => (await control('POST', 'rozetka/entry', { id: entry })).texts,
+  // The searches of the public lists: the calls of one entry name it as `thread`.
+  publicSearches: async shopId => (await rozetka.requests({ shop: shopId })).filter(({ call }) => ['item_comments', 'market_reviews'].includes(call)),
+  // Returns when both lists were read `times` times from now on. The reviews come
+  // second, and what a reading brought is filed when the next begins.
+  readPublic: async (shopId, times = 1) => {
+    const begun = async () => (await rozetka.publicSearches(shopId)).filter(({ call, thread, query }) => call === 'item_comments' && !thread && query.page === '1').length;
+    const before = await begun();
+    await eventually(begun, count => count > before + times, { ...WAIT, every: 250 });
+  },
 };
+
+// Epicentr, where a dialog is an order with the comments on it, and nobody but the
+// operator of its call centre writes there: a thread takes { number, created_at,
+// note, buyer, messages }, and a message is a comment of `author` operator, shop
+// (the administrator's, under whose name what a token sends stands too) or
+// colleague, with `by` for another person of that side. A reading begins with the
+// newest orders and goes on with a page of the others; the check of a token asks
+// for one order.
+export const epicentr = marketplace('epicentr', {
+  listing: ({ call, query }) => call === 'orders' && !query.cursor && query.limit !== '1',
+  lists: { call: 'orders' },
+  begins: true,
+});
 
 // OLX, where a shop is a seller's OLX account: nobody has a key, the seller
 // signs in. All else of `marketplace` holds: threads take { buyer, advert }, and
@@ -224,6 +260,26 @@ export async function connectedAtOlx(context, api, seller) {
   return connection;
 }
 
+// monomarket, where a dialog is a request of its support, who is the author of a
+// message unless the shop is: `buyerWrites` is the support writing. A key has the
+// rights write, none or revoked. A reading goes through the open requests, page by
+// page; the check of a key asks for one request, and some readings look for the
+// closed ones too.
+export const monomarket = {
+  ...marketplace('monomarket', { listing: ({ call, query }) => call === 'list' && query.status !== 'CLOSED' && query.limit !== '1', lists: { call: 'list' } }),
+  // The support closed the request. From then on it takes no message.
+  close: thread => control('POST', 'monomarket/close', { thread }),
+  // The shop opened it again in monomarket's cabinet, with a message: { ids }.
+  reopen: (thread, text, fields = {}) => control('POST', 'monomarket/reopen', { thread, text, ...fields }),
+  // The request is not among those of the shop any more.
+  remove: thread => control('POST', 'monomarket/remove', { thread }),
+  // No rules, the usual settings, and nothing counted against a limit.
+  reset: async () => {
+    await monomarket.next();
+    return control('POST', 'monomarket/reset', {});
+  },
+};
+
 // A shop with dialogs of `buyers` different buyers, which is what tells whose
 // key it is on Prom: { id, name, key, threads }. They are of earlier days, so
 // they open no conversation.
@@ -256,6 +312,15 @@ export async function signInToBoth(page, user) {
   await page.context().addCookies([{ name, value, url: unlistedUrl() }]);
 }
 
+// The operator of the installation runs a command of the guides in it
+// (e2e/marketplaces/operator.rb): { status, said }.
+export async function operatorRuns(command, values) {
+  const response = await fetch(process.env.E2E_OPERATOR_URL || 'http://operator:8095', { method: 'POST', body: JSON.stringify({ command, values }) });
+  const answer = await response.json();
+  expect(response.status, JSON.stringify(answer)).toBe(200);
+  return answer;
+}
+
 // --- The connections of an account, through its API ------------------------------
 
 export const CONNECTIONS = '/inclamo/marketplaces/connections';
@@ -266,8 +331,10 @@ export const connectionOf = async (api, id) => (await listOf(api)).connections.f
 // one, and how each site is read.
 export const apartFromReading = ({ last_success_at: _, sites, ...connection }) => ({ ...connection, sites: sites.map(({ key, title }) => ({ key, title })) });
 
-// Asks the API to connect a shop of the stand-in: { status, body }.
-export const ask = (api, { name, key }, path = CONNECTIONS, platform = 'prom') => api.post(path, { platform, name, credentials: { token: key } });
+// Asks the API to connect a shop of the stand-in: { status, body }. `until` is
+// the day its key ends, "2027-01-02", where the platform's form asks for it.
+export const ask = (api, { name, key, until }, path = CONNECTIONS, platform = 'prom') =>
+  api.post(path, { platform, name, credentials: { token: key }, ...(until && { credential_expires_on: until }) });
 
 // A shop connected before the test's own steps begin.
 export async function connected(api, shop, platform = 'prom') {

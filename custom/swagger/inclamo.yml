@@ -103,6 +103,11 @@ tags:
     description: Shopify's requests about one shopper (erasure, data request). Administrators only.
   - name: Marketplace connection
     description: The account's shops on marketplaces, connected with a key of the platform or by signing in there. Administrators only.
+  - name: Public questions and reviews
+    description: |
+      What everybody reads about the account's shops on marketplaces, and the
+      shops' answers. For every member of a shop's inbox, on an installation
+      that reads them (docs/marketplaces.md).
   - name: TikTok Shop connection
     description: The account's TikTok Shop connections (docs/tiktok-shop-channel.md).
   - name: TikTok Shop panel
@@ -139,7 +144,7 @@ x-tagGroups:
   - name: AI agent
     tags: [AI agent connection, AI policies, AI proposals, AI agent connector]
   - name: Marketplaces
-    tags: [Marketplace connection]
+    tags: [Marketplace connection, Public questions and reviews]
   - name: TikTok Shop
     tags: [TikTok Shop connection, TikTok Shop panel]
   - name: Facebook and Instagram
@@ -224,7 +229,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, website_account, without_store]
+                required: [overlay_version, chatwoot_version, migrations_pending, meta_comments, website_account, without_store, marketplace_public_texts]
                 properties:
                   overlay_version:
                     type: string
@@ -243,6 +248,9 @@ paths:
                   without_store:
                     type: boolean
                     description: Whether the account was made for a website and has no store. The dashboard shows it nothing of a store.
+                  marketplace_public_texts:
+                    type: boolean
+                    description: Whether the member has a shop on a marketplace whose public questions and reviews are read here.
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -4168,7 +4176,8 @@ paths:
             Nothing was made. `platform_not_offered`; `authorization_needed`:
             the platform has a sign-in in place of a key; `encryption_missing`: the
             installation cannot keep a key encrypted; `field_missing`: a field
-            of the form is empty or is not a day (`field`); `key_refused`: the
+            of the form is empty or is not a day (`field`); `day_impossible`: no
+            key of this platform can end on that day (`field`); `key_refused`: the
             platform does not take the key; `right_missing`: it takes the key
             and refuses it the dialogs (`right`); `connected_elsewhere`: the
             shop is connected on this installation already, in this account or
@@ -4275,6 +4284,10 @@ paths:
         `credential_expires_on`, a connected shop only gets that day, null
         takes it off, and the platform is not asked. A platform that is no
         longer offered is no obstacle.
+
+        Where the form marks the day as `required` (`credential_fields`), a new
+        key without one and a null are both refused with `field_missing`, and
+        nothing changes.
       x-required-role: administrator
       requestBody:
         required: true
@@ -4313,6 +4326,58 @@ paths:
         '502':
           $ref: '#/components/responses/MarketplaceNoAnswer'
 
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}/authors:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplaceConnectionId'
+    put:
+      tags: [Marketplace connection]
+      operationId: inclamoMarketplaceMarkAuthor
+      summary: Say whether an author is one of the shop's own people
+      description: |
+        For a platform that does not say on whose side an author is. The author
+        is that of a message the platform has shown in one of the shop's
+        dialogs. It holds for all of them and for what comes in from then on;
+        messages that are there already stay as they are.
+      x-required-role: administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message_id, shop]
+              properties:
+                message_id: {type: integer}
+                shop:
+                  type: boolean
+                  description: False takes it back.
+      responses:
+        '200':
+          description: The author, and whose he is from now on.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, shop]
+                properties:
+                  name: {type: string}
+                  shop: {type: boolean}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/OverlayForbidden'
+        '404':
+          description: |
+            The account has no such shop, or the message is not one the platform
+            has shown with an author in a dialog of this shop.
+        '422':
+          description: '`shop` is neither true nor false (`field_missing`).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplaceRefusal'
+
   /api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}:
     parameters:
       - $ref: '#/components/parameters/AccountId'
@@ -4335,6 +4400,244 @@ paths:
           $ref: '#/components/responses/OverlayForbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/public-texts:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Public questions and reviews]
+      operationId: inclamoMarketplacePublicTexts
+      summary: Public questions and reviews of the shops
+      description: |
+        At most 25 an answer. An entry is one question about a product, one
+        review of a product or one review of the shop, with everything written
+        under it. The platform is not asked. An entry waits when the last thing
+        a buyer wrote in it can be read by everybody and nothing of the shop
+        stands under it.
+      parameters:
+        - name: shop
+          in: query
+          description: The `id` of one of `shops`; without it, all of them.
+          schema:
+            type: integer
+        - name: kind
+          in: query
+          description: Without it, all three.
+          schema:
+            type: string
+            enum: [question, product_review, shop_review]
+        - name: waiting
+          in: query
+          description: |
+            `true`: only those that wait for an answer, the longest waiting
+            first. Otherwise all of them, the latest first.
+          schema:
+            type: boolean
+            default: false
+        - name: cursor
+          in: query
+          description: The `next` of the previous answer to the same question.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A part of the list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, waiting, next, shops]
+                properties:
+                  entries:
+                    type: array
+                    maxItems: 25
+                    items:
+                      $ref: '#/components/schemas/MarketplacePublicEntry'
+                  waiting:
+                    type: integer
+                    description: How many of this shop and kind wait for an answer, whatever `waiting` was asked.
+                  next:
+                    type: ['string', 'null']
+                    description: The `cursor` for the entries further on; null when there are none.
+                  shops:
+                    type: array
+                    description: Every shop of the member's inboxes, also a disconnected one.
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/MarketplacePublicShop'
+                        - type: object
+                          required: [status, right_missing, problems]
+                          properties:
+                            status: {type: string, enum: [connected, refused, disconnected]}
+                            right_missing:
+                              type: boolean
+                              description: Whether the shop's key may not read its questions or reviews. Its chats come in all the same.
+                            problems:
+                              type: array
+                              description: |
+                                All that keeps new questions and reviews from
+                                coming in, the worst first; empty when nothing
+                                does. Each goes away with the trouble. What is
+                                wrong with the chats is not told here.
+                              items:
+                                type: object
+                                required: [problem, problem_at, lists]
+                                properties:
+                                  problem:
+                                    type: string
+                                    description: |
+                                      Of a stopped shop (`refused`):
+                                      `key_refused`, or `connected_elsewhere`
+                                      when another connection turned out to be
+                                      of the same shop and its key is good. Of a
+                                      connected one: `right_missing`,
+                                      `no_answer` (the platform does not give
+                                      the lists) or `other` (something failed in
+                                      the helpdesk itself). More values may
+                                      come.
+                                    examples: [no_answer]
+                                  problem_at:
+                                    type: ['string', 'null']
+                                    format: date-time
+                                    description: Since when all of `lists` have it.
+                                  lists:
+                                    type: array
+                                    description: |
+                                      Which lists of a connected shop have it.
+                                      `questions`: questions about products and
+                                      reviews of them. `reviews`: reviews of the
+                                      shop. Empty for a stopped shop.
+                                    items: {type: string, examples: [questions, reviews]}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MarketplacePublicTextNotFound'
+        '422':
+          description: '`invalid_kind` or `invalid_cursor`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/public-texts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplacePublicEntryId'
+    get:
+      tags: [Public questions and reviews]
+      operationId: inclamoMarketplacePublicText
+      summary: One question or review with everything under it
+      responses:
+        '200':
+          description: The entry, its texts from the oldest on, and whether it can be answered now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketplacePublicEntryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MarketplacePublicTextNotFound'
+
+  /api/v1/accounts/{account_id}/inclamo/marketplaces/public-texts/{id}/answers:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+      - $ref: '#/components/parameters/MarketplacePublicEntryId'
+    post:
+      tags: [Public questions and reviews]
+      operationId: inclamoMarketplacePublicAnswer
+      summary: Answer a question or a review in public
+      description: |
+        Everybody sees the answer on the platform, and it cannot be changed or
+        removed from here. The platform shows the entry anew first, so an answer
+        given in its cabinet meanwhile counts (`changed`). Then the platform
+        checks the answer (`in_review`), and what it decided is looked for by
+        itself.
+
+        The text is sent as it is: variables are refused, and so are an email
+        address, a phone number, a web address and the number of an order. The
+        same `operation_id` again answers what became of the first and sends
+        nothing twice; where the first was refused or did not arrive, it is
+        tried anew. An answer the platform did not confirm (`unknown`) is
+        looked for, and nothing more can be answered in the entry until it is
+        known whether that one arrived. No message, conversation or automation
+        follows from an answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, operation_id, seen]
+              properties:
+                text:
+                  type: string
+                  maxLength: 2000
+                  description: Never written to the log.
+                operation_id:
+                  type: string
+                  description: Made by the caller once for each answer; letters, digits, `-` and `_`.
+                  maxLength: 100
+                  examples: ['0b9c1f0e-5a55-4c4c-9b52-2f7a3f0d6a11']
+                seen:
+                  type: string
+                  description: The `seen` of the entry the person was shown. When anything in it is another now, the answer is refused as `changed`.
+      responses:
+        '201':
+          description: The entry with the answer in it. Its state may be `unknown`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry]
+                properties:
+                  entry:
+                    $ref: '#/components/schemas/MarketplacePublicEntryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MarketplacePublicTextNotFound'
+        '409':
+          description: |
+            Nothing was sent, and `entry` is as it is now. `changed`: something
+            was written in it since the person looked, its words are others, or
+            an earlier answer stands differently. `unconfirmed`: nobody
+            knows yet whether the last answer has arrived. `unpublished`: the
+            platform does not show the entry to buyers. `no_text`: the review
+            has no words. `answered`: the review has the one answer it takes.
+            `cabinet`: that answer was blocked, and can be changed only in the
+            platform's cabinet. `gone`: the platform has no such entry any
+            more. `not_connected`: the shop is not connected.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/OverlayError'
+                  - type: object
+                    properties:
+                      entry:
+                        $ref: '#/components/schemas/MarketplacePublicEntryDetail'
+        '422':
+          description: |
+            Nothing was published. Of the text: `text_empty`, `text_too_long`,
+            `text_variables`, `text_email`, `text_phone`, `text_link`,
+            `text_order`. `invalid_operation`: no usable `operation_id`. Of the
+            platform: `no_right` (the shop's key may not answer), `refused` (the
+            message has the platform's own words) or `refused_silently`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
+        '502':
+          description: |
+            Nothing was published. `over_budget`: the helpdesk has used up its own
+            requests to the platform for this minute and did not ask it.
+            `slow_down`: the platform asks for fewer requests. `no_answer`: it
+            could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverlayError'
 
   /api/v1/accounts/{account_id}/inclamo/tiktok_shop/connections:
     parameters:
@@ -5948,6 +6251,13 @@ components:
       required: true
       schema:
         type: integer
+    MarketplacePublicEntryId:
+      name: id
+      in: path
+      required: true
+      description: The `id` of a question or a review.
+      schema:
+        type: integer
     TiktokShopConnectionId:
       name: id
       in: path
@@ -6509,6 +6819,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/MarketplaceRefusal'
+    MarketplacePublicTextNotFound:
+      description: '`not_found`: no such entry or shop, or it is of an inbox the member does not see. So everything is answered where the installation reads no public texts.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/OverlayError'
     TiktokShopUnavailable:
       description: '`tiktok_unavailable`: TikTok did not answer or refused the shop''s token; `reason` names what went wrong (for example `throttled`, `unavailable`, `unauthorized`).'
       content:
@@ -7509,6 +7825,31 @@ components:
               $ref: '#/components/schemas/MarketplaceCounterpart'
             subject:
               $ref: '#/components/schemas/MarketplaceSubject'
+            connection_id:
+              type: integer
+              description: The shop. Only where the platform does not say on whose side an author is, as `authors`.
+            authors:
+              type: array
+              description: Everybody who wrote in this dialog on the platform, the first one first. What an administrator may correct with `inclamoMarketplaceMarkAuthor`.
+              items:
+                type: object
+                required: [message_id, name, shop]
+                properties:
+                  message_id:
+                    type: integer
+                    description: The last message he wrote here.
+                  name: {type: string}
+                  shop:
+                    type: boolean
+                    description: Whether what he writes counts as the shop's.
+            key_ends_in_days:
+              type: integer
+              maximum: 14
+              description: How many days the shop's key still works, from 14 days before its end; below zero when the day has passed. Not there otherwise.
+              examples: [5]
+            key_refused:
+              type: boolean
+              description: True when the platform no longer accepts the shop's key, so nothing comes in and no reply leaves. Not there otherwise.
         reason:
           type: string
           description: With `unavailable` or `refused`.
@@ -8287,7 +8628,7 @@ components:
           description: The conversation's display id.
         channel:
           type: ['string', 'null']
-          examples: [tiktok_shop, whatsapp, prom, bigl, rozetka, null]
+          examples: [tiktok_shop, whatsapp, epicentr, prom, bigl, rozetka, null]
           description: '`tiktok_shop` for a TikTok Shop conversation (docs/ai-connector.md §5.5), `whatsapp` for a conversation of a WhatsApp number (§5.7), the marketplace''s name for a conversation of a shop on one (§5.8), otherwise null. More values will come; one that is not known means an ordinary chat.'
         counterpart:
           description: Only in a conversation of a marketplace (docs/ai-connector.md §5.8).
@@ -8543,7 +8884,7 @@ components:
       type: object
       required: [key, title, offered, counterpart, oauth, credential_fields]
       properties:
-        key: {type: string, examples: [prom, rozetka]}
+        key: {type: string, examples: [epicentr, prom, rozetka]}
         title: {type: string, examples: [Prom.ua]}
         offered:
           type: boolean
@@ -8609,10 +8950,10 @@ components:
     MarketplaceKeyDay:
       type: ['string', 'null']
       format: date
-      description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only.
+      description: The day the key ends, as the platform's cabinet shows it. Kept for a warning only. A platform whose form marks it as `required` takes no key without it.
     MarketplaceConnection:
       type: object
-      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, connected_at, disconnected_at, last_success_at]
+      required: [id, platform, title, name, country, status, problem, problem_at, problem_until, problem_right, problem_dialog, problem_site, sites, counterpart, inbox_id, inbox_name, credential_expires_on, key_ends_in_days, connected_at, disconnected_at, last_success_at]
       properties:
         id: {type: integer}
         platform: {type: string, examples: [prom]}
@@ -8699,6 +9040,11 @@ components:
         inbox_name: {type: ['string', 'null']}
         credential_expires_on:
           $ref: '#/components/schemas/MarketplaceKeyDay'
+        key_ends_in_days:
+          type: ['integer', 'null']
+          maximum: 14
+          description: How many days the key of a connected shop still works, by the marketplace's calendar, from 14 days before its end; below zero when the day has passed. Null otherwise.
+          examples: [5]
         connected_at: {type: ['string', 'null'], format: date-time}
         disconnected_at: {type: ['string', 'null'], format: date-time}
         last_success_at:
@@ -8724,7 +9070,7 @@ components:
       properties:
         error:
           type: string
-          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing]
+          enum: [platform_not_offered, country_not_offered, authorization_needed, key_refused, right_missing, no_answer, connected_elsewhere, another_shop, encryption_missing, field_missing, day_impossible]
         message:
           type: string
           description: A sentence for the administrator, in the account's language or the one the member chose instead.
@@ -8733,7 +9079,137 @@ components:
           description: For `right_missing`, the right to open, as the platform's cabinet names it.
         field:
           type: string
-          description: For `field_missing`, the name of the field.
+          description: For `field_missing` and `day_impossible`, the name of the field.
+        days:
+          type: integer
+          description: For `day_impossible`, how many days a key of this platform lives at most.
+    MarketplacePublicShop:
+      type: object
+      required: [id, name, platform, title, inbox_id]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        platform: {type: string, examples: [rozetka]}
+        title:
+          type: string
+          description: The platform's name for people.
+          examples: [Rozetka]
+        inbox_id: {type: ['integer', 'null']}
+    MarketplacePublicState:
+      type: string
+      enum: [unknown, in_review, published, blocked, refused]
+      description: |
+        `unknown`: an answer the platform has not confirmed. `in_review`: the
+        platform has not let buyers see it yet. `blocked`: it did not let it
+        through. `refused`: the answer never got there.
+    MarketplacePublicDetails:
+      type: object
+      description: What a review has beside its text; each only where the buyer gave it.
+      properties:
+        mark: {type: integer, minimum: 1, maximum: 5}
+        advantages: {type: string}
+        shortcomings: {type: string}
+        pictures:
+          type: integer
+          description: How many; they are not taken over.
+        opinion: {type: string, enum: [like, middle, dislike]}
+        votes:
+          type: object
+          description: Of a review of the shop.
+          properties:
+            convenience: {$ref: '#/components/schemas/MarketplacePublicVote'}
+            manager: {$ref: '#/components/schemas/MarketplacePublicVote'}
+            delivery: {$ref: '#/components/schemas/MarketplacePublicVote'}
+            payment: {$ref: '#/components/schemas/MarketplacePublicVote'}
+    MarketplacePublicVote:
+      type: string
+      enum: [excellent, good, middle, bad, worst]
+    MarketplacePublicEntry:
+      type: object
+      required: [id, kind, shop, subject, waits, author_name, text, details, written_at, last_written_at, answer_state]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [question, product_review, shop_review]}
+        shop:
+          $ref: '#/components/schemas/MarketplacePublicShop'
+        subject:
+          type: ['object', 'null']
+          description: The product; null for a review of the shop.
+          required: [id, title, url]
+          properties:
+            id: {type: ['string', 'null']}
+            title: {type: ['string', 'null']}
+            url: {type: ['string', 'null']}
+        waits:
+          type: boolean
+          description: Whether it waits for an answer.
+        author_name:
+          type: ['string', 'null']
+          description: The name the buyer signed with. Nothing else of the buyer is taken over.
+        text:
+          type: ['string', 'null']
+          description: The buyer's first text; null for a review without words.
+        details:
+          $ref: '#/components/schemas/MarketplacePublicDetails'
+        written_at: {type: string, format: date-time}
+        last_written_at:
+          type: string
+          format: date-time
+          description: When a buyer last wrote in it.
+        answer_state:
+          description: Of the shop's last answer; null when it has none.
+          oneOf:
+            - $ref: '#/components/schemas/MarketplacePublicState'
+            - type: 'null'
+    MarketplacePublicEntryDetail:
+      allOf:
+        - $ref: '#/components/schemas/MarketplacePublicEntry'
+        - type: object
+          required: [texts, answer, seen]
+          properties:
+            texts:
+              type: array
+              description: From the oldest on.
+              items:
+                type: object
+                required: [id, author, author_name, here, erased, text, details, state, reason, written_at]
+                properties:
+                  id: {type: integer}
+                  author: {type: string, enum: [buyer, shop]}
+                  author_name:
+                    type: ['string', 'null']
+                    description: The buyer's name, or the member who gave the answer here.
+                  here:
+                    type: boolean
+                    description: Whether the answer was given in the helpdesk, and not in the platform's cabinet.
+                  erased:
+                    type: boolean
+                    description: Whether it was erased on the author's request; nothing of it is left then.
+                  text: {type: ['string', 'null']}
+                  details:
+                    $ref: '#/components/schemas/MarketplacePublicDetails'
+                  state:
+                    $ref: '#/components/schemas/MarketplacePublicState'
+                  reason:
+                    type: ['string', 'null']
+                    description: |
+                      Of a `blocked` or `refused` one: `not_arrived` (the
+                      platform's list has never shown it), `gone` (the platform
+                      shows it no more), or the platform's own words; null when
+                      it gave none.
+                  written_at: {type: string, format: date-time}
+            answer:
+              type: object
+              required: [allowed, problem]
+              properties:
+                allowed: {type: boolean}
+                problem:
+                  type: ['string', 'null']
+                  enum: [not_connected, unpublished, unconfirmed, cabinet, answered, no_text, null]
+                  description: Why it cannot be answered now, as the refusals of an answer.
+            seen:
+              type: string
+              description: Stands for the texts as they are shown here. It goes along with an answer, so that nothing that came or changed since is passed over.
     TiktokShopConnections:
       type: object
       required: [configured, encryption_configured, connections]

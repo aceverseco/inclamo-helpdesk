@@ -28,6 +28,16 @@ export const other = (overrides = {}) => ({
   credential_fields: [{ name: 'login', kind: 'text', secret: false, required: true }, token, { name: 'valid_until', kind: 'date', secret: false, required: true }],
   ...overrides,
 });
+// A marketplace whose own operator writes, with words of its own for it.
+export const epicentr = (overrides = {}) => ({
+  key: 'epicentr',
+  title: 'Epicentr',
+  offered: true,
+  counterpart: 'platform_operator',
+  oauth: false,
+  credential_fields: [token],
+  ...overrides,
+});
 // A marketplace with a sign-in of its own: no key to ask for, and a site in
 // each country the operator has an application for.
 export const olx = (overrides = {}) => ({
@@ -57,6 +67,7 @@ export const shop = (overrides = {}) => ({
   inbox_id: 9,
   inbox_name: 'Prom.ua · Example Lamps',
   credential_expires_on: null,
+  key_ends_in_days: null,
   connected_at: '2026-12-01T10:00:00Z',
   disconnected_at: null,
   last_success_at: null,

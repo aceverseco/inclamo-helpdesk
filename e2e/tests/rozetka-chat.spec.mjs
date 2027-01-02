@@ -383,9 +383,10 @@ test.describe('Reading leaves the chat unread on Rozetka', () => {
     await rozetka.read(place.shop.id, { times: 3 });
 
     expect(await read()).toEqual([false]);
-    // Chats are searched for, and none is opened or changed.
+    // Chats are searched for, and none is opened or changed. What everybody reads
+    // of the shop is in lists of its own (rozetka-questions-and-reviews.spec.mjs).
     const calls = (await rozetka.requests({ shop: place.shop.id })).map(({ call }) => call);
-    expect([...new Set(calls)]).toEqual(['search']);
+    expect([...new Set(calls)].filter(call => !['item_comments', 'market_reviews'].includes(call))).toEqual(['search']);
     // The seller opening it in the cabinet is what marks it as read.
     await rozetka.open(thread);
     expect(await read()).toEqual([true]);

@@ -3,6 +3,7 @@
 require 'rails_helper'
 require Rails.root.join('custom/spec/support/marketplace_test_adapter')
 require Rails.root.join('custom/spec/support/sentry_reports')
+require Rails.root.join('custom/spec/support/epicentr_orders')
 
 # The account's shops on marketplaces (capability marketplace-connection), with
 # Prom as the platform. Every key, number and name is made up.
@@ -88,9 +89,22 @@ RSpec.describe 'Marketplace connections', type: :request do
         'status' => 'refused', 'problem' => 'key_refused', 'problem_at' => stopped.reload.problem_at.as_json,
         'problem_until' => nil, 'problem_right' => nil, 'problem_dialog' => nil, 'problem_site' => nil, 'sites' => [], 'counterpart' => 'buyer',
         'inbox_id' => stopped.inbox_id, 'inbox_name' => stopped.inbox.name, 'credential_expires_on' => '2027-01-31',
-        'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil
+        'key_ends_in_days' => nil, 'connected_at' => stopped.connected_at.as_json, 'disconnected_at' => nil, 'last_success_at' => nil
       )
       expect(shown.last).to include('status' => 'disconnected', 'disconnected_at' => be_present, 'credential_expires_on' => nil)
+    end
+
+    # At this moment it is the 29th in Kyiv, and still the 28th in UTC.
+    it "counts the last days of a key by the marketplace's calendar, and only of a key that has a day" do
+      travel_to(Time.utc(2026, 12, 28, 23, 0))
+      %w[monomarket prom].each do |platform|
+        create(:inclamo_marketplace_connection, :with_inbox, account: account, platform: platform, credential_expires_on: Date.new(2027, 1, 3))
+      end
+      create(:inclamo_marketplace_connection, :with_inbox, account: account, credential_expires_on: Date.new(2027, 1, 13))
+      create(:inclamo_marketplace_connection, :signed_in, :with_inbox, account: account)
+
+      expect(ask(:get)['connections'].to_h { |one| one.values_at('credential_expires_on', 'platform').then { |key| [key, one['key_ends_in_days']] } })
+        .to eq(%w[2027-01-03 monomarket] => 5, %w[2027-01-03 prom] => 5, %w[2027-01-13 prom] => nil, [nil, 'olx'] => nil)
     end
 
     it 'names the right the key of a connected shop lacks, as its cabinet does and in the language of the account' do
@@ -210,6 +224,20 @@ RSpec.describe 'Marketplace connections', type: :request do
       expect([Inclamo::MarketplaceConnection.count, account.inboxes.count]).to eq([0, 0])
     end
 
+    it 'refuses a day no key of the platform can end on, and says how long one lives' do
+      with_modified_env(INCLAMO_MARKETPLACES: 'monomarket', INCLAMO_MARKETPLACE_MONOMARKET_URL: 'https://seller-api.monomarket.example') do
+        [[:en, 'Enter a day after today. A key lives 180 days at most.'],
+         [:uk, 'Введіть день після сьогоднішнього. Ключ діє щонайбільше 180 днів.']].each do |language, words|
+          account.update!(locale: language)
+          expect(ask(:post, **shop, platform: 'monomarket', credential_expires_on: 200.days.from_now.to_date.iso8601))
+            .to eq('error' => 'day_impossible', 'field' => 'credential_expires_on', 'days' => 180, 'message' => words)
+        end
+      end
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(a_request(:any, /monomarket/)).not_to have_been_made
+      expect([Inclamo::MarketplaceConnection.count, account.inboxes.count]).to eq([0, 0])
+    end
+
     it "tells a wrong key, a missing right and no answer apart, in the account's language, and makes nothing" do
       account.update!(locale: 'uk')
 
@@ -267,6 +295,19 @@ RSpec.describe 'Marketplace connections', type: :request do
       expect(body).to include('id' => connection.id, 'status' => 'connected', 'inbox_id' => connection.inbox_id,
                               'credential_expires_on' => '2027-06-30')
       expect(connection.reload.credentials).to eq('token' => key)
+    end
+
+    it 'needs its day where the platform asks for one, and the API description says so' do
+      shop = create(:inclamo_marketplace_connection, :with_inbox, account: account, platform: 'monomarket',
+                                                                  credential_expires_on: Date.new(2027, 1, 31))
+      [{ credentials: { token: 'another-monomarket-key' } }, { credential_expires_on: nil }].each do |change|
+        expect(ask(:put, "/#{shop.id}/credentials", **change)).to include('error' => 'field_missing', 'field' => 'credential_expires_on')
+      end
+
+      described = YAML.safe_load_file(Rails.root.join('custom/swagger/inclamo.yml'), permitted_classes: [Date, Time], aliases: true)
+      call = described.dig('paths', '/api/v1/accounts/{account_id}/inclamo/marketplaces/connections/{id}/credentials', 'put')
+      expect(call['description'].squish).to include('the form marks the day as `required`').and(include('`field_missing`'))
+      expect(described.dig('components', 'schemas', 'MarketplaceKeyDay', 'description')).to include('`required`')
     end
 
     it 'of another shop is refused, and the old one stays' do
@@ -409,13 +450,44 @@ RSpec.describe 'Marketplace connections', type: :request do
 
       expect(flat.call(words.call(:uk))).to eq(flat.call(words.call(:en)))
       expect(words.call(:en)[:errors].keys).to include(:platform_not_offered, :key_refused, :right_missing, :no_answer, :connected_elsewhere,
-                                                       :another_shop, :encryption_missing, :field_missing, :forbidden)
+                                                       :another_shop, :encryption_missing, :field_missing, :day_impossible, :forbidden)
     end
 
     it 'have a right for an adapter that does not say which one is missing' do
       allow(Inclamo::Marketplaces::Connect).to receive(:call).and_raise(Inclamo::Marketplaces::Refusal, :right_missing)
 
       expect(ask(:post, **shop)).to include('error' => 'right_missing', 'right' => 'Read chats', 'message' => /Open "Read chats"/)
+    end
+
+    it 'name support requests on monomarket, which has no chats either' do
+      allow(Inclamo::Marketplaces::Connect).to receive(:call).and_raise(Inclamo::Marketplaces::Refusal, :right_missing)
+      said = -> { ask(:post, platform: 'monomarket', name: 'Example Shop', credentials: { token: key })['message'] }
+
+      with_modified_env(INCLAMO_MARKETPLACES: 'monomarket') do
+        expect(said.call).to start_with('monomarket does not let this key read support requests.')
+        account.update!(locale: 'uk')
+        expect(said.call).to start_with('monoмаркет не дозволяє цьому ключу читати звернення підтримки.')
+      end
+    end
+
+    describe 'on Epicentr, which has no chats' do
+      include EpicentrOrders
+
+      around { |example| with_modified_env(INCLAMO_MARKETPLACES: 'epicentr') { example.run } }
+
+      it 'say what the key may not read, and are the common ones for the rest' do
+        said = lambda do |how|
+          epicentr_refuses(how)
+          ask(:post, platform: 'epicentr', name: 'Example Shop', credentials: { token: key })['message']
+        end
+
+        expect(said.call(:no_right)).to eq('The key works but may not read orders and their comments. ' \
+                                           'Check in the Epicentr cabinet what the company and the key may do.')
+        account.update!(locale: 'uk')
+        expect(said.call(:no_right)).to eq('Ключ працює, але не має доступу до замовлень і коментарів до них. ' \
+                                           'Перевірте в кабінеті Епіцентру, що дозволено компанії та ключу.')
+        expect(said.call(:wrong_key)).to eq('Епіцентр не приймає цей ключ. Він неправильний або застарів.')
+      end
     end
   end
 
