@@ -4,10 +4,10 @@ Behavior contract for this source revision.
 
 A new account of a hosted helpdesk, one the operator's store app made or one
 that belongs to a website (`website-account`), gets a website chat that is
-ready to use: a look, voice switched on and, when the operator has approved
-words for them, a greeting and starter buttons in the account's language. Every
-part of it is the merchant's to change. The words and the accounts that may
-offer voice are the operator's (`docs/website-widget.md`).
+ready to use: a look, voice switched on and, in English and in Ukrainian, a
+greeting and starter buttons in the account's language. Every part of it is the
+merchant's to change. The words and the accounts that may offer voice are the
+operator's (`docs/website-widget.md`).
 
 ### Requirement: A new hosted account's website inbox starts ready
 
@@ -30,7 +30,7 @@ When a hosted installation makes the website inbox of a new account, for an acco
 
 ### Requirement: The greeting and the starters are neutral and in the account's language
 
-A new inbox SHALL start with the operator's approved greeting and at most three starter buttons in the account's language, chosen by whether the account has a store. They SHALL name no company, promise no time of reply, and mention neither voice nor AI. When there is no approved text in the account's language, the inbox SHALL start without a greeting and starters, never with another language's, and the log SHALL say so.
+A new inbox SHALL start with the operator's approved greeting and at most three starter buttons in the account's language, chosen by whether the account has a store. They SHALL name no company, promise no time of reply, and mention neither voice nor AI. There SHALL be approved texts in English and in Ukrainian. When there is no approved text in the account's language, the inbox SHALL start without a greeting and starters, never with another language's, and the log SHALL say so.
 
 #### Scenario: A Ukrainian account
 

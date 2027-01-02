@@ -17,4 +17,35 @@
 #     no_store: # the same for an account without one
 #       - label: the button
 #         message: what the visitor sends with it
-{}
+
+'en':
+  title: "Hello! What can we help you with?"
+  tagline: "Write your question here and we will answer."
+  store:
+    - label: "Where is my order?"
+      message: "Where is my order?"
+    - label: "Returns and exchanges"
+      message: "I would like to return or exchange an item."
+    - label: "Question about a product"
+      message: "I have a question about a product."
+  no_store:
+    - label: "Ask a question"
+      message: "I have a question."
+    - label: "Talk to the team"
+      message: "I would like to talk to your team."
+
+'uk':
+  title: "Вітаємо! Чим можемо допомогти?"
+  tagline: "Напишіть своє питання тут, і ми відповімо."
+  store:
+    - label: "Де моє замовлення?"
+      message: "Де моє замовлення?"
+    - label: "Повернення та обмін"
+      message: "Хочу повернути або обміняти товар."
+    - label: "Питання про товар"
+      message: "У мене питання про товар."
+  no_store:
+    - label: "Поставити питання"
+      message: "У мене є питання."
+    - label: "Поговорити з командою"
+      message: "Хочу поговорити з вашою командою."
