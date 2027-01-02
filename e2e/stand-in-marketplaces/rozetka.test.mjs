@@ -529,6 +529,139 @@ test('a chat asked for again is changed, and a control call that makes no sense 
   assert.deepEqual([listed.created, listed.sender], ['yesterday', 9]);
 });
 
+// --- what everybody reads (platforms/rozetka-public.mjs) -------------------------------
+
+const rowsOf = async (key, path, query, name) => {
+  const { body } = await get(key, path, query);
+  assert.equal(body.success, true, JSON.stringify(body));
+  return { rows: body.content[name], meta: body.content._meta };
+};
+const comments = (key, query = {}) => rowsOf(key, '/item-comments/search', { sort: '-created', expand: 'children,attachments', ...query }, 'itemComments');
+const reviews = (key, query = {}) => rowsOf(key, '/market-reviews/search', { sort: '-created_at', ...query }, 'marketReviews');
+const comment = (key, entry, fields = {}) => send('POST', key, '/item-comments/create-comment', { parent_id: entry.id, text: 'Yes', item_id: 501, is_reade: 1, ...fields });
+const replyTo = (key, entry, fields = {}) => send('POST', key, '/market-review-replies/reply', { market_review_id: entry.id, order_id: entry.order, comment: 'Thank you', ...fields });
+const textsOf = async entry => (await done('entry', { id: entry.id })).texts.map(({ author, text, status }) => [author, text, status]);
+
+test('questions and reviews of products are one list, with what Rozetka tells of the author', async () => {
+  const shop = await newShop();
+  const question = await done('entries', { shop: shop.id, author: 'Pat Example', text: 'Is it warm?', item: { id: 501, name: 'Example Lamp' }, written_at: '2026-12-28T08:00:00Z' });
+  const review = await done('entries', { shop: shop.id, kind: 'review', text: '', mark: 4, advantages: 'Bright', shortcomings: 'Heavy', pictures: 2 });
+  await done('entries', { shop: shop.id, kind: 'shop_review', text: 'All fine' });
+  await done('comments', { entry: question.id, author: 'shop', text: 'Yes', written_at: '2026-12-28T09:00:00Z' });
+  await done('comments', { entry: question.id, text: 'Thank you' });
+
+  const { rows, meta } = await comments(shop.key);
+  assert.deepEqual(rows.map(({ id, type }) => [id, type]), [[review.id, 'comment'], [question.id, 'question']]);
+  assert.deepEqual(meta, { totalCount: 2, pageCount: 1, currentPage: 1, perPage: 20 });
+  const { name, email, text, status, created, parent_id: parent, item, orders_id: order, children } = rows[1];
+  assert.deepEqual([name, email, text, status, created, parent, item.name, order], ['Pat Example', question.email, 'Is it warm?', 'active', '2026-12-28 10:00:00', 0, 'Example Lamp', question.order]);
+  assert.deepEqual(children.map(one => [one.text, one.is_market, one.parent_id]), [['Thank you', 0, question.id], ['Yes', 1, question.id]]);
+  assert.deepEqual([rows[0].mark, rows[0].dignity, rows[0].shortcomings, rows[0].attachments.length], [4, 'Bright', 'Heavy', 2]);
+  const [bare] = (await comments(shop.key, { expand: '' })).rows;
+  assert.deepEqual([bare.children, bare.attachments], [undefined, undefined]);
+});
+
+test('the list of products is searched by number, day and type, twenty a page', async () => {
+  const shop = await newShop();
+  const old = await done('entries', { shop: shop.id, text: 'Old', written_at: '2026-10-01T10:00:00Z' });
+  for (let n = 0; n < 20; n += 1) await done('entries', { shop: shop.id, kind: 'review', text: `Review ${n}` });
+
+  const ids = async query => (await comments(shop.key, query)).rows.map(({ id }) => id);
+  assert.deepEqual([(await ids()).length, await ids({ page: 2 })], [20, [old.id]]);
+  assert.deepEqual([await ids({ commentId: old.id }), await ids({ commentId: 1 }), await ids({ type: 'question' })], [[old.id], [], [old.id]]);
+  assert.equal((await ids({ createdFrom: '2026-11-28', page: 2 })).length, 0);
+  assert.deepEqual((await requests(`?shop=${shop.id}&call=item_comments`)).slice(0, 2).map(({ more }) => more), [true, false]);
+});
+
+test('reviews of the shop are a list of their own, with the order and one answer', async () => {
+  const shop = await newShop();
+  const review = await done('entries', { shop: shop.id, kind: 'shop_review', author: 'Pat Example', text: 'All fine', votes: { opinion: 'like', delivery: 'bad' } });
+  const [row] = (await reviews(shop.key, { id: review.id, pageSize: 20 })).rows;
+  assert.deepEqual([row.user, row.comment, row.vote, row.vote_delivery, row.vote_manager, row.status, row.reply], ['Pat Example', 'All fine', 'like', 'bad', null, 'active', null]);
+  assert.deepEqual([row.order_id, row.order.user_phone], [review.order, review.phone]);
+  assert.equal(codeOf(await get(shop.key, '/market-reviews/search', { pageSize: 21 })), 1005);
+
+  assert.equal(codeOf(await replyTo(shop.key, review, { order_id: 1 })), 1005);
+  const { body } = await replyTo(shop.key, review);
+  assert.deepEqual([body.content.market_review_id, body.content.comment, body.content.status], [review.id, 'Thank you', 1]);
+  assert.equal(codeOf(await replyTo(shop.key, review, { comment: 'And again' })), 1005);
+  assert.deepEqual(await textsOf(review), [['buyer', 'All fine', 'active'], ['shop', 'Thank you', 2]]);
+});
+
+test('an answer waits for the check, which lets it through, blocks it or takes it away', async () => {
+  const shop = await newShop();
+  const question = await done('entries', { shop: shop.id, text: 'Is it warm?' });
+  const review = await done('entries', { shop: shop.id, kind: 'shop_review', text: 'All fine' });
+  const { comment: taken } = (await comment(shop.key, question)).body.content;
+  assert.deepEqual([taken.status, taken.created, taken.is_market, taken.parent_id], ['unapproved', null, 1, question.id]);
+  const status = async () => (await textsOf(question)).at(-1)[2];
+  assert.equal(await status(), 'unapproved');
+  await done('verdict', { id: taken.id, verdict: 'publishes' });
+  assert.equal(await status(), 'active');
+  await done('verdict', { id: taken.id, verdict: 'blocks' });
+  assert.equal(await status(), 'locked');
+  await done('verdict', { id: taken.id, verdict: 'vanishes' });
+  assert.deepEqual(await textsOf(question), [['buyer', 'Is it warm?', 'active']]);
+
+  const { id } = (await replyTo(shop.key, review)).body.content;
+  await done('verdict', { id, verdict: 'blocks', reason: 'Not this word' });
+  const [{ reply }] = (await reviews(shop.key)).rows;
+  assert.deepEqual([reply.status, reply.reason], [3, 'Not this word']);
+  await comment(shop.key, question, { text: 'See https://example.com' });
+  assert.equal(await status(), 'locked_by_word');
+});
+
+test('nothing can be answered that is not published, not there, or another shop’s', async () => {
+  const [shop, other] = [await newShop(), await newShop()];
+  const hidden = await done('entries', { shop: shop.id, text: 'Not yet', status: 'unapproved' });
+  const silent = await done('entries', { shop: shop.id, kind: 'shop_review' });
+  const theirs = await done('entries', { shop: other.id, text: 'Hello' });
+  assert.equal(codeOf(await comment(shop.key, hidden)), 1005);
+  assert.equal(codeOf(await replyTo(shop.key, silent)), 1005);
+  assert.equal(codeOf(await comment(shop.key, theirs)), 1019);
+  assert.equal(codeOf(await comment(shop.key, hidden, { text: ' ' })), 1005);
+  assert.deepEqual((await comments(shop.key)).rows.map(({ id }) => id), [hidden.id]);
+});
+
+test('a role may be without questions and reviews, or read them without answering, whatever it may do in the chats', async () => {
+  const shop = await newShop({ public_rights: 'none' });
+  const question = await done('entries', { shop: shop.id, text: 'Is it warm?' });
+  const codes = async () => [await get(shop.key, '/item-comments/search'), await get(shop.key, '/market-reviews/search'), await comment(shop.key, question)].map(({ body }) => body.errors?.code ?? 'given');
+  assert.deepEqual(await codes(), [1010, 1010, 1010]);
+  assert.equal((await get(shop.key, '/messages/search')).body.success, true);
+  await done('shops', { id: shop.id, public_rights: 'read' });
+  assert.deepEqual(await codes(), ['given', 'given', 1010]);
+  await done('shops', { id: shop.id, public_rights: 'write', rights: 'none' });
+  assert.deepEqual(await codes(), ['given', 'given', 'given']);
+  assert.equal(codeOf(await get('no-such-key', '/item-comments/search')), 5401);
+});
+
+test('an answer is in the lists of what was sent, and stays when the connection breaks', async () => {
+  const shop = await newShop();
+  const question = await done('entries', { shop: shop.id, text: 'Is it warm?' });
+  await next({ call: 'create_comment', answer: 'drop_answer', thread: question.id });
+  await assert.rejects(comment(shop.key, question));
+
+  assert.deepEqual((await textsOf(question)).at(-1), ['shop', 'Yes', 'unapproved']);
+  assert.deepEqual((await sent(`?call=create_comment&shop=${shop.id}`)).map(({ thread, text, outcome, answered }) => [thread, text, outcome, answered]), [[String(question.id), 'Yes', 'accepted', false]]);
+  await comments(shop.key, { commentId: question.id });
+  assert.deepEqual((await requests(`?shop=${shop.id}`)).at(-1).query, { sort: '-created', expand: 'children,attachments', commentId: String(question.id) });
+});
+
+test('a control call about a public text that makes no sense is refused', async () => {
+  const shop = await newShop();
+  const review = await done('entries', { shop: shop.id, kind: 'shop_review', text: 'All fine' });
+  await refusedControl('entries', { shop: 1 });
+  await refusedControl('entries', { shop: shop.id, kind: 'chat' });
+  await refusedControl('entries', { shop: shop.id, kind: 'shop_review', status: 'unapproved' });
+  await refusedControl('comments', { entry: review.id, author: 'buyer', text: 'More' });
+  await refusedControl('comments', { entry: 1, text: 'More' });
+  await refusedControl('verdict', { id: 1, verdict: 'publishes' });
+  await refusedControl('verdict', { id: review.id, verdict: 'passes' });
+  await refusedControl('entry', { id: 1 });
+  await refusedControl('shops', { id: shop.id, public_rights: 'all' });
+});
+
 test('no key was printed or answered', () => {
   assert.ok(output.length > 100 && secrets.length > 20);
   for (const secret of secrets) assert.ok(output.every(line => !line.includes(secret)));

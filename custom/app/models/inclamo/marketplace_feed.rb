@@ -16,6 +16,8 @@ class Inclamo::MarketplaceFeed < ApplicationRecord
   scope :in_trouble, -> { where.not(problem: nil).where.not(problem: NOT_GIVEN) }
   # The platform does not give them. ('other' is an error of ours.)
   scope :unanswered, -> { where.not(problem: nil).where.not(problem: 'other') }
+  # Those whose turn at that time is still to come.
+  scope :not_read_since, ->(time) { where(polled_at: nil).or(where(polled_at: ...time)) }
 
   # Not one page of it has come.
   def never_read?

@@ -48,6 +48,14 @@ RSpec.describe Inclamo::Marketplaces::Budget do
       expect(spend(:reply)).to eq(:asked)
     end
 
+    it 'stops public pages at half of what reading may use, and leaves the rest to the chats' do
+      expect(Array.new(24) { spend(:public) }).to all(eq(:asked))
+      expect(spend(:public, connection: other_shop)).to eq([errors::OverBudget, 40])
+
+      expect(Array.new(24) { spend }).to all(eq(:asked))
+      expect(spend).to eq([errors::OverBudget, 40])
+    end
+
     it 'begins anew with the next minute' do
       Array.new(60) { spend(:reply) }
       travel_to(Time.utc(2026, 12, 28, 10, 1, 0))
@@ -85,7 +93,7 @@ RSpec.describe Inclamo::Marketplaces::Budget do
     it 'is not read before the time the platform named; its replies and the other shops go on' do
       heed(throttled(3600))
 
-      expect(spend).to eq([errors::Throttled, 3600])
+      expect([spend, spend(:public)]).to all(eq([errors::Throttled, 3600]))
       expect(spend(:reply)).to eq(:asked)
       expect(spend(connection: other_shop)).to eq(:asked)
       travel_to(59.minutes.from_now)

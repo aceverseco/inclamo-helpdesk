@@ -28,7 +28,7 @@ FactoryBot.define do
 
     trait :with_feeds do
       after(:create) do |connection|
-        Inclamo::Marketplaces.adapter_class(connection.platform).feeds(connection).each do |feed|
+        Inclamo::Marketplaces.feeds(connection).each do |feed|
           create(:inclamo_marketplace_feed, connection: connection, key: feed.key)
         end
       end

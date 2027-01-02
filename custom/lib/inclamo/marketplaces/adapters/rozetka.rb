@@ -4,15 +4,17 @@ module Inclamo
   module Marketplaces
     module Adapters
       # Rozetka (https://api-seller.rozetka.com.ua/apidoc): the private chats of
-      # a shop with its buyers. The seller makes the key in the cabinet for one
-      # of the shop's roles; it dies when nobody uses it for 24 hours. No call
-      # names the shop.
+      # a shop with its buyers, and what everybody reads of it (PublicTexts). The
+      # seller makes the key in the cabinet for one of the shop's roles; it dies
+      # when nobody uses it for 24 hours. No call names the shop.
       #
       # Two things are unlike other platforms. A failure comes under the status
       # 200, so an answer counts by what it says (Failure). And a chat that is
       # opened is marked as read in the seller's cabinet, so chats are only ever
       # searched for, never opened.
       class Rozetka < Adapter
+        include PublicTexts
+
         BASE_URL = 'https://api-seller.rozetka.com.ua'
         # The lists of chats, `msgType` of the API: about orders; about products,
         # with the questions to the shop. What a search is to bring along of each.
@@ -61,7 +63,13 @@ module Inclamo
         end
 
         def self.feeds(_connection)
-          LISTS.keys.map { |list| Feed.new(key: list, seconds: 60, right: MESSAGES) }
+          LISTS.keys.map { |list| Feed.new(key: list, seconds: 60, right: MESSAGES) } + PublicTexts.feeds
+        end
+
+        # A review of the shop takes one answer; after that it can only be changed
+        # in the cabinet.
+        def self.answered_once?(entry)
+          entry.about_shop?
         end
 
         # Rozetka makes a key for a role of the shop and lets nobody change what a
@@ -198,10 +206,10 @@ module Inclamo
         end
 
         # The content of an answer that says it is a success.
-        def data(method, path, headers: {}, **)
-          answer = request(method, path, headers: headers(headers), right: MESSAGES, **)
+        def data(method, path, headers: {}, right: MESSAGES, **)
+          answer = request(method, path, headers: headers(headers), right: right, **)
           said = answer.json
-          raise error_for(answer, MESSAGES) unless said.is_a?(Hash) && said['success'] == true
+          raise error_for(answer, right) unless said.is_a?(Hash) && said['success'] == true
           raise Error::InvalidResponse, 'rozetka answered without a content' unless said['content'].is_a?(Hash)
 
           said['content']

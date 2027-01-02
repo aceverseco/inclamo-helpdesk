@@ -19,7 +19,7 @@ module Inclamo
 
       def initialize(connection, purpose)
         @connection = connection
-        @reading = purpose == :poll
+        @reading = Budget::SHARES.key?(purpose)
       end
 
       # Counts one call of `method`, of which the platform takes `documented` a

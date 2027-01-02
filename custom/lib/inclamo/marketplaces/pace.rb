@@ -26,6 +26,12 @@ module Inclamo
           interval(feed).then { |seconds| Time.current + (seconds * rand((1 - JITTER)..(1 + JITTER))) }
         end
 
+        # Of a list that begins at many shops at the same moment: at any time of its
+        # first interval. From then on they stay apart.
+        def first_turn(feed)
+          Time.current + (interval(feed) * rand(0.0..1.0))
+        end
+
         # The turn after the one that is handed out now. A list that keeps
         # failing keeps its longer wait until a reading has gone well.
         def next_turn(feed, row)

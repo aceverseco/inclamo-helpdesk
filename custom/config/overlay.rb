@@ -306,8 +306,12 @@ Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::Marketplaces::DashboardConfig)
 end
 # Read once at the start, so that a platform named in INCLAMO_MARKETPLACES that
-# cannot be offered is in the log before anybody looks for it.
-Rails.application.config.after_initialize { Inclamo::Marketplaces.offered }
+# cannot be offered, or in INCLAMO_MARKETPLACE_PUBLIC without public texts, is in
+# the log before anybody looks for it.
+Rails.application.config.after_initialize do
+  Inclamo::Marketplaces.offered
+  Inclamo::Marketplaces.public_platforms
+end
 
 # Comments under posts and Reels: the dashboard's page says whether this
 # installation offers them (Inclamo::Meta::DashboardConfig), and the one

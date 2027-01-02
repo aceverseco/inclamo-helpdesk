@@ -59,9 +59,11 @@ RSpec.describe Inclamo::Marketplaces::Adapters::Rozetka do
   end
 
   it 'names the right a role lacks for each of its lists' do
-    expect(described_class.feeds(connection).map(&:right)).to eq(%i[messages messages])
-    expect(%w[en uk].map { |locale| I18n.t('inclamo.marketplaces.rights.rozetka.messages', locale: locale) })
-      .to eq(['Messages with buyers', 'Листування з покупцями'])
+    expect(described_class.feeds(connection).map(&:right)).to eq(%i[messages messages questions_and_reviews questions_and_reviews])
+    names = %w[messages questions_and_reviews].product(%w[en uk]).map do |right, locale|
+      I18n.t("inclamo.marketplaces.rights.rozetka.#{right}", locale: locale)
+    end
+    expect(names).to eq(['Messages with buyers', 'Листування з покупцями', 'Products and reviews', 'Товари й відгуки'])
   end
 
   it 'looks for a verdict for a day, and for a reply nobody knows of as the others do' do

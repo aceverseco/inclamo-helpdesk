@@ -1804,6 +1804,112 @@
       "day_impossible": "Enter a day after today. A key lives {days} days at most."
     }
   },
+  "PUBLIC_TEXTS": {
+    "TITLE": "Questions and reviews",
+    "LIST": "List of questions and reviews",
+    "FILTER": "Filter by kind",
+    "ALL_KINDS": "All",
+    "KINDS": {
+      "question": "Question",
+      "product_review": "Product review",
+      "shop_review": "Shop review"
+    },
+    "WAITING": "Waiting for an answer",
+    "SHOP": "Shop",
+    "ALL_SHOPS": "All shops",
+    "LOADING": "Loading…",
+    "FAILED": "The questions and reviews could not be loaded.",
+    "MORE_FAILED": "The next ones could not be loaded. Try again.",
+    "ENTRY_FAILED": "This text could not be loaded.",
+    "GONE": "This text is no longer available to you.",
+    "CHOOSE": "Choose a question or a review to read it.",
+    "BACK": "Back to the list",
+    "NO_NAME": "Name not shown",
+    "NO_WORDS": "No text",
+    "EMPTY": {
+      "NO_SHOP": "You do not work with a shop whose questions and reviews are read here.",
+      "NOTHING_WAITS": "Nothing waits for an answer.",
+      "NOTHING_FOUND": "Nothing matches these filters.",
+      "NOTHING_YET": "There are no questions or reviews yet. New ones appear here within a quarter of an hour.",
+      "NOTHING": "There are no questions or reviews yet.",
+      "NOT_CONNECTED": "There are no questions or reviews. No shop is connected now, so new ones do not come in.",
+      "SHOW_ALL": "Show all"
+    },
+    "PROBLEMS": {
+      "right_missing": "The key of \"{shop}\" may not read {lists}. Make a key of a role that works with products and reviews.",
+      "key_refused": "{platform} no longer accepts the key of \"{shop}\", so new questions and reviews do not come in.",
+      "connected_elsewhere": "\"{shop}\" is already connected on this installation, so new questions and reviews do not come in here. Disconnect it here, or enter the key of the right shop.",
+      "no_answer": "{platform} has not given all the {lists} of \"{shop}\" since {time}. We keep trying, and what is missing will come in afterwards.",
+      "other": "Some {lists} of \"{shop}\" may not have come in. Look for them on {platform}.",
+      "LISTS": {
+        "all": "questions and reviews",
+        "questions": "questions and product reviews",
+        "reviews": "shop reviews"
+      },
+      "SETTINGS": "Open the marketplaces"
+    },
+    "SHOP_SAID": "Shop: {text}",
+    "CABINET": "Shop, in the {platform} cabinet",
+    "TEAM": "Shop, from the helpdesk",
+    "BY": "{name}, for the shop",
+    "ERASED": "Erased at the author's request.",
+    "MARK": "Mark: {mark} of 5",
+    "ADVANTAGES": "Advantages",
+    "SHORTCOMINGS": "Shortcomings",
+    "PICTURES": "Pictures: {count}. See them on {platform}.",
+    "OPINION": {
+      "like": "Liked the shop",
+      "middle": "The shop was all right",
+      "dislike": "Did not like the shop"
+    },
+    "VOTES": {
+      "convenience": "Price and stock",
+      "manager": "Service",
+      "delivery": "Delivery",
+      "payment": "Payment"
+    },
+    "VOTE": {
+      "excellent": "excellent",
+      "good": "good",
+      "middle": "average",
+      "bad": "bad",
+      "worst": "very bad"
+    },
+    "STATES": {
+      "unknown": "Not confirmed",
+      "in_review": "In review",
+      "published": "Published",
+      "blocked": "Blocked by {platform}",
+      "refused": "Did not arrive"
+    },
+    "REASONS": {
+      "blocked_gone": "{platform} no longer shows it.",
+      "refused_gone": "The text it answers is no longer on {platform}.",
+      "words": "{platform} says: {reason}"
+    },
+    "UNKNOWN": "{platform} did not confirm this answer. We are checking whether it arrived. Do not send it again.",
+    "NOT_ANSWERABLE": {
+      "unpublished": "{platform} has not published it",
+      "no_text": "This review has no text",
+      "answered": "It already has an answer",
+      "cabinet": "Change this answer in the {platform} cabinet.",
+      "not_connected": "The shop is not connected"
+    },
+    "ANSWER": {
+      "LABEL": "Public answer",
+      "PLACEHOLDER": "Write an answer",
+      "NOTICE": "Everybody will see this answer on {platform}, under \"{title}\". You cannot change or remove it from here. {platform} checks it first.",
+      "REMINDER": "{platform} does not allow advertising, contacts, links, people's names or your shop's name.",
+      "PUBLISH": "Publish the answer",
+      "PUBLISHING": "Publishing…",
+      "CONFIRM": "Publish this answer?",
+      "NO": "Keep writing"
+    },
+    "ERRORS": {
+      "no_answer": "The helpdesk did not answer. Press the button again: the same answer is published only once.",
+      "other": "That did not work. Try again in a moment."
+    }
+  },
   "PUBLICATIONS": {
     "TITLE": "Posts & Reels",
     "SOURCE": "Facebook Page or Instagram account",
