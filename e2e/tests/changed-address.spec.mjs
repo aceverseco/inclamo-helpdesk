@@ -143,6 +143,34 @@ test.describe('The letter to a new address holds no words of whoever asked', () 
   });
 });
 
+// --- The links for a new password and a new address ---------------------------
+
+test.describe("The links for a new password and a new address are read in the person's language", () => {
+  test('A person whose language is Ukrainian', async () => {
+    const lesia = await storeOf('lesia');
+    const wanted = address('lesia.new');
+    expect((await lesia.api.patch('/api/v1/profile', { profile: { ui_settings: { locale: 'uk' } } })).status).toBe(200);
+
+    const asked = await fetch(`${helpdesk}/auth/password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: lesia.email }),
+    });
+    expect(asked.status).toBe(200);
+    const [password] = await eventually(() => lettersTo(lesia.email), letters => letters.length > 0, { timeout: 60_000 });
+    expect(password.subject).toBe('Зміна пароля в Inclamo Helpdesk');
+    expect(password.text.replace(/\s+/g, ' ')).toContain('Ми отримали запит на зміну пароля для цієї пошти.');
+    const link = password.text.match(/https?:\/\/[^\s)\]>"]*reset_password_token=[\w-]+/)[0];
+    expect(await setPassword(link, `${PASSWORD}2`)).toBe(200);
+
+    const person = await personApi(lesia.email, `${PASSWORD}2`);
+    expect((await askFor({ api: person }, wanted)).status).toBe(200);
+    const { subject, text } = await letterTo(wanted);
+    expect(subject).toBe('Підтвердьте адресу пошти в Inclamo Helpdesk');
+    expect(text.replace(/\s+/g, ' ')).toContain('відкрийте посилання нижче в браузері, де ви ввійшли в хелпдеск.');
+  });
+});
+
 // --- One mailbox gets few letters to a new address ---------------------------
 
 test.describe('One mailbox gets few letters to a new address', () => {

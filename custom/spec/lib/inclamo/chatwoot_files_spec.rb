@@ -31,9 +31,9 @@ RSpec.describe 'Chatwoot files the overlay stands in for' do # rubocop:disable R
     expect(ApplicationController.view_paths.first.to_s).to eq(Rails.root.join('custom/app/views').to_s)
   end
 
-  it "leaves Chatwoot's template where it is and has the overlay's under the same name" do
+  it "leaves Chatwoot's template where it is and has the overlay's under the same name, or for one language" do
     views.each do |_blob, path, ours|
-      expect(ours).to eq("custom/#{path}")
+      expect(ours.sub(/\.[a-z]{2}(?=\.html\.erb\z)/, '')).to eq("custom/#{path}")
       expect(Rails.root.join(path)).to exist
       expect(Rails.root.join(ours)).to exist
     end
@@ -46,7 +46,8 @@ RSpec.describe 'Chatwoot files the overlay stands in for' do # rubocop:disable R
       logical, format = path.delete_prefix('app/views/').match(/\A(.+)\.(html|json)\.\w+\z/).captures
       name = File.basename(logical)
       partial = name.start_with?('_')
-      template = lookup.find(name.delete_prefix('_'), [File.dirname(logical)], partial, [], formats: [format.to_sym])
+      language = ours[/\.([a-z]{2})\.html\.erb\z/, 1] || 'en'
+      template = lookup.find(name.delete_prefix('_'), [File.dirname(logical)], partial, [], formats: [format.to_sym], locale: [language.to_sym])
 
       expect(template.identifier).to eq(Rails.root.join(ours).to_s)
     end

@@ -1118,7 +1118,8 @@ shows a page: sign in with the address used until now and open the link again, o
 close the page if you asked for nothing. The profile page keeps the person signed in and
 says that a letter went to the new address and where to open its link. The letter greets
 its reader by their address and does not say who asked, because the reader may never have
-heard of them.
+heard of them. It and the letter for a new password are in Ukrainian for a person whose
+interface language is Ukrainian, and in English for everybody else.
 
 So an address a user has confirmed is one whose owner opened a letter sent there, such
 as that of [an invitation](#adding-a-person-to-an-account), or proved it to Google, or

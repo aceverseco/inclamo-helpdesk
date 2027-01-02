@@ -1,0 +1,19 @@
+<%# Chatwoot's letter to a new e-mail address in Ukrainian (Inclamo::DeviseLetters): the link is theirs, parameter for
+    parameter. Only on a hosted installation does it want the browser the person is signed in with. %>
+<% confirmation_params = { confirmation_token: @token } %>
+<% confirmation_params[:route_url] = params[:redirect_url] if params[:redirect_url].present? %>
+<tr>
+  <td style="padding: 0 0 20px; font-size: 14px; line-height: 21px; color: #334155;">
+    <p>Вітаємо, <%= @resource.name.presence || @resource.unconfirmed_email %>!</p>
+    <p>
+      Ми отримали запит змінити адресу пошти в Inclamo Helpdesk на <%= @resource.unconfirmed_email %>.
+      <% if Inclamo::ChangedAddress.waits?(@resource) %>
+        Щоб підтвердити нову адресу, відкрийте посилання нижче в браузері, де ви ввійшли в хелпдеск.
+      <% else %>
+        Щоб підтвердити нову адресу, відкрийте посилання нижче.
+      <% end %>
+    </p>
+    <p><%= link_to 'Підтвердити адресу пошти', frontend_url('auth/confirmation', **confirmation_params) %></p>
+    <p>Якщо це були не ви, просто проігноруйте лист: нічого не зміниться.</p>
+  </td>
+</tr>

@@ -3,6 +3,13 @@ uk:
   errors:
     account:
       email_limit_exceeded: Денний ліміт листів цього акаунта вичерпано
+  # The subjects of its letters, in place of its own Ukrainian (Inclamo::DeviseLetters).
+  devise:
+    mailer:
+      reset_password_instructions:
+        subject: Зміна пароля в Inclamo Helpdesk
+      confirmation_instructions:
+        subject: Підтвердьте адресу пошти в Inclamo Helpdesk
   inclamo:
     account_letters:
       answer_not_sent: "Цю відповідь не надіслано електронною поштою: денний ліміт листів цього акаунта вичерпано. До завтра (UTC) відвідувач бачить відповіді лише в чаті."

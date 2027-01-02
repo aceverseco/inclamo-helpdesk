@@ -18,9 +18,11 @@ itself is in [the contract](behavior/interface-language/spec.md).
 | `shims/app/javascript/dashboard/inclamo/locale/uk.rules.json` | Words the Ukrainian glossary rules out, and the keys allowed to stay as in English |
 | `shims/app/javascript/widget/inclamo/locale/en.json` | The website widget's own texts (the voice button and panel), in English |
 | `shims/app/javascript/widget/inclamo/locale/uk.json` | The same keys in Ukrainian |
+| `custom/app/views/devise/mailer/<letter>.uk.html.erb` | Chatwoot's letters for a new password and a new email address in Ukrainian; their subjects are in `custom/config/locales/uk.yml` |
 
 Chatwoot's own screens take their words from Chatwoot's dictionaries, which this
-repository does not change.
+repository does not change. Chatwoot has those two letters in English only: a person
+whose interface language is Ukrainian gets ours (`Inclamo::DeviseLetters`).
 
 The website widget speaks the widget's language, not the staff member's. Its own
 texts are added to the widget's dictionary (vue-i18n) by
