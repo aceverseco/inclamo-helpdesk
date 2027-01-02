@@ -120,7 +120,7 @@ end
 # The product's name in place of Chatwoot's default (Inclamo::Brand).
 Rails.application.config.to_prepare do
   ConfigLoader.prepend(Inclamo::Brand::InstallationDefaults)
-  DashboardController.prepend(Inclamo::Brand::DashboardName)
+  [DashboardController, WidgetsController, Survey::ResponsesController].each { |controller| controller.prepend(Inclamo::Brand::NameOnPages) }
 end
 
 # Nothing is reported to Chatwoot's hub (Inclamo::QuietHub): the daily version

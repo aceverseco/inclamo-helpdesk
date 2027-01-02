@@ -159,6 +159,43 @@ nobody can create an account by signing up, unless you open the
 [sign-up page](app-provisioning-setup.md#sign-up-on-the-website) of a helpdesk that works
 with a store app: further people are invited by an administrator.
 
+### The name of the instance
+
+A new instance is called Inclamo. The name stands in the browser's tab and, as "Powered
+by", under the website chat and under a satisfaction survey. The page that
+[the link of a website account's chat](website-widget.md#the-chats-own-link) opens also
+tells visitors that the company of this name processes their messages for the business.
+If that is not who runs your instance, give it your own name before visitors open a
+chat, and before you open the [sign-up page](app-provisioning-setup.md#sign-up-on-the-website):
+the name your privacy policy has. The console does not list the setting, so it takes one
+command, after which the console lists it as `INSTALLATION_NAME`:
+
+```sh
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec rails bundle exec rails runner \
+  'InstallationConfig.find_by!(name: "INSTALLATION_NAME").update!(value: "Example Support", locked: false)'
+```
+
+It counts from the next page load, and no upgrade changes it. On these pages an instance
+without a name, or with Chatwoot's default one, is called Inclamo too.
+
+### The mark under the chat
+
+"Powered by" under the website chat and under a satisfaction survey leads to the
+instance's own address, `https://<domain>`. That is written once, when the install
+makes the database. To lead people to another page of yours, such as your website,
+open `https://<domain>/super_admin/installation_configs` as the first administrator and
+change `WIDGET_BRAND_URL`. It counts from the next page load, and no upgrade changes it.
+
+An instance made by an earlier release keeps the address it has, and its console does
+not list the setting. Name yours with one command, after which the console lists it:
+
+```sh
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec rails bundle exec rails runner \
+  'InstallationConfig.find_by!(name: "WIDGET_BRAND_URL").update!(value: "https://example.com", locked: false)'
+```
+
 ## Mail
 
 The instance sends all its mail (invitations, password resets, notifications)

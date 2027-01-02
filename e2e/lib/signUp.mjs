@@ -39,7 +39,7 @@ export const PAGE_SAYS = {
   checkMail: 'Check your inbox: we sent you an email with a link. It works for 24 hours. No email? Look in spam or ask again.',
   free: 'Free for up to 5 people. No card needed.',
   // With INCLAMO_SIGNUP_AI_TICKETS and INCLAMO_SIGNUP_AI_VOICE_MINUTES of dev/docker-compose.e2e.yaml.
-  freeAi: 'Every month: 41 conversations answered by AI and 22 minutes of AI voice in the chat on your website.',
+  freeAi: 'Every month: up to 41 conversations answered by AI and up to 22 minutes of AI voice in the chat on your website.',
 };
 
 // What the login page says to a person whose account is ready, where it offers
@@ -51,7 +51,7 @@ export const IN_UKRAINIAN = {
   checkMail: 'Перевірте пошту: ми надіслали листа з посиланням. Воно діє 24 години. Листа немає? Подивіться у спамі або надішліть запит ще раз.',
   accountReady: 'Ваш акаунт готовий. Увійдіть із паролем або через Google.',
   free: 'Безкоштовно для команди до 5 людей. Картка не потрібна.',
-  freeAi: 'Щомісяця: 41 розмова, у якій відповідає ШІ, та 22 хвилини голосу ШІ в чаті на вашому сайті.',
+  freeAi: 'Щомісяця: до 41 розмови, у якій відповідає ШІ, та до 22 хвилин голосу ШІ в чаті на вашому сайті.',
 };
 
 // The subjects of the letters: the two with a link have the same.

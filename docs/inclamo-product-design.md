@@ -19,7 +19,7 @@ This supersedes the earlier Twenty-inspired palette and the earlier exclusion of
 
 `body.inclamo-app-theme` owns dashboard application tokens, including teleported controls. `body.inclamo-dashboard-theme` owns account workspace geometry. The separate v3 authentication entry imports the same tokens and honors its native HTML/root dark class. Installation administration and onboarding share the existing standalone layout, with `body.inclamo-administration`. The public widget, portal and survey do not import staff structure. Default product logos are local; merchant-configured logos and channel colors remain configured by their native mechanisms. On a fresh installation the default public product footer also says Inclamo; merchant layout and colours remain independent.
 
-Default `INSTALLATION_NAME` becomes Inclamo. The staff dashboard controller also presents Inclamo when an existing installation still has the exact upstream default `Chatwoot`, without modifying its database or replacing custom installation names. Upstream licenses and version links are retained.
+Default `INSTALLATION_NAME` becomes Inclamo ([install.md](install.md#the-name-of-the-instance) says how the operator changes it). The staff dashboard, the website chat with its preview and the satisfaction survey also present Inclamo when an existing installation still has the exact upstream default `Chatwoot`, or no name, without modifying its database or replacing custom installation names. Default `WIDGET_BRAND_URL`, where the mark under the chat leads, becomes the helpdesk's own address in a new installation ([install.md](install.md#the-mark-under-the-chat)). Upstream licenses and version links are retained.
 
 ## Visual contract
 

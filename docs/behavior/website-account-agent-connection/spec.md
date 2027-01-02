@@ -167,3 +167,22 @@ A person SHALL be able to sign up without a website, by every way of signing up.
 
 - **WHEN** an administrator of such an account names `https://my-bakery.example` in the website chat
 - **THEN** the button to move the site is there, voice is offered on that site, and nothing is moved by itself
+
+### Requirement: The page a chat's link opens says who answers and who handles the messages
+
+The page that the link of a website account's chat opens SHALL say above the chat, in the chat's language, what the business has no place on it to say: that an AI answers in the chat, while the AI agent is connected to its inbox and not otherwise; that the installation, by the name it has in the mark under the chat ("Powered by"), processes the messages for the business; and, where the page keeps its visitor in a cookie, that a cookie lets the browser find the conversation again. It SHALL link to the privacy policy only when the operator named its address, and to the one in the chat's language when the operator named that too. The words SHALL be there in English and in Ukrainian; a chat in any other language SHALL have them in English. They SHALL cover neither the chat nor its composer. A chat in a frame on a site SHALL NOT have them, and neither SHALL the chat of any other account. An app that opens the page, the business's own among them, SHALL have them as a browser does.
+
+#### Scenario: Only people answer
+
+- **WHEN** somebody opens the link of a chat whose inbox has no AI agent
+- **THEN** the page says who processes the messages and that a cookie finds the conversation again, and nothing of an AI
+
+#### Scenario: An AI answers in the chat
+
+- **WHEN** the AI agent is connected to the inbox and somebody opens the link on a phone and writes
+- **THEN** the page says first that an AI answers, in Ukrainian where the chat is in Ukrainian, with a link to the privacy policy where the operator named its address, and the words stay above the chat and its composer
+
+#### Scenario: The same chat on a site
+
+- **WHEN** a visitor opens the same chat on the page of a site that has its code
+- **THEN** the chat has none of these words

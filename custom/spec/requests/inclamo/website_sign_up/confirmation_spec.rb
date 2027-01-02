@@ -236,6 +236,14 @@ RSpec.describe 'Website sign-up: the link in the letter', type: :request do
       expect_signed_in_to_new(own_account)
     end
 
+    it 'leads to the terms and the privacy policy in the language they signed up in' do
+      ukrainian = ['https://terms.example.test/uk/website', 'https://terms.example.test/uk/privacy']
+      link = link_for(lang: 'uk')
+
+      with_modified_env(INCLAMO_SIGNUP_TERMS_URL_UK: ukrainian.first, INCLAMO_SIGNUP_PRIVACY_URL_UK: ukrainian.last) { open_link(link) }
+      expect(accepted_by_the_button.css('a').pluck('href')).to eq(ukrainian)
+    end
+
     it 'is told what a refused password lacks, and the next one on the same page works' do
       link = link_for
       refused = {

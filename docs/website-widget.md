@@ -119,6 +119,21 @@ On a site the widget's script keeps the visitor's token in a cookie of the site.
 
 Opened by its link the chat offers no voice: the AI service is asked for a session only from a page of the inbox's own site.
 
+On a site the business says beside the chat what its visitors should know. On this page it has no place to, so the page says it, in a line or two above the chat and in the chat's language (English and Ukrainian; any other language gets the English words):
+
+| What it says | When |
+| --- | --- |
+| An AI answers in this chat | The AI agent is connected to this inbox, also while its service does not answer for a time |
+| The installation, by its name (`INSTALLATION_NAME`), processes the messages for the business | Always. A new installation is called Inclamo: an operator with another name [sets it](install.md#the-name-of-the-instance) |
+| A cookie lets this browser find the conversation again | The page keeps its visitor in the cookie above |
+| A link to the privacy policy, to `INCLAMO_SIGNUP_PRIVACY_URL_UK` in a Ukrainian chat where that is set | `INCLAMO_SIGNUP_PRIVACY_URL` has its address, whether or not [sign-up](app-provisioning-setup.md#sign-up-on-the-website) is open |
+
+The chat takes the rest of the page, and its composer stays in sight. The words are not in a frame, so neither on a site nor in the editor's preview. They are there when a visitor moves the chat from a site into a window of its own, which is a page of the helpdesk too, and in an app that opens this page, a business's own app among them: the page cannot tell whose app it is. The helpdesk gives the facts (`Inclamo::WebsiteWidget::LinkNotice`), and the widget has the words (`shims/app/javascript/widget/inclamo/LinkNotice.vue`). They do not take the place of the business's own notice to its customers.
+
+### The mark under the chat
+
+"Powered by" and the installation's name stand under every chat and under a satisfaction survey, and lead to the address in `WIDGET_BRAND_URL`, a setting in the database. A new installation starts with the helpdesk's own address there. The name is the one the words above a chat opened by its link have; an installation without a name, or with Chatwoot's default one, is called Inclamo in both. How the operator sets [the name](install.md#the-name-of-the-instance) and [the address](install.md#the-mark-under-the-chat) is in install.md.
+
 ### Setup without a store
 
 An account that belongs to a website and has no store ([account-without-store](behavior/account-without-store/spec.md)) starts at **Settings → Helpdesk setup** with the step **Website**: the code of its website chat, the same as under **Installation**, the address the chat is for and a link to change it. Channels and the team follow, then a check by hand: open the website, write in the chat, reply, and see the reply arrive. Setup can be finished with one channel; the AI's Phone inbox is not one. The helpdesk does not look at the website, so finishing setup does not say that the chat is there, and the page tells that. An account without a website gets [the chat's link](#the-chats-own-link) in place of the code and the address; the code is under **Installation** as for everybody.
@@ -135,7 +150,7 @@ The small upstream patch covers:
 
 - `widgets/show.html.erb`: safely serialized public settings and safe greeting/name/header-image serialization.
 - SDK `IFrameHelper.js`: ready-time presentation resolution, launcher decoration, pathname visibility and suppression of automatic unread opening.
-- Widget `App.vue`: preview bootstrap guard and page-visibility signal.
+- Widget `App.vue`: preview bootstrap guard, page-visibility signal and the words above a chat opened by its link.
 - Widget `Home.vue`: owned optional home actions.
 - `PreChat/Form.vue` and `views/PreChatForm.vue`: transient editable starter prefill, the starter's persona as the conversation attribute `inclamo_persona`, and visible submission failure.
 - Conversation store actions: return success/failure to the caller while retaining native requests and failed-message handling.

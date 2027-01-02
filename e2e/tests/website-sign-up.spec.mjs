@@ -170,6 +170,9 @@ test.describe('The sign-up page is ours', () => {
       await expect(page).toHaveTitle('Створіть акаунт Inclamo Helpdesk');
       await expect(page.getByRole('heading', { name: 'Створіть акаунт Inclamo Helpdesk' })).toBeVisible();
       await expect(page.getByLabel('Ваш сайт')).toBeVisible();
+      // The operator has the terms and the privacy policy in Ukrainian too.
+      await expect(page.getByRole('link', { name: 'умови використання' })).toHaveAttribute('href', 'https://terms.example.test/uk/website');
+      await expect(page.getByRole('link', { name: 'політику конфіденційності' })).toHaveAttribute('href', 'https://terms.example.test/uk/privacy');
       // There is a way to the other language and back, and none to Chatwoot.
       await page.getByRole('link', { name: 'English' }).click();
       await expect(page.getByRole('heading', { name: 'Create your Inclamo Helpdesk account' })).toBeVisible();

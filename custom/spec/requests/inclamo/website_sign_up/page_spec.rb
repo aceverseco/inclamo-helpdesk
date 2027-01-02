@@ -61,6 +61,18 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(document.at_css('nav a').then { |link| [link.text, link['href']] }).to eq(['Українська', '/inclamo/sign-up?lang=uk'])
     end
 
+    it 'leads to the terms and the privacy policy in its language where the operator has them' do
+      ukrainian = ['https://terms.example.test/uk/website', 'https://terms.example.test/uk/privacy']
+
+      with_modified_env(INCLAMO_SIGNUP_TERMS_URL_UK: ukrainian.first, INCLAMO_SIGNUP_PRIVACY_URL_UK: ukrainian.last) do
+        open_page(lang: 'uk')
+        expect(links).to include(*ukrainian)
+        open_page(lang: 'en')
+        expect(links).to include('https://terms.example.test/website', 'https://terms.example.test/privacy')
+        expect(links).not_to include(*ukrainian)
+      end
+    end
+
     describe 'what it says of the free AI' do
       let(:free) { { 'en' => 'Free for up to 5 people. No card needed.', 'uk' => 'Безкоштовно для команди до 5 людей. Картка не потрібна.' } }
       let(:elsewhere) do
@@ -76,21 +88,21 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       end
 
       it 'is the operator\'s two numbers, right under what is free' do
-        { %w[50 30] => 'Every month: 50 conversations answered by AI and 30 minutes of AI voice in the chat on your website.',
-          %w[1 1] => 'Every month: 1 conversation answered by AI and 1 minute of AI voice in the chat on your website.',
-          %w[21 101] => 'Every month: 21 conversations answered by AI and 101 minutes of AI voice in the chat on your website.' }
+        { %w[50 30] => 'Every month: up to 50 conversations answered by AI and up to 30 minutes of AI voice in the chat on your website.',
+          %w[1 1] => 'Every month: up to 1 conversation answered by AI and up to 1 minute of AI voice in the chat on your website.',
+          %w[21 101] => 'Every month: up to 21 conversations answered by AI and up to 101 minutes of AI voice in the chat on your website.' }
           .each { |numbers, line| expect(lines(*numbers, 'en')).to eq([free['en'], line, elsewhere['en']]) }
       end
 
       it 'has the words of each number in Ukrainian' do
-        { %w[50 30] => 'Щомісяця: 50 розмов, у яких відповідає ШІ, та 30 хвилин голосу ШІ в чаті на вашому сайті.',
-          %w[1 1] => 'Щомісяця: 1 розмова, у якій відповідає ШІ, та 1 хвилина голосу ШІ в чаті на вашому сайті.',
-          %w[2 4] => 'Щомісяця: 2 розмови, у яких відповідає ШІ, та 4 хвилини голосу ШІ в чаті на вашому сайті.',
-          %w[5 11] => 'Щомісяця: 5 розмов, у яких відповідає ШІ, та 11 хвилин голосу ШІ в чаті на вашому сайті.',
-          %w[12 14] => 'Щомісяця: 12 розмов, у яких відповідає ШІ, та 14 хвилин голосу ШІ в чаті на вашому сайті.',
-          %w[21 22] => 'Щомісяця: 21 розмова, у якій відповідає ШІ, та 22 хвилини голосу ШІ в чаті на вашому сайті.',
-          %w[111 101] => 'Щомісяця: 111 розмов, у яких відповідає ШІ, та 101 хвилина голосу ШІ в чаті на вашому сайті.',
-          %w[1000 124] => 'Щомісяця: 1000 розмов, у яких відповідає ШІ, та 124 хвилини голосу ШІ в чаті на вашому сайті.' }
+        { %w[50 30] => 'Щомісяця: до 50 розмов, у яких відповідає ШІ, та до 30 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[1 1] => 'Щомісяця: до 1 розмови, у якій відповідає ШІ, та до 1 хвилини голосу ШІ в чаті на вашому сайті.',
+          %w[2 4] => 'Щомісяця: до 2 розмов, у яких відповідає ШІ, та до 4 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[5 11] => 'Щомісяця: до 5 розмов, у яких відповідає ШІ, та до 11 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[12 14] => 'Щомісяця: до 12 розмов, у яких відповідає ШІ, та до 14 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[21 22] => 'Щомісяця: до 21 розмови, у якій відповідає ШІ, та до 22 хвилин голосу ШІ в чаті на вашому сайті.',
+          %w[111 101] => 'Щомісяця: до 111 розмов, у яких відповідає ШІ, та до 101 хвилини голосу ШІ в чаті на вашому сайті.',
+          %w[1000 124] => 'Щомісяця: до 1000 розмов, у яких відповідає ШІ, та до 124 хвилин голосу ШІ в чаті на вашому сайті.' }
           .each { |numbers, line| expect(lines(*numbers, 'uk')).to eq([free['uk'], line, elsewhere['uk']]) }
       end
 

@@ -166,6 +166,14 @@ RSpec.describe 'Website widget configuration', type: :request do
     expect(response.body).not_to include(inbox.channel.hmac_token)
   end
 
+  it 'has the name in the preview that stands under the chat itself' do
+    InstallationConfig.find_or_initialize_by(name: 'INSTALLATION_NAME').update!(value: 'Chatwoot')
+    get "#{url}/preview", headers: headers
+    expect(JSON.parse(response.body[/window\.globalConfig = (.+);$/, 1])).to include('INSTALLATION_NAME' => 'Inclamo')
+  ensure
+    GlobalConfig.clear_cache
+  end
+
   it 'serializes hostile starter text safely without exposing secrets' do
     config = read_config
     text = '</script><script>alert(1)</script>'

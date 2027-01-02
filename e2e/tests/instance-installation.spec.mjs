@@ -543,6 +543,42 @@ test('Sign-up is closed', async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/login/);
 });
 
+// Where the mark under the website chat leads, as a visitor's browser has it.
+async function markLeadsTo(page) {
+  await page.goto(`${origin}/widget?website_token=${state().chat}`);
+  const mark = page.locator('a.branding--link');
+  await expect(mark).toContainText('Inclamo', { timeout: 60_000 });
+  const { origin: site, pathname } = new URL(await mark.getAttribute('href'));
+  return `${site}${pathname}`;
+}
+
+test('The mark of a new instance', async ({ page }) => {
+  const inbox = await (await admin()).post('/inboxes', { name: 'Install test chat', channel: { type: 'web_widget', website_url: 'https://shop.install.test', widget_color: '#1f93ff' } });
+  expect(inbox.status, JSON.stringify(inbox.body)).toBe(200);
+  remember({ chat: inbox.body.website_token });
+  expect(await markLeadsTo(page)).toBe(`https://${domain}/`);
+});
+
+test('The operator names another address', async ({ page }) => {
+  test.setTimeout(minutes(10));
+  const user = state().admin;
+  await page.goto(`${origin}/super_admin/sign_in`);
+  await page.locator('input[type="email"]').first().fill(user.email);
+  await page.locator('input[type="password"]').first().fill(user.password);
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/super_admin(?!\/sign_in)/);
+  await page.goto(`${origin}/super_admin/installation_configs?search=WIDGET_BRAND_URL`);
+  const row = page.locator('tbody tr', { hasText: 'WIDGET_BRAND_URL' });
+  await expect(row).toHaveCount(1);
+  await page.goto(here(new URL(await row.locator('a[href$="/edit"]').getAttribute('href'), `https://${domain}/`).href));
+  await page.locator('input[name="installation_config[value]"]').fill('https://operator.install.test/about');
+  await page.locator('[data-form-actions] [type="submit"]').click();
+  await expect(page).toHaveURL(/\/super_admin\/installation_configs\/\d+$/);
+
+  run(`${call} prepare_database`);
+  expect(await markLeadsTo(page)).toBe('https://operator.install.test/about');
+});
+
 test('Daily jobs and onboarding send nothing to the hub', async () => {
   test.setTimeout(minutes(10));
   // Inside the stack the hub's name leads to a listener that counts what

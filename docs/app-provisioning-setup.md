@@ -1592,7 +1592,8 @@ the web and the worker processes, and create the containers anew:
 | `INCLAMO_SIGNUP_EMAIL` | The switch of the way by e-mail: `true` and nothing else opens it. It also needs the shared secret (`INCLAMO_APP_PROVISIONING_SECRET`), request limits (`ENABLE_RACK_ATTACK`, on by default) and the two of mail below, and no Google client |
 | `SMTP_ADDRESS`, `MAILER_SENDER_EMAIL` | The mail server and the sender of all the installation's mail ([install.md](install.md)). A sender that is no address counts as missing |
 | `INCLAMO_SIGNUP_CAPTCHA_SITE_KEY`, `INCLAMO_SIGNUP_CAPTCHA_SECRET` | The two keys of an [hCaptcha](https://www.hcaptcha.com/) site made for this helpdesk's domain. Chatwoot's `HCAPTCHA_SITE_KEY` and `HCAPTCHA_SERVER_KEY` are other settings |
-| `INCLAMO_SIGNUP_TERMS_URL`, `INCLAMO_SIGNUP_PRIVACY_URL` | The addresses of your terms and your privacy policy, `https://...`. One that is not a web address counts as missing |
+| `INCLAMO_SIGNUP_TERMS_URL`, `INCLAMO_SIGNUP_PRIVACY_URL` | The addresses of your terms and your privacy policy, `https://...`. One that is not a web address counts as missing. The chat of an account for a website links to the policy too when [its link](website-widget.md#the-chats-own-link) opens it, also while sign-up is closed, and says there that the installation, [by its name](install.md#the-name-of-the-instance), processes the messages: give it the name your policy has |
+| `INCLAMO_SIGNUP_TERMS_URL_UK`, `INCLAMO_SIGNUP_PRIVACY_URL_UK` | The same two in Ukrainian, when you have them: whoever reads the sign-up page, a letter's page or such a chat in Ukrainian gets these. Unset, or no web address, they get the two above, which sign-up needs in any case. The version below is one for all languages |
 | `INCLAMO_SIGNUP_TERMS_VERSION` | The version of those terms, such as `2026-01`. It is kept with each account. Change it together with the terms: a page opened before shows itself again and asks for the tick anew, and the page of a letter for its button |
 | `INCLAMO_SIGNUP_DAILY_LIMIT` | Accounts people may make in a day (UTC), both ways together, 50 when unset |
 | `INCLAMO_SIGNUP_DAILY_LETTERS` | Letters people may ask for in a day (UTC), all mailboxes together, 100 when unset |
@@ -1640,8 +1641,8 @@ for the one with Google, `[inclamo sign-up] by e-mail closed, missing: SMTP_ADDR
 for the one by e-mail.
 
 **What the page says of the free AI.** With both numbers set, one line more stands under
-"Free for up to 5 people. No card needed.", in the page's language: "Every month: 50
-conversations answered by AI and 30 minutes of AI voice in the chat on your website."
+"Free for up to 5 people. No card needed.", in the page's language: "Every month: up to 50
+conversations answered by AI and up to 30 minutes of AI voice in the chat on your website."
 Without one of them the page says nothing of the AI, and when the other is set the log
 says so at the start of a process: `[inclamo sign-up] the page does not say what the free
 AI gives, missing: INCLAMO_SIGNUP_AI_VOICE_MINUTES`. The numbers are your promise and

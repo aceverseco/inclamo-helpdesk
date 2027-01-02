@@ -26,6 +26,7 @@ class Api::V1::Accounts::Inclamo::WebsiteWidgetsController < Api::V1::Accounts::
     response.headers['Cache-Control'] = 'no-store'
     @channel_preview = service.channel_preview
     @preview_branding = GlobalConfig.get('LOGO_THUMBNAIL', 'BRAND_NAME', 'WIDGET_BRAND_URL', 'INSTALLATION_NAME')
+    @preview_branding['INSTALLATION_NAME'] = ::Inclamo::Brand.name_shown(@preview_branding['INSTALLATION_NAME'])
     render template: 'inclamo/website_widget_preview', layout: false, formats: [:html]
   end
 
