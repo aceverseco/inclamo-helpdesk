@@ -55,6 +55,7 @@ module Inclamo
         @ends_at = now + TIME_LIMIT
         @brought = {}
         @shown = Set.new
+        @stated = Set.new
         # By the key of a site (#site_of): asked for its list in this reading, gave
         # something, and does not answer at all.
         @asked = Set.new
@@ -70,7 +71,7 @@ module Inclamo
         ended = catch(:over) do
           lists.each { |row, feed| list(row, feed) }
           keep_alive
-          throw :over unless ShopNumber.settle!(@connection, @shown)
+          throw :over unless ShopNumber.settle!(@connection, @shown, @stated)
           waiting.each { |id, site| read(id, site_of(site)) }
           nil
         end
@@ -110,6 +111,7 @@ module Inclamo
         loop do
           page = ask(site) { |adapter| adapter.list(feed, cursor: cursor) }
           Listing.new(@connection, row, page, @brought, @shown).write! || throw(:over)
+          @stated.merge(page.threads.filter_map(&:account_id))
           @answered << site
           row.update!(failures: 0, next_poll_at: Pace.poll_again_at(feed)) if row.failures.positive?
           break if page.complete
@@ -184,11 +186,21 @@ module Inclamo
 
       # The dialogs to be read, as [id, site], those of the sites that answer
       # first. The dialogs of a site whose list fails and is not asked for this
-      # time wait for the list, and cost no request.
+      # time wait for the list, and cost no request. One the platform gives no time
+      # for is a dialog that has just been found, and not behind all it found before.
       def waiting
         failing = platform.several_sites & @connection.feeds.unanswered.pluck(:key)
         dialogs = @connection.threads.waiting.due.where.not(id: passed_by).where.not(site: failing - @asked.to_a)
-        dialogs.order(:last_message_at, :id).pluck(:id, :site).partition { |_, site| @answered.include?(site_of(site)) }.flatten(1)
+        longest = Inclamo::MarketplaceThread.arel_table[:last_message_at].asc.nulls_first
+        answering, others = dialogs.order(longest, :id).pluck(:id, :site, :failures).partition { |_, site| @answered.include?(site_of(site)) }
+        answering + untried_first(others)
+      end
+
+      # Of a site that has answered nothing yet, those that could be read so far. One
+      # that fails each time would be taken for the silence of the whole site (#read),
+      # and the others would not be asked for as long as the list does not come.
+      def untried_first(dialogs)
+        dialogs.partition { |*, failures| failures.zero? }.flatten(1)
       end
 
       # The marker is taken before the messages are: what the platform shows

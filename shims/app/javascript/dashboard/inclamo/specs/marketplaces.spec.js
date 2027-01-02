@@ -1,5 +1,5 @@
 import { setLanguage } from '../i18n';
-import { dayText, daysUntil, editedOn, endNotice, fieldLabel, marketplacesApi, writtenOn } from '../marketplaces';
+import { counterpartText, dayText, daysUntil, editedOn, endNotice, explain, explainProblem, fieldLabel, marketplacesApi, platformName, subjectText, writtenOn } from '../marketplaces';
 import en from '../locale/en.json';
 import uk from '../locale/uk.json';
 import { other, prom, startHelpdesk } from './marketplaceHelpers';
@@ -18,6 +18,7 @@ describe('marketplace calls', () => {
     marketplacesApi.connections();
     marketplacesApi.connect({ platform: 'prom', name: 'Example Lamps', ...key });
     marketplacesApi.replaceKey(5, key);
+    marketplacesApi.markAuthor(5, 71, true);
     marketplacesApi.disconnect(5);
     marketplacesApi.authorize({ platform: 'olx', country: 'ua' });
 
@@ -26,6 +27,7 @@ describe('marketplace calls', () => {
       ['post', 'marketplaces/connections', { platform: 'prom', name: 'Example Lamps', ...key }],
       ['post', 'marketplaces/authorizations', { platform: 'olx', country: 'ua' }],
       ['put', 'marketplaces/connections/5/credentials', key],
+      ['put', 'marketplaces/connections/5/authors', { message_id: 71, shop: true }],
       ['delete', 'marketplaces/connections/5'],
     ]);
   });
@@ -71,6 +73,33 @@ describe('the name of a field', () => {
     expect(['login', 'token'].map(name => fieldLabel(other(), name))).toEqual(['Seller number', 'Password']);
     expect(fieldLabel(prom(), 'token')).toBe('Key');
     expect(['valid_until', 'credential_expires_on'].map(name => fieldLabel(other(), name))).toEqual(['Key is valid until', 'Key is valid until']);
+  });
+});
+
+// Epicentr has a name of its own in Ukrainian. Within a sentence it would need an
+// ending, so there it stays as the marketplace writes it.
+describe('the name of a marketplace', () => {
+  const epicentr = { key: 'epicentr', title: 'Epicentr' };
+  const refused = { response: { data: { error: 'key_refused' } } };
+  const shop = { platform: 'epicentr', title: 'Epicentr', status: 'connected', problem: 'other' };
+  const subject = { type: 'order', id: '1047', title: null };
+
+  it('is written as the language of the page has it, alone and at the beginning of a sentence', () => {
+    expect([platformName(epicentr), platformName(prom()), platformName(undefined)]).toEqual(['Epicentr', 'Prom.ua', undefined]);
+    setLanguage('uk');
+
+    expect([platformName(epicentr), platformName(prom())]).toEqual(['Епіцентр', 'Prom.ua']);
+    expect(explain(refused, epicentr)).toBe('Епіцентр не приймає цей ключ. Він неправильний або застарів.');
+    expect(explainProblem({ ...shop, status: 'refused', problem: 'key_refused' }, epicentr)).toMatch(/^Епіцентр більше не приймає ключ\./);
+    expect(subjectText({ platform: 'epicentr', title: 'Epicentr', subject })).toBe('Епіцентр: замовлення 1047');
+    expect(subjectText({ platform: 'epicentr', title: 'Epicentr', subject: null })).toBe('Епіцентр');
+    expect(explainProblem(shop, epicentr)).toBe('Деякі повідомлення могли не надійти. Перевірте їх на Epicentr.');
+  });
+
+  it("goes with its own words for who writes there, else the common ones", () => {
+    expect(counterpartText('epicentr', 'platform_operator')).toMatch(/^An operator of Epicentr's call centre writes here, not the buyer\./);
+    expect(counterpartText('prom', 'buyer')).toBe('Buyers write here.');
+    expect(counterpartText('unknown', 'platform_support')).toBe("The marketplace's support writes here, not the buyer.");
   });
 });
 

@@ -87,7 +87,9 @@ module Inclamo
         false
       end
 
-      # Whether the platform says who wrote a message.
+      # Whether the platform says on whose side the author of a message is. Where it
+      # does not, every author is given as the side the shop talks to, with his id,
+      # and the engine finds out who is the shop's own (Authors).
       def self.author_roles?
         true
       end

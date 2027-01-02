@@ -13,7 +13,8 @@ module Inclamo
     #   replacements     what the AI agent's text gets in their place, looked for
     #                    in the same order and once: { sign => words };
     #   file_types       content types, empty where no file can be sent;
-    #   no_files         what NotSent then says: that the platform takes none, or
+    #   no_files         what NotSent then says: that the platform takes none,
+    #                    :text_only, that it takes nothing but text, or
     #                    :files_not_built, that they do not leave from here yet;
     #   file_size        bytes of one file;
     #   files_per_reply  nil where the platform names no number;

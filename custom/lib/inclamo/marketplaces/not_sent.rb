@@ -130,17 +130,21 @@ module Inclamo
       # In English where the account's language has none of ours.
       def words(key, locale, zone = nil)
         [locale, :en].each do |language|
-          said = I18n.t("#{SCOPE}.replies.#{key}", locale: language, default: nil, time: time(zone), **named(language))
-          return said if said.is_a?(String)
+          said = I18n.t("#{SCOPE}.replies.#{key}", locale: language, default: nil)
+          return I18n.interpolate(said, time: time(zone), platform: platform(said, language), **named(language)) if said.is_a?(String)
         end
         nil
       end
 
       def named(locale)
-        { platform: details[:platform] || I18n.t("#{SCOPE}.replies.marketplace", locale: locale, default: 'the marketplace'),
-          right: right(locale), reason: details[:reason].to_s.squish.truncate(WORDS, omission: '…').delete_suffix('.'),
+        { right: right(locale), reason: details[:reason].to_s.squish.truncate(WORDS, omission: '…').delete_suffix('.'),
           fragment: details[:fragment], name: details[:name].to_s.truncate(NAME, omission: '…'), types: types, size: megabytes,
           limit: details[:limit], minutes: details[:minutes], sent: details[:sent], total: details[:total] }
+      end
+
+      def platform(sentence, locale)
+        title = details[:platform] || I18n.t("#{SCOPE}.replies.marketplace", locale: locale, default: 'the marketplace')
+        Marketplaces.name_for(sentence, locale, title)
       end
 
       def time(zone)

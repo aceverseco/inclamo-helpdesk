@@ -30,6 +30,12 @@ class MarketplacesAPI extends ApiClient {
     return axios.delete(`${this.url}/${id}`);
   }
 
+  // Whether the author of a message is one of the shop's own people, on a
+  // platform that does not say it.
+  markAuthor(id, messageId, shop) {
+    return axios.put(`${this.url}/${id}/authors`, { message_id: messageId, shop });
+  }
+
   // For a platform with a sign-in of its own. signIn: { platform, country,
   // connection_id }, the last one to sign in again for a shop of the list.
   // Answers { authorize_url }, the platform's page to sign in at.
@@ -65,6 +71,25 @@ export const endNotice = day => {
   return days === 1 ? t('MARKETPLACES.ENDS.TOMORROW') : t('MARKETPLACES.ENDS.SOON', { days });
 };
 
+// A platform ({ key, title }) as the language of the page writes its name, for
+// where it stands alone.
+export const platformName = platform => {
+  const own = `MARKETPLACES.PLATFORMS.${platform?.key}.NAME`;
+  return has(own) ? t(own) : platform?.title;
+};
+// A text with {platform} in it: that name where the text begins with it. Further
+// on the name would need an ending, and stays as the platform writes it.
+const say = (key, platform, params = {}) => {
+  const first = t(key, { platform: '{platform}' }).startsWith('{platform}');
+  return t(key, { ...params, platform: first ? platformName(platform) : platform?.title });
+};
+
+// Who writes to the shop there: in words of the platform's own, else by the side.
+export const counterpartText = (platform, side) => {
+  const own = `MARKETPLACES.PLATFORMS.${platform}.COUNTERPART`;
+  return t(has(own) ? own : `MARKETPLACES.COUNTERPART.${side}`);
+};
+
 // The fields of a platform's form. The day the key ends is kept apart from the
 // key itself, and there is at most one such field.
 export const keyFields = platform => (platform?.credential_fields || []).filter(field => field.kind !== 'date');
@@ -90,7 +115,7 @@ export const fieldLabel = (platform, name) => {
 export const explain = (failure, platform) => {
   const { error, message, right, field } = failure.response?.data || {};
   const key = [`MARKETPLACES.PLATFORMS.${platform?.key}.ERRORS.${error}`, `MARKETPLACES.ERRORS.${error}`].find(has);
-  if (key) return t(key, { platform: platform?.title, right, field: field && fieldLabel(platform, field) });
+  if (key) return say(key, platform, { right, field: field && fieldLabel(platform, field) });
   return message || t('MARKETPLACES.FAILED');
 };
 
@@ -112,7 +137,9 @@ export const explainProblem = (connection, platform) => {
   // Where all sites have the trouble, it is the shop's since the last one got it.
   const since = sites.filter(one => one.since && one.state === problem).map(one => one.since);
   const time = connection.problem_until || site?.since || since.sort().pop() || connection.problem_at;
-  return t(key, { platform: site?.title || connection.title, right, time: dateTime(time) });
+  // A site has its own name, and not that of the marketplace it belongs to.
+  const named = site ? { title: site.title } : { key: connection.platform, title: connection.title };
+  return say(key, named, { right, time: dateTime(time) });
 };
 
 // What to say of a site the marketplace has never given anything of; '' where
@@ -164,11 +191,12 @@ export const signInResult = (code, { platform, shop }) => {
 
 // What a dialog on a marketplace is about, in one line. Something this version
 // has no word for is called what the platform calls it.
-export const subjectText = ({ title: platform, subject }) => {
+export const subjectText = ({ subject, ...marketplace }) => {
+  const platform = { key: marketplace.platform, title: marketplace.title };
   const { type, id, title } = subject || {};
-  if (!title && !id) return platform;
+  if (!title && !id) return platformName(platform);
   const key = [title && 'TITLE', id && 'ID'].filter(Boolean).map(part => `MARKETPLACES.SUBJECT.${type}.${part}`).find(has);
-  return key ? t(key, { platform, id, title }) : t('MARKETPLACES.SUBJECT.other', { platform, name: title || id });
+  return key ? say(key, platform, { id, title }) : say('MARKETPLACES.SUBJECT.other', platform, { name: title || id });
 };
 
 // Where the platform shows it, or null. The address came from outside, so only

@@ -28,6 +28,7 @@ the alternative coverage in the checker. No private workspace is required.
 - [changed-address](changed-address/spec.md)
 - [conversation-order-panel](conversation-order-panel/spec.md)
 - [default-website-widget](default-website-widget/spec.md)
+- [epicentr-order-comments](epicentr-order-comments/spec.md)
 - [external-channels](external-channels/spec.md)
 - [google-sign-in](google-sign-in/spec.md)
 - [helpdesk-onboarding](helpdesk-onboarding/spec.md)

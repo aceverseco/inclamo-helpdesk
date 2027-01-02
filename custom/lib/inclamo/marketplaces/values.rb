@@ -95,7 +95,7 @@ module Inclamo
 
         # An answer of the shop: the AI agent stops for it, whoever reads it. It is
         # decided here alone. Where the platform does not say who wrote
-        # (Adapter.author_roles?), the adapter has to name the shop's own people.
+        # (Adapter.author_roles?), Authors names the shop's own people first.
         def from_shop?
           author == :shop && !unreadable
         end
@@ -151,8 +151,18 @@ module Inclamo
         alias_method :to_s, :inspect
       end
 
-      # `external_id` is nil where the platform names none.
-      Delivery = Data.define(:external_id, :state, :reason)
+      # `external_id` is nil where the platform names none. The author, under whom
+      # the platform shows the message, is for one that does not say who is the
+      # shop's (Adapter.author_roles?), as far as its answer tells him.
+      Delivery = Data.define(:external_id, :state, :reason, :author_id, :author_name) do
+        def initialize(external_id:, state:, reason:, author_id: nil, author_name: nil) = super
+
+        # Never prints a name.
+        def inspect
+          "#<#{self.class.name} external_id=#{external_id.inspect} state=#{state.inspect} reason=#{reason.inspect}>"
+        end
+        alias_method :to_s, :inspect
+      end
     end
   end
 end

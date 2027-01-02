@@ -266,6 +266,7 @@ test.describe('Trouble on Bigl stays on Bigl', () => {
     await signIn(page, users.admin);
     const view = await openMarketplaces(page);
     await view.getByTestId('inclamo-marketplaces-connect').click();
+    await page.getByTestId('inclamo-marketplaces-platform').selectOption('prom');
     await expect(page.getByTestId('inclamo-marketplaces-key-also')).toHaveText(SAYS.alsoBigl);
 
     const { status, body } = await send(page, { name: 'Example Lamps', key: shop.key });
