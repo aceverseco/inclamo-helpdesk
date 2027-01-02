@@ -16,7 +16,7 @@ itself is in [the contract](behavior/interface-language/spec.md).
 | `shims/app/javascript/dashboard/inclamo/locale/en.json` | Every text of our screens, in English |
 | `shims/app/javascript/dashboard/inclamo/locale/uk.json` | The same keys in Ukrainian |
 | `shims/app/javascript/dashboard/inclamo/locale/uk.rules.json` | Words the Ukrainian glossary rules out, and the keys allowed to stay as in English |
-| `shims/app/javascript/widget/inclamo/locale/en.json` | The website widget's own texts (the voice button and panel), in English |
+| `shims/app/javascript/widget/inclamo/locale/en.json` | The website widget's own texts (the voice button and panel, and the words above a chat opened by its link), in English |
 | `shims/app/javascript/widget/inclamo/locale/uk.json` | The same keys in Ukrainian |
 | `custom/app/views/devise/mailer/<letter>.uk.html.erb` | Chatwoot's letters for a new password and a new email address in Ukrainian; their subjects are in `custom/config/locales/uk.yml` |
 

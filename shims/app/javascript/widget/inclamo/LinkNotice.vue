@@ -1,0 +1,57 @@
+<script setup>
+// What the chat says of itself on the page its link opens, where no site of the
+// business is around it to say so: who answers, who handles the messages, what
+// the browser keeps. The helpdesk gives the facts for the accounts whose chat is
+// given by a link (Inclamo::WebsiteWidget::LinkNotice); here they become words,
+// in the chat's language. In a frame, so on a site and in the editor's preview,
+// and inside a business's own app there is no notice.
+import { IFrameHelper, RNHelper } from 'widget/helpers/utils';
+import { useWidgetWords } from './i18n';
+
+const { t } = useWidgetWords();
+const notice =
+  IFrameHelper.isIFrame() || RNHelper.isRNWebView()
+    ? null
+    : window.chatwootWebChannel.linkNotice;
+</script>
+
+<!-- eslint-disable-next-line vue/no-root-v-if -->
+<template>
+  <p
+    v-if="notice"
+    role="note"
+    dir="auto"
+    class="inclamo-link-notice shrink-0 px-4 py-2 text-center text-n-slate-11"
+  >
+    {{ notice.ai ? t('INCLAMO_LINK_NOTICE.AI') : '' }}
+    {{
+      t(
+        notice.cookie
+          ? 'INCLAMO_LINK_NOTICE.MESSAGES_AND_COOKIE'
+          : 'INCLAMO_LINK_NOTICE.MESSAGES',
+        { name: notice.handled_by }
+      )
+    }}
+    <a
+      v-if="notice.privacy_url"
+      :href="notice.privacy_url"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="underline underline-offset-2 text-n-slate-12"
+      >{{ t('INCLAMO_LINK_NOTICE.PRIVACY') }}</a
+    >
+  </p>
+</template>
+
+<style>
+.inclamo-link-notice {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* The chat under the notice gets the height that is left, its composer too:
+   it asks for the whole page, as in a frame. */
+.inclamo-link-notice + * {
+  min-height: 0;
+}
+</style>

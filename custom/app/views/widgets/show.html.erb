@@ -31,6 +31,7 @@
         timezone: '<%= @web_widget.inbox.timezone %>',
         allowMessagesAfterResolved: <%= @web_widget.inbox.allow_messages_after_resolved %>,
         disableBranding: <%= @web_widget.inbox.account.feature_enabled?('disable_branding') %>,
+        linkNotice: <%= raw ERB::Util.json_escape(Inclamo::WebsiteWidget::LinkNotice.for(@web_widget.inbox, installation_name: @global_config['INSTALLATION_NAME'], cookie: @by_link).to_json) %>,
       }
       window.chatwootPubsubToken = '<%= @contact_inbox.pubsub_token %>'
       window.authToken = '<%= @token %>'

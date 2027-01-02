@@ -119,6 +119,17 @@ On a site the widget's script keeps the visitor's token in a cookie of the site.
 
 Opened by its link the chat offers no voice: the AI service is asked for a session only from a page of the inbox's own site.
 
+On a site the business says beside the chat what its visitors should know. On this page it has no place to, so the page says it, in a line or two above the chat and in the chat's language (English and Ukrainian; any other language gets the English words):
+
+| What it says | When |
+| --- | --- |
+| An AI answers in this chat | The AI agent is connected to this inbox, also while its service does not answer for a time |
+| The installation, by its name (`INSTALLATION_NAME`), processes the messages for the business | Always |
+| A cookie lets this browser find the conversation again | The page keeps its visitor in the cookie above |
+| A link to the privacy policy | `INCLAMO_SIGNUP_PRIVACY_URL` has its address, whether or not [sign-up](app-provisioning-setup.md#sign-up-on-the-website) is open |
+
+The chat takes the rest of the page, and its composer stays in sight. The words are not in a frame, so neither on a site nor in the editor's preview, and not in a business's own app that shows the chat. They are there when a visitor moves the chat from a site into a window of its own, which is a page of the helpdesk too. The helpdesk gives the facts (`Inclamo::WebsiteWidget::LinkNotice`), and the widget has the words (`shims/app/javascript/widget/inclamo/LinkNotice.vue`). They do not take the place of the business's own notice to its customers.
+
 ### The mark under the chat
 
 "Powered by" and the installation's name stand under every chat and under a satisfaction survey, and lead to the address in `WIDGET_BRAND_URL`, a setting in the database. A new installation starts with the helpdesk's own address there. How the operator names another is in [install.md](install.md#the-mark-under-the-chat).
@@ -139,7 +150,7 @@ The small upstream patch covers:
 
 - `widgets/show.html.erb`: safely serialized public settings and safe greeting/name/header-image serialization.
 - SDK `IFrameHelper.js`: ready-time presentation resolution, launcher decoration, pathname visibility and suppression of automatic unread opening.
-- Widget `App.vue`: preview bootstrap guard and page-visibility signal.
+- Widget `App.vue`: preview bootstrap guard, page-visibility signal and the words above a chat opened by its link.
 - Widget `Home.vue`: owned optional home actions.
 - `PreChat/Form.vue` and `views/PreChatForm.vue`: transient editable starter prefill, the starter's persona as the conversation attribute `inclamo_persona`, and visible submission failure.
 - Conversation store actions: return success/failure to the caller while retaining native requests and failed-message handling.

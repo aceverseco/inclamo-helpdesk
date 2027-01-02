@@ -8,7 +8,7 @@
 // e2e/stand-in-app, which is told of the articles, hands over the pages of a site
 // and connects the stand-in agent (e2e/stand-in-agent).
 //
-// Six accounts, made where they are first needed; each may have its site moved
+// Seven accounts, made where they are first needed; each may have its site moved
 // three times in a day:
 //   hazel   writes and deletes articles, its site cannot be read, its agent goes
 //           from chat to chat, and its page is looked at while the app is down
@@ -19,15 +19,16 @@
 //   linden  empties its help center, names another site, and connects a store at
 //           the end;
 //   bakery  signs up with a page on a social network and no site;
-//   willow  has no website until later.
+//   willow  has no website until later;
+//   aspen   has no website, and its chat says who answers in it.
 import { test, expect } from '@playwright/test';
 import { storeApp, websiteAccounts } from '../lib/app.mjs';
 import { standIn, shopperOn, conversationWith } from '../lib/agent.mjs';
 import { bench, eventually, proxy, signIn } from '../lib/helpdesk.mjs';
 import { newWebsiteAccount, setAccountStatusInConsole } from '../lib/operator.mjs';
-import { openSignUp, signUpByEmail, visitFrom } from '../lib/signUp.mjs';
+import { openSignUp, signUpByEmail, signUpHelpdeskUrl, visitFrom } from '../lib/signUp.mjs';
 import { voiceVisitor } from '../lib/voice.mjs';
-import { counts, helpdeskUrl, published, storeBrowser, toConversation, websiteInbox, widgetConfig } from '../lib/website.mjs';
+import { counts, helpdeskUrl, published, storeBrowser, toConversation, toHome, visitor, websiteInbox, widgetConfig } from '../lib/website.mjs';
 
 // Each run of the command starts the helpdesk's code anew.
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
@@ -175,6 +176,29 @@ async function chatOf(site) {
   });
   return { statuses: [page.status, config.status], page: await page.text(), config: await config.json() };
 }
+
+// The chat on a page of its own, in a browser that may have been there before.
+async function openLink(context, link) {
+  const page = await context.newPage();
+  await page.goto(link);
+  return page;
+}
+async function begin(page, text) {
+  await page.getByRole('button', { name: /^Start Conversation/i }).first().click();
+  await say(page, text);
+}
+async function say(page, text) {
+  await page.locator('#chat-input').fill(text);
+  await page.locator('#chat-input').press('Enter');
+  await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+}
+const answerOf = (page, text) => page.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: text }).first();
+
+// A browser says where it opens a page over https and on localhost, and the
+// helpdesks under test are on neither: this browser is told to trust them. Only the
+// whole Chromium obeys that, not the headless shell of the other tests.
+const trusting = (playwright, ...links) =>
+  playwright.chromium.launch({ channel: 'chromium', args: [`--unsafely-treat-insecure-origin-as-secure=${links.map(link => new URL(link).origin).join(',')}`] });
 
 test.describe("The published articles of the account are the agent's only source", () => {
   test('An article is published', async () => {
@@ -552,23 +576,6 @@ test.describe('The person sees what the agent answers from and why it is silent'
 });
 
 test.describe('An account can be made without a website', () => {
-  // The chat on a page of its own, in a browser that may have been there before.
-  async function openLink(context, link) {
-    const page = await context.newPage();
-    await page.goto(link);
-    return page;
-  }
-  async function begin(page, text) {
-    await page.getByRole('button', { name: /^Start Conversation/i }).first().click();
-    await say(page, text);
-  }
-  async function say(page, text) {
-    await page.locator('#chat-input').fill(text);
-    await page.locator('#chat-input').press('Enter');
-    await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
-  }
-  const answerOf = (page, text) => page.locator('.agent-message-wrap .chat-bubble.agent').filter({ hasText: text }).first();
-
   test('Only a page on Instagram', async ({ page, browser }) => {
     const HOURS = 'We bake from seven to noon, every day but Monday.';
     await visitFrom(page);
@@ -613,10 +620,7 @@ test.describe('An account can be made without a website', () => {
     await expect(page.getByTestId('chat-link')).toBeVisible({ timeout: 45_000 });
     const link = await page.getByTestId('chat-link').getAttribute('href');
 
-    // A browser says where it opens a page over https and on localhost, and the
-    // helpdesk under test is on neither: this browser is told to trust it. Only the
-    // whole Chromium obeys that, not the headless shell of the other tests.
-    const visitors = await playwright.chromium.launch({ channel: 'chromium', args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(link).origin}`] });
+    const visitors = await trusting(playwright, link);
     try {
       const context = await visitors.newContext({ viewport: { width: 420, height: 760 } });
       const [question, more] = [`Do you deliver on Sunday? ${run}`, `And on Saturday? ${run}`];
@@ -668,6 +672,69 @@ test.describe('An account can be made without a website', () => {
     const visitors = await playwright.chromium.launch(storeBrowser.launchOptions);
     try {
       await expect((await voiceVisitor(visitors, willow.inbox)).talk).toBeVisible();
+    } finally {
+      await visitors.close();
+    }
+  });
+});
+
+test.describe("The page a chat's link opens says who answers and who handles the messages", () => {
+  const PROCESSED = 'Inclamo processes your messages for this business, and a cookie lets this browser find your conversation again.';
+  const linkOf = (site, origin = helpdeskUrl()) => `${new URL(origin).origin}/widget?website_token=${site.inbox.website_token}`;
+  const notice = page => page.getByRole('note');
+  const phone = { viewport: { width: 360, height: 640 } };
+
+  test('Only people answer', async ({ playwright }) => {
+    const aspen = await keep('aspen', await newWebsiteAccount('aspen', { host: '' }));
+    const visitors = await trusting(playwright, linkOf(aspen));
+    try {
+      const context = await visitors.newContext(phone);
+      const page = await openLink(context, linkOf(aspen));
+
+      // This helpdesk has no address of a privacy policy, and so there is no link.
+      await expect(notice(page)).toHaveText(PROCESSED, { timeout: 45_000 });
+      await expect(notice(page).getByRole('link')).toHaveCount(0);
+      expect((await context.cookies(linkOf(aspen))).map(({ name }) => name)).toContain(`inclamo_chat_${aspen.inbox.website_token}`);
+    } finally {
+      await visitors.close();
+    }
+  });
+
+  test('An AI answers in the chat', async ({ playwright }) => {
+    const { aspen } = made;
+    await connectAgent(aspen, ANSWER);
+    // The helpdesk people sign up on has the address of a privacy policy.
+    const link = linkOf(aspen, signUpHelpdeskUrl());
+    const visitors = await trusting(playwright, linkOf(aspen), link);
+    try {
+      const page = await openLink(await visitors.newContext(phone), linkOf(aspen));
+      await expect(notice(page)).toHaveText(`An AI answers in this chat. ${PROCESSED}`, { timeout: 45_000 });
+      await begin(page, `Do you deliver? ${run}`);
+      await expect(answerOf(page, ANSWER)).toBeVisible({ timeout: 45_000 });
+      const input = page.locator('#chat-input');
+      for (const part of [notice(page), input]) await expect(part).toBeInViewport({ ratio: 0.95 });
+      const [words, header, composer] = await Promise.all([notice(page), page.locator('header'), input].map(part => part.boundingBox()));
+      expect(words.y + words.height).toBeLessThanOrEqual(header.y);
+      expect(header.y + header.height).toBeLessThan(composer.y);
+
+      const ukrainian = await openLink(await visitors.newContext(phone), `${link}&locale=uk`);
+      await expect(notice(ukrainian)).toHaveText(
+        'У цьому чаті відповідає ШІ. Inclamo обробляє ваші повідомлення для цього бізнесу, а завдяки файлу cookie цей браузер знову знайде вашу розмову. Політика конфіденційності',
+        { timeout: 45_000 }
+      );
+      await expect(notice(ukrainian).getByRole('link', { name: 'Політика конфіденційності' })).toHaveAttribute('href', 'https://terms.example.test/privacy');
+    } finally {
+      await visitors.close();
+    }
+  });
+
+  test('The same chat on a site', async ({ playwright }) => {
+    const visitors = await playwright.chromium.launch(storeBrowser.launchOptions);
+    try {
+      const shopper = await visitor(visitors, made.aspen.inbox);
+      await shopper.launcher.click();
+      await toHome(shopper);
+      await expect(shopper.widget.getByRole('note')).toHaveCount(0);
     } finally {
       await visitors.close();
     }

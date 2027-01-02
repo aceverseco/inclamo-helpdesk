@@ -31,10 +31,12 @@ import { useRouter } from 'vue-router';
 import { useAvailability } from 'widget/composables/useAvailability.chatwoot';
 import { SDK_SET_BUBBLE_VISIBILITY } from '../shared/constants/sharedFrameEvents';
 import { emitter } from 'shared/helpers/mitt';
+import LinkNotice from 'widget/inclamo/LinkNotice.vue';
 
 export default {
   name: 'App',
   components: {
+    LinkNotice,
     Spinner,
   },
   mixins: [configMixin],
@@ -411,6 +413,7 @@ export default {
       dark: prefersDarkMode,
     }"
   >
+    <LinkNotice />
     <router-view />
   </div>
 </template>

@@ -18,5 +18,11 @@
     "MICROPHONE_BLOCKED": "The microphone is blocked. Allow it in your browser to talk, or write to us in the chat.",
     "UNAVAILABLE": "Voice is not available now. You can still write to us in the chat.",
     "TOO_MANY": "Too many calls right now. Try again in {seconds} s."
+  },
+  "INCLAMO_LINK_NOTICE": {
+    "AI": "An AI answers in this chat.",
+    "MESSAGES": "{name} processes your messages for this business.",
+    "MESSAGES_AND_COOKIE": "{name} processes your messages for this business, and a cookie lets this browser find your conversation again.",
+    "PRIVACY": "Privacy policy"
   }
 }
