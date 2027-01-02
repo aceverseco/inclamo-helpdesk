@@ -11,9 +11,9 @@ module Inclamo
     module_function
 
     # An installation that still carries Chatwoot's default name (set up before
-    # the overlay) goes by the product's.
+    # the overlay), or none, goes by the product's.
     def name_shown(installation_name)
-      installation_name == CHATWOOT_NAME ? NAME : installation_name
+      [nil, '', CHATWOOT_NAME].include?(installation_name) ? NAME : installation_name
     end
 
     # What a new installation starts with in place of Chatwoot's defaults. The
@@ -38,8 +38,9 @@ module Inclamo
       end
     end
 
-    # DashboardController: the name people see.
-    module DashboardName
+    # The controllers of the dashboard, of the chat and of the satisfaction survey:
+    # the name people see, which is also the one under the chat ("Powered by").
+    module NameOnPages
       private
 
       def set_global_config

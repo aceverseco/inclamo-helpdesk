@@ -4,15 +4,15 @@
 // the browser keeps. The helpdesk gives the facts for the accounts whose chat is
 // given by a link (Inclamo::WebsiteWidget::LinkNotice); here they become words,
 // in the chat's language. In a frame, so on a site and in the editor's preview,
-// and inside a business's own app there is no notice.
-import { IFrameHelper, RNHelper } from 'widget/helpers/utils';
+// there is no notice. In an app that opens the page there is: whose app it is, the
+// business's own or one in which somebody tapped the link, the page cannot tell.
+import { IFrameHelper } from 'widget/helpers/utils';
 import { useWidgetWords } from './i18n';
 
 const { t } = useWidgetWords();
-const notice =
-  IFrameHelper.isIFrame() || RNHelper.isRNWebView()
-    ? null
-    : window.chatwootWebChannel.linkNotice;
+const notice = IFrameHelper.isIFrame()
+  ? null
+  : window.chatwootWebChannel.linkNotice;
 </script>
 
 <!-- eslint-disable-next-line vue/no-root-v-if -->

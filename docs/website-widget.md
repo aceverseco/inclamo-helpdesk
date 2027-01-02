@@ -124,15 +124,15 @@ On a site the business says beside the chat what its visitors should know. On th
 | What it says | When |
 | --- | --- |
 | An AI answers in this chat | The AI agent is connected to this inbox, also while its service does not answer for a time |
-| The installation, by its name (`INSTALLATION_NAME`), processes the messages for the business | Always |
+| The installation, by its name (`INSTALLATION_NAME`), processes the messages for the business | Always. A new installation is called Inclamo: an operator with another name [sets it](install.md#the-name-of-the-instance) |
 | A cookie lets this browser find the conversation again | The page keeps its visitor in the cookie above |
 | A link to the privacy policy | `INCLAMO_SIGNUP_PRIVACY_URL` has its address, whether or not [sign-up](app-provisioning-setup.md#sign-up-on-the-website) is open |
 
-The chat takes the rest of the page, and its composer stays in sight. The words are not in a frame, so neither on a site nor in the editor's preview, and not in a business's own app that shows the chat. They are there when a visitor moves the chat from a site into a window of its own, which is a page of the helpdesk too. The helpdesk gives the facts (`Inclamo::WebsiteWidget::LinkNotice`), and the widget has the words (`shims/app/javascript/widget/inclamo/LinkNotice.vue`). They do not take the place of the business's own notice to its customers.
+The chat takes the rest of the page, and its composer stays in sight. The words are not in a frame, so neither on a site nor in the editor's preview. They are there when a visitor moves the chat from a site into a window of its own, which is a page of the helpdesk too, and in an app that opens this page, a business's own app among them: the page cannot tell whose app it is. The helpdesk gives the facts (`Inclamo::WebsiteWidget::LinkNotice`), and the widget has the words (`shims/app/javascript/widget/inclamo/LinkNotice.vue`). They do not take the place of the business's own notice to its customers.
 
 ### The mark under the chat
 
-"Powered by" and the installation's name stand under every chat and under a satisfaction survey, and lead to the address in `WIDGET_BRAND_URL`, a setting in the database. A new installation starts with the helpdesk's own address there. How the operator names another is in [install.md](install.md#the-mark-under-the-chat).
+"Powered by" and the installation's name stand under every chat and under a satisfaction survey, and lead to the address in `WIDGET_BRAND_URL`, a setting in the database. A new installation starts with the helpdesk's own address there. The name is the one the words above a chat opened by its link have; an installation without a name, or with Chatwoot's default one, is called Inclamo in both. How the operator sets [the name](install.md#the-name-of-the-instance) and [the address](install.md#the-mark-under-the-chat) is in install.md.
 
 ### Setup without a store
 

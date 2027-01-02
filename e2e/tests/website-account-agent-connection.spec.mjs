@@ -694,6 +694,7 @@ test.describe("The page a chat's link opens says who answers and who handles the
       // This helpdesk has no address of a privacy policy, and so there is no link.
       await expect(notice(page)).toHaveText(PROCESSED, { timeout: 45_000 });
       await expect(notice(page).getByRole('link')).toHaveCount(0);
+      await expect(page.locator('a.branding--link')).toContainText('Inclamo');
       expect((await context.cookies(linkOf(aspen))).map(({ name }) => name)).toContain(`inclamo_chat_${aspen.inbox.website_token}`);
     } finally {
       await visitors.close();

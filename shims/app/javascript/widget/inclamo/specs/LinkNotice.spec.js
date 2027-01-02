@@ -79,14 +79,16 @@ describe('The notice of a chat opened by its link', () => {
     expect(said(notice)).toContain(en.INCLAMO_LINK_NOTICE.AI);
   });
 
-  it("is not in a frame, in a business's own app, or where the helpdesk gives no facts", () => {
+  it('is not in a frame, or where the helpdesk gives no facts', () => {
     expect(open(null).find('p').exists()).toBe(false);
-
-    window.ReactNativeWebView = {};
-    expect(open().find('p').exists()).toBe(false);
-    delete window.ReactNativeWebView;
 
     IFrameHelper.isIFrame.mockReturnValue(true);
     expect(open().find('p').exists()).toBe(false);
+  });
+
+  it('is there in an app that opens the link in a web view of its own', () => {
+    window.ReactNativeWebView = {};
+
+    expect(said(open())).toContain(en.INCLAMO_LINK_NOTICE.AI);
   });
 });

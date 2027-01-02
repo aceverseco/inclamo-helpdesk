@@ -18,8 +18,8 @@ module Inclamo::WebsiteWidget::LinkNotice
       # Also while the AI service does not answer for a time: the visitor's
       # messages go on to it, and it answers again by itself.
       ai: Inclamo::WebsiteWidget::Voice.connection_for(inbox).present?,
-      # The name under the chat ("Powered by") is the same one.
-      handled_by: Inclamo::Brand.name_shown(installation_name.presence || Inclamo::Brand::NAME),
+      # As the page has it, so the same one as under the chat ("Powered by").
+      handled_by: installation_name,
       cookie: cookie,
       privacy_url: Inclamo::WebsiteSignUp.privacy_url
     }

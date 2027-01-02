@@ -58,24 +58,30 @@ RSpec.describe Inclamo::Brand do
     end
   end
 
-  # The page itself needs the built interface; the name it is given is read here.
-  describe 'the dashboard' do
-    def name_shown_when_installation_is(value)
+  # The pages themselves need the built interface; the name they are given is read here.
+  describe 'the dashboard, the chat and the satisfaction survey' do
+    let(:pages) { [DashboardController, WidgetsController, Survey::ResponsesController] }
+
+    def names_shown_when_installation_is(value)
       config = InstallationConfig.find_or_initialize_by(name: 'INSTALLATION_NAME')
       config.value = value
       config.save!
       GlobalConfig.clear_cache
-      controller = DashboardController.new
-      controller.send(:set_global_config)
-      controller.instance_variable_get(:@global_config)['INSTALLATION_NAME']
+      pages.map do |page|
+        controller = page.new
+        controller.send(:set_global_config)
+        controller.instance_variable_get(:@global_config)['INSTALLATION_NAME']
+      end
     end
 
-    it "shows the product's name while the installation carries Chatwoot's default" do
-      expect(name_shown_when_installation_is('Chatwoot')).to eq('Inclamo')
+    it "show the product's name while the installation carries Chatwoot's default, or none" do
+      names = ['Chatwoot', '', nil].flat_map { |name| names_shown_when_installation_is(name) }
+
+      expect(names).to eq(%w[Inclamo] * 9)
     end
 
-    it 'shows a name the owner chose' do
-      expect(name_shown_when_installation_is('Acme Support')).to eq('Acme Support')
+    it 'show a name the operator chose' do
+      expect(names_shown_when_installation_is('Acme Support')).to eq(['Acme Support'] * 3)
     end
   end
 end

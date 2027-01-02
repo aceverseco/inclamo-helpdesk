@@ -33,6 +33,11 @@ RSpec.describe 'The notice of a chat opened by its link', type: :request do
     InstallationConfig.find_or_initialize_by(name: 'INSTALLATION_NAME').update!(value: name)
   end
 
+  # The name under the chat of the page just opened ("Powered by").
+  def name_of_the_mark
+    JSON.parse(response.body[/window\.globalConfig = (.+)$/, 1])['INSTALLATION_NAME']
+  end
+
   it 'says who handles the messages and that the page keeps its visitor in a cookie' do
     expect(notice).to eq('ai' => false, 'handled_by' => 'Inclamo', 'cookie' => true, 'privacy_url' => nil)
   end
@@ -59,14 +64,14 @@ RSpec.describe 'The notice of a chat opened by its link', type: :request do
     with_modified_env(INCLAMO_SIGNUP_PRIVACY_URL: 'javascript:alert(1)') { expect(notice['privacy_url']).to be_nil }
   end
 
-  it 'goes by the name of the installation, and by the product\'s where it still has Chatwoot\'s' do
+  it 'goes by the name under the chat: the installation\'s, or the product\'s where it still has Chatwoot\'s' do
     name_installation('Acme </script> "Support"')
-    expect(notice['handled_by']).to eq('Acme </script> "Support"')
+    expect([notice['handled_by'], name_of_the_mark]).to eq(['Acme </script> "Support"'] * 2)
     expect(response.body).not_to include('Acme </script>')
 
     ['Chatwoot', ''].each do |name|
       name_installation(name)
-      expect(notice['handled_by']).to eq('Inclamo')
+      expect([notice['handled_by'], name_of_the_mark]).to eq(%w[Inclamo Inclamo])
     end
   end
 

@@ -75,7 +75,7 @@ After installation, the first visit SHALL open the onboarding page, which create
 
 ### Requirement: The mark under the chat leads to the operator
 
-The mark under the website chat ("Powered by") of a new instance SHALL lead to the instance's own address. The operator SHALL be able to name another address in the super-admin console. An address the instance already has SHALL NOT be changed by an upgrade.
+The mark under the website chat ("Powered by") of a new instance SHALL lead to the instance's own address, and its operator SHALL be able to name another address in the super-admin console. An address an instance already has SHALL NOT be changed by an upgrade: an instance made by an earlier release keeps its own until the operator names another with the command in the installation guide (`docs/install.md`), which also lists the setting in the console.
 
 #### Scenario: The mark of a new instance
 

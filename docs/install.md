@@ -159,6 +159,26 @@ nobody can create an account by signing up, unless you open the
 [sign-up page](app-provisioning-setup.md#sign-up-on-the-website) of a helpdesk that works
 with a store app: further people are invited by an administrator.
 
+### The name of the instance
+
+A new instance is called Inclamo. The name stands in the browser's tab and, as "Powered
+by", under the website chat and under a satisfaction survey. The page that
+[the link of a website account's chat](website-widget.md#the-chats-own-link) opens also
+tells visitors that the company of this name processes their messages for the business.
+If that is not who runs your instance, give it your own name before visitors open a
+chat, and before you open the [sign-up page](app-provisioning-setup.md#sign-up-on-the-website):
+the name your privacy policy has. The console does not list the setting, so it takes one
+command, after which the console lists it as `INSTALLATION_NAME`:
+
+```sh
+sudo docker compose -p inclamo-helpdesk --env-file /etc/inclamo-helpdesk/helpdesk.env \
+  -f deploy/docker-compose.yaml exec rails bundle exec rails runner \
+  'InstallationConfig.find_by!(name: "INSTALLATION_NAME").update!(value: "Example Support", locked: false)'
+```
+
+It counts from the next page load, and no upgrade changes it. On these pages an instance
+without a name, or with Chatwoot's default one, is called Inclamo too.
+
 ### The mark under the chat
 
 "Powered by" under the website chat and under a satisfaction survey leads to the
