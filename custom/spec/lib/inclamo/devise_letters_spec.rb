@@ -93,9 +93,21 @@ RSpec.describe Inclamo::DeviseLetters do
     expect(read(Devise::Mailer.with(account: nil).reset_password_instructions(other, 'token')).last).to include('Someone has requested')
   end
 
-  it 'leaves the first confirmation of an address to Chatwoot' do
-    in_language('uk')
+  # Chatwoot makes a letter in the language of the account it is asked for in, and
+  # takes the subject from there, also of the letters it has in English alone.
+  it 'leaves the first confirmation of an address to Chatwoot, with the subject that has' do
+    in_language('uk', of_account: 'uk')
 
-    expect(read(Devise::Mailer.with(account: nil).confirmation_instructions(user, 'token')).last).to include('Hi Kim,')
+    subject, words = read(Devise::Mailer.with(account: account).confirmation_instructions(user, 'token'))
+
+    expect(subject).to eq('Інструкції з підтвердження')
+    expect(words).to include('Hi Kim,')
+  end
+
+  it 'leaves the subjects to Chatwoot for a person who reads its letters in an account whose language is Ukrainian' do
+    in_language('en', of_account: 'uk')
+
+    expect([password_letter(account: account), address_letter(account: account)].map(&:subject))
+      .to eq(['Інструкції по скиданню пароля', 'Інструкції з підтвердження'])
   end
 end

@@ -42,7 +42,7 @@ On a hosted installation the letter to a new address SHALL greet its reader by t
 
 ### Requirement: The links for a new password and a new address are read in the person's language
 
-On every installation the letter with a link for a new password and the letter to a new e-mail address SHALL be in Ukrainian for a person whose interface language is Ukrainian ([interface-language](../interface-language/spec.md)): the language of their profile, else that of the account they work in. Everybody else SHALL get Chatwoot's letters, in English. The links SHALL be the same in both. On a hosted installation the letter to a new address SHALL say that its link is opened in the browser where the person is signed in. The first confirmation of an address SHALL stay Chatwoot's letter.
+On every installation the letter with a link for a new password and the letter to a new e-mail address SHALL be in Ukrainian for a person whose interface language is Ukrainian ([interface-language](../interface-language/spec.md)): the language of their profile, else that of the account they work in. Everybody else SHALL get Chatwoot's letters, in English. The links SHALL be the same in both. On a hosted installation the letter to a new address SHALL say that its link is opened in the browser where the person is signed in. The first confirmation of an address SHALL stay Chatwoot's letter, its subject included.
 
 #### Scenario: A person whose language is Ukrainian
 

@@ -44,6 +44,12 @@ module Inclamo
       record.ui_settings&.dig('locale').presence || account&.locale
     end
 
+    # Devise has one subject for every confirmation, and Chatwoot's first one
+    # confirms or invites: ours is on our own letter alone.
+    def subject_for(key)
+      @inclamo_own_words ? I18n.t("inclamo.devise_letters.#{key}") : super
+    end
+
     # The line under Chatwoot's layout is English and hangs on the brand's name.
     def liquid_locals
       return super unless @inclamo_own_words
