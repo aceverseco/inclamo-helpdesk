@@ -67,13 +67,21 @@ module Inclamo
       private
 
       def connect(record, code, inboxes)
-        bot = AgentBot.create!(account: @account, name: I18n.t('inclamo.ai_connection.bot_name'), description: I18n.t('inclamo.ai_connection.bot_description'))
+        bot = AgentBot.create!(account: @account, **bot_words)
         phone, phone_made = phone_inbox(record)
         registration = register(code, bot, phone, inboxes)
         finish(record, code, registration, bot, phone, inboxes)
       rescue StandardError
         undo(bot, phone_made ? phone : nil) if bot
         raise
+      end
+
+      # The bot's name stands beside each of its replies. A visitor of an account
+      # without a store reads what answers them, in the account's language.
+      def bot_words
+        words = WithoutStore.account?(@account.id) ? 'assistant' : 'bot'
+        language = @account.locale if words == 'assistant'
+        %i[name description].index_with { |word| I18n.t("inclamo.ai_connection.#{words}_#{word}", locale: language || I18n.locale) }
       end
 
       def register(code, bot, phone, inboxes)

@@ -11,7 +11,8 @@ const alerts = vi.fn();
 vi.mock('dashboard/composables', () => ({ useAlert: (...args) => alerts(...args) }));
 vi.mock('dashboard/api/agents', () => ({ default: { create: vi.fn(), update: vi.fn() } }));
 
-const SENT = 'An invitation was sent.';
+const SENT =
+  'This person is invited. They appear in the list after they accept.';
 const REFUSED = 'Only they can change their name.';
 const anna = { id: 7, name: 'Anna', email: 'anna@example.test', role: 'agent', confirmed: true, availability_status: 'offline' };
 
@@ -69,12 +70,15 @@ describe('adding a person', () => {
     expect(listed()).toEqual([anna, boris]);
   });
 
-  it('who is refused keeps the dialog open with the reason, as before', async () => {
-    AgentAPI.create.mockRejectedValue(refusal(402, 'The account is full.'));
+  it.each([
+    [402, 'The account is full.'],
+    [503, 'No invitation was sent: no mail can leave.'],
+  ])('who is refused keeps the dialog open with the reason, as before (%i)', async (status, reason) => {
+    AgentAPI.create.mockRejectedValue(refusal(status, reason));
 
     await add('Boris', 'boris@example.test');
 
-    expect(alerts.mock.calls).toEqual([['The account is full.']]);
+    expect(alerts.mock.calls).toEqual([[reason]]);
     expect(wrapper.emitted('close')).toBeUndefined();
     expect(listed()).toEqual([anna]);
   });

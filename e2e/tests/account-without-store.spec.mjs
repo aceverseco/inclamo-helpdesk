@@ -15,7 +15,7 @@
 // (custom/spec/lib/inclamo/without_store_spec.rb and
 // custom/spec/requests/api/v1/accounts/inclamo/setup_without_store_spec.rb).
 import { test, expect } from '@playwright/test';
-import { storeApp, setPassword, personApi } from '../lib/app.mjs';
+import { storeApp, websiteAccounts, setPassword, personApi } from '../lib/app.mjs';
 import { signIn, openCustomerPane, openOrders, manageTab, openManageSection, withWorkspaceTools, eventually, proxy, bench, users } from '../lib/helpdesk.mjs';
 import { conversationWith, writtenOnWebsite } from '../lib/agent.mjs';
 import { newWebsiteAccount, agentJoins, agentLeaves } from '../lib/operator.mjs';
@@ -35,14 +35,15 @@ const WORDS = {
   en: {
     steps: ['Website', 'Channels and team', 'Verify setup'],
     intro: 'Put the chat on your website, add your channels and invite your team.',
-    noAi: 'AI is not connected. Your team answers the messages.',
-    notChecked: 'We do not check your website.',
+    notServed: 'The AI agent is not connected, so your team answers the messages.',
+    noAi: 'The AI agent is not connected yet, so your team answers the messages. It needs a published article to answer from: see Settings, AI agent.',
+    notChecked: 'We cannot see whether the code is in place.',
   },
   uk: {
     steps: ['Сайт', 'Канали та команда', 'Перевірка налаштування'],
     intro: 'Додайте чат на свій сайт, підключіть канали й запросіть команду.',
-    noAi: 'ШІ не підключено. На повідомлення відповідає ваша команда.',
-    notChecked: 'Ми не перевіряємо ваш сайт.',
+    noAi: 'ШІ-агента ще не підключено, тож на повідомлення відповідає ваша команда. Щоб він відповідав, потрібна хоча б одна опублікована стаття. Дивіться «Налаштування», «ШІ-агент».',
+    notChecked: 'Ми не бачимо, чи код уже стоїть на сайті.',
   },
 };
 const ALWAYS_SHOWN = ['Urgent', 'Handed over by AI', 'Overdue'];
@@ -188,6 +189,7 @@ test.describe('Setup is finished without a store', () => {
       await expect(steps(page)).toHaveText(inOrder(words.steps));
       await expect(page.getByText(words.intro, { exact: false })).toBeVisible();
       await expect(page.getByTestId('setup-website')).toBeVisible();
+      await expect(page.getByTestId('setup-website-no-ai')).toHaveText(words.noAi);
 
       for (const step of ['website', 'channels', 'verify']) {
         await page.getByTestId(`setup-step-${step}`).click();
@@ -202,6 +204,25 @@ test.describe('Setup is finished without a store', () => {
       await page.getByTestId('setup-finish').click();
       await expect(page.getByTestId('setup-complete')).toBeVisible();
       expect(await setupOf(site)).toMatchObject({ without_store: true, complete: true, ai_connected: false, checks: { channels: true } });
+    }
+  });
+
+  test('The AI is not served to the account', async ({ page }) => {
+    await websiteAccounts.set([english.accountId], { agent: { state: 'off', until: null } });
+    try {
+      await signIn(page, english);
+      // The app is told of a new account within two minutes, and what it said is kept for one.
+      await expect(async () => {
+        const answered = page.waitForResponse(response => response.url().endsWith('/inclamo/ai/website_agent'));
+        await openSetup(page, english);
+        expect((await (await answered).json()).status).toBe('off');
+      }).toPass({ timeout: 150_000, intervals: [10_000] });
+
+      await expect(page.getByTestId('setup-website-no-ai')).toHaveText(WORDS.en.notServed);
+      await page.getByTestId('setup-step-verify').click();
+      await expect(page.getByTestId('setup-no-ai')).toHaveText(WORDS.en.notServed);
+    } finally {
+      await websiteAccounts.set([english.accountId]);
     }
   });
 

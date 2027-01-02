@@ -257,6 +257,14 @@ Rails.application.config.to_prepare do
   DashboardController.prepend(Inclamo::GoogleSignIn::DashboardConfig)
 end
 
+# Chatwoot's letters for a new password and a new e-mail address, in the person's
+# language where the overlay has them in it (Inclamo::DeviseLetters). Devise's
+# mailer has no extension hook; prepended again after every reload, and before
+# ChangedAddress::Letter, which has to come first when a letter is made.
+Rails.application.config.to_prepare do
+  Devise::Mailer.prepend(Inclamo::DeviseLetters)
+end
+
 # On a hosted installation a person's new e-mail address is theirs once they open
 # its letter where they are signed in (Inclamo::ChangedAddress). None of these
 # has an extension hook that can replace a method; prepended again after every

@@ -481,7 +481,7 @@ RSpec.describe 'The letters of an account', type: :request do
 
     describe 'to visitors of one network' do
       let(:words_of_one_network) do
-        'This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. ' \
+        'This answer was not sent by email: the daily limit of emails to visitors from this network has been reached. ' \
           'Until tomorrow (UTC) the visitor sees answers only in the chat.'
       end
 
@@ -681,7 +681,7 @@ RSpec.describe 'The letters of an account', type: :request do
         spellings = %w[a.b@gmail.com ab@gmail.com ab+shop@gmail.com]
         expect(spellings.map { |to| move(to) } + [move('ab@gmail.com', person: other)]).to eq([200, 200, 200, 422])
 
-        expect(response.parsed_body['message']).to eq('Too many letters were sent to this address within the last hour. Try again in an hour.')
+        expect(response.parsed_body['message']).to eq('Too many emails were sent to this address within the last hour. Try again in an hour.')
         expect([receivers, other.reload.unconfirmed_email]).to eq([spellings, nil])
         expect(move('c@three.example', person: other)).to eq(200)
         # The operator's change is theirs.

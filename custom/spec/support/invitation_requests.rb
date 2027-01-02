@@ -8,7 +8,7 @@ module InvitationRequests
   include EntryRequests
 
   PAGE = '/inclamo/invitation'
-  SENT = 'An invitation was sent to this e-mail address. The person appears in the list after they accept it.'
+  SENT = 'This person is invited. They appear in the list after they accept.'
 
   # An account anybody can have for themselves, as website sign-up makes it.
   def self_made_account(email, website: 'https://example.com', language: 'en')

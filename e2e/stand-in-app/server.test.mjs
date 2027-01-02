@@ -724,7 +724,7 @@ test('has a word for the articles and the wish of an active account, and none fo
 });
 
 test('says how its side of the agent is doing and what is used of the month, of an active account and when told to', async () => {
-  const agent = { state: 'paused', until: '2027-02-01T00:00:00Z' };
+  const agent = { state: 'paused', until: '2027-02-01T00:00:00Z', paused_by: 'account' };
   const allowance = { tickets: { used: 50, of: 50 }, voice_minutes: { used: 7, of: 30 }, until: '2027-02-01T00:00:00Z' };
   const said = async state => {
     const { body } = await tell(508, state);
@@ -735,6 +735,11 @@ test('says how its side of the agent is doing and what is used of the month, of 
   await control('website-account', { accounts: [508], agent, allowance });
   assert.deepEqual(await said('active'), [agent, allowance]);
   assert.deepEqual(await said('suspended'), [undefined, undefined]);
+
+  // An app from before the limit was named says no more than it knows.
+  const { paused_by: unnamed, ...older } = agent;
+  await control('website-account', { accounts: [508], agent: older, allowance });
+  assert.deepEqual(await said('active'), [older, allowance]);
 });
 
 test('answers the last wish of an account with what it read of its site, or why it could not', async () => {

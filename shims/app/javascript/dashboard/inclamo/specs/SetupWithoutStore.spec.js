@@ -19,7 +19,7 @@ vi.mock('dashboard/routes/dashboard/settings/SettingsLayout.vue', () => ({ defau
 vi.mock('dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue', () => ({
   default: { props: ['title', 'description'], template: '<p data-testid="intro">{{ description }}</p>' },
 }));
-vi.mock('../api', () => ({ default: { getStatus: vi.fn(), getSetup: vi.fn(), completeSetup: vi.fn() } }));
+vi.mock('../api', () => ({ default: { getStatus: vi.fn(), getSetup: vi.fn(), getWebsiteAgent: vi.fn(), completeSetup: vi.fn() } }));
 
 const website = { inbox_id: 3, address: 'https://example.com', website_token: 'website-token-1' };
 const without = (overrides = {}) => ({
@@ -27,6 +27,8 @@ const without = (overrides = {}) => ({
   ai_connected: false, ai_state: null, without_store: true, website, managed_by_app: false, through_app: false, order_actions: [],
   review_digests: { staff: 'staff-v1', ai: 'ai-v1' }, ...overrides,
 });
+// What the page of the AI agent says of the account.
+const agentIs = status => InclamoAPI.getWebsiteAgent.mockResolvedValue({ data: { status } });
 const withStore = () => without({
   without_store: false, website: null, ready: false, checks: { store: true, channels: true, staff: false, ai: false }, store: { domain: 'example-store.myshopify.com' },
 });
@@ -56,6 +58,7 @@ const press = async (parent, words) => {
 beforeEach(() => {
   vi.resetAllMocks();
   InclamoAPI.getStatus.mockReturnValue(new Promise(() => {}));
+  agentIs('no_article');
 });
 afterEach(() => {
   wrapper.unmount();
@@ -88,6 +91,49 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     expect(find('chat-link').attributes('href')).toBe(`${window.location.origin}/widget?website_token=website-token-1`);
   });
 
+  it('says in its first step what the AI needs to answer, until it is connected', async () => {
+    for (const site of [website, { ...website, address: null }]) {
+      await open(without({ website: site }));
+      expect(find('setup-website-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI_ARTICLE);
+      wrapper.unmount();
+    }
+    InclamoAPI.getWebsiteAgent.mockClear();
+    await open(without({ ai_connected: true, ai_state: 'connected' }));
+    expect(find('setup-website-no-ai').exists()).toBe(false);
+    expect(InclamoAPI.getWebsiteAgent).not.toHaveBeenCalled();
+  });
+
+  it.each(['website', 'verify'])('asks for no article where one would not start the AI (%s)', async step => {
+    const said = () => find(step === 'website' ? 'setup-website-no-ai' : 'setup-no-ai').text();
+    // The app does not serve the account, the agent is being connected, nothing is known.
+    for (const status of ['off', 'starting', null]) {
+      agentIs(status);
+      await open(without(), step);
+      expect(said()).toBe(SETUP.WEBSITE.NO_AI);
+      wrapper.unmount();
+    }
+
+    agentIs('disconnected');
+    await open(without(), step);
+    expect(said()).toBe(SETUP.WEBSITE.NO_AI_DISCONNECTED);
+  });
+
+  it('waits for no answer about the AI, and says what holds without one', async () => {
+    let answered;
+    InclamoAPI.getWebsiteAgent.mockReturnValue(new Promise(resolve => { answered = resolve; }));
+    await open(without());
+    expect(find('setup-website-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI);
+    answered({ data: { status: 'no_article' } });
+    await flush();
+    expect(find('setup-website-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI_ARTICLE);
+    wrapper.unmount();
+
+    InclamoAPI.getWebsiteAgent.mockRejectedValue(new Error('500'));
+    await open(without());
+    expect(find('setup-website-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI);
+    expect(find('inclamo-setup-error').exists()).toBe(false);
+  });
+
   it('gives an account without a site the link of its chat and no code, and nothing to do on a site', async () => {
     const none = without({ website: { ...website, address: null } });
     await open(none);
@@ -118,12 +164,18 @@ describe.each([['en', en], ['uk', uk]])('setup of an account without a store (%s
     expect(SETUP.WEBSITE.NO_CHAT).toContain(SETUP.CHANNEL_SETTINGS);
   });
 
+  it('tells in the last step where the conversation is when the AI answers first', async () => {
+    await open(without({ ai_connected: true, ai_state: 'connected' }), 'verify');
+
+    expect(find('setup-verification').findAll('ol li').map(item => item.text())).toEqual([SETUP.WEBSITE.TEST_OPEN, SETUP.WEBSITE.TEST_REPLY_AI, SETUP.WEBSITE.TEST_SEEN]);
+  });
+
   it('is finished in the last step, which says what was not checked and that the AI is not connected', async () => {
     await open(without(), 'verify');
     const section = find('setup-verification');
     expect(section.findAll('ul li').map(item => item.text())).toEqual([`${SETUP.STEPS.channels}: ${SETUP.CHECK_OK}`]);
     expect(section.findAll('ol li').map(item => item.text())).toEqual([SETUP.WEBSITE.TEST_OPEN, SETUP.WEBSITE.TEST_REPLY, SETUP.WEBSITE.TEST_SEEN]);
-    expect(find('setup-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI);
+    expect(find('setup-no-ai').text()).toBe(SETUP.WEBSITE.NO_AI_ARTICLE);
     expect(find('setup-not-checked').text()).toBe(SETUP.WEBSITE.NOT_CHECKED);
     expect(find('setup-no-actions').exists()).toBe(false);
     expect(section.text()).not.toContain('Shopify');
@@ -159,11 +211,11 @@ describe('the steps of an account without a store', () => {
     expect(find('setup-connect').exists()).toBe(false);
   });
 
-  it('say nothing of the AI once it is connected', async () => {
+  it('do not say that the AI is not connected once it is', async () => {
     await open(without({ ai_connected: true, ai_state: 'connected' }), 'verify');
 
     expect(find('setup-no-ai').exists()).toBe(false);
-    expect(wrapper.text()).not.toContain('AI is');
+    expect(wrapper.text()).not.toMatch(/AI( agent)? is/);
   });
 
   it('cannot be finished without a channel, and ask for one', async () => {
@@ -197,6 +249,7 @@ describe('setup of an account with a store', () => {
   it('has its five steps, starts with the store and says nothing of a website', async () => {
     await open(withStore());
 
+    expect(InclamoAPI.getWebsiteAgent).not.toHaveBeenCalled();
     expect(steps()).toEqual(['store', 'channels', 'staff', 'ai', 'verify']);
     expect(current()).toBe('store');
     expect(find('intro').text()).toBe(en.SETUP.INTRO);

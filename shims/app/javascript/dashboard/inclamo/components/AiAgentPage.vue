@@ -9,8 +9,9 @@
 // and offers to disconnect. It never shows a conversation's content.
 //
 // An account of a website is asked for no code: the store app connects its agent.
-// It sees what the agent answers from instead (WebsiteAgent.vue), and nothing of
-// the agent where the app does not serve the account.
+// It sees what the agent answers from instead (WebsiteAgent.vue), no personas, which
+// are about a store's topics, and nothing of the agent where the app does not serve
+// the account.
 import { ref, reactive, computed, onMounted } from 'vue';
 import SettingsLayout from 'dashboard/routes/dashboard/settings/SettingsLayout.vue';
 import BaseSettingsHeader from 'dashboard/routes/dashboard/settings/components/BaseSettingsHeader.vue';
@@ -45,7 +46,10 @@ const connected = computed(() => !!page.value?.connected);
 const notServed = computed(() => website.value?.status === 'off');
 // Nothing of the agent is told to an account that is not served, nor to one that
 // may be such while the page loads.
-const intro = computed(() => (notServed.value || (loading.value && withoutStore.value) ? '' : t('SETTINGS.AI_AGENT.INTRO')));
+const intro = computed(() => {
+  if (notServed.value || (loading.value && withoutStore.value)) return '';
+  return t(withoutStore.value ? 'SETTINGS.AI_AGENT.INTRO_WITHOUT_STORE' : 'SETTINGS.AI_AGENT.INTRO');
+});
 const connection = computed(() => page.value?.connection || {});
 const inboxes = computed(() => page.value?.inboxes || []);
 const connectedInboxes = computed(() => inboxes.value.filter(inbox => inbox.connected));
@@ -231,7 +235,7 @@ onMounted(load);
               </button>
             </div>
           </div>
-          <AiPersonas />
+          <AiPersonas v-if="!website" />
           <div>
             <button type="button" class="rounded-lg border border-n-ruby-7 px-3 py-1.5 font-medium text-n-ruby-11 disabled:opacity-50" :disabled="busy" data-testid="inclamo-ai-disconnect" @click="confirmDialog.open()">
               {{ t('SETTINGS.AI_AGENT.DISCONNECT') }}

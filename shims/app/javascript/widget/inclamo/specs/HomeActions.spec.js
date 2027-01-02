@@ -270,7 +270,7 @@ describe('Customer home actions', () => {
     const ukrainian = mount(HomeActions).find('.inclamo-voice-button');
     expect(ukrainian.find('.voice-title').text()).toBe('Поговорити голосом');
     expect(ukrainian.find('.voice-hint').text()).toBe(
-      'Голосовий дзвінок з AI-агентом'
+      'Голосовий дзвінок із ШІ-агентом'
     );
     i18n.global.locale.value = 'pt_BR';
     const fallback = mount(HomeActions).find('.inclamo-voice-button');
@@ -278,6 +278,14 @@ describe('Customer home actions', () => {
     expect(fallback.find('.voice-hint').text()).toBe(
       'Voice call with our AI agent'
     );
+  });
+  it('names an automated assistant on the site of an account without a store', () => {
+    window.chatwootWebChannel.inclamoWidget = { voice: true };
+    window.chatwootWebChannel.withoutStore = true;
+    const hint = () => mount(HomeActions).find('.voice-hint').text();
+    expect(hint()).toBe('Voice call with our automated assistant');
+    i18n.global.locale.value = 'uk';
+    expect(hint()).toBe('Голосовий дзвінок з автоматичним помічником');
   });
   it('in the editor preview, tells the editor and loads nothing', async () => {
     window.inclamoWidgetPreview = true;

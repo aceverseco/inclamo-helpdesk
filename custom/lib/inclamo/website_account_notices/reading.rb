@@ -15,6 +15,9 @@ module Inclamo
       # What the app may say of each field it read.
       WORDS = { site_url: %w[taken none refused], articles: %w[taken refused], move_site: %w[taken none] }.freeze
       AGENT_STATES = %w[off paused starting answers].freeze
+      # Whose limit a pause comes from: the account's own month, or the one limit of
+      # all free accounts.
+      PAUSED_BY = %w[account everyone].freeze
       ALLOWANCES = %i[tickets voice_minutes].freeze
 
       # Why it does not count as told; nil when it does. The app's own code, or
@@ -120,14 +123,17 @@ module Inclamo
         user_limit.nil? || (user_limit.is_a?(Integer) && UserLimit::RANGE.cover?(user_limit))
       end
 
-      # How the app's side of the AI agent is doing, and until when it is paused;
-      # nil when the app says nothing of it that reads.
+      # How the app's side of the AI agent is doing, and until when and by whose
+      # limit it is paused; nil when the app says nothing of it that reads. A pause
+      # that names no limit, or one unknown here, is a pause all the same.
       def agent
         said = part('agent')
         return unless said && AGENT_STATES.include?(said['state'])
 
-        read = { state: said['state'], until: moment(said['until']) }
-        read unless read[:state] == 'paused' && read[:until].nil?
+        read = { state: said['state'], until: moment(said['until']), paused_by: nil }
+        return read unless read[:state] == 'paused'
+
+        read.merge(paused_by: PAUSED_BY.find { |limit| limit == said['paused_by'] }) if read[:until]
       end
 
       # What is used of the month, and of how much; nil as above.

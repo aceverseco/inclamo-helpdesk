@@ -67,12 +67,14 @@ class Inclamo::Invitation < ApplicationRecord
 
     # Asks the person with that address, as an administrator wants it. Refused as
     # Chatwoot's own way of adding refuses: a full account, one who is in it, an
-    # address that is none, and the account's letters of the day. `place` is what
-    # PLACE names and the inviter's name for the person; what is not given is
-    # what a membership starts with.
+    # address that is none, and the account's letters of the day; and, whoever the
+    # person is, where no mail can leave (NoMail). `place` is what PLACE names and
+    # the inviter's name for the person; what is not given is what a membership
+    # starts with.
     def ask(account:, inviter:, email:, **place)
       address = Inclamo::WebsiteSignUp::Form.new('email' => email).email_address
       refuse(email, :invalid) unless address
+      refuse_without_mail unless Inclamo::WebsiteSignUp.mail?
 
       account.with_lock do
         raise AgentBuilder::LimitExceededError unless room_beside?(address, account)
@@ -126,6 +128,13 @@ class Inclamo::Invitation < ApplicationRecord
       turn.take
       create!(account: account, email: address, inviter: inviter, nonce: SecureRandom.hex(16), letter_at: turn.time, **place.compact,
               name: Inclamo::Provisioning::PersonName.read(place[:name])).tap(&:send_letter)
+    end
+
+    # By the settings alone: no mail server is asked while a person waits. What a
+    # server does not take is seen later (LetterJob#give_up).
+    def refuse_without_mail
+      NoMail.tell
+      raise NoMail
     end
 
     def refuse(email, reason)

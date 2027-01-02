@@ -94,7 +94,7 @@ An account made with a site SHALL ask for the first move by itself. After that o
 
 ### Requirement: A move never takes a person's work
 
-A move SHALL write to an article only while its live title and text are the ones the last move wrote, nothing unpublished waits in it, and it is published. A page SHALL be known by its site's host and its path, so that a page of another site never takes the place of an article. An article a person changed, unpublished or deleted SHALL stay as the person left it. An article whose page was not handed over SHALL stay, and the person SHALL be told its name. When no article from the site is left, a move SHALL make all of them anew.
+A move SHALL write to an article only while its live title and text are the ones the last move wrote, nothing unpublished waits in it, and it is published. A page SHALL be known by its site's host and its path, so that a page of another site never takes the place of an article. An article a person changed, unpublished or deleted SHALL stay as the person left it. An article whose page was not handed over SHALL stay, and the person SHALL be told its name and that the page was not read this time, which is not to say that the site no longer has it. When no article from the site is left, a move SHALL make all of them anew.
 
 #### Scenario: A second move
 
@@ -118,7 +118,7 @@ A move SHALL write to an article only while its live title and text are the ones
 
 ### Requirement: The app connects the agent of a website account
 
-The app SHALL be able to connect, read and disconnect the agent of a website account by the account's id, with the signature and the answers that hold for a store. A new connection SHALL be attached to the account's website inboxes without another bot. When a website inbox is made, or the one the agent stood in is deleted, and the agent then stands in none, the helpdesk SHALL give it those without another bot by itself and tell the app first. An agent a person disconnected SHALL be connected again only when an administrator asks for it. An account that is no website account SHALL be answered `404 no_account`.
+The app SHALL be able to connect, read and disconnect the agent of a website account by the account's id, with the signature and the answers that hold for a store. A new connection SHALL be attached to the account's website inboxes without another bot. While the account has no store, the agent of a new connection SHALL be named "Automated assistant" beside its replies, «Автоматичний помічник» in an account whose language is Ukrainian. When a website inbox is made, or the one the agent stood in is deleted, and the agent then stands in none, the helpdesk SHALL give it those without another bot by itself and tell the app first. An agent a person disconnected SHALL be connected again only when an administrator asks for it. An account that is no website account SHALL be answered `404 no_account`.
 
 #### Scenario: The only inbox is made anew
 
@@ -132,7 +132,7 @@ The app SHALL be able to connect, read and disconnect the agent of a website acc
 
 ### Requirement: The person sees what the agent answers from and why it is silent
 
-The page of the AI agent of a website account SHALL say from how many articles the agent answers, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. It SHALL ask for no connection code. What the helpdesk knows SHALL be shown also when the app does not answer; while it knows nothing of an agent, the page SHALL only count the published articles.
+The page of the AI agent of a website account SHALL say how many articles the agent can answer from, in words that hold while it is silent too, how many are drafts or have unpublished changes, and which do not fit; how the last move went; whether the help center is open; and why the agent does not answer, with how much of the month is used. Of a pause it SHALL say until when, and, when the app names whose limit it is, what goes on meanwhile: with the account's own tickets used the agent goes on in the conversations it has begun and new ones go to the team, and with the one limit of all free accounts reached it answers nobody. An account without a website SHALL be told that voice works only in a chat on a website, in place of minutes it cannot use. The page SHALL ask for no connection code and show no personas. What the helpdesk knows SHALL be shown also when the app does not answer; while it knows nothing of an agent, the page SHALL only count the published articles.
 
 #### Scenario: Everything is a draft
 
@@ -143,6 +143,11 @@ The page of the AI agent of a website account SHALL say from how many articles t
 
 - **WHEN** the app does not answer while the page opens
 - **THEN** the page shows the articles, the last move and the switch, and no allowance
+
+#### Scenario: The agent is paused
+
+- **WHEN** the app says that the agent is paused until the first of the next month, once by the account's own tickets and once by the limit of all free accounts
+- **THEN** the page names that day both times, and says the first time that the agent goes on in the conversations it has begun, and the second that it answers nobody
 
 ### Requirement: An account can be made without a website
 

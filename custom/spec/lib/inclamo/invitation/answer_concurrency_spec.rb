@@ -17,7 +17,10 @@ RSpec.describe Inclamo::Invitation::Answer do
   end
   let(:person) { User.where(email: email).sole }
 
-  around { |example| with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: 'a-secret-of-the-specs') { example.run } }
+  around do |example|
+    with_modified_env(INCLAMO_APP_PROVISIONING_SECRET: 'a-secret-of-the-specs', SMTP_ADDRESS: 'mail.example.test',
+                      MAILER_SENDER_EMAIL: 'Helpdesk <hello@example.test>') { example.run }
+  end
 
   after do
     users = administrators + User.where(email: email).to_a

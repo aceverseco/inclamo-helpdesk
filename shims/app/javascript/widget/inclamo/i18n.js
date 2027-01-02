@@ -11,6 +11,11 @@ import uk from './locale/uk.json';
 const dictionaries = { en, uk };
 const added = new WeakSet();
 
+// Who answers the visitor is an AI agent for a store, and an automated assistant
+// for an account without one, as its replies are signed.
+export const answeredByAssistant = () =>
+  window.chatwootWebChannel?.withoutStore === true;
+
 export function useWidgetWords() {
   const i18n = useI18n();
   if (!added.has(i18n)) {

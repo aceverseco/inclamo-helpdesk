@@ -4,15 +4,16 @@
 // order: the helpdesk is asked for a session, the media server is joined with
 // it, and only then is the microphone turned on, so the browser asks for it
 // after the press. From the press on, while the call is being set up and
-// while it lasts, the panel says the visitor is talking to an AI agent. The
-// orb (VoiceOrb.vue) is the call's button, as on inclamo.com: pressed during
-// the call it ends it, pressed after the call it calls again. At most one call
-// is alive: a call that was ended while it was being set up closes whatever
-// its setup still opens. Every refusal is said in words.
+// while it lasts, the panel says the visitor is talking to an AI agent, or to
+// an automated assistant where the account has no store. The orb (VoiceOrb.vue)
+// is the call's button, as on inclamo.com: pressed during the call it ends it,
+// pressed after the call it calls again. At most one call is alive: a call that
+// was ended while it was being set up closes whatever its setup still opens.
+// Every refusal is said in words.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { requestSession } from './voiceSession';
-import { useWidgetWords } from './i18n';
+import { answeredByAssistant, useWidgetWords } from './i18n';
 import VoiceOrb from './VoiceOrb.vue';
 import { FALLBACK_COLOR, orbColorOf } from './orbColor';
 
@@ -283,7 +284,11 @@ onBeforeUnmount(() => leave());
     </button>
     <template v-if="active">
       <p class="inclamo-voice-ai">
-        {{ t('INCLAMO_VOICE.AI_AGENT') }}
+        {{
+          answeredByAssistant()
+            ? t('INCLAMO_VOICE.ASSISTANT')
+            : t('INCLAMO_VOICE.AI_AGENT')
+        }}
       </p>
       <p role="status" aria-live="polite" class="voice-status">{{ status }}</p>
       <div v-if="soundBlocked" role="alert">

@@ -107,22 +107,9 @@ RSpec.describe 'Inviting users under the account\'s user limit', type: :request 
     end
     let(:admin) { account.administrators.sole }
     let(:language) { 'en' }
-    # The approved words for such an account, by language; none when nil.
-    let(:words) { nil }
-
-    # Whatever the locale files hold, the examples have the words they name.
-    # The texts are frozen, so each language's are replaced and put back.
-    around do |example|
-      languages = I18n.backend.translations(do_init: true).slice(:en, :uk)
-      kept = languages.transform_values { |texts| texts[:inclamo] }
-      languages.each do |code, texts|
-        limit = texts[:inclamo][:user_limit].except(:reached_website)
-        limit = limit.merge(reached_website: words.fetch(code)) if words
-        texts[:inclamo] = texts[:inclamo].merge(user_limit: limit)
-      end
-      example.run
-    ensure
-      languages.each { |code, texts| texts[:inclamo] = kept.fetch(code) }
+    let(:texts) do
+      { 'en' => 'Your plan includes up to 5 users, and the helpdesk already has that many. To add someone, remove a user first.',
+        'uk' => 'Ваш тариф включає до 5 користувачів, і стільки в хелпдеску вже є. Щоб додати когось, спершу видаліть одного з користувачів.' }
     end
 
     # Adds four more users, and answers what the fifth invitation is told.
@@ -141,33 +128,13 @@ RSpec.describe 'Inviting users under the account\'s user limit', type: :request 
       context "when its language is #{code}" do
         let(:language) { code }
 
-        it 'lets in four more, and refuses the next with the text without a plan while its own words are not approved' do
-          expect(refusal).to eq(I18n.t('inclamo.user_limit.reached', locale: code))
-          expect(response.body).not_to match(/shopify|translation missing/i)
+        it 'lets in four more, and refuses the next with the limit and without Shopify, one by one and many at once' do
+          expect(refusal).to eq(texts.fetch(code))
+
+          invite_many(%w[f@example.test g@example.test])
+          expect(response).to have_http_status(:payment_required)
+          expect(response.parsed_body['error']).to eq(texts.fetch(code))
         end
-      end
-    end
-
-    context 'with approved words' do
-      let(:words) do
-        # rubocop:disable Style/FormatStringToken
-        { en: { one: 'en one %{count}', other: 'en other %{count}' },
-          uk: { one: 'uk one %{count}', few: 'uk few %{count}', many: 'uk many %{count}', other: 'uk other %{count}' } }
-        # rubocop:enable Style/FormatStringToken
-      end
-
-      it 'refuses with them and the limit, one by one and many at once' do
-        expect(refusal).to eq('en other 5')
-
-        invite_many(%w[f@example.test g@example.test])
-        expect(response).to have_http_status(:payment_required)
-        expect(response.parsed_body['error']).to eq('en other 5')
-      end
-
-      it 'refuses in the account\'s language' do
-        account.update!(locale: 'uk')
-
-        expect(refusal).to eq('uk many 5')
       end
     end
 
@@ -175,7 +142,7 @@ RSpec.describe 'Inviting users under the account\'s user limit', type: :request 
       store = create(:account, limits: { 'agents' => 5 })
 
       expect(Inclamo::UserLimit.refusal_text(store)).to eq(plan_text)
-      expect(Inclamo::UserLimit.refusal_text(account)).to eq(I18n.t('inclamo.user_limit.reached'))
+      expect(Inclamo::UserLimit.refusal_text(account)).to eq(texts.fetch('en'))
     end
   end
 

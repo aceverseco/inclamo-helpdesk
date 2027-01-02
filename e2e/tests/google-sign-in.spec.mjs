@@ -37,7 +37,7 @@ const helpdesk = googleHelpdeskUrl();
 const START = '/inclamo/sign-in/google';
 const CALLBACK = '/inclamo/google/callback';
 const SAYS = {
-  noAccount: 'There is no account with this e-mail.',
+  noAccount: 'There is no account with this email.',
   otherMailbox: 'Google does not run the mailbox of this address. Please sign in with your password.',
   tryAgain: 'That did not work. Please try again.',
 };

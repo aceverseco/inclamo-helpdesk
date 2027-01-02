@@ -103,6 +103,11 @@ x-e2e: &e2e
     # People of every account may answer Messenger and Instagram late
     # (docs/install.md); the helpdesk without provisioning lets nobody.
     - INCLAMO_META_HUMAN_AGENT_ACCOUNTS=*
+    # The worker sends the letters; a web process without these settings refuses
+    # to invite anybody, since no letter could go.
+    - SMTP_ADDRESS=mail
+    - SMTP_PORT=1025
+    - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
   # The words a new account's website inbox starts with are the tests' own, in
   # Ukrainian alone (JSON is YAML too): what the operator has approved is not
   # under test, and an account in any other language starts without words.
@@ -114,8 +119,8 @@ services:
     <<: *e2e
   # Works for every helpdesk of the stack, on the same database. The letters of
   # sign-up are sent only where that way is open for the worker too, so it has
-  # what the page's own process has (rails-sign-up below), and the mail server.
-  # Their links name the first helpdesk, whose address this one has.
+  # what the page's own process has (rails-sign-up below). Their links name the
+  # first helpdesk, whose address this one has.
   sidekiq:
     extends:
       service: rails
@@ -128,9 +133,6 @@ services:
       - INCLAMO_SIGNUP_TERMS_VERSION=e2e-1
       - INCLAMO_SIGNUP_PRIVACY_URL=https://terms.example.test/privacy
       - INCLAMO_SIGNUP_DAILY_LIMIT=38
-      - SMTP_ADDRESS=mail
-      - SMTP_PORT=1025
-      - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
   # Takes every letter of the stack and keeps it (Mailpit); e2e/lib/mail.mjs
   # reads them.
   mail:
@@ -264,6 +266,9 @@ services:
       - INCLAMO_GOOGLE_CLIENT_SECRET=${E2E_GOOGLE_CLIENT_SECRET:-}
       - INCLAMO_GOOGLE_AUTHORIZE_URL=http://stand-in-google:8094/o/oauth2/v2/auth
       - INCLAMO_GOOGLE_TOKEN_URL=http://stand-in-google:8094/token
+      - SMTP_ADDRESS=mail
+      - SMTP_PORT=1025
+      - MAILER_SENDER_EMAIL=E2E Helpdesk <helpdesk@example.test>
       - ALERT_WEBHOOK_URL=http://operator:8094/chat
     entrypoint: docker/entrypoints/rails.sh
     command: ['bundle', 'exec', 'rails', 's', '-p', '3000', '-b', '0.0.0.0']

@@ -95,6 +95,18 @@ RSpec.describe 'The invitations of an account', type: :request do
     expect(waiting(account, by: admin).pluck('id')).to eq([id])
   end
 
+  it 'says of one that is sent again that no mail can leave the helpdesk, and keeps the earlier one' do
+    link = invited(account, kate, by: admin)
+    id = waiting(account, by: admin).sole['id']
+    forget_letters
+
+    with_modified_env(SMTP_ADDRESS: nil) { expect(send_again(id)).to have_http_status(:service_unavailable) }
+
+    expect(response.parsed_body['error']).to start_with('No invitation was sent: this helpdesk cannot send email')
+    expect(waiting(account, by: admin).sole['id']).to eq(id)
+    expect(open_invitation(link)).to have_http_status(:ok)
+  end
+
   it 'is for the account\'s administrators alone' do
     invited(account, kate, by: admin)
     id = waiting(account, by: admin).sole['id']

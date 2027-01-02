@@ -14,7 +14,8 @@ vi.mock('dashboard/inclamo/api', () => ({
   default: { getInvitations: vi.fn(), sendInvitationAgain: vi.fn(), withdrawInvitation: vi.fn() },
 }));
 
-const SENT = 'An invitation was sent.';
+const SENT =
+  'This person is invited. They appear in the list after they accept.';
 const olga = { id: 3, email: 'olga@example.test', role: 'administrator', expires_at: '2027-01-05T10:00:00.000Z' };
 const boris = { id: 4, email: 'boris@example.test', role: 'agent', expires_at: '2027-01-06T10:00:00.000Z' };
 const failure = (status, error) => Object.assign(new Error('Request failed'), { response: { status, data: { error } } });
@@ -62,8 +63,8 @@ it('shows whom the account waits for, as what and until when', async () => {
 it('says of whom the letter has not gone to yet', async () => {
   await open([{ ...olga, letter_waits: true }, { ...boris, letter_waits: false }]);
 
-  expect(rows()[0].text()).toContain('The link works until Jan 5, 2027 · The letter is still to be sent');
-  expect(rows()[1].text()).not.toContain('letter');
+  expect(rows()[0].text()).toContain('The link works until Jan 5, 2027 · The email is still to be sent');
+  expect(rows()[1].text()).not.toContain('still to be sent');
 });
 
 it('sends one again, says what the helpdesk says and shows the new day', async () => {
@@ -89,18 +90,20 @@ it('withdraws one, which leaves the list', async () => {
 });
 
 it('says why a letter does not go, and that anything else did not work', async () => {
-  await open([olga], [olga], [olga], []);
+  await open([olga], [olga], [olga], [olga], []);
   InclamoAPI.sendInvitationAgain
     .mockRejectedValueOnce(failure(402, 'The account is full.'))
     .mockRejectedValueOnce(failure(429, 'No letters left today.'))
+    .mockRejectedValueOnce(failure(503, 'No mail can leave.'))
     .mockRejectedValueOnce(failure(404, 'Resource could not be found'));
 
   await press(rows()[0], 'Send again');
   await press(rows()[0], 'Send again');
   await press(rows()[0], 'Send again');
+  await press(rows()[0], 'Send again');
 
   const failed = 'That did not work. Reload the page and try again.';
-  expect(alerts.mock.calls).toEqual([['The account is full.'], ['No letters left today.'], [failed]]);
+  expect(alerts.mock.calls).toEqual([['The account is full.'], ['No letters left today.'], ['No mail can leave.'], [failed]]);
   // It was answered or withdrawn meanwhile.
   expect(waiting().exists()).toBe(false);
 });

@@ -68,7 +68,7 @@ tags:
   - name: Invitations
     description: >-
       The people an account asked to join who have not answered. On an installation that works with the store app,
-      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`. Administrators only.
+      adding an agent (`POST /api/v1/accounts/{account_id}/agents`) makes an invitation and answers `202`, or `503` where no mail can leave the installation. Administrators only.
   - name: Shopify connection
     description: The account's connection to its Shopify store.
   - name: Order panel
@@ -1231,7 +1231,7 @@ paths:
       x-required-role: administrator
       responses:
         '202':
-          description: Sent.
+          description: The person is invited. The letter goes now or at the mailbox's next free time.
           content:
             application/json:
               schema:
@@ -1257,6 +1257,12 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           description: The account sent its letters of the day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatwootError'
+        '503':
+          description: The installation has no mail server or no sender set, so nobody can be invited; the earlier invitation stands.
           content:
             application/json:
               schema:
@@ -8424,7 +8430,7 @@ components:
             ai_service_told: {type: boolean}
     WebsiteAgent:
       type: object
-      required: [status, paused_until, allowance, articles, site, move, move_again_at, help_center]
+      required: [status, paused_until, paused_by, allowance, articles, site, move, move_again_at, help_center]
       properties:
         status:
           type: [string, 'null']
@@ -8439,6 +8445,16 @@ components:
         paused_until:
           type: [string, 'null']
           format: date-time
+        paused_by:
+          type: [string, 'null']
+          enum: [account, everyone, null]
+          description: |
+            Whose limit the pause comes from. `account`: the month's tickets
+            of this account are used; the agent goes on in the conversations
+            it has begun, and new ones go to the team. `everyone`: the one
+            limit of all free accounts is reached, and the agent answers
+            nobody. Null without a pause, and when the store app names no
+            limit.
         allowance:
           type: [object, 'null']
           description: What is used of the month, as the store app said it.
@@ -8450,7 +8466,7 @@ components:
         articles:
           type: object
           properties:
-            used: {type: integer, description: Published articles the agent answers from.}
+            used: {type: integer, description: Published articles the agent can answer from.}
             drafts: {type: integer}
             changed: {type: integer, description: Published articles with changes nobody published.}
             left_out:
@@ -8472,14 +8488,14 @@ components:
             host: {type: [string, 'null']}
             leads_to: {type: [string, 'null'], description: 'With `moved`: the host the site leads to.'}
             articles: {type: integer, description: Pages that are articles now.}
-            kept: {type: integer, description: Articles people changed or deleted.}
+            kept: {type: integer, description: 'Articles people changed, unpublished or deleted, which were left alone.'}
             no_room:
               type: array
               description: Pages that did not fit, by their titles.
               items: {type: string}
             not_found:
               type: array
-              description: Articles whose page was not found this time.
+              description: Articles whose page was not read this time. The site may have it still.
               items:
                 $ref: '#/components/schemas/ArticleRef'
         move_again_at:

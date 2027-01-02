@@ -30,7 +30,7 @@ RSpec.describe Inclamo::Invitation::LetterJob, type: :request do
       expect(letter.from).to eq(['hello@example.test'])
       expect(letter.subject).to eq('You are invited to an account in Inclamo Helpdesk')
       text, link = text_of(letter).split("\n\n")
-      expect(text).to start_with('The person with the e-mail address boss@example.test invites you to their account in Inclamo Helpdesk.')
+      expect(text).to start_with('The person with the email address boss@example.test invites you to their account in Inclamo Helpdesk.')
       expect(text).to include('Nothing changes until you do. The link works for 7 days.')
       expect(link).to match(%r{\Ahttps://helpdesk\.example\.test/inclamo/invitation/[\w=-]+\n\z})
     end

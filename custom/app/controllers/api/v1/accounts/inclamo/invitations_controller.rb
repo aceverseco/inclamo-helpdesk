@@ -9,6 +9,7 @@
 class Api::V1::Accounts::Inclamo::InvitationsController < Api::V1::Accounts::BaseController
   include ::Inclamo::RequireAdministrator
   require_administrator 'inclamo.invitation.forbidden'
+  rescue_from ::Inclamo::Invitation::NoMail, with: :render_error_response
 
   def index
     render json: { invitations: waiting.order(:created_at, :id).map { |invitation| shown(invitation) } }

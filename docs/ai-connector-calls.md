@@ -66,7 +66,8 @@ First match wins:
 1. the one contact whose phone number is `caller.phone`;
 2. the one contact whose email is `caller.email`;
 3. otherwise a new contact with the number, the email and the name, or
-   "Unknown caller" ("Website visitor" for a `web` call).
+   "Unknown caller" ("Website visitor" for a `web` call, «Відвідувач сайту» in an
+   account whose language is Ukrainian).
 
 Two or more contacts at step 1 or 2: none is chosen; a new contact gets the call
 and the label `inclamo_match_ambiguous`. No number and no email: a new contact

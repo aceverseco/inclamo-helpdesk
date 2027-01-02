@@ -52,7 +52,7 @@ RSpec.describe 'Website sign-up: the page', type: :request do
       expect(document.at_css('html')['lang']).to eq('uk')
       expect(document.at_css('main').text.squish)
         .to include('Створіть акаунт Inclamo Helpdesk', 'Безкоштовно для команди до 5 людей. Картка не потрібна.', 'Ваш сайт', 'У мене немає сайту',
-                    'Приймаю умови та політику приватності', 'Продовжити з Google',
+                    'Приймаю умови використання та політику конфіденційності', 'Продовжити через Google',
                     'Маєте магазин на Shopify? Встановіть застосунок Inclamo, і акаунт створиться там.')
       expect(document.at_css('nav a').then { |link| [link.text, link['href']] }).to eq(['English', '/inclamo/sign-up?lang=en'])
 
@@ -166,7 +166,7 @@ RSpec.describe 'Website sign-up: the page', type: :request do
     it 'sends nobody on without the tick, and keeps the website' do
       [nil, '0', 'on', ''].each do |tick|
         continue_with_google(terms: tick, lang: 'uk')
-        expect_shown_again('Щоб продовжити, прийміть, будь ласка, умови та політику приватності.')
+        expect_shown_again('Щоб продовжити, прийміть, будь ласка, умови використання та політику конфіденційності.')
         expect(field('website')['value']).to eq('example.com')
         expect(document.at_css('html')['lang']).to eq('uk')
       end

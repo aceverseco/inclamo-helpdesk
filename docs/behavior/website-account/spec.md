@@ -43,12 +43,12 @@ A person's own account SHALL be one they belong to without having been invited b
 
 ### Requirement: A website account has at most 5 users
 
-A website account SHALL start with a limit of 5 users, the administrator included. Who is refused SHALL be told that the helpdesk has as many users as it allows and that a user has to be removed first, and SHALL NOT be sent to Shopify.
+A website account SHALL start with a limit of 5 users, the administrator included. Who is refused SHALL be told how many users the plan includes, that the helpdesk has that many, and that a user has to be removed first, and SHALL NOT be sent to Shopify.
 
 #### Scenario: The sixth user
 
 - **WHEN** the administrator invites four people and then a fifth
-- **THEN** the four are invited, and the fifth is refused with a text that does not name Shopify
+- **THEN** the four are invited, and the fifth is refused with a text that names the limit of 5 and does not name Shopify
 
 ### Requirement: An account has so many letters a day
 

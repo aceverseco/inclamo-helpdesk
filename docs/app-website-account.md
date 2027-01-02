@@ -262,8 +262,8 @@ account's state with it: so the app is released first and rolled back last. New 
 
 - Another `site_url` by itself reads and moves nothing.
 - For an account the app holds as active the four required fields alone are a question and change nothing; another one they
-  would make or restore. The helpdesk asks when an administrator opens the page of the AI agent, and only while the last
-  state the app confirmed is `active` and no other request for the account is on its way.
+  would make or restore. The helpdesk asks when an administrator opens the page of the AI agent, or setup while no agent is
+  connected, and only while the last state the app confirmed is `active` and no other request for the account is on its way.
 
 The answer has the words for what came, and two parts more:
 
@@ -294,6 +294,18 @@ The answer has the words for what came, and two parts more:
 - `until` is null but with `paused`. Used voice minutes alone are seen in `allowance`.
 - A failure to read `agent` or `allowance` leaves that part out and stops nothing else. An answer without both means an app
   that does not know them.
+- `paused_by`, optional and only with `paused`, stands beside `until` and says whose limit the pause comes from, so that the
+  page tells an administrator what goes on meanwhile. When both are true it is `everyone`. Absent, null or a value the
+  helpdesk does not know: the page says that the free AI is used up until that day, and no more.
+
+| `paused_by` | Means |
+| --- | --- |
+| `account` | The account's own tickets of the month are used: the agent goes on in the conversations it has begun, and new ones go to the team |
+| `everyone` | The one limit of all free accounts is reached: the agent answers nobody |
+
+```json
+"agent": { "state": "paused", "until": "2027-02-01T00:00:00Z", "paused_by": "account" }
+```
 
 ### Part 2. The pages of the site, app to helpdesk
 
@@ -345,7 +357,9 @@ The headers, the signature, the bodies, the answers, the errors and the time lim
 
 - only for a website account; any other, a store's included, is `404 no_account`;
 - a new connection is attached to every website inbox of the account without another bot; none is no error, `inbox_ids` is
-  empty then.
+  empty then;
+- while the account has no store, the bot of a new connection is named "Automated assistant" («Автоматичний помічник» where
+  the account's language is Ukrainian): visitors read the name beside the agent's replies. A store's is "AI agent".
 
 When the inbox the agent stands in is deleted and made anew, the helpdesk itself gives the new one to the agent, by the
 change of inboxes of the AI connector, and the app does nothing for it.

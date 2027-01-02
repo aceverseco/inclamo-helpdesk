@@ -23,6 +23,11 @@ d967dbc1cad5f055ebf6e444661a3164ddc351e3 app/views/widgets/show.html.erb custom/
 8d3d9e267384d3ca511223d0d1b634410ae23fed app/views/installation/onboarding/index.html.erb custom/app/views/installation/onboarding/index.html.erb
 a4732a13d7e42da83daf772aa6173055b620c245 app/views/api/v1/models/_inbox.json.jbuilder custom/app/views/api/v1/models/_inbox.json.jbuilder
 
+# Letters in a language Chatwoot has no words for, chosen by that language
+# (Inclamo::DeviseLetters). Chatwoot's stay in use for everybody else.
+8e27c451db9bc4e7fe1056f9d8a48a213ad10bec app/views/devise/mailer/reset_password_instructions.html.erb custom/app/views/devise/mailer/reset_password_instructions.uk.html.erb
+c2c3385e062355c5da2802453e117c0a4111d84e app/views/devise/mailer/confirmation_instructions.html.erb custom/app/views/devise/mailer/confirmation_instructions.uk.html.erb
+
 # Brand images. The icons keep Chatwoot's names, so its pages, web manifest
 # and notification badge show ours (scripts/render-brand-icons.mjs).
 a27e7f7b06975ab503776810192d9c4f0c8843e0 public/android-icon-144x144.png

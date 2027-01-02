@@ -136,7 +136,9 @@
 //                             contract has them). `agent` and `allowance`, its
 //                             side of the AI agent and what is used of the
 //                             month, it says of an active account when the
-//                             test set them.
+//                             test set them, as they are: `paused_by` beside
+//                             `until` too, or left out for an app that does
+//                             not name whose limit a pause comes from.
 //   GET    /__e2e/website-accounts  { held, requests }: the state of each
 //                             account the app holds, by its id, and the
 //                             requests received since the last DELETE, each

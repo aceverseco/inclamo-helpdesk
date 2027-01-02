@@ -254,6 +254,8 @@ const ELSEWHERE = {
     'needs an hour of the installation\'s clock, which the tests cannot move; covered by custom/spec/requests/api/v1/accounts/inclamo/invitations_spec.rb ("sends one again, with a new link, for another week and by whoever sent it") and shims/app/javascript/dashboard/inclamo/specs/WaitingInvitations.spec.js',
   'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The mail server takes no letters':
     'needs an hour without the mail server the other tests read their letters from; covered by custom/spec/jobs/inclamo/invitation/letter_job_spec.rb ("goes again with the same link, and tells the operator after an hour")',
+  'account-invitation › Letters that do not go are seen, and nothing personal is recorded › No mail can leave the helpdesk':
+    'needs a hosted installation without a mail server, which the tests read every letter from; covered by custom/spec/requests/api/v1/accounts/agent_invitation_spec.rb ("where no mail can leave the helpdesk") and shims/app/javascript/dashboard/inclamo/specs/AgentInvitation.spec.js',
   'account-invitation › Letters that do not go are seen, and nothing personal is recorded › The link is opened and accepted':
     'the log is a stream no address or page shows; covered by custom/spec/requests/inclamo/invitation_spec.rb ("leaves a line for each press, with numbers and nothing personal or secret")',
   'shopify-connection › The credentials are a secret › Installation without encryption keys':

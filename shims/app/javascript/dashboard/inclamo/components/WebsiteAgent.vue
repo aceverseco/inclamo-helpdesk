@@ -1,8 +1,8 @@
 <script setup>
 // What the AI agent page shows an account of a website in place of the connection
 // code (capability website-account-agent-connection): what became of its site, why
-// the agent answers or is silent and from how many articles, what is used of the
-// month, and who can read the articles. The helpdesk puts the facts in order
+// the agent answers or is silent and how many articles it has, what is used of the
+// month, and who can read them. The helpdesk puts the facts in order
 // (Inclamo::WebsiteAgentPage); here they get their words. With the status `off`
 // the store app does not serve the account, and nothing is said of the AI.
 import { ref, computed } from 'vue';
@@ -47,7 +47,7 @@ const moveText = computed(() => {
   if (state === 'unreadable') return host ? text('UNREADABLE', { site: host }) : '';
   if (state !== 'read') return '';
   return sentences(
-    articles > 0 && counted('DONE', articles),
+    articles > 0 && text('DONE', { count: articles }),
     kept > 0 && text('KEPT', { count: kept }),
     noRoom.length > 0 && text('NOT_FIT', { names: noRoom.join(', ') })
   );
@@ -58,9 +58,12 @@ const movedEnough = computed(() => {
   return !at || reading.value || held.value ? '' : text('AGAIN', { date: day(at), time: time(at) });
 });
 
+// Whose limit a pause comes from: an app that names none, or one unknown here, gets
+// the words for any pause.
+const PAUSED = { account: 'PAUSED_ACCOUNT', everyone: 'PAUSED_EVERYONE' };
 const SILENT = { disconnected: 'DISCONNECTED', no_chat: 'NO_CHAT', in_no_chat: 'IN_NO_CHAT', failing: 'FAILING', starting: 'STARTING' };
 const statusText = computed(() => {
-  if (status.value === 'paused') return text('PAUSED', { date: day(facts.value.paused_until) });
+  if (status.value === 'paused') return text(PAUSED[facts.value.paused_by] || 'PAUSED', { date: day(facts.value.paused_until) });
   return SILENT[status.value] ? text(SILENT[status.value]) : '';
 });
 
@@ -78,7 +81,8 @@ const articlesText = computed(() => {
   if (status.value === 'disconnected') return '';
   // Nothing is known of an agent: the articles alone are counted.
   if (!status.value) return sentences(counted('PUBLISHED', used + leftOut.length), unpublished.value && `${unpublished.value}.`);
-  if (used > 0) return sentences(counted('ANSWERS', used), unused.value);
+  // Said of an agent that is silent too, so it says what it can answer from, not that it does.
+  if (used > 0) return sentences(text('ANSWERS', { count: used }), unused.value);
   // While the site is read, or could not be, the sentence about that tells what to do.
   const told = moveText.value && ['reading', 'late', 'unreadable'].includes(move.value.state);
   return told && !unused.value ? '' : sentences(text('WRITE'), unused.value);
@@ -86,7 +90,9 @@ const articlesText = computed(() => {
 
 const allowance = computed(() => {
   const { tickets, voice_minutes: voice } = facts.value.allowance || {};
-  return tickets ? sentences(text('TICKETS', tickets), text('VOICE', voice)) : '';
+  // Without a website nobody can use the minutes, and none of them are counted.
+  const noVoice = !site.value && voice?.used === 0;
+  return tickets ? sentences(text('TICKETS', tickets), noVoice ? text('VOICE_NO_SITE') : text('VOICE', voice)) : '';
 });
 
 const toldOfAgent = computed(() => !off.value && !!(statusText.value || articlesText.value || facts.value.articles.left_out.length > 0 || allowance.value));
@@ -179,7 +185,7 @@ const confirm = () => (asked.value === 'move' ? moveSite() : openHelpCenter(true
       <p v-if="!helpCenter.open && !off" data-testid="inclamo-website-closed">{{ text('CLOSED') }}</p>
       <label class="flex items-center gap-2 font-medium">
         <input type="checkbox" role="switch" :checked="helpCenter.open" :aria-checked="String(helpCenter.open)" :disabled="busy" data-testid="inclamo-website-open" @change="turn" />
-        <span>{{ text('OPEN') }}</span>
+        <span>{{ text('OPEN_SWITCH') }}</span>
       </label>
       <a v-if="helpCenter.open" :href="address" target="_blank" rel="noopener noreferrer" class="text-n-blue-text underline break-all" data-testid="inclamo-website-address">{{ shownAddress }}</a>
       <div>

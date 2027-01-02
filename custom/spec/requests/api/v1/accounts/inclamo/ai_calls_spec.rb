@@ -320,6 +320,13 @@ RSpec.describe 'Inclamo AI agent: filing a finished call', type: :request do
       expect(filed.custom_attributes).not_to have_key('inclamo_call_line')
     end
 
+    it 'is «Відвідувач сайту» for such a call in an account whose language is Ukrainian' do
+      account.update!(locale: 'uk')
+      file(entry: 'web', line: nil, caller: {})
+
+      expect(filed.contact.name).to eq('Відвідувач сайту')
+    end
+
     it 'uses the contact\'s place in the Phone inbox again for their next call' do
       file
       first = filed

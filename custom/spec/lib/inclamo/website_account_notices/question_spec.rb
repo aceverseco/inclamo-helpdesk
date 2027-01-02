@@ -13,11 +13,11 @@ RSpec.describe Inclamo::WebsiteAccountNotices::Question do
   let(:start) { Time.utc(2027, 1, 15, 10) }
   let(:account) { website_account }
   let(:about) do
-    { agent: { state: 'paused', until: '2027-02-01T00:00:00Z' },
+    { agent: { state: 'paused', until: '2027-02-01T00:00:00Z', paused_by: 'everyone' },
       allowance: { tickets: { used: 50, of: 50 }, voice_minutes: { used: 7, of: 30 }, until: '2027-02-01T00:00:00Z' } }
   end
   let(:read) do
-    { agent: { state: 'paused', until: '2027-02-01T00:00:00.000Z' },
+    { agent: { state: 'paused', until: '2027-02-01T00:00:00.000Z', paused_by: 'everyone' },
       allowance: { tickets: { used: 50, of: 50 }, voice_minutes: { used: 7, of: 30 } } }
   end
 

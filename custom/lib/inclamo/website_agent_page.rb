@@ -24,8 +24,8 @@ module Inclamo
     end
 
     def facts
-      { status: status, paused_until: @app.dig(:agent, :until), allowance: @app[:allowance], articles: articles, site: site, move: last_move,
-        move_again_at: @move.next_at, help_center: help_center }
+      { status: status, paused_until: @app.dig(:agent, :until), paused_by: @app.dig(:agent, :paused_by), allowance: @app[:allowance],
+        articles: articles, site: site, move: last_move, move_again_at: @move.next_at, help_center: help_center }
     end
 
     # The first that is true, nil when nothing is known: whether the app serves the

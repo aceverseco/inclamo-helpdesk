@@ -12,7 +12,7 @@ en:
     # installation has no domain for such letters, one for the conversation.
     account_letters:
       answer_not_sent: "This answer was not sent by email: the daily email limit for this account has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat."
-      answer_not_sent_to_network: "This answer was not sent by email: visitors from this network have had letters to as many addresses as they may in a day. Until tomorrow (UTC) the visitor sees answers only in the chat."
+      answer_not_sent_to_network: "This answer was not sent by email: the daily limit of emails to visitors from this network has been reached. Until tomorrow (UTC) the visitor sees answers only in the chat."
       no_email_for_answers: "This answer was not sent by email: this helpdesk has no email set up for answers from the chat. The visitor sees answers only in the chat."
     # A new user over the account's limit (Inclamo::UserLimit), in place of
     # Chatwoot's "Account limit exceeded. Please purchase more licenses".
@@ -20,13 +20,15 @@ en:
       reached_plan:
         one: Your plan includes %{count} user, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
         other: Your plan includes up to %{count} users, and the helpdesk already has that many. To add someone, remove a user first or choose a paid plan in the Inclamo app in your Shopify admin.
+      # For an account that belongs to a website (Inclamo::WebsiteAccount): there is
+      # no Shopify admin to choose a plan in. The helpdesk does not know the plan's
+      # name.
+      reached_website:
+        one: Your plan includes %{count} user, and the helpdesk already has that many. To add someone, remove a user first.
+        other: Your plan includes up to %{count} users, and the helpdesk already has that many. To add someone, remove a user first.
       reached: The helpdesk already has as many users as it allows. To add someone, remove a user first.
       # Added to each of them while the account waits for people it invited.
       waiting_too: People who were invited and have not answered yet count too. You can withdraw an invitation.
-      # `reached_website`, for an account that belongs to a website
-      # (Inclamo::WebsiteAccount), goes here once its words are approved, with
-      # the plural forms and %{count} as `reached_plan` has them, in each
-      # language that has them. Until then such an account shows `reached`.
     shopify_connection:
       errors:
         forbidden: Only an administrator can manage the store connection.
@@ -230,6 +232,9 @@ en:
     ai_connection:
       bot_name: AI agent
       bot_description: Answers shoppers first and hands conversations over to the team. Managed on the AI agent page.
+      # The same of an account without a store.
+      assistant_name: Automated assistant
+      assistant_description: Answers visitors first and hands conversations over to the team. Managed on the AI agent page.
       errors:
         forbidden: Only an administrator can manage the AI agent.
         encryption_not_configured: Encryption must be configured on this installation before the AI agent can be connected.
@@ -719,10 +724,10 @@ en:
       terms: the terms
       privacy: the privacy policy
       button: Continue with Google
-      email: Your e-mail
-      email_button: Continue with e-mail
+      email: Your email
+      email_button: Continue with email
       name: Your name
-      name_hint: Visitors see it in the chat on your website.
+      name_hint: Visitors see it in the chat.
       password: Password
       create: Create account
       shopify: Have a Shopify store? Install the Inclamo app, and the account is made there.
@@ -730,11 +735,11 @@ en:
         en: English
         uk: Українська
       notices:
-        no_account: There is no account with this e-mail yet. Create one here.
-        other_mailbox: Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already a user? Sign in with your password.
-        throw_away: Please use a permanent e-mail address.
+        no_account: There is no account with this email yet. Create one here.
+        other_mailbox: Google does not run the mailbox of this address, so we cannot accept it here. Use a Gmail or Google Workspace address. Already have an account? Sign in with your password.
+        throw_away: Please use a permanent email address.
         too_many_today: We cannot create more accounts today. Please come back tomorrow.
-        too_many_letters: We cannot send more letters today. Please come back tomorrow.
+        too_many_letters: We cannot send more emails today. Please come back tomorrow.
         try_again: That did not work. Please try again.
         website_unreadable: This does not look like the address of a website. Enter it like example.com.
         terms_missing: To continue, please accept the terms and the privacy policy.
@@ -742,9 +747,9 @@ en:
         too_many_attempts:
           one: Too many attempts from your network. Please try again in %{count} minute.
           other: Too many attempts from your network. Please try again in %{count} minutes.
-        by_email_instead: You can continue with your e-mail instead.
-        email_unreadable: This does not look like an e-mail address. Enter it like name@example.com.
-        check_mail: "Check your mail: we sent you a letter with a link. It works for 24 hours. No letter? Look in spam or ask again."
+        by_email_instead: You can continue with your email instead.
+        email_unreadable: This does not look like an email address. Enter it like name@example.com.
+        check_mail: "Check your inbox: we sent you an email with a link. It works for 24 hours. No email? Look in spam or ask again."
         link_too_old: This link no longer works. Please start again.
         name_missing: Please enter your name.
         password_refused: "This password cannot be used. It has to have: %{parts}."
@@ -769,17 +774,22 @@ en:
     # capability changed-address): the page its letter's link opens where they
     # are not signed in, and why a change is refused.
     changed_address:
-      title: A new e-mail address
-      sign_in_first: Was it you who asked for this change? Sign in with the e-mail address you have used until now, and open the link from the letter again in the same browser.
+      title: A new email address
+      sign_in_first: Was it you who asked to change your email address? Sign in with the address you have used until now, and open the link from the email again in the same browser.
       not_you: You did not ask for it? Close this page. Nothing changes.
       to_login: Go to the sign-in page
-      no_account: You are in no account now, so your e-mail address cannot be changed. Create an account or join one first.
-      too_many_letters: Too many letters were sent to this address within the last hour. Try again in an hour.
+      no_account: You are in no account now, so your email address cannot be changed. Create an account or join one first.
+      too_many_letters: Too many emails were sent to this address within the last hour. Try again in an hour.
     # On a hosted installation a person is asked before they join an account
     # (Inclamo::Invitation, capability account-invitation). The page asks one who
     # is new here for a name and a password in the words of website_sign_up.
     invitation:
-      sent: An invitation was sent to this e-mail address. The person appears in the list after they accept it.
+      # The same whatever came of the request: an email that goes now, one that waits
+      # for its mailbox's next free time, or an invitation that waits already.
+      sent: This person is invited. They appear in the list after they accept.
+      # No mail can leave the installation (Inclamo::Invitation::NoMail). Said of an
+      # invitation that is sent again too: the earlier one stands then.
+      no_mail: "No invitation was sent: this helpdesk cannot send email, because mail is not set up in it. Tell the person who runs the helpdesk."
       forbidden: Only an administrator can manage invitations.
       name_is_theirs: This person is also a user of another account, so only they can change their name. You can change their role and status.
       title: Invitation to an account
@@ -789,9 +799,9 @@ en:
       roles:
         agent: Agent
         administrator: Administrator
-      what_follows: "If you accept, the people of this account see your name and e-mail address. The account may require you to sign in with a second factor, and then you need it for your other accounts too."
+      what_follows: "If you accept, the people of this account see your name and email address. The account may require you to sign in with a second factor, and then you need it for your other accounts too."
       accept: Accept the invitation
-      new_here: To join, enter your name and choose a password. You will sign in with this e-mail and password.
+      new_here: To join, enter your name and choose a password. You will sign in with this email and password.
       decline: Do not want to join? Close this page. Nothing changes.
       to_login: Go to the sign-in page
       notices:
@@ -801,4 +811,4 @@ en:
       letters:
         invitation:
           subject: You are invited to an account in Inclamo Helpdesk
-          text: "The person with the e-mail address %{inviter} invites you to their account in Inclamo Helpdesk. Open this link to see which account it is and to accept. Nothing changes until you do. The link works for 7 days. If you do not know this address, ignore this letter."
+          text: "The person with the email address %{inviter} invites you to their account in Inclamo Helpdesk. Open this link to see which account it is and to accept. Nothing changes until you do. The link works for 7 days. If you do not know this address, ignore this email."

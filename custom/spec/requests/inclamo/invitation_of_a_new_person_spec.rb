@@ -48,7 +48,7 @@ RSpec.describe 'The page of an invitation, for a new person', type: :request do
     expect(open_invitation(link)).to have_http_status(:ok)
 
     expect(page.css('dd').map { |value| value.text.strip }).to eq(['Northwind Garden', 'boss@example.test', 'Agent'])
-    expect(page_text).to include('To join, enter your name and choose a password.', 'see your name and e-mail address')
+    expect(page_text).to include('To join, enter your name and choose a password.', 'see your name and email address')
     expect(page.at_css("[name='invitation[email]']").to_h).to include('value' => email, 'readonly' => 'readonly', 'autocomplete' => 'username')
     expect(page.at_css("[name='invitation[name]']").to_h).to include('value' => 'Kate of the boss', 'required' => 'required')
     expect(page.at_css("[name='invitation[password]']").to_h).to include('type' => 'password', 'autocomplete' => 'new-password')
