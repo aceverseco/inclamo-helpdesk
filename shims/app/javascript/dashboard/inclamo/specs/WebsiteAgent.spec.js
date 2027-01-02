@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
 const facts = (overrides = {}) => ({
   status: 'answers',
   paused_until: null,
+  paused_by: null,
   allowance: null,
   site: 'example.com',
   move: null,
@@ -53,8 +54,8 @@ describe('The move of the site', () => {
     const reading = { status: 'no_article', articles: { used: 0 }, move: { state: 'reading' }, move_again_at: '2027-01-15T11:00:00Z' };
 
     expect(both(reading, 'move')).toEqual([
-      'We are reading example.com. Its pages become articles here, and the AI agent answers from them, usually within 15 minutes.',
-      'Читаємо example.com. Його сторінки стануть статтями тут, і ШІ-агент відповідатиме за ними, зазвичай протягом 15 хвилин.',
+      'We are reading example.com. Its main pages become articles here, and the AI agent can answer from them.',
+      'Читаємо example.com. Його основні сторінки стануть тут статтями, і ШІ-агент зможе відповідати на їх основі.',
     ]);
     expect([find('move-button').exists(), words('again'), words('articles')]).toEqual([false, null, null]);
   });
@@ -74,8 +75,8 @@ describe('The move of the site', () => {
     ]);
 
     expect(both({ ...none, move: { state: 'moved', host: 'example.com', leads_to: 'shop.example.com' } }, 'move')).toEqual([
-      'example.com leads to shop.example.com. Name that address in your website chat and move the site again.',
-      'example.com веде на shop.example.com. Вкажіть цю адресу в чаті сайту і перенесіть сайт ще раз.',
+      'example.com leads to shop.example.com. Enter that address in the settings of your website chat and move the site again.',
+      'example.com веде на shop.example.com. Вкажіть цю адресу в налаштуваннях чату і перенесіть сайт ще раз.',
     ]);
     expect(find('move-button').attributes('disabled')).toBeUndefined();
     // It can be written by hand too.
@@ -89,22 +90,27 @@ describe('The move of the site', () => {
     expect(words('articles')).toMatch(/^Write articles/);
   });
 
-  it('counts the pages that are articles, and names what did not fit and what is gone from the site, which lead to their articles', () => {
+  it('counts the pages that are articles, and names what did not fit and what was not read this time, which lead to their articles', () => {
     const done = moved({ kept: 2, no_room: ['Terms'], not_found: [article(5, 'Old prices'), article(6, 'Team')] });
 
     expect(both({ move: done }, 'move')).toEqual([
-      '12 pages are articles now. Left as you have them: 2. Did not fit: Terms.',
-      '12 сторінок стали статтями. Залишили ваші: 2. Не вмістилося: Terms.',
+      'Site pages moved into articles: 12. Articles your team changed, unpublished or deleted were left alone: 2. Not moved, there was no room: Terms.',
+      'Сторінок сайту перенесено у статті: 12. Статей, які ваша команда змінила, зняла з публікації або видалила, ми не чіпали: 2. Не перенесли, бо не вистачило місця: Terms.',
     ]);
-    expect(both({ move: done }, 'not-found')).toEqual(['Not found on the site this time: Old prices, Team.', 'Цього разу немає на сайті: Old prices, Team.']);
+    expect(both({ move: done }, 'not-found')).toEqual([
+      'We did not read these pages this time, so their articles stay as they were: Old prices, Team. If a page is gone, delete its article.',
+      'Цих сторінок ми цього разу не прочитали, тож їхні статті залишилися без змін: Old prices, Team. Якщо сторінки вже немає, видаліть її статтю.',
+    ]);
     expect(linksOf('not-found')[1]).toEqual({ name: 'portals_articles_edit', params: { portalSlug: 'help-7', locale: 'en', articleSlug: 6 } });
 
-    expect(both({ move: moved({ articles: 1 }) }, 'move')).toEqual(['1 page is an article now.', '1 сторінка стала статтею.']);
-    expect(both({ move: moved({ articles: 3 }) }, 'move')[1]).toBe('3 сторінки стали статтями.');
+    expect(both({ move: moved({ articles: 1 }) }, 'move')).toEqual(['Site pages moved into articles: 1.', 'Сторінок сайту перенесено у статті: 1.']);
     expect(words('not-found')).toBeNull();
 
     // Every page is as the person left it: none became an article this time.
-    expect(both({ move: moved({ articles: 0, kept: 2 }) }, 'move')).toEqual(['Left as you have them: 2.', 'Залишили ваші: 2.']);
+    expect(both({ move: moved({ articles: 0, kept: 2 }) }, 'move')).toEqual([
+      'Articles your team changed, unpublished or deleted were left alone: 2.',
+      'Статей, які ваша команда змінила, зняла з публікації або видалила, ми не чіпали: 2.',
+    ]);
   });
 
   it('says when the site can be moved again after three times in a day, and keeps the button off', () => {
@@ -162,13 +168,13 @@ describe('The move of the site', () => {
 describe('What the agent answers from', () => {
   it('is counted, with the drafts and the changes it does not use', () => {
     expect(both({ articles: { drafts: 2, changed: 1 } }, 'articles')).toEqual([
-      'The AI agent answers from 12 articles. 2 are drafts and 1 has unpublished changes: it does not use those.',
-      'ШІ-агент відповідає за 12 статтями. 2 чернетки й 1 стаття з неопублікованими змінами: їх він не використовує.',
+      'Articles the AI agent can answer from: 12. 2 are drafts and 1 has unpublished changes: it does not use those.',
+      'Статті, на основі яких може відповідати ШІ-агент: 12. 2 чернетки й 1 стаття з неопублікованими змінами: їх він не використовує.',
     ]);
-    expect(both({}, 'articles')).toEqual(['The AI agent answers from 12 articles.', 'ШІ-агент відповідає за 12 статтями.']);
+    expect(both({}, 'articles')).toEqual(['Articles the AI agent can answer from: 12.', 'Статті, на основі яких може відповідати ШІ-агент: 12.']);
     expect(both({ articles: { used: 1, changed: 1 } }, 'articles')).toEqual([
-      'The AI agent answers from 1 article. 1 has unpublished changes: it does not use that.',
-      'ШІ-агент відповідає за 1 статтею. 1 стаття з неопублікованими змінами: її він не використовує.',
+      'Articles the AI agent can answer from: 1. 1 has unpublished changes: it does not use that.',
+      'Статті, на основі яких може відповідати ШІ-агент: 1. 1 стаття з неопублікованими змінами: її він не використовує.',
     ]);
   });
 
@@ -197,8 +203,8 @@ describe('What the agent answers from', () => {
 
   it('names what there is no room for, each leading to its article', () => {
     expect(both({ articles: { left_out: [article(4, 'Terms')] } }, 'no-room')).toEqual([
-      'No room for: Terms. Shorten an article or unpublish one.',
-      'Не вмістилося: Terms. Скоротіть статтю або зніміть якусь із публікації.',
+      'The AI agent does not use these articles, there is too much text: Terms. Shorten an article or unpublish one.',
+      'ШІ-агент не бере ці статті, бо тексту забагато: Terms. Скоротіть статтю або зніміть якусь із публікації.',
     ]);
     expect(linksOf('no-room')).toEqual([{ name: 'portals_articles_edit', params: { portalSlug: 'help-7', locale: 'en', articleSlug: 4 } }]);
     show();
@@ -221,7 +227,7 @@ describe('Why the agent is silent', () => {
       'ШІ-агента немає в жодному чаті на сайті, відповідає ваша команда. Позначте чат нижче та збережіть. Якщо в ньому інший бот, спершу приберіть його.',
     ],
     ['no_chat', 'There is no website chat. Add one, and the AI agent answers in it.', 'Чату на сайті немає. Додайте його, і ШІ-агент відповідатиме в ньому.'],
-    ['disconnected', 'You disconnected the AI agent. Your team answers.', 'ШІ-агента від’єднано. Відповідає ваша команда.'],
+    ['disconnected', 'The AI agent is disconnected. Your team answers.', 'ШІ-агента відключено. Відповідає ваша команда.'],
     ['failing', 'The AI agent cannot be reached now. Your team answers.', 'ШІ-агент зараз недоступний. Відповідає ваша команда.'],
   ])('is said of %s', (status, english, ukrainian) => {
     expect(both({ status }, 'why')).toEqual([english, ukrainian]);
@@ -229,11 +235,27 @@ describe('Why the agent is silent', () => {
 
   it('is said of a pause with its day, and nothing is said of an agent that answers or of which nothing is known', () => {
     const until = new Date(2027, 1, 1).toISOString();
-    expect(both({ status: 'paused', paused_until: until }, 'why')).toEqual([
-      'The free AI is used up until February 1. Your team answers.',
-      'Безкоштовний ШІ вичерпано до 1 лютого. Відповідає ваша команда.',
-    ]);
+    for (const unnamed of [null, undefined, 'somebody']) {
+      expect(both({ status: 'paused', paused_until: until, paused_by: unnamed }, 'why')).toEqual([
+        'The free AI is used up until February 1. Your team answers.',
+        'Безкоштовний ШІ вичерпано до 1 лютого. Відповідає ваша команда.',
+      ]);
+    }
     expect([...both({}, 'why'), ...both({ status: null }, 'why')]).toEqual([null, null, null, null]);
+  });
+
+  it('is told apart: the tickets of this account, and the limit of all free accounts', () => {
+    const paused = { status: 'paused', paused_until: new Date(2027, 1, 1).toISOString() };
+    expect(both({ ...paused, paused_by: 'account' }, 'why')).toEqual([
+      "This month's AI tickets are used up. Until February 1 new chats go to your team, and the AI agent goes on in the chats it has begun.",
+      'Тікети ШІ на цей місяць вичерпано. До 1 лютого нові розмови в чаті отримує ваша команда, а в розпочатих ШІ-агент відповідає далі.',
+    ]);
+    expect(both({ ...paused, paused_by: 'everyone' }, 'why')).toEqual([
+      'All free accounts share one monthly AI limit, and it is reached. Until February 1 the AI agent answers nobody, and your team answers.',
+      'Усі безкоштовні акаунти мають спільний місячний ліміт ШІ, і його вичерпано. До 1 лютого ШІ-агент не відповідає нікому, відповідає ваша команда.',
+    ]);
+    // What it has to answer from stands beside that, and says nothing of answering.
+    expect(words('articles')).toBe('Статті, на основі яких може відповідати ШІ-агент: 12.');
   });
 
   it('is undone by connecting it again, offered only where a person disconnected it', async () => {
@@ -256,18 +278,30 @@ describe('Why the agent is silent', () => {
     await find('connect-again').trigger('click');
     await flush();
 
-    expect([words('failed'), words('why')]).toEqual(['That did not work. Try again.', 'You disconnected the AI agent. Your team answers.']);
+    expect([words('failed'), words('why')]).toEqual(['That did not work. Try again.', 'The AI agent is disconnected. Your team answers.']);
     expect(find('connect-again').attributes('disabled')).toBeUndefined();
   });
 
   it('shows what is used of the month when the app said it', () => {
     const allowance = { tickets: { used: 12, of: 50 }, voice_minutes: { used: 7, of: 30 } };
     expect(both({ allowance }, 'allowance')).toEqual([
-      'AI tickets: 12 of 50 used. Voice minutes in the website chat: 7 of 30 used.',
-      'Тікети ШІ: використано 12 з 50. Хвилини голосу в чаті на сайті: використано 7 з 30.',
+      'AI tickets this month: 12 of 50. Voice minutes this month: 7 of 30.',
+      'Тікети ШІ цього місяця: 12 з 50. Хвилини голосу цього місяця: 7 з 30.',
     ]);
     show();
     expect(words('allowance')).toBeNull();
+  });
+
+  it('counts no voice minutes for an account without a website, where nobody can talk, unless some were used', () => {
+    const tickets = { used: 12, of: 50 };
+    expect(both({ site: null, allowance: { tickets, voice_minutes: { used: 0, of: 30 } } }, 'allowance')).toEqual([
+      'AI tickets this month: 12 of 50. Voice works only in a chat on a website.',
+      'Тікети ШІ цього місяця: 12 з 50. Голос працює лише в чаті на сайті.',
+    ]);
+    show({ site: null, allowance: { tickets, voice_minutes: { used: 7, of: 30 } } });
+    expect(words('allowance')).toBe('AI tickets this month: 12 of 50. Voice minutes this month: 7 of 30.');
+    show({ allowance: { tickets, voice_minutes: { used: 0, of: 30 } } });
+    expect(words('allowance')).toBe('AI tickets this month: 12 of 50. Voice minutes this month: 0 of 30.');
   });
 });
 
@@ -279,7 +313,7 @@ describe('An account the AI is not served to', () => {
       expect(wrapper.text()).not.toMatch(/\bAI\b|agent/);
       expect([find('edit').exists(), find('open').exists()]).toEqual([true, true]);
     }
-    expect([words('move'), words('move-button')]).toEqual(['12 pages are articles now.', 'Move example.com into articles']);
+    expect([words('move'), words('move-button')]).toEqual(['Site pages moved into articles: 12.', 'Move example.com into articles']);
   });
 
   it('is not told to try again while its wish waits for the app to serve it', () => {
@@ -304,6 +338,11 @@ describe('The switch of the help center', () => {
   it('says who sees the articles while it is closed', () => {
     expect(both({}, 'closed')).toEqual(['Only your team and the AI agent see these articles.', 'Ці статті бачать лише ваша команда й ШІ-агент.']);
     expect([find('open').element.checked, find('address').exists()]).toEqual([false, false]);
+  });
+
+  it('is named for what it says when it is on', () => {
+    const label = language => show({}, language) && find('open').element.closest('label').textContent.trim();
+    expect(['en', 'uk'].map(label)).toEqual(['The help center is open to everyone', 'Довідка відкрита для всіх']);
   });
 
   it('opens it only after a question with the address and the number of articles', async () => {

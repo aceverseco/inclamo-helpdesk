@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils';
 import AiAgentPage from '../components/AiAgentPage.vue';
 import InclamoAPI from '../api';
+import { noteWithoutStore } from '../withoutStore';
 import { stubs, flush } from './helpers';
 
+vi.mock('vue-router', async original => ({ ...(await original()), useRoute: () => ({ params: { accountId: '1' } }) }));
 vi.mock('../api', () => ({
   default: {
     getAiConnection: vi.fn(),
@@ -12,6 +14,7 @@ vi.mock('../api', () => ({
     getAiPersonas: vi.fn(),
     switchAiPersonas: vi.fn(),
     getWebsiteAgent: vi.fn(),
+    getStatus: vi.fn(() => new Promise(() => {})),
   },
 }));
 
@@ -438,6 +441,7 @@ describe('An account of a website', () => {
   const facts = (overrides = {}) => ({
     status: 'answers',
     paused_until: null,
+    paused_by: null,
     allowance: null,
     articles: { used: 12, drafts: 0, changed: 0, left_out: [] },
     site: 'example.com',
@@ -459,7 +463,10 @@ describe('An account of a website', () => {
   it('chooses the inboxes and disconnects as any other, and sees what that did to the agent', async () => {
     InclamoAPI.getWebsiteAgent.mockResolvedValueOnce({ data: facts() }).mockResolvedValueOnce({ data: facts({ status: 'in_no_chat' }) });
     const wrapper = await mountPage({ ...connected(), website_account: true });
-    expect([why(wrapper), find(wrapper, 'inclamo-ai-personas').exists()]).toEqual(['answers', true]);
+    expect(why(wrapper)).toBe('answers');
+    // Personas are about the topics of a store: none are asked for here.
+    expect(find(wrapper, 'inclamo-ai-personas').exists()).toBe(false);
+    expect(InclamoAPI.getAiPersonas).not.toHaveBeenCalled();
 
     InclamoAPI.changeAiInboxes.mockResolvedValue({ data: { ...connected(), inboxes, website_account: true } });
     await find(wrapper, 'inclamo-ai-inbox-3').find('input').setValue(false);
@@ -483,6 +490,18 @@ describe('An account of a website', () => {
     expect(find(wrapper, 'inclamo-website-agent').exists()).toBe(true);
     expect(['inclamo-ai-state', 'inclamo-ai-change', 'inclamo-ai-personas', 'inclamo-ai-disconnect'].filter(id => find(wrapper, id).exists())).toEqual([]);
     expect(wrapper.findComponent({ name: 'BaseSettingsHeader' }).props('description')).toBe('');
+  });
+
+  it('reads that the agent answers visitors, and a store that it answers shoppers', async () => {
+    const introduction = async withoutStore => {
+      noteWithoutStore('1', withoutStore);
+      InclamoAPI.getWebsiteAgent.mockResolvedValue({ data: facts() });
+      const wrapper = await mountPage({ ...connected(), website_account: withoutStore });
+      return wrapper.findComponent({ name: 'BaseSettingsHeader' }).props('description');
+    };
+
+    expect(await introduction(true)).toMatch(/^An AI agent that answers visitors first/);
+    expect(await introduction(false)).toMatch(/^An AI agent that answers your shoppers first/);
   });
 
   it('is told when its facts cannot be read', async () => {

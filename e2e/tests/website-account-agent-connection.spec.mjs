@@ -11,7 +11,8 @@
 // Six accounts, made where they are first needed; each may have its site moved
 // three times in a day:
 //   hazel   writes and deletes articles, its site cannot be read, its agent goes
-//           from chat to chat, and its page is looked at while the app is down;
+//           from chat to chat, and its page is looked at while the app is down
+//           and while the agent is paused;
 //   rowan   has its help center looked at, opened and closed, and is suspended at
 //           the end;
 //   sage    signs up with a site of nine pages, and has it moved three times;
@@ -232,7 +233,7 @@ test.describe('What does not fit is left out whole and by name', () => {
     expect(articles.map(({ id }) => id)).toEqual([prices.id, more.id]);
     await asPerson(page, hazel);
     const block = await agentPage(page, hazel);
-    await expect(block.getByTestId('inclamo-website-no-room')).toHaveText('No room for: Terms. Shorten an article or unpublish one.');
+    await expect(block.getByTestId('inclamo-website-no-room')).toHaveText('The AI agent does not use these articles, there is too much text: Terms. Shorten an article or unpublish one.');
     await block.getByRole('link', { name: 'Terms', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/articles/.*${terms.id}`));
 
@@ -284,8 +285,8 @@ test.describe('Only the account opens its help center, and a suspension closes i
 
     const block = await agentPage(page, rowan);
     const helpCenter = block.getByTestId('inclamo-website-help-center');
-    await expect(block.getByTestId('inclamo-website-move')).toHaveText('1 page is an article now.');
-    await block.getByRole('switch', { name: 'Open the help center' }).click();
+    await expect(block.getByTestId('inclamo-website-move')).toHaveText('Site pages moved into articles: 1.');
+    await block.getByRole('switch', { name: 'The help center is open to everyone' }).click();
     const address = `${new URL(helpdeskUrl()).host}/hc/${rowan.portal.slug}`;
     await expect(page.getByTestId('inclamo-website-question')).toHaveText(
       `Anyone will be able to read your 2 published articles at ${address}, with the author's name. Open it only if the texts are yours.`
@@ -305,7 +306,7 @@ test.describe('Only the account opens its help center, and a suspension closes i
     await siteRead(rowan, { pages: [{ ref: '/warranty', title: 'Warranty', content: 'Two years.' }] }, first);
     expect(await readByStranger('Warranty')).toBe(true);
 
-    await block.getByRole('switch', { name: 'Open the help center' }).click();
+    await block.getByRole('switch', { name: 'The help center is open to everyone' }).click();
     await expect(helpCenter).toHaveAttribute('data-open', 'false');
     await expectNothingShown(rowan);
   });
@@ -350,7 +351,7 @@ test.describe('A site is moved into articles only when somebody asks', () => {
     await asPerson(page, hazel);
     const block = await agentPage(page, hazel);
     await expect(block.getByTestId('inclamo-website-move')).toHaveText(
-      `${site} leads to shop.example.com. Name that address in your website chat and move the site again.`
+      `${site} leads to shop.example.com. Enter that address in the settings of your website chat and move the site again.`
     );
     await expect(block.getByTestId('inclamo-website-articles')).toContainText('Write articles about what you offer');
     await expect(block.getByRole('link', { name: 'Edit articles' })).toBeVisible();
@@ -384,7 +385,9 @@ test.describe("A move never takes a person's work", () => {
     expect(articles.find(({ title }) => title === 'Page 2').status).toBe('draft');
     expect(articles.find(({ title }) => title === 'Page 4').id).toBe(byTitle['Page 4'].id);
     await asPerson(page, sage);
-    await expect((await agentPage(page, sage)).getByTestId('inclamo-website-move')).toHaveText('6 pages are articles now. Left as you have them: 3.');
+    await expect((await agentPage(page, sage)).getByTestId('inclamo-website-move')).toHaveText(
+      'Site pages moved into articles: 6. Articles your team changed, unpublished or deleted were left alone: 3.'
+    );
   });
 
   test('Somebody is typing', async ({ page }) => {
@@ -409,7 +412,7 @@ test.describe("A move never takes a person's work", () => {
     linden.wish = await siteRead(linden, { pages: pages([1, 2]) }, linden.wish);
 
     expect(await textsOf(linden)).toEqual(texts(pages([1, 2])));
-    await expect((await agentPage(page, linden)).getByTestId('inclamo-website-move')).toHaveText('2 pages are articles now.');
+    await expect((await agentPage(page, linden)).getByTestId('inclamo-website-move')).toHaveText('Site pages moved into articles: 2.');
   });
 
   test('Another site with the same paths', async ({ page }) => {
@@ -427,8 +430,10 @@ test.describe("A move never takes a person's work", () => {
     const added = now.filter(({ id }) => !old.some(article => article.id === id));
     expect(added.map(({ content }) => content).sort()).toEqual(['The new text of page 1.', 'The new text of page 2.']);
     const block = await agentPage(page, linden);
-    await expect(block.getByTestId('inclamo-website-move')).toHaveText('2 pages are articles now.');
-    await expect(block.getByTestId('inclamo-website-not-found')).toHaveText('Not found on the site this time: Page 1, Page 2.');
+    await expect(block.getByTestId('inclamo-website-move')).toHaveText('Site pages moved into articles: 2.');
+    await expect(block.getByTestId('inclamo-website-not-found')).toHaveText(
+      'We did not read these pages this time, so their articles stay as they were: Page 1, Page 2. If a page is gone, delete its article.'
+    );
   });
 });
 
@@ -497,7 +502,7 @@ test.describe('The person sees what the agent answers from and why it is silent'
     // What the app said is kept for a minute.
     await expect(async () => {
       await agentPage(page, hazel);
-      await expect(allowance).toHaveText('AI tickets: 12 of 50 used. Voice minutes in the website chat: 7 of 30 used.', { timeout: 2_000 });
+      await expect(allowance).toHaveText('AI tickets this month: 12 of 50. Voice minutes this month: 7 of 30.', { timeout: 2_000 });
     }).toPass({ timeout: 90_000, intervals: [10_000] });
 
     await websiteAccounts.set([hazel.accountId], { answer: 'unavailable' });
@@ -508,9 +513,35 @@ test.describe('The person sees what the agent answers from and why it is silent'
       }).toPass({ timeout: 90_000, intervals: [10_000] });
 
       const block = page.getByTestId('inclamo-website-agent');
-      await expect(block.getByTestId('inclamo-website-articles')).toHaveText('The AI agent answers from 1 article. 2 are drafts: it does not use those.');
+      await expect(block.getByTestId('inclamo-website-articles')).toHaveText('Articles the AI agent can answer from: 1. 2 are drafts: it does not use those.');
       await expect(block.getByTestId('inclamo-website-move')).toContainText('leads to shop.example.com');
-      await expect(block.getByRole('switch', { name: 'Open the help center' })).toBeEnabled();
+      await expect(block.getByRole('switch', { name: 'The help center is open to everyone' })).toBeEnabled();
+    } finally {
+      await websiteAccounts.set([hazel.accountId]);
+    }
+  });
+
+  test('The agent is paused', async ({ page }) => {
+    const { hazel } = made;
+    const now = new Date();
+    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 12)).toISOString();
+    await asPerson(page, hazel);
+    const why = page.getByTestId('inclamo-website-why');
+    const expectWhy = async (limit, text) => {
+      await websiteAccounts.set([hazel.accountId], { agent: { state: 'paused', until, paused_by: limit } });
+      // What the app said is kept for a minute.
+      await expect(async () => {
+        await expect(await agentPage(page, hazel)).toHaveAttribute('data-status', 'paused', { timeout: 2_000 });
+        await expect(why).toHaveText(text, { timeout: 2_000 });
+      }).toPass({ timeout: 90_000, intervals: [10_000] });
+    };
+
+    try {
+      await page.goto(`/app/accounts/${hazel.accountId}/settings/ai-agent`);
+      const day = await page.evaluate(moment => new Date(moment).toLocaleDateString('en', { day: 'numeric', month: 'long' }), until);
+      await expectWhy('account', `This month's AI tickets are used up. Until ${day} new chats go to your team, and the AI agent goes on in the chats it has begun.`);
+      await expectWhy('everyone', `All free accounts share one monthly AI limit, and it is reached. Until ${day} the AI agent answers nobody, and your team answers.`);
+      await expect(page.getByTestId('inclamo-website-articles')).toContainText('Articles the AI agent can answer from: 1.');
     } finally {
       await websiteAccounts.set([hazel.accountId]);
     }
